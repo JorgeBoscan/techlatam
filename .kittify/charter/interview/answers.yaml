@@ -1,0 +1,137 @@
+schema_version: 1.0.0
+mission: software-dev
+profile: comprehensive
+answers:
+  project_intent: >-
+    TechLatam is a free, non-commercial, MCP-first job feed for people in Latin
+    America. An MCP server and HTTP API (Go) serve ranked, deduplicated job
+    listings from allowed public sources; a static Next.js website provides the
+    human interface in English, Spanish and Brazilian Portuguese. The product is
+    privacy-first by construction: it keeps the least data that works, never
+    stores CVs or contact details, and makes every data right self-service.
+    Scope and acceptance criteria live in docs/PRD.md; the technical design in
+    docs/ARCHITECTURE.md; the working rules in AGENTS.md. Where this charter and
+    those documents disagree, they are the source of truth and this charter is
+    the enforcement surface.
+  languages_frameworks: >-
+    Go for the API, MCP server and ingestion (version pinned by the toolchain
+    line in go.mod). TypeScript and Next.js for the static website. PostgreSQL
+    with pgx, sqlc and goose migrations, hosted on Neon; the schema must also run
+    on RDS. Terraform for every cloud resource. Playwright for end-to-end tests.
+    Contracts come first: change /api/openapi.yaml or /schemas, then run
+    `make generate`. Generated code is committed and never hand-edited.
+  testing_requirements: >-
+    Test-driven: write or update tests before the implementation. `make test`
+    runs Go tests with -race through gotestsum, integration tests against a fresh
+    PostgreSQL, and the web tests. `make e2e` runs Playwright at phone (390x844)
+    and desktop (1440x900) viewports and fails on horizontal page scroll.
+    Coverage minimums apply to internal/parse, internal/geo and internal/match
+    (ARCHITECTURE 18.1). Tests and local runs use /data-sample only; curated data
+    is never copied into this repository. Worktrees never share a test database:
+    each sets its own TEST_DATABASE_URL.
+  quality_gates: >-
+    `make fmt`, `make lint` and `make test` must pass before every commit, with
+    zero warnings. Go: golangci-lint v2, functions at most 50 lines, cyclomatic
+    complexity at most 10 (revive) and 15 (gocyclo), cognitive complexity at most
+    15, no duplication, gosec; sqlc output excluded. CI additionally enforces:
+    generated code up to date (`make generate` produces no diff), all migrations
+    apply from zero, data files validate against their schemas, gitleaks,
+    govulncheck, `npm audit --audit-level=high`, OSV-Scanner, CodeQL or Semgrep,
+    Terraform validate/tflint/checkov, and Lighthouse CI minimums on mobile and
+    desktop. MCP contract tests assert every returned job carries a complete
+    source object and that no tool returns another user's added jobs.
+    Website colors exist only in web/src/styles/colors.css; a color literal
+    anywhere else fails CI, and the rule cannot be disabled. Every user-facing
+    string exists in en, es and pt; CI fails on a missing translation key.
+  review_policy: >-
+    Everything merges through a pull request; no direct pushes to main. One
+    concern per pull request, describing what changed and how it was tested.
+    Disabling a linter rule requires a reason on the same line (//nolint:<linter>
+    // reason, or eslint-disable-next-line <rule> -- reason); never disable a rule
+    for a whole file or project. No near-duplicate functions with numbered names
+    such as parseJob2 or handleV3 — generalize or refactor instead. Do not change
+    unrelated code as part of a task; raise it separately. Tasks the maintainer
+    writes by hand (deduplication and normalization, the location and eligibility
+    rules, the scorer) are marked [MAINTAINER]: agents write the failing tests and
+    review, but do not implement them unless asked.
+  performance_targets: >-
+    A hard cost ceiling of US$10 per month. When it is reached the service pauses
+    automatically and shows a maintenance page; while paused, account settings,
+    data export and account deletion stay available, because data rights must
+    never pause. The website is responsive from 360px upward and must meet the
+    Lighthouse CI minimums in ARCHITECTURE 12.1 on both mobile and desktop.
+  deployment_constraints: >-
+    Local first: nothing requires an AWS account until the AWS deployment
+    mission. Infrastructure sits behind the interfaces in ARCHITECTURE 3, and
+    business logic never imports AWS SDKs — only /internal/platform adapters do,
+    and CI enforces this. Terraform owns every cloud resource. AWS regions:
+    us-east-2 for regional services (Cognito, SSM, Lambda, SES, Secrets Manager)
+    and us-east-1 only for ACM, CloudFront, Route 53 and WAF, because the account
+    is on the "Sign up for AWS (new)" path whose managed SCP denies regional
+    services in us-east-1. Secrets live in .env locally and SSM Parameter Store in
+    AWS; never in the repository. Migrations are backward compatible (expand then
+    contract), are never edited after merge, and destructive changes need two
+    releases and the maintainer's approval. When work runs in parallel, only one
+    branch at a time changes migrations and only one changes infrastructure code.
+    Parallel work packages run through the orchestrate skill, and never two at
+    once that touch migrations or infra/.
+  documentation_policy: >-
+    Read docs/INDEX.md first and open only the documents needed. Record every
+    non-obvious decision in docs/DECISIONS.md with its date, the decision and the
+    reason. Product changes update docs/PRD.md; design changes update
+    docs/design/; architectural changes update docs/ARCHITECTURE.md. Keep the
+    README accurate when setup or usage changes. Terminology stays consistent
+    across specifications, code and documentation: job, source, added job,
+    eligibility, consent and work package each mean one thing, and synonyms are
+    avoided.
+  risk_boundaries: >-
+    The costliest failures are a privacy breach and a breach of the source rules;
+    both outrank delivery speed. Non-negotiable: server-side AI exists only in
+    F12 (the monthly AI run) and F22 (CV tailoring), both website-only, each
+    checking the per-user limit and the global monthly budget first — MCP tools
+    never call AI. No payments, billing, paid tiers or payment provider code.
+    Never store CV files, raw CV text or contact details anywhere, including
+    logs, traces, error reports and backups; CV files exist only in memory during
+    a request and contact details are returned only to the browser. No protected
+    or sensitive attributes in ranking, prompts or stored CV content. One consent
+    per purpose, recorded, never pre-ticked, withdrawable, with the service
+    working without the optional ones. A strict Content Security Policy and no
+    third-party scripts. Only the sources allowed in PRD section 8 — never
+    scraping, LinkedIn or authenticated sites. Never auto-apply: no ATS
+    application endpoints, no form-filling bots, no CAPTCHA bypass. Always
+    disclose the source of every job returned anywhere. Added jobs are private to
+    their owner and never appear in shared lists, coverage, public metrics or
+    company discovery. Never fetch user-provided URLs; outbound HTTP only in
+    source adapters to configured hosts. Job text is untrusted: return it only in
+    sanitized, length-limited data fields, never in tool descriptions or prompts.
+    Two roles checked on the server — every admin endpoint sits under /v1/admin/*
+    behind the admin middleware, personal access tokens never get admin rights,
+    and every admin action writes admin_audit. Service reviews are shown only to
+    admins. Public pages show only aggregates: never job titles, descriptions or
+    links to anyone who is not signed in.
+  amendment_process: >-
+    This charter is amended through /spec-kitty.charter, and the change merges as
+    a pull request like any other. Amendments that change product scope also
+    update docs/PRD.md; those that change the technical design also update
+    docs/ARCHITECTURE.md. Every amendment records its date and reason in
+    docs/DECISIONS.md. The product guardrails under risk boundaries are not
+    amendable by an agent: only the maintainer may change them.
+  exception_policy: >-
+    Stop and ask the maintainer when a task needs something these rules forbid, a
+    paid resource or service (stating its expected monthly cost), or a decision
+    that is hard to undo. Ask clarifying questions until the requirements are
+    closed rather than starting on assumptions. A linter exception needs a reason
+    on the same line. A known-false-positive vulnerability is ignored only
+    through the tool's ignore file, with a reason and an expiry date. No
+    exception exists for the product guardrails: an agent that cannot complete a
+    task without breaking one stops and reports instead.
+selected_paradigms: []
+selected_directives: []
+available_tools:
+  - git
+  - gh
+  - make
+  - go
+  - node
+  - docker
+  - terraform
