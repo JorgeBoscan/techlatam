@@ -1,0 +1,109 @@
+---
+title: Privacy policy
+updated: "[PUBLICATION DATE]"
+---
+
+# TechLatam privacy policy
+
+**Last updated:** [PUBLICATION DATE]
+
+TechLatam (`techlatam.dev`) is a free service that shows tech job openings to people in Latin America and ranks them against their profile. This policy explains what data we process, why, who we share it with, how long we keep it and how to use your rights.
+
+## 1. Controller
+
+**[FULL NAME]**, individual, [CITY], Chile.
+Privacy contact: **privacy@techlatam.dev**
+
+We process data under Chile's Law No. 19,628 and are designed to the standard of Law No. 21,719 (in force from 15 October 2027).
+
+## 2. What we never do
+
+- **We never store your CV file, its full text or your contact details.** If you upload your CV, it's read once to build your profile and then discarded. Your name, email, phone, city and profile links found in the CV are sent back to your browser and kept **only on your device**.
+- We don't sell, rent or share your data for advertising.
+- We don't use third-party trackers, ad pixels or analytics cookies.
+- We don't apply to jobs on your behalf, and we never decide anything about you: we recommend, you choose.
+- We don't use age, gender, nationality, marital status, photos or any sensitive data to rank jobs.
+
+## 3. Data we process
+
+| Data | Why | Basis |
+|---|---|---|
+| Email, name and Google account ID (when you sign in) | Create and secure your account, send service notices | Providing the service you asked for |
+| Profile: target roles, seniority, years of experience, skills, languages, country, work modes, employment types, minimum salary and preferences | Filter and rank jobs for you | Providing the service |
+| CV content without personal details: job titles, companies, industries, durations, start years, descriptions of your work, education, certifications | Build your profile, tailor your CV for a job, and (only if you allow it) group statistics | Your consent |
+| Your CV file, while it's being read (monthly AI run) | Extract your profile and CV content; then discarded | Your consent |
+| Job statuses (saved, applied, interview, offer, discarded and reason) | Make your list and history work | Providing the service |
+| Jobs you add yourself (link, company, title and notes) | Show them in your list; only you see them | Providing the service |
+| Reports about wrong jobs | Fix data | Legitimate interest in service quality |
+| Service review (1–5 stars and an optional comment), if you leave one | Improve the service; only admins see it | Legitimate interest |
+| Consent records (what you agreed to, when, which version) | Prove and respect your choices | Legal obligation |
+| Access tokens (stored hashed) and technical logs (IP address, time, path, result; never your CV) | Security, usage limits and abuse prevention | Legitimate interest in security |
+| Aggregate usage counts | Measure whether the product works, without identifying you | Legitimate interest |
+
+**Please don't include sensitive data in your CV** (health, religion, political opinions, ethnic origin, sex life, ID numbers, photo). We don't need it and we don't keep it, but the AI provider will see it while reading the file.
+
+### Optional: CV statistics
+If you turn it on, your CV content and job results (applied, interview, offer), without personal details, are used for **group statistics**, for example which skills get interviews or whether tailored CVs do better. Results are only shown for groups of at least 20 people. It's off by default, the service works fully without it, and you can turn it off at any time.
+
+## 4. How the ranking works (profiling)
+
+We compare your profile with each job using fixed, published rules: whether you can apply from your country, role, seniority, skills, languages, salary, work mode and employment type. Each job shows its score and why. If you use the monthly AI run, an AI model also re-orders your top matches and explains each one, clearly labelled as AI. These are recommendations only; nothing is decided for you. You can turn off the AI run in the Privacy center, pause your account, or object by writing to us.
+
+## 5. Who we share data with
+
+Only with providers that run parts of the service, under their data processing agreements:
+
+| Provider | What for | Country |
+|---|---|---|
+| Amazon Web Services | Hosting, sign-in (Cognito), email (SES) | United States |
+| Neon | Database | United States |
+| Google | Sign-in with your Google account | United States |
+| **[AI PROVIDER]** | Reading your CV, AI ranking and CV tailoring, only if you use them | [COUNTRY] |
+
+- These are international transfers. They're covered by each provider's data processing agreement, and by your consent when you use the AI features.
+- The AI provider is used on a paid plan that **doesn't use your data to train its models**. It may keep requests for up to **[30] days** for abuse monitoring, then deletes them.
+- We don't share data with the companies or job boards behind the listings. When you open a job, you go to the original site, and what you do there is governed by its policies.
+- We may disclose data if a law or an order from a competent authority requires it.
+
+## 6. Data kept on your device
+
+To generate tailored CVs, your browser keeps your contact details (name, email, phone, city, profile links) **only on your device**, encrypted by the browser. We never receive them back. You can choose "this session only" or clear them with **Forget on this device**. On another device you'll need to upload your CV again or type them in.
+
+## 7. How long we keep data
+
+- While your account is active.
+- Your CV file and its full text: only while it's being read, seconds.
+- If you don't use your account for **12 months**, we email you; if you don't come back within **30 days**, we delete it.
+- When you delete your account or withdraw a consent, the related data is removed from the main database immediately; backups expire on their own within **[7] days**.
+- Technical logs: up to **[30] days**.
+- Aggregate counts and group statistics don't identify you and may be kept.
+
+## 8. Security
+
+Encryption in transit (HTTPS) and at rest, least-privilege access, tokens stored hashed, CVs never written to disk or logs, a strict content security policy and no third-party scripts on the site. No system is perfect; if an incident affects your data, we'll tell you, and the authority when the law requires it.
+
+## 9. Your rights
+
+You can **access, correct, delete, object to, block** and **take a copy of** your data, and withdraw any consent at any time. Everything is self-service in the **Privacy center**:
+
+- **Download my data** (a JSON file with everything we store about you);
+- edit your profile and preferences;
+- turn the AI run, CV tailoring and CV statistics on or off (turning one off deletes the data kept only for it);
+- **Pause my account**;
+- **Forget on this device**;
+- **Delete my account**;
+- see your consent history.
+
+If you can't sign in, write to **privacy@techlatam.dev**; we answer within the legal deadlines. If you're not satisfied, you can complain to the data protection authority of Chile, or of your own country.
+
+## 10. Cookies and local storage
+
+We only use cookies or local storage that are **needed**: to keep you signed in, remember your settings and, if you choose, keep your contact details on your device. No analytics or advertising cookies.
+
+## 11. Age
+
+The service is for people 18 and over.
+
+## 12. Changes
+
+If we change this policy in a meaningful way, we'll tell you by email or on the website before the change applies, and ask for your consent again where needed.

@@ -1,0 +1,25 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-28T20:51:43Z"
+ },
+ "title": "TechLatam",
+ "namespace": "TechLatam",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Jorge",
+  "at": "2026-11-28T20:51:43Z",
+  "via": "Claude",
+  "note": "First version, from the styled landing design"
+ }
+}

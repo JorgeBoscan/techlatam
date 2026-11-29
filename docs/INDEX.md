@@ -1,0 +1,22 @@
+# Documentation index
+
+Read this first, then open only the document that answers your question.
+
+| Document | Answers |
+|---|---|
+| [PRD.md](PRD.md) | What are we building, for whom, which features (F1–F22), what's in v0, acceptance criteria |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How it's built: stack, repo layout, schemas, ingestion, parsing, eligibility, matching, MCP, website, AI, data model, security, testing, infrastructure |
+| [design/](design/README.md) | What every screen looks like: design system, tokens, one file per page (phone and desktop). Build UI from here |
+| [DECISIONS.md](DECISIONS.md) | Why a non-obvious decision was made, and when |
+| [../AGENTS.md](../AGENTS.md) | Rules for coding agents: commands, guardrails, CI checks, conventions |
+| [../web/AGENTS.md](../web/AGENTS.md) | Website-specific rules and commands |
+| [../infra/AGENTS.md](../infra/AGENTS.md) | Terraform-specific rules and commands |
+| [../SECURITY.md](../SECURITY.md) | How to report a vulnerability |
+| [../SETUP.md](../SETUP.md) | How to set up a development machine |
+| [../web/content/legal/](../web/content/legal/) | Privacy policy and terms (en, es, pt) |
+
+Quick pointers into ARCHITECTURE.md:
+- Sources and ingestion: §6 · Parsing: §7 · Eligibility: §8 · Matching: §10
+- MCP tools and the `source` object: §11 · Website and country pages: §12
+- CV reading, AI ranking, tailoring: §14 · Data model: §15 · Security and limits: §16
+- Tests: §18 · Public code / private data: §19 · Infrastructure, environments, migrations: §20 · Development tooling: §21

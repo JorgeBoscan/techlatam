@@ -1,0 +1,26 @@
+.env
+.env.*
+!.env.example
+.worktrees/
+.DS_Store
+*.log
+coverage.out
+/tmp/
+# Go
+/bin/
+*.test
+# Web
+web/node_modules/
+web/.next/
+web/out/
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+crash.log
+
+# Claude Code (personal settings and notes)
+.claude/settings.local.json
+.handoff/
