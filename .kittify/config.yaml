@@ -10,3 +10,4 @@ agents:
   - claude
   auto_commit: true
   lint_on_edit: false
+charter: .kittify/charter/charter.yaml
