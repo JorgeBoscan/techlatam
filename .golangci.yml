@@ -1,0 +1,123 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  enable:
+    - bodyclose
+    - decorder
+    - dupl
+    - errcheck
+    - errorlint
+    - funlen
+    - gocognit
+    - goconst
+    - gocyclo
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nakedret
+    - noctx
+    - nolintlint
+    - prealloc
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+
+  settings:
+    decorder:
+      dec-order:
+        - const
+        - var
+        - type
+        - func
+      disable-dec-order-check: false
+      disable-init-func-first-check: false
+
+    errcheck:
+      check-type-assertions: true
+      check-blank: false
+
+    funlen:
+      lines: 50
+      statements: -1
+
+    gocognit:
+      min-complexity: 15
+
+    gocyclo:
+      min-complexity: 15
+
+    gosec:
+      excludes:
+        - G204
+      severity: medium
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+
+    # Every //nolint must name the linter and explain why.
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+
+    revive:
+      severity: warning
+      rules:
+        - name: var-naming
+          arguments:
+            - ["ID", "URL", "HTTP", "API", "JSON", "XML", "MCP", "ATS"]
+        - name: cognitive-complexity
+          arguments: [15]
+        - name: cyclomatic
+          arguments: [10]
+        - name: line-length-limit
+          arguments: [120]
+        - name: function-length
+          arguments: [50, 0]
+
+  exclusions:
+    generated: lax
+    paths:
+      - vendor
+      - third_party
+      - internal/store/db   # sqlc output
+    rules:
+      - path: _test\.go
+        linters:
+          - funlen
+          - gocyclo
+          - goconst
+          - gocognit
+          - dupl
+      - path: _test\.go
+        linters:
+          - revive
+        text: "^(cyclomatic|cognitive-complexity|function-length):"
+
+formatters:
+  enable:
+    - goimports
+    - golines
+
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/OWNER/techlatam   # replace with the module path in go.mod
+
+    golines:
+      max-len: 120
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

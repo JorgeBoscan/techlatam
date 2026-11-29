@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maintenance</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:var(--tl-link)}
+details summary{list-style:none}
+details summary::-webkit-details-marker{display:none}
+table{border-collapse:collapse;width:100%}
+input,select,textarea,button{font:inherit}
+input[type=checkbox],input[type=radio]{accent-color:var(--tl-accent)}
+[id]{scroll-margin-top:84px}
+.tl-only-d{}
+@media (min-width: 641px){.tl-only-p{display:none !important}}
+@media (max-width: 640px){
+.tl-only-d{display:none !important}
+.tl-main{padding:24px 16px !important}
+.tl-card{padding:16px !important}
+.tl-h1{font-size:30px !important}
+.tl-h2{font-size:22px !important}
+.tl-foot{flex-direction:column !important;align-items:center !important;text-align:center !important}
+.tl-foot-links{justify-content:center !important}
+.tl-dlg-wrap{padding:0 !important;background:var(--tl-surface) !important}
+.tl-dlg{max-width:none !important;min-height:100vh;border:none !important;border-radius:0 !important;box-shadow:none !important;padding:16px !important}
+}
+*{scrollbar-width:thin;scrollbar-color:var(--tl-thumb) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--tl-thumb);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--tl-thumb-hover);border:2px solid transparent;background-clip:padding-box}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: {{ink}}; background: {{bg}}; min-height: 100vh; display: flex; flex-direction: column; box-sizing: border-box; --tl-link: {{accentText}}; --tl-accent: {{accent}}; --tl-surface: {{surface}}; --tl-thumb: {{muted}}66; --tl-thumb-hover: {{muted}}B3">
+<header style="position: sticky; top: 0; z-index: 50; border-bottom: 1px solid {{line}}; background: {{bg}}"><div style="max-width: 1200px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px"><a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: {{ink}}"><span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.01em">Tech<span style="color: {{accentText}}">Latam</span></span></a><div style="position: relative"><button type="button" onClick="{{toggleAcct}}" aria-haspopup="menu" aria-expanded="{{acctExpanded}}" aria-label="Account menu" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: {{accentSoft}}; color: {{accentText}}; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; cursor: pointer">JB</button><sc-if value="{{acctOpen}}" hint-placeholder-val="{{false}}"><div role="menu" aria-label="Account" style="position: absolute; right: 0; top: 54px; width: 260px; z-index: 60; background: {{surface}}; border: 1px solid {{line}}; border-radius: 14px; box-shadow: 0 8px 24px rgba(20, 22, 26, 0.12); padding: 6px; box-sizing: border-box"><div style="padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px">[Your name]</strong><span style="font-size: 13px; color: {{muted}}">[you@example.com]</span></div><div role="separator" style="height: 1px; background: {{line}}; margin: 4px 4px 6px"></div><a role="menuitem" href="Settings.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: {{ink}}; font-size: 15px; font-weight: 500; ">Settings</a><a role="menuitem" href="Privacy.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: {{ink}}; font-size: 15px; font-weight: 500; ">Privacy center</a><div role="separator" style="height: 1px; background: {{line}}; margin: 6px 4px"></div><a role="menuitem" href="Main.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: {{ink}}; font-size: 15px; font-weight: 500; color: {{danger}}">Sign out</a></div></sc-if></div></div></header><div style="flex: 1 1 auto; min-height: 640px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 48px 24px; text-align: center; box-sizing: border-box"><h1 class="tl-h1" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 36px; line-height: 1.1; letter-spacing: -0.02em">We will be back soon</h1><p style="margin: 0; font-size: 16px; line-height: 1.6; color: {{muted}}; ">TechLatam is paused for a while. Your data is safe, and nothing is lost.</p><p style="margin: 0; font-size: 15px; line-height: 1.6; color: {{muted}}; ">You can still manage your account from your account menu: settings, downloading your data or deleting your account.</p><p style="margin: 0; font-size: 14px; line-height: 1.6; color: {{muted}}; ">Questions: hola@techlatam.dev</p></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Look"},"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { darkOverride: null, acctOpen: false, menuOpen: false, langOpen: false, lang: 'English', view: (props && props.initialView) || 'New', layout: (props && props.initialLayout) || 'Board' }; }
+  renderVals() {
+    const dark = this.state.darkOverride ?? (this.props.dark ?? false);
+    const t = dark
+      ? { bg: '#0E1116', panel: '#141922', surface: '#181E28', ink: '#F3F4F6', muted: '#A7AFBC', line: '#2A3241', chip: '#232B38', patternLine: '#202734', accentText: '#34D399', accentSoft: '#064E3B', danger: '#F97066', dangerSoft: '#55160C', warning: '#FDB022', warningSoft: '#4E1D09', inverse: '#05070A', inversePanel: '#10141B' }
+      : { bg: '#FBFAF7', panel: '#F3F1EC', surface: '#FFFFFF', ink: '#14161A', muted: '#525866', line: '#E2DED5', chip: '#EFEDE7', patternLine: '#E6E2D9', accentText: '#047857', accentSoft: '#D1FAE5', danger: '#B42318', dangerSoft: '#FEE4E2', warning: '#B54708', warningSoft: '#FEF0C7', inverse: '#14161A', inversePanel: '#1D2026' };
+    return {
+      ...t,
+      accent: '#047857', accentDeep: '#064E3B', onAccent: '#FFFFFF',
+      inverseLine: '#2E3440', inverseInk: '#F3F4F6', inverseMuted: '#A7AFBC', accentOnInverse: '#34D399',
+      scrim: dark ? 'rgba(0, 0, 0, 0.6)' : 'rgba(20, 22, 26, 0.45)',
+      toggleTheme: () => this.setState({ darkOverride: !dark }),
+      acctOpen: this.state.acctOpen, acctExpanded: this.state.acctOpen ? 'true' : 'false',
+      menuOpen: this.state.menuOpen, menuExpanded: this.state.menuOpen ? 'true' : 'false',
+      toggleAcct: () => this.setState({ acctOpen: !this.state.acctOpen, menuOpen: false, langOpen: false }),
+      vList: this.state.layout === 'List', vBoard: this.state.layout === 'Board', goList: () => this.setState({ layout: 'List' }), goBoard: () => this.setState({ layout: 'Board' }),
+      ...(['New', 'Saved', 'Apps', 'All'].reduce((o, k) => Object.assign(o, { ['v' + k]: this.state.view === k, ['n' + k]: this.state.view !== k, ['go' + k]: () => this.setState({ view: k }) }), {})),
+      langLabel: this.state.lang, langOpen: !!this.state.langOpen, langExpanded: this.state.langOpen ? 'true' : 'false',
+      toggleLang: () => this.setState({ langOpen: !this.state.langOpen, acctOpen: false }),
+      langs: ['English', 'Español', 'Português'].map((x) => ({ label: x, on: x === this.state.lang, selected: x === this.state.lang ? 'true' : 'false', pick: () => this.setState({ lang: x, langOpen: false }) })),
+      toggleMenu: () => this.setState({ menuOpen: !this.state.menuOpen, acctOpen: false }),
+      closeMenus: () => this.setState({ menuOpen: false, acctOpen: false, langOpen: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

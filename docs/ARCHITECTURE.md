@@ -1,0 +1,532 @@
+# TechLatam — Architecture
+
+Status: Draft v3 · Last updated: 2026-11-28
+
+Related documents: [PRD](PRD.md) · [Agent rules](../AGENTS.md) · [Decisions](DECISIONS.md)
+
+This document describes **how** TechLatam is built. Product scope and acceptance criteria live in the PRD; feature numbers (F1–F22) refer to it.
+
+---
+
+## 1. Overview
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        browser["Browser"]
+        mcpclient["AI assistant<br/>(MCP client)"]
+    end
+
+    subgraph Edge["Edge"]
+        cf["CloudFront"]
+        s3["S3<br/>static website"]
+        apigw["API Gateway<br/>throttled"]
+    end
+
+    subgraph Auth["Auth"]
+        cognito["Cognito<br/>+ Google sign-in"]
+    end
+
+    subgraph App["Application (Lambda, Go)"]
+        api["API + MCP server"]
+        rank["Ranking + digest"]
+        airank["AI ranking<br/>website only, capped"]
+    end
+
+    subgraph Ingestion["Ingestion (Lambda, Go)"]
+        sched["EventBridge<br/>daily schedule"]
+        worker["Ingest job<br/>goroutine pool<br/>adapters · parse · eligibility"]
+    end
+
+    subgraph External["External"]
+        sources["Job sources<br/>ATS + job boards"]
+        llm["LLM provider"]
+        ses["SES email"]
+    end
+
+    subgraph Data["Data"]
+        neon[("Neon<br/>PostgreSQL")]
+        ssm["Parameter Store<br/>secrets"]
+    end
+
+    subgraph Guard["Cost guard"]
+        budgets["AWS Budgets"]
+        sns["SNS"]
+        kill["Kill switch"]
+    end
+
+    browser --> cf
+    cf --> s3
+    cf --> apigw
+    mcpclient --> apigw
+    browser -. sign-in .-> cognito
+    apigw --> api
+    api --> neon
+    api -. validates tokens .-> cognito
+
+    sched --> worker
+    worker --> sources
+    worker --> neon
+
+    rank --> neon
+    rank --> ses
+    airank --> neon
+    airank --> llm
+
+    api -. reads .-> ssm
+    worker -. reads .-> ssm
+
+    budgets --> sns --> kill
+    kill -. pauses .-> App
+    kill -. pauses .-> Ingestion
+```
+
+No VPC, NAT Gateway, load balancer, RDS or always-on compute.
+
+**Service shape:** the backend is a normal Go HTTP server (`net/http`: API and MCP handlers, middleware). Locally it runs as a long-running server; on AWS a thin adapter (e.g., AWS Lambda Web Adapter or the `aws-lambda-go` proxy) runs the same server inside Lambda, so handlers don't depend on Lambda and the binary can move to Fargate or a VM without a rewrite. Because nothing stays running between requests: no in-memory state (state lives in Postgres), use Neon's connection pooler, keep MCP tools as short request/response calls (API Gateway cuts requests after ~30 s), and run long work as scheduled jobs.
+
+## 2. Tech stack
+
+- **Go** for every backend service, the MCP server and the admin CLI.
+- **TypeScript + Next.js** (static export) for the website.
+- **PostgreSQL** with `pgx`, `sqlc`, `goose` migrations. Hosted on **Neon** (free plan, scales to zero); the schema must also run on RDS.
+- **Terraform** for all cloud resources; GitHub Actions with OIDC for deployments.
+- **AWS region:** `us-east-1`.
+- **Contracts:** OpenAPI 3.1 (`/api/openapi.yaml`) for the HTTP API and JSON Schema (`/schemas`) for `profile.v1`, MCP tool inputs/outputs and data files. These are the source of truth: Go types and server stubs are generated with `oapi-codegen`, TypeScript types with `openapi-typescript`; generated code is committed and CI fails if it's out of date.
+- **Pinned toolchain:** Go version in `go.mod` (`toolchain` line); Node in `.nvmrc`; golangci-lint, Terraform, tflint, sqlc, goose and oapi-codegen pinned to exact versions in CI and the Makefile (Go tools via `go tool` / `tools.go`).
+- **Linting and formatting:** golangci-lint v2 (`.golangci.yml`), ESLint + Prettier + strict TypeScript (`web/`), `terraform fmt` + tflint (`infra/.tflint.hcl`). Rules and limits: [AGENTS.md](../AGENTS.md).
+- **Security scanning:** `gosec` and `eslint-plugin-security` (code patterns), `govulncheck`, `npm audit` and OSV-Scanner (vulnerable dependencies), `gitleaks` (secrets), CodeQL once public (Semgrep before), Dependabot (alerts and update PRs).
+
+## 3. Local first
+
+Everything runs locally (Docker Compose) until the AWS deploy step. Infrastructure sits behind Go interfaces with a local implementation and an AWS implementation. **Business logic never imports AWS SDKs**; only adapter packages do.
+
+| Interface | Local | AWS |
+|---|---|---|
+| Database | Postgres in Docker Compose | Neon |
+| `Scheduler` (daily ingestion trigger) | `make ingest` / ticker in the dev server | EventBridge |
+| `BlobStore` (backups, exports) | Local folder | S3 |
+| `Mailer` | Mailpit (local inbox UI) | SES |
+| `Secrets` | `.env` (never committed) | SSM Parameter Store |
+| `Auth` | Dev login with seeded users and personal tokens | Cognito + Google; MCP OAuth |
+| HTTP API and MCP server | Go HTTP servers on `localhost` | Same handlers in Lambda behind API Gateway |
+| Website | Next.js dev server | Static export on S3 + CloudFront |
+| Cost guards | AI caps (F12) | Throttling, reserved concurrency, budgets, kill switch (§16) |
+
+Claude Code can connect to an HTTP MCP server on `localhost`, so MCP can be tested end to end before AWS.
+
+## 4. Repository layout
+
+```
+/cmd/api            HTTP API
+/cmd/mcp            MCP server (Streamable HTTP); stdio build for development only
+/cmd/ingest         ingestion job: goroutine pool over all sources (adapters, parse, eligibility)
+/cmd/rank           ranking + digest
+/cmd/airank         F12 AI ranking (website only)
+/cmd/fx             daily exchange rates
+/cmd/stats          per-country aggregates for public country pages (F19)
+/cmd/lifecycle      inactive accounts, backups
+/cmd/killswitch     pause app Lambdas on budget breach
+/cmd/admin          admin CLI
+/internal/source    company ATS adapters (greenhouse, lever, ashby, recruitee, personio, workable, pinpoint) + getonbrd
+/internal/boards    himalayas, remoteok, jobicy, arbeitnow (credit + link back; company discovery)
+/internal/normalize dedup + normalization
+/internal/parse     rule-based job parser
+/internal/geo       gazetteer + eligibility
+/internal/taxonomy  occupations, skills, aliases, relations
+/internal/match     filters, scorer, confidence, explanations
+/internal/store     sqlc queries, goose migrations
+/api                openapi.yaml (source of truth for the HTTP API)
+/schemas            JSON Schemas: profile.v1, MCP tool I/O, data files
+/e2e                Playwright tests
+/.claude            agent settings, hooks, skills and subagents (§21)
+/internal/platform  infrastructure interfaces and their local/AWS adapters
+/web                Next.js app (static export)
+/infra              Terraform (modules + envs/dev, envs/prod)
+/testdata           parser, eligibility and ranking fixtures
+/data-sample        small sample of every curated data file
+/docs               PRD, ARCHITECTURE, DECISIONS
+/prompts            profile_from_cv, draft_application and tailor_cv prompts
+AGENTS.md  CLAUDE.md  SETUP.md  SECURITY.md  Makefile  README.md  LICENSE.md  .nvmrc
+```
+
+## 5. Profile schema
+
+Versioned JSON schema `profile.v1`, validated server-side. Example (invented person):
+
+```json
+{
+  "schema": "profile.v1",
+  "role_families": ["software_engineering"],
+  "target_titles": ["Senior Backend Engineer", "Tech Lead"],
+  "seniority": "senior",
+  "years_experience": 8,
+  "skills": [{"name": "Python", "years": 6, "level": "expert"}, {"name": "PostgreSQL", "years": 5, "level": "advanced"}],
+  "leadership": {"people_managed": 3, "years": 2},
+  "domains": ["e-commerce"],
+  "languages": [{"code": "en", "level": "B2"}, {"code": "es", "level": "native"}],
+  "location": {"country": "CO", "city": "Bogotá"},
+  "work_modes": ["remote"],
+  "employment_types": ["employee", "contractor"],
+  "min_salary": {"amount": 6000, "currency": "USD", "period": "month", "basis": "gross"},
+  "exclude_keywords": ["PHP"]
+}
+```
+
+- **CV part:** `role_families`, `target_titles`, `seniority`, `years_experience`, `skills`, `leadership`, `domains`, `languages`.
+- **Preferences:** `location`, `work_modes`, `employment_types` (`employee`, `contractor`), `min_salary` (with `basis`: `gross` | `net`), `exclude_keywords`.
+- Update limits (config): `profile_cv_cooldown_days = 30`, `profile_correction_window_hours = 24`. Every accepted CV-part change is kept in `profile_history`.
+- Skills and titles are normalized against the taxonomy on save; unknown terms go to `unknown_terms`.
+
+### 5.1 CV content schema (`cv_content.v1`)
+CV content without personal details, produced by the monthly AI run (§14) and used by tailoring (F22) and, with consent, statistics (F15).
+
+```json
+{
+  "schema": "cv_content.v1",
+  "summary": "Backend engineer focused on payments…",
+  "roles": [{"title": "Senior Backend Engineer", "company": "Acme", "industry": "fintech", "company_size": "201-1000",
+             "start_year": 2021, "duration_months": 40, "bullets": ["Designed REST APIs in Go…"]}],
+  "education": [{"degree": "BSc", "field": "Computer Science", "year": 2016}],
+  "certifications": [{"name": "AWS Solutions Architect – Associate", "year": 2023}]
+}
+```
+
+- **No fields exist** for name, email, phone, address, ID numbers, date of birth, age, gender, nationality, marital status, photo, or profile links. `additionalProperties: false` everywhere.
+- **Contact block (`contact.v1`)**, returned by the same call but **never persisted** server-side: `name`, `email`, `phone`, `city`, `links[]`. Sent back in the HTTP response only.
+
+## 6. Sources and ingestion
+
+### 6.1 Adapters
+Each source implements `Source.List(ctx, board) ([]RawJob, error)`.
+
+| Source | Endpoint |
+|---|---|
+| Greenhouse | `boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true` |
+| Lever | `api.lever.co/v0/postings/{board}?mode=json` |
+| Ashby | `api.ashbyhq.com/posting-api/job-board/{board}?includeCompensation=true` |
+| Recruitee | `{board}.recruitee.com/api/offers/` |
+| Personio | `{company}.jobs.personio.de/xml` |
+| Workable | `www.workable.com/api/accounts/{subdomain}` (not the widget endpoint) |
+| Pinpoint | `{company}.pinpointhq.com/postings.json` |
+| Get on Board | public API (`getonbrd.com/api-doc`); currently 20 requests / 5 s per IP, never spread across IPs |
+| Himalayas | public JSON API (`himalayas.app/api`); use its `applicationLink` |
+| Remote OK | `remoteok.com/api` |
+| Jobicy | public Jobs API / RSS; currently 30 req/s per IP; last 7 days only |
+| Arbeitnow | free Job Board API |
+
+Source policy and per-source conditions: PRD §8.
+
+### 6.2 Pipeline
+- **Daily run:** EventBridge starts one ingestion job (`RunIngestion(ctx, tasks)`, a Go package independent of Lambda). A **goroutine worker pool** processes the tasks with a global concurrency limit (e.g., 20) and a per-host limit (e.g., 5; many companies share one ATS host).
+- **Tasks:** one per company (one API call returns all its jobs) and one per job board (paginated, pages fetched in order within that board's rate limit). Each task: adapter → normalize → parse → eligibility → upsert.
+- **Progress in Postgres:** each source's last run, status and error are saved, so a run can resume and failures are visible; per-request timeouts keep one slow source from stalling the run.
+- **Capacity:** ~100 companies + a few job boards finish in seconds to a couple of minutes; Lambda allows 15 minutes per run, enough for a few thousand companies given the per-host limits.
+- **Scaling path:** when a run approaches ~10 minutes, run the same binary as a **scheduled Fargate task** (no time limit; public subnet with a public IP, no NAT Gateway; cents per month). Use **SQS fan-out** (one message per company or board page) only if per-source retries and a dead-letter queue become necessary at large scale.
+- **Polite client:** User-Agent with contact, timeouts, retries with backoff, per-host concurrency, 429 handling, caching.
+- **Company discovery:** when a board job's apply URL points to a supported ATS (`jobs.ashbyhq.com/{board}/…`, `job-boards.greenhouse.io/{board}/…`, `jobs.lever.co/{board}/…`, `apply.workable.com/{subdomain}/…`, `{company}.pinpointhq.com/…`, `{board}.recruitee.com/…`, `{company}.jobs.personio.de/…`), add the company with status `discovered`, then `active` after a first successful fetch.
+- **Dedup:** canonical posting URL (resolving board apply links to the ATS URL when possible); secondary match on normalized company + title + location (lowercase, accents removed, suffixes like "(LATAM)" or "- Remote" stripped). Prefer the ATS record.
+- **Closed jobs:** missing in 2 consecutive runs → `closed`; hidden within 24 h; rows deleted 30 days after closing unless saved by a user.
+- **Storage:** parsed fields + short summary + content hash (~2 KB per job). Full descriptions aren't kept; re-fetch when a rule changes.
+- **Exchange rates:** daily reference rates (e.g., European Central Bank) into `fx_rates`; salary checks are `unknown` when a currency has no rate.
+
+## 7. Job parsing (no AI)
+
+- Structured API fields first (location, workplace type, employment type, compensation).
+- Then config-driven rules in `parse_rules` (per language: en, es, pt): role family and occupation from the title, seniority from title and years required, skills from the taxonomy, salary from text (min, max, currency, period, basis `gross`|`net`|`unknown`), employment type, **hiring model** (`employee`, `contractor`, `eor` with provider name when stated) and **pay currency**, **required languages** (language + level, e.g., `en:C1`, from phrases like "fluent English", "inglés avanzado", "Portuguese required"), work mode, red flags ("must reside in", "authorized to work in the US", time-zone overlap).
+- Unresolved fields are stored as `unknown`; each value records its origin (`api` or `rule:<id>`).
+
+## 8. Eligibility (no GIS, no AI)
+
+- **Gazetteer tables:** ISO countries with names and aliases in en/es/pt; cities from GeoNames (population ≥ 15,000) mapped to country and metro area; regions as configurable country sets (LATAM, EU, EMEA, North America, APAC, worldwide…); country → time-zone ranges.
+- **Rules:** split location strings on separators (`/`, `;`, `|`, `or`, commas); recognize "Remote - X", "Remote (X)", "City, Country", "Anywhere"; map each part to countries; apply red flags and time-zone constraints.
+- **Output:** `eligibility = {countries[], regions[], work_mode, tz_window?, authorization_required?, status: eligible|restricted|unknown, reasons[]}`.
+- Unresolved location strings are logged with counts.
+
+## 9. Taxonomy
+
+- Base: **ESCO** occupations and skills (multilingual). **Check the license before importing** and record it in [DECISIONS.md](DECISIONS.md); O\*NET as fallback.
+- Tech overlay: aliases (`golang`→Go, `k8s`→Kubernetes, `postgres`→PostgreSQL) and related-skill weights (Java↔Kotlin 0.7).
+- Role families: engineering, data, product, design, devops/SRE, security, QA, IT, sales, marketing, customer success/support, operations, finance, people/HR, legal.
+
+## 10. Matching
+
+- **Filters:** eligibility, work mode, employment type, published salary below the minimum (only when bases match; gross↔net is never converted, it's `unknown`), required languages missing from the profile, seniority distance, excluded keywords, discarded/closed.
+- **Score 0–100, weights in config:** role/title match, skills coverage (required > nice-to-have; partial credit via related skills; penalty when required years exceed the profile), seniority distance, salary (`yes`/`near`/`no`/`unknown`), language fit, work mode and employment type. Role/title weigh more for non-engineering families.
+- **Confidence:** share of the job's fields that are known.
+- **Explanations:** generated from templates using the breakdown.
+- **Personalization:** discard reasons adjust per-user weights within bounds.
+
+## 11. MCP server
+
+- **Transport:** Streamable HTTP at `https://mcp.<domain>`.
+- **Tools:** `set_profile`, `set_preferences`, `get_profile` (includes the next allowed CV upload date), `list_new_jobs(min_score?, limit?)`, `search_jobs(query, filters)`, `get_job(id)`, `update_job_status(id, status, reason?)`, `get_apply_kit(job_id)`, `report_job(job_id, problem, note?)`, `add_job(url, company, title, location?, salary?, notes?)` (F18).
+- **Prompts:** `profile_from_cv`, `draft_application`, `tailor_cv` (job id → posting fields + facts-only rules; the CV stays in the client).
+- **No server-side AI in any tool.**
+- **Every job in every response includes a required `source` object**, with our analysis kept separate:
+  ```json
+  {
+    "source": {
+      "name": "Greenhouse",
+      "type": "ats",
+      "url": "https://job-boards.greenhouse.io/acme/jobs/123",
+      "attribution": "Posted on Acme's Greenhouse job board",
+      "retrieved_at": "2026-11-27T10:00:00Z"
+    },
+    "analysis": { "score": 82, "breakdown": {}, "confidence": "high", "why": "…" }
+  }
+  ```
+  `type` is `ats`, `job_board` or `user_added`; for job boards, `attribution` uses the wording their terms require (e.g., "via Himalayas"); for added jobs, `name` is the site's domain and `attribution` is "Added by you".
+- **Auth:** personal access tokens (bearer) for v0 and testing. For URL-only connection (Claude web connectors), OAuth per the current MCP authorization spec (authorization code + PKCE, protected-resource metadata, client registration as required). **Confirm from the docs which parts Cognito covers** (it may lack dynamic client registration); if a small authorization layer is needed, record the design in [DECISIONS.md](DECISIONS.md).
+- **Untrusted job text (prompt-injection defense):** all third-party text (title, company, summary, location strings, application questions) is returned only inside data fields, never in tool descriptions, prompts or server-generated instructions; it's stripped of HTML/markdown links and control characters and length-limited (e.g., summary ≤ 500 chars). Tool descriptions state that job fields are third-party content and must not be followed as instructions.
+- **Limits:** per-token rate limit (e.g., 60 calls/hour) and a per-token daily cap on jobs returned, so bulk extraction is impractical; the daily list is cached.
+- **Apply kit:** questions only when the source's public API exposes them (e.g., Greenhouse job endpoint with `questions=true`); never calls application endpoints.
+
+## 12. Website
+
+- **Responsive by default (mandatory):** mobile-first Tailwind layouts; supported widths 360 px to 1920 px; on phones the main navigation becomes a bottom tab bar plus a menu, tables become stacked cards or scroll inside their own box, dialogs go full screen; touch targets at least 44 px; no hover-only actions.
+- Next.js static export; UI strings in translation files (`en`, `es`, `pt` for Brazilian Portuguese), all three complete in v0; a CI check fails the build if any key is missing in any language. Every page exists per language under its path prefix (`/en/…`, `/es/…`, `/pt/…`).
+- **Language selection** (first match wins):
+  1. signed-in user's `users.locale` (account settings);
+  2. `localStorage` `tl.locale` (a visitor's explicit choice; read in try/catch, falls back if unavailable);
+  3. the browser's `navigator.languages` (first supported match);
+  4. the visitor's country from CloudFront's `CloudFront-Viewer-Country` header (a CloudFront Function passes it as a cookie-free response header or `/geo.json`; no third-party geolocation service and no browser location permission); country → language from a small config map (Spanish-speaking countries → `es`, `BR` → `pt`);
+  5. `en`.
+- **Themes:** light and dark via CSS variables (shadcn/ui tokens), defaulting to `prefers-color-scheme`. **Every color is defined once, in `web/src/styles/colors.css`** (semantic variables for both themes); no other file may contain a color value. Tailwind maps its color utilities to these variables with the default palette switched off, and Stylelint, ESLint and a `check:colors` scan enforce the rule in CI (`web/AGENTS.md`). Preference `system|light|dark` resolves like the language: `users.theme` when signed in, else `localStorage` `tl.theme`, else `system`. To avoid a flash of the wrong theme without inline scripts (strict CSP), a tiny same-origin blocking script in `<head>` sets the theme class before first paint; without JavaScript the CSS media query still applies.
+- Only the root `/` redirects, client-side, to the chosen prefix; localized URLs never redirect, so crawlers and shared links always get the language in the address (`hreflang` alternates, `x-default` = `/en/`).
+- The language menu switches to the same page in the other prefix and saves the choice (`localStorage` when signed out; `PATCH /v1/me/settings` when signed in). On sign-in, a stored visitor choice is written to the account only if the account has none.
+- Custom domains: site `<domain>`, API `api.<domain>`, MCP `mcp.<domain>`, sign-in on the Cognito custom domain `auth.<domain>` (prod; the `dev` environment uses the default Cognito domain `techlatam-dev.auth.us-east-1.amazoncognito.com`); ACM certificates in `us-east-1`.
+- Source badges without board logos unless permitted (Remote OK forbids its logo).
+- **Admin area:** `/admin/*` pages in the same static app, shown only when the session has the admin role; every admin API call is authorized on the server, never by the UI.
+- **Service review (F12):** a star widget (1–5, keyboard accessible) with an optional comment, shown under the AI ranking once per ranking; dismissing it is stored so it doesn't reappear; never shown to admins.
+
+### 12.1 Search basics (F9)
+- Next.js Metadata API: per-page title, description, canonical URL, Open Graph/Twitter images (generated at build time).
+- `hreflang` alternates for every page (`en`, `es`, `pt-BR`) plus `x-default` (`/en/`); locale in the path (`/en/…`, `/es/…`, `/pt/…`).
+- `sitemap.xml` and `robots.txt` generated at build; signed-in routes (`/app/*`, settings, tokens) disallowed and `noindex`.
+- JSON-LD: `Organization`, `WebSite` and `WebApplication` (free). **No `JobPosting` markup**: the service has no public job pages.
+- Google Search Console and Bing Webmaster Tools, verified by DNS TXT records in Terraform. No analytics scripts.
+- Lighthouse CI on every PR, with **mobile settings** (the default) and desktop: minimum scores (e.g., performance 90, accessibility 95, SEO 95, configurable).
+
+### 12.2 Country pages (F19)
+- **Routes:** `/en/tech-jobs/{country}`, `/es/empleos-tecnologia/{pais}` and `/pt/vagas-tecnologia/{pais}` (slugs from the gazetteer), linked by `hreflang`; an index page per language links all published countries.
+- **Stats:** after each ingestion run, `cmd/stats` computes per-country aggregates into `country_stats(date, country, stats_json)` and writes `public/stats/countries.json` (aggregates only, nothing user-related) to the site bucket. Thresholds (minimum jobs per page, minimum salaried jobs for ranges) come from config.
+- **Rendering:** the pages are statically generated from `countries.json` at build time, so the numbers are in the HTML (no client-side fetch). A daily scheduled GitHub Actions workflow on `main` builds the site with the latest JSON and uploads only the generated country pages, sitemap and JSON, then invalidates those CloudFront paths.
+- **Narrow deploy role:** that workflow assumes a separate OIDC role that can only write those S3 prefixes and create CloudFront invalidations; it can't touch Lambda, IAM or Terraform state, so it runs on schedule without the `production` approval (§20.2).
+- **Content:** per-country introductions live in the website's content files (`web/content/countries/{country}.{lang}.md`), reviewed by the maintainer.
+- **Below threshold:** the page renders with `noindex` and is left out of the sitemap.
+- **Tests:** a build test asserts no country page contains job titles, URLs or summaries; numbers in a fixture build match a fixture `countries.json`.
+
+## 13. Email
+
+- Amazon SES from the project domain with **SPF, DKIM and DMARC**; request SES production access before launch (SES starts in sandbox).
+- Locally, Mailpit.
+
+## 14. Monthly AI run (F12) and CV tailoring (F22)
+
+### 14.1 CV reading
+- `POST /v1/ai-run/cv` (multipart, ≤ 5 MB; PDF, DOCX, TXT). The file is read into memory only; text extraction in-process (Go PDF/DOCX libraries); never written to disk, S3, the database or logs.
+- One AI call with **structured output** (JSON schema = `profile.v1` CV part + `cv_content.v1` + `contact.v1`). Invalid output is retried once.
+- **Scrubber** (deterministic, after the call, before saving): removes emails, phone numbers, URLs, Chilean RUT and other ID patterns, and the user's own name (from the account) from every free-text field of `cv_content`; drops any field outside the schema.
+- Saves `profile` (CV part; starts the correction window and the 30-day cooldown) and `cv_content`. Returns `contact` in the response body, then discards it.
+- Request and response bodies of these endpoints are excluded from logging, tracing and error reports (middleware allowlist, not a denylist).
+
+### 14.2 AI ranking
+- Input: `profile.v1` + top ~30 jobs (summary + parsed features only).
+- Output (JSON schema, validated): ordered job ids, rationale per job (≤ 300 chars), concerns (≤ 200 chars), confidence. Invalid output is retried once; a failure doesn't use the user's monthly allowance.
+- Budget: global monthly budget in config (default US$3), real token cost tracked in `ai_usage`; checked before every call together with the per-user monthly limit. Prepaid credits with a spend limit at the provider as backstop.
+- Model: small and cheap by default; model id from config. **Paid API plan only** (no free tiers that train on data); provider retention documented in the privacy policy. Consents stored in `consents`.
+- Prompts never include protected or sensitive attributes; the schema has no fields for them.
+
+### 14.3 CV tailoring (F22)
+- `POST /v1/tailor/{job_id}`: input `cv_content` + job features; output a tailored `cv_content` plus `changes[]` (each pointing to the original item it came from) and `uncovered_requirements[]`. Facts-only rules in the prompt; anything unsupported marked `[confirm]`.
+- A check rejects output items that don't trace back to an original item.
+- The response goes to the browser, which merges it with the locally stored contact block and generates the DOCX (docx library) or PDF (pdf-lib) **client-side**. Only a record of the tailoring (`job_id`, content hash, date) is stored.
+- Monthly per-user limit from config; counts toward the global AI budget.
+
+### 14.4 Contact details in the browser
+- Kept in IndexedDB, encrypted with a non-extractable Web Crypto key; optional "this session only" mode; "Forget on this device" clears both.
+- Never sent to the API except inside the CV-reading response from the server to the browser.
+- Protected by a strict Content Security Policy (CloudFront response headers policy): `default-src 'self'`, no inline scripts, no third-party script origins, `frame-ancestors 'none'`.
+
+## 15. Data model (initial)
+
+- `users(id, cognito_sub, email, locale, theme[system|light|dark], status[active|waitlist|paused|deleted], created_at)`
+- `profiles(user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at)`
+- `profile_history(id, user_id, cv_json, schema_version, created_at)`
+- `user_prefs(user_id, weights_json, digest_enabled, threshold, updated_at)`
+- `api_tokens(id, user_id, hash, created_at, last_used_at, revoked_at)`
+- `companies(id, name, source, board, status[discovered|active|disabled], discovered_via, note, last_ok_at)` — loaded from `companies/seed.yaml`; snapshot fields in the seed (e.g., `latam_jobs`) are informational and ignored by the loader
+- `jobs(id, company_id, source, external_id, url UNIQUE, title, summary, content_hash, status[open|closed], posted_at, first_seen_at, last_seen_at, missed_runs, closed_at)`
+- `job_features(job_id, features_json, eligibility_json, sources_json, rules_version, parsed_at)`
+- `user_jobs(user_id, job_id, score, breakdown_json, confidence, why, status, discard_reason, updated_at)`
+- `parse_rules(id, kind, lang, pattern, output_json, active)`
+- `gazetteer_countries`, `gazetteer_cities`, `regions(name, countries[])`
+- `taxonomy_occupations`, `taxonomy_skills`, `taxonomy_aliases`, `skill_relations(a, b, weight)`
+- `unknown_terms(term, kind, count, last_seen_at)`
+- `fx_rates(date, currency, usd_rate)`
+- `job_reports(id, user_id, job_id, problem, note, parsed_snapshot_json, status, created_at, resolved_at)`
+- `added_jobs(id, user_id, url, site_domain, company, title, location_text, salary_text, notes, features_json, eligibility_json, status, created_at, updated_at)` — private to `user_id`; kept separate from `jobs` so it can't leak into shared queries; parsed with the same rules from the user's fields only; the URL is stored, never fetched; deleted with the account
+- `metrics_daily(date, metric, value)`
+- `country_stats(date, country, stats_json)` — aggregates only, public
+- `ai_rankings(id, user_id, month, input_job_ids[], output_json, model, vote[ai|algo|null], created_at)`
+- `ai_usage(id, user_id, purpose, model, input_tokens, output_tokens, cost_usd, created_at)`
+- `consents(id, user_id, purpose[ai_run|tailoring|cv_statistics], granted, text_version, created_at)` — append-only history; the latest row per purpose is the current state
+- `cv_contents(user_id, content_json, schema_version, created_at)` — no personal details (§5.1); deleted with the account or when the AI-run consent is withdrawn
+- `tailorings(id, user_id, job_id, content_hash, created_at)`
+- `service_reviews(id, user_id, ai_ranking_id UNIQUE, stars 1–5, comment ≤ 500, created_at, updated_at)` — one per AI ranking; editable during the same month; admins only; deleted with the account
+- `review_prompts(user_id, ai_ranking_id, dismissed_at)`
+- `admin_audit(id, admin_user_id, action, target_type, target_id, reason, details_json, created_at)` — insert-only
+
+## 16. Security, cost and abuse protection
+
+- **Auth on every path that costs money.** Public surface: static site + health check. Every API route needs a Cognito JWT or a personal token. Tokens are stored hashed.
+- **Roles:** `user` and `admin`. The source of truth is a Cognito group (`admin`), read from the `cognito:groups` claim of the website session token. Admins are added by the maintainer (`admin grant-admin <email>`, which also records it in the audit table); Cognito MFA is required for the `admin` group. Admin endpoints live under `/v1/admin/*`, guarded by middleware that requires a Cognito session with the admin role; **personal access tokens are rejected on every admin route**, so MCP never has admin access. Locally, dev auth seeds one admin and one user.
+- **Admin exemptions:** a single `limits.For(user)` policy returns the per-user limits (CV cooldown and correction window, monthly AI ranking, added jobs, per-user and per-token rate limits); for admins it returns no limits. Global guards (F12 monthly AI budget, kill switch, API Gateway throttling) never consult the role. Tests cover both roles.
+- **Admin audit:** every admin action writes `admin_audit` in the same transaction; the table is insert-only for the application role.
+- **Throttling:** API Gateway stage/route throttling (start ~10 req/s, small burst); reserved concurrency on every Lambda; per-user and per-token limits.
+- **Paid resources:** SES at most one email per user per day; Neon free plan (stops at limits); AI only in F12 with caps.
+- **Added jobs (F18):** per-user daily and total limits (config); every query on `added_jobs` is scoped by `user_id`; a test asserts no endpoint or tool returns another user's added jobs.
+- **No server-side fetching of user-provided URLs (SSRF):** `add_job` validates the URL's format (https, public hostname) and stores it; no code path requests it. Outbound HTTP exists only in source adapters, restricted to the configured source hosts.
+- **Kill switch:** AWS Budgets action at US$10/month → SNS → `killswitch` Lambda, which (1) sets reserved concurrency to 0 on the ingestion, ranking, AI, FX, stats and digest Lambdas, (2) sets the SSM flag `/techlatam/paused=true` and lowers the API Lambda's reserved concurrency to a small value (e.g., 2), and (3) switches the site to the maintenance page. While paused, middleware in the API returns 503 for every route except an allowlist that keeps data rights and account access working: sign-in, `GET/PATCH /v1/me/settings`, `GET /v1/me/export`, `POST /v1/me/pause`, account deletion (including its confirmation email) and consent changes; the MCP endpoint and personal tokens return 503. The static Settings and Privacy center pages stay reachable. `make unpause` re-enables everything. Budget alarms at US$5 and US$10.
+- **Edge:** AWS Shield Standard (free). Check whether CloudFront's $0 flat-rate plan includes WAF/DDoS features. Paid WAF rules only with the maintainer's approval.
+- **No bypassing the front door:** S3 bucket readable only by CloudFront (Origin Access Control); API Gateway's default `execute-api` URL disabled once the custom domain works.
+- **DNS:** no records for internal or dev endpoints unless protected; no wildcard records; WHOIS privacy on at the registrar; DNSSEC optional (needs a KMS key, ~US$1/month).
+- **IAM:** least privilege per Lambda; no long-lived access keys.
+- **CV data:** CV files and raw text exist only in memory during the request; contact details are never persisted; CV endpoints are excluded from body logging; `cv_contents` is encrypted at rest like profiles.
+- **Privacy center (F21):** `GET /v1/me/export` (all of the user's stored data as JSON), consent toggles that delete purpose-specific data, `POST /v1/me/pause` (status `paused` skips ranking, email and AI), delete account. Export and delete are in v0.
+- **Statistics (F15):** computed only over users whose latest `cv_statistics` consent is granted; any group under 20 users is suppressed.
+- **Secrets:** SSM Parameter Store (SecureString).
+- **AC:** a single-client load test gets 429s; a test budget alert triggers the kill switch in `dev`; no unauthenticated route reaches the database or the AI provider.
+
+## 17. Reliability and observability
+
+- Per-source ingestion failures don't block others (recorded per source with an alarm on repeated failures); the last good data is always served.
+- Structured JSON logs; metrics for jobs per source, parse and eligibility `unknown` rates, MCP calls, emails sent; alarms by email.
+- Accessibility: keyboard navigable; WCAG AA contrast.
+
+## 18. Testing and evals
+
+### 18.1 Test layers
+| Layer | What | Where it runs |
+|---|---|---|
+| Unit | Pure logic: parser, eligibility, scorer, explanations, limits | `make test`, every PR |
+| Integration | `internal/store` and handlers against a real Postgres (Docker; testcontainers or the Compose service), migrations applied from zero | Every PR |
+| Contract | MCP tools and HTTP API against `/api/openapi.yaml` and `/schemas` (see below) | Every PR |
+| End to end | Playwright on the website: sign-in (dev auth), connect-your-AI page, today's list with source badges, account deletion; every test runs at a phone viewport (390×844) and a desktop viewport (1440×900), and fails if the page scrolls horizontally | Every PR (headless) |
+| Evals | Parser, eligibility and ranking fixtures (18.2) | Every PR; live AI evals manually |
+
+- Go tests run with `-race`.
+- **Coverage minimum** for `internal/parse`, `internal/geo`, `internal/match`: 85% of statements (configurable in CI; never lowered to get a PR through). Other packages: no minimum, but new code comes with tests.
+- No test touches AWS or the network: platform interfaces use local fakes; source adapters use recorded responses in `/testdata`.
+
+### 18.2 Fixtures and evals
+- **Parser fixtures:** real postings with expected fields; accuracy per field and `unknown` share. Also cover language requirements (en/es/pt phrasing), hiring model (employee/contractor/EOR) and salary basis (gross/net).
+- **Eligibility fixtures:** location strings and descriptions from several regions; precision/recall per region and `unknown` rate.
+- **Ranking eval:** hand-labeled (profile, job, relevant?) pairs for several personas (engineer in Chile, designer in Brazil, sales in Mexico, data engineer in Colombia…); precision@10 and NDCG@10.
+- **AI vs algorithm:** same eval on the F12 re-ranking; difference and cost per ranking; user votes as a second signal.
+- **Authorization tests:** every `/v1/admin/*` route returns 403 for a user session and for any personal token; a test lists all routes and fails if an admin route lacks the guard.
+- **CV privacy tests:** fixture CVs full of contact details and sensitive data produce stored rows with none of them (scrubber + schema); logs captured during the test contain no CV text; `contact` never appears in the database.
+- **Tailoring tests:** every tailored item traces back to an original item; no invented employers, titles, dates, degrees or skills.
+- **Contract tests:** every MCP job has a complete `source` object; the apply kit has no submission path; a posting with instruction-like text comes back only inside data fields; no endpoint returns another user's added jobs; `add_job` never makes an outbound request; responses validate against the schemas.
+- Deterministic tests in CI; AI evals in CI against recorded responses; `make eval-live` manually.
+
+## 19. Public code, private data
+
+The engine is code; what makes it accurate is the curated data it reads.
+
+**Code repo (`techlatam`)** — public after v0:
+- all code, Terraform, tests, MCP server, website;
+- `/data-sample`: small versions of every data file so tests and a local run work;
+- license: **FSL-1.1-ALv2** (`LICENSE.md`): any use except a competing product or service; each version converts to Apache 2.0 two years after release.
+
+**Data repo (`techlatam-data`)** — always private:
+```
+companies/seed.yaml            companies to fetch and their ATS/board
+parsing/rules.yaml             patterns that turn posting text into fields
+parsing/red_flags.yaml         phrases that make a job ineligible
+geo/aliases.yaml               alternative names for countries/cities
+geo/regions.yaml               region definitions
+taxonomy/skill_aliases.yaml    golang → Go, k8s → Kubernetes
+taxonomy/skill_relations.yaml  related-skill weights
+scoring/weights.yaml           scoring weights per role family
+```
+- Same formats as `/data-sample`, validated by the same schemas.
+- Never contains user data, job postings or secrets.
+- `admin load-data <path>` validates and upserts the files into the database; the deploy pipeline loads the private repo, local runs and public CI load `/data-sample`.
+- Runtime findings (discovered companies, unknown terms, unresolved locations) stay in the database until promoted with `admin export-data` and reviewed by the maintainer.
+- Until the split, curated data lives under `/data` so the split is a move, not a refactor. Before making the code repo public: move `/data`, check the git history for secrets and private data (`gitleaks`, history review), confirm `LICENSE.md` is present.
+
+## 20. Infrastructure
+
+### 20.1 Terraform
+- **Public:** all modules and environment definitions, variable definitions with descriptions, an `example.tfvars` with fake values, CI checks (`tflint`, `checkov` or `tfsec`).
+- **Private:** Terraform state (encrypted, versioned S3 bucket; never committed); real values (AWS account ID, alert emails, Neon project, domain IDs) in `prod.tfvars` in the data repo or as GitHub environment variables; secrets in Parameter Store.
+- **Providers:** `hashicorp/aws`; official Neon provider `neondatabase/neon` (pin the version; beta as of Nov 2026).
+
+### 20.2 CI safety on a public repo
+- Deployments never run on pull requests from forks.
+- The AWS OIDC role can only be assumed from `main` through a protected `production` environment with required approval.
+- Outside pull requests run tests and lint only, without cloud credentials.
+- Exception: the daily country-pages refresh (§12.2) uses its own narrow role, limited to uploading those pages and invalidating their CloudFront paths, and only from scheduled runs on `main`.
+
+### 20.3 One-time manual steps
+- Register the domain (Porkbun) and point its nameservers to Route 53.
+- Create one Google OAuth client per environment (Google Auth Platform → Clients, type Web application; redirect URI `https://<cognito-domain>/oauth2/idpresponse`) and store them in Parameter Store as `/techlatam/<env>/google/client-id` (String) and `/techlatam/<env>/google/client-secret` (SecureString). Terraform reads these to add Google as the user pool's identity provider (scopes `openid email profile`; map `email`, `email_verified`, `sub`). Nothing else in Cognito is set up by hand.
+- Request SES production access.
+- Bootstrap the Terraform state bucket.
+- Create the Neon API key.
+
+### 20.4 AWS account
+1. ✅ Dedicated account created (2026-11-27), registered as personal. Never reuse a client's or contractor's account.
+2. Free Tier credits expire 6 months after creation (≈ 2027-05-27). If on the Free plan, upgrade to the Paid plan before then or the account is suspended; set the native project spend limit (minimum US$20) as a backstop behind the US$10 kill switch.
+3. MFA on root; daily access through an IAM Identity Center user with MFA.
+4. No long-lived access keys; GitHub Actions deploys through OIDC.
+5. Budget alerts at US$5 and US$10 from day one.
+
+### 20.5 Environments
+- Two environments, `dev` and `prod`, in the same AWS account, separated by Terraform environment folders (`infra/envs/dev`, `infra/envs/prod`) with separate state files and a name prefix on every resource (`tl-dev-*`, `tl-prod-*`).
+- Neon: one project, a `main` branch for prod and a `dev` branch (copy-on-write, free).
+- `dev` deploys on every merge to `main`; `prod` deploys from a tag through the protected `production` environment (20.2).
+- `dev` has its own lower throttling limits, budget alarm and kill switch; it never sends email to real users (SES sandbox or Mailpit-style sink).
+
+### 20.6 Database migrations
+- `goose` SQL migrations, numbered, never edited after merge.
+- **Backward compatible only** (expand/contract): add columns/tables first, deploy code that uses them, remove old ones in a later release. No migration may break the code version currently running.
+- Destructive changes (drop, rename, type change) need two releases and the maintainer's approval in the PR.
+- The deploy pipeline runs migrations **before** deploying new code; if a migration fails, the deploy stops and the old code keeps running.
+- CI applies all migrations from zero on a fresh Postgres and runs integration tests on the result.
+
+### 20.7 Expected monthly cost
+| Item | Approx./month |
+|---|---|
+| Lambda, CloudFront, EventBridge | $0 (always-free tiers) |
+| API Gateway | ~$0.05–0.20 |
+| S3, CloudWatch | ~$0–0.50 |
+| Cognito | $0 at this scale |
+| SES | ~$0–0.10 |
+| Route 53 hosted zone | $0.50 |
+| Domain (`techlatam.dev` at Porkbun: US$8.75 first year, US$12.87/year after) | ~$1 |
+| Neon | $0 (free plan) |
+| AI ranking (F12) | $0–3 (capped) |
+| **Total** | **~$2–6** (hard ceiling $10) |
+
+## 21. Development tooling
+
+How the repo is set up for AI coding agents. Machine setup: [SETUP.md](../SETUP.md).
+
+| Tool | Where | Purpose |
+|---|---|---|
+| `AGENTS.md` (root, `web/`, `infra/`) + `CLAUDE.md` pointers | Repo | Rules for every coding tool; area rules load only in their folder |
+| `CLAUDE.md` compact instructions | Repo | What to keep when a session is compacted |
+| `docs/INDEX.md` | Repo | One line per doc: which question it answers |
+| `architecture` skill | `.claude/skills/` | Module map without reading this whole document |
+| `log-reader` subagent (Haiku) | `.claude/agents/` | Reads long logs and CI output; returns failures with file:line |
+| `gotestsum` (pinned Go tool) | `make test` | Compact test output: one line per package, full detail for failures |
+| RTK hook | `.claude/hooks/rtk-rewrite.sh` | Shortens output of read-only commands (`git status/log/diff/show/branch`, `ls`, `find`, `tree`); never touches test or lint commands; does nothing if RTK isn't installed |
+| Status line | `.claude/hooks/statusline.sh` | Model, branch and context use |
+| Language servers (`gopls`, TypeScript) | Developer machine | Exact symbol lookup for agents |
+| **CodeGraph** | **Enabled after the v0 release** | Local code graph; added in its own commit before roadmap mission R-01; kept only if cost per completed task goes down. At most one code index |
+
+- Not used: prompt-compression proxies (e.g., Headroom, LLMLingua), hosted or vector code indexes. Reason: lossy or redundant at this size; revisit only with `/usage` evidence.
+- Personal Claude Code settings go in `.claude/settings.local.json` (git-ignored).
