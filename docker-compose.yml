@@ -29,6 +29,14 @@
 services:
   db:
     image: postgres:18.7-trixie
+    # Parallel work packages and parallel missions each get their own test
+    # database on this one server (AGENTS.md "Worktrees"), and the pool
+    # default is 10 connections per lane — so a stock max_connections of 100
+    # saturates at roughly ten concurrently active lanes, surfacing as an
+    # intermittent "too many clients already" that reads like a flaky test.
+    # Set here rather than with `ALTER SYSTEM`, which writes into the volume
+    # and silently reverts to the default the next time it is discarded.
+    command: ["-c", "max_connections=400"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-techlatam}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-techlatam}
