@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/taxonomy/skill_relations.json",
+  "title": "taxonomy/skill_relations.yaml",
+  "description": "Related-skill weights (ARCHITECTURE §15, §19; data-model.md M3 `skill_relations(a, b, weight)`). The database stores each symmetric pair once with `CHECK (a < b)` (data-model.md M3 '[added]'), so a sample or curated file that lists both (a, b) and (b, a) for the same pair would be wrong, not merely redundant — this schema does not enforce the ordering itself (JSON Schema cannot compare two sibling string values), so it is carried here as a description for the loader and any reviewer to check by hand.",
+  "type": "array",
+  "maxItems": 200000,
+  "items": {
+    "type": "object",
+    "properties": {
+      "a": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "b": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "weight": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000,
+        "description": "Relation strength; bounded to rule out negative or runaway values, not normalized to a fixed scale by this schema."
+      }
+    },
+    "required": ["a", "b", "weight"],
+    "additionalProperties": false
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/contact.v1.json",
+  "title": "contact.v1",
+  "description": "Contact details extracted from a CV. Returned in the HTTP response of the CV-reading endpoint ONLY and never persisted server-side (ARCHITECTURE §5.1, §14.1, §14.4; charter: 'never store ... contact details ... contact details are only returned to the browser'). There is deliberately no database table for this shape — data-model.md's schema table (§3) lists it with 'nothing' in the Persisted column, so its absence from the data model reads as a design decision, not an oversight. The browser is the only place this data is kept after the response (encrypted in IndexedDB, ARCHITECTURE §14.4); it is never sent back to the API except inside that one response.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 320
+    },
+    "phone": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "city": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "links": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 500
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -3,6 +3,15 @@ project:
   slug: techlatam
   node_id: 68464ee4d60f
   build_id: a191cf5f-56e2-5690-9af3-1be5f6386f1c
+  # Remap the Software Dev Kitty defaults (src/, tests/) onto this project's real
+  # layout. Go keeps library code under internal/ with entrypoints in cmd/
+  # (docs/ARCHITECTURE.md section 4), and Go colocates tests with their source as
+  # _test.go files -- so there is no separate tests/ tree and both keys point at
+  # the same directory. Per ADR project-path-convention-override-precedes-doctrine,
+  # this block takes precedence over the mission's packaged paths.
+  path_conventions:
+    workspace: internal/
+    tests: internal/
 vcs:
   type: git
 agents:

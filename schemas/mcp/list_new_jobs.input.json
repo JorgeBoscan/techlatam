@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/list_new_jobs.input.json",
+  "title": "list_new_jobs input",
+  "description": "Both arguments are optional; omitting them returns the default daily list (contracts/mcp-tools.md). No field here would require a model call to populate (C-005).",
+  "type": "object",
+  "properties": {
+    "min_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "Bounded so a single call cannot be used for bulk extraction (ARCHITECTURE §11's per-token daily cap on jobs returned)."
+    }
+  },
+  "additionalProperties": false
+}

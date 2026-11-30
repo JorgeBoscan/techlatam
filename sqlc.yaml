@@ -1,0 +1,20 @@
+# sqlc config (AGENTS.md "Contracts first"; ARCHITECTURE §2).
+#
+# Schema source is the goose migration directory itself, so generated code
+# can never drift from what actually gets applied (FR-011). Query source is
+# internal/store/queries: one representative query per table cluster
+# (WP05 T029), proving generation works across the interesting column
+# shapes — these exist to prove generation, not to serve a feature (C-002).
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "internal/store/migrations"
+    queries: "internal/store/queries"
+    gen:
+      go:
+        package: "store"
+        out: "internal/store"
+        sql_package: "pgx/v5"
+        emit_json_tags: true
+        emit_db_tags: true
+        emit_exact_table_names: false

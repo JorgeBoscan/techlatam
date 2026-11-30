@@ -1,0 +1,3 @@
+# Sample for local runs and public CI (ARCHITECTURE §19).
+golang: Go
+k8s: Kubernetes

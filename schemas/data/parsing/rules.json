@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/parsing/rules.json",
+  "title": "parsing/rules.yaml",
+  "description": "Patterns that turn posting text into fields (ARCHITECTURE §15, §19, §20 `parse_rules`; data-model.md M3). `kind` names the extracted field (e.g. work_mode, seniority) and is left as a bounded string rather than an enum because the parser's set of kinds is config-driven, not fixed by this schema. `lang` is bounded to the three languages parse rules run per (ARCHITECTURE: 'config-driven rules in parse_rules (per language: en, es, pt)').",
+  "type": "array",
+  "maxItems": 20000,
+  "items": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,49}$",
+        "description": "The field this rule extracts, e.g. work_mode, seniority."
+      },
+      "lang": {
+        "type": "string",
+        "enum": ["en", "es", "pt"]
+      },
+      "pattern": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500,
+        "description": "The regular expression matched against posting text."
+      },
+      "output": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The canonical value produced when `pattern` matches, e.g. 'remote' or 'senior'."
+      }
+    },
+    "required": ["kind", "lang", "pattern", "output"],
+    "additionalProperties": false
+  }
+}

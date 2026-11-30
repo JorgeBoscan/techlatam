@@ -32,8 +32,8 @@ Configure Git only if not already set: ask the maintainer for `user.name` and `u
 
 | Tool | Version | How |
 |---|---|---|
-| Go | The version in `go.mod` (`toolchain` line). Before `go.mod` exists: latest stable | Official tarball or Homebrew; make sure `$(go env GOPATH)/bin` is on `PATH` |
-| Node.js | The version in `.nvmrc`. Before it exists: current LTS | Through `fnm` or `nvm` so the version can follow `.nvmrc` |
+| Go | `1.27.4` (`go.mod` `toolchain` line) | Official tarball or Homebrew; make sure `$(go env GOPATH)/bin` is on `PATH` |
+| Node.js | `26.13.1` (`.nvmrc`) | Through `fnm` or `nvm` so the version can follow `.nvmrc` |
 | Python + `uv` | Python 3.12+; `uv` latest | `uv` from its official installer or Homebrew (needed for Spec Kitty and checkov) |
 
 ## 3. Containers (local database and mail)
@@ -43,13 +43,13 @@ Configure Git only if not already set: ask the maintainer for `user.name` and `u
 
 ## 4. Go tools
 
-Pinned Go tools (`gotestsum`, `sqlc`, `goose`, `oapi-codegen`) are declared in `go.mod` with `tool` directives and run with `go tool <name>`; nothing to install globally once `go.mod` exists. Before that, skip them.
+Pinned Go tools (`gotestsum`, `sqlc`, `goose`, `oapi-codegen`) are declared in `go.mod` with `tool` directives and run with `go tool <name>`; nothing to install globally for them.
 
 Install globally:
 
 | Tool | How | Check |
 |---|---|---|
-| golangci-lint **v2** | Official install script or Homebrew; use the version pinned in the Makefile/CI when it exists | `golangci-lint --version` shows 2.x |
+| golangci-lint **2.15.0** | Official install script or Homebrew | `golangci-lint --version` shows 2.15.0 |
 | gopls | `go install golang.org/x/tools/gopls@latest` | `gopls version` |
 | govulncheck | `go install golang.org/x/vuln/cmd/govulncheck@latest` | `govulncheck -version` |
 
@@ -65,15 +65,15 @@ Install globally:
 
 | Tool | Version | How | Check |
 |---|---|---|---|
-| Terraform | The version pinned in `infra/` (`required_version`); before that, latest 1.x | `tfenv` or HashiCorp's apt/Homebrew repository | `terraform version` |
+| Terraform | `1.17.2` (pinned in `infra/`, `required_version`) | `tfenv` or HashiCorp's apt/Homebrew repository | `terraform version` |
 | tflint | latest | Homebrew or the official install script; then `tflint --init` inside `infra/` once it has `.tflint.hcl` | `tflint --version` |
 | AWS CLI v2 | latest | Official installer. **Don't configure credentials**; the maintainer sets up IAM Identity Center login later | `aws --version` |
 
 ## 7. Website tools
 
 - TypeScript language server for agents: `npm install -g typescript typescript-language-server`.
-- Project dependencies: once `web/package-lock.json` exists, run `npm ci` in `web/`.
-- Playwright browsers: once the e2e setup exists, `npx playwright install --with-deps chromium` in `web/`.
+- Project dependencies: `web/package-lock.json` exists now, so run `npm ci --ignore-scripts` in `web/` (supply-chain posture: install scripts stay off). **Required**: without this, `make lint` fails (`eslint: command not found`) and `make test`'s web tests cannot run.
+- Playwright browsers: a separate explicit step, never an install hook — once the e2e setup exists, `npx playwright install --with-deps chromium` in `web/`.
 
 ## 8. Spec-driven workflow: Spec Kitty
 

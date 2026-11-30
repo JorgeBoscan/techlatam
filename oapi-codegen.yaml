@@ -1,0 +1,13 @@
+# Config for `go tool oapi-codegen` (invoked by `make generate`, Makefile
+# line ~41). std-http-server: stdlib net/http, no router dependency
+# (research.md R3). strict-server: typed request/response wrapper. models:
+# Go types for every schema. Output is committed — never hand-edit it
+# (C-006); change this file or api/openapi.yaml and re-run `make generate`.
+package: httpapi
+output: internal/httpapi/openapi.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+output-options:
+  skip-prune: false

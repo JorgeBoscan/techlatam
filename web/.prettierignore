@@ -1,0 +1,19 @@
+.next/
+out/
+node_modules/
+package-lock.json
+src/types/api.d.ts
+
+# Owned by other work packages, not reformatted here (WP07 does not own
+# these files — see the WP07 task's scope boundaries).
+AGENTS.md
+CLAUDE.md
+content/legal/
+
+# tsconfig.json: also not owned by WP07, but listed separately because the
+# reason differs — Next 16.4.6 unconditionally rewrites this file's
+# formatting and "jsx" value on every `next build`/`next dev`
+# (node_modules/next/dist/lib/typescript/writeConfigurationDefaults.js), so
+# the committed file must already match Next's own output or every build
+# dirties the tree. Prettier must never reformat it back out of that shape.
+tsconfig.json

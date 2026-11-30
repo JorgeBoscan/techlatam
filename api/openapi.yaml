@@ -1,0 +1,355 @@
+# The approved v0 HTTP surface — 16 operations, transcribed verbatim from
+# kitty-specs/v0-01-local-foundations-01M8M2EM/contracts/http-surface.yaml.
+# Approved by the maintainer on 2026-11-29 (plan.md "Approved v0 HTTP
+# surface" table, decisions plan.contracts.route-list-approval and
+# plan.contracts.route-edge-cases). This file is the source of truth
+# `make generate` reads (C-006) — never add, rename or remove an operation
+# here without a new approval; raise a disagreement instead of editing
+# around it.
+#
+# Shapes marked `x-provisional: true` belong to the lane that implements the
+# feature (research.md R10); they are intentionally not fully expanded here.
+openapi: 3.1.0
+info:
+  title: TechLatam API
+  version: 0.0.0
+  description: >-
+    MCP-first job feed for people in Latin America. Every route below except
+    /healthz requires authentication (ARCHITECTURE §16: the only public API
+    surface is the health check). Routes whose behaviour belongs to a later
+    lane return 501 with the standard error body.
+
+servers:
+  - url: http://localhost:8080
+    description: local
+  - url: https://api.techlatam.dev
+    description: production
+
+tags:
+  - name: ops
+  - name: account
+  - name: profile
+  - name: jobs
+  - name: admin
+
+# Document-level default: cognitoSession. A route that forgets to declare
+# its own security is closed by default rather than open (ARCHITECTURE §16).
+security:
+  - cognitoSession: []
+
+components:
+  securitySchemes:
+    cognitoSession:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Website session token. The only scheme accepted on /v1/admin/*.
+    personalToken:
+      type: http
+      scheme: bearer
+      description: >-
+        Personal access token used by MCP clients. Stored hashed. Never
+        grants admin rights — rejected on every /v1/admin/* route
+        (ARCHITECTURE §16).
+
+  schemas:
+    Error:
+      $ref: '../schemas/error.v1.json'
+    Source:
+      $ref: '../schemas/source.v1.json'
+    Analysis:
+      $ref: '../schemas/analysis.v1.json'
+    Profile:
+      # profile.v1.json uses JSON Schema `$defs` internally, which
+      # oapi-codegen cannot resolve into a Go type (local $ref depth limit).
+      # x-go-type keeps this schema in the contract for documentation and
+      # future validation while generating an opaque payload; the PUT
+      # /v1/me/profile body is x-provisional anyway (research.md R10) and
+      # internal/schema (WP04) is the real validator against profile.v1.
+      $ref: '../schemas/profile.v1.json'
+      x-go-type: json.RawMessage
+      x-go-type-import:
+        path: encoding/json
+    Job:
+      type: object
+      additionalProperties: false
+      required: [id, title, company, source]
+      description: >-
+        A job as returned anywhere. `source` is REQUIRED (FR-008). All
+        third-party text is data only, sanitized and length-limited.
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, maxLength: 300 }
+        company: { type: string, maxLength: 200 }
+        summary: { type: string, maxLength: 500 }
+        source: { $ref: '#/components/schemas/Source' }
+        analysis: { $ref: '#/components/schemas/Analysis' }
+      x-provisional: true
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+      description: Opaque cursor for endless scrolling (F9).
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+
+  responses:
+    NotImplemented:
+      description: >-
+        Declared route whose behaviour belongs to a later lane. Distinct
+        from 404 (wrong path) and 503 (kill switch).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: >-
+        Authenticated but not permitted. Returned to a user session and to
+        any personal access token on an /v1/admin/* route.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServicePaused:
+      description: Kill switch active (ARCHITECTURE §16).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+paths:
+  # ─── 1. operations ────────────────────────────────────────────────────────
+  /healthz:
+    get:
+      tags: [ops]
+      operationId: getHealth
+      summary: Liveness and readiness.
+      security: []          # the only unauthenticated route in the whole API
+      responses:
+        '200':
+          description: Healthy.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  version: { type: string }
+        '503': { $ref: '#/components/responses/ServicePaused' }
+
+  # ─── 2. account (F1, F21) ─────────────────────────────────────────────────
+  /v1/me:
+    get:
+      tags: [account]
+      operationId: getMe
+      summary: The signed-in user.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [account]
+      operationId: deleteMe
+      summary: Delete my account (F1, F21 — in v0).
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me/settings:
+    patch:
+      tags: [account]
+      operationId: patchMySettings
+      summary: Locale and theme (ARCHITECTURE §12).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                locale: { type: string, enum: [en, es, pt] }
+                theme: { type: string, enum: [system, light, dark] }
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me/export:
+    get:
+      tags: [account]
+      operationId: getMyExport
+      summary: Download my data (F21 — in v0).
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me/pause:
+    post:
+      tags: [account]
+      operationId: pauseMe
+      summary: >-
+        Pause my account. Declared in v0 only so the kill-switch allowlist
+        (ARCHITECTURE §16) names a real route; the Privacy center lane
+        implements it.
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me/tokens:
+    get:
+      tags: [account]
+      operationId: listMyTokens
+      summary: Name, created date and last use. Never the token itself.
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [account]
+      operationId: createMyToken
+      summary: >-
+        Create a personal access token. The plaintext is returned in this
+        response and never again; only a hash is stored (F1, §16).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me/tokens/{id}:
+    delete:
+      tags: [account]
+      operationId: revokeMyToken
+      summary: Revoke immediately (F1).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ─── 3. profile (F2) ──────────────────────────────────────────────────────
+  /v1/me/profile:
+    get:
+      tags: [profile]
+      operationId: getMyProfile
+      summary: Profile, including the next allowed CV upload date.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [profile]
+      operationId: putMyProfile
+      summary: >-
+        Replace the CV part. Subject to the 30-day limit and 24-hour
+        correction window (§5). Never stores a CV file, raw CV text or
+        contact details.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Profile' }
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me/preferences:
+    put:
+      tags: [profile]
+      operationId: putMyPreferences
+      summary: Preferences. Never rate-limited by the CV cooldown (F2).
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ─── 4. jobs (F7, F9) ─────────────────────────────────────────────────────
+  /v1/jobs:
+    get:
+      tags: [jobs]
+      operationId: listJobs
+      summary: >-
+        The user's ranked list (Today). Tabs New / Saved / All matches are
+        filters on this route, not separate routes. Every item carries a
+        complete `source` object.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: tab
+          in: query
+          schema: { type: string, enum: [new, saved, all] }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200 }
+          description: Search within the user's own matches (F9 search basics).
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/jobs/{id}:
+    get:
+      tags: [jobs]
+      operationId: getJob
+      summary: One job, with its complete `source` object.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/jobs/{id}/status:
+    patch:
+      tags: [jobs]
+      operationId: updateJobStatus
+      summary: >-
+        Move a job on the applications board (F9). The status value set is
+        the matching lane's design.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ─── 5. admin (F11) ───────────────────────────────────────────────────────
+  /v1/admin/users:
+    get:
+      tags: [admin]
+      operationId: adminListUsers
+      summary: >-
+        Email, status and activity counts only — never profiles (F11). The
+        one v0 admin route: it exists so the admin scheme has something to
+        apply to and the "personal tokens never reach admin" test has a
+        target.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }

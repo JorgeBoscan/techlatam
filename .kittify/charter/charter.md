@@ -52,8 +52,57 @@ A linter exception needs a reason on the same line. A known false-positive vulne
 
 Amendments run through `/spec-kitty.charter` and merge as a pull request, updating `docs/PRD.md` or `docs/ARCHITECTURE.md` when scope or design changes, and recording the date and reason in `docs/DECISIONS.md`.
 
-## Known gap: Go doctrine is not active yet
+## Go doctrine: activated locally, because Spec Kitty ships none
 
-`charter generate` detected the active language set as **typescript only**, because no `go.mod` exists yet — so Go-scoped doctrine is scope-filtered out. **Re-run `spec-kitty charter generate --from-interview` once `go.mod` lands**, so Go toolguides and conventions activate. Until then the Go rules above are enforced by `AGENTS.md` and CI rather than by doctrine.
+Go **is** in the active language set — `Languages: go, typescript`. That took a
+local artifact, not a regeneration, and the history is worth keeping because the
+first two explanations were wrong.
+
+An earlier note claimed Go was inactive because no `go.mod` existed, and told
+the reader to re-run `spec-kitty charter generate --from-interview` once it
+landed. `go.mod` landed with mission v0-01, the regeneration was run, and
+nothing changed. The real cause, verified against Spec Kitty 4.0.0rc8: the
+built-in detector recognises no Go token at all (`Go`, `Golang` and `golang`
+each resolve to nothing), the doctrine-scoped vocabulary was `css, html, java,
+javascript, jvm, php, python, twig, typescript`, and no Go toolguide ships.
+
+The fix is `.kittify/charter-packs/toolguides/go-project-conventions.toolguide.yaml`,
+a project-layer toolguide declaring `applies_to_languages: [go]`. One such
+artifact puts `go` into the doctrine vocabulary, after which this project's
+existing interview answer — which already says "Go for the API, MCP server and
+ingestion" — resolves. No re-interview was needed. Verified before and after:
+`typescript` alone, then `go, typescript`, with nothing else in the context
+changing.
+
+**What that buys, and what it does not.** It unlocks scope: any Go-scoped
+doctrine, whether shipped upstream later, supplied by an org pack, or written
+here, now resolves instead of being silently filtered out. It does **not** inject
+that toolguide into agent context — with no paradigms or directives selected,
+nothing pulls a toolguide into the rendered charter, so the artifact's own text
+is not delivered to agents. That is deliberate: it names `AGENTS.md` and CI as
+the authority instead of restating them, so policy keeps exactly one source of
+truth. If the two ever disagree, `AGENTS.md` wins and the toolguide is the stale
+one.
+
+Go rules therefore remain enforced by `AGENTS.md` and CI rather than by
+doctrine, which is a real constraint and not a formality: 131 Go tests,
+`golangci-lint` at zero warnings, and the `scripts/ci/boundarycheck` import rule
+all run on every pull request without doctrine involvement.
+
+## Known gap: this charter's governance block never reaches agents
+
+`charter context` reports `governance unavailable` with three validation errors:
+`enforcement.product_guardrails`, `enforcement.engineering_rules` and
+`enforcement.exceptions` are each a mapping where `GovernanceConfig` expects a
+string. The block below is therefore parsed, rejected, and dropped with a
+diagnostic, so the product guardrails it encodes are **not** delivered through
+charter context.
+
+Pre-existing and unrelated to the Go work — confirmed identical before and after
+that change. The policy is not lost, because `AGENTS.md` carries the same
+guardrails and agents read it directly; what is lost is this charter's claim to
+encode them. Fixing it means either flattening those three keys to strings or
+correcting the schema upstream, and it is tracked as a follow-up rather than
+guessed at here.
 
 No built-in paradigm or directive matched this project's privacy and source constraints, so `selected_paradigms` and `selected_directives` are deliberately empty and the policy is encoded directly in `charter.yaml`'s `governance.enforcement`. That is a doctrine gap, not an absence of policy.

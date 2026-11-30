@@ -1,0 +1,5 @@
+# Sample for local runs and public CI (ARCHITECTURE §19). Each symmetric pair
+# is stored once with a < b (data-model.md M3); do not add the reverse pair.
+- a: Go
+  b: Kubernetes
+  weight: 0.4

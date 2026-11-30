@@ -1,0 +1,22 @@
+{
+  "id": "11111111-1111-1111-1111-111111111111",
+  "title": "Senior Backend Engineer",
+  "company": "Acme",
+  "summary": "Build and operate Go services for the payments team.",
+  "source": {
+    "name": "Greenhouse",
+    "type": "ats",
+    "url": "https://job-boards.greenhouse.io/acme/jobs/123",
+    "attribution": "Posted on Acme's Greenhouse job board",
+    "retrieved_at": "2026-11-27T10:00:00Z"
+  },
+  "analysis": {
+    "score": 82,
+    "breakdown": {
+      "skills": 40,
+      "role": 42
+    },
+    "confidence": "high",
+    "why": "Strong skills match and seniority fit."
+  }
+}

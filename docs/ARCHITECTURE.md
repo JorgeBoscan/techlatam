@@ -455,7 +455,8 @@ scoring/weights.yaml           scoring weights per role family
 - Never contains user data, job postings or secrets.
 - `admin load-data <path>` validates and upserts the files into the database; the deploy pipeline loads the private repo, local runs and public CI load `/data-sample`.
 - Runtime findings (discovered companies, unknown terms, unresolved locations) stay in the database until promoted with `admin export-data` and reviewed by the maintainer.
-- Until the split, curated data lives under `/data` so the split is a move, not a refactor. Before making the code repo public: move `/data`, check the git history for secrets and private data (`gitleaks`, history review), confirm `LICENSE.md` is present.
+- The deploy pipeline checks out `techlatam-data` to `./data` and runs `admin load-data ./data`; `/data/` is gitignored, so a local checkout of the private repo can never be committed here. Local runs and public CI keep `DATA_DIR=./data-sample`.
+- Before making the code repo public: check the git history for secrets and private data (`gitleaks`, history review), confirm `LICENSE.md` is present.
 
 ## 20. Infrastructure
 

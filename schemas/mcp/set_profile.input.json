@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/set_profile.input.json",
+  "title": "set_profile input",
+  "description": "The CV part of profile.v1 (ARCHITECTURE §5, contracts/mcp-tools.md), submitted by the set_profile MCP tool. Excludes preferences (location, work_modes, employment_types, min_salary, exclude_keywords): those belong to set_preferences, which PRD §12.1 marks 'Later' and this mission does not register (C-003). Shares its nested shapes with profile.v1 by absolute $ref rather than redefining them, so the two cannot drift apart.",
+  "type": "object",
+  "properties": {
+    "role_families": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    },
+    "target_titles": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "seniority": {
+      "type": "string",
+      "maxLength": 50
+    },
+    "years_experience": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60
+    },
+    "skills": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "https://techlatam.dev/schemas/profile.v1.json#/$defs/skill"
+      }
+    },
+    "leadership": {
+      "$ref": "https://techlatam.dev/schemas/profile.v1.json#/$defs/leadership"
+    },
+    "domains": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    },
+    "languages": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "https://techlatam.dev/schemas/profile.v1.json#/$defs/language"
+      }
+    }
+  },
+  "additionalProperties": false
+}

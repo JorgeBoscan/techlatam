@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/set_profile.output.json",
+  "title": "set_profile output",
+  "description": "The accepted profile (profile.v1) plus the next allowed CV upload date. Also returned, with the same next_cv_upload_at, when the 30-day cooldown rejects the upload (contracts/mcp-tools.md), so F2's 'when can I upload again' message always has a value.",
+  "type": "object",
+  "properties": {
+    "profile": {
+      "$ref": "https://techlatam.dev/schemas/profile.v1.json"
+    },
+    "next_cv_upload_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": ["profile", "next_cv_upload_at"],
+  "additionalProperties": false
+}

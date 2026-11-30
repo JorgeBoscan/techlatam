@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/profile.v1.json",
+  "title": "profile.v1",
+  "description": "The profile shape validated server-side (ARCHITECTURE §5), with two distinguishable halves: the CV part (role_families … languages, replaceable once every 30 days) and preferences (location … exclude_keywords, editable any time). Every list is length-capped and additionalProperties is false at the root and every nested object ($defs.skill, $defs.language, $defs.leadership, location, min_salary), so an unbounded or smuggled field fails validation rather than being stored. No field exists for a protected or sensitive attribute, and there is no free-text 'notes' or 'about' field — that is where raw CV text and contact details would arrive. Update limits (profile_cv_cooldown_days, profile_correction_window_hours) and taxonomy normalization are behaviour, not shape, and belong to a follow-on mission (C-002); this schema declares the shape only. $defs.skill, $defs.language and $defs.leadership are shared with schemas/mcp/set_profile.input.json by absolute $ref, so the CV-part input tool and the stored profile cannot drift apart.",
+  "type": "object",
+  "$defs": {
+    "skill": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "years": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Normalized against the taxonomy on save (ARCHITECTURE §5); not enumerated here because that normalization is behaviour, not shape."
+        }
+      },
+      "additionalProperties": false
+    },
+    "language": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z]{2}$",
+          "description": "ISO 639-1 two-letter code, e.g. \"en\", \"es\"."
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2", "native"],
+          "description": "CEFR levels plus \"native\" — a closed set, per ARCHITECTURE §5/§7's \"en:C1\"-style examples."
+        }
+      },
+      "required": ["code", "level"],
+      "additionalProperties": false
+    },
+    "leadership": {
+      "type": "object",
+      "properties": {
+        "people_managed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "years": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "profile.v1"
+    },
+    "role_families": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    },
+    "target_titles": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "seniority": {
+      "type": "string",
+      "maxLength": 50,
+      "description": "Normalized against the taxonomy on save (ARCHITECTURE §5); not enumerated here because that normalization is behaviour, not shape."
+    },
+    "years_experience": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60
+    },
+    "skills": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/skill"
+      }
+    },
+    "leadership": {
+      "$ref": "#/$defs/leadership"
+    },
+    "domains": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    },
+    "languages": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "#/$defs/language"
+      }
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO 3166-1 alpha-2 country code."
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "work_modes": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "maxLength": 30
+      }
+    },
+    "employment_types": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "enum": ["employee", "contractor"]
+      }
+    },
+    "min_salary": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO 4217 three-letter currency code."
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["gross", "net"],
+          "description": "gross↔net is never converted (ARCHITECTURE §10); the matcher reports unknown when bases differ."
+        }
+      },
+      "additionalProperties": false
+    },
+    "exclude_keywords": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    }
+  },
+  "required": ["schema"],
+  "additionalProperties": false
+}

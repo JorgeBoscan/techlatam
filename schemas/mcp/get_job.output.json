@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/get_job.output.json",
+  "title": "get_job output",
+  "description": "One job object — the same shape list_new_jobs.output.json returns per item, shared by absolute $ref so the two cannot drift apart. Requires a complete source (ARCHITECTURE §11, FR-008).",
+  "$ref": "https://techlatam.dev/schemas/mcp/list_new_jobs.output.json#/$defs/job"
+}

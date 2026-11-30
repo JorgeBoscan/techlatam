@@ -1,0 +1,471 @@
+# CI — the gate (WP10, "The Gate"). Enforces AGENTS.md "CI checks" line by
+# line; the audit of which line runs or skips, and why, lives in WP10's
+# handover note (kitty-specs/.../WP10), not here. Jobs are named after the
+# rule they enforce so a reviewer can check this file against that list by
+# eye (AGENTS.md "Linting and formatting", "Engineering rules", "CI
+# checks"; ARCHITECTURE §18.1, §20.2).
+#
+# No cloud credential, no deployment job, no OIDC role, no "production"
+# environment anywhere in this file (C-001): this mission has nothing to
+# deploy. That belongs to the infrastructure mission (ARCHITECTURE §20.2).
+#
+# Every "uses:" below is pinned to a commit SHA, with the human-readable
+# version in a trailing comment (AGENTS.md "Dependencies and versions": "a
+# tag is mutable; a SHA is not").
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A force-push (or a new push while a run is in flight) cancels the
+# superseded run instead of queuing duplicate work, which would otherwise
+# inflate the NFR-003 p95.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege for the workflow token; raised per job only where a job
+# genuinely needs more (none currently do — no job comments on PRs or
+# writes packages).
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.27.4"
+  NODE_VERSION_FILE: ".nvmrc"
+  GOLANGCI_LINT_VERSION: "2.15.0" # AGENTS.md: must match local exactly, or the gate and the developer disagree.
+  GOVULNCHECK_VERSION: "v1.10.0"
+  TERRAFORM_VERSION: "1.17.2" # infra/envs/*/versions.tf: required_version = "~> 1.17.2"
+  TFLINT_VERSION: "v0.66.0"
+  OSV_SCANNER_IMAGE: "ghcr.io/google/osv-scanner:v2.7.1"
+  SEMGREP_IMAGE: "semgrep/semgrep:1.187.0"
+
+jobs:
+  # ---------------------------------------------------------------------
+  # Go: lint, race tests, integration, coverage floors (T049)
+  # ---------------------------------------------------------------------
+
+  go-lint:
+    name: go-lint (golangci-lint fmt --diff, golangci-lint run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOFLAGS: -mod=readonly # DIRECTIVE_051 control 4: an implicit dependency-tree change fails the job.
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Install golangci-lint ${{ env.GOLANGCI_LINT_VERSION }} (pinned to match local)
+        run: go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v${GOLANGCI_LINT_VERSION}"
+      - name: golangci-lint fmt (fail if it changed anything)
+        run: |
+          golangci-lint fmt
+          if ! git diff --exit-code; then
+            echo "::error::golangci-lint fmt changed files. Run 'make fmt' locally and commit the result."
+            exit 1
+          fi
+      - name: golangci-lint run (zero findings)
+        run: golangci-lint run
+
+  go-test:
+    name: go-test (-race ./...)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOFLAGS: -mod=readonly
+      CGO_ENABLED: "1" # -race requires cgo; keep it consistent with local runs.
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: go tool gotestsum -- -race ./...
+        # TEST_DATABASE_URL is intentionally unset here: integration tests
+        # (internal/store, …) self-skip with a stated reason (see
+        # testDSN in internal/store/migrations_test.go) rather than
+        # failing, so this job is the fast unit-test signal. The
+        # go-integration job below runs the same command against a real
+        # database so those tests actually execute.
+        run: go tool gotestsum -- -race ./...
+
+  go-integration:
+    name: go-integration (fresh Postgres 18.7, migrations from zero)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.7-trixie
+        env:
+          POSTGRES_USER: techlatam
+          POSTGRES_PASSWORD: techlatam
+          POSTGRES_DB: techlatam_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U techlatam -d techlatam_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      GOFLAGS: -mod=readonly
+      CGO_ENABLED: "1"
+      DATABASE_URL: "postgres://techlatam:techlatam@localhost:5432/techlatam_test?sslmode=disable"
+      TEST_DATABASE_URL: "postgres://techlatam:techlatam@localhost:5432/techlatam_test?sslmode=disable"
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Apply all migrations from zero (AGENTS.md "All migrations apply from zero on a fresh Postgres")
+        run: go tool goose -dir internal/store/migrations postgres "$DATABASE_URL" up
+      - name: go tool gotestsum -- -race ./... (integration tests now run for real)
+        run: go tool gotestsum -- -race ./...
+
+  compose-smoke:
+    # go-integration above uses a bare service container with no volume, so
+    # it structurally cannot see a mount-path defect in docker-compose.yml —
+    # which is exactly how a compose file that could not start Postgres got
+    # through two reviews. This job instead runs the real compose file on a
+    # throwaway, freshly created volume (the runner is always empty, so this
+    # always exercises the fresh-volume path, the one that broke) and asserts
+    # the db service reports healthy.
+    name: compose-smoke (docker compose up --wait db, fresh volume)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Compute a unique compose project name (never collides across concurrent runs)
+        run: echo "COMPOSE_PROJECT=techlatam-compose-smoke-${{ github.run_id }}-${{ github.run_attempt }}" >>"$GITHUB_ENV"
+      - name: docker compose up -d --wait db
+        run: docker compose -p "${COMPOSE_PROJECT}" up -d --wait db
+      - name: Teardown
+        # CI-only: the runner and its volume are destroyed after the job
+        # regardless, so "down -v" here is safe. Never add this to a
+        # developer-facing Makefile target — local dev stacks (`make
+        # up`/`make down`) are shared across worktrees (AGENTS.md
+        # "Worktrees"), and a "down -v" there would destroy another
+        # worktree's data.
+        if: always()
+        run: docker compose -p "${COMPOSE_PROJECT}" down -v
+
+  coverage-floors:
+    name: coverage-floors (internal/parse, internal/geo, internal/match — ARCHITECTURE §18.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Enforce the 85% floor, skipping loudly where a package has no code yet
+        run: |
+          set -euo pipefail
+          floor=85
+          failed=0
+          for pkg in internal/parse internal/geo internal/match; do
+            code_files=$(find "$pkg" -maxdepth 1 -name '*.go' ! -name '*_test.go' ! -name 'doc.go')
+            if [ -z "$code_files" ]; then
+              echo "SKIP: ${pkg} has no code yet; the ${floor}% floor (ARCHITECTURE §18.1) applies from the parsing/eligibility/matching mission. This step will start enforcing it as soon as ${pkg} contains a non-doc.go file."
+              continue
+            fi
+            out=$(go test -cover "./${pkg}/...")
+            echo "${out}"
+            pct=$(echo "${out}" | grep -oE 'coverage: [0-9]+\.[0-9]+% of statements' | grep -oE '[0-9]+\.[0-9]+')
+            pct_int=${pct%.*}
+            if [ "${pct_int}" -lt "${floor}" ]; then
+              echo "FAIL: ${pkg} coverage ${pct}% is below the ${floor}% floor (ARCHITECTURE §18.1)."
+              failed=1
+            else
+              echo "PASS: ${pkg} coverage ${pct}% meets the ${floor}% floor."
+            fi
+          done
+          exit "${failed}"
+
+  # ---------------------------------------------------------------------
+  # Contract freshness (T050, FR-018)
+  # ---------------------------------------------------------------------
+
+  contracts:
+    name: contracts (make generate + gen:colors must produce no diff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci --ignore-scripts (web/)
+        run: cd web && npm ci --ignore-scripts
+      - name: make generate (oapi-codegen Go + TS, sqlc)
+        run: make generate
+      - name: npm run gen:colors (web/src/styles/colors.generated.ts freshness)
+        run: cd web && npm run gen:colors
+      - name: Fail if any generated file is now stale
+        run: |
+          if ! git diff --exit-code; then
+            echo "::error::Generated code is out of date. Run 'make generate' (Go types/server stubs, website API types, sqlc) and, for the website's colors.generated.ts, 'npm run gen:colors' in web/, then commit the result."
+            git --no-pager diff
+            exit 1
+          fi
+
+  fmt-check:
+    # go-lint's "golangci-lint fmt" step above verifies committed Go is
+    # already formatted; it never exercises the `make fmt` target itself.
+    # `make fmt` was silently broken for part of this mission (web/
+    # package.json had no "fmt" script while the Makefile's guard for it
+    # had become true) and every other check stayed green throughout. This
+    # job runs the real target end to end, the same shape as "contracts"
+    # above: run it, then fail if it changed anything.
+    name: fmt-check (make fmt produces no diff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci --ignore-scripts (web/)
+        run: cd web && npm ci --ignore-scripts
+      - name: Install golangci-lint ${{ env.GOLANGCI_LINT_VERSION }} (pinned to match local)
+        run: go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v${GOLANGCI_LINT_VERSION}"
+      - name: make fmt (fail if it changed anything)
+        run: |
+          make fmt
+          if ! git diff --exit-code; then
+            echo "::error::make fmt changed files; the formatter target itself is out of date or broken. Run 'make fmt' locally and commit the result."
+            git --no-pager diff
+            exit 1
+          fi
+
+  # ---------------------------------------------------------------------
+  # Security and dependency scanning (T051, NFR-006)
+  # ---------------------------------------------------------------------
+
+  security:
+    name: security (gitleaks, govulncheck, OSV-Scanner, npm audit, Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0 # gitleaks scans full git history, not just the working tree.
+      - name: gitleaks (0 findings)
+        # Runs the pinned gitleaks binary rather than gitleaks/gitleaks-action.
+        # The action calls the GitHub API to determine org/licence status and
+        # failed with 403 "Resource not accessible by integration" under this
+        # workflow's `permissions: contents: read` — while gitleaks itself had
+        # already reported 0 findings. Invoking the binary removes the API
+        # dependency, the licence coupling and one third-party action; the
+        # version is pinned for NFR-008.
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          set -euo pipefail
+          curl -sSfL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks version
+          # Scans full history; `fetch-depth: 0` above is what makes that possible.
+          /tmp/gitleaks git . --redact --verbose
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: govulncheck ./... (high/critical fails)
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+      - name: OSV-Scanner on go.mod/go.sum and web/package-lock.json
+        run: |
+          docker run --rm -v "${PWD}:/src" "${OSV_SCANNER_IMAGE}" scan source -r /src
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm audit --audit-level=high (web/)
+        run: |
+          cd web
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+      # Semgrep free tier (AGENTS.md "Code scanning": Semgrep while the
+      # repository is private, CodeQL once it is public). p/security-audit
+      # is Semgrep's free registry ruleset for security findings in code
+      # (Go, TypeScript, Terraform); it does not need a Semgrep account.
+      #
+      # CodeQL is intentionally NOT added yet. Adding it now, while the
+      # repository is private, would mean it either can't run (CodeQL's
+      # free tier is public-repo-only) or it would sit in this workflow
+      # always skipping — exactly the indistinguishable-skip problem this
+      # gate exists to avoid. Add a codeql job when the repository
+      # becomes public; until then this comment is the stated condition.
+      - name: Semgrep (p/security-audit; CodeQL replaces this once the repo is public)
+        run: |
+          docker run --rm -v "${PWD}:/src" -w /src "${SEMGREP_IMAGE}" \
+            semgrep scan --config=p/security-audit --error --metrics=off
+
+  # ---------------------------------------------------------------------
+  # Cloud-SDK boundary (T052, FR-020) — the most important job here.
+  # ---------------------------------------------------------------------
+
+  aws-sdk-boundary:
+    name: aws-sdk-boundary (no cloud SDK import outside internal/platform/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Run the boundary check's own test first (fixture matrix, go/parser-based)
+        run: go test ./scripts/ci/boundarycheck/...
+      - name: Check this repository
+        run: go run ./scripts/ci/boundarycheck .
+
+  # ---------------------------------------------------------------------
+  # Web, Terraform, data, e2e (T053)
+  # ---------------------------------------------------------------------
+
+  web:
+    name: web (npm ci --ignore-scripts, lint, build, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci --ignore-scripts
+        run: cd web && npm ci --ignore-scripts
+      - name: npm run lint (eslint, stylelint, prettier, tsc, check:colors, check:locales)
+        run: cd web && npm run lint
+      - name: npm run build (static export)
+        run: cd web && npm run build
+      - name: npm test (unit tests)
+        run: cd web && npm test
+
+  terraform:
+    name: terraform (fmt, validate x2, tflint, checkov — no cloud credential)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - name: terraform fmt -check -recursive
+        run: terraform fmt -check -recursive infra
+      - name: terraform validate (dev, -backend=false, no cloud credential)
+        run: |
+          cd infra/envs/dev
+          terraform init -backend=false
+          terraform validate
+      - name: terraform validate (prod, -backend=false, no cloud credential)
+        run: |
+          cd infra/envs/prod
+          terraform init -backend=false
+          terraform validate
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: ${{ env.TFLINT_VERSION }}
+      - name: tflint --recursive
+        run: |
+          cd infra
+          tflint --init
+          tflint --recursive
+      - name: checkov -d infra (no cloud credential)
+        uses: bridgecrewio/checkov-action@b782b35c8411ff565b881fba67ceebdb426d7dc4 # v12.3147.0
+        with:
+          directory: infra
+          quiet: true
+      - name: infra/ has no resource blocks yet (WP08 negative acceptance, kept as a standing gate)
+        # Turns WP08's reviewer-suggested negative acceptance into a
+        # permanent check: this mission's Terraform is modules/environment
+        # scaffolding only. It will start failing, as intended, the moment
+        # the infrastructure mission adds a real resource — at which point
+        # this step should be removed by that mission, not patched around.
+        run: |
+          # Scan only TRACKED .tf files. A plain `grep -rn infra/` also walks
+          # infra/envs/*/.terraform/, the provider plugins `terraform init`
+          # downloaded in an earlier step of this same job, whose schemas
+          # contain `resource "` — a false positive that fired on the very
+          # first real CI run. Reading the git index cannot match a build
+          # artifact, so this stays correct no matter what init leaves behind.
+          if git ls-files -z 'infra/**/*.tf' 'infra/*.tf' \
+            | xargs -0 -r grep -n 'resource "'; then
+            echo "::error::infra/ now defines a resource; this mission (v0-01-local-foundations) has nothing to deploy (C-001). This guard is meant to be removed by the infrastructure mission, not worked around."
+            exit 1
+          fi
+          echo "ok: infra/ defines no resource blocks yet."
+
+  data:
+    name: data (data-sample validates against schemas; WP09)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: go tool gotestsum -- ./internal/datafile/...
+        run: go tool gotestsum -- ./internal/datafile/...
+
+  e2e:
+    name: e2e (Playwright phone/desktop, Lighthouse CI, country-page no-job-text)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Detect whether any e2e specs exist yet
+        id: specs
+        run: |
+          if [ -f e2e/package.json ]; then
+            echo "found=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "found=false" >>"$GITHUB_OUTPUT"
+          fi
+      - name: SKIP — no Playwright specs yet
+        if: steps.specs.outputs.found == 'false'
+        run: |
+          echo "SKIP: no Playwright specs yet; runs from the website mission."
+          echo "This job will start running as soon as e2e/package.json exists. It will then run Playwright at phone (390x844) and desktop (1440x900) viewports with the horizontal-scroll assertion, Lighthouse CI at ARCHITECTURE §12.1's minimum scores, and the country-page 'no job text on public pages' test (ARCHITECTURE §18.1, §19)."
+      - name: Run Playwright, Lighthouse CI and the country-page check
+        if: steps.specs.outputs.found == 'true'
+        run: |
+          cd e2e
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          npx playwright test
+          npx lhci autorun

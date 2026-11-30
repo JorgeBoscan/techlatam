@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/taxonomy/skill_aliases.json",
+  "title": "taxonomy/skill_aliases.yaml",
+  "description": "Alias to canonical skill name, e.g. golang → Go, k8s → Kubernetes (ARCHITECTURE §15, §19; data-model.md M3 `taxonomy_aliases`). A dictionary, not a fixed-shape record: the alias strings ARE the data, so `additionalProperties` here types every value (a non-empty, length-capped string) rather than leaving it open the way companies/seed.yaml's documented exception does.",
+  "type": "object",
+  "minProperties": 1,
+  "maxProperties": 100000,
+  "propertyNames": {
+    "minLength": 1,
+    "maxLength": 100
+  },
+  "additionalProperties": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 100,
+    "description": "The canonical skill name this alias resolves to."
+  }
+}

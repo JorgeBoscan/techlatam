@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/update_job_status.input.json",
+  "title": "update_job_status input",
+  "description": "status is a bounded free string on purpose: user_jobs.status and its value set are deliberately left as unconstrained text in this mission (data-model.md §5, flagged for the matching mission), so this schema does not guess an enum that a later CHECK constraint would have to work around. reason is optional, third-party-adjacent free text and is length-capped like every other text field in this project.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 500
+    }
+  },
+  "required": ["id", "status"],
+  "additionalProperties": false
+}

@@ -23,3 +23,11 @@ kitty-specs/**/canary-evidence/** linguist-generated=true
 .kittify/workspaces/** -diff
 .kittify/migrations/** linguist-generated=true
 .kittify/migrations/** -diff
+
+# Generated Go (oapi-codegen, sqlc) and TypeScript (openapi-typescript) output.
+# Never -diff: a reviewer must still be able to read a diff here when the
+# `make generate` freshness check (FR-021) fails.
+*.gen.go linguist-generated=true
+internal/store/db/** linguist-generated=true
+web/src/types/api.d.ts linguist-generated=true
+web/src/styles/colors.generated.ts linguist-generated=true

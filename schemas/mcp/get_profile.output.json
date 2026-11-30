@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/get_profile.output.json",
+  "title": "get_profile output",
+  "description": "The stored profile (profile.v1) plus the next allowed CV upload date (ARCHITECTURE §11, F2).",
+  "type": "object",
+  "properties": {
+    "profile": {
+      "$ref": "https://techlatam.dev/schemas/profile.v1.json"
+    },
+    "next_cv_upload_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": ["profile", "next_cv_upload_at"],
+  "additionalProperties": false
+}

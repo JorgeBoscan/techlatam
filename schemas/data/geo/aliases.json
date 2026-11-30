@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/geo/aliases.json",
+  "title": "geo/aliases.yaml",
+  "description": "Alternative names for countries and cities, as a map of alias to canonical country or city name (ARCHITECTURE §15, §19; data-model.md M3, `gazetteer_countries`/`gazetteer_cities`). This is a dictionary, not a fixed-shape record: the alias strings ARE the data, so `additionalProperties` here is a type constraint on every value (a non-empty, length-capped string), not the open 'anything goes' exception that companies/seed.yaml documents — no object in this schema accepts an unlisted, untyped field.",
+  "type": "object",
+  "minProperties": 1,
+  "maxProperties": 100000,
+  "propertyNames": {
+    "minLength": 1,
+    "maxLength": 100
+  },
+  "additionalProperties": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 100,
+    "description": "The canonical country or city name this alias resolves to."
+  }
+}

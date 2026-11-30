@@ -1,0 +1,67 @@
+# Local-only services for development and tests (AGENTS.md "Local first";
+# docs/ARCHITECTURE.md §3). No cloud account, no cloud resource, $0/month.
+#
+# `make up` brings both up and waits for them to report healthy.
+# `docker compose down` stops them and keeps the database volume.
+# `docker compose down -v` also discards the database volume.
+#
+# One-time local upgrade note: Postgres 18+ images store data in a
+# major-version-specific subdirectory under the mount point (see
+# https://github.com/docker-library/postgres/pull/1259), so this compose
+# file mounts the volume at /var/lib/postgresql, not .../data. This is the
+# image's own recommended layout for 18+, not a workaround: the image
+# refuses to start at all if the mount is moved down to .../data (even on a
+# brand-new empty volume), and the parent mount is what keeps a future
+# in-place major upgrade via `pg_upgrade --link` possible without
+# mount-point boundary issues. If your
+# `techlatam-db-data` volume was initialized by Postgres 17 (before this
+# pin moved to 18), it has no such subdirectory and the image's startup
+# guard refuses to start, naming /var/lib/postgresql as the unexpected
+# path. Run `docker compose down -v` once to discard it; this is safe
+# because all local data is rebuilt by `make migrate` from zero plus
+# /data-sample.
+#
+# Image tags are pinned to exact patch versions (NFR-005, NFR-008): never
+# ":latest", never major-only. See kitty-specs/.../research.md R2 for why
+# Postgres is pinned at 18 here (Neon defaults new projects to 18, and 18
+# is production-available on RDS), so no manual version selection is
+# needed when the Neon project is created.
+services:
+  db:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-techlatam}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-techlatam}
+      POSTGRES_DB: ${POSTGRES_DB:-techlatam}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - techlatam-db-data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER:-techlatam}" -d "$${POSTGRES_DB:-techlatam}"
+      interval: 2s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:${SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --spider
+        - --quiet
+        - http://localhost:8025/readyz
+      interval: 2s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  techlatam-db-data:

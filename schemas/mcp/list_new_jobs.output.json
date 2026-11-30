@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/list_new_jobs.output.json",
+  "title": "list_new_jobs output",
+  "description": "An array of job objects. Every item requires a complete source (ARCHITECTURE §11, FR-008, contracts/mcp-tools.md invariant 1) — internal/schema/source_contract_test.go asserts this against this schema directly. analysis is a sibling of source, never nested inside it (data-model.md §4, invariant 2). Third-party text is bounded: title ≤ 300, company ≤ 200, summary ≤ 500 chars (invariant 3) — job text is data, returned only in these fields, never interpolated into a tool description or prompt. $defs.job is the one job-object definition; get_job.output.json references it by absolute $ref so the two shapes cannot drift apart.",
+  "type": "array",
+  "maxItems": 500,
+  "items": {
+    "$ref": "#/$defs/job"
+  },
+  "$defs": {
+    "job": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "source": {
+          "$ref": "https://techlatam.dev/schemas/source.v1.json"
+        },
+        "analysis": {
+          "$ref": "https://techlatam.dev/schemas/analysis.v1.json"
+        }
+      },
+      "required": ["id", "title", "company", "summary", "source"],
+      "additionalProperties": false
+    }
+  }
+}

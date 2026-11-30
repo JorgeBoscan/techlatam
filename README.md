@@ -20,7 +20,28 @@ TechLatam collects open jobs at tech companies (all roles: engineering, product,
 - [Security policy](SECURITY.md)
 
 ## Getting started
-Machine setup: [SETUP.md](SETUP.md) (written so Claude Code can run it for you). Local run instructions will be added with the first release (`make up` runs everything locally; no cloud account needed).
+Machine setup (Go, Node, Docker, the scanners): [SETUP.md](SETUP.md) (written so Claude Code can run it for you), excluded from the time below. **This includes installing web dependencies** (`npm ci --ignore-scripts` in `web/`, SETUP.md §7) — skip it and `make lint` fails with `eslint: command not found`. For anything else, see [docs/INDEX.md](docs/INDEX.md).
+
+Once the machine is set up, this is the whole local loop — five commands, no cloud account:
+
+```bash
+git clone <repo> && cd techlatam
+cp .env.example .env          # 1. fake values only; no secret to obtain
+make up                       # 2. Postgres 18.7 + Mailpit, then migrate from zero
+make generate                 # 3. must leave zero changes to tracked files
+make lint                     # 4. zero findings
+make test                     # 5. Go unit + race, integration on Postgres, web tests
+```
+
+What to expect: `docker compose ps` shows two healthy services (`db`, `mailpit`); the Mailpit inbox is at `http://localhost:8025`; after `make run-api`, `curl localhost:8080/healthz` returns `{"status":"ok"}`; after `make run-mcp`, an MCP client completes the handshake and reports **zero tools** — that is the correct result for this stage, not a bug.
+
+`API_URL` and `MCP_URL` both default to port 8080 in `.env.example`, so `make run-api` and `make run-mcp` can't run at the same time without changing one of them first — run one at a time.
+
+Each git worktree needs its own `TEST_DATABASE_URL` (see `AGENTS.md` "Worktrees"); `make test` creates that database if missing and resets it at the start of every run. The Postgres and Mailpit containers are shared across worktrees, but **run `make up` from one worktree only**: Compose names its project after the directory, so running `make up` again from a *different* worktree starts a second, unpublished-port project instead of reusing the first. Re-running `make up` in the worktree that started the stack is safe and a no-op; other worktrees should just use the running stack. Never run `docker compose down` while other work may depend on it — doing it from the wrong worktree removes the wrong project.
+
+**One-time upgrade if your stack predates the Postgres 18.7 pin:** 18+ images store data in a major-version-specific subdirectory (see https://github.com/docker-library/postgres/pull/1259), so a `techlatam-db-data` volume initialized by Postgres 17 has no such subdirectory and the image's startup guard refuses to proceed. `make up` (or `docker compose up`) will exit with the Postgres image's own refusal, starting `Error: in 18+, these Docker images are configured to store database data in a format which is compatible with "pg_ctlcluster"` and naming the conflicting path as `/var/lib/postgresql`. If you see that, run `docker compose down -v` once to discard the old volume — this is safe because every local table is rebuilt from zero by `make migrate` plus `/data-sample`; nothing in it is data you created and need to keep.
+
+**What doesn't work yet:** no sign-in, no jobs, no ranked list, no website pages beyond the skeleton. Every v0 route answers `501 not_implemented`. That's the correct state for this stage, not a broken product.
 
 ## License
 [Functional Source License 1.1, Apache 2.0 future license (FSL-1.1-ALv2)](LICENSE.md). You can use, modify and share TechLatam for any purpose except offering a competing product or service; each version becomes available under the Apache License 2.0 two years after its release. Curated data is not part of this repository.
