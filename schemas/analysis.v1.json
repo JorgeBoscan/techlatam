@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/analysis.v1.json",
+  "title": "analysis.v1",
+  "description": "Our own ranking assessment of a job (ARCHITECTURE §10, §11; data-model.md §4). Always a sibling of source, never nested inside it: keeping the publisher's facts (source.v1) apart from our opinion (this schema) is what makes 'always disclose the source' a checkable invariant rather than a convention. breakdown is a bounded map rather than enumerated keys because its components are config-driven weights (ARCHITECTURE §10), not a fixed set this schema can name.",
+  "type": "object",
+  "properties": {
+    "score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "breakdown": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "maxProperties": 20,
+      "description": "Per-component score contributions; component names come from config (ARCHITECTURE §10), so they are not enumerated here."
+    },
+    "confidence": {
+      "type": "string",
+      "maxLength": 20,
+      "description": "Share of the job's fields that are known (ARCHITECTURE §10); the matching mission decides the exact value set, so this schema only bounds the string rather than enumerating it."
+    },
+    "why": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "A template-generated explanation (ARCHITECTURE §10), length-capped like every other text field that could otherwise grow unbounded."
+    }
+  },
+  "required": ["score", "breakdown", "confidence", "why"],
+  "additionalProperties": false
+}

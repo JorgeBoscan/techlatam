@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/error.v1.json",
+  "title": "error.v1",
+  "description": "The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.",
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "object",
+      "description": "code is a short machine-readable identifier (e.g. \"not_implemented\"); message is for humans and must never contain a value from the request (no echoed CV text, contact details or other personal data).",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": ["code", "message"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["error"],
+  "additionalProperties": false
+}

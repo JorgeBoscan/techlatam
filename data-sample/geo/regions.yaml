@@ -1,0 +1,6 @@
+# Sample for local runs and public CI (ARCHITECTURE §19). Country lists are
+# illustrative, not exhaustive — this is a minimal sample, not the real file.
+- name: LATAM
+  countries: [MX, CO, AR, BR, CL]
+- name: worldwide
+  countries: [US, GB, DE, MX, BR]

@@ -91,7 +91,13 @@ linters:
     paths:
       - vendor
       - third_party
-      - internal/store/db   # sqlc output
+      # web/node_modules ships vendored Go in some packages (e.g. flatted's Go
+      # port). `make lint` runs the web checks, which require `npm ci`, so once
+      # a developer has installed web deps golangci-lint would otherwise walk
+      # that tree and fail on gocognit. CI never sees it (web and Go lint run
+      # in separate jobs with separate checkouts), which makes it worse: green
+      # CI would argue the developer is wrong.
+      - web/node_modules
     rules:
       - path: _test\.go
         linters:

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/scoring/weights.json",
+  "title": "scoring/weights.yaml",
+  "description": "Scoring weights per role family (ARCHITECTURE §10, §15, §19). A map of role family to a map of scoring component to weight; component names (role match, skills coverage, seniority, salary, language fit, work mode, employment type — ARCHITECTURE §10) are config-driven, not a fixed set this schema enumerates, so both levels are typed dictionaries rather than fixed-shape records: `additionalProperties` types every value instead of leaving it open the way companies/seed.yaml's documented exception does.",
+  "type": "object",
+  "minProperties": 1,
+  "maxProperties": 1000,
+  "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]{0,49}$"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "minProperties": 1,
+    "maxProperties": 50,
+    "propertyNames": {
+      "pattern": "^[a-z][a-z0-9_]{0,49}$"
+    },
+    "additionalProperties": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "This component's weight for this role family; bounded to rule out negative or runaway values."
+    }
+  }
+}

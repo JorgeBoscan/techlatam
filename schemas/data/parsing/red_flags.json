@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/parsing/red_flags.json",
+  "title": "parsing/red_flags.yaml",
+  "description": "Phrases that make a job ineligible (ARCHITECTURE §15, §19, §20; PRD §9 eligibility filters). `lang` is bounded to the three languages the parser runs per.",
+  "type": "array",
+  "maxItems": 20000,
+  "items": {
+    "type": "object",
+    "properties": {
+      "phrase": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300,
+        "description": "The phrase or pattern matched against posting text, e.g. 'must reside in the US'."
+      },
+      "lang": {
+        "type": "string",
+        "enum": ["en", "es", "pt"]
+      },
+      "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Why this phrase makes the job ineligible."
+      }
+    },
+    "required": ["phrase", "lang", "reason"],
+    "additionalProperties": false
+  }
+}

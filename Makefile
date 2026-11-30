@@ -1,0 +1,80 @@
+# TechLatam — see AGENTS.md "Commands" and kitty-specs/.../quickstart.md.
+SHELL := /usr/bin/env bash
+
+# Load .env if present, so targets work without the caller exporting
+# variables by hand. Each target that needs a variable from it checks for
+# the variable directly and fails with a clear message if it is missing.
+ifneq (,$(wildcard .env))
+include .env
+export
+endif
+
+.DEFAULT_GOAL := help
+
+.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e ingest
+
+help: ## List every target with its one-line description
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
+		awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
+
+fmt: ## Apply formatters: Go (golangci-lint fmt), and the website's when set up
+	golangci-lint fmt
+	@if [ -f web/package.json ]; then cd web && npm run fmt; \
+		else echo "skip: web/ not set up yet (WP07)"; fi
+
+lint: ## Run every linter with zero warnings: Go, website and Terraform
+	golangci-lint run
+	@if [ -f web/package.json ]; then cd web && npm run lint; \
+		else echo "skip: web lint not set up yet (WP07)"; fi
+	@if ls infra/envs/*/*.tf >/dev/null 2>&1; then \
+		set -e; \
+		terraform fmt -check -recursive infra; \
+		for env in infra/envs/*/; do \
+			echo "  terraform validate $$env"; \
+			( cd "$$env" && terraform init -backend=false -input=false >/dev/null && terraform validate ); \
+		done; \
+		( cd infra && tflint --recursive ); \
+	else echo "skip: infra/ has no Terraform yet (WP08)"; fi
+
+test: ## Reset the test database, then run Go (-race), integration and website tests
+	scripts/dev/testdb.sh
+	scripts/dev/env-parity_test.sh
+	scripts/dev/preflight_test.sh
+	go tool gotestsum -- -race ./...
+	@if [ -f web/package.json ]; then cd web && npm test; \
+		else echo "skip: web tests not set up yet (WP07)"; fi
+
+generate: ## Regenerate committed code from api/openapi.yaml and /schemas
+	go tool oapi-codegen -config oapi-codegen.yaml api/openapi.yaml
+	@if [ -f web/package.json ]; then cd web && npx openapi-typescript ../api/openapi.yaml -o src/types/api.d.ts; \
+		else echo "skip: website types not set up yet (WP07)"; fi
+	go tool sqlc generate
+
+up: ## Start Postgres and Mailpit (docker compose), then apply migrations
+	scripts/dev/preflight.sh
+	docker compose up -d --wait
+	$(MAKE) migrate
+
+down: ## Stop Postgres and Mailpit
+	docker compose down
+
+migrate: ## Apply pending database migrations
+	@test -n "$$DATABASE_URL" || { echo "migrate: DATABASE_URL is not set; copy .env.example to .env" >&2; exit 1; }
+	go tool goose -dir internal/store/migrations postgres "$$DATABASE_URL" up
+
+migrate-status: ## Show which migrations are applied
+	@test -n "$$DATABASE_URL" || { echo "migrate-status: DATABASE_URL is not set; copy .env.example to .env" >&2; exit 1; }
+	go tool goose -dir internal/store/migrations postgres "$$DATABASE_URL" status
+
+run-api: ## Run the HTTP API locally
+	go run ./cmd/api
+
+run-mcp: ## Run the MCP server locally
+	go run ./cmd/mcp
+
+e2e: ## Run Playwright end-to-end tests
+	@if [ -f e2e/package.json ]; then cd e2e && npx playwright test; \
+		else echo "skip: e2e/ not set up yet"; fi
+
+ingest: ## Run the ingestion job locally (local stand-in for the scheduler)
+	go run ./cmd/ingest

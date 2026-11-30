@@ -1,0 +1,10 @@
+# Sample for local runs and public CI (ARCHITECTURE §19). Invented patterns,
+# not the maintainer's real parsing rules.
+- kind: work_mode
+  lang: en
+  pattern: "(?i)fully remote"
+  output: remote
+- kind: seniority
+  lang: en
+  pattern: "(?i)senior"
+  output: senior

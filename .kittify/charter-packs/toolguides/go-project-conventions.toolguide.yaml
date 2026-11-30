@@ -1,0 +1,29 @@
+schema_version: "1.0"
+id: go-project-conventions
+tool: go-toolchain
+title: Go Conventions (TechLatam)
+guide_path: AGENTS.md
+applies_to_languages:
+  - go
+summary: >
+  Activates Go doctrine scope for this project and points at the authority rather
+  than restating it. Spec Kitty ships no Go doctrine, so without a Go-scoped
+  artifact `go` is absent from the doctrine vocabulary and every Go-scoped
+  reference is scope-filtered out. AGENTS.md is the authority for what Go code
+  must do; CI enforces it. If this artifact and AGENTS.md ever disagree, AGENTS.md
+  wins and this file is the stale one. Deliberately lists invocations, not rules,
+  so there is exactly one source of truth for policy.
+commands:
+  - make fmt
+  - make lint
+  - make test
+  - make generate
+  - go tool gotestsum -- -race ./internal/<pkg>/...
+  - golangci-lint run
+  - go run ./scripts/ci/boundarycheck .
+references:
+  - "Authority for Go rules, commands and product guardrails: AGENTS.md"
+  - "Terraform area rules: infra/AGENTS.md"
+  - "Website area rules: web/AGENTS.md"
+  - "Technical design, including the platform-adapter boundary (ARCHITECTURE §3): docs/ARCHITECTURE.md"
+  - "Linter configuration and its zero-warning contract: .golangci.yml"

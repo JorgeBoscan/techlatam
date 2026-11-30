@@ -1,0 +1,10 @@
+# Sample for local runs and public CI (ARCHITECTURE §10, §19). Component
+# names are config-driven (ARCHITECTURE §10), invented here for the sample.
+software_engineering:
+  role_match: 30
+  skills_coverage: 40
+  seniority: 10
+  salary: 10
+  language_fit: 5
+  work_mode: 3
+  employment_type: 2

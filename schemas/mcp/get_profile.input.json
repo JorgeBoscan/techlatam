@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/get_profile.input.json",
+  "title": "get_profile input",
+  "description": "get_profile takes no arguments (contracts/mcp-tools.md).",
+  "type": "object",
+  "additionalProperties": false
+}

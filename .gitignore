@@ -25,6 +25,9 @@ crash.log
 .claude/settings.local.json
 .handoff/
 
+# Serena (local agent-tooling config; worktree-specific, never shared)
+.serena/
+
 # Added by Spec Kitty CLI (auto-managed)
 .kittify/charter/context-state.json
 .kittify/derived/
@@ -42,6 +45,7 @@ crash.log
 .kittify/workspaces/
 kitty-ops/ops-index.jsonl
 kitty-specs/*/.kittify/dossiers/
+kitty-specs/*/decisions/index.json.lock
 .worktrees/
 
 # >>> Spec Kitty agent files (auto-managed; lines in this block are replaced) >>>
@@ -93,3 +97,6 @@ kitty-specs/*/.kittify/dossiers/
 .claude/skills/spec-kitty/
 .claude/skills/spk-*/
 # <<< Spec Kitty agent files <<<
+
+# Private curated data (techlatam-data checked out for deploys)
+/data/

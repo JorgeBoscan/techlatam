@@ -98,6 +98,7 @@ catalog:
   mission: software-dev
   template_set: software-dev-default
   languages:
+  - go
   - typescript
   references:
   - id: AGENT_PROFILE:analyst-annie
@@ -781,7 +782,7 @@ catalog:
   - id: STYLEGUIDE:python-conventions
     kind: styleguide
     title: python-conventions
-    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'python-conventions' is present but its applies_to_languages scope does not include the active language set ('typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
+    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'python-conventions' is present but its applies_to_languages scope does not include the active language set ('go', 'typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
     source_path: ''
     local_path: _LIBRARY/styleguide-python-conventions.md
   - id: STYLEGUIDE:quadruple-a-test-format
@@ -1591,7 +1592,7 @@ catalog:
   - id: TOOLGUIDE:java-supply-chain
     kind: toolguide
     title: java-supply-chain
-    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'java-supply-chain' is present but its applies_to_languages scope does not include the active language set ('typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
+    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'java-supply-chain' is present but its applies_to_languages scope does not include the active language set ('go', 'typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
     source_path: ''
     local_path: _LIBRARY/toolguide-java-supply-chain.md
   - id: TOOLGUIDE:javascript-supply-chain
@@ -1621,19 +1622,19 @@ catalog:
   - id: TOOLGUIDE:python-mutation-tools
     kind: toolguide
     title: python-mutation-tools
-    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'python-mutation-tools' is present but its applies_to_languages scope does not include the active language set ('typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
+    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'python-mutation-tools' is present but its applies_to_languages scope does not include the active language set ('go', 'typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
     source_path: ''
     local_path: _LIBRARY/toolguide-python-mutation-tools.md
   - id: TOOLGUIDE:python-review-checks
     kind: toolguide
     title: python-review-checks
-    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'python-review-checks' is present but its applies_to_languages scope does not include the active language set ('typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
+    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'python-review-checks' is present but its applies_to_languages scope does not include the active language set ('go', 'typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
     source_path: ''
     local_path: _LIBRARY/toolguide-python-review-checks.md
   - id: TOOLGUIDE:python-supply-chain
     kind: toolguide
     title: python-supply-chain
-    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'python-supply-chain' is present but its applies_to_languages scope does not include the active language set ('typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
+    summary: "Definition unavailable in bundled doctrine. Reason: scope_filtered — artifact 'python-supply-chain' is present but its applies_to_languages scope does not include the active language set ('go', 'typescript'). Add the active language to the artifact's applies_to_languages field, or remove the field to make it always-applicable."
     source_path: ''
     local_path: _LIBRARY/toolguide-python-supply-chain.md
   - id: TOOLGUIDE:sonar
@@ -1656,5 +1657,5 @@ catalog:
     local_path: _LIBRARY/user-project-profile.md
 overrides: {}
 metadata:
-  generated_at: '2026-11-29T15:54:09Z'
+  generated_at: '2026-11-30T04:15:14Z'
   bundle_schema_version: 2

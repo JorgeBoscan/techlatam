@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/source.v1.json",
+  "title": "source.v1",
+  "description": "The attribution object required on every job-shaped payload returned anywhere in the system (ARCHITECTURE §11, data-model.md §4, charter: 'always disclose the source'). All five fields are required and additionalProperties is false, so a payload either discloses a complete source or fails validation — there is no partially-attributed job. This object states the publisher's facts only; our own ranking assessment lives in the separate analysis.v1 schema and is never merged in here, which is what makes the attribution guardrail checkable by a validator rather than left to convention (internal/schema/source_contract_test.go).",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Publisher name (e.g. \"Greenhouse\", \"Himalayas\"); for a user_added job, the site's domain."
+    },
+    "type": {
+      "type": "string",
+      "enum": ["ats", "job_board", "user_added"],
+      "description": "Closed at exactly these three values on purpose: a fourth source kind is a product decision, not a schema convenience."
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2000,
+      "description": "The original posting link."
+    },
+    "attribution": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "The credit wording the source's terms require (e.g. \"via Himalayas\"); \"Added by you\" for user_added."
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this posting was fetched."
+    }
+  },
+  "required": ["name", "type", "url", "attribution", "retrieved_at"],
+  "additionalProperties": false
+}

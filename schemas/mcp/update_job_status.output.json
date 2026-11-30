@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/update_job_status.output.json",
+  "title": "update_job_status output",
+  "description": "The updated status only (contracts/mcp-tools.md) — not a job object, so this schema does not require a source.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "maxLength": 40
+    }
+  },
+  "required": ["id", "status"],
+  "additionalProperties": false
+}

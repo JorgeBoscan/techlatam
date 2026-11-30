@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/cv_content.v1.json",
+  "title": "cv_content.v1",
+  "description": "CV content with every personal field removed (ARCHITECTURE §5.1; charter: 'never store CV files, raw CV text or contact details'). Produced by the monthly AI run (§14.1) after the deterministic scrubber runs, and used by CV tailoring (F22) and, with consent, statistics (F15). This is the only CV-derived shape the database may store (cv_contents.content_json, data-model.md §3); contact.v1 holds everything personal and is deliberately never persisted. additionalProperties is false at EVERY nesting level — the root, and every roles[]/education[]/certifications[] item — so a personal field smuggled into a nested object fails validation instead of silently being stored; a root-only setting would not catch that. There is intentionally no field for name, email, phone, address, ID number, date of birth, age, gender, nationality, marital status, photo or profile link anywhere in this schema, and no free-text field beyond the length-capped ones below — an uncapped or catch-all field is exactly where raw CV text would arrive.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "cv_content.v1"
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Short free-text summary, length-capped so it cannot carry an entire CV verbatim."
+    },
+    "roles": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "description": "No personal field here either: only role facts, never who held the role.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "industry": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "company_size": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "start_year": {
+            "type": "integer",
+            "minimum": 1950,
+            "maximum": 2100
+          },
+          "duration_months": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200
+          },
+          "bullets": {
+            "type": "array",
+            "maxItems": 15,
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "education": {
+      "type": "array",
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "properties": {
+          "degree": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1950,
+            "maximum": 2100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "certifications": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1950,
+            "maximum": 2100
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema"],
+  "additionalProperties": false
+}
