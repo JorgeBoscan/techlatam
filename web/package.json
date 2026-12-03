@@ -14,7 +14,7 @@
     "check:no-job-text": "node scripts/check-no-job-text.ts out",
     "check:search-surface": "node scripts/check-search-surface.ts out",
     "fmt": "prettier --write .",
-    "lint": "eslint . --max-warnings=0 --ignore-pattern src/types/api.d.ts && stylelint \"**/*.css\" --max-warnings=0 && prettier --check . && tsc --noEmit && npm run check:colors && npm run check:locales && npm run check:no-dangerous-html",
+    "lint": "eslint . --max-warnings=0 --ignore-pattern src/types/api.d.ts && stylelint \"**/*.css\" --max-warnings=0 && prettier --check . && tsc --noEmit && npm run check:colors && npm run check:locales && npm run check:no-dangerous-html && npm run check:palette-classes",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e-violation": "node scripts/e2e-violation-check.ts",
@@ -22,6 +22,7 @@
     "check:colors": "node scripts/check-colors.ts",
     "check:locales": "node scripts/check-locales.ts",
     "check:no-dangerous-html": "node scripts/check-no-dangerous-html.ts",
+    "check:palette-classes": "node scripts/check-palette-classes.ts src",
     "check:e2e-locator-scoping": "node scripts/check-e2e-locator-scoping.ts"
   },
   "dependencies": {

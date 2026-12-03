@@ -25,7 +25,7 @@ type ButtonProps = ComponentPropsWithoutRef<"button">;
 
 /**
  * The primary action's styling, reusing the exact token pairing WP07's
- * landing CTA already ships (`bg-accent` + `text-white`), so onboarding
+ * landing CTA already ships (`bg-accent` + `text-on-accent`), so onboarding
  * introduces no new colour pairing to contrast-check.
  */
 export function PrimaryButton({ className, type = "button", ...props }: Readonly<ButtonProps>): ReactElement {
@@ -34,7 +34,7 @@ export function PrimaryButton({ className, type = "button", ...props }: Readonly
       type={type}
       className={cn(
         "inline-flex min-h-12 items-center justify-center gap-2 rounded-[12px] bg-accent px-5 py-3",
-        "text-base font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2",
+        "text-base font-semibold text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2",
         "focus-visible:outline-accent disabled:opacity-60",
         className,
       )}

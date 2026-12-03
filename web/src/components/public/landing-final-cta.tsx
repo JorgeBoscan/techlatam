@@ -5,7 +5,7 @@ export function LandingFinalCta({ locale }: { readonly locale: Locale }): React.
   return (
     <section className="bg-bg">
       <div className="mx-auto max-w-[1200px] px-5 pb-14 sm:px-6 min-[820px]:pb-[88px]">
-        <div className="flex flex-wrap items-center justify-between gap-6 rounded-[18px] bg-accent px-6 py-9 text-white min-[820px]:px-10">
+        <div className="flex flex-wrap items-center justify-between gap-6 rounded-[18px] bg-accent px-6 py-9 text-on-accent min-[820px]:px-10">
           <div className="flex max-w-[620px] flex-col gap-2.5">
             <h2 className="font-display text-[38px] leading-[1.1] font-bold tracking-tight">
               {t(locale, "landing", "finalCta.heading")}

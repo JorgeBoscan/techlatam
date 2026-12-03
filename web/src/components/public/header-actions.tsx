@@ -83,7 +83,7 @@ export function HeaderActions({
           missed. */}
       <a
         href={`${localePath(locale)}/sign-in`}
-        className="inline-flex min-h-11 items-center rounded-[8px] bg-accent px-4 py-2.5 text-sm font-semibold text-white"
+        className="inline-flex min-h-11 items-center rounded-[8px] bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent"
       >
         {t(locale, "nav", "header.signIn")}
       </a>

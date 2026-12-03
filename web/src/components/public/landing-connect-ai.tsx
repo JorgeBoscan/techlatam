@@ -24,7 +24,7 @@ export function LandingConnectAi({ locale }: { readonly locale: Locale }): React
           <div>
             <a
               href={`/${locale}/connect-ai`}
-              className="inline-flex min-h-12 items-center rounded-[12px] bg-accent px-5 py-3.5 font-semibold text-white"
+              className="inline-flex min-h-12 items-center rounded-[12px] bg-accent px-5 py-3.5 font-semibold text-on-accent"
             >
               {t(locale, "landing", "connectAi.cta")}
             </a>
