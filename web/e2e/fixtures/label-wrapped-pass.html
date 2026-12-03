@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- A 20x20px button (below the 44x44px floor on its own) wrapped in a
+     >=44x44px <label>, the SwitchRow pattern (switch-row.tsx). A label
+     forwards a click anywhere inside it to the control it wraps, so the
+     real/effective target is the label's box, not the button's own
+     (WP23 FIX 2, touch.ts). Proves expectTouchTargets PASSES here. Never
+     served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>label-wrapped pass fixture</title>
+  </head>
+  <body>
+    <label style="display: flex; align-items: center; min-height: 44px; width: 150px">
+      <button style="width: 20px; height: 20px; padding: 0; border: 0">x</button>
+    </label>
+  </body>
+</html>

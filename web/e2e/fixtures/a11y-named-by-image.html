@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Proves checkInteractiveName does not false-fail a control named by a
+     descendant img[alt] (the sign-in page's Google mark link) or a
+     descendant svg > title (an icon-only button). axe-core accepts both;
+     this helper must too (review-cycle-1, blocking item 3). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>a11y named-by-image fixture</title>
+  </head>
+  <body>
+    <a href="/signin/google"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Google" /></a>
+    <button type="button">
+      <svg viewBox="0 0 24 24"><title>Close</title></svg>
+    </button>
+  </body>
+</html>

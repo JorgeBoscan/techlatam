@@ -1,0 +1,94 @@
+{
+  "heading": "Today",
+  "tabs": {
+    "label": "Today views",
+    "new": "New",
+    "saved": "Saved",
+    "all": "All matches"
+  },
+  "sort": {
+    "label": "Sort",
+    "match": "Best match",
+    "newest": "Newest",
+    "salary": "Salary"
+  },
+  "filters": {
+    "heading": "Filters",
+    "button": "Filters",
+    "buttonWithCount": "Filters ({count})",
+    "dialogLabel": "Filters",
+    "clearAll": "Clear filters",
+    "apply": "Show results",
+    "workMode": {
+      "legend": "Work mode",
+      "remote": "Remote",
+      "hybrid": "Hybrid",
+      "on_site": "On-site"
+    },
+    "roleFamily": {
+      "legend": "Role family",
+      "engineering": "Engineering",
+      "design": "Design",
+      "data": "Data",
+      "product": "Product"
+    },
+    "seniority": {
+      "legend": "Seniority",
+      "junior": "Junior",
+      "mid": "Mid",
+      "senior": "Senior",
+      "staff": "Staff"
+    },
+    "employmentType": {
+      "legend": "Employment type",
+      "employee": "Employee",
+      "contractor": "Contractor"
+    },
+    "language": {
+      "legend": "Languages",
+      "en": "English",
+      "es": "Spanish",
+      "pt": "Portuguese"
+    },
+    "salary": {
+      "legend": "Salary",
+      "onlySalaried": "Only jobs that publish a salary",
+      "minimumLabel": "Minimum (USD / month)"
+    }
+  },
+  "list": {
+    "loadingMore": "Loading more jobs…",
+    "endOfList": "That's everything for now."
+  },
+  "empty": {
+    "noJobsAtAll": {
+      "heading": "The list fills in as jobs are collected",
+      "body": "We check sources every day. Come back soon, or connect your AI so it can watch for you.",
+      "connectAi": "Connect your AI"
+    },
+    "noMatches": {
+      "heading": "Nothing matches these filters",
+      "body": "Active filters: {filters}.",
+      "clearAll": "Clear filters"
+    },
+    "noSaved": {
+      "heading": "Nothing saved yet",
+      "body": "Save a job from New or All matches to find it here."
+    }
+  },
+  "error": {
+    "paused": {
+      "heading": "The service is paused",
+      "body": "Ranking and processing are paused for now. Please check back shortly."
+    },
+    "notImplemented": {
+      "heading": "Not available yet",
+      "body": "This part of Today isn't built yet in this environment."
+    },
+    "generic": {
+      "heading": "We couldn't load your jobs",
+      "body": "Something went wrong. Please try again.",
+      "retry": "Try again"
+    }
+  }
+}

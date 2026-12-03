@@ -1,0 +1,117 @@
+{
+  "hero": {
+    "eyebrow": "Gratuito · para pessoas na América Latina · todas as áreas de tech",
+    "headingPrefix": "Vagas de tech que você ",
+    "headingAccent": "pode mesmo assumir",
+    "headingSuffix": " a partir da América Latina.",
+    "body": "Vagas remotas do mundo todo que aceitam o seu país, além de vagas locais na região. Classificadas de acordo com seu perfil todos os dias, com cada fonte mostrada e cada pontuação explicada.",
+    "ctaSignIn": "Continuar com o Google",
+    "ctaConnectAi": "Conecte seu assistente de IA",
+    "checkNoCv": "Nenhum arquivo de CV é guardado",
+    "checkNoTrackers": "Sem rastreadores",
+    "checkNoAutoApply": "Nunca nos candidatamos por você",
+    "visualLabel": "Ilustração de vagas classificadas de acordo com seu perfil"
+  },
+  "sources": {
+    "label": "Fontes que usamos:",
+    "credit": "Como as creditamos"
+  },
+  "howItWorks": {
+    "eyebrow": "Como funciona",
+    "heading": "Do seu CV a vagas em que você pode se candidatar, em três passos.",
+    "steps": {
+      "step1": {
+        "number": "01",
+        "title": "Conte sobre você",
+        "body": "Preencha um formulário curto, cole um perfil, ou deixe seu assistente de IA enviá-lo. Seu arquivo de CV nunca é guardado."
+      },
+      "step2": {
+        "number": "02",
+        "title": "Encontramos vagas que você pode assumir",
+        "body": "Todos os dias coletamos vagas de tech de fontes que permitem e verificamos quais países podem se candidatar."
+      },
+      "step3": {
+        "number": "03",
+        "title": "Veja por que cada uma combina com você",
+        "body": "Uma pontuação com seu detalhamento e um motivo em uma linha. Você se candidata na publicação oficial."
+      }
+    }
+  },
+  "connectAi": {
+    "eyebrow": "Para o seu assistente de IA",
+    "heading": "Pergunte “o que há de novo para mim hoje?”",
+    "body": "Conecte o TechLatam ao Claude, ChatGPT, Codex, Cursor ou qualquer assistente que suporte MCP com um link. Seu assistente lê o seu CV do seu lado e envia apenas o seu perfil.",
+    "cta": "Conecte sua IA",
+    "demoPrompt": "O que há de novo para mim no TechLatam hoje?",
+    "demoReply": "Novas correspondências são classificadas para você todos os dias, cada uma com sua fonte e uma pontuação que você pode conferir.",
+    "demoCommand": "claude mcp add --transport http techlatam https://mcp.techlatam.dev"
+  },
+  "why": {
+    "eyebrow": "Por que o TechLatam",
+    "heading": "Feito para como a contratação funciona a partir da América Latina.",
+    "cards": {
+      "card1": {
+        "title": "Só vagas que você pode assumir",
+        "body": "A elegibilidade a partir do seu país vem primeiro. Chega de “remoto, só EUA”.",
+        "ineligible": "Remoto · Só EUA",
+        "eligible": "Remoto · Elegível a partir do Chile"
+      },
+      "card2": {
+        "title": "Cada fonte à vista",
+        "body": "Cada vaga diz de onde veio e tem um link direto para ela.",
+        "exampleTag": "Publicação de exemplo",
+        "exampleSource": "via uma fonte que creditamos"
+      },
+      "card3": {
+        "title": "Privado por design",
+        "body": "Nenhum arquivo de CV ou dado de contato é guardado. Sem rastreadores, nunca.",
+        "cvCrossedOut": "CV.pdf",
+        "profilePill": "Perfil",
+        "caption": "Os dados de contato ficam no seu dispositivo"
+      },
+      "card4": {
+        "title": "Explicável",
+        "body": "Cada pontuação mostra seu detalhamento. Sem caixa-preta.",
+        "rowSkills": "Habilidades",
+        "rowSeniority": "Senioridade",
+        "rowSalary": "Salário",
+        "rowLanguages": "Idiomas"
+      }
+    }
+  },
+  "countries": {
+    "heading": "Vagas de tech por país",
+    "allLink": "Todos os países",
+    "seeJobs": "Ver vagas abertas"
+  },
+  "faq": {
+    "heading": "Perguntas",
+    "items": {
+      "item1": {
+        "question": "É mesmo gratuito?",
+        "answer": "Sim. Não há planos pagos nem nada para desbloquear."
+      },
+      "item2": {
+        "question": "De onde vêm as vagas?",
+        "answer": "De quadros de vagas de empresas como Greenhouse, Lever e Ashby, e de quadros de vagas cujos termos permitem."
+      },
+      "item3": {
+        "question": "Vocês se candidatam por mim?",
+        "answer": "Não. Você sempre se candidata na publicação oficial. Nós ajudamos você a se preparar."
+      },
+      "item4": {
+        "question": "O que acontece com o meu CV?",
+        "answer": "Ele é lido para montar seu perfil e depois descartado. Seus dados de contato ficam no seu dispositivo."
+      }
+    }
+  },
+  "finalCta": {
+    "heading": "Sua próxima vaga, de onde você já vive.",
+    "body": "Entre com o Google e veja a lista de hoje em poucos minutos.",
+    "cta": "Comece gratuitamente"
+  },
+  "meta": {
+    "title": "TechLatam — Vagas de tecnologia que você realmente pode conseguir a partir da América Latina",
+    "description": "Vagas remotas em todo o mundo que aceitam seu país, além de vagas locais na região. Classificadas de acordo com seu perfil todos os dias, de graça, com cada fonte indicada."
+  }
+}

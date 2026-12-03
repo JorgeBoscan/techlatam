@@ -15,30 +15,49 @@ const outPath = resolve(scriptDir, "../src/styles/colors.generated.ts");
 
 type ColorVar = readonly [name: string, value: string];
 
-/**
- * Extracts the text between the matching `{` and `}` of a `selector {`
- * rule. Only matches a line whose trimmed content actually starts with the
- * selector, so a mention of it in a comment — e.g. "defined once for light
- * (:root) and once for dark (.dark)" — can never be mistaken for the rule
- * itself (a plain `indexOf` would find that comment first).
- */
-function extractBlock(css: string, selector: string): string {
-  const lines = css.split("\n");
-  let openBrace = -1;
-  let searched = 0;
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed === `${selector} {` || trimmed.startsWith(`${selector} {`)) {
-      openBrace = searched + line.indexOf("{");
+/** Removes every `/* ... *\/` block comment with a plain index scan — no regex, so no backtracking risk. */
+function stripComments(css: string): string {
+  let result = "";
+  let rest = css;
+  for (let start = rest.indexOf("/*"); start !== -1; start = rest.indexOf("/*")) {
+    const end = rest.indexOf("*/", start + 2);
+    if (end === -1) {
       break;
     }
-    searched += line.length + 1;
+    result += rest.slice(0, start);
+    rest = rest.slice(end + 2);
   }
-  const closeBrace = openBrace === -1 ? -1 : css.indexOf("}", openBrace);
-  if (openBrace === -1 || closeBrace === -1) {
-    throw new Error(`colors.css: could not find a "${selector}" rule`);
+  return result + rest;
+}
+
+/**
+ * Extracts the text between the matching `{` and `}` of a rule whose
+ * selector list (comma-separated, possibly wrapped across lines by
+ * Prettier, e.g. `:root,\n.light {`) contains `selector` — so `:root`
+ * matches both `:root {` and `:root,\n.light {`. Comments are stripped
+ * first (via `stripComments`) so a mention of the selector inside one
+ * — e.g. "defined once for light (:root) and once for dark (.dark)" —
+ * can never be mistaken for the rule itself. No regex scans the whole
+ * file: each `{` is paired with the text since the previous `}` (or
+ * start of file) as its selector list, and the body is sliced out to
+ * its matching `}`.
+ */
+function extractBlock(css: string, selector: string): string {
+  const clean = stripComments(css);
+  let prevClose = -1;
+  for (let openBrace = clean.indexOf("{"); openBrace !== -1; openBrace = clean.indexOf("{", openBrace + 1)) {
+    const selectorText = clean.slice(prevClose + 1, openBrace);
+    const selectors = selectorText.split(",").map((part) => part.replace(/\s+/g, " ").trim());
+    const closeBrace = clean.indexOf("}", openBrace);
+    if (selectors.includes(selector)) {
+      if (closeBrace === -1) {
+        break;
+      }
+      return clean.slice(openBrace + 1, closeBrace);
+    }
+    prevClose = closeBrace === -1 ? openBrace : closeBrace;
   }
-  return css.slice(openBrace + 1, closeBrace);
+  throw new Error(`colors.css: could not find a "${selector}" rule`);
 }
 
 /** Parses `--name: value;` declarations out of a CSS block body, in source order. */

@@ -21,6 +21,10 @@
   --color-accent-text: var(--color-accent-text);
   --color-accent-soft: var(--color-accent-soft);
   --color-accent-deep: var(--color-accent-deep);
+
+  /* WP18 addition (out-of-map edit, same pattern as the two below): see
+     colors.css's comment on --color-on-accent. */
+  --color-on-accent: var(--color-on-accent);
   --color-inverse: var(--color-inverse);
   --color-inverse-panel: var(--color-inverse-panel);
   --color-inverse-border: var(--color-inverse-border);
@@ -31,6 +35,16 @@
   --color-danger-soft: var(--color-danger-soft);
   --color-warning: var(--color-warning);
   --color-warning-soft: var(--color-warning-soft);
+
+  /* WP12 addition (out-of-map edit, same pattern as WP04's --shadow-menu
+     mapping below): see colors.css's comment on --color-google-surface. */
+  --color-google-surface: var(--color-google-surface);
+
+  /* WP04 addition: --shadow-menu is a shadow, not a color, so it needs
+     its own mapping rather than the --color-* block above (out-of-map
+     edit on globals.css, which is not in WP04's owned_files — see
+     WP04's handover note and docs/DECISIONS.md). */
+  --shadow-menu: var(--shadow-menu);
 
   --font-display: "Space Grotesk", Inter, sans-serif;
   --font-sans: Inter, system-ui, sans-serif;

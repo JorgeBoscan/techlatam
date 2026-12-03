@@ -1,0 +1,3 @@
+{
+  "note": "Planted fixture for scan-build-output.test.ts: this filename must never appear in a real static export (NFR-009)."
+}

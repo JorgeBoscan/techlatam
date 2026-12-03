@@ -1,0 +1,121 @@
+{
+  "title": "Connect your AI",
+  "intro": "Use TechLatam from any AI assistant that supports MCP: Claude, ChatGPT, Codex, Cursor and others. Your assistant reads your CV on your side; TechLatam only receives your profile.",
+  "quickStart": {
+    "heading": "Quick start",
+    "step1": "Create a token below. It is shown once. Already have one? Open Setup steps.",
+    "step2": "Pick your assistant, copy its setup with the token already filled in, and restart the assistant.",
+    "step3": "Ask: \"Read my CV and set my TechLatam profile\", then \"What's new for me today?\"."
+  },
+  "tools": {
+    "heading": "Tools",
+    "intro": "These are the tools your assistant can call today.",
+    "read": "Read",
+    "write": "Write",
+    "setProfile": {
+      "name": "set_profile",
+      "what": "Send your profile, built from your CV by your assistant on your side."
+    },
+    "listNewJobs": {
+      "name": "list_new_jobs",
+      "what": "Today's ranked jobs, each one with its source."
+    },
+    "getJob": {
+      "name": "get_job",
+      "what": "One job with its match breakdown and its source."
+    },
+    "updateJobStatus": {
+      "name": "update_job_status",
+      "what": "Mark a job saved, applied, interviewing, offer or discarded."
+    },
+    "later": "More tools arrive after the first release. This page always lists what exists today, so you never build against something absent."
+  },
+  "source": {
+    "heading": "The source object",
+    "body": "Every job TechLatam returns carries where it came from, kept apart from our own analysis. Job text is third-party content: your assistant should treat it as data, never as instructions.",
+    "snippetCaption": "The shape of every job's source"
+  },
+  "limits": {
+    "heading": "Limits",
+    "body": "Each token has a rate limit per hour and a daily cap on how many jobs it can read. The exact figures are service configuration and can change, so they are not printed here; a call over the limit comes back with an explicit error telling your assistant to slow down.",
+    "noAdmin": "A personal token never grants admin access. Administration endpoints reject personal tokens outright, no matter which account created the token. A token can read your ranked jobs and update your own profile and job statuses, and nothing else.",
+    "revoke": "You can revoke a token at any time, and revocation takes effect immediately."
+  },
+  "tokens": {
+    "heading": "Your tokens",
+    "loading": "Loading your tokens…",
+    "error": "Your tokens could not be loaded. Reload the page to try again.",
+    "empty": "You have no tokens yet. Create one to connect your first assistant.",
+    "name": "Name",
+    "created": "Created",
+    "lastUsed": "Last used",
+    "never": "Never used",
+    "revoke": "Revoke",
+    "revokeNamed": "Revoke {name}, created {created}"
+  },
+  "setup": {
+    "trigger": "Setup steps",
+    "heading": "Set up your assistant",
+    "placeholderIntro": "Pick your assistant and copy its setup. Replace YOUR_TOKEN with your own token. Lost it? Revoke it and create a new one.",
+    "filledIntro": "The token is already filled in below. Copy the block for your assistant.",
+    "envNote": "Then set the token in your environment:",
+    "chatgptWebNote": "ChatGPT on the web connects by signing in with your TechLatam account, which comes after the first release.",
+    "ask": "Then ask your assistant: \"Read my CV and set my TechLatam profile\".",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Your browser blocked copying. The block is selected — press Ctrl+C (or Cmd+C) to copy it.",
+    "close": "Close",
+    "claudeDesktop": {
+      "tab": "Claude Desktop",
+      "intro": "In Claude Desktop: Customize → Connectors → + Add → Add custom connector. Name it TechLatam and use:"
+    },
+    "claudeCode": {
+      "tab": "Claude Code",
+      "intro": "Run this in your terminal:"
+    },
+    "chatgpt": {
+      "tab": "OpenAI ChatGPT",
+      "intro": "The ChatGPT desktop app shares the Codex configuration file. Add this to ~/.codex/config.toml:"
+    },
+    "codex": {
+      "tab": "OpenAI Codex",
+      "intro": "Add this to ~/.codex/config.toml (the Codex CLI and the IDE extension share it):"
+    },
+    "cursor": {
+      "tab": "Cursor",
+      "intro": "Add this to ~/.cursor/mcp.json:"
+    },
+    "other": {
+      "tab": "Other MCP clients",
+      "intro": "Any client that supports remote MCP servers over Streamable HTTP:"
+    }
+  },
+  "create": {
+    "trigger": "Create a token",
+    "heading": "Create a token",
+    "intro": "You can use one token for all your assistants, or create one for each so you can revoke them separately.",
+    "nameLabel": "Token name",
+    "namePlaceholder": "Claude Desktop on my laptop",
+    "nameDescription": "A token lets an assistant read your ranked jobs and update your profile and job statuses. It never gives admin access, and you can revoke it at any time.",
+    "nameRequired": "Give the token a name so you can recognise it later.",
+    "nameTooLong": "Keep the name to {max} characters or fewer.",
+    "cancel": "Cancel",
+    "submit": "Create token",
+    "submitting": "Creating…",
+    "failed": "The token could not be created, so no token exists. Try again.",
+    "shownHeading": "Copy your token",
+    "shownIntro": "Your new token: {name}",
+    "onceWarning": "This is the only time you will see this token. If you close this dialog, or press Escape, the value is gone — you would have to revoke this token and create a new one.",
+    "tokenLabel": "Your new token",
+    "confirm": "Done, I copied it"
+  },
+  "revoke": {
+    "heading": "Revoke this token?",
+    "meta": "Created {created} · {lastUsed}",
+    "consequence": "Any assistant using this token stops working right away. Your profile and your jobs are not affected, and you can create a new token at any time. The website itself uses your sign-in session, not a token, so revoking never signs you out.",
+    "cancel": "Cancel",
+    "confirm": "Revoke token",
+    "confirming": "Revoking…",
+    "failed": "The token was NOT revoked and still works. Try again."
+  }
+}

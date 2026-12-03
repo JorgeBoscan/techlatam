@@ -1,0 +1,336 @@
+// Type-only: erased at compile time, so importing `Transport`'s shape
+// from `api-client.ts` here does not create a runtime module cycle (the
+// runtime-level `ApiError` import below is the one that would, which is
+// why it lives in its own file instead).
+import type { Transport } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-mock/errors";
+import { jobById, jobRecords } from "@/lib/api-mock/fixtures/jobs";
+import {
+  currentUserState,
+  delay,
+  getMockLatencyMs,
+  getMockRouteFailure,
+  persistStatuses,
+  persistTokens,
+} from "@/lib/api-mock/store";
+import type { operations } from "@/types/api";
+
+export type { RouteFailure } from "@/lib/api-mock/store";
+export {
+  clearAllMockRouteFailures,
+  clearMockRouteFailure,
+  getMockLatencyMs,
+  getMockRole,
+  resetMockState,
+  setMockLatencyMs,
+  setMockRole,
+  setMockRouteFailure,
+} from "@/lib/api-mock/store";
+
+// The in-memory stand-in (T027, R3). Every handler below has an explicit
+// return type from `operations[...]`, so a shape the contract does not
+// declare is a compile error — the generic dispatcher at the bottom is
+// the one unavoidable untyped boundary, and it stays untyped only there.
+
+const JOBS_PAGE_SIZE = 20;
+
+type ListJobsQuery = NonNullable<operations["listJobs"]["parameters"]["query"]>;
+type ListJobsResponse = operations["listJobs"]["responses"][200]["content"]["application/json"];
+type JobRecord = (typeof jobRecords)[number];
+
+function matchesArrayFilter(value: string, filter: string[] | undefined): boolean {
+  return !filter || filter.length === 0 || filter.includes(value);
+}
+
+function matchesLanguageFilter(record: JobRecord, filter: string[] | undefined): boolean {
+  if (!filter || filter.length === 0) return true;
+  return record.languages.some((language) => filter.includes(language));
+}
+
+function matchesStatusTab(status: "new" | "saved" | "all", jobStatus: string | undefined): boolean {
+  if (status === "new") return jobStatus === undefined;
+  if (status === "saved") return jobStatus === "saved";
+  return true;
+}
+
+function matchesSearch(record: JobRecord, search: string | undefined): boolean {
+  if (!search) return true;
+  return record.job.title.toLowerCase().includes(search) || record.job.company.toLowerCase().includes(search);
+}
+
+function matchesFacetFilters(record: JobRecord, query: ListJobsQuery | undefined): boolean {
+  return (
+    matchesArrayFilter(record.workMode, query?.work_mode) &&
+    matchesArrayFilter(record.roleFamily, query?.role_family) &&
+    matchesArrayFilter(record.seniority, query?.seniority) &&
+    matchesArrayFilter(record.employmentType, query?.employment_type) &&
+    matchesLanguageFilter(record, query?.language)
+  );
+}
+
+function matchesSalaryAndSearch(record: JobRecord, query: ListJobsQuery | undefined): boolean {
+  if (query?.min_salary !== undefined && (record.salary ?? 0) < query.min_salary) return false;
+  return matchesSearch(record, query?.q?.toLowerCase());
+}
+
+function jobMatchesQuery(record: JobRecord, query: ListJobsQuery | undefined, jobStatus: string | undefined): boolean {
+  if (!matchesFacetFilters(record, query)) return false;
+  if (!matchesSalaryAndSearch(record, query)) return false;
+  return matchesStatusTab(query?.status ?? "all", jobStatus);
+}
+
+function sortMatches(matches: JobRecord[], sort: ListJobsQuery["sort"] | undefined): JobRecord[] {
+  if (sort === "salary") {
+    return [...matches].sort((a, b) => (b.salary ?? 0) - (a.salary ?? 0));
+  }
+  if (sort === "newest") {
+    return [...matches].sort((a, b) => b.job.source.retrieved_at.localeCompare(a.job.source.retrieved_at));
+  }
+  return matches;
+}
+
+function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
+  const state = currentUserState();
+  const matches = sortMatches(
+    jobRecords.filter((record) => jobMatchesQuery(record, query, state.statuses.get(record.job.id))),
+    query?.sort,
+  );
+
+  const start = query?.cursor ? Number.parseInt(query.cursor, 10) : 0;
+  const offset = Number.isFinite(start) ? start : 0;
+  const limit = query?.limit ?? JOBS_PAGE_SIZE;
+  const page = matches.slice(offset, offset + limit);
+  const nextOffset = offset + limit;
+  const nextCursor = nextOffset < matches.length ? String(nextOffset) : null;
+
+  return { jobs: page.map((record) => record.job), next_cursor: nextCursor };
+}
+
+function handleGetJob(id: string): operations["getJob"]["responses"][200]["content"]["application/json"] {
+  const record = jobById(id);
+  if (!record) {
+    throw new ApiError(404, "not_found", "Job not found.");
+  }
+  return record.job;
+}
+
+type UpdateStatusBody = operations["updateJobStatus"]["requestBody"]["content"]["application/json"];
+type UpdateStatusResponse = operations["updateJobStatus"]["responses"][200]["content"]["application/json"];
+
+function handleUpdateJobStatus(id: string, body: UpdateStatusBody): UpdateStatusResponse {
+  if (!jobById(id)) {
+    throw new ApiError(404, "not_found", "Job not found.");
+  }
+  const state = currentUserState();
+  state.statuses.set(id, body.status);
+  // See `store.ts`'s `persistStatuses` comment: every in-app navigation
+  // here is a full page load, so this is what makes a status change
+  // visible on the next page at all (FR-039).
+  persistStatuses(state.statuses);
+  return { id, status: body.status, updated_at: new Date().toISOString() };
+}
+
+function sessionResponse(): operations["getMe"]["responses"][200]["content"]["application/json"] {
+  const state = currentUserState();
+  return { ...state.session, onboarding: { has_profile: state.hasProfile, has_preferences: state.hasPreferences } };
+}
+
+function handleDeleteMe(): undefined {
+  currentUserState().deleted = true;
+  return undefined;
+}
+
+type PatchSettingsBody = operations["patchMySettings"]["requestBody"]["content"]["application/json"];
+
+function handlePatchMySettings(
+  body: PatchSettingsBody,
+): operations["patchMySettings"]["responses"][200]["content"]["application/json"] {
+  const state = currentUserState();
+  if (body.locale) state.session.locale = body.locale;
+  if (body.theme) state.session.theme = body.theme;
+  return sessionResponse();
+}
+
+function handleGetMyExport(): operations["getMyExport"]["responses"][200]["content"]["application/json"] {
+  const state = currentUserState();
+  return {
+    exported_at: new Date().toISOString(),
+    profile: state.profile,
+    preferences: state.preferences,
+    tokens: state.tokens,
+    applications: Array.from(state.statuses.entries()).map(([jobId, status]) => ({ job_id: jobId, status })),
+  };
+}
+
+function handleListMyTokens(): operations["listMyTokens"]["responses"][200]["content"]["application/json"] {
+  return { tokens: currentUserState().tokens };
+}
+
+type CreateTokenBody = operations["createMyToken"]["requestBody"]["content"]["application/json"];
+
+function handleCreateMyToken(
+  body: CreateTokenBody,
+): operations["createMyToken"]["responses"][201]["content"]["application/json"] {
+  const state = currentUserState();
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  const secret = `tl_mock_${crypto.randomUUID().replace(/-/g, "")}`;
+  // The list item never carries `token` — only this creation response does
+  // (data-model.md, Token creation; T027 edge case).
+  state.tokens.push({ id, name: body.name, created_at: createdAt, last_used_at: null });
+  state.tokenSecrets.set(id, secret);
+  // `persistTokens` never carries `secret` (store.ts's own comment on
+  // why) — only the list item just pushed above, which holds no secret.
+  persistTokens(state.tokens);
+  return { id, name: body.name, created_at: createdAt, token: secret };
+}
+
+function handleRevokeMyToken(id: string): undefined {
+  const state = currentUserState();
+  state.tokens = state.tokens.filter((token) => token.id !== id);
+  state.tokenSecrets.delete(id);
+  persistTokens(state.tokens);
+  return undefined;
+}
+
+function handleGetMyProfile(): operations["getMyProfile"]["responses"][200]["content"]["application/json"] {
+  return currentUserState().profile;
+}
+
+type PutProfileBody = operations["putMyProfile"]["requestBody"]["content"]["application/json"];
+
+function handlePutMyProfile(
+  body: PutProfileBody,
+): operations["putMyProfile"]["responses"][200]["content"]["application/json"] {
+  const state = currentUserState();
+  state.profile = body;
+  state.hasProfile = true;
+  return state.profile;
+}
+
+function handleGetMyPreferences(): operations["getMyPreferences"]["responses"][200]["content"]["application/json"] {
+  return currentUserState().preferences;
+}
+
+type PutPreferencesBody = operations["putMyPreferences"]["requestBody"]["content"]["application/json"];
+
+function handlePutMyPreferences(
+  body: PutPreferencesBody,
+): operations["putMyPreferences"]["responses"][200]["content"]["application/json"] {
+  const state = currentUserState();
+  state.preferences = body;
+  state.hasPreferences = true;
+  return state.preferences;
+}
+
+interface DispatchInit {
+  params?: { path?: Record<string, unknown>; query?: Record<string, unknown> };
+  body?: unknown;
+}
+
+function requirePathId(init: DispatchInit | undefined): string {
+  const pathParams = init?.params?.path as Record<string, string> | undefined;
+  const id = pathParams?.["id"];
+  if (!id) throw new ApiError(400, "bad_request", "Missing path parameter 'id'.");
+  return id;
+}
+
+// One entry per contract route this WP backs. A `Record` lookup (rather
+// than a long `switch`) keeps this dispatcher's own complexity flat as
+// routes are added — every entry still calls a function typed from
+// `operations[...]`, which is what the "deliberately wrong shape fails
+// tsc" proof targets, not this table.
+const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
+  "GET /v1/me": () => sessionResponse(),
+  // `handleDeleteMe`/`handleRevokeMyToken` return `undefined` (204, no
+  // content), not `void` — but this rule can't tell the two apart through
+  // a `Record` of function values, and flags whichever form (shorthand,
+  // braced-return, braced-no-return) it is shown. Disabled narrowly here
+  // rather than restructured further.
+  // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- see comment above.
+  "DELETE /v1/me": () => handleDeleteMe(),
+  "PATCH /v1/me/settings": (init) => handlePatchMySettings(init?.body as PatchSettingsBody),
+  "GET /v1/me/export": () => handleGetMyExport(),
+  "GET /v1/me/tokens": () => handleListMyTokens(),
+  "POST /v1/me/tokens": (init) => handleCreateMyToken(init?.body as CreateTokenBody),
+  // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- see comment above "DELETE /v1/me".
+  "DELETE /v1/me/tokens/{id}": (init) => handleRevokeMyToken(requirePathId(init)),
+  "GET /v1/me/profile": () => handleGetMyProfile(),
+  "PUT /v1/me/profile": (init) => handlePutMyProfile(init?.body as PutProfileBody),
+  "GET /v1/me/preferences": () => handleGetMyPreferences(),
+  "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
+  "GET /v1/jobs": (init) => handleListJobs(init?.params?.query),
+  "GET /v1/jobs/{id}": (init) => handleGetJob(requirePathId(init)),
+  "PATCH /v1/jobs/{id}/status": (init) => handleUpdateJobStatus(requirePathId(init), init?.body as UpdateStatusBody),
+};
+
+function dispatch(path: string, method: string, init: DispatchInit | undefined): unknown {
+  const key = `${method.toUpperCase()} ${path}`;
+  // eslint-disable-next-line security/detect-object-injection -- `key` is built from this module's own fixed route table, never from request input.
+  const handler = routes[key];
+  if (!handler) {
+    throw new ApiError(404, "not_found", `No mock handler for ${key}.`);
+  }
+  return handler(init);
+}
+
+type MockOutcome = { ok: true; value: unknown } | { ok: false; error: unknown };
+
+function runMockRoute(path: string, method: string, init: DispatchInit | undefined): MockOutcome {
+  try {
+    const key = `${method.toUpperCase()} ${path}`;
+    const failure = getMockRouteFailure(key);
+    if (failure) {
+      throw new ApiError(
+        failure.status,
+        failure.code ?? `mock_${String(failure.status)}`,
+        failure.message ?? "Induced mock failure.",
+      );
+    }
+    if (currentUserState().deleted) {
+      throw new ApiError(401, "account_deleted", "This account was deleted.");
+    }
+    return { ok: true, value: dispatch(path, method, init) };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+/**
+ * WP23/T086 finding (review cycle 1): a handler's side effect — here,
+ * `handleUpdateJobStatus`'s `persistStatuses` write, the one thing that
+ * lets a status change survive the full page navigation FR-039's
+ * propagation requires — used to run only after `await delay(...)`
+ * below resolved. That raced a real browser: a `page.goto()` fired right
+ * after the optimistic UI update (immediate) can tear down this page's
+ * script execution before a still-pending `setTimeout`-based delay ever
+ * fires, discarding the write entirely — reproduced via Playwright
+ * against the real static export (not reachable from this module's own
+ * vitest suite, which never exercises real navigation timing;
+ * `index.test.ts`'s "freshly-loaded module instance" test always awaits
+ * the request to completion first). `runMockRoute` now runs synchronously
+ * — including its handler's side effects — before the `await` below, so
+ * nothing here ever depends on the delay to have already happened by the
+ * time a caller observes or acts on it. The delay still gates how long
+ * the returned promise takes to settle, unchanged, so it still simulates
+ * realistic latency for every pending-state UI this build exercises.
+ */
+async function mockRequest(path: string, method: string, init: DispatchInit | undefined): Promise<unknown> {
+  const outcome = runMockRoute(path, method, init);
+  await delay(getMockLatencyMs());
+  if (!outcome.ok) throw outcome.error;
+  return outcome.value;
+}
+
+/**
+ * The stand-in's `Transport`. The one cast below (`as never`) is the
+ * intentional untyped boundary: it lets a non-generic dispatcher satisfy
+ * `Transport`'s generic signature. The contract check that matters — "a
+ * handler returning a shape the contract does not declare is a TypeScript
+ * error" — lives in each `handle*` function above, not here.
+ */
+export const mockTransport: Transport = {
+  async request(path, method, init) {
+    return (await mockRequest(path, method, init)) as never;
+  },
+};

@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- A genuine inline-prose link under 44px tall: a <p> of running text
+     with an <a> in the middle, the sign-in-card.tsx ConsentText shape
+     (text wrapped in <span>, not a raw Text node, on both sides of the
+     link). WCAG 2.2 SC 2.5.8's "Inline" exception (WP23 ITEM 1,
+     touch.ts) must PASS this: the link is `display: inline` and sits
+     among other text in its parent. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>inline sentence link pass fixture</title>
+  </head>
+  <body>
+    <p style="font-size: 14px; line-height: 18px">
+      <span>By continuing, you accept the</span>
+      <a href="#terms" style="text-decoration: underline">terms</a>
+      <span>and the</span>
+      <a href="#privacy" style="text-decoration: underline">privacy policy</a>
+      <span>.</span>
+    </p>
+  </body>
+</html>

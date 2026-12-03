@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- The mutation-proof negative control (direction 3 of 3) — job-card.tsx's
+     own shape in miniature, the exact case WP23 ITEM 1 must not swallow:
+     a link authored `display: inline` (the default for <a>) as a flex
+     item of a `display: flex` row, with a sibling <span> of real text
+     right next to it (job-card.tsx: `<a>{job.title}</a><span>{job.company}</span>`
+     inside `flex items-baseline`). Flex items are blockified (CSS
+     Display Level 3 §2.7): `getComputedStyle` reports `display: block`
+     here, not `inline`, confirmed empirically (see touch.ts's doc
+     comment), so condition 1 already fails and the exception does not
+     apply even though condition 2 (sibling text) alone would be
+     satisfied. Proves the two conditions are both required, not either.
+     Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>inline sentence link fail (flex sibling) fixture</title>
+  </head>
+  <body>
+    <div style="display: flex; align-items: baseline; gap: 8px">
+      <a href="#" style="display: inline; font-size: 12px; line-height: 16px">Short job title</a>
+      <span>Acme Corp</span>
+    </div>
+  </body>
+</html>

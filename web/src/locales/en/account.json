@@ -1,0 +1,47 @@
+{
+  "signIn": {
+    "heading": "Sign in to TechLatam",
+    "subtitle": "Free. We only use your Google name and email for your account.",
+    "continueWithGoogle": "Continue with Google",
+    "consent": "By continuing you accept the {terms} and the {privacy}.",
+    "termsLabel": "terms",
+    "privacyLabel": "privacy policy",
+    "alreadySignedIn": "You're already signed in — taking you to Today.",
+    "title": "Sign in — TechLatam",
+    "description": "Sign in with Google to get your ranked list of tech jobs you're eligible for, free."
+  },
+  "nav": {
+    "today": "Today",
+    "applications": "My applications",
+    "profile": "Profile",
+    "connectAi": "Connect your AI",
+    "accountMenuLabel": "Account",
+    "mainLabel": "Main",
+    "tabBarLabel": "Primary",
+    "homeLabel": "TechLatam home"
+  },
+  "accountMenu": {
+    "settings": "Settings",
+    "privacyCentre": "Privacy centre",
+    "signOut": "Sign out"
+  },
+  "tabBar": {
+    "applications": "Applications",
+    "connectAi": "Connect AI",
+    "menu": "Menu"
+  },
+  "menuPanel": {
+    "title": "Menu",
+    "close": "Close menu"
+  },
+  "devRoleSwitch": {
+    "label": "Dev: session role",
+    "user": "User",
+    "admin": "Admin"
+  },
+  "sessionError": {
+    "heading": "Something went wrong",
+    "body": "We couldn't load your session. Please try again shortly."
+  },
+  "loading": "Loading…"
+}

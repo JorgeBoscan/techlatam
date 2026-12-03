@@ -1,0 +1,69 @@
+{
+  "index": {
+    "intro": "Remote and local tech jobs people in each country can apply to. Figures update daily.",
+    "updated": "Updated {date}",
+    "jobsCount": "{count} eligible jobs",
+    "publishSalary": "{percent} publish salary",
+    "title": "Tech jobs by country — TechLatam"
+  },
+  "page": {
+    "heading": "Remote tech jobs you can take from {country}",
+    "updated": "Updated daily · last update {date} · figures only, no job listings",
+    "introPlaceholderNote": "Placeholder introduction — a hand-written one is coming.",
+    "description": "Open tech jobs eligible from {country}, updated daily: by work mode and role, salary ranges and the companies hiring most. Aggregate figures only — no job listings."
+  },
+  "stats": {
+    "eligibleJobs": {
+      "label": "Open jobs eligible from {country}",
+      "note": "Remote worldwide and LATAM, plus local"
+    },
+    "publishSalary": {
+      "label": "Publish a salary",
+      "note": "Typical range: {currency} {min}–{max} / month"
+    },
+    "noSalaryData": {
+      "label": "Publish a salary",
+      "note": "Not enough salaried postings yet to show a typical range."
+    },
+    "requireEnglish": {
+      "label": "Require English",
+      "note": "Most ask for B2 or above"
+    },
+    "employment": {
+      "label": "Employee vs contractor",
+      "note": "Contractor roles often pay in USD"
+    },
+    "noEmploymentData": {
+      "label": "Employee vs contractor",
+      "note": "Not enough jobs yet to show this split."
+    }
+  },
+  "workMode": {
+    "heading": "By work mode",
+    "remote": "Remote",
+    "hybrid": "Hybrid",
+    "onsite": "On-site"
+  },
+  "roleFamily": {
+    "heading": "By role family",
+    "empty": "Not enough data yet.",
+    "labels": {
+      "engineering": "Engineering",
+      "data": "Data",
+      "product": "Product",
+      "design": "Design",
+      "sales-and-other": "Sales and other"
+    }
+  },
+  "topCompanies": {
+    "heading": "Companies hiring the most",
+    "jobsCount": "{count} jobs",
+    "empty": "Not enough data yet."
+  },
+  "cta": {
+    "heading": "See the jobs that fit you",
+    "body": "Sign in to get today's ranked list for your profile, or connect your AI assistant.",
+    "signIn": "Sign in with Google",
+    "connectAi": "Connect your AI"
+  }
+}

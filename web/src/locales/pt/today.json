@@ -1,0 +1,94 @@
+{
+  "heading": "Hoje",
+  "tabs": {
+    "label": "Visões de Hoje",
+    "new": "Novas",
+    "saved": "Salvas",
+    "all": "Todas as correspondências"
+  },
+  "sort": {
+    "label": "Ordenar",
+    "match": "Melhor correspondência",
+    "newest": "Mais recentes",
+    "salary": "Salário"
+  },
+  "filters": {
+    "heading": "Filtros",
+    "button": "Filtros",
+    "buttonWithCount": "Filtros ({count})",
+    "dialogLabel": "Filtros",
+    "clearAll": "Limpar filtros",
+    "apply": "Mostrar resultados",
+    "workMode": {
+      "legend": "Modalidade",
+      "remote": "Remoto",
+      "hybrid": "Híbrido",
+      "on_site": "Presencial"
+    },
+    "roleFamily": {
+      "legend": "Área",
+      "engineering": "Engenharia",
+      "design": "Design",
+      "data": "Dados",
+      "product": "Produto"
+    },
+    "seniority": {
+      "legend": "Nível",
+      "junior": "Júnior",
+      "mid": "Pleno",
+      "senior": "Sênior",
+      "staff": "Staff"
+    },
+    "employmentType": {
+      "legend": "Tipo de contratação",
+      "employee": "Empregado",
+      "contractor": "Contratante"
+    },
+    "language": {
+      "legend": "Idiomas",
+      "en": "Inglês",
+      "es": "Espanhol",
+      "pt": "Português"
+    },
+    "salary": {
+      "legend": "Salário",
+      "onlySalaried": "Somente vagas que publicam salário",
+      "minimumLabel": "Mínimo (USD / mês)"
+    }
+  },
+  "list": {
+    "loadingMore": "Carregando mais vagas…",
+    "endOfList": "Isso é tudo por agora."
+  },
+  "empty": {
+    "noJobsAtAll": {
+      "heading": "A lista se preenche conforme as vagas são coletadas",
+      "body": "Verificamos as fontes todos os dias. Volte em breve, ou conecte sua IA para que ela observe por você.",
+      "connectAi": "Conectar sua IA"
+    },
+    "noMatches": {
+      "heading": "Nada corresponde a esses filtros",
+      "body": "Filtros ativos: {filters}.",
+      "clearAll": "Limpar filtros"
+    },
+    "noSaved": {
+      "heading": "Você ainda não salvou nada",
+      "body": "Salve uma vaga em Novas ou Todas as correspondências para encontrá-la aqui."
+    }
+  },
+  "error": {
+    "paused": {
+      "heading": "O serviço está pausado",
+      "body": "A classificação e o processamento estão pausados por agora. Volte a tentar em breve."
+    },
+    "notImplemented": {
+      "heading": "Ainda não disponível",
+      "body": "Essa parte do Hoje ainda não está pronta neste ambiente."
+    },
+    "generic": {
+      "heading": "Não conseguimos carregar suas vagas",
+      "body": "Algo deu errado. Por favor, tente novamente.",
+      "retry": "Tentar novamente"
+    }
+  }
+}

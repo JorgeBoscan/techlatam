@@ -1,0 +1,29 @@
+{
+  "home": "TechLatam home",
+  "header": {
+    "howItWorks": "How it works",
+    "countries": "Countries",
+    "connectAi": "Connect your AI",
+    "faq": "FAQ",
+    "signIn": "Sign in",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "menuLabel": "Menu",
+    "mainLabel": "Main",
+    "skipToContent": "Skip to content"
+  },
+  "footer": {
+    "navLabel": "Footer",
+    "tagline": "Free · No trackers",
+    "sources": "Sources",
+    "countries": "Countries",
+    "privacy": "Privacy policy",
+    "terms": "Terms",
+    "removal": "Remove my company",
+    "support": "Support"
+  },
+  "breadcrumbs": {
+    "root": "Home",
+    "label": "Breadcrumb"
+  }
+}

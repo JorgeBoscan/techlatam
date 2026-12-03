@@ -8,33 +8,53 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && npm run check:fixture-leakage && npm run check:no-job-text && npm run check:search-surface",
+    "build:e2e": "NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_E2E_MOCK_BUILD=1 next build && npm run check:fixture-leakage",
+    "check:fixture-leakage": "node scripts/check-fixture-leakage.ts out",
+    "check:no-job-text": "node scripts/check-no-job-text.ts out",
+    "check:search-surface": "node scripts/check-search-surface.ts out",
     "fmt": "prettier --write .",
-    "lint": "eslint . --max-warnings=0 --ignore-pattern src/types/api.d.ts --ignore-pattern eslint.config.mjs && stylelint \"**/*.css\" --max-warnings=0 && prettier --check . && tsc --noEmit && npm run check:colors && npm run check:locales",
-    "test": "node --test scripts/__tests__",
+    "lint": "eslint . --max-warnings=0 --ignore-pattern src/types/api.d.ts && stylelint \"**/*.css\" --max-warnings=0 && prettier --check . && tsc --noEmit && npm run check:colors && npm run check:locales && npm run check:no-dangerous-html",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e-violation": "node scripts/e2e-violation-check.ts",
     "gen:colors": "node scripts/gen-colors.ts",
     "check:colors": "node scripts/check-colors.ts",
-    "check:locales": "node scripts/check-locales.ts"
+    "check:locales": "node scripts/check-locales.ts",
+    "check:no-dangerous-html": "node scripts/check-no-dangerous-html.ts",
+    "check:e2e-locator-scoping": "node scripts/check-e2e-locator-scoping.ts"
   },
   "dependencies": {
     "next": "16.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@tanstack/react-query": "5.108.4",
+    "@radix-ui/react-dialog": "1.3.1",
+    "@radix-ui/react-tabs": "1.2.1",
+    "@radix-ui/react-dropdown-menu": "2.2.1",
+    "@radix-ui/react-switch": "1.4.1",
+    "@radix-ui/react-popover": "1.3.1"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint/eslintrc": "3.3.7",
     "@eslint/js": "9.39.5",
     "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.13",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.1",
     "eslint": "9.39.5",
     "eslint-config-next": "15.5.29",
     "eslint-config-prettier": "10.1.9",
     "eslint-plugin-security": "4.2.1",
     "eslint-plugin-simple-import-sort": "14.0.0",
     "eslint-plugin-sonarjs": "4.2.3",
+    "jsdom": "31.0.1",
     "openapi-typescript": "7.13.0",
     "postcss": "8.5.34",
     "prettier": "3.10.1",
@@ -42,7 +62,8 @@
     "stylelint-config-standard": "41.1.0",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
   },
   "overrides": {
     "openapi-typescript": {

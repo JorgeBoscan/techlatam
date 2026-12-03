@@ -1,0 +1,69 @@
+{
+  "index": {
+    "intro": "Empleos de tecnología remotos y locales a los que puedes aplicar en cada país. Las cifras se actualizan a diario.",
+    "updated": "Actualizado el {date}",
+    "jobsCount": "{count} empleos disponibles",
+    "publishSalary": "{percent} publica salario",
+    "title": "Empleos de tecnología por país — TechLatam"
+  },
+  "page": {
+    "heading": "Empleos de tecnología remotos desde {country}",
+    "updated": "Actualizado a diario · última actualización {date} · solo cifras, sin listados de empleos",
+    "introPlaceholderNote": "Introducción provisional — pronto habrá una escrita a mano.",
+    "description": "Empleos de tecnología abiertos a los que puedes aplicar desde {country}, actualizados a diario: por modalidad y rol, rangos salariales y las empresas que más contratan. Solo cifras agregadas — sin listados de empleos."
+  },
+  "stats": {
+    "eligibleJobs": {
+      "label": "Empleos disponibles desde {country}",
+      "note": "Remoto en el mundo y LATAM, más local"
+    },
+    "publishSalary": {
+      "label": "Publica salario",
+      "note": "Rango típico: {currency} {min}–{max} / mes"
+    },
+    "noSalaryData": {
+      "label": "Publica salario",
+      "note": "Todavía no hay suficientes publicaciones con salario para mostrar un rango típico."
+    },
+    "requireEnglish": {
+      "label": "Requiere inglés",
+      "note": "La mayoría pide nivel B2 o superior"
+    },
+    "employment": {
+      "label": "Empleado vs. contratista",
+      "note": "Los roles de contratista suelen pagar en USD"
+    },
+    "noEmploymentData": {
+      "label": "Empleado vs. contratista",
+      "note": "Todavía no hay suficientes empleos para mostrar este reparto."
+    }
+  },
+  "workMode": {
+    "heading": "Por modalidad",
+    "remote": "Remoto",
+    "hybrid": "Híbrido",
+    "onsite": "Presencial"
+  },
+  "roleFamily": {
+    "heading": "Por familia de rol",
+    "empty": "Todavía no hay suficientes datos.",
+    "labels": {
+      "engineering": "Ingeniería",
+      "data": "Datos",
+      "product": "Producto",
+      "design": "Diseño",
+      "sales-and-other": "Ventas y otros"
+    }
+  },
+  "topCompanies": {
+    "heading": "Empresas que más contratan",
+    "jobsCount": "{count} empleos",
+    "empty": "Todavía no hay suficientes datos."
+  },
+  "cta": {
+    "heading": "Mira los empleos que te quedan",
+    "body": "Inicia sesión para obtener tu lista clasificada de hoy, o conecta tu asistente de IA.",
+    "signIn": "Iniciar sesión con Google",
+    "connectAi": "Conecta tu IA"
+  }
+}

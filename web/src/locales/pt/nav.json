@@ -1,0 +1,29 @@
+{
+  "home": "Início da TechLatam",
+  "header": {
+    "howItWorks": "Como funciona",
+    "countries": "Países",
+    "connectAi": "Conecte sua IA",
+    "faq": "Perguntas frequentes",
+    "signIn": "Entrar",
+    "openMenu": "Abrir menu",
+    "closeMenu": "Fechar menu",
+    "menuLabel": "Menu",
+    "mainLabel": "Principal",
+    "skipToContent": "Ir para o conteúdo"
+  },
+  "footer": {
+    "navLabel": "Rodapé",
+    "tagline": "Gratuito · Sem rastreadores",
+    "sources": "Fontes",
+    "countries": "Países",
+    "privacy": "Política de privacidade",
+    "terms": "Termos",
+    "removal": "Remover minha empresa",
+    "support": "Suporte"
+  },
+  "breadcrumbs": {
+    "root": "Início",
+    "label": "Trilha de navegação"
+  }
+}

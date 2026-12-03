@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <body>
+    <main>
+      <!-- Class 1: the Connect page's documented `source` example
+           (`SOURCE_EXAMPLE` in docs-sections.tsx). Reserved host, no
+           real posting behind it, signed-in page only. -->
+      <pre>
+{"source": {"name": "Greenhouse", "type": "ats", "url": "https://boards.example.com/company-a/jobs/123", "attribution": "Posted on Company A's job board"}}</pre>
+      <!-- Class 3: the `profile.v1` example payload in the onboarding
+           paste field's placeholder, one per locale. -->
+      <p>{"schema": "profile.v1", "target_titles": ["Backend Engineer"]}</p>
+    </main>
+  </body>
+</html>
+<!-- A real leak sitting next to the exempt strings: the fixture title
+     c794fe2 found in the shipped bundle, plus a posting URL on a host
+     the Connect-page exemption does not cover. -->
+<p>Senior Engineer &lt;script&gt;alert('xss')&lt;/script&gt;</p>
+<a href="https://boards.greenhouse.io/company-a/jobs/123">Apply</a>

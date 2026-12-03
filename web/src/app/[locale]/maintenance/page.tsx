@@ -1,0 +1,117 @@
+import type { Metadata } from "next";
+
+import { t } from "@/i18n/dictionaries";
+import { assertSupportedLocale, localePath } from "@/i18n/locales";
+import { pageMetadata } from "@/lib/seo/metadata";
+
+/**
+ * The maintenance page (T041, FR-014). A static page the cost kill
+ * switch points the site at (ARCHITECTURE §16, decision 34: "the
+ * maintenance page keeps a header with only working options").
+ *
+ * WP23 ITEM 2 (run 4): moved here from `(public)/maintenance/` — a
+ * sibling of `(public)` and `(app)`, directly under `[locale]/`, the
+ * same place `account-deleted/page.tsx` already sits and for the same
+ * reason (see that file's own comment). `(public)/layout.tsx`
+ * unconditionally wraps every page it contains in `PublicHeader` and
+ * `PublicFooter`; this page then built its own second, reduced header
+ * in its body, so a real visit rendered two stacked headers with two
+ * "Sign in" links — confirmed with Playwright before this move
+ * (`public-content.spec.ts`'s header test hit a strict-mode violation:
+ * `locator('header')` resolved two elements). Moving the page out of
+ * `(public)` removes the first header entirely rather than trying to
+ * make two headers agree. Checked before moving it (not assumed): no
+ * other file resolves this route by its folder/route-group location —
+ * `sitemap.ts`, `robots` exclusions, `routes.ts` and the kill-switch
+ * allowlist in `settings-data-rights.spec.ts` all key off the path
+ * string `/maintenance`, never the group it lives in.
+ *
+ * Deliberately NOT `PublicHeader`/`PublicFooter` (now the only header on
+ * this page, not a redundant second one): those carry "How it works",
+ * "Countries" and "Connect your AI" — exactly the items T041 says must
+ * be absent, because none of them does anything while paused. This page
+ * builds its own minimal header instead, from
+ * `docs/design/pages/Maintenance.dc.html`'s structure (wordmark, one
+ * header row) with its signed-in account menu replaced: that design
+ * assumes a known session (an avatar, a dropdown with Settings/Privacy
+ * center/Sign out) which would need a session fetch to render correctly
+ * for a visitor — exactly the dynamic data this page may not have ("the
+ * maintenance page must not depend on the API at all"). The two links
+ * below work for a visitor and a signed-in user alike, which is also
+ * what PRD's "Sign in for visitors" resolves to for a visitor and
+ * "Settings" for someone signed in (PRD §16/F21, the v0 Settings page,
+ * ARCHITECTURE §16's allowlist: settings, data export and account
+ * deletion are the same page in v0 — "the full Privacy center" is out
+ * of v0's scope).
+ *
+ * Zero network requests (T041 validation): no client component, no
+ * data fetching, no theme or locale menu (both are optional UI this
+ * page does not need, not one of the four paused-safe options T041
+ * lists) — just the two links and the text.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const locale = assertSupportedLocale((await params).locale);
+  return pageMetadata({
+    locale,
+    title: t(locale, "content", "maintenance.title"),
+    description: t(locale, "content", "maintenance.description"),
+    // Not a search surface at all (T053 step 5): no canonical, no
+    // alternates, same as a signed-in route.
+    noindex: true,
+  });
+}
+
+export default async function MaintenancePage({
+  params,
+}: Readonly<{ params: Promise<{ locale: string }> }>): Promise<React.ReactElement> {
+  const locale = assertSupportedLocale((await params).locale);
+  const root = localePath(locale);
+  return (
+    <div className="flex min-h-screen flex-col bg-bg text-text">
+      <header className="border-b border-border bg-bg">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
+          <span className="font-display text-[22px] font-bold tracking-tight text-text">
+            Tech<span className="text-accent-text">Latam</span>
+          </span>
+          <nav
+            aria-label={t(locale, "content", "maintenance.headerLabel")}
+            className="flex flex-wrap gap-5 text-[15px] font-medium"
+          >
+            {/* inline-flex min-h-11 min-w-11 items-center: WP23's tail
+                sweep measured these at ~17-20px tall (below NFR-003's
+                44px floor). */}
+            <a
+              href={`${root}/sign-in`}
+              className="inline-flex min-h-11 min-w-11 items-center text-muted hover:text-text"
+            >
+              {t(locale, "nav", "header.signIn")}
+            </a>
+            <a
+              href={`${root}/settings`}
+              className="inline-flex min-h-11 min-w-11 items-center text-muted hover:text-text"
+            >
+              {t(locale, "content", "maintenance.settings")}
+            </a>
+          </nav>
+        </div>
+      </header>
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 px-5 py-20 text-center sm:px-6">
+        <h1 className="font-display text-[clamp(30px,6.5vw,42px)] font-bold tracking-tight text-text">
+          {t(locale, "content", "maintenance.heading")}
+        </h1>
+        <p className="max-w-[560px] text-[17px] leading-relaxed text-muted">
+          {t(locale, "content", "maintenance.body")}
+        </p>
+        <p className="max-w-[560px] text-[15px] leading-relaxed text-muted">
+          {t(locale, "content", "maintenance.rights")}
+        </p>
+        <p className="text-sm text-muted">
+          {t(locale, "content", "maintenance.contact")}{" "}
+          <a href="mailto:hola@techlatam.dev" className="text-accent-text underline">
+            hola@techlatam.dev
+          </a>
+        </p>
+      </main>
+    </div>
+  );
+}

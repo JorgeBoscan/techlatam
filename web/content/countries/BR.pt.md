@@ -1,0 +1,3 @@
+<!-- DRAFT: awaiting the maintainer sign-off required by C-013. Not reviewed, not approved for publication. -->
+
+O Brasil é o maior mercado de tecnologia da região, e esta página reúne o trabalho remoto em tecnologia a que podem se candidatar as pessoas que moram no país: vagas abertas no mundo todo, vagas abertas na América Latina e vagas locais. Abaixo há apenas números agregados, atualizados diariamente: a divisão por modalidade e família de função, as empresas que mais contratam, e como salário e tipo de contrato são publicados. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

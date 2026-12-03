@@ -1,0 +1,3 @@
+<!-- DRAFT: awaiting the maintainer sign-off required by C-013. Not reviewed, not approved for publication. -->
+
+Los empleos que cuenta esta página son aquellos a los que pueden aplicar las personas que viven en Argentina, y salen de los portales de empleo y de las páginas de carreras de las empresas que tenemos permitido leer, y de ninguna otra fuente. La elegibilidad abarca empleos abiertos en todo el mundo, empleos abiertos en América Latina y empleos locales; las cifras agregadas de más abajo se actualizan a diario. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.

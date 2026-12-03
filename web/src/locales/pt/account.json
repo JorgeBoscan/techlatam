@@ -1,0 +1,47 @@
+{
+  "signIn": {
+    "heading": "Entrar no TechLatam",
+    "subtitle": "Gratuito. Usamos apenas seu nome e e-mail do Google para sua conta.",
+    "continueWithGoogle": "Continuar com o Google",
+    "consent": "Ao continuar, você aceita os {terms} e a {privacy}.",
+    "termsLabel": "termos",
+    "privacyLabel": "política de privacidade",
+    "alreadySignedIn": "Você já entrou — levando você para Hoje.",
+    "title": "Entrar — TechLatam",
+    "description": "Entre com o Google para receber sua lista classificada de vagas de tecnologia para as quais você é elegível, de graça."
+  },
+  "nav": {
+    "today": "Hoje",
+    "applications": "Minhas candidaturas",
+    "profile": "Perfil",
+    "connectAi": "Conecte sua IA",
+    "accountMenuLabel": "Conta",
+    "mainLabel": "Principal",
+    "tabBarLabel": "Navegação principal",
+    "homeLabel": "Início do TechLatam"
+  },
+  "accountMenu": {
+    "settings": "Configurações",
+    "privacyCentre": "Central de privacidade",
+    "signOut": "Sair"
+  },
+  "tabBar": {
+    "applications": "Candidaturas",
+    "connectAi": "Conectar IA",
+    "menu": "Menu"
+  },
+  "menuPanel": {
+    "title": "Menu",
+    "close": "Fechar menu"
+  },
+  "devRoleSwitch": {
+    "label": "Dev: papel da sessão",
+    "user": "Usuário",
+    "admin": "Administrador"
+  },
+  "sessionError": {
+    "heading": "Algo deu errado",
+    "body": "Não foi possível carregar sua sessão. Tente novamente em breve."
+  },
+  "loading": "Carregando…"
+}

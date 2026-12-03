@@ -1,0 +1,110 @@
+/**
+ * The MCP client configuration snippets (T088). One builder per client,
+ * all taking the same `token` argument, so the filled-in variant shown
+ * inside the creation dialog (F1) and the placeholder variant shown from
+ * the Connect page (FR-045) are the *same* strings with one substitution
+ * — there is no second copy of the instructions to drift.
+ *
+ * Every snippet is built from data and serialised (JSON.stringify, a
+ * line array, a shell-quoted argument), never by pasting the token into
+ * a hand-written template: a token containing a quote or a brace must
+ * not be able to produce a broken config block (T088 edge case).
+ */
+
+/**
+ * The MCP endpoint clients connect to. An endpoint is configuration, not
+ * behaviour, so it is read from the environment; the fallback is the
+ * production host from docs/design/pages/SetupSteps.dc.html, which keeps
+ * the page correct in a build that does not set the variable (the static
+ * export inlines `NEXT_PUBLIC_*` at build time).
+ */
+export const MCP_SERVER_URL = process.env["NEXT_PUBLIC_MCP_URL"] ?? "https://mcp.techlatam.dev";
+
+/** The literal stand-in shown instead of a real token (FR-045). */
+export const TOKEN_PLACEHOLDER = "YOUR_TOKEN";
+
+/** The environment variable the Codex and Cursor configurations read the token from. */
+const TOKEN_ENV_VAR = "TECHLATAM_TOKEN";
+
+export const CLIENT_IDS = ["claudeDesktop", "claudeCode", "chatgpt", "codex", "cursor", "other"] as const;
+
+export type ClientId = (typeof CLIENT_IDS)[number];
+
+export interface ClientSetup {
+  readonly id: ClientId;
+  /** The configuration block to copy. */
+  readonly code: string;
+  /**
+   * The shell line that puts the token in the environment, for the two
+   * clients whose configuration file reads it from there instead of
+   * inlining it. Absent for the clients that carry the token directly.
+   */
+  readonly envCode?: string;
+}
+
+/** Wraps a value as a single-quoted POSIX shell word, so quotes in it cannot end the word. */
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+function claudeDesktopCode(token: string): string {
+  return [
+    `URL: ${MCP_SERVER_URL}`,
+    "Authentication: No sign in",
+    `Request header: Authorization = Bearer ${token}`,
+  ].join("\n");
+}
+
+function claudeCodeCode(token: string): string {
+  const header = shellQuote(`Authorization: Bearer ${token}`);
+  return [`claude mcp add --transport http techlatam ${MCP_SERVER_URL} \\`, `  --header ${header}`].join("\n");
+}
+
+/**
+ * One TOML builder for both OpenAI tabs: the Codex CLI, the Codex IDE
+ * extension and the ChatGPT desktop app read the same
+ * `~/.codex/config.toml`, so the two tabs must show the same block.
+ * `JSON.stringify` produces a valid TOML basic string for the values.
+ */
+function codexCode(): string {
+  return [
+    "[mcp_servers.techlatam]",
+    `url = ${JSON.stringify(MCP_SERVER_URL)}`,
+    `bearer_token_env_var = ${JSON.stringify(TOKEN_ENV_VAR)}`,
+  ].join("\n");
+}
+
+function cursorCode(): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        techlatam: {
+          url: MCP_SERVER_URL,
+          headers: { Authorization: `Bearer \${env:${TOKEN_ENV_VAR}}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
+}
+
+function otherCode(token: string): string {
+  return [`URL: ${MCP_SERVER_URL}`, "Transport: Streamable HTTP", `Header: Authorization: Bearer ${token}`].join("\n");
+}
+
+function envCode(token: string): string {
+  return `export ${TOKEN_ENV_VAR}=${shellQuote(token)}`;
+}
+
+/** The six clients' setups, in the order PRD F9 lists them. */
+export function clientSetups(token: string): ClientSetup[] {
+  return [
+    { id: "claudeDesktop", code: claudeDesktopCode(token) },
+    { id: "claudeCode", code: claudeCodeCode(token) },
+    { id: "chatgpt", code: codexCode(), envCode: envCode(token) },
+    { id: "codex", code: codexCode(), envCode: envCode(token) },
+    { id: "cursor", code: cursorCode(), envCode: envCode(token) },
+    { id: "other", code: otherCode(token) },
+  ];
+}

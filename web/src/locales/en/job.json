@@ -1,0 +1,50 @@
+{
+  "sourceBadge": {
+    "regionLabel": "Source",
+    "viewOn": "View on {name} (opens in a new tab)",
+    "lastChecked": "Last checked {date}"
+  },
+  "analysis": {
+    "regionLabel": "Our score",
+    "confidence": "Confidence: {value}",
+    "why": "Why: {why}",
+    "heading": "Our analysis",
+    "breakdownHeading": "Score breakdown"
+  },
+  "card": {
+    "openPosting": "Open posting",
+    "openPostingFor": "Open the posting for {title} at {company}",
+    "save": "Save",
+    "saveFor": "Save {title} at {company}",
+    "savedFor": "{title} at {company} is saved",
+    "dismiss": "Discard…",
+    "dismissFor": "Discard {title} at {company}",
+    "statusError": "That didn't save. Try again."
+  },
+  "detail": {
+    "statusLabel": "Status",
+    "openPosting": "Open posting",
+    "notFoundHeading": "We couldn't find this job",
+    "notFoundBody": "It may have been removed. Go back to Today to keep browsing.",
+    "backLink": "Back to Today",
+    "invalidId": "This job link looks incomplete.",
+    "errorHeading": "We couldn't load this job",
+    "errorBody": "Something went wrong. Please try again.",
+    "retry": "Try again",
+    "loading": "Loading job…",
+    "fromPosting": "From the posting"
+  },
+  "status": {
+    "saved": "Saved",
+    "applied": "Applied",
+    "interview": "Interview",
+    "offer": "Offer",
+    "closed": "Closed"
+  },
+  "discardDialog": {
+    "title": "Discard this job",
+    "body": "Discard {title} at {company}? It will not come back.",
+    "cancel": "Cancel",
+    "confirm": "Discard"
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "hero": {
+    "eyebrow": "Gratis · para personas en Latinoamérica · todos los roles tech",
+    "headingPrefix": "Empleos tech que ",
+    "headingAccent": "realmente puedes tomar",
+    "headingSuffix": " desde Latinoamérica.",
+    "body": "Empleos remotos de todo el mundo que aceptan tu país, además de empleos locales en la región. Clasificados contra tu perfil todos los días, con cada fuente a la vista y cada puntaje explicado.",
+    "ctaSignIn": "Continuar con Google",
+    "ctaConnectAi": "Conecta tu asistente de IA",
+    "checkNoCv": "No guardamos archivos de CV",
+    "checkNoTrackers": "Sin rastreadores",
+    "checkNoAutoApply": "Nunca aplicamos por ti",
+    "visualLabel": "Ilustración de empleos clasificados contra tu perfil"
+  },
+  "sources": {
+    "label": "Fuentes que usamos:",
+    "credit": "Cómo las acreditamos"
+  },
+  "howItWorks": {
+    "eyebrow": "Cómo funciona",
+    "heading": "De tu CV a empleos a los que puedes aplicar, en tres pasos.",
+    "steps": {
+      "step1": {
+        "number": "01",
+        "title": "Cuéntanos sobre ti",
+        "body": "Completa un formulario corto, pega un perfil, o deja que tu asistente de IA lo envíe. Tu archivo de CV nunca se guarda."
+      },
+      "step2": {
+        "number": "02",
+        "title": "Encontramos empleos que puedes tomar",
+        "body": "Cada día recolectamos empleos tech de fuentes que lo permiten y verificamos qué países pueden aplicar."
+      },
+      "step3": {
+        "number": "03",
+        "title": "Ve por qué cada uno te queda bien",
+        "body": "Un puntaje con su desglose y una razón de una línea. Aplicas en la publicación oficial."
+      }
+    }
+  },
+  "connectAi": {
+    "eyebrow": "Para tu asistente de IA",
+    "heading": "Pregunta “¿qué hay de nuevo para mí hoy?”",
+    "body": "Conecta TechLatam a Claude, ChatGPT, Codex, Cursor o cualquier asistente que soporte MCP con un solo enlace. Tu asistente lee tu CV de tu lado y envía solo tu perfil.",
+    "cta": "Conecta tu IA",
+    "demoPrompt": "¿Qué hay de nuevo para mí en TechLatam hoy?",
+    "demoReply": "Las nuevas coincidencias se clasifican para ti todos los días, cada una con su fuente y un puntaje que puedes revisar.",
+    "demoCommand": "claude mcp add --transport http techlatam https://mcp.techlatam.dev"
+  },
+  "why": {
+    "eyebrow": "Por qué TechLatam",
+    "heading": "Hecho para cómo funciona la contratación desde Latinoamérica.",
+    "cards": {
+      "card1": {
+        "title": "Solo empleos que puedes tomar",
+        "body": "La elegibilidad desde tu país va primero. Se acabó el “remoto, solo EE. UU.”.",
+        "ineligible": "Remoto · Solo EE. UU.",
+        "eligible": "Remoto · Elegible desde Chile"
+      },
+      "card2": {
+        "title": "Cada fuente a la vista",
+        "body": "Cada empleo dice de dónde viene y enlaza directo a él.",
+        "exampleTag": "Publicación de ejemplo",
+        "exampleSource": "vía una fuente que acreditamos"
+      },
+      "card3": {
+        "title": "Privado por diseño",
+        "body": "No guardamos archivos de CV ni datos de contacto. Sin rastreadores, nunca.",
+        "cvCrossedOut": "CV.pdf",
+        "profilePill": "Perfil",
+        "caption": "Los datos de contacto se quedan en tu dispositivo"
+      },
+      "card4": {
+        "title": "Explicable",
+        "body": "Cada puntaje muestra su desglose. Sin caja negra.",
+        "rowSkills": "Habilidades",
+        "rowSeniority": "Seniority",
+        "rowSalary": "Salario",
+        "rowLanguages": "Idiomas"
+      }
+    }
+  },
+  "countries": {
+    "heading": "Empleos tech por país",
+    "allLink": "Todos los países",
+    "seeJobs": "Ver empleos abiertos"
+  },
+  "faq": {
+    "heading": "Preguntas",
+    "items": {
+      "item1": {
+        "question": "¿Realmente es gratis?",
+        "answer": "Sí. No hay planes pagos ni nada que desbloquear."
+      },
+      "item2": {
+        "question": "¿De dónde vienen los empleos?",
+        "answer": "De bolsas de trabajo de empresas como Greenhouse, Lever y Ashby, y bolsas de empleo cuyos términos lo permiten."
+      },
+      "item3": {
+        "question": "¿Aplican por mí?",
+        "answer": "No. Siempre aplicas en la publicación oficial. Nosotros te ayudamos a prepararte."
+      },
+      "item4": {
+        "question": "¿Qué pasa con mi CV?",
+        "answer": "Se lee para construir tu perfil y luego se descarta. Tus datos de contacto se quedan en tu dispositivo."
+      }
+    }
+  },
+  "finalCta": {
+    "heading": "Tu próximo empleo, desde donde ya vives.",
+    "body": "Inicia sesión con Google y mira la lista de hoy en pocos minutos.",
+    "cta": "Empieza gratis"
+  },
+  "meta": {
+    "title": "TechLatam — Empleos de tecnología que realmente puedes conseguir desde Latinoamérica",
+    "description": "Empleos remotos en todo el mundo que aceptan tu país, además de empleos locales en la región. Clasificados según tu perfil todos los días, gratis, con cada fuente indicada."
+  }
+}

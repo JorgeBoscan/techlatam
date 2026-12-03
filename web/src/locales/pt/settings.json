@@ -1,0 +1,169 @@
+{
+  "settings": {
+    "title": "Configurações",
+    "account": {
+      "heading": "Conta",
+      "emailLabel": "E-mail",
+      "emailHint": "Vem da sua conta do Google. Não pode ser alterado aqui."
+    },
+    "languageTheme": {
+      "heading": "Idioma e tema",
+      "languageLabel": "Idioma",
+      "themeLabel": "Tema",
+      "hint": "Salvo na sua conta, então acompanha você em todos os dispositivos. Os e-mails também usam este idioma.",
+      "languageOptions": { "en": "English", "es": "Español", "pt": "Português" },
+      "themeOptions": { "system": "Sistema", "light": "Claro", "dark": "Escuro" },
+      "savedNotice": "Salvo.",
+      "errorNotice": "Não conseguimos salvar isso. Nada mudou — tente de novo."
+    },
+    "tokens": {
+      "heading": "Tokens do assistente de IA",
+      "body": "Crie e revogue tokens para o MCP.",
+      "link": "Gerenciar tokens"
+    },
+    "dataRights": {
+      "heading": "Seus dados",
+      "intro": "O que esta versão traz: uma cópia do que guardamos, ou tudo, apagado."
+    },
+    "export": {
+      "heading": "Baixar meus dados",
+      "body": "Seu perfil, preferências, tokens e status de candidaturas, como um arquivo JSON. O site entrega o arquivo sem lê-lo.",
+      "button": "Baixar",
+      "loading": "Preparando seu download…",
+      "errorHeading": "O download falhou.",
+      "errorBody": "Nada foi perdido — seus dados não mudaram. Tente de novo."
+    },
+    "delete": {
+      "heading": "Excluir minha conta",
+      "body": "Exclui seu perfil, preferências, tokens e status de candidaturas agora, e encerra sua sessão em todos os lugares. Você receberá um e-mail de confirmação. Isso não pode ser desfeito.",
+      "button": "Excluir minha conta",
+      "dialog": {
+        "title": "Excluir sua conta?",
+        "body": "Isso remove seu perfil, preferências, tokens e status de candidaturas, e encerra todas as sessões. Um e-mail de confirmação chega depois. Não há como desfazer.",
+        "confirmLabel": "Digite DELETE para confirmar",
+        "confirmWord": "DELETE",
+        "confirmHint": "Digite DELETE (em maiúsculas) para ativar o botão abaixo.",
+        "confirmButton": "Excluir minha conta",
+        "deletingButton": "Excluindo…",
+        "cancelButton": "Cancelar",
+        "errorHeading": "Sua conta não foi excluída.",
+        "errorBody": "Algo deu errado e nada foi removido. Tente de novo ou escreva para privacy@techlatam.dev."
+      }
+    },
+    "deleted": {
+      "title": "Sua conta está sendo excluída",
+      "body": "Estamos removendo seu perfil, preferências, tokens e status de candidaturas agora. Você receberá um e-mail de confirmação quando terminar. Sua sessão foi encerrada em todos os lugares.",
+      "home": "Voltar para o TechLatam"
+    }
+  },
+  "profile": {
+    "title": "Perfil e preferências",
+    "saveButton": "Salvar perfil",
+    "cancelButton": "Cancelar",
+    "savedNotice": "Salvo.",
+    "errorNotice": "Não conseguimos salvar suas alterações. Seus dados ainda estão aqui — tente de novo.",
+    "draftNotice": "Mostrando suas alterações não salvas da última vez.",
+    "discardDraft": "Descartar e recarregar os valores salvos",
+    "emptyHint": "Ainda não há nada salvo. Preencha o que puder — você sempre pode voltar e adicionar mais depois.",
+    "cvNote": "Não há upload de CV nesta versão, então também não há período de espera aqui — um aviso de correção aparecerá neste lugar quando a parte de CV do perfil estiver disponível.",
+    "sections": {
+      "profile": { "heading": "Perfil" },
+      "preferences": { "heading": "Preferências", "hint": "Altere quando quiser." }
+    },
+    "fields": {
+      "targetTitles": {
+        "label": "Cargos desejados",
+        "description": "Um cargo por marcador. Pressione Enter ou vírgula depois de cada um.",
+        "remove": "Remover {value}",
+        "duplicate": "\"{value}\" já foi adicionado.",
+        "cap": "Você pode adicionar até {max} valores.",
+        "length": "Os valores são limitados a {max} caracteres."
+      },
+      "seniority": {
+        "label": "Senioridade",
+        "options": {
+          "junior": "Júnior",
+          "mid": "Pleno",
+          "senior": "Sênior",
+          "lead": "Lead",
+          "staff": "Staff",
+          "principal": "Principal"
+        }
+      },
+      "yearsExperience": {
+        "label": "Anos de experiência",
+        "invalid": "Informe um número de anos (0 ou mais)."
+      },
+      "skills": {
+        "heading": "Habilidades",
+        "nameLabel": "Habilidade",
+        "yearsLabel": "Anos",
+        "levelLabel": "Nível",
+        "levels": {
+          "beginner": "Iniciante",
+          "intermediate": "Intermediário",
+          "advanced": "Avançado",
+          "expert": "Especialista"
+        },
+        "add": "Adicionar habilidade",
+        "remove": "Remover {value}"
+      },
+      "languages": {
+        "heading": "Idiomas",
+        "codeLabel": "Código do idioma",
+        "codeHint": "ISO 639-1, por exemplo en, es, pt.",
+        "levelLabel": "Nível",
+        "levels": { "A1": "A1", "A2": "A2", "B1": "B1", "B2": "B2", "C1": "C1", "C2": "C2", "native": "Nativo" },
+        "add": "Adicionar idioma",
+        "remove": "Remover idioma {value}"
+      },
+      "domains": {
+        "label": "Domínios",
+        "description": "Setores em que você já trabalhou. Pressione Enter depois de cada um.",
+        "remove": "Remover {value}",
+        "duplicate": "\"{value}\" já foi adicionado.",
+        "cap": "Você pode adicionar até {max} valores.",
+        "length": "Os valores são limitados a {max} caracteres."
+      },
+      "leadership": {
+        "heading": "Liderança",
+        "peopleManagedLabel": "Pessoas gerenciadas",
+        "yearsLabel": "Anos liderando"
+      },
+      "country": {
+        "label": "País",
+        "options": { "CL": "Chile", "MX": "México", "BR": "Brasil", "CO": "Colômbia", "AR": "Argentina", "PE": "Peru" }
+      },
+      "city": { "label": "Cidade (para híbrido e presencial)" },
+      "workModes": {
+        "heading": "Modalidades de trabalho",
+        "remote": "Remoto",
+        "hybrid": "Híbrido",
+        "onsite": "Presencial"
+      },
+      "employmentTypes": {
+        "heading": "Tipos de contratação",
+        "employee": "CLT/Funcionário",
+        "contractor": "Contratante/PJ"
+      },
+      "minSalary": {
+        "heading": "Salário mínimo",
+        "amountLabel": "Valor",
+        "amountInvalid": "Informe um número de 0 ou mais.",
+        "currencyLabel": "Moeda",
+        "periodLabel": "Período",
+        "basisLabel": "Base",
+        "periods": { "month": "Mês", "year": "Ano", "hour": "Hora" },
+        "bases": { "gross": "Bruto", "net": "Líquido" }
+      },
+      "excludeKeywords": {
+        "label": "Excluir vagas que mencionem",
+        "description": "Pressione Enter depois de cada palavra ou frase. Vagas que mencionem qualquer uma delas ficam ocultas.",
+        "remove": "Remover {value}",
+        "duplicate": "\"{value}\" já foi adicionado.",
+        "cap": "Você pode adicionar até {max} valores.",
+        "length": "Os valores são limitados a {max} caracteres."
+      }
+    }
+  }
+}

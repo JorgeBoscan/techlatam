@@ -1,0 +1,39 @@
+{
+  "heading": "Minhas candidaturas",
+  "toolbar": {
+    "searchLabel": "Pesquisar",
+    "searchPlaceholder": "Pesquisar por cargo ou empresa",
+    "searchScopeNote": "Pesquisa apenas entre as candidaturas já carregadas nesta página.",
+    "showClosed": "Mostrar fechadas"
+  },
+  "view": {
+    "label": "Visualização",
+    "board": "Quadro",
+    "list": "Lista"
+  },
+  "board": {
+    "columnCount": "{count} candidaturas",
+    "empty": "Nada neste status"
+  },
+  "list": {
+    "groupCount": "{count} candidaturas"
+  },
+  "card": {
+    "statusMenuLabel": "Status: {status}. Mover {title} na {company}",
+    "moveTo": "Mover para {status}"
+  },
+  "empty": {
+    "none": {
+      "heading": "Ainda não há nada aqui",
+      "body": "Salve uma vaga em Hoje para vê-la aqui."
+    },
+    "noMatches": {
+      "heading": "Nenhuma candidatura corresponde à sua pesquisa",
+      "body": "Tente outro cargo ou empresa."
+    }
+  },
+  "error": {
+    "heading": "Não foi possível carregar suas candidaturas",
+    "body": "Algo deu errado. Por favor, tente novamente."
+  }
+}

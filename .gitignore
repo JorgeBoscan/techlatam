@@ -10,6 +10,7 @@ coverage.out
 /bin/
 *.test
 # Web
+node_modules/
 web/node_modules/
 web/.next/
 web/out/

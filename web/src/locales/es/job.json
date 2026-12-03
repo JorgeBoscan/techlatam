@@ -1,0 +1,50 @@
+{
+  "sourceBadge": {
+    "regionLabel": "Fuente",
+    "viewOn": "Ver en {name} (se abre en una pestaña nueva)",
+    "lastChecked": "Última revisión {date}"
+  },
+  "analysis": {
+    "regionLabel": "Nuestra puntuación",
+    "confidence": "Confianza: {value}",
+    "why": "Por qué: {why}",
+    "heading": "Nuestro análisis",
+    "breakdownHeading": "Desglose de la puntuación"
+  },
+  "card": {
+    "openPosting": "Abrir la oferta",
+    "openPostingFor": "Abrir la oferta de {title} en {company}",
+    "save": "Guardar",
+    "saveFor": "Guardar {title} en {company}",
+    "savedFor": "{title} en {company} está guardado",
+    "dismiss": "Descartar…",
+    "dismissFor": "Descartar {title} en {company}",
+    "statusError": "No se pudo guardar. Intenta de nuevo."
+  },
+  "detail": {
+    "statusLabel": "Estado",
+    "openPosting": "Abrir la oferta",
+    "notFoundHeading": "No encontramos esta oferta",
+    "notFoundBody": "Puede que se haya eliminado. Vuelve a Hoy para seguir explorando.",
+    "backLink": "Volver a Hoy",
+    "invalidId": "Este enlace de oferta parece incompleto.",
+    "errorHeading": "No pudimos cargar esta oferta",
+    "errorBody": "Algo salió mal. Intenta de nuevo.",
+    "retry": "Intentar de nuevo",
+    "loading": "Cargando oferta…",
+    "fromPosting": "De la publicación"
+  },
+  "status": {
+    "saved": "Guardado",
+    "applied": "Postulado",
+    "interview": "Entrevista",
+    "offer": "Oferta",
+    "closed": "Cerrado"
+  },
+  "discardDialog": {
+    "title": "Descartar esta oferta",
+    "body": "¿Descartar {title} en {company}? No volverá a aparecer.",
+    "cancel": "Cancelar",
+    "confirm": "Descartar"
+  }
+}

@@ -1,0 +1,118 @@
+"use client";
+
+import type { ReactElement } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { JobDiscardDialog } from "@/components/app/job/discard-dialog";
+import { useJobStatus } from "@/components/app/job/use-job-status";
+import {
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { t } from "@/i18n/dictionaries";
+import type { Locale } from "@/i18n/locales";
+import type { components } from "@/types/api";
+
+import { consumePendingFocus, markPendingFocus } from "./focus-after-move";
+import { APPLICATION_STATUS_ORDER, type ApplicationStatus } from "./status";
+
+type Job = components["schemas"]["Job"];
+
+/**
+ * The board/list card's own move control (T082 step 2): a dropdown
+ * listing the four OTHER statuses, built on Radix's `DropdownMenu` (the
+ * same primitive the account/locale/theme menus use) so arrow-key
+ * navigation, type-ahead and Escape-to-close all come for free — this
+ * is the whole interaction (R8: a menu, never drag-and-drop).
+ *
+ * Selecting "closed" routes through the same discard confirmation
+ * `job-status-select.tsx` (the detail view's control) already uses,
+ * for the same reason: dismissal is the one destructive-feeling
+ * transition in the set.
+ */
+export function ApplicationStatusMenu({
+  job,
+  status,
+  locale,
+}: {
+  readonly job: Job;
+  readonly status: ApplicationStatus;
+  readonly locale: Locale;
+}): ReactElement {
+  const { setStatus, isPending, isError } = useJobStatus(job.id);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerId = `application-status-trigger-${job.id}`;
+
+  // See `focus-after-move.ts`: once this card re-mounts in its NEW
+  // column (a different DOM subtree — React cannot keep the old node
+  // across that), this runs and claims focus if this is the card a move
+  // was just made from.
+  useEffect(() => {
+    if (consumePendingFocus(job.id)) {
+      triggerRef.current?.focus();
+    }
+  }, [job.id]);
+
+  function moveTo(next: ApplicationStatus): void {
+    if (next === "closed") {
+      setDiscardOpen(true);
+      return;
+    }
+    markPendingFocus(job.id);
+    setStatus(next);
+  }
+
+  const otherStatuses = APPLICATION_STATUS_ORDER.filter((candidate) => candidate !== status);
+  const statusLabel = t(locale, "job", `status.${status}`);
+
+  return (
+    <>
+      <DropdownMenuRoot>
+        <DropdownMenuTrigger
+          ref={triggerRef}
+          id={triggerId}
+          disabled={isPending}
+          aria-label={t(locale, "applications", "card.statusMenuLabel", {
+            status: statusLabel,
+            title: job.title,
+            company: job.company,
+          })}
+          className="min-h-11 rounded-[8px] border border-border bg-surface px-3 text-sm font-medium text-text"
+        >
+          {statusLabel}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {otherStatuses.map((candidate) => (
+            <DropdownMenuItem
+              key={candidate}
+              onSelect={() => {
+                moveTo(candidate);
+              }}
+            >
+              {t(locale, "applications", "card.moveTo", { status: t(locale, "job", `status.${candidate}`) })}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenuRoot>
+      {isError && (
+        <p role="alert" className="text-xs text-danger">
+          {t(locale, "job", "card.statusError")}
+        </p>
+      )}
+      <JobDiscardDialog
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        title={job.title}
+        company={job.company}
+        locale={locale}
+        onConfirm={() => {
+          markPendingFocus(job.id);
+          setStatus("closed");
+        }}
+      />
+    </>
+  );
+}

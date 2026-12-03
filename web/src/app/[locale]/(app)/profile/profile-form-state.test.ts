@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+
+import { EMPTY_PREFERENCES, EMPTY_PROFILE, USER_PREFERENCES, USER_PROFILE } from "@/lib/api-mock/fixtures/users";
+
+import { emptyFormState, fromServerData, toPreferencesBody, toProfileBody } from "./profile-form-state";
+
+describe("profile-form-state (T093)", () => {
+  it("shows the server's existing values rather than opening empty ('a form that opens empty when data exists looks like data loss')", () => {
+    const state = fromServerData(USER_PROFILE, USER_PREFERENCES);
+    expect(state.targetTitles).toEqual(USER_PROFILE.target_titles);
+    expect(state.seniority).toBe(USER_PROFILE.seniority);
+    expect(state.skills.map((skill) => skill.name)).toEqual(USER_PROFILE.skills?.map((skill) => skill.name));
+    expect(state.country).toBe(USER_PROFILE.location?.country);
+    expect(state.workModes).toEqual(USER_PROFILE.work_modes);
+  });
+
+  it("works from a completely empty state (a user who skipped onboarding's profile step)", () => {
+    const state = fromServerData(EMPTY_PROFILE, EMPTY_PREFERENCES);
+    expect(state).toStrictEqual(emptyFormState());
+  });
+
+  it("round-trips a filled form back into a profile.v1 body with no CV-cooldown field anywhere", () => {
+    const state = fromServerData(USER_PROFILE, USER_PREFERENCES);
+    const body = toProfileBody(state);
+    expect(body.schema).toBe("profile.v1");
+    expect(body.target_titles).toEqual(USER_PROFILE.target_titles);
+    expect(body.skills).toEqual(USER_PROFILE.skills);
+    expect(body.location).toEqual(USER_PROFILE.location);
+    expect(body.min_salary).toEqual(USER_PROFILE.min_salary);
+    // No `cooldown`/`cv`-shaped field exists on the form state or the
+    // body it produces — this mission builds no CV upload (T093).
+    expect(Object.keys(state)).not.toContain("cooldown");
+  });
+
+  it("derives a Preferences body from the same state, never a second independently-edited copy", () => {
+    const state = fromServerData(USER_PROFILE, USER_PREFERENCES);
+    const preferences = toPreferencesBody(state);
+    expect(preferences.target_titles).toEqual(state.targetTitles);
+    expect(preferences.country).toBe(state.country);
+    expect(preferences.work_modes).toEqual(state.workModes);
+    expect(preferences.languages).toEqual(state.languages.map((language) => language.code));
+  });
+
+  it("omits min_salary from both bodies when no amount was entered, rather than sending a zero", () => {
+    const state = emptyFormState();
+    expect(toProfileBody(state).min_salary).toBeUndefined();
+    expect(toPreferencesBody(state).min_salary).toBeNull();
+  });
+});

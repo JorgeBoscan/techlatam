@@ -1,0 +1,39 @@
+{
+  "heading": "My applications",
+  "toolbar": {
+    "searchLabel": "Search",
+    "searchPlaceholder": "Search by title or company",
+    "searchScopeNote": "Searches only the applications already loaded on this page.",
+    "showClosed": "Show closed"
+  },
+  "view": {
+    "label": "View",
+    "board": "Board",
+    "list": "List"
+  },
+  "board": {
+    "columnCount": "{count} applications",
+    "empty": "Nothing in this status"
+  },
+  "list": {
+    "groupCount": "{count} applications"
+  },
+  "card": {
+    "statusMenuLabel": "Status: {status}. Move {title} at {company}",
+    "moveTo": "Move to {status}"
+  },
+  "empty": {
+    "none": {
+      "heading": "Nothing here yet",
+      "body": "Save a job from Today to see it here."
+    },
+    "noMatches": {
+      "heading": "No applications match your search",
+      "body": "Try a different title or company."
+    }
+  },
+  "error": {
+    "heading": "We couldn't load your applications",
+    "body": "Something went wrong. Please try again."
+  }
+}

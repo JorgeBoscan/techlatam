@@ -1,0 +1,153 @@
+{
+  "howItWorks": {
+    "title": "Cómo funciona",
+    "description": "Cómo TechLatam reúne las ofertas de empleo, decide a cuáles puedes postular y explica cada puntaje.",
+    "eyebrow": "Cómo funciona",
+    "heading": "De las fuentes públicas a empleos a los que realmente puedes postular.",
+    "intro": "Sin magia ni caja negra. Cinco pasos, todos verificables.",
+    "steps": {
+      "sources": {
+        "title": "Leemos fuentes públicas de empleo",
+        "body": "Cada día leemos las fuentes públicas de los portales de empleo de las empresas y de los portales cuyos términos lo permiten. No hacemos scraping y nunca usamos sitios que exigen iniciar sesión."
+      },
+      "eligibility": {
+        "title": "Revisamos quién puede postular",
+        "body": "Antes de cualquier ranking, cada empleo se revisa según el país donde vives: empleos remotos de todo el mundo que aceptan postulantes de tu país, más empleos de la región."
+      },
+      "ranking": {
+        "title": "Ordenamos con reglas fijas",
+        "body": "Rol, seniority, habilidades, idiomas, salario, modalidad y tipo de contrato, comparados con tu perfil mediante reglas publicadas que dan siempre el mismo resultado. Cada empleo muestra su puntaje, su desglose y una razón en una línea."
+      },
+      "assistant": {
+        "title": "Tu propio asistente hace el razonamiento",
+        "body": "Conecta TechLatam a cualquier asistente que soporte MCP. Lee tu CV de tu lado y nos envía solo tu perfil; luego nos pide tu lista cuando quieras."
+      },
+      "apply": {
+        "title": "Postulas tú, siempre",
+        "body": "Nunca postulamos por ti, nunca completamos un formulario en tu nombre y nunca enviamos nada a ninguna parte. Cada empleo enlaza a la publicación original, y ahí es donde postulas."
+      }
+    },
+    "guarantees": {
+      "heading": "Lo que nunca hacemos",
+      "noCv": "Nunca guardamos tu archivo de CV ni su texto.",
+      "noContact": "Nunca guardamos tus datos de contacto.",
+      "noTrackers": "Sin rastreadores ni scripts de terceros.",
+      "noAutoApply": "Nunca postulamos a un empleo por ti."
+    },
+    "more": {
+      "heading": "Sigue leyendo",
+      "sources": "De dónde vienen nuestros empleos",
+      "faq": "Preguntas y respuestas"
+    },
+    "ctaSignIn": "Continuar con Google",
+    "ctaConnectAi": "Conecta tu asistente de IA"
+  },
+  "faq": {
+    "title": "Preguntas y respuestas",
+    "description": "Cuánto cuesta TechLatam, qué guarda, de dónde vienen los empleos, cómo funciona el ranking y cómo eliminar tu cuenta.",
+    "heading": "Preguntas y respuestas",
+    "intro": "Respuestas cortas, con un enlace a la página que lo dice completo.",
+    "items": {
+      "free": {
+        "question": "¿TechLatam es gratis?",
+        "answer": "Sí. No hay planes de pago, ni pruebas, ni pagos de ningún tipo en ninguna parte del servicio."
+      },
+      "data": {
+        "question": "¿Qué guardan sobre mí?",
+        "answer": "De la política de privacidad: «Nunca guardamos tu archivo de CV, su texto completo ni tus datos de contacto». El CV se lee una vez para construir tu perfil y luego se descarta; los datos de contacto que contiene se devuelven a tu navegador y quedan solo en tu dispositivo."
+      },
+      "countries": {
+        "question": "¿Qué países cubre?",
+        "answer": "Está hecho para quienes viven en América Latina. Cada empleo se revisa según el país donde vives, así que ves empleos remotos de todo el mundo que aceptan postulantes de tu país, más empleos de la región."
+      },
+      "sources": {
+        "question": "¿De dónde vienen los empleos?",
+        "answer": "De portales de empleo de empresas y de portales cuyos términos publicados lo permiten. Cada empleo indica de qué fuente viene y enlaza a la página de esa fuente."
+      },
+      "ranking": {
+        "question": "¿Cómo se decide el ranking?",
+        "answer": "Con reglas fijas y publicadas: primero si puedes postular desde tu país, luego rol, seniority, habilidades, idiomas, salario, modalidad y tipo de contrato. El mismo perfil y el mismo empleo dan siempre el mismo puntaje, y cada puntaje muestra su desglose."
+      },
+      "apply": {
+        "question": "¿Postulan a los empleos por mí?",
+        "answer": "No. Nunca postulamos en tu nombre, nunca completamos un formulario de postulación y nunca enviamos nada a una empresa. Postulas tú, en la publicación original."
+      },
+      "assistant": {
+        "question": "¿Necesito un asistente de IA para usarlo?",
+        "answer": "No. El sitio funciona por sí solo. Conectar un asistente por MCP es una opción, no un requisito."
+      },
+      "delete": {
+        "question": "¿Cómo elimino mi cuenta?",
+        "answer": "En tu configuración, con una sola acción y sin escribir a nadie. Tus datos se eliminan de la base de datos de inmediato; antes también puedes descargar una copia desde ahí."
+      }
+    },
+    "links": {
+      "settings": "Abrir tu configuración"
+    }
+  },
+  "sources": {
+    "title": "Fuentes",
+    "description": "Los portales de empleo y portales de empresas que TechLatam lee, cómo se acredita cada uno y qué no usamos deliberadamente.",
+    "heading": "De dónde vienen nuestros empleos",
+    "intro": "Solo usamos fuentes cuyos términos publicados lo permiten. Cada empleo que mostramos indica de qué fuente viene y enlaza a la página de esa fuente, y nunca republicamos una descripción completa.",
+    "table": {
+      "caption": "Fuentes que lee TechLatam",
+      "source": "Fuente",
+      "type": "Tipo",
+      "credit": "Cómo la acreditamos"
+    },
+    "kinds": {
+      "ats": {
+        "label": "Portal de empleo de la empresa",
+        "credit": "Enlazamos a la publicación propia de la empresa."
+      },
+      "board": {
+        "label": "Portal de empleo",
+        "credit": "Acreditamos el portal y te llevamos a su propio enlace de postulación."
+      }
+    },
+    "rules": {
+      "heading": "Las reglas que aplicamos a cada empleo",
+      "disclose": "La fuente siempre se muestra: en el sitio, en las herramientas MCP y en los correos.",
+      "link": "Cada empleo enlaza a la página de la que viene: la publicación de la empresa si es su propio portal, y la página del portal en los demás casos.",
+      "asPublished": "Título, empresa, salario y condiciones se muestran tal como se publicaron, con nuestro análisis visiblemente separado.",
+      "noFullText": "Nunca republicamos la descripción completa de un empleo: un resumen corto, los campos extraídos y el enlace.",
+      "refresh": "Los empleos se revisan al menos cada 24 horas, y un empleo cerrado se retira en menos de un día.",
+      "dedup": "Cuando el mismo empleo aparece en el portal de la empresa y en un portal de empleo, se muestra una sola vez, prefiriendo la publicación de la empresa."
+    },
+    "notUsed": {
+      "heading": "Lo que no usamos",
+      "body": "Sin scraping, sin sitios detrás de un inicio de sesión y sin portales cuyos términos prohíban reproducir su contenido o competir con ellos. Algunas fuentes están en espera hasta confirmar sus términos; hasta entonces no se usan en absoluto."
+    },
+    "removal": {
+      "heading": "Quitar mi empresa",
+      "body": "Si publicas los empleos y prefieres no aparecer aquí, escríbenos y los quitamos de inmediato.",
+      "cta": "Solicitar la eliminación"
+    }
+  },
+  "legal": {
+    "documentsLabel": "Documentos legales",
+    "sectionsLabel": "Secciones de este documento",
+    "privacyDescription": "Cómo TechLatam recopila, usa y protege tus datos, y los derechos de privacidad disponibles para ti.",
+    "termsDescription": "Los términos de servicio para usar TechLatam: qué hace el servicio y qué nunca hace."
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "description": "Esta página no existe.",
+    "eyebrow": "Error 404",
+    "heading": "Esta página no existe",
+    "body": "El enlace puede ser antiguo, o la página puede haberse movido. Este es el camino de vuelta.",
+    "home": "Ir al inicio",
+    "linksLabel": "Adónde ir en cambio"
+  },
+  "maintenance": {
+    "title": "Volvemos pronto",
+    "description": "TechLatam está en pausa por un tiempo.",
+    "heading": "Volvemos pronto",
+    "body": "TechLatam está en pausa por un tiempo. Tus datos están a salvo y no se pierde nada.",
+    "rights": "Tus derechos no se pausan. Todavía puedes iniciar sesión, abrir tu configuración, descargar una copia de tus datos y eliminar tu cuenta.",
+    "contact": "Preguntas:",
+    "headerLabel": "Mientras estamos en pausa",
+    "settings": "Configuración y tus datos"
+  }
+}

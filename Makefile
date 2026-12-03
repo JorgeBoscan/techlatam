@@ -11,7 +11,7 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e ingest
+.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse ingest
 
 help: ## List every target with its one-line description
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -57,7 +57,14 @@ test: ## Reset the test database, then run Go (-race), integration and website t
 	# nine consecutive uncached runs, and it costs roughly 4x per run. See
 	# PR #10's "-p 1" section: keep or strip deliberately, not silently.
 	go tool gotestsum -- -race -count=1 -p 1 ./...
-	@if [ -f web/package.json ]; then cd web && npm test; \
+	# The build is load-bearing, not convenience: web/src/app/not-found.build.test.ts
+	# asserts on web/out/404.html, so without a build this target fails with ENOENT
+	# on any clean checkout — and AGENTS.md mandates `make test` before every commit.
+	# CI hid this by building in a separate job. Building unconditionally rather than
+	# only when web/out is missing is deliberate: a stale out/ would let a build test
+	# pass against output that was never regenerated, which is the false green this
+	# test exists to prevent. (The test exists because a bare 404 shipped once.)
+	@if [ -f web/package.json ]; then cd web && npm run build && npm test; \
 		else echo "skip: web tests not set up yet (WP07)"; fi
 
 eval: ## Run the parser, eligibility and ranking evals; write results as JSON
@@ -94,9 +101,20 @@ run-api: ## Run the HTTP API locally
 run-mcp: ## Run the MCP server locally
 	go run ./cmd/mcp
 
-e2e: ## Run Playwright end-to-end tests
-	@if [ -f e2e/package.json ]; then cd e2e && npx playwright test; \
-		else echo "skip: e2e/ not set up yet"; fi
+e2e: ## Run Playwright (phone 390x844, desktop 1440x900) against a built static export
+	node --test web/e2e/checks/scan-build-output.test.ts
+	# build:e2e, not build: the e2e export enables the in-memory stand-in API,
+	# without which no session resolves and every signed-in page is blank.
+	# See web/e2e/playwright.config.ts's webServer comment.
+	cd web && npm run build:e2e
+	node web/e2e/checks/scan-build-output.ts web/out
+	cd web && npx playwright test -c e2e/playwright.config.ts
+
+lighthouse: ## Run Lighthouse CI (mobile default + desktop) against a built static export; minimums in web/lighthouserc.json
+	cd web && npm run build
+	node web/e2e/checks/scan-build-output.ts web/out
+	cd web && npx lhci autorun
+	cd web && npx lhci autorun --collect.settings.preset=desktop --upload.outputDir=.lighthouseci-desktop
 
 ingest: ## Run one full collection pass against local services and the sample data
 	go run ./cmd/ingest

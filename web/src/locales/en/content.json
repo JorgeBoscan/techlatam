@@ -1,0 +1,153 @@
+{
+  "howItWorks": {
+    "title": "How it works",
+    "description": "How TechLatam collects job openings, decides which ones you can apply to, and explains every score.",
+    "eyebrow": "How it works",
+    "heading": "From public job feeds to jobs you can actually take.",
+    "intro": "No magic and no black box. Five steps, all of them checkable.",
+    "steps": {
+      "sources": {
+        "title": "We read public job feeds",
+        "body": "Every day we read the public feeds of company job boards and of job boards whose terms allow it. Nothing is scraped, and we never use sites that need a login."
+      },
+      "eligibility": {
+        "title": "We check who can apply",
+        "body": "Before anything is ranked, each job is checked against the country you live in: remote jobs worldwide that accept applicants from your country, plus jobs in the region."
+      },
+      "ranking": {
+        "title": "We rank with fixed rules",
+        "body": "Role, seniority, skills, languages, salary, work mode and employment type, compared with your profile by published rules that give the same result every time. Each job shows its score, its breakdown and a one-line reason."
+      },
+      "assistant": {
+        "title": "Your own assistant does the reasoning",
+        "body": "Connect TechLatam to any assistant that supports MCP. It reads your CV on your side and sends us only your profile, then asks us for your list whenever you want it."
+      },
+      "apply": {
+        "title": "You apply, always",
+        "body": "We never apply on your behalf, never fill in a form for you and never submit anything anywhere. Every job links to the original posting, and that is where you apply."
+      }
+    },
+    "guarantees": {
+      "heading": "What we never do",
+      "noCv": "We never store your CV file or its text.",
+      "noContact": "We never store your contact details.",
+      "noTrackers": "No trackers and no third-party scripts.",
+      "noAutoApply": "We never apply to a job for you."
+    },
+    "more": {
+      "heading": "Keep reading",
+      "sources": "Where our jobs come from",
+      "faq": "Questions and answers"
+    },
+    "ctaSignIn": "Continue with Google",
+    "ctaConnectAi": "Connect your AI assistant"
+  },
+  "faq": {
+    "title": "Questions and answers",
+    "description": "What TechLatam costs, what it stores, where the jobs come from, how the ranking works and how to delete your account.",
+    "heading": "Questions and answers",
+    "intro": "Short answers, with a link to the page that says it in full.",
+    "items": {
+      "free": {
+        "question": "Is TechLatam free?",
+        "answer": "Yes. There are no paid plans, no trials and no payments of any kind anywhere in the service."
+      },
+      "data": {
+        "question": "What do you store about me?",
+        "answer": "From the privacy policy: “We never store your CV file, its full text or your contact details.” A CV is read once to build your profile and then discarded; the contact details found in it are sent back to your browser and kept only on your device."
+      },
+      "countries": {
+        "question": "Which countries does it cover?",
+        "answer": "It is built for people living in Latin America. Each job is checked against the country you live in, so you see remote jobs worldwide that accept applicants from your country, plus jobs in the region."
+      },
+      "sources": {
+        "question": "Where do the jobs come from?",
+        "answer": "From company job boards and from job boards whose published terms allow it. Every job says which source it came from and links to that source's own page."
+      },
+      "ranking": {
+        "question": "How is the ranking decided?",
+        "answer": "By fixed, published rules: whether you can apply from your country first, then role, seniority, skills, languages, salary, work mode and employment type. The same profile and the same job always give the same score, and every score shows its breakdown."
+      },
+      "apply": {
+        "question": "Do you apply to jobs for me?",
+        "answer": "No. We never apply on your behalf, never fill in an application form and never submit anything to an employer. You apply yourself, on the original posting."
+      },
+      "assistant": {
+        "question": "Do I need an AI assistant to use it?",
+        "answer": "No. The website works on its own. Connecting an assistant through MCP is an option, not a requirement."
+      },
+      "delete": {
+        "question": "How do I delete my account?",
+        "answer": "In your settings, with one action and no one to contact. Your data is removed from the database straight away; you can also download a copy of it there first."
+      }
+    },
+    "links": {
+      "settings": "Open your settings"
+    }
+  },
+  "sources": {
+    "title": "Sources",
+    "description": "The job boards and company job boards TechLatam reads, how each one is credited, and what we deliberately do not use.",
+    "heading": "Where our jobs come from",
+    "intro": "We only use sources whose published terms allow it. Every job we show says which source it came from and links to that source's own page, and we never republish a full job description.",
+    "table": {
+      "caption": "Sources TechLatam reads",
+      "source": "Source",
+      "type": "Type",
+      "credit": "How we credit it"
+    },
+    "kinds": {
+      "ats": {
+        "label": "Company job board",
+        "credit": "We link to the employer's own posting."
+      },
+      "board": {
+        "label": "Job board",
+        "credit": "We credit the board and send you to its own apply link."
+      }
+    },
+    "rules": {
+      "heading": "The rules we apply to every job",
+      "disclose": "The source is always shown: on the website, in the MCP tools and in email.",
+      "link": "Every job links to the page it came from — the employer's posting for a company job board, the board's own page otherwise.",
+      "asPublished": "Title, company, salary and conditions are shown as published, with our own analysis kept visibly separate.",
+      "noFullText": "A full job description is never republished: a short summary, the parsed fields and the link.",
+      "refresh": "Jobs are checked at least every 24 hours, and a closed job is removed within a day.",
+      "dedup": "When the same job appears on a company job board and on a job board, it is shown once, preferring the employer's own posting."
+    },
+    "notUsed": {
+      "heading": "What we do not use",
+      "body": "No scraping, no sites behind a login, and no board whose terms forbid reproducing its content or competing with it. A few sources are on hold until their terms are confirmed; until then they are not used at all."
+    },
+    "removal": {
+      "heading": "Remove my company",
+      "body": "If you publish the jobs and would rather not appear here, write to us and we will remove them right away.",
+      "cta": "Request removal"
+    }
+  },
+  "legal": {
+    "documentsLabel": "Legal documents",
+    "sectionsLabel": "Sections in this document",
+    "privacyDescription": "How TechLatam collects, uses and protects your data, and the privacy rights available to you.",
+    "termsDescription": "The terms of service for using TechLatam: what the service does, and what it never does."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This page does not exist.",
+    "eyebrow": "Error 404",
+    "heading": "This page does not exist",
+    "body": "The link may be old, or the page may have moved. Here is the way back.",
+    "home": "Go home",
+    "linksLabel": "Where to go instead"
+  },
+  "maintenance": {
+    "title": "We will be back soon",
+    "description": "TechLatam is paused for a while.",
+    "heading": "We will be back soon",
+    "body": "TechLatam is paused for a while. Your data is safe and nothing is lost.",
+    "rights": "Your rights do not pause. You can still sign in, open your settings, download a copy of your data and delete your account.",
+    "contact": "Questions:",
+    "headerLabel": "While we are paused",
+    "settings": "Settings and your data"
+  }
+}

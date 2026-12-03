@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A 1x1px, off-screen skip link using Tailwind's `sr-only` recipe
+     (`position: absolute; clip-path: inset(50%)`), the same pattern
+     `header.tsx`'s real skip-to-content link uses. WP23 FIX 2: this
+     must NOT be flagged as an undersized touch target — it has no
+     pointer target at rest by design (see touch.ts's doc comment).
+     Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>sr-only link fixture</title>
+  </head>
+  <body>
+    <a href="#main" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"
+      >Skip to content</a
+    >
+    <div id="main">content</div>
+  </body>
+</html>

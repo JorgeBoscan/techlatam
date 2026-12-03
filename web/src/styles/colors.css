@@ -9,7 +9,15 @@
  * src/styles/colors.generated.ts; never hand-edit that file.
  */
 
-:root {
+/*
+ * :root carries the light values so a no-JS visitor on a light system
+ * gets them with zero rules. `.light` repeats the selector (not the
+ * declarations) so an explicit "Light" choice beats a dark system
+ * without duplicating any value — see the @media block below, which
+ * excludes `.light` by selector instead of by source order.
+ */
+:root,
+.light {
   --color-bg: #fbfaf7;
   --color-panel: #f3f1ec;
   --color-surface: #ffffff;
@@ -22,6 +30,23 @@
   --color-accent-text: #047857;
   --color-accent-soft: #d1fae5;
   --color-accent-deep: #064e3b;
+
+  /* WP18 addition (out-of-map edit, same pattern as WP04's --shadow-menu
+     and WP12's --color-google-surface above): --color-accent is the
+     same hex in both themes (unlike --color-danger, which lightens in
+     dark mode specifically to stay legible against a dark background),
+     so a solid-fill accent button's text needs its own token rather
+     than reusing --color-bg the way a solid-fill danger button safely
+     can — --color-bg flips between near-white and near-black per theme,
+     which keeps a danger button's text AA-contrasted automatically, but
+     left a `bg-accent`/`text-bg` button at 3.45:1 in dark mode (below
+     the 4.5:1 this text size needs), found only by measuring the built
+     page in a browser, not by lint, types or jsdom-based unit tests.
+     White in both themes (matching the design's own flat `onAccent:
+     '#FFFFFF'` constant in Settings.dc.html's script) gives 5.48:1
+     against --color-accent in both themes, since the accent color
+     itself does not change. */
+  --color-on-accent: #ffffff;
   --color-inverse: #14161a;
   --color-inverse-panel: #1d2026;
   --color-inverse-border: #2e3440;
@@ -32,6 +57,15 @@
   --color-danger-soft: #fee4e2;
   --color-warning: #b54708;
   --color-warning-soft: #fef0c7;
+  --shadow-menu: 0 8px 24px rgb(20 22 26 / 12%);
+
+  /* WP12 addition (out-of-map edit, same pattern as WP04's --shadow-menu
+     above): a surface that is always white, in both themes. Google's
+     sign-in branding rules forbid recoloring the "G" mark
+     (public/third-party/google/), so dark mode cannot put it on
+     --color-surface (which goes dark); this gives the button a light
+     backdrop behind the mark instead, without touching the mark itself. */
+  --color-google-surface: #ffffff;
 }
 
 .dark {
@@ -47,6 +81,10 @@
   --color-accent-text: #34d399;
   --color-accent-soft: #064e3b;
   --color-accent-deep: #064e3b;
+
+  /* Same value as :root/.light — see that block's comment: --color-accent
+     does not change between themes, so neither does its "on" color. */
+  --color-on-accent: #ffffff;
   --color-inverse: #05070a;
   --color-inverse-panel: #10141b;
   --color-inverse-border: #2e3440;
@@ -57,4 +95,49 @@
   --color-danger-soft: #55160c;
   --color-warning: #fdb022;
   --color-warning-soft: #4e1d09;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 45%);
+
+  /* Same value as :root/.light — see that block's comment. Deliberately
+     identical in both themes, not a typo. */
+  --color-google-surface: #ffffff;
+}
+
+/*
+ * No-JS fallback (ARCHITECTURE §12: "without JavaScript the CSS media
+ * query still applies"). `:not(.light)` means an explicit "Light"
+ * choice always wins regardless of rule order, so this block only has
+ * to repeat `.dark`'s VALUES (CSS gives no way to alias one rule body
+ * under two different selectors); check-colors-parity.test.ts asserts
+ * this set stays identical to `.dark`'s, so a future palette edit that
+ * misses this block fails `npm test` instead of shipping a stale dark
+ * theme to every no-JS/system-dark visitor.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --color-bg: #0e1116;
+    --color-panel: #141922;
+    --color-surface: #181e28;
+    --color-text: #f3f4f6;
+    --color-muted: #a7afbc;
+    --color-border: #2a3241;
+    --color-chip: #232b38;
+    --color-pattern-line: #202734;
+    --color-accent: #047857;
+    --color-accent-text: #34d399;
+    --color-accent-soft: #064e3b;
+    --color-accent-deep: #064e3b;
+    --color-on-accent: #ffffff;
+    --color-inverse: #05070a;
+    --color-inverse-panel: #10141b;
+    --color-inverse-border: #2e3440;
+    --color-inverse-text: #f3f4f6;
+    --color-inverse-muted: #a7afbc;
+    --color-accent-on-inverse: #34d399;
+    --color-danger: #f97066;
+    --color-danger-soft: #55160c;
+    --color-warning: #fdb022;
+    --color-warning-soft: #4e1d09;
+    --shadow-menu: 0 8px 24px rgb(0 0 0 / 45%);
+    --color-google-surface: #ffffff;
+  }
 }

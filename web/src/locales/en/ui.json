@@ -1,0 +1,15 @@
+{
+  "dialog": {
+    "close": "Close"
+  },
+  "field": {
+    "required": "Required",
+    "errorPrefix": "Error:"
+  },
+  "tagInput": {
+    "removeLabel": "Remove {value}",
+    "duplicate": "\"{value}\" is already added.",
+    "cap": "You can add up to {max} values.",
+    "length": "Values are limited to {max} characters."
+  }
+}
