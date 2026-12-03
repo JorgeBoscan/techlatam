@@ -40,7 +40,11 @@ test: ## Reset the test database, then run Go (-race), integration and website t
 	scripts/dev/testdb.sh
 	scripts/dev/env-parity_test.sh
 	scripts/dev/preflight_test.sh
-	go tool gotestsum -- -race ./...
+	# -count=1 is load-bearing, not hygiene: the line above resets the test
+	# database, and Go's test cache does not key on database state. Without it a
+	# cached pass is a pass against a database that was just wiped, and only the
+	# elapsed time betrays it (1.4s cached vs 5.6s real on this suite).
+	go tool gotestsum -- -race -count=1 ./...
 	@if [ -f web/package.json ]; then cd web && npm test; \
 		else echo "skip: web tests not set up yet (WP07)"; fi
 

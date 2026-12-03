@@ -84,14 +84,14 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
-      - name: go tool gotestsum -- -race ./...
+      - name: go tool gotestsum -- -race -count=1 ./...
         # TEST_DATABASE_URL is intentionally unset here: integration tests
         # (internal/store, …) self-skip with a stated reason (see
         # testDSN in internal/store/migrations_test.go) rather than
         # failing, so this job is the fast unit-test signal. The
         # go-integration job below runs the same command against a real
         # database so those tests actually execute.
-        run: go tool gotestsum -- -race ./...
+        run: go tool gotestsum -- -race -count=1 ./...
 
   go-integration:
     name: go-integration (fresh Postgres 18.7, migrations from zero)
@@ -124,8 +124,8 @@ jobs:
           cache: true
       - name: Apply all migrations from zero (AGENTS.md "All migrations apply from zero on a fresh Postgres")
         run: go tool goose -dir internal/store/migrations postgres "$DATABASE_URL" up
-      - name: go tool gotestsum -- -race ./... (integration tests now run for real)
-        run: go tool gotestsum -- -race ./...
+      - name: go tool gotestsum -- -race -count=1 ./... (integration tests now run for real)
+        run: go tool gotestsum -- -race -count=1 ./...
 
   compose-smoke:
     # go-integration above uses a bare service container with no volume, so
@@ -177,7 +177,7 @@ jobs:
               echo "SKIP: ${pkg} has no code yet; the ${floor}% floor (ARCHITECTURE §18.1) applies from the parsing/eligibility/matching mission. This step will start enforcing it as soon as ${pkg} contains a non-doc.go file."
               continue
             fi
-            out=$(go test -cover "./${pkg}/...")
+            out=$(go test -count=1 -cover "./${pkg}/...")
             echo "${out}"
             pct=$(echo "${out}" | grep -oE 'coverage: [0-9]+\.[0-9]+% of statements' | grep -oE '[0-9]+\.[0-9]+')
             pct_int=${pct%.*}
@@ -344,7 +344,7 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: true
       - name: Run the boundary check's own test first (fixture matrix, go/parser-based)
-        run: go test ./scripts/ci/boundarycheck/...
+        run: go test -count=1 ./scripts/ci/boundarycheck/...
       - name: Check this repository
         run: go run ./scripts/ci/boundarycheck .
 
@@ -433,8 +433,8 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
-      - name: go tool gotestsum -- ./internal/datafile/...
-        run: go tool gotestsum -- ./internal/datafile/...
+      - name: go tool gotestsum -- -count=1 ./internal/datafile/...
+        run: go tool gotestsum -- -count=1 ./internal/datafile/...
 
   e2e:
     name: e2e (Playwright phone/desktop, Lighthouse CI, country-page no-job-text)
