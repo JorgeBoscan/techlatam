@@ -20,6 +20,20 @@ web/out/
 *.tfvars
 !example.tfvars
 crash.log
+# backend.hcl holds the real state-bucket name supplied at `terraform
+# init` time (infra/envs/*/versions.tf's partial backend config, WP12's
+# runbook); never commit it (kitty-specs WP11, spec C-005).
+backend.hcl
+# ...except the tracked positive-control fixture that proves
+# check-no-private-values.sh's BACKEND_HCL_TRACKED rule fires (review
+# cycle 1): without this negation, a delete-and-re-add of that fixture
+# would silently drop the control.
+!infra/scripts/testdata/private-values/backend.hcl
+# Module `.terraform.lock.hcl` files are reproducible init output, not a
+# commit-worthy pin — only the two environment roots' own lock files are
+# (NFR-006); a module is never applied standalone (kitty-specs WP11,
+# "added scope" fix 3).
+infra/modules/*/.terraform.lock.hcl
 
 # Claude Code (personal settings and notes)
 .claude/settings.local.json

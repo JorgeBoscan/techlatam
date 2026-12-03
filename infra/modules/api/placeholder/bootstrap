@@ -1,0 +1,21 @@
+#!/bin/sh
+# placeholder/bootstrap — PLACEHOLDER ARTIFACT. Never deploy this to an
+# environment that receives real traffic.
+#
+# This file exists only so Terraform can create the api and mcp Lambda
+# functions before any real code has been built and deployed
+# (infra/modules/api, T011): a function resource needs *some* deployment
+# package at creation time, and this module does not own, build or
+# download the real one (WP10's deploy workflow does, via
+# `update-function-code` + `publish-version`; `lifecycle.ignore_changes`
+# in functions.tf then stops Terraform from ever reverting that deploy —
+# FR-016).
+#
+# It is inert by construction: no outbound call, no parameter read, no
+# database access, nothing but exiting. It also does not implement the
+# Lambda custom-runtime contract (it never polls the Runtime API), so an
+# invocation against it times out rather than returning a response — if
+# this placeholder is ever actually serving traffic, that timeout is the
+# visible symptom, and WP12's runbook has a post-apply step that checks
+# the live response for exactly this reason.
+exit 0

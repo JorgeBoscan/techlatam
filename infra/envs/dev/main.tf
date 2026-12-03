@@ -1,10 +1,9 @@
 # main.tf — provider wiring and shared locals (dev environment)
 #
-# This file is intentionally resource-free: it only configures providers,
-# declares locals and points at the ARCHITECTURE sections the follow-on
-# infrastructure mission will implement. A `provider` block and a `locals`
-# block are configuration, not resources — see the work package note at the
-# top of versions.tf.
+# This file is intentionally resource-free: it only configures providers
+# and declares locals every module call in modules.tf reads. A `provider`
+# block and a `locals` block are configuration, not resources — see the
+# work package note at the top of versions.tf.
 
 # Default provider: every regional service (Lambda, SSM, Secrets Manager,
 # Cognito, SES, ...) runs in us-east-2. On this AWS account type, an
@@ -18,11 +17,10 @@ provider "aws" {
 # Aliased provider: only the global/edge services that *require* us-east-1
 # — ACM certificates for CloudFront, CloudFront itself, Route 53, WAF — use
 # this alias. Everything else uses the default provider above. Getting this
-# split wrong surfaces later as a confusing SCP permissions failure, which
-# is why it is declared and explained here before any resource exists. No
-# resource references this alias yet, because this work package declares
-# none (see versions.tf); tflint-ignore below is that, not a dead config.
-# tflint-ignore: terraform_unused_declarations # declared per T042 step 3; no resource consumes this alias until the infrastructure mission (ARCHITECTURE section 2)
+# split wrong surfaces later as a confusing SCP permissions failure.
+# Passed explicitly into the two module calls that declare
+# configuration_aliases for it (C-009) — modules.tf's "auth" and "site"
+# calls, and only those two; see each call's own comment.
 provider "aws" {
   alias  = "us_east_1"
   region = "us-east-1"
@@ -38,10 +36,27 @@ locals {
   # Every resource name the infrastructure mission creates carries this
   # prefix (ARCHITECTURE §20.5): tl-dev-* here, tl-prod-* in envs/prod.
   name_prefix = "tl-${var.environment}"
+
+  # Tags every module call passes through (modules/README.md's Tagging
+  # section: "at minimum the environment and the mission that created
+  # it"), matching the shape every module's own *.tftest.hcl fixture
+  # already asserts against.
+  tags = {
+    environment = var.environment
+    mission     = "v0-07-aws-deployment"
+  }
+
+  # api.<host> / mcp.<host> — the two regional custom domains WP03's api
+  # module and WP06's site module both need, composed once here so
+  # neither value is a literal duplicated in two places (modules.tf
+  # passes the same local to both module calls).
+  api_domain_name = "api.${var.public_hostname}"
+  mcp_domain_name = "mcp.${var.public_hostname}"
 }
 
-# Follow-on work for the infrastructure mission (none of it belongs here):
-#   - ARCHITECTURE §12: Lambda + API Gateway + CloudFront for the API/website
-#   - ARCHITECTURE §20.3: Cognito user pool with Google as an identity provider
-#   - ARCHITECTURE §20.4: budget alarms and the kill switch
-#   - ARCHITECTURE §20.5: the Neon project and its dev/main branches
+# All seven modules are wired in modules.tf, in the fixed order prod
+# mirrors exactly (infra/envs/parity-check.sh checks this): data, auth,
+# cost, api, ingest, site, deploy-identity. This file stays
+# resource-free on purpose (provider wiring and locals only) — see the
+# comment above provider "aws" for why a provider/locals block here is
+# configuration, not a resource.

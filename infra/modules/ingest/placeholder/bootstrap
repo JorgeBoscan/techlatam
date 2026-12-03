@@ -1,0 +1,20 @@
+#!/bin/sh
+# placeholder/bootstrap — PLACEHOLDER ARTIFACT. Never deploy this to an
+# environment that runs real collection.
+#
+# Mirrors infra/modules/api/placeholder/bootstrap (T017): this file exists
+# only so Terraform can create the ingest Lambda function before any real
+# code has been built and deployed. This module does not own, build or
+# download the real artifact — WP10's deploy workflow does, via
+# `update-function-code` + `publish-version`, outside Terraform entirely;
+# `lifecycle.ignore_changes` in main.tf then stops Terraform from ever
+# reverting that deploy (FR-016).
+#
+# It is inert by construction: no outbound call, no parameter read, no
+# database access, nothing but exiting. It also does not implement the
+# Lambda custom-runtime contract (it never polls the Runtime API), so an
+# invocation against it times out rather than running a collection pass —
+# if this placeholder is ever actually invoked by the schedule in an
+# environment that contacts real sources, that timeout is the visible
+# symptom, and WP12's runbook has a post-apply step that checks for it.
+exit 0

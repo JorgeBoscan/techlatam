@@ -1,0 +1,259 @@
+# Deploy (dev) — WP10 (T042-T047). Ships the already-tested artifact from a
+# merge to the main line: migrations, then each function's code, then the
+# site, then a verification that the placeholder is actually gone.
+#
+# Three protections keep a fork pull request from ever reaching a
+# credential or a deploy step (FR-015, T046):
+#   1. No `pull_request` or `pull_request_target` trigger anywhere in this
+#      file — `on:` below is `push: branches: [main]` only.
+#   2. Federated credentials only (configure-aws-credentials below); no
+#      access key anywhere, no `secrets.*` reference for a non-secret value
+#      (the role ARN and function names below are `vars`, not `secrets`,
+#      so a compromised workflow has less to exfiltrate).
+#   3. infra/modules/deploy-identity's trust policy pins this exact
+#      repository and ref (`refs/heads/main`) in its subject condition —
+#      even a copy of this file pushed from another trigger would have its
+#      AssumeRoleWithWebIdentity call rejected by AWS, not by this file.
+#
+# No infrastructure-definition command anywhere in this file (FR-016's
+# other half): a code deploy never touches infrastructure, and this
+# role's own policy (infra/modules/deploy-identity/iam.tf) grants no IAM,
+# API Gateway, Cognito, Route 53 or state-bucket permission — WP08's role
+# cannot apply the definition even if this workflow tried to ask it to.
+#
+# No test step here: ci.yml already gated this merge; running tests again
+# here would double the cost of every merge for a gate that already ran.
+#
+# Deliberately NO job-level `environment:` key. GitHub's OIDC token's
+# `sub` claim has two mutually exclusive shapes (see infra/modules/
+# deploy-identity/main.tf's "The subject condition" comment): a job with
+# an `environment:` key gets `repo:<owner>/<repo>:environment:<name>`; a
+# job with none gets `repo:<owner>/<repo>:ref:<full-ref>`. Dev's deploy
+# role is configured with `deploy_ref = "refs/heads/main"` (the ref
+# shape, no approval gate — FR-014) — adding `environment: dev` here
+# would switch this job's token to the environment shape, which the
+# dev role's trust policy does not match, and `aws-actions/configure-
+# aws-credentials` would fail with an AssumeRoleWithWebIdentity access
+# denied. Per-environment values below therefore come from repository-
+# level Variables with a `DEV_`/`PROD_` prefix rather than GitHub
+# Environment-scoped variables, which only resolve for a job that
+# declares `environment:` — the one place this workflow and deploy-prod.yml
+# are allowed to differ beyond the environment name and the trigger
+# (T045 step 3).
+name: Deploy (dev)
+
+on:
+  push:
+    branches: [main]
+
+# A deploy writes no issue, no package, no pull request comment — nothing
+# beyond what it takes to assume the role and ship.
+permissions:
+  id-token: write
+  contents: read
+
+# One queue, not a cancellation: cancelling a run mid-migration would leave
+# the schema and the code in an unknown relative state, which is worse
+# than the next merge waiting a few minutes behind this one.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  # Matches go.mod's toolchain pin and ci.yml's GO_VERSION exactly — one
+  # source of truth, read by hand rather than templated, the same
+  # convention ci.yml itself uses for its own pinned tool versions.
+  GO_VERSION: "1.27.4"
+  NODE_VERSION_FILE: ".nvmrc"
+  AWS_REGION: "us-east-2" # infra/envs/*/variables.tf: the only region this account's SCP allows for regional services; not account-identifying, so safe as a literal (C-005 covers account ids, ARNs, domains, emails, connection strings — not a fixed, publicly-documented region name).
+  # infra/modules/api/README.md "The architecture": both the api and mcp
+  # functions declare `architectures = ["arm64"]`; infra/modules/ingest
+  # mirrors the same architecture for its own function. A binary built for
+  # the wrong architecture fails at INVOKE time, not at deploy time, with
+  # an opaque error — if that module's architecture ever changes, this
+  # value must change in the same change.
+  LAMBDA_GOARCH: "arm64"
+
+jobs:
+  deploy:
+    name: deploy-dev (credentials -> migrations -> code -> site -> verify)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOFLAGS: -mod=readonly
+      CGO_ENABLED: "0" # Cross-compiling for a different GOARCH than the runner; CGO would need a cross cc.
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      # --- Build: the three Go binaries, for the architecture WP03's
+      # functions declare (see LAMBDA_GOARCH's comment above), packaged
+      # the way the custom (provided.al2023) runtime expects: a zip whose
+      # only file is an executable literally named "bootstrap" at the
+      # zip's root (infra/modules/api/functions.tf, infra/modules/ingest/
+      # main.tf — both ignore `handler` for this runtime and use the
+      # placeholder executable's name by convention). ------------------
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Build api, mcp and ingest binaries (GOOS=linux GOARCH=${{ env.LAMBDA_GOARCH }}, CGO_ENABLED=0)
+        env:
+          GOOS: linux
+          GOARCH: ${{ env.LAMBDA_GOARCH }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/api dist/mcp dist/ingest
+          go build -trimpath -o dist/api/bootstrap ./cmd/api
+          go build -trimpath -o dist/mcp/bootstrap ./cmd/mcp
+          go build -trimpath -o dist/ingest/bootstrap ./cmd/ingest
+          ( cd dist/api && zip -X -q ../api.zip bootstrap )
+          ( cd dist/mcp && zip -X -q ../mcp.zip bootstrap )
+          ( cd dist/ingest && zip -X -q ../ingest.zip bootstrap )
+
+      # --- Build: the website's static export, with the project's own
+      # build command (web/AGENTS.md: "Static export only"; web/
+      # next.config.ts: output: "export") — nothing reinvented here. ---
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci --ignore-scripts && npm run build (web/, static export to web/out)
+        run: |
+          cd web
+          npm ci --ignore-scripts
+          npm run build
+
+      # --- Credentials: federated, short-lived, no access key ----------
+      - name: Configure AWS credentials (federated, role-to-assume only)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.DEV_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: deploy-dev-${{ github.run_id }}
+          role-duration-seconds: 900 # infra/modules/deploy-identity/variables.tf's max_session_duration (3600) is a ceiling, not a request; a deploy needs minutes, not an hour.
+
+      # --- Migrations: strictly before any code step (FR-013,
+      # ARCHITECTURE §20.6). If this step fails, the job fails here and
+      # NO code step below runs — the previous code keeps serving. ------
+      - name: Apply migrations (direct, unpooled connection — research R7)
+        run: |
+          set -euo pipefail
+          # The DIRECT (unpooled) parameter, never the pooled one: goose's
+          # session-level work (advisory locks) does not survive a
+          # transaction-mode pooler's connection reuse between statements,
+          # so migrations over the pooled string fail intermittently
+          # rather than cleanly — the worst failure mode available here
+          # (research R7). This exact parameter name is a three-place
+          # coupling with infra/modules/deploy-identity's
+          # database_url_direct_parameter_arn input and infra/RUNBOOK.md's
+          # own parameter table (T053) — change it in one place and the
+          # other two must still agree.
+          DB_URL="$(aws ssm get-parameter \
+            --name '/techlatam/dev/database_url_direct' \
+            --with-decryption \
+            --query 'Parameter.Value' \
+            --output text)"
+          echo "::add-mask::${DB_URL}"
+          go tool goose -dir internal/store/migrations postgres "${DB_URL}" up
+        # No `continue-on-error`, no `|| true` — a failed migration must
+        # fail this job outright (FR-013's step-order guarantee). A
+        # migration that SUCCEEDS and a code update that then fails is the
+        # opposite, tolerated case (expand/contract, §20.6): the schema is
+        # ahead of the code, which is designed to work; do not "fix" that
+        # state by rolling the migration back.
+
+      # --- Code: one step per function, update then wait then publish.
+      # `aws lambda wait function-updated-v2` is the official wait
+      # mechanism (never a sleep) — publishing before the update finishes
+      # could publish the previous code as the new version. The "-v2"
+      # waiter matters, not just the sleep-vs-poll choice: it polls
+      # `GetFunction`, which is exactly what this role's `ShipFunctionCode`
+      # statement grants (infra/modules/deploy-identity/iam.tf). The
+      # plain `function-updated` waiter polls `GetFunctionConfiguration`
+      # instead, which this role is never granted — verified against the
+      # installed aws-cli 2.42.5 botocore waiter definitions
+      # (lambda/2015-03-31/waiters-2.json: FunctionUpdated -> operation
+      # GetFunctionConfiguration, FunctionUpdatedV2 -> operation
+      # GetFunction) — so using the plain waiter here would fail every
+      # deploy with AccessDeniedException right after migrations have
+      # already run. -----------------------------------------------------
+      - name: Deploy api function code
+        run: |
+          set -euo pipefail
+          aws lambda update-function-code \
+            --function-name "${{ vars.DEV_API_FUNCTION_NAME }}" \
+            --zip-file fileb://dist/api.zip
+          aws lambda wait function-updated-v2 \
+            --function-name "${{ vars.DEV_API_FUNCTION_NAME }}"
+          aws lambda publish-version \
+            --function-name "${{ vars.DEV_API_FUNCTION_NAME }}"
+      - name: Deploy mcp function code
+        run: |
+          set -euo pipefail
+          aws lambda update-function-code \
+            --function-name "${{ vars.DEV_MCP_FUNCTION_NAME }}" \
+            --zip-file fileb://dist/mcp.zip
+          aws lambda wait function-updated-v2 \
+            --function-name "${{ vars.DEV_MCP_FUNCTION_NAME }}"
+          aws lambda publish-version \
+            --function-name "${{ vars.DEV_MCP_FUNCTION_NAME }}"
+      - name: Deploy ingest function code
+        run: |
+          set -euo pipefail
+          aws lambda update-function-code \
+            --function-name "${{ vars.DEV_INGEST_FUNCTION_NAME }}" \
+            --zip-file fileb://dist/ingest.zip
+          aws lambda wait function-updated-v2 \
+            --function-name "${{ vars.DEV_INGEST_FUNCTION_NAME }}"
+          aws lambda publish-version \
+            --function-name "${{ vars.DEV_INGEST_FUNCTION_NAME }}"
+
+      # --- Site: upload, then invalidate only what needs it. Ordered
+      # after the function updates — shipping the site first could let a
+      # new page call an endpoint the old code does not serve yet. -------
+      - name: Upload static export (split cache headers)
+        run: |
+          set -euo pipefail
+          # Hashed, content-addressed assets: Next embeds a content hash
+          # in every filename under _next/static/, so a changed file is a
+          # new, never-before-requested URL. Safe to cache for a year.
+          aws s3 sync web/out/_next/static \
+            "s3://${{ vars.DEV_SITE_BUCKET_NAME }}/_next/static" \
+            --delete \
+            --cache-control "public, max-age=31536000, immutable"
+          # Everything else — every exported HTML page, plus any
+          # non-hashed static file (favicon.ico, robots.txt): no-cache,
+          # so a browser always revalidates. Getting this split backwards
+          # serves stale HTML for up to a day.
+          aws s3 sync web/out "s3://${{ vars.DEV_SITE_BUCKET_NAME }}" \
+            --delete \
+            --exclude "_next/static/*" \
+            --cache-control "no-cache"
+      - name: Invalidate the HTML entry points (never /*)
+        run: |
+          set -euo pipefail
+          # Scoped to the paths that actually change: the exported HTML
+          # pages and the root. A hashed asset under _next/static/ never
+          # needs invalidation (a changed file is a new URL by
+          # construction, see above). A wildcard "/*" invalidation on
+          # every deploy is both slower and, past CloudFront's free
+          # monthly allowance, a cost this mission's ~US$2-6 budget has no
+          # room for (C-007).
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.DEV_DISTRIBUTION_ID }}" \
+            --paths "/" "/*.html"
+
+      # --- Verify: the placeholder must actually be gone. Without this,
+      # a deploy that silently left the inert placeholder artifact in
+      # place looks successful from the outside (infra/modules/api/
+      # README.md's "drift boundary" section names exactly this risk). --
+      - name: Verify the health endpoint answers (placeholder guard)
+        run: |
+          set -euo pipefail
+          status="$(curl -fsS "https://${{ vars.DEV_API_HOSTNAME }}/healthz" | \
+            python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')"
+          if [ "${status}" != "ok" ]; then
+            echo "::error::health check returned status=${status}, expected ok"
+            exit 1
+          fi

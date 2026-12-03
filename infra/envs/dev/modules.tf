@@ -1,0 +1,126 @@
+# modules.tf — five of the seven modules, wired with dev's values
+# (T037); "site" and "deploy-identity" live in modules_site.tf, split
+# out once this file reached NFR-008's 200-line ceiling.
+#
+# Fixed order, mirrored exactly in envs/prod (parity-check.sh enforces
+# it): data, auth, cost, api, ingest, site, deploy-identity. Every
+# inter-module value below is a reference to another module's output —
+# never a literal duplicated in two places.
+
+module "data" {
+  source = "../../modules/data"
+
+  name_prefix      = local.name_prefix
+  tags             = local.tags
+  env              = var.environment
+  neon_project_id  = var.neon_project_id
+  neon_branch_name = var.neon_branch_name
+  neon_branch_id   = var.neon_branch_id
+  neon_endpoint_id = var.neon_endpoint_id
+}
+
+# C-009 / constraint 2: the aliased us_east_1 provider is passed here and
+# to "site" below — nowhere else. Both declare configuration_aliases for
+# it (Cognito's and CloudFront's certificates must be issued there).
+module "auth" {
+  source = "../../modules/auth"
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  name_prefix     = local.name_prefix
+  tags            = local.tags
+  env             = var.environment
+  region          = var.aws_region
+  public_hostname = var.public_hostname
+
+  # Dev keeps Cognito's free prefix domain (research R5); only prod pays
+  # for the custom-domain certificate overhead.
+  custom_domain_name = null
+}
+
+module "cost" {
+  source = "../../modules/cost"
+
+  name_prefix       = local.name_prefix
+  tags              = local.tags
+  budget_thresholds = var.budget_thresholds
+  alert_email       = var.alert_email
+}
+
+module "api" {
+  source = "../../modules/api"
+
+  name_prefix            = local.name_prefix
+  tags                   = local.tags
+  web_adapter_layer_arn  = var.web_adapter_layer_arn
+  throttling_rate_limit  = var.throttling_rate_limit
+  throttling_burst_limit = var.throttling_burst_limit
+
+  api_domain_name                    = local.api_domain_name
+  api_memory_size                    = var.api_memory_size
+  api_timeout                        = var.api_timeout
+  api_reserved_concurrent_executions = var.api_reserved_concurrent_executions
+  api_log_retention_in_days          = var.log_retention_in_days
+  # Constraint 4: the pooled parameter only — never database_url_direct_parameter_arn.
+  api_parameter_arns = [module.data.database_url_parameter_arn]
+
+  mcp_domain_name                    = local.mcp_domain_name
+  mcp_memory_size                    = var.mcp_memory_size
+  mcp_timeout                        = var.mcp_timeout
+  mcp_reserved_concurrent_executions = var.mcp_reserved_concurrent_executions
+  mcp_log_retention_in_days          = var.log_retention_in_days
+  mcp_parameter_arns                 = [module.data.database_url_parameter_arn]
+
+  access_log_retention_in_days = var.log_retention_in_days
+  cors_allowed_origins         = ["https://${var.public_hostname}"]
+
+  # Constraint 1: aws_acm_certificate_validation.gateway (this module)
+  # builds its own wait from the certificate's domain_validation_options,
+  # with no graph edge to the Route 53 records "site" creates from that
+  # same data — the wait can otherwise start racing DNS propagation
+  # against its own timeout. "site"'s own certificate wait has the same
+  # problem the other direction (this module needs site's DNS records;
+  # site needs this module's certificate first), so a module-level
+  # depends_on between "api" and "site" cycles (verified: a two-module
+  # reproduction of exactly this shape with depends_on in either
+  # direction fails terraform validate with "Error: Cycle", kept in this
+  # work package's handover note rather than committed here). This
+  # expression instead threads site's own FQDN output through the one
+  # input that already feeds the wait resource's timeouts block
+  # (variables_domain.tf's acm_validation_timeout_minutes), without
+  # changing its value (always 30: length(...) * 0 is always 0) — the
+  # length() reference alone is what forces Terraform to resolve site's
+  # DNS records before this module's wait begins. Verified cycle-free
+  # with terraform validate (handover note); NOT verified against a real
+  # apply (C-002 forbids plan/apply in this mission) — whether an AWS
+  # resource's timeouts block genuinely tolerates a value only known
+  # after apply is exactly the kind of thing only a real first apply can
+  # confirm (infra/RUNBOOK.md, WP12, should watch this specific wait on
+  # that first apply).
+  acm_validation_timeout_minutes = 30 + length(module.site.api_certificate_validation_record_fqdns) * 0
+}
+
+module "ingest" {
+  source = "../../modules/ingest"
+
+  name_prefix                    = local.name_prefix
+  tags                           = local.tags
+  schedule_expression            = var.ingest_schedule_expression
+  memory_size                    = var.ingest_memory_size
+  timeout                        = var.ingest_timeout
+  reserved_concurrent_executions = var.ingest_reserved_concurrent_executions
+  log_retention_in_days          = var.log_retention_in_days
+  # Constraint 4: the pooled parameter only, same reasoning as "api" above.
+  parameter_arns = [module.data.database_url_parameter_arn]
+}
+
+# "site" and "deploy-identity" are wired in modules_site.tf — split out
+# once this file reached NFR-008's 200-line ceiling (infra/modules/
+# README.md's Size section sanctions this move). Still the same fixed
+# order (data, auth, cost, api, ingest, site, deploy-identity): Terraform
+# does not care which file a module call lives in, and
+# infra/envs/parity-check.sh concatenates both roots' *.tf files in the
+# same (alphabetical) order before comparing, so the split is identical
+# in both roots and changes nothing about the order the check enforces.

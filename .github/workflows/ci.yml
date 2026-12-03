@@ -378,6 +378,19 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      # Hygiene gates (kitty-specs WP11, T050): infra/AGENTS.md's "nothing
+      # private in this folder" and forbidden-resource-type rules, plus
+      # WP09's environment-parity check, mechanised as scripts rather than
+      # left to review (spec C-001, FR-018, FR-019). Run first, ahead of
+      # the Terraform steps below, so they always run (seconds long) and
+      # a private value or forbidden type is reported regardless of
+      # whether `validate` happens to pass.
+      - name: "check: nothing private under infra/"
+        run: infra/scripts/check-no-private-values.sh
+      - name: "check: no forbidden resource types"
+        run: infra/scripts/check-no-forbidden-types.sh
+      - name: "check: environment roots stay in parity"
+        run: infra/envs/parity-check.sh
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
@@ -407,25 +420,6 @@ jobs:
         with:
           directory: infra
           quiet: true
-      - name: infra/ has no resource blocks yet (WP08 negative acceptance, kept as a standing gate)
-        # Turns WP08's reviewer-suggested negative acceptance into a
-        # permanent check: this mission's Terraform is modules/environment
-        # scaffolding only. It will start failing, as intended, the moment
-        # the infrastructure mission adds a real resource — at which point
-        # this step should be removed by that mission, not patched around.
-        run: |
-          # Scan only TRACKED .tf files. A plain `grep -rn infra/` also walks
-          # infra/envs/*/.terraform/, the provider plugins `terraform init`
-          # downloaded in an earlier step of this same job, whose schemas
-          # contain `resource "` — a false positive that fired on the very
-          # first real CI run. Reading the git index cannot match a build
-          # artifact, so this stays correct no matter what init leaves behind.
-          if git ls-files -z 'infra/**/*.tf' 'infra/*.tf' \
-            | xargs -0 -r grep -n 'resource "'; then
-            echo "::error::infra/ now defines a resource; this mission (v0-01-local-foundations) has nothing to deploy (C-001). This guard is meant to be removed by the infrastructure mission, not worked around."
-            exit 1
-          fi
-          echo "ok: infra/ defines no resource blocks yet."
 
   data:
     name: data (data-sample validates against schemas; WP09)
