@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "id": "epoch-zero-published-date",
+      "type": "job",
+      "attributes": {
+        "title": "Epoch Zero Published Date",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>This posting states published_at: 0, which must never read as 1970, not a negative epoch either.</p>",
+        "published_at": 0
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-epoch-zero" }
+    },
+    {
+      "id": "epoch-negative-published-date",
+      "type": "job",
+      "attributes": {
+        "title": "Negative Published Date",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>This posting states a negative published_at.</p>",
+        "published_at": -5
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-epoch-negative" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 1 },
+  "links": {}
+}

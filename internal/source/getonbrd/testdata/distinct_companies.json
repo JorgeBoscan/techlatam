@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "id": "distinct-company-posting-a",
+      "type": "job",
+      "attributes": {
+        "title": "Distinct Company Posting A",
+        "company": { "data": { "id": 3001, "type": "company" } },
+        "description": "<p>Names a company id no other posting in this reply shares.</p>",
+        "published_at": 1796800000
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-distinct-a" }
+    },
+    {
+      "id": "distinct-company-posting-b",
+      "type": "job",
+      "attributes": {
+        "title": "Distinct Company Posting B",
+        "company": { "data": { "id": 3002, "type": "company" } },
+        "description": "<p>Names a different company id than the other posting in this reply.</p>",
+        "published_at": 1796800100
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-distinct-b" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 1 },
+  "links": {}
+}

@@ -52,6 +52,9 @@ func TestValidate_CommittedSamplesPass(t *testing.T) {
 // ARCHITECTURE §19's exact file list, so a sample added at an unexpected
 // path (or a mapping entry that drifts from the real file layout) is caught
 // rather than silently never exercised.
+//
+// "sources/limits.yaml" (v0-02-ingestion's WP02) is in SchemaByPath below
+// but §19's list does not mention it yet; updating that doc is WP11's.
 func TestSchemaByPath_MatchesArchitectureList(t *testing.T) {
 	want := []string{
 		"companies/seed.yaml",
@@ -62,6 +65,7 @@ func TestSchemaByPath_MatchesArchitectureList(t *testing.T) {
 		"taxonomy/skill_aliases.yaml",
 		"taxonomy/skill_relations.yaml",
 		"scoring/weights.yaml",
+		"sources/limits.yaml",
 	}
 	sort.Strings(want)
 
@@ -168,6 +172,18 @@ func firstMapValue(t *testing.T, v any) (string, map[string]any) {
 	return "", nil
 }
 
+// firstSourceItem drills into sources/limits.yaml's top-level map and
+// returns the first element of its "sources" list, failing if the shape
+// isn't what the schema requires.
+func firstSourceItem(t *testing.T, v any) map[string]any {
+	t.Helper()
+	root, ok := v.(map[string]any)
+	if !ok {
+		t.Fatalf("value is not a map: %#v", v)
+	}
+	return firstMapItem(t, root["sources"])
+}
+
 func TestValidate_Mutations_RequiredFieldRemoved(t *testing.T) {
 	cases := map[string]mutation{
 		"companies/seed.yaml": {
@@ -203,6 +219,13 @@ func TestValidate_Mutations_RequiredFieldRemoved(t *testing.T) {
 			apply: func(t *testing.T, v any) string {
 				delete(firstMapItem(t, v), "weight")
 				return "weight"
+			},
+		},
+		"sources/limits.yaml": {
+			name: "remove host from first source",
+			apply: func(t *testing.T, v any) string {
+				delete(firstSourceItem(t, v), "host")
+				return "host"
 			},
 		},
 		// geo/aliases.yaml and taxonomy/skill_aliases.yaml are open
@@ -325,6 +348,13 @@ func TestValidate_Mutations_WrongType(t *testing.T) {
 				for k := range inner {
 					inner[k] = "lots"
 				}
+				return ""
+			},
+		},
+		"sources/limits.yaml": {
+			name: "kind is not one of ats/board",
+			apply: func(t *testing.T, v any) string {
+				firstSourceItem(t, v)["kind"] = "scraper"
 				return ""
 			},
 		},

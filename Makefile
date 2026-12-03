@@ -47,7 +47,16 @@ test: ## Reset the test database, then run Go (-race), integration and website t
 	# database, and Go's test cache does not key on database state. Without it a
 	# cached pass is a pass against a database that was just wiped, and only the
 	# elapsed time betrays it (1.4s cached vs 5.6s real on this suite).
-	go tool gotestsum -- -race -count=1 ./...
+	#
+	# -p 1 runs package test binaries serially. internal/store and
+	# internal/ingest each DROP SCHEMA and re-run goose against the same
+	# TEST_DATABASE_URL, so the default cross-package parallelism makes
+	# this target intermittently red ("no schema has been selected to
+	# create in"). Maintainer-authorised fix, mission v0-02 -- observed on
+	# that tree only; main and v0-06's lane could not reproduce it across
+	# nine consecutive uncached runs, and it costs roughly 4x per run. See
+	# PR #10's "-p 1" section: keep or strip deliberately, not silently.
+	go tool gotestsum -- -race -count=1 -p 1 ./...
 	@if [ -f web/package.json ]; then cd web && npm test; \
 		else echo "skip: web tests not set up yet (WP07)"; fi
 
@@ -89,5 +98,5 @@ e2e: ## Run Playwright end-to-end tests
 	@if [ -f e2e/package.json ]; then cd e2e && npx playwright test; \
 		else echo "skip: e2e/ not set up yet"; fi
 
-ingest: ## Run the ingestion job locally (local stand-in for the scheduler)
+ingest: ## Run one full collection pass against local services and the sample data
 	go run ./cmd/ingest

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "c1",
+    "text": "Board-Shaped Link",
+    "hostedUrl": "https://invented-job-board.example.test/postings/c1",
+    "createdAt": 1736000000000,
+    "description": "<div>This hostedUrl points at a board, not Atlas Robotics' own Lever page.</div>"
+  }
+]

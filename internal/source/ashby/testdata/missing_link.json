@@ -1,0 +1,17 @@
+{
+  "jobs": [
+    {
+      "id": "job-4001",
+      "title": "Has A Link",
+      "jobUrl": "https://jobs.ashbyhq.com/invented-zenith/job-4001",
+      "descriptionHtml": "<p>This one is fine.</p>",
+      "publishedAt": "2026-10-03T09:00:00-05:00"
+    },
+    {
+      "id": "job-4002",
+      "title": "Missing Its Link",
+      "jobUrl": "",
+      "descriptionHtml": "<p>This one has no jobUrl.</p>"
+    }
+  ]
+}

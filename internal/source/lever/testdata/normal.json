@@ -1,0 +1,29 @@
+[
+  {
+    "id": "a1",
+    "text": "Site Reliability Engineer",
+    "hostedUrl": "https://jobs.lever.co/invented-atlas/a1",
+    "applyUrl": "https://jobs.lever.co/invented-atlas/a1/apply",
+    "createdAt": 1735700000000,
+    "description": "<div>Atlas Robotics (a made-up company for tests) needs an SRE.</div>",
+    "categories": { "team": "Infrastructure", "location": "Remote - Brazil", "commitment": "Full-time" }
+  },
+  {
+    "id": "a2",
+    "text": "Account Executive",
+    "hostedUrl": "https://jobs.lever.co/invented-atlas/a2",
+    "applyUrl": "https://jobs.lever.co/invented-atlas/a2/apply",
+    "createdAt": 1735800000000,
+    "descriptionPlain": "Atlas Robotics sales role (invented).",
+    "categories": { "team": "Sales", "location": "Remote - Mexico", "commitment": "Full-time" }
+  },
+  {
+    "id": "a2",
+    "text": "Account Executive",
+    "hostedUrl": "https://jobs.lever.co/invented-atlas/a2",
+    "applyUrl": "https://jobs.lever.co/invented-atlas/a2/apply",
+    "createdAt": 1735800000000,
+    "descriptionPlain": "Atlas Robotics sales role (invented).",
+    "categories": { "team": "Sales", "location": "Remote - Mexico", "commitment": "Full-time" }
+  }
+]

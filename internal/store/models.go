@@ -240,6 +240,20 @@ type SkillRelation struct {
 	Weight pgtype.Numeric `db:"weight" json:"weight"`
 }
 
+// One row per source (ARCHITECTURE §6.2): its last run, outcome, failure text and counts, so a run can resume and a decaying source is visible without reading logs. Four rows in steady state.
+type SourceRun struct {
+	Source     string             `db:"source" json:"source"`
+	StartedAt  pgtype.Timestamptz `db:"started_at" json:"started_at"`
+	FinishedAt pgtype.Timestamptz `db:"finished_at" json:"finished_at"`
+	// ok | failed | partial. partial is a source some of whose replies failed: a job board whose first pages succeeded and a later page did not, or an ATS where some companies answered and others did not. It describes the source's record and must not suppress closure for the targets that answered (FR-014).
+	Outcome  string      `db:"outcome" json:"outcome"`
+	Error    pgtype.Text `db:"error" json:"error"`
+	Returned int32       `db:"returned" json:"returned"`
+	Stored   int32       `db:"stored" json:"stored"`
+	Updated  int32       `db:"updated" json:"updated"`
+	Rejected int32       `db:"rejected" json:"rejected"`
+}
+
 type Tailoring struct {
 	ID     pgtype.UUID `db:"id" json:"id"`
 	UserID pgtype.UUID `db:"user_id" json:"user_id"`

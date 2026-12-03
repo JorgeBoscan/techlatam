@@ -2,5 +2,13 @@
 // Recruitee, Personio, Workable, Pinpoint and getonbrd.
 // See docs/ARCHITECTURE.md §6.1. Only the sources PRD §8 allows; never
 // scraping, LinkedIn or an authenticated site.
-// Implemented by a later mission; this package is intentionally empty.
+//
+// An adapter (contracts/source-adapter.md) translates one source's reply
+// into RawJob values and nothing else: no database write, no
+// interpretation of any field (seniority, role, skills, salary, work
+// mode, eligibility or currency), and no request beyond its own
+// configured source -- the *Client it receives (see client.go) is the
+// only way out to the network, and it is supplied, never constructed.
+// Greenhouse and Lever are implemented here (this mission); Ashby and
+// getonbrd follow in the next work package of the same mission.
 package source

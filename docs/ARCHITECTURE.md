@@ -130,6 +130,7 @@ Claude Code can connect to an HTTP MCP server on `localhost`, so MCP can be test
 /cmd/killswitch     pause app Lambdas on budget breach
 /cmd/admin          admin CLI
 /internal/source    company ATS adapters (greenhouse, lever, ashby, recruitee, personio, workable, pinpoint) + getonbrd
+/internal/ingest    the run: tasks, the goroutine pool, upsert and attribution, freshness and closure
 /internal/boards    himalayas, remoteok, jobicy, arbeitnow (credit + link back; company discovery)
 /internal/normalize dedup + normalization
 /internal/parse     rule-based job parser
@@ -199,7 +200,7 @@ CV content without personal details, produced by the monthly AI run (§14) and u
 ## 6. Sources and ingestion
 
 ### 6.1 Adapters
-Each source implements `Source.List(ctx, board) ([]RawJob, error)`.
+Each source implements `Source.List(ctx, target) ([]RawJob, []Rejection, error)`. `target` is deliberately not called `board`: it names a company's board identifier for an ATS source, or the page to fetch for a job board — two different things spec.md's Domain Language warns against collapsing into one word. The second return reports a posting rejected for a stated reason (a missing link, an unparseable field) without discarding the postings that did parse (FR-025).
 
 | Source | Endpoint |
 |---|---|
@@ -210,7 +211,7 @@ Each source implements `Source.List(ctx, board) ([]RawJob, error)`.
 | Personio | `{company}.jobs.personio.de/xml` |
 | Workable | `www.workable.com/api/accounts/{subdomain}` (not the widget endpoint) |
 | Pinpoint | `{company}.pinpointhq.com/postings.json` |
-| Get on Board | public API (`getonbrd.com/api-doc`); currently 20 requests / 5 s per IP, never spread across IPs |
+| Get on Board | `www.getonbrd.com/api/v0/search/jobs?query={q}&page={n}&per_page={m}`, public, no key; `/api/v0/jobs` returns 401, so listing is search-based rather than credentialed; currently 20 requests / 5 s per IP, never spread across IPs |
 | Himalayas | public JSON API (`himalayas.app/api`); use its `applicationLink` |
 | Remote OK | `remoteok.com/api` |
 | Jobicy | public Jobs API / RSS; currently 30 req/s per IP; last 7 days only |
@@ -449,6 +450,7 @@ The engine is code; what makes it accurate is the curated data it reads.
 **Data repo (`techlatam-data`)** — always private:
 ```
 companies/seed.yaml            companies to fetch and their ATS/board
+sources/limits.yaml            per-source rate, concurrency, timeouts and excerpt cap (D-5)
 parsing/rules.yaml             patterns that turn posting text into fields
 parsing/red_flags.yaml         phrases that make a job ineligible
 geo/aliases.yaml               alternative names for countries/cities

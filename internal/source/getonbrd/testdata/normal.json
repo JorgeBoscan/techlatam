@@ -1,0 +1,39 @@
+{
+  "data": [
+    {
+      "id": "logistics-coordinator-meridian-remote",
+      "type": "job",
+      "attributes": {
+        "title": "Logistics Coordinator",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>Coordinate invented shipments for Meridian Freight Collective (a made-up company for tests).</p>",
+        "published_at": 1796069238
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-logistics-coordinator-1" }
+    },
+    {
+      "id": "fleet-analyst-meridian-remote",
+      "type": "job",
+      "attributes": {
+        "title": "Fleet Analyst",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>Analyze invented fleets for Meridian Freight Collective.</p>",
+        "published_at": 1796155638
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-fleet-analyst-2" }
+    },
+    {
+      "id": "fleet-analyst-meridian-remote",
+      "type": "job",
+      "attributes": {
+        "title": "Fleet Analyst",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>Analyze invented fleets for Meridian Freight Collective.</p>",
+        "published_at": 1796155638
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-fleet-analyst-2" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 1 },
+  "links": {}
+}

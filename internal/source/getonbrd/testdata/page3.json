@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "id": "page-three-posting",
+      "type": "job",
+      "attributes": {
+        "title": "Page Three Posting",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>Page 3.</p>",
+        "published_at": 1797044400
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-p3" }
+    }
+  ],
+  "meta": { "page": 3, "per_page": 50, "total_pages": 3 },
+  "links": {}
+}
