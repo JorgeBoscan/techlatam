@@ -59,10 +59,10 @@ variable "api_timeout" {
 
 variable "api_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling (FR-004, NFR-003; research R10: prod 10, dev 2 — the kill switch's pause step lowers prod to ~2, so 10 leaves that headroom meaningful)."
+  description = "Reserved concurrency ceiling (FR-004, NFR-003; research R10: prod 10, dev 2; -1 means no reservation, dev only until the account limit allows one, docs/DECISIONS.md 2026-12-03 — the kill switch's pause step lowers prod to ~2, so 10 leaves that headroom meaningful)."
   validation {
-    condition     = var.api_reserved_concurrent_executions >= 0
-    error_message = "api_reserved_concurrent_executions must be zero or a positive integer."
+    condition     = var.api_reserved_concurrent_executions == -1 || var.api_reserved_concurrent_executions >= 0
+    error_message = "api_reserved_concurrent_executions must be -1 (no reservation), zero (never run) or a positive integer."
   }
 }
 
@@ -122,10 +122,10 @@ variable "mcp_timeout" {
 
 variable "mcp_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling (FR-004, NFR-003; research R10: prod 5, dev 1)."
+  description = "Reserved concurrency ceiling (FR-004, NFR-003; research R10: prod 5, dev 1; -1 means no reservation, dev only until the account limit allows one, docs/DECISIONS.md 2026-12-03)."
   validation {
-    condition     = var.mcp_reserved_concurrent_executions >= 0
-    error_message = "mcp_reserved_concurrent_executions must be zero or a positive integer."
+    condition     = var.mcp_reserved_concurrent_executions == -1 || var.mcp_reserved_concurrent_executions >= 0
+    error_message = "mcp_reserved_concurrent_executions must be -1 (no reservation), zero (never run) or a positive integer."
   }
 }
 

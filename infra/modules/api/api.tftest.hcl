@@ -120,6 +120,59 @@ run "prod_fixture_control" {
   }
 }
 
+# --- No reservation: -1 is accepted, any other negative is not -------------
+# Dev's temporary exception (docs/DECISIONS.md, 2026-12-03).
+
+run "api_no_reservation_accepted" {
+  command = plan
+
+  variables {
+    api_reserved_concurrent_executions = -1
+  }
+
+  assert {
+    condition     = aws_lambda_function.api.reserved_concurrent_executions == -1
+    error_message = "-1 (no reservation) must reach the api function unchanged"
+  }
+}
+
+run "api_other_negative_rejected" {
+  command = plan
+
+  variables {
+    api_reserved_concurrent_executions = -2
+  }
+
+  expect_failures = [
+    var.api_reserved_concurrent_executions,
+  ]
+}
+
+run "mcp_no_reservation_accepted" {
+  command = plan
+
+  variables {
+    mcp_reserved_concurrent_executions = -1
+  }
+
+  assert {
+    condition     = aws_lambda_function.mcp.reserved_concurrent_executions == -1
+    error_message = "-1 (no reservation) must reach the mcp function unchanged"
+  }
+}
+
+run "mcp_other_negative_rejected" {
+  command = plan
+
+  variables {
+    mcp_reserved_concurrent_executions = -2
+  }
+
+  expect_failures = [
+    var.mcp_reserved_concurrent_executions,
+  ]
+}
+
 # --- Per-route throttling for /mcp (T009 step 4) ---------------------------
 # Every other run in this file leaves both mcp_route_throttling_* inputs
 # null, so the dynamic "route_settings" block in main.tf never actually

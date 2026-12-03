@@ -51,10 +51,10 @@ variable "timeout" {
 
 variable "reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling (FR-005, NFR-003; research R10: 1 in both dev and prod). A ceiling of 1 means an overlapping invocation is throttled, not queued — deliberate protection for the third-party sources in §6, not a defect to raise away."
+  description = "Reserved concurrency ceiling (FR-005, NFR-003; research R10: 1 in both dev and prod; -1 means no reservation, dev only until the account limit allows one, docs/DECISIONS.md 2026-12-03). A ceiling of 1 means an overlapping invocation is throttled, not queued — deliberate protection for the third-party sources in §6, not a defect to raise away."
   validation {
-    condition     = var.reserved_concurrent_executions >= 0
-    error_message = "reserved_concurrent_executions must be zero or a positive integer."
+    condition     = var.reserved_concurrent_executions == -1 || var.reserved_concurrent_executions >= 0
+    error_message = "reserved_concurrent_executions must be -1 (no reservation), zero (never run) or a positive integer."
   }
 }
 

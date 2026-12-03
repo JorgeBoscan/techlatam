@@ -140,7 +140,8 @@ resource "aws_lambda_function" "ingest" {
   # intended response — move the same binary to a scheduled Fargate task —
   # not raising this timeout indefinitely.
   timeout = var.timeout
-  # Reserved concurrency of 1 (research R10, both dev and prod): with a
+  # Reserved concurrency of 1 (research R10, both dev and prod; dev is
+  # temporarily -1, no reservation, docs/DECISIONS.md 2026-12-03): with a
   # ceiling of 1, a second invocation while the first is still running is
   # THROTTLED, not queued. That is the desired behaviour for this
   # function, not a defect — it protects the third-party sources in §6

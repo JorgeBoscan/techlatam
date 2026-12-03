@@ -329,5 +329,14 @@ fi
 ATTR_MODULES="$(sed -n 's/^modules with tests scanned: *//p' <<<"$attr_out" | tail -1)"
 record "test attributions" "PASS (${ATTR_MODULES:-0} module(s) scanned, 0 false attributions)"
 
+# --- 9. environment roots' reserved-concurrency rules -------------------
+# Skipped only for a fixture tree passed as an argument that has no such
+# files; the real tree always has them.
+if [[ -z "$INFRA_ROOT_ARG" || -f "$INFRA_ROOT/envs/prod/variables_limits.tf" ]]; then
+  "$REPO_ROOT/infra/scripts/check-concurrency-limits.sh" "$INFRA_ROOT" \
+    || die "concurrency limits" "an environment root accepts or rejects the wrong reserved-concurrency values"
+  record "concurrency limits" "PASS"
+fi
+
 echo
 echo "All offline checks passed."
