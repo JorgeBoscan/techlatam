@@ -410,15 +410,41 @@ jobs:
       - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
         with:
           tflint_version: ${{ env.TFLINT_VERSION }}
-      - name: tflint --recursive
+      # envs/ and modules/ only, never infra/ itself -- the same two
+      # subdirectories infra/scripts/offline-checks.sh judges (its loops at
+      # :214 and :252, and the rationale at :26). A sweep of infra/ also judges
+      # scripts/testdata/, whose files are planted positives for the hygiene
+      # gates and are not infrastructure definition. That divergence has bitten
+      # twice: it is why WP01's orphan fixture had to be given a
+      # terraform_required_version block (c170f04, a symptom fix), and it is
+      # why checkov's secrets scanner failed this job on the connection-string
+      # fixtures. Keep all three invocations -- this one, checkov below, and
+      # Makefile's lint target -- pointed at the same two subdirectories.
+      - name: tflint (envs and modules, matching offline-checks.sh)
         run: |
           cd infra
-          tflint --init
-          tflint --recursive
-      - name: checkov -d infra (no cloud credential)
+          tflint --init --config "$PWD/.tflint.hcl"
+          for sub in envs modules; do
+            [ -d "$sub" ] || continue
+            echo "== tflint $sub =="
+            tflint --recursive --chdir "$sub" --config "$PWD/.tflint.hcl"
+          done
+      # Two steps, envs/ and modules/, for the reason given above the tflint
+      # step: directory: infra swept scripts/testdata/ and checkov's SECRETS
+      # framework read the deliberately fake connection strings in
+      # testdata/private-values/ as real credentials (CKV_SECRET_4). The
+      # fixtures carry no checkov:skip on purpose -- a planted positive with an
+      # inline suppression can stop being planted without anyone noticing, and
+      # being detected is the whole point of those files.
+      - name: checkov -d infra/envs (no cloud credential)
         uses: bridgecrewio/checkov-action@b782b35c8411ff565b881fba67ceebdb426d7dc4 # v12.3147.0
         with:
-          directory: infra
+          directory: infra/envs
+          quiet: true
+      - name: checkov -d infra/modules (no cloud credential)
+        uses: bridgecrewio/checkov-action@b782b35c8411ff565b881fba67ceebdb426d7dc4 # v12.3147.0
+        with:
+          directory: infra/modules
           quiet: true
 
   data:

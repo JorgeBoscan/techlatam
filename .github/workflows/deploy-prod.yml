@@ -86,8 +86,53 @@ env:
   LAMBDA_GOARCH: "arm64"
 
 jobs:
+  # Has the prod environment been applied yet?
+  #
+  # These workflows are correct but have a precondition: the prod deploy role
+  # must exist and its ARN must be recorded as the repository variable
+  # PROD_DEPLOY_ROLE_ARN. Until then the federated credential step cannot
+  # succeed -- it fails with "Could not load credentials from any providers",
+  # which is this workflow meeting a missing precondition, not a defect in it.
+  #
+  # The gate is the deploy role ARN itself, deliberately: there is no flag to
+  # remove. infra/RUNBOOK.md step 9 records PROD_DEPLOY_ROLE_ARN from the
+  # apply's `deploy_role_arn` output, so the variable is empty before the apply
+  # and set immediately after. A skip cannot survive the apply by accident --
+  # if it ever did, the ARN would still be unset and the deploy would have been
+  # broken anyway, which the log below says on every run.
+  preflight:
+    name: preflight (is prod applied?)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      applied: ${{ steps.check.outputs.applied }}
+    steps:
+      - name: Check for the prod deploy role ARN
+        id: check
+        env:
+          DEPLOY_ROLE_ARN: ${{ vars.PROD_DEPLOY_ROLE_ARN }}
+        run: |
+          if [ -n "$DEPLOY_ROLE_ARN" ]; then
+            echo "applied=true" >> "$GITHUB_OUTPUT"
+            echo "PROD_DEPLOY_ROLE_ARN is set - proceeding with the deploy."
+          else
+            echo "applied=false" >> "$GITHUB_OUTPUT"
+            echo "Infrastructure not yet applied - skipping the prod deploy."
+            echo
+            echo "The repository variable PROD_DEPLOY_ROLE_ARN is unset."
+            echo "infra/RUNBOOK.md step 9 sets it, from the prod apply's"
+            echo "\`deploy_role_arn\` output. Until that step has been performed there is"
+            echo "no role to assume, so this workflow has nothing to deploy to."
+            echo
+            echo "This is a clean skip, not a pass: no credential was requested and no"
+            echo "code was shipped. Once PROD_DEPLOY_ROLE_ARN is recorded, this job opens"
+            echo "the gate automatically and no change to this file is needed."
+          fi
+
   deploy:
     name: deploy-prod (credentials -> migrations -> code -> site -> verify)
+    needs: preflight
+    if: needs.preflight.outputs.applied == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
