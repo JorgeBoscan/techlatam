@@ -29,7 +29,7 @@ export function LandingHero({ locale }: { readonly locale: Locale }): React.Reac
           <div className="flex flex-wrap gap-3">
             <a
               href={`/${locale}/sign-in`}
-              className="inline-flex min-h-13 items-center gap-2.5 rounded-[12px] bg-accent px-5 py-3.5 text-base font-semibold text-white"
+              className="inline-flex min-h-13 items-center gap-2.5 rounded-[12px] bg-accent px-5 py-3.5 text-base font-semibold text-on-accent"
             >
               <svg
                 aria-hidden="true"

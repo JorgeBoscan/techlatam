@@ -11,7 +11,7 @@ export function CountryPageCta({ locale }: { readonly locale: Locale }): React.R
       <div className="flex flex-wrap justify-center gap-3">
         <a
           href={`${localePath(locale)}/sign-in`}
-          className="inline-flex min-h-11 items-center rounded-[8px] bg-accent px-4 py-2.5 text-sm font-semibold text-white"
+          className="inline-flex min-h-11 items-center rounded-[8px] bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent"
         >
           {t(locale, "countries", "cta.signIn")}
         </a>
