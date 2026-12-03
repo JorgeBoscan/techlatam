@@ -24,17 +24,25 @@ function runEslint(relativeFixturePath: string): { status: number | null; stdout
   return { status: result.status, stdout: result.stdout };
 }
 
+// Each test here spawns the real `eslint` CLI, which takes ~10s for this file
+// in isolation and longer under parallel CI load — comfortably past vitest's
+// 5000ms default. That default produced a TestTimeoutError that has been
+// rediscovered and relabelled "flaky" repeatedly; it is arithmetic, not
+// flakiness, so the timeout matches what the work actually costs rather than
+// being retried until it passes.
+const ESLINT_SPAWN_TIMEOUT_MS = 60_000;
+
 describe("the colour-literal ESLint rule (FR-054)", () => {
   it("fails a planted hex literal in a TS string", () => {
     const { status, stdout } = runEslint("scripts/__tests__/fixtures/colors-violation/src/eslint-rule.ts");
     expect(status, `expected a lint failure, got:\n${stdout}`).toBe(1);
     expect(stdout).toMatch(/no-restricted-syntax/);
-  });
+  }, ESLINT_SPAWN_TIMEOUT_MS);
 
   it("passes a var(--color-…) reference (positive control)", () => {
     const { status, stdout } = runEslint("scripts/__tests__/fixtures/colors-clean/src/eslint-rule.ts");
     expect(status, `expected a clean exit, got:\n${stdout}`).toBe(0);
-  });
+  }, ESLINT_SPAWN_TIMEOUT_MS);
 });
 
 describe("the public/signed-in import boundary ESLint rule (C-004)", () => {
@@ -44,12 +52,12 @@ describe("the public/signed-in import boundary ESLint rule (C-004)", () => {
     );
     expect(status, `expected a lint failure, got:\n${stdout}`).toBe(1);
     expect(stdout).toMatch(/no-restricted-imports/);
-  });
+  }, ESLINT_SPAWN_TIMEOUT_MS);
 
   it("passes the same import from a signed-in path (positive control)", () => {
     const { status, stdout } = runEslint(
       "scripts/__tests__/fixtures/boundary-violation/src/app/[locale]/(app)/page.tsx",
     );
     expect(status, `expected a clean exit, got:\n${stdout}`).toBe(0);
-  });
+  }, ESLINT_SPAWN_TIMEOUT_MS);
 });
