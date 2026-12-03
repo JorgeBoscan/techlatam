@@ -83,7 +83,7 @@ flowchart LR
 
 No VPC, NAT Gateway, load balancer, RDS or always-on compute.
 
-**Service shape:** the backend is a normal Go HTTP server (`net/http`: API and MCP handlers, middleware). Locally it runs as a long-running server; on AWS a thin adapter (e.g., AWS Lambda Web Adapter or the `aws-lambda-go` proxy) runs the same server inside Lambda, so handlers don't depend on Lambda and the binary can move to Fargate or a VM without a rewrite. Because nothing stays running between requests: no in-memory state (state lives in Postgres), use Neon's connection pooler, keep MCP tools as short request/response calls (API Gateway cuts requests after ~30 s), and run long work as scheduled jobs.
+**Service shape:** the backend is a normal Go HTTP server (`net/http`: API and MCP handlers, middleware). Locally it runs as a long-running server; on AWS a thin adapter (e.g., AWS Lambda Web Adapter or the `aws-lambda-go` proxy) runs the same server inside Lambda, so handlers don't depend on Lambda and the binary can move to Fargate or a VM without a rewrite. The same binary also runs under Kubernetes from a Helm chart (API and MCP as deployments, ingestion as a `CronJob`) with no change to handlers — a portability check, not a production target. Because nothing stays running between requests: no in-memory state (state lives in Postgres), use Neon's connection pooler, keep MCP tools as short request/response calls (API Gateway cuts requests after ~30 s), and run long work as scheduled jobs.
 
 ## 2. Tech stack
 
@@ -108,6 +108,7 @@ Everything runs locally (Docker Compose) until the AWS deploy step. Infrastructu
 | `BlobStore` (backups, exports) | Local folder | S3 |
 | `Mailer` | Mailpit (local inbox UI) | SES |
 | `Secrets` | `.env` (never committed) | SSM Parameter Store |
+| `Tracer` | No-op implementation (spans created and discarded) | Same seam, with an exporter once tracing ships (§17) |
 | `Auth` | Dev login with seeded users and personal tokens | Cognito + Google; MCP OAuth |
 | HTTP API and MCP server | Go HTTP servers on `localhost` | Same handlers in Lambda behind API Gateway |
 | Website | Next.js dev server | Static export on S3 + CloudFront |
@@ -295,7 +296,7 @@ Source policy and per-source conditions: PRD §8.
 - **Themes:** light and dark via CSS variables (shadcn/ui tokens), defaulting to `prefers-color-scheme`. **Every color is defined once, in `web/src/styles/colors.css`** (semantic variables for both themes); no other file may contain a color value. Tailwind maps its color utilities to these variables with the default palette switched off, and Stylelint, ESLint and a `check:colors` scan enforce the rule in CI (`web/AGENTS.md`). Preference `system|light|dark` resolves like the language: `users.theme` when signed in, else `localStorage` `tl.theme`, else `system`. To avoid a flash of the wrong theme without inline scripts (strict CSP), a tiny same-origin blocking script in `<head>` sets the theme class before first paint; without JavaScript the CSS media query still applies.
 - Only the root `/` redirects, client-side, to the chosen prefix; localized URLs never redirect, so crawlers and shared links always get the language in the address (`hreflang` alternates, `x-default` = `/en/`).
 - The language menu switches to the same page in the other prefix and saves the choice (`localStorage` when signed out; `PATCH /v1/me/settings` when signed in). On sign-in, a stored visitor choice is written to the account only if the account has none.
-- Custom domains: site `<domain>`, API `api.<domain>`, MCP `mcp.<domain>`, sign-in on the Cognito custom domain `auth.<domain>` (prod; the `dev` environment uses the default Cognito domain `techlatam-dev.auth.us-east-2.amazoncognito.com`); ACM certificates in `us-east-1` (required by CloudFront).
+- Custom domains: site `<domain>`, API `api.<domain>`, MCP `mcp.<domain>`, sign-in on the Cognito custom domain `auth.<domain>` (prod; the `dev` environment uses the default Cognito domain `techlatam-dev.auth.us-east-2.amazoncognito.com`); ACM certificates: **`us-east-1` only where CloudFront requires it** — the site distribution and the Cognito custom domain, which is CloudFront-backed. The API and MCP custom domains are **regional** API Gateway domains with their certificates in `us-east-2`; CloudFront is not in front of the API (an authenticated JSON API gains nothing from edge caching, and a regional domain avoids the `execute-api` Host-header problem by construction).
 - Source badges without board logos unless permitted (Remote OK forbids its logo).
 - **Admin area:** `/admin/*` pages in the same static app, shown only when the session has the admin role; every admin API call is authorized on the server, never by the UI.
 - **Service review (F12):** a star widget (1–5, keyboard accessible) with an optional comment, shown under the AI ranking once per ranking; dismissing it is stored so it doesn't reappear; never shown to admins.
@@ -402,7 +403,10 @@ Source policy and per-source conditions: PRD §8.
 ## 17. Reliability and observability
 
 - Per-source ingestion failures don't block others (recorded per source with an alarm on repeated failures); the last good data is always served.
-- Structured JSON logs; metrics for jobs per source, parse and eligibility `unknown` rates, MCP calls, emails sent; alarms by email.
+- **Structured JSON logs** carrying a **request id** generated at the edge and propagated through every handler, adapter and job, plus the **source** fields on anything ingestion touches (source, board, company, attempt, outcome). One request or one ingestion task can be followed end to end by filtering on a single field.
+- **`Tracer` interface in `internal/platform`** (§3). In v0 the implementation is a no-op: spans are created and discarded, so handlers and adapters are already instrumented and adding an exporter later changes one adapter instead of every call site. No OpenTelemetry dependency ships until the exporter does.
+- Any tracing or metrics backend must fit inside the monthly cost ceiling (PRD §11) on its free tier. If it doesn't, it isn't used.
+- Metrics for jobs per source, parse and eligibility `unknown` rates, MCP calls, emails sent; alarms by email.
 - Accessibility: keyboard navigable; WCAG AA contrast.
 
 ## 18. Testing and evals
@@ -414,7 +418,7 @@ Source policy and per-source conditions: PRD §8.
 | Integration | `internal/store` and handlers against a real Postgres (Docker; testcontainers or the Compose service), migrations applied from zero | Every PR |
 | Contract | MCP tools and HTTP API against `/api/openapi.yaml` and `/schemas` (see below) | Every PR |
 | End to end | Playwright on the website: sign-in (dev auth), connect-your-AI page, today's list with source badges, account deletion; every test runs at a phone viewport (390×844) and a desktop viewport (1440×900), and fails if the page scrolls horizontally | Every PR (headless) |
-| Evals | Parser, eligibility and ranking fixtures (18.2) | Every PR; live AI evals manually |
+| Evals | Parser, eligibility and ranking fixtures (18.2) | `make eval` every PR; live AI evals manually |
 
 - Go tests run with `-race`.
 - **Coverage minimum** for `internal/parse`, `internal/geo`, `internal/match`: 85% of statements (configurable in CI; never lowered to get a PR through). Other packages: no minimum, but new code comes with tests.
@@ -430,6 +434,8 @@ Source policy and per-source conditions: PRD §8.
 - **Tailoring tests:** every tailored item traces back to an original item; no invented employers, titles, dates, degrees or skills.
 - **Contract tests:** every MCP job has a complete `source` object; the apply kit has no submission path; a posting with instruction-like text comes back only inside data fields; no endpoint returns another user's added jobs; `add_job` never makes an outbound request; responses validate against the schemas.
 - Deterministic tests in CI; AI evals in CI against recorded responses; `make eval-live` manually.
+- **`make eval` exists from v0** and writes its results as JSON (one file per run): accuracy and `unknown` share per parser field, precision and recall per eligibility region, precision@10 and NDCG@10 per ranking persona. Fixtures live beside the code they measure and run from `/data-sample`, so anyone can reproduce the numbers from a clone.
+- **Blocking on a regression is a later step** (PRD §12.2): once the fixtures are broad enough to trust, a CI job compares a pull request's JSON against `main` and fails it when a metric drops beyond its configured tolerance. Until then the numbers are reported, not enforced.
 
 ## 19. Public code, private data
 
@@ -457,6 +463,8 @@ scoring/weights.yaml           scoring weights per role family
 - Runtime findings (discovered companies, unknown terms, unresolved locations) stay in the database until promoted with `admin export-data` and reviewed by the maintainer.
 - The deploy pipeline checks out `techlatam-data` to `./data` and runs `admin load-data ./data`; `/data/` is gitignored, so a local checkout of the private repo can never be committed here. Local runs and public CI keep `DATA_DIR=./data-sample`.
 - Before making the code repo public: check the git history for secrets and private data (`gitleaks`, history review), confirm `LICENSE.md` is present.
+
+**Design records.** `docs/DECISIONS.md` is the running log: one line per decision, written in the pull request that makes it. A decision that needs more than a line — because it had real alternatives and lasting consequences — also gets a record in **`docs/adr/`**, numbered and never renumbered (`0001-serverless-over-containers.md`), one page holding context, the options considered, the decision and its consequences. A superseded record is marked superseded and kept, never deleted or edited into agreement with what replaced it. The log is for every decision; `docs/adr/` is for the few worth a page.
 
 ## 20. Infrastructure
 
@@ -487,7 +495,7 @@ scoring/weights.yaml           scoring weights per role family
 
 ### 20.5 Environments
 - Two environments, `dev` and `prod`, in the same AWS account, separated by Terraform environment folders (`infra/envs/dev`, `infra/envs/prod`) with separate state files and a name prefix on every resource (`tl-dev-*`, `tl-prod-*`).
-- Neon: one project, a `main` branch for prod and a `dev` branch (copy-on-write, free).
+- Neon: one project (`small-surf-93702472`, AWS `us-east-2`). The **default branch is named `production`** and is prod; `dev` is a schema-only child branch of it. Terraform manages both with the pinned `neondatabase/neon` provider and **imports** what exists — it must never propose renaming or recreating `production`, which holds live data. Connection strings are the **pooled** (`-pooler`) ones, in SSM at `/techlatam/{dev,prod}/database_url`.
 - `dev` deploys on every merge to `main`; `prod` deploys from a tag through the protected `production` environment (20.2).
 - `dev` has its own lower throttling limits, budget alarm and kill switch; it never sends email to real users (SES sandbox or Mailpit-style sink).
 

@@ -346,11 +346,29 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 2. Remaining sources, company discovery, exchange rates (F3).
 3. Apply kit, reports and privately added jobs (F13, F14, F18); URL-only MCP connection; full MCP toolset (F8).
 4. Coverage page (F9); country × role pages (F19).
-5. Monthly AI run with CV upload and service reviews (F12); Privacy center (F21); website admin area (F11).
+5. Monthly AI run with CV upload and service reviews (F12); Privacy center (F21); website admin area (F11), which brings its own second factor for admins.
+   - **AC:** an admin enrols a TOTP authenticator once; every admin session requires a current code, and an admin without an enrolled factor cannot reach `/v1/admin/*` at all.
+   - **AC:** the code is never sent by email — an emailed code lands in the inbox of the same Google account that just signed in, which is the same factor twice. Until this ships, the requirement is 2-Step Verification on the admin's Google account (ARCHITECTURE §16).
 6. CV tailoring on the website (F22); CV statistics (F15).
 7. Digest, metrics, data lifecycle (F10, F15, F16); automatic pause at the cost ceiling.
-8. Public code repository and launch package (F17).
-9. Reference agent in its own repository (F20), starting once the v0 MCP tools are live.
+8. **Published quality numbers and a regression gate.** Every release publishes how well the parser, eligibility and ranking actually work, measured from `/data-sample` so anyone can reproduce them, and a pull request that makes any of them worse is blocked.
+   - **AC:** `make eval` writes one JSON file per release with parser accuracy and `unknown` share per field, eligibility precision and recall per region, and ranking precision@10 and NDCG@10 per persona (ARCHITECTURE §18.2).
+   - **AC:** a quality page on the website and a section in the README show the current numbers and their trend; both are generated from those JSON files, never hand-edited.
+   - **AC:** a CI job fails a pull request when any metric drops by more than its configured tolerance against `main`; deliberately breaking one parsing rule makes CI fail.
+   - **AC:** once F12 exists, the same eval runs against the AI re-ranking, and the page shows the difference and the cost per ranking in US$.
+9. Public code repository and launch package (F17).
+10. Reference agent in its own repository (F20), starting once the v0 MCP tools are live.
+11. **Tracing, service level objectives and a rehearsed failure.** The service can be watched in production, has stated targets, and those targets have been tested against a real failure rather than assumed.
+    - **AC:** a trace follows one MCP request from the tool call through the API handler to its database queries, and one ingestion run with a span per source task. The backend fits inside the cost ceiling (§11) or it isn't used.
+    - **AC:** two or three service level objectives with error budgets are written down and measured — daily ingestion finishing on time, `list_new_jobs` latency, and the share of sources failing per run. Targets are set from measured behaviour, not guessed.
+    - **AC:** dashboards and alerts are tied to those objectives, never to raw CPU or memory.
+    - **AC:** a rehearsed failure in `dev` breaks one source adapter and triggers the budget kill switch; detection, mitigation and recovery times are recorded.
+    - **AC:** a blameless postmortem is published in the repository: timeline, impact, what worked, what didn't, and follow-up actions with owners.
+12. **Design records and a technical write-up.** The reasoning behind the hard choices is written down where someone can read it.
+    - **AC:** `docs/adr/` holds one record per decision an architect would ask about — serverless versus containers, Neon versus RDS, no AI in ingestion or parsing, the kill switch and the data rights that survive it, MCP-first with untrusted job text, public code with private data, and when *not* to add queue fan-out. One page each: context, options, decision, consequences.
+    - **AC:** one article explains how the service ingests and ranks jobs within the cost ceiling, with the architecture diagram, the measured cost table and the eval numbers from item 8. Linked from the README.
+
+Optional once the above are done, in no fixed order: a Kubernetes parity path (Helm chart running the same binary locally, production staying serverless); load tests publishing throughput, latency and the limits returning 429 as designed; a prompt-injection fixture suite run in CI against recorded responses; and supply-chain work (SBOM and signed releases, plus a one-page threat model for the MCP surface, the CV flow and the admin area).
 
 ## 13. Success metrics
 

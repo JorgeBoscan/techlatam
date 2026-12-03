@@ -44,6 +44,12 @@ test: ## Reset the test database, then run Go (-race), integration and website t
 	@if [ -f web/package.json ]; then cd web && npm test; \
 		else echo "skip: web tests not set up yet (WP07)"; fi
 
+eval: ## Run the parser, eligibility and ranking evals; write results as JSON
+	@mkdir -p .eval
+	@if go list ./internal/eval/... >/dev/null 2>&1; then \
+		go run ./internal/eval -data "$${DATA_DIR:-./data-sample}" -out .eval/latest.json; \
+	else echo "skip: no evals yet (fixtures arrive with the parser and ranking work)"; fi
+
 generate: ## Regenerate committed code from api/openapi.yaml and /schemas
 	go tool oapi-codegen -config oapi-codegen.yaml api/openapi.yaml
 	@if [ -f web/package.json ]; then cd web && npx openapi-typescript ../api/openapi.yaml -o src/types/api.d.ts; \
