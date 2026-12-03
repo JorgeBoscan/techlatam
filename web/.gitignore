@@ -1,2 +1,9 @@
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+# Playwright writes run artifacts next to e2e/specs; they also trip `prettier --check .`
+e2e/test-results/
+
+# lhci (T100) writes its report dumps here; same reason as e2e/test-results/ above.
+.lighthouseci/
+.lighthouseci-desktop/

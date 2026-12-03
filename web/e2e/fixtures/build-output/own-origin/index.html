@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Establishes the site's own origin, exactly as WP11's real canonical/hreflang links do. -->
+    <link rel="canonical" href="https://example.techlatam.test/en/countries" />
+    <link rel="alternate" hreflang="es" href="https://example.techlatam.test/es/countries" />
+    <meta property="og:url" content="https://example.techlatam.test/en/countries" />
+    <!-- Same origin, written as an attribute URL (not a <link> tag) — must still pass. -->
+    <link rel="stylesheet" href="https://example.techlatam.test/_next/static/chunks/app.css" />
+    <!-- A genuine third party in the SAME file must still fail (WP23 FIX 1, condition 2: both directions, same run). -->
+    <script src="https://genuinely-external.example.com/evil.js"></script>
+  </head>
+  <body>
+    <p>
+      Own-origin fixture: the site's own configured origin (detected from its canonical link) must not be flagged, but a
+      real third party in the same file still must be.
+    </p>
+  </body>
+</html>

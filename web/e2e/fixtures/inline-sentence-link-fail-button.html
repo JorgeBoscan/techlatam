@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- The mutation-proof negative control (direction 2 of 3): a
+     button-shaped link (`display: inline-flex`, a real box, padding,
+     24px tall) sitting right next to other text in its parent — so it
+     DOES have sibling text, but its computed `display` is
+     "inline-flex", never "inline". Proves condition 1 (computed
+     `display: inline`) is required on its own: sibling text alone is
+     not enough to earn the exception. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>inline sentence link fail (button) fixture</title>
+  </head>
+  <body>
+    <p>
+      <span>Next to this text sits a button-shaped link:</span>
+      <a href="#" style="display: inline-flex; align-items: center; height: 24px; padding: 0 10px">Go</a>
+    </p>
+  </body>
+</html>

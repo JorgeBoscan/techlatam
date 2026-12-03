@@ -4,11 +4,11 @@
 // extension, which `tsc --noEmit` then rejects without
 // `allowImportingTsExtensions` — a tsconfig.json option this work package
 // does not own. Spawning the CLI sidesteps that conflict entirely.
-import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
-import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const scriptPath = resolve(testDir, "../check-colors.ts");
@@ -22,14 +22,16 @@ function runCheckColors(fixtureName: string): { status: number | null; stderr: s
   return { status: result.status, stderr: result.stderr };
 }
 
-void test("a clean fixture using only var(--color-…) and currentColor passes (positive control)", () => {
-  const { status, stderr } = runCheckColors("colors-clean");
-  assert.equal(status, 0, `expected a clean exit, got stderr:\n${stderr}`);
-});
+describe("check-colors", () => {
+  it("passes a clean fixture using only var(--color-…) and currentColor (positive control)", () => {
+    const { status, stderr } = runCheckColors("colors-clean");
+    expect(status, `expected a clean exit, got stderr:\n${stderr}`).toBe(0);
+  });
 
-void test("a fixture with a hex literal in a TSX string and an SVG fill is detected", () => {
-  const { status, stderr } = runCheckColors("colors-violation");
-  assert.equal(status, 1);
-  assert.match(stderr, /page\.tsx.*hex color/);
-  assert.match(stderr, /icon\.svg.*hex color/);
+  it("detects a hex literal in a TSX string and an SVG fill", () => {
+    const { status, stderr } = runCheckColors("colors-violation");
+    expect(status).toBe(1);
+    expect(stderr).toMatch(/page\.tsx.*hex color/);
+    expect(stderr).toMatch(/icon\.svg.*hex color/);
+  });
 });

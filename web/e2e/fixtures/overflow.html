@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- Deliberately overflows the page horizontally. Proves
+     expectNoHorizontalPageScroll fails (T007) — never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>overflow fixture</title>
+  </head>
+  <body style="margin: 0">
+    <div style="width: 2000px; height: 10px">too wide for any viewport this mission tests at</div>
+  </body>
+</html>

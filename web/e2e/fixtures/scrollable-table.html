@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- A wide table that scrolls inside its own overflow-x: auto container —
+     the area rules explicitly allow this (web/AGENTS.md: "stacked cards
+     instead of wide tables" on phone, but a scrollable box is fine). Proves
+     expectNoHorizontalPageScroll does NOT false-fail on it (T007 edge case). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>scrollable table fixture</title>
+  </head>
+  <body style="margin: 0">
+    <div style="overflow-x: auto; width: 300px">
+      <table style="width: 2000px">
+        <tbody>
+          <tr>
+            <td>wide table, scrolls inside its own box</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,180 @@
+import enAccount from "@/locales/en/account.json";
+import enApplications from "@/locales/en/applications.json";
+import enCommon from "@/locales/en/common.json";
+import enConnect from "@/locales/en/connect.json";
+import enContent from "@/locales/en/content.json";
+import enCountries from "@/locales/en/countries.json";
+import enJob from "@/locales/en/job.json";
+import enLanding from "@/locales/en/landing.json";
+import enNav from "@/locales/en/nav.json";
+import enOnboarding from "@/locales/en/onboarding.json";
+import enSettings from "@/locales/en/settings.json";
+import enToday from "@/locales/en/today.json";
+import enUi from "@/locales/en/ui.json";
+import esAccount from "@/locales/es/account.json";
+import esApplications from "@/locales/es/applications.json";
+import esCommon from "@/locales/es/common.json";
+import esConnect from "@/locales/es/connect.json";
+import esContent from "@/locales/es/content.json";
+import esCountries from "@/locales/es/countries.json";
+import esJob from "@/locales/es/job.json";
+import esLanding from "@/locales/es/landing.json";
+import esNav from "@/locales/es/nav.json";
+import esOnboarding from "@/locales/es/onboarding.json";
+import esSettings from "@/locales/es/settings.json";
+import esToday from "@/locales/es/today.json";
+import esUi from "@/locales/es/ui.json";
+import ptAccount from "@/locales/pt/account.json";
+import ptApplications from "@/locales/pt/applications.json";
+import ptCommon from "@/locales/pt/common.json";
+import ptConnect from "@/locales/pt/connect.json";
+import ptContent from "@/locales/pt/content.json";
+import ptCountries from "@/locales/pt/countries.json";
+import ptJob from "@/locales/pt/job.json";
+import ptLanding from "@/locales/pt/landing.json";
+import ptNav from "@/locales/pt/nav.json";
+import ptOnboarding from "@/locales/pt/onboarding.json";
+import ptSettings from "@/locales/pt/settings.json";
+import ptToday from "@/locales/pt/today.json";
+import ptUi from "@/locales/pt/ui.json";
+
+import type { Locale } from "./locales";
+import type { Namespace } from "./namespaces";
+
+// Namespace -> locale -> JSON module. Add a new namespace's three
+// imports above and one entry per locale here (see namespaces.ts).
+//
+// "nav" and "landing" (WP07) are added here rather than left for a
+// later WP to wire: namespaces.ts and dictionaries.ts are WP04's files,
+// not WP07's owned_files, but a namespace with no dictionaries.ts entry
+// can't be read through t() at all — the same "out-of-map edit, same
+// pattern as WP04's --shadow-menu addition to globals.css" situation;
+// recorded in docs/DECISIONS.md and this WP's handover note.
+// "account" (WP12) follows the same out-of-map pattern. "today" (WP14)
+// follows it too — namespaces.ts/dictionaries.ts aren't in WP14's
+// owned_files either, same situation, recorded in docs/DECISIONS.md.
+// "job" (WP15) follows it too, for the same reason. "applications" (WP23)
+// follows it too.
+const dictionaries = {
+  en: {
+    common: enCommon,
+    nav: enNav,
+    landing: enLanding,
+    account: enAccount,
+    applications: enApplications,
+    connect: enConnect,
+    content: enContent,
+    countries: enCountries,
+    job: enJob,
+    onboarding: enOnboarding,
+    settings: enSettings,
+    today: enToday,
+    ui: enUi,
+  },
+  es: {
+    common: esCommon,
+    nav: esNav,
+    landing: esLanding,
+    account: esAccount,
+    applications: esApplications,
+    connect: esConnect,
+    content: esContent,
+    countries: esCountries,
+    job: esJob,
+    onboarding: esOnboarding,
+    settings: esSettings,
+    today: esToday,
+    ui: esUi,
+  },
+  pt: {
+    common: ptCommon,
+    nav: ptNav,
+    landing: ptLanding,
+    account: ptAccount,
+    applications: ptApplications,
+    connect: ptConnect,
+    content: ptContent,
+    countries: ptCountries,
+    job: ptJob,
+    onboarding: ptOnboarding,
+    settings: ptSettings,
+    today: ptToday,
+    ui: ptUi,
+  },
+} satisfies Record<Locale, Record<Namespace, unknown>>;
+
+type Dictionaries = typeof dictionaries;
+
+// English is the schema every other locale is checked against
+// (check:locales enforces identical key sets at build time), so the key
+// type is derived only from English. A typo in a call site's key is a
+// TypeScript error here, not a runtime `undefined` — see
+// src/i18n/dictionaries.test.ts for the deliberate-typo proof.
+type EnglishDictionary<NS extends Namespace> = Dictionaries["en"][NS];
+
+/** Every dotted path to a string leaf in T, e.g. "themeMenu.light". */
+type MessageKey<NS extends Namespace, T = EnglishDictionary<NS>> = T extends string
+  ? never
+  : {
+      [K in keyof T & string]: T[K] extends string ? K : `${K}.${MessageKey<NS, T[K]>}`;
+    }[keyof T & string];
+
+function lookup(dict: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((acc, part) => {
+    if (typeof acc !== "object" || acc === null || !(part in acc)) {
+      return undefined;
+    }
+    // eslint-disable-next-line security/detect-object-injection -- `part` is one dot-split segment of a key whose literal union type is derived from the English dictionary at the call site (MessageKey<NS>), never external input.
+    return (acc as Record<string, unknown>)[part];
+  }, dict);
+}
+
+/** Replaces `{name}`-style placeholders. Substitution only — no plural categories (research.md R2). */
+function interpolate(template: string, params?: Readonly<Record<string, string | number>>): string {
+  if (params === undefined) {
+    return template;
+  }
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    // eslint-disable-next-line security/detect-object-injection -- `name in params` just above guards this read; params is a caller-supplied, bounded interpolation map, never external input.
+    name in params ? String(params[name]) : match,
+  );
+}
+
+/**
+ * Looks up `namespace.key` for `locale` and interpolates `{name}`
+ * placeholders. The key type comes from the English dictionary, so a
+ * typo fails `tsc --noEmit`. The runtime guard below should be
+ * unreachable: T016 404s any locale outside SUPPORTED_LOCALES, and
+ * check:locales fails the build on any key missing from any locale — if
+ * it ever fires, one of those invariants broke.
+ */
+export function t<NS extends Namespace>(
+  locale: Locale,
+  namespace: NS,
+  key: MessageKey<NS>,
+  params?: Readonly<Record<string, string | number>>,
+): string {
+  // eslint-disable-next-line security/detect-object-injection -- locale: Locale and namespace: NS are both closed literal-union types, not external input.
+  const raw = lookup(dictionaries[locale][namespace], key);
+  if (typeof raw !== "string") {
+    throw new Error(`i18n: "${key}" missing from ${locale}/${namespace} (check:locales should have caught this)`);
+  }
+  return interpolate(raw, params);
+}
+
+/**
+ * Like `t`, but for a key that is data rather than a literal from the
+ * dictionary's type (e.g. a taxonomy key): no typed-key constraint, and
+ * a missing key returns `undefined` so the caller can fall back instead
+ * of the build failing. Use `t` whenever the key is known at compile time.
+ */
+export function tOptional(
+  locale: Locale,
+  namespace: Namespace,
+  key: string,
+  params?: Readonly<Record<string, string | number>>,
+): string | undefined {
+  // eslint-disable-next-line security/detect-object-injection -- locale: Locale and namespace: Namespace are both closed literal-union types, not external input.
+  const raw = lookup(dictionaries[locale][namespace], key);
+  return typeof raw === "string" ? interpolate(raw, params) : undefined;
+}

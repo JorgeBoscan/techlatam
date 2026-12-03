@@ -1,0 +1,169 @@
+{
+  "settings": {
+    "title": "Settings",
+    "account": {
+      "heading": "Account",
+      "emailLabel": "Email",
+      "emailHint": "From your Google account. It can't be changed here."
+    },
+    "languageTheme": {
+      "heading": "Language and theme",
+      "languageLabel": "Language",
+      "themeLabel": "Theme",
+      "hint": "Saved to your account, so it follows you on every device. Emails use this language too.",
+      "languageOptions": { "en": "English", "es": "Español", "pt": "Português" },
+      "themeOptions": { "system": "System", "light": "Light", "dark": "Dark" },
+      "savedNotice": "Saved.",
+      "errorNotice": "We couldn't save that. Nothing changed — try again."
+    },
+    "tokens": {
+      "heading": "AI assistant tokens",
+      "body": "Create and revoke tokens for MCP.",
+      "link": "Manage tokens"
+    },
+    "dataRights": {
+      "heading": "Your data",
+      "intro": "What this release ships: a copy of what we hold, or everything, gone."
+    },
+    "export": {
+      "heading": "Download my data",
+      "body": "Your profile, preferences, tokens and application statuses, as a JSON file. The website hands you the file without reading it.",
+      "button": "Download",
+      "loading": "Preparing your download…",
+      "errorHeading": "The download failed.",
+      "errorBody": "Nothing was lost — your data is unchanged. Try again."
+    },
+    "delete": {
+      "heading": "Delete my account",
+      "body": "Deletes your profile, preferences, tokens and application statuses now, and signs you out everywhere. You'll get a confirmation email. This can't be undone.",
+      "button": "Delete my account",
+      "dialog": {
+        "title": "Delete your account?",
+        "body": "This removes your profile, preferences, tokens and application statuses, and ends every session. A confirmation email follows. There is no undo.",
+        "confirmLabel": "Type DELETE to confirm",
+        "confirmWord": "DELETE",
+        "confirmHint": "Type DELETE (all capitals) to enable the button below.",
+        "confirmButton": "Delete my account",
+        "deletingButton": "Deleting…",
+        "cancelButton": "Cancel",
+        "errorHeading": "Your account was not deleted.",
+        "errorBody": "Something went wrong and nothing was removed. Try again, or write to privacy@techlatam.dev."
+      }
+    },
+    "deleted": {
+      "title": "Your account is being deleted",
+      "body": "We're removing your profile, preferences, tokens and application statuses now. You'll get a confirmation email once it's done. You've been signed out everywhere.",
+      "home": "Back to TechLatam"
+    }
+  },
+  "profile": {
+    "title": "Profile and preferences",
+    "saveButton": "Save profile",
+    "cancelButton": "Cancel",
+    "savedNotice": "Saved.",
+    "errorNotice": "We couldn't save your changes. Your edits are still here — try again.",
+    "draftNotice": "Showing your unsaved changes from last time.",
+    "discardDraft": "Discard and reload saved values",
+    "emptyHint": "Nothing saved yet. Fill in what you can — you can always come back and add more later.",
+    "cvNote": "There is no CV upload in this release, so there is no cooldown here either — a correction window will show in this spot once the CV part of the profile ships.",
+    "sections": {
+      "profile": { "heading": "Profile" },
+      "preferences": { "heading": "Preferences", "hint": "Change these any time." }
+    },
+    "fields": {
+      "targetTitles": {
+        "label": "Target titles",
+        "description": "One title per tag. Press Enter or a comma after each.",
+        "remove": "Remove {value}",
+        "duplicate": "\"{value}\" is already added.",
+        "cap": "You can add up to {max} values.",
+        "length": "Values are limited to {max} characters."
+      },
+      "seniority": {
+        "label": "Seniority",
+        "options": {
+          "junior": "Junior",
+          "mid": "Mid",
+          "senior": "Senior",
+          "lead": "Lead",
+          "staff": "Staff",
+          "principal": "Principal"
+        }
+      },
+      "yearsExperience": {
+        "label": "Years of experience",
+        "invalid": "Enter a number of years (0 or more)."
+      },
+      "skills": {
+        "heading": "Skills",
+        "nameLabel": "Skill",
+        "yearsLabel": "Years",
+        "levelLabel": "Level",
+        "levels": {
+          "beginner": "Beginner",
+          "intermediate": "Intermediate",
+          "advanced": "Advanced",
+          "expert": "Expert"
+        },
+        "add": "Add skill",
+        "remove": "Remove {value}"
+      },
+      "languages": {
+        "heading": "Languages",
+        "codeLabel": "Language code",
+        "codeHint": "ISO 639-1, e.g. en, es, pt.",
+        "levelLabel": "Level",
+        "levels": { "A1": "A1", "A2": "A2", "B1": "B1", "B2": "B2", "C1": "C1", "C2": "C2", "native": "Native" },
+        "add": "Add language",
+        "remove": "Remove language {value}"
+      },
+      "domains": {
+        "label": "Domains",
+        "description": "Industries you have worked in. Press Enter after each.",
+        "remove": "Remove {value}",
+        "duplicate": "\"{value}\" is already added.",
+        "cap": "You can add up to {max} values.",
+        "length": "Values are limited to {max} characters."
+      },
+      "leadership": {
+        "heading": "Leadership",
+        "peopleManagedLabel": "People managed",
+        "yearsLabel": "Years leading"
+      },
+      "country": {
+        "label": "Country",
+        "options": { "CL": "Chile", "MX": "Mexico", "BR": "Brazil", "CO": "Colombia", "AR": "Argentina", "PE": "Peru" }
+      },
+      "city": { "label": "City (for hybrid and on-site)" },
+      "workModes": {
+        "heading": "Work modes",
+        "remote": "Remote",
+        "hybrid": "Hybrid",
+        "onsite": "On-site"
+      },
+      "employmentTypes": {
+        "heading": "Employment types",
+        "employee": "Employee",
+        "contractor": "Contractor"
+      },
+      "minSalary": {
+        "heading": "Minimum salary",
+        "amountLabel": "Amount",
+        "amountInvalid": "Enter a number of 0 or more.",
+        "currencyLabel": "Currency",
+        "periodLabel": "Period",
+        "basisLabel": "Basis",
+        "periods": { "month": "Month", "year": "Year", "hour": "Hour" },
+        "bases": { "gross": "Gross", "net": "Net" }
+      },
+      "excludeKeywords": {
+        "label": "Exclude jobs mentioning",
+        "description": "Press Enter after each word or phrase. Jobs that mention any of them are hidden.",
+        "remove": "Remove {value}",
+        "duplicate": "\"{value}\" is already added.",
+        "cap": "You can add up to {max} values.",
+        "length": "Values are limited to {max} characters."
+      }
+    }
+  }
+}

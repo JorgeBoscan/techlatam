@@ -8,8 +8,10 @@ Rules for the Next.js website. They add to the root [AGENTS.md](../AGENTS.md), w
 | `npm ci` | Install from the lockfile |
 | `npm run dev` | Local dev server |
 | `npm run build` | Static export |
-| `npm run lint` | `eslint . --max-warnings=0`, `stylelint "**/*.css" --max-warnings=0`, `prettier --check .`, `tsc --noEmit`, `npm run check:colors` |
+| `npm run fmt` | Applies Prettier formatting |
+| `npm run lint` | `eslint . --max-warnings=0`, `stylelint "**/*.css" --max-warnings=0`, `prettier --check .`, `tsc --noEmit`, `npm run check:colors`, `npm run check:locales` |
 | `npm test` | Unit tests |
+| `npm run test:watch` | Unit tests in watch mode |
 
 ## Linting and formatting
 - `eslint.config.mjs`: typescript-eslint strict type-checked, Next core-web-vitals, sonarjs, security, sorted imports. Limits: complexity ≤ 10, cognitive ≤ 15, functions ≤ 50 lines (≤ 80 for React components), max depth 4, max params 4, files ≤ 400 lines.
@@ -18,7 +20,7 @@ Rules for the Next.js website. They add to the root [AGENTS.md](../AGENTS.md), w
 
 ## Rules
 - **Build every screen from the design** in [`docs/design/`](../docs/design/README.md): read the page file and `design-system.md` before writing a component; `colors.css` takes its values from `docs/design/tokens.json`. If the design and the PRD disagree, follow the PRD and flag it.
-- **Responsive is mandatory:** build mobile-first; every page must work from 360 px to desktop width with no horizontal page scroll; on phones use the bottom tab bar and menu, stacked cards instead of wide tables, full-screen dialogs; touch targets ≥ 44 px; never hide an action behind hover only. Playwright tests run each page at phone and desktop sizes.
+- **Responsive is mandatory:** build mobile-first; every page must work from 360 px to desktop width with no horizontal page scroll; on phones use the bottom tab bar and menu, stacked cards instead of wide tables, full-screen dialogs; touch targets ≥ 44 px, except the "Inline" exception WCAG 2.2 Success Criterion 2.5.8 Target Size (Minimum) (Level AA) states in its own words: "The target is in a sentence or its size is otherwise constrained by the line-height of non-target text" (amended 2026-12-02 — the original unconditional wording here was stricter than the standard it derives from; see `docs/DECISIONS.md`); never hide an action behind hover only. Playwright tests run each page at phone and desktop sizes.
 - **Static export only:** no server components that need a running server, no API routes; all data comes from the TechLatam API.
 - **Types come from the contract:** use the types generated from `/api/openapi.yaml` (`make generate`); never hand-write API types.
 - **No third-party scripts, fonts or analytics.** The strict Content Security Policy must keep working.

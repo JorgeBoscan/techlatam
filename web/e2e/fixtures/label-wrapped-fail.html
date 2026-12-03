@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- The mutation-proof negative control for label-wrapped-pass.html: a
+     20x20px button wrapped in a <label> that is ITSELF only as big as
+     its content (no min-height/min-width set), so the effective
+     (unioned) target stays under 44x44px. Proves the label exemption in
+     touch.ts does not become a free pass for every wrapped control —
+     only one whose label is actually big enough. Never served by a real
+     build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>label-wrapped fail fixture</title>
+  </head>
+  <body>
+    <label style="display: inline-block; padding: 0; margin: 0">
+      <button style="width: 20px; height: 20px; padding: 0; border: 0">x</button>
+    </label>
+  </body>
+</html>

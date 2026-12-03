@@ -1,0 +1,204 @@
+// Job detail e2e (T078, FR-036). `make e2e` has no `playwright.config.*`
+// in this lane (WP12's precedent — see `signin-shell.spec.ts`'s header
+// comment); this spec could not be run through `make e2e` here.
+//
+// It was verified instead, the same way as `today.spec.ts`'s header
+// comment describes, by driving a real Chrome (via the installed
+// `playwright-core`, `executablePath` pointed at the system Chrome — this
+// sandbox could not download Playwright's own browser binaries) against
+// `next dev` with `NEXT_PUBLIC_API_MOCK=1` and confirming the full page
+// (breadcrumbs, source badge, analysis, status select, "Open posting")
+// renders. A genuine `next build && npx serve out` round trip was also run
+// to verify the routing decision end to end: the static export served the
+// correct file for `/en/jobs?id=<anything>` regardless of the id (the
+// claim this spec's first test below checks). The empty-body symptom seen
+// when serving that export's `out/` directly with no API behind it is NOT
+// a hydration bug (`docs/DECISIONS.md`'s 2026-12-02 WP15 row corrects an
+// earlier WP15 row, since removed, that attributed this to Next
+// 16/Turbopack) — it is `NEXT_PUBLIC_API_BASE_URL`
+// being absent from that one-off build, which this spec's own dev-server
+// verification sidesteps. See this WP's handover note for the full trace.
+//
+// Self-contained by design, like WP07/WP09/WP12/WP14's specs: no import
+// from `web/e2e/routes.ts` or `web/e2e/helpers/`, which are WP02's
+// owned_files on lane-b and unreachable from this lane until
+// consolidation.
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+const LOCALES = ["en", "es", "pt"] as const;
+// 360px is `web/AGENTS.md`'s supported floor ("every page must work from
+// 360 px … no horizontal page scroll"); the project-level viewports in
+// `playwright.config.ts` stop at 390 (WP19's cancelled sweep was the one
+// meant to cover 360 for every page), so it is added explicitly here via
+// `setViewportSize`, the same mechanism the other two widths already use.
+const VIEWPORTS: readonly { readonly width: number; readonly height: number; readonly label: string }[] = [
+  { width: 360, height: 800, label: "360x800 (floor)" },
+  { width: 390, height: 844, label: "390x844 (phone)" },
+  { width: 1440, height: 900, label: "1440x900 (desktop)" },
+];
+
+// A deterministic fixture id from `api-mock/fixtures/jobs.ts` (`jobId(5)`),
+// not the three hard-coded fixtures (0/1/2) other specs reserve.
+const A_REAL_JOB_ID = "00000000-0000-4000-8000-000000000005";
+const AN_UNKNOWN_JOB_ID = "00000000-0000-4000-8000-999999999999";
+// `jobId(1)`, one of the three reserved fixtures: a 300-char, space-less
+// title (and an equally long company name) with no natural break point,
+// chosen deliberately so a layout that merely relies on word-wrap still
+// overflows (review cycle 5, finding 1 and finding 2) — the regression
+// `A_REAL_JOB_ID`'s short, generated title could never exercise.
+const LONG_TITLE_JOB_ID = "00000000-0000-4000-8000-000000000001";
+
+function jobUrl(locale: string, id?: string): string {
+  return id ? `/${locale}/jobs?id=${id}` : `/${locale}/jobs`;
+}
+
+/**
+ * `getByRole("alert")`, scoped away from Next's own
+ * `#__next-route-announcer__` (`next/dist/client/route-announcer.js`):
+ * an always-mounted, visually-hidden-but-not-zero-size `<p role="alert"
+ * aria-live="assertive">` every Next app ships for screen readers. Once
+ * hydration completes it resolves alongside our own `JobDetailMessage`
+ * alert and turns a plain `getByRole("alert")` into a Playwright
+ * strict-mode violation (observed: 2 elements, non-deterministically,
+ * depending on whether hydration has finished yet) — not one of this
+ * repo's own `role="alert"` sites, and not something the app may
+ * suppress (it is a real accessibility feature for actual screen reader
+ * users), so the test excludes it by id instead.
+ */
+function notFoundAlert(page: Page): Locator {
+  return page.locator('[role="alert"]:not(#__next-route-announcer__)');
+}
+
+for (const locale of LOCALES) {
+  test.describe(`Job detail (${locale})`, () => {
+    for (const viewport of VIEWPORTS) {
+      test(`${viewport.label}: no horizontal page scroll`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        // The long-title fixture, not `A_REAL_JOB_ID`: a short, generated
+        // title can never reproduce the overflow this test exists to
+        // catch (review cycle 5, findings 1-3).
+        await page.goto(jobUrl(locale, LONG_TITLE_JOB_ID));
+        // `/status|estado/i` also happens to match pt's `detail.statusLabel`
+        // ("Status" — identical to English), so this locator currently
+        // passes for pt by coincidence, not because it matches pt's string.
+        // If pt's `statusLabel` is ever translated away from the literal
+        // word "Status", this locator must gain a pt-specific alternative
+        // or it will stop finding the control in that locale.
+        await expect(page.getByRole("combobox", { name: /status|estado/i })).toBeVisible();
+
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+        expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      });
+    }
+
+    test("renders the source badge, our score and the status control for a real job", async ({ page }) => {
+      await page.goto(jobUrl(locale, A_REAL_JOB_ID));
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      // "View on …" / "Ver en …" (es) / "Ver em …" (pt) — `sourceBadge.viewOn`,
+      // same three-way pattern already used correctly below for "Open posting".
+      await expect(page.getByRole("link", { name: /view on|ver en|ver em/i })).toBeVisible();
+      // See the first test's comment on `/status|estado/i`'s pt coincidence.
+      await expect(page.getByRole("combobox", { name: /status|estado/i })).toBeVisible();
+      // No apply-on-behalf action: the only outbound control is a link to the posting.
+      const openPosting = page.getByRole("link", { name: /open posting|abrir la oferta|abrir a vaga/i }).first();
+      await expect(openPosting).toHaveAttribute("target", "_blank");
+      await expect(openPosting).toHaveAttribute("rel", "noopener noreferrer");
+    });
+
+    test("a missing id shows a real message and a route back, not a blank page", async ({ page }) => {
+      await page.goto(jobUrl(locale));
+      const alert = notFoundAlert(page);
+      await expect(alert).toBeVisible();
+      // Scoped to the alert, not `.first()`: the header nav and bottom tab
+      // bar each have their own "Today" link, so an unscoped locator
+      // resolves to 3 elements (Playwright strict-mode violation) and
+      // `.first()` would just pick one of those nav links — passing even
+      // if `JobDetailMessage` rendered no back link at all, which is
+      // exactly what this test exists to catch.
+      await expect(alert.getByRole("link", { name: /today|hoy|hoje/i })).toBeVisible();
+    });
+
+    test("an id absent from the fixtures shows the same 'not found' message and a route back", async ({ page }) => {
+      await page.goto(jobUrl(locale, AN_UNKNOWN_JOB_ID));
+      const alert = notFoundAlert(page);
+      await expect(alert).toBeVisible();
+      // See the previous test's comment on why this is scoped to the alert.
+      await expect(alert.getByRole("link", { name: /today|hoy|hoje/i })).toBeVisible();
+    });
+
+    test("the title link, the source link and the status control are each independently reachable by keyboard", async ({
+      page,
+    }) => {
+      await page.goto(jobUrl(locale, A_REAL_JOB_ID));
+      // See the first test's comment on `/status|estado/i`'s pt coincidence.
+      await expect(page.getByRole("combobox", { name: /status|estado/i })).toBeVisible();
+
+      await page.keyboard.press("Tab"); // skip link / first focusable shell control
+      let reachedSourceLink = false;
+      let reachedStatusControl = false;
+      for (let i = 0; i < 25 && !(reachedSourceLink && reachedStatusControl); i += 1) {
+        const role = await page.evaluate(
+          () => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName.toLowerCase(),
+        );
+        const name = await page.evaluate(
+          () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent,
+        );
+        // "View on …" / "Ver en …" / "Ver em …" — see the earlier test's comment.
+        if (role === "a" && /view on|ver en|ver em/i.test(name ?? "")) reachedSourceLink = true;
+        if (role === "select" && /status|estado/i.test(name ?? "")) reachedStatusControl = true;
+        await page.keyboard.press("Tab");
+      }
+      expect(reachedSourceLink).toBe(true);
+      expect(reachedStatusControl).toBe(true);
+    });
+
+    // Checkpoint 12 ("returning from detail preserves Today's scroll
+    // position"), deferred to this WP explicitly by WP14's cycle-1 review
+    // ("the pagehide dependency on a full-document navigation is
+    // unrecorded for WP15"). `JobCard`'s title link is a plain `<a href>`
+    // (job-card.tsx's own comment: "never next/link... swapping this for a
+    // client-side transition would make that feature go silently inert"),
+    // which is the one thing that makes `pagehide` fire on the way out and
+    // a full remount run `useScrollRestoration`'s restore loop on the way
+    // back. Same unexecutable-but-statically-auditable status as the rest
+    // of this file (see the header comment).
+    test("returning from a job's detail page restores Today's scroll position", async ({ page }) => {
+      await page.goto(`/${locale}/today`);
+      const firstArticle = page.getByRole("article").first();
+      await expect(firstArticle).toBeVisible();
+
+      // Scroll down so there is a non-zero position to lose if restoration
+      // fails — but only by half the first article's own top offset, not a
+      // fixed 400px. A fixed, larger scroll pushes the article being
+      // clicked below (phone) or above (desktop) the fold, and
+      // `Locator.click()` auto-scrolls its target back into view as part
+      // of its actionability checks before the click — which resets
+      // `window.scrollY` to ~0 right before `pagehide` fires, failing this
+      // test for a reason that has nothing to do with scroll restoration.
+      // (Root-caused while investigating this finding: a fixed 390x844/
+      // 1440x900 run of this test showed the article's `boundingBox().y`
+      // go from ~169/238 to negative after `scrollTo(0, 400)`, and the
+      // scrollY captured at `pagehide` was 0 as a direct result — the
+      // mechanism under test was never exercised.)
+      const articleBox = await firstArticle.boundingBox();
+      const scrollAmount = Math.max(1, Math.floor((articleBox?.y ?? 2) / 2));
+      await page.evaluate((amount) => {
+        window.scrollTo(0, amount);
+      }, scrollAmount);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+      await firstArticle.getByRole("link").first().click();
+      await expect(page).toHaveURL(/\/jobs\?id=/);
+
+      // Browser back is a full-document navigation too (not an SPA history
+      // pop), so Today remounts from scratch — the saved `sessionStorage`
+      // record (written on the detail page's own `pagehide`) is the only
+      // thing that can bring the scroll position back.
+      await page.goBack();
+      await expect(page.getByRole("article").first()).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeGreaterThan(0);
+    });
+  });
+}

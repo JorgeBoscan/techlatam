@@ -1,0 +1,94 @@
+{
+  "heading": "Hoy",
+  "tabs": {
+    "label": "Vistas de Hoy",
+    "new": "Nuevas",
+    "saved": "Guardadas",
+    "all": "Todas las coincidencias"
+  },
+  "sort": {
+    "label": "Ordenar",
+    "match": "Mejor coincidencia",
+    "newest": "Más recientes",
+    "salary": "Salario"
+  },
+  "filters": {
+    "heading": "Filtros",
+    "button": "Filtros",
+    "buttonWithCount": "Filtros ({count})",
+    "dialogLabel": "Filtros",
+    "clearAll": "Quitar filtros",
+    "apply": "Mostrar resultados",
+    "workMode": {
+      "legend": "Modalidad",
+      "remote": "Remoto",
+      "hybrid": "Híbrido",
+      "on_site": "Presencial"
+    },
+    "roleFamily": {
+      "legend": "Área",
+      "engineering": "Ingeniería",
+      "design": "Diseño",
+      "data": "Datos",
+      "product": "Producto"
+    },
+    "seniority": {
+      "legend": "Nivel",
+      "junior": "Junior",
+      "mid": "Intermedio",
+      "senior": "Senior",
+      "staff": "Staff"
+    },
+    "employmentType": {
+      "legend": "Tipo de contratación",
+      "employee": "Empleado",
+      "contractor": "Contratista"
+    },
+    "language": {
+      "legend": "Idiomas",
+      "en": "Inglés",
+      "es": "Español",
+      "pt": "Portugués"
+    },
+    "salary": {
+      "legend": "Salario",
+      "onlySalaried": "Solo empleos que publican salario",
+      "minimumLabel": "Mínimo (USD / mes)"
+    }
+  },
+  "list": {
+    "loadingMore": "Cargando más empleos…",
+    "endOfList": "Eso es todo por ahora."
+  },
+  "empty": {
+    "noJobsAtAll": {
+      "heading": "La lista se llena a medida que se recolectan empleos",
+      "body": "Revisamos las fuentes todos los días. Vuelve pronto, o conecta tu IA para que vigile por ti.",
+      "connectAi": "Conectar tu IA"
+    },
+    "noMatches": {
+      "heading": "Nada coincide con estos filtros",
+      "body": "Filtros activos: {filters}.",
+      "clearAll": "Quitar filtros"
+    },
+    "noSaved": {
+      "heading": "Todavía no guardaste nada",
+      "body": "Guarda un empleo desde Nuevas o Todas las coincidencias para encontrarlo aquí."
+    }
+  },
+  "error": {
+    "paused": {
+      "heading": "El servicio está en pausa",
+      "body": "La clasificación y el procesamiento están en pausa por ahora. Vuelve a intentarlo en un momento."
+    },
+    "notImplemented": {
+      "heading": "Todavía no disponible",
+      "body": "Esta parte de Hoy aún no está lista en este entorno."
+    },
+    "generic": {
+      "heading": "No pudimos cargar tus empleos",
+      "body": "Algo salió mal. Por favor, intenta de nuevo.",
+      "retry": "Intentar de nuevo"
+    }
+  }
+}

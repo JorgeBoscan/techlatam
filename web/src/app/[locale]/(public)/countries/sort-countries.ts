@@ -1,0 +1,22 @@
+import type { Locale } from "@/i18n/locales";
+import type { CountryStats } from "@/lib/country-stats";
+
+/**
+ * Ordering (T046): eligible jobs descending — more useful to a visitor
+ * scanning for where the most roles are — with ties broken by the
+ * localized name through `Intl.Collator` (a plain string sort mis-sorts
+ * accented Spanish/Portuguese names, T046's edge case) so the order is
+ * fully deterministic and never depends on the fixture's own array
+ * order (an unstable sort would make every build diff, per T046's
+ * validation item).
+ */
+export function sortCountriesForIndex(locale: Locale, countries: readonly CountryStats[]): CountryStats[] {
+  const collator = new Intl.Collator(locale === "pt" ? "pt-BR" : locale);
+  return [...countries].sort((a, b) => {
+    if (a.eligible_jobs !== b.eligible_jobs) {
+      return b.eligible_jobs - a.eligible_jobs;
+    }
+    // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
+    return collator.compare(a.names[locale], b.names[locale]);
+  });
+}

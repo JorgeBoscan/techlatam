@@ -1,0 +1,29 @@
+{
+  "home": "Inicio de TechLatam",
+  "header": {
+    "howItWorks": "Cómo funciona",
+    "countries": "Países",
+    "connectAi": "Conecta tu IA",
+    "faq": "Preguntas frecuentes",
+    "signIn": "Iniciar sesión",
+    "openMenu": "Abrir menú",
+    "closeMenu": "Cerrar menú",
+    "menuLabel": "Menú",
+    "mainLabel": "Principal",
+    "skipToContent": "Saltar al contenido"
+  },
+  "footer": {
+    "navLabel": "Pie de página",
+    "tagline": "Gratis · Sin rastreadores",
+    "sources": "Fuentes",
+    "countries": "Países",
+    "privacy": "Política de privacidad",
+    "terms": "Términos",
+    "removal": "Eliminar mi empresa",
+    "support": "Soporte"
+  },
+  "breadcrumbs": {
+    "root": "Inicio",
+    "label": "Ruta de navegación"
+  }
+}

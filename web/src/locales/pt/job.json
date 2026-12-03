@@ -1,0 +1,50 @@
+{
+  "sourceBadge": {
+    "regionLabel": "Fonte",
+    "viewOn": "Ver em {name} (abre em uma nova aba)",
+    "lastChecked": "Última verificação {date}"
+  },
+  "analysis": {
+    "regionLabel": "Nossa pontuação",
+    "confidence": "Confiança: {value}",
+    "why": "Motivo: {why}",
+    "heading": "Nossa análise",
+    "breakdownHeading": "Detalhamento da pontuação"
+  },
+  "card": {
+    "openPosting": "Abrir a vaga",
+    "openPostingFor": "Abrir a vaga de {title} na {company}",
+    "save": "Salvar",
+    "saveFor": "Salvar {title} na {company}",
+    "savedFor": "{title} na {company} está salva",
+    "dismiss": "Descartar…",
+    "dismissFor": "Descartar {title} na {company}",
+    "statusError": "Não foi possível salvar. Tente novamente."
+  },
+  "detail": {
+    "statusLabel": "Status",
+    "openPosting": "Abrir a vaga",
+    "notFoundHeading": "Não encontramos esta vaga",
+    "notFoundBody": "Ela pode ter sido removida. Volte para Hoje para continuar explorando.",
+    "backLink": "Voltar para Hoje",
+    "invalidId": "Este link de vaga parece incompleto.",
+    "errorHeading": "Não foi possível carregar esta vaga",
+    "errorBody": "Algo deu errado. Tente novamente.",
+    "retry": "Tentar novamente",
+    "loading": "Carregando vaga…",
+    "fromPosting": "Da publicação"
+  },
+  "status": {
+    "saved": "Salva",
+    "applied": "Candidatado",
+    "interview": "Entrevista",
+    "offer": "Oferta",
+    "closed": "Encerrada"
+  },
+  "discardDialog": {
+    "title": "Descartar esta vaga",
+    "body": "Descartar {title} na {company}? Ela não voltará.",
+    "cancel": "Cancelar",
+    "confirm": "Descartar"
+  }
+}

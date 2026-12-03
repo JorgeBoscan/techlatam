@@ -46,7 +46,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Locale and theme (ARCHITECTURE §12), for WP13's and WP18's forms. */
+        get: operations["getMySettings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -150,7 +151,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Preferences. Never rate-limited by the CV cooldown (F2). */
+        get: operations["getMyPreferences"];
         /** Preferences. Never rate-limited by the CV cooldown (F2). */
         put: operations["putMyPreferences"];
         post?: never;
@@ -245,7 +247,69 @@ export interface components {
             summary?: string;
             source: components["schemas"]["source.v1"];
             analysis?: components["schemas"]["analysis.v1"];
+            status?: components["schemas"]["ApplicationStatus"];
         };
+        /** @description The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values. */
+        Session: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            role: "user" | "admin";
+            /** @enum {string} */
+            locale: "en" | "es" | "pt";
+            /** @enum {string} */
+            theme: "system" | "light" | "dark";
+            /** @description What the account holds, so the website derives onboarding completeness from the server rather than a local flag (data-model.md, Onboarding). */
+            onboarding: {
+                has_profile: boolean;
+                has_preferences: boolean;
+            };
+        };
+        /** @description The list item for `GET /v1/me/tokens`. Never carries the token value — that exists once and only in the `POST /v1/me/tokens` creation response (`PersonalTokenCreated`), which is a distinct schema and not an `allOf` of this one, so a future field added here cannot leak into the list. */
+        PersonalToken: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+        };
+        /** @description The only response in the whole contract that carries a token value. Shown once (F1); the website holds it in dialog state only and never caches, stores or logs it (data-model.md, Token creation). Written out explicitly rather than extending `PersonalToken` with `allOf`, so adding a field to the list item can never leak a token value. */
+        PersonalTokenCreated: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The plaintext token. Returned once and never again. */
+            token: string;
+        };
+        /** @description The v0 preference subset (PRD §7, §12.1): plain scalars and string arrays, so unlike Profile this costs no codegen trouble. Every string and array is bounded against denial-of-service-shaped input. Field names follow schemas/profile.v1.json where the concepts overlap (target_titles, seniority, skills, work_modes, domains); deliberate differences are recorded in the WP03 handover note. */
+        Preferences: {
+            target_titles?: string[];
+            target_role_families?: string[];
+            /** @description A taxonomy value, declared as a bounded string rather than an enum, so a data change does not require a contract change. */
+            seniority?: string;
+            skills?: string[];
+            /** @description ISO 3166-1 alpha-2 country code. */
+            country?: string;
+            work_modes?: string[];
+            min_salary?: {
+                amount: number;
+                currency: string;
+            } | null;
+            languages?: string[];
+            domains?: string[];
+            excluded_keywords?: string[];
+        };
+        /**
+         * @description The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+         * @enum {string}
+         */
+        ApplicationStatus: "saved" | "applied" | "interview" | "offer" | "closed";
         /**
          * error.v1
          * @description The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
@@ -457,6 +521,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The signed-in user's session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -470,6 +543,35 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Account deleted. No content; the website transitions to signed-out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getMySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed-in user's session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -492,6 +594,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The updated session, saving the website a second request after a locale or theme change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -505,6 +616,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description An opaque JSON document: all stored data for the user (F21). The website never parses it; declaring a schema would commit the contract to an export layout this mission has no basis to fix. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -531,6 +651,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The three columns F1 requires. No token value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tokens: components["schemas"]["PersonalToken"][];
+                    };
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -550,6 +681,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The token, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalTokenCreated"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -565,6 +705,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Revoked. No content. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -578,6 +725,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The stored profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["profile.v1"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -595,6 +751,37 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The stored result, so the form can show what was accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["profile.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getMyPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -606,8 +793,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
         responses: {
+            /** @description The stored result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -618,9 +818,19 @@ export interface operations {
                 /** @description Opaque cursor for endless scrolling (F9). */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
-                tab?: "new" | "saved" | "all";
+                /** @description The three Today tabs. Distinct from `ApplicationStatus` (the board's status set) even though both include "saved" — see `ApplicationStatus`'s description. */
+                status?: "new" | "saved" | "all";
+                /** @description Filters the list to jobs carrying one of these board statuses (`Job.status`, FR-038, FR-039) — a separate parameter from `status` on purpose, so the Today-tabs set and the applications-board set never share one enum. Repeatable, same `form`/`explode: false` style as the other array filters below. */
+                application_status?: components["schemas"]["ApplicationStatus"][];
                 /** @description Search within the user's own matches (F9 search basics). */
                 q?: string;
+                sort?: "match" | "newest" | "salary";
+                work_mode?: string[];
+                role_family?: string[];
+                seniority?: string[];
+                employment_type?: string[];
+                language?: string[];
+                min_salary?: number;
             };
             header?: never;
             path?: never;
@@ -628,6 +838,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The user's ranked list page (FR-034). Every item carries a complete `source` object (charter disclosure guardrail). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobs: components["schemas"]["Job"][];
+                        /** @description Absent or null at the end of the list. */
+                        next_cursor?: string | null;
+                    };
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -643,6 +866,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The detail view renders the same shape as the card. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
@@ -656,8 +888,29 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    status: components["schemas"]["ApplicationStatus"];
+                };
+            };
+        };
         responses: {
+            /** @description The stored status, which the board, the list and the filters invalidate against (FR-038, FR-039). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        status: components["schemas"]["ApplicationStatus"];
+                        /** Format: date-time */
+                        updated_at?: string;
+                    };
+                };
+            };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };

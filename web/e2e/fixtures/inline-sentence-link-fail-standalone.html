@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- The mutation-proof negative control (direction 1 of 3): a small
+     `display: inline` link (inline elements ignore width/height, so its
+     box comes from its own tiny content, well under 44px either way)
+     that is the SOLE content of its parent — no sentence, no
+     surrounding text. WCAG 2.2 SC 2.5.8's "Inline" exception requires
+     the target to be "in a sentence"; a link alone in its container is
+     not one, so touch.ts's `isInlineProse` must return false and the
+     sweep must still flag this. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>inline sentence link fail (standalone) fixture</title>
+  </head>
+  <body>
+    <nav>
+      <a href="#" style="display: inline; font-size: 10px">x</a>
+    </nav>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- A known accessibility violation: an <img> with no alt attribute.
+     Proves expectNoAccessibilityViolations fails (T007) — never served by
+     a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>a11y violation fixture</title>
+  </head>
+  <body>
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
+  </body>
+</html>

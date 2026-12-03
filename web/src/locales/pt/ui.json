@@ -1,0 +1,15 @@
+{
+  "dialog": {
+    "close": "Fechar"
+  },
+  "field": {
+    "required": "Obrigatório",
+    "errorPrefix": "Erro:"
+  },
+  "tagInput": {
+    "removeLabel": "Remover {value}",
+    "duplicate": "\"{value}\" já foi adicionado.",
+    "cap": "Você pode adicionar até {max} valores.",
+    "length": "Os valores são limitados a {max} caracteres."
+  }
+}

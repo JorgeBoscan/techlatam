@@ -14,6 +14,7 @@ export const lightColors = {
   "color-accent-text": "#047857",
   "color-accent-soft": "#d1fae5",
   "color-accent-deep": "#064e3b",
+  "color-on-accent": "#ffffff",
   "color-inverse": "#14161a",
   "color-inverse-panel": "#1d2026",
   "color-inverse-border": "#2e3440",
@@ -24,6 +25,8 @@ export const lightColors = {
   "color-danger-soft": "#fee4e2",
   "color-warning": "#b54708",
   "color-warning-soft": "#fef0c7",
+  "shadow-menu": "0 8px 24px rgb(20 22 26 / 12%)",
+  "color-google-surface": "#ffffff",
 } as const;
 
 export const darkColors = {
@@ -39,6 +42,7 @@ export const darkColors = {
   "color-accent-text": "#34d399",
   "color-accent-soft": "#064e3b",
   "color-accent-deep": "#064e3b",
+  "color-on-accent": "#ffffff",
   "color-inverse": "#05070a",
   "color-inverse-panel": "#10141b",
   "color-inverse-border": "#2e3440",
@@ -49,6 +53,8 @@ export const darkColors = {
   "color-danger-soft": "#55160c",
   "color-warning": "#fdb022",
   "color-warning-soft": "#4e1d09",
+  "shadow-menu": "0 8px 24px rgb(0 0 0 / 45%)",
+  "color-google-surface": "#ffffff",
 } as const;
 
 export type ColorName = keyof typeof lightColors;

@@ -19,6 +19,25 @@ import (
 // owns; it is never derived from external input.
 const openAPIPath = "../../api/openapi.yaml"
 
+// approvedV0Operations is the size of the approved v0 HTTP surface, asserted
+// both against the generated route table and against api/openapi.yaml itself.
+// It exists to stop the surface growing silently: an operation added without
+// the maintainer's approval fails these tests, and raising this number is the
+// deliberate act of recording that approval.
+//
+// Provenance:
+//   - 16 — derived from PRD §12.1 and approved during v0-01 planning
+//     (docs/DECISIONS.md, 2026-11-29; DM-01M8M3R6FNDPWQNENE6MWC1HZH).
+//   - 18 — maintainer-approved on 2026-12-02, adding the two read operations
+//     that close a write-without-read asymmetry in the 16-operation surface:
+//     GET /v1/me/preferences (c6b8e6d, the read side of PUT
+//     /v1/me/preferences; consumed by web/src/lib/queries/me.ts's
+//     usePreferences) and GET /v1/me/settings (7a3b25b, the read side of
+//     PATCH /v1/me/settings; consumed by web/src/i18n/locale-env.ts and
+//     web/src/i18n/theme.ts). Reasons recorded in docs/DECISIONS.md rows
+//     dated 2026-11-30.
+const approvedV0Operations = 18
+
 // pathParamPattern matches an OpenAPI path-template segment such as "{id}".
 var pathParamPattern = regexp.MustCompile(`\{[^}]+\}`)
 
@@ -89,8 +108,11 @@ func TestHealth_ReturnsOKWithNoCredentials(t *testing.T) {
 // (FR-006, SC-007).
 func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 	handler, routes := NewHandler(NewServer(nil))
-	if len(routes) != 16 {
-		t.Fatalf("generated route table has %d routes, want 16 (the approved v0 surface)", len(routes))
+	if len(routes) != approvedV0Operations {
+		t.Fatalf(
+			"generated route table has %d routes, want %d (the approved v0 surface)",
+			len(routes), approvedV0Operations,
+		)
 	}
 
 	tested := 0
@@ -124,8 +146,8 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		}
 	}
 
-	if tested != 15 {
-		t.Fatalf("swept %d non-health routes, want 15", tested)
+	if tested != approvedV0Operations-1 {
+		t.Fatalf("swept %d non-health routes, want %d", tested, approvedV0Operations-1)
 	}
 }
 
@@ -235,8 +257,11 @@ func isEmptySecurityList(node map[string]any) bool {
 func TestContract_ExactlyOneOperationHasEmptySecurity(t *testing.T) {
 	doc := loadOpenAPIDoc(t)
 	ops := contractOperations(t, doc)
-	if len(ops) != 16 {
-		t.Fatalf("api/openapi.yaml declares %d operations, want 16 (the approved v0 surface)", len(ops))
+	if len(ops) != approvedV0Operations {
+		t.Fatalf(
+			"api/openapi.yaml declares %d operations, want %d (the approved v0 surface)",
+			len(ops), approvedV0Operations,
+		)
 	}
 
 	var withEmptySecurity []string
@@ -297,5 +322,86 @@ func TestContract_NoAdminOperationListsPersonalToken(t *testing.T) {
 
 	if checked == 0 {
 		t.Fatal("no /v1/admin/ operation found — this test would pass vacuously if the admin route disappeared")
+	}
+}
+
+// schemaNode returns the named components.schemas.<name> node, failing the
+// test if it is missing or not an object — the guardrail below is
+// meaningless against a schema that silently stopped existing.
+func schemaNode(t *testing.T, doc map[string]any, name string) map[string]any {
+	t.Helper()
+	components, ok := doc["components"].(map[string]any)
+	if !ok {
+		t.Fatalf("api/openapi.yaml has no components object")
+	}
+	schemas, ok := components["schemas"].(map[string]any)
+	if !ok {
+		t.Fatalf("api/openapi.yaml has no components.schemas object")
+	}
+	node, ok := schemas[name].(map[string]any)
+	if !ok {
+		t.Fatalf("components.schemas.%s is missing or not an object", name)
+	}
+	return node
+}
+
+// TestContract_JobSourceIsRequired pins the charter's disclosure guardrail
+// (ARCHITECTURE §11, "always disclose the source") at the one place it is
+// enforced for every route the website calls: the contract. WP03 (T014)
+// only had to confirm this still holds; it is asserted here so a later
+// edit to Job cannot drop it silently.
+func TestContract_JobSourceIsRequired(t *testing.T) {
+	doc := loadOpenAPIDoc(t)
+	job := schemaNode(t, doc, "Job")
+
+	required, ok := job["required"].([]any)
+	if !ok {
+		t.Fatalf("components.schemas.Job has no required list")
+	}
+	for _, field := range required {
+		if field == "source" {
+			return
+		}
+	}
+	t.Fatalf("components.schemas.Job.required = %v, want it to include \"source\"", required)
+}
+
+// TestContract_TokenListSchemaHasNoTokenValue pins WP03's hardest
+// guardrail: "the token is shown exactly once" is a property of the
+// contract, not a UI convention. PersonalToken (the GET /v1/me/tokens list
+// item) must declare no "token" property and close the object with
+// additionalProperties: false, so a field added to it later cannot leak a
+// value into the list — only PersonalTokenCreated, a distinct schema, may
+// carry one.
+func TestContract_TokenListSchemaHasNoTokenValue(t *testing.T) {
+	doc := loadOpenAPIDoc(t)
+	listItem := schemaNode(t, doc, "PersonalToken")
+
+	if additionalProps, ok := listItem["additionalProperties"]; !ok || additionalProps != false {
+		t.Fatalf("components.schemas.PersonalToken.additionalProperties = %v, want false", additionalProps)
+	}
+
+	properties, ok := listItem["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("components.schemas.PersonalToken has no properties object")
+	}
+	if _, hasToken := properties["token"]; hasToken {
+		t.Fatal("components.schemas.PersonalToken declares a \"token\" property, want none")
+	}
+
+	// Positive control: PersonalTokenCreated is the one schema allowed to
+	// carry the value, and it must not be built by extending the list item
+	// (an allOf of PersonalToken would make a future shared field leak into
+	// the list).
+	created := schemaNode(t, doc, "PersonalTokenCreated")
+	if _, hasAllOf := created["allOf"]; hasAllOf {
+		t.Fatal("components.schemas.PersonalTokenCreated uses allOf, want an explicit, standalone schema")
+	}
+	createdProperties, ok := created["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("components.schemas.PersonalTokenCreated has no properties object")
+	}
+	if _, hasToken := createdProperties["token"]; !hasToken {
+		t.Fatal("components.schemas.PersonalTokenCreated has no \"token\" property, want one")
 	}
 }

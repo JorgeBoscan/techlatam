@@ -1,0 +1,69 @@
+{
+  "index": {
+    "intro": "Vagas de tecnologia remotas e locais para você se candidatar em cada país. Os números são atualizados diariamente.",
+    "updated": "Atualizado em {date}",
+    "jobsCount": "{count} vagas elegíveis",
+    "publishSalary": "{percent} publica salário",
+    "title": "Vagas de tecnologia por país — TechLatam"
+  },
+  "page": {
+    "heading": "Vagas de tecnologia remotas no/na {country}",
+    "updated": "Atualizado diariamente · última atualização {date} · apenas números, sem listagens de vagas",
+    "introPlaceholderNote": "Introdução provisória — uma versão escrita à mão está chegando.",
+    "description": "Vagas de tecnologia abertas e elegíveis a partir de {country}, atualizadas diariamente: por modalidade e função, faixas salariais e as empresas que mais contratam. Apenas números agregados — sem listagens de vagas."
+  },
+  "stats": {
+    "eligibleJobs": {
+      "label": "Vagas elegíveis no/na {country}",
+      "note": "Remoto no mundo e na América Latina, além de local"
+    },
+    "publishSalary": {
+      "label": "Publica salário",
+      "note": "Faixa típica: {currency} {min}–{max} / mês"
+    },
+    "noSalaryData": {
+      "label": "Publica salário",
+      "note": "Ainda não há vagas com salário suficientes para mostrar uma faixa típica."
+    },
+    "requireEnglish": {
+      "label": "Exige inglês",
+      "note": "A maioria pede nível B2 ou superior"
+    },
+    "employment": {
+      "label": "CLT vs. contratante",
+      "note": "Vagas de contratante costumam pagar em USD"
+    },
+    "noEmploymentData": {
+      "label": "CLT vs. contratante",
+      "note": "Ainda não há vagas suficientes para mostrar essa divisão."
+    }
+  },
+  "workMode": {
+    "heading": "Por modalidade",
+    "remote": "Remoto",
+    "hybrid": "Híbrido",
+    "onsite": "Presencial"
+  },
+  "roleFamily": {
+    "heading": "Por família de função",
+    "empty": "Ainda não há dados suficientes.",
+    "labels": {
+      "engineering": "Engenharia",
+      "data": "Dados",
+      "product": "Produto",
+      "design": "Design",
+      "sales-and-other": "Vendas e outros"
+    }
+  },
+  "topCompanies": {
+    "heading": "Empresas que mais contratam",
+    "jobsCount": "{count} vagas",
+    "empty": "Ainda não há dados suficientes."
+  },
+  "cta": {
+    "heading": "Veja as vagas certas para você",
+    "body": "Entre para receber sua lista classificada de hoje, ou conecte seu assistente de IA.",
+    "signIn": "Entrar com o Google",
+    "connectAi": "Conecte sua IA"
+  }
+}

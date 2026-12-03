@@ -1,0 +1,22 @@
+{
+  "siteName": "TechLatam",
+  "rootRedirect": {
+    "heading": "TechLatam",
+    "body": "Escolha um idioma para continuar.",
+    "linkLabel": "Continuar em {language}",
+    "navLabel": "Idiomas"
+  },
+  "localeMenu": {
+    "label": "Idioma",
+    "optionLabel": "Mudar para {language}"
+  },
+  "themeMenu": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Escuro"
+  },
+  "localePage": {
+    "placeholder": "Esqueleto do site — ainda não construído."
+  }
+}

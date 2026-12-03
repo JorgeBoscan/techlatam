@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "generated": "2026-11-30",
+  "config": {
+    "min_jobs": 20,
+    "min_salaried_jobs": 10
+  },
+  "countries": [
+    {
+      "iso2": "MX",
+      "names": {
+        "en": "Mexico",
+        "es": "México",
+        "pt": "México"
+      },
+      "slugs": {
+        "en": "mexico",
+        "es": "mexico",
+        "pt": "mexico"
+      },
+      "updated": "2026-11-30",
+      "eligible_jobs": 142,
+      "by_work_mode": {
+        "remote": 110,
+        "hybrid": 20,
+        "onsite": 12
+      },
+      "by_role_family": {
+        "engineering": 70,
+        "data": 30,
+        "product": 15,
+        "design": 12,
+        "sales-and-other": 15,
+        "senior-backend-developer": 5
+      },
+      "top_companies": [
+        {
+          "name": "Staff Site Reliability Engineer",
+          "count": 14
+        },
+        {
+          "name": "Riverstone Software",
+          "count": 11
+        },
+        {
+          "name": "Bluegrass Systems",
+          "count": 9
+        },
+        {
+          "name": "Engineering Partners",
+          "count": 7
+        },
+        {
+          "name": "Cantera Digital",
+          "count": 6
+        }
+      ],
+      "salaried_jobs": 61,
+      "salary_ranges": {
+        "currency": "USD",
+        "p25": 2400,
+        "p50": 3600,
+        "p75": 5200
+      },
+      "english_required_share": 0.58,
+      "employment_split": {
+        "employee": 54,
+        "contractor": 88
+      }
+    },
+    {
+      "iso2": "BR",
+      "names": {
+        "en": "Brazil",
+        "es": "Brasil",
+        "pt": "Brasil"
+      },
+      "slugs": {
+        "en": "brazil",
+        "es": "brasil",
+        "pt": "brasil"
+      },
+      "updated": "2026-11-30",
+      "eligible_jobs": 203,
+      "by_work_mode": {
+        "remote": 150,
+        "hybrid": 40,
+        "onsite": 13
+      },
+      "by_role_family": {
+        "engineering": 100,
+        "data": 45,
+        "product": 25,
+        "design": 18,
+        "sales-and-other": 15
+      },
+      "top_companies": [
+        {
+          "name": "Serra Verde Tech",
+          "count": 20
+        },
+        {
+          "name": "Porto Digital Co",
+          "count": 16
+        },
+        {
+          "name": "Amazonia Cloud",
+          "count": 10
+        }
+      ],
+      "salaried_jobs": 120,
+      "salary_ranges": {
+        "currency": "USD",
+        "p25": 2000,
+        "p50": 3100,
+        "p75": 4700
+      },
+      "english_required_share": 0.41,
+      "employment_split": {
+        "employee": 90,
+        "contractor": 113
+      }
+    },
+    {
+      "iso2": "CO",
+      "names": {
+        "en": "Colombia",
+        "es": "Colombia",
+        "pt": "Colômbia"
+      },
+      "slugs": {
+        "en": "colombia",
+        "es": "colombia",
+        "pt": "colombia"
+      },
+      "updated": "2026-11-30",
+      "eligible_jobs": 20,
+      "by_work_mode": {
+        "remote": 16,
+        "hybrid": 3,
+        "onsite": 1
+      },
+      "by_role_family": {
+        "engineering": 12,
+        "data": 5,
+        "sales-and-other": 3
+      },
+      "top_companies": [
+        {
+          "name": "Andina Softworks",
+          "count": 5
+        },
+        {
+          "name": "Cafetal Digital",
+          "count": 4
+        }
+      ],
+      "salaried_jobs": 10,
+      "salary_ranges": {
+        "currency": "USD",
+        "p25": 1800,
+        "p50": 2600,
+        "p75": 3900
+      },
+      "english_required_share": 0.5,
+      "employment_split": {
+        "employee": 8,
+        "contractor": 12
+      }
+    },
+    {
+      "iso2": "AR",
+      "names": {
+        "en": "Argentina",
+        "es": "Argentina",
+        "pt": "Argentina"
+      },
+      "slugs": {
+        "en": "argentina",
+        "es": "argentina",
+        "pt": "argentina"
+      },
+      "updated": "2026-11-30",
+      "eligible_jobs": 21,
+      "by_work_mode": {
+        "remote": 18,
+        "hybrid": 2,
+        "onsite": 1
+      },
+      "by_role_family": {
+        "engineering": 14,
+        "data": 7
+      },
+      "top_companies": [
+        {
+          "name": "Pampa Code Studio",
+          "count": 6
+        }
+      ],
+      "salaried_jobs": 9,
+      "english_required_share": 0.33,
+      "employment_split": {
+        "employee": 3,
+        "contractor": 18
+      }
+    },
+    {
+      "iso2": "CL",
+      "names": {
+        "en": "Chile",
+        "es": "Chile",
+        "pt": "Chile"
+      },
+      "slugs": {
+        "en": "chile",
+        "es": "chile",
+        "pt": "chile"
+      },
+      "updated": "2026-11-30",
+      "eligible_jobs": 19,
+      "by_work_mode": {
+        "remote": 15,
+        "hybrid": 3,
+        "onsite": 1
+      },
+      "by_role_family": {},
+      "top_companies": [],
+      "salaried_jobs": 0,
+      "english_required_share": 0.47,
+      "employment_split": {
+        "employee": 6,
+        "contractor": 13
+      }
+    },
+    {
+      "iso2": "CU",
+      "names": {
+        "en": "Cuba",
+        "es": "Cuba",
+        "pt": "Cuba"
+      },
+      "slugs": {
+        "en": "cuba",
+        "es": "cuba",
+        "pt": "cuba"
+      },
+      "updated": "2026-11-30",
+      "eligible_jobs": 0,
+      "by_work_mode": {
+        "remote": 0,
+        "hybrid": 0,
+        "onsite": 0
+      },
+      "by_role_family": {},
+      "top_companies": [],
+      "salaried_jobs": 0,
+      "english_required_share": 0,
+      "employment_split": {
+        "employee": 0,
+        "contractor": 0
+      }
+    }
+  ]
+}

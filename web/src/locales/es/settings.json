@@ -1,0 +1,169 @@
+{
+  "settings": {
+    "title": "Configuración",
+    "account": {
+      "heading": "Cuenta",
+      "emailLabel": "Correo electrónico",
+      "emailHint": "Viene de tu cuenta de Google. No se puede cambiar aquí."
+    },
+    "languageTheme": {
+      "heading": "Idioma y tema",
+      "languageLabel": "Idioma",
+      "themeLabel": "Tema",
+      "hint": "Se guarda en tu cuenta, así te sigue en cada dispositivo. Los correos también usan este idioma.",
+      "languageOptions": { "en": "English", "es": "Español", "pt": "Português" },
+      "themeOptions": { "system": "Sistema", "light": "Claro", "dark": "Oscuro" },
+      "savedNotice": "Guardado.",
+      "errorNotice": "No pudimos guardar eso. Nada cambió — inténtalo de nuevo."
+    },
+    "tokens": {
+      "heading": "Tokens del asistente de IA",
+      "body": "Crea y revoca tokens para MCP.",
+      "link": "Administrar tokens"
+    },
+    "dataRights": {
+      "heading": "Tus datos",
+      "intro": "Lo que esta versión incluye: una copia de lo que guardamos, o todo, eliminado."
+    },
+    "export": {
+      "heading": "Descargar mis datos",
+      "body": "Tu perfil, preferencias, tokens y estados de postulación, como un archivo JSON. El sitio te entrega el archivo sin leerlo.",
+      "button": "Descargar",
+      "loading": "Preparando tu descarga…",
+      "errorHeading": "La descarga falló.",
+      "errorBody": "No se perdió nada — tus datos no cambiaron. Inténtalo de nuevo."
+    },
+    "delete": {
+      "heading": "Eliminar mi cuenta",
+      "body": "Elimina tu perfil, preferencias, tokens y estados de postulación ahora, y cierra tu sesión en todas partes. Recibirás un correo de confirmación. Esto no se puede deshacer.",
+      "button": "Eliminar mi cuenta",
+      "dialog": {
+        "title": "¿Eliminar tu cuenta?",
+        "body": "Esto elimina tu perfil, preferencias, tokens y estados de postulación, y termina todas las sesiones. Sigue un correo de confirmación. No hay vuelta atrás.",
+        "confirmLabel": "Escribe DELETE para confirmar",
+        "confirmWord": "DELETE",
+        "confirmHint": "Escribe DELETE (en mayúsculas) para activar el botón de abajo.",
+        "confirmButton": "Eliminar mi cuenta",
+        "deletingButton": "Eliminando…",
+        "cancelButton": "Cancelar",
+        "errorHeading": "Tu cuenta no fue eliminada.",
+        "errorBody": "Algo salió mal y no se eliminó nada. Inténtalo de nuevo o escribe a privacy@techlatam.dev."
+      }
+    },
+    "deleted": {
+      "title": "Tu cuenta se está eliminando",
+      "body": "Estamos eliminando tu perfil, preferencias, tokens y estados de postulación ahora. Recibirás un correo de confirmación cuando termine. Se cerró tu sesión en todas partes.",
+      "home": "Volver a TechLatam"
+    }
+  },
+  "profile": {
+    "title": "Perfil y preferencias",
+    "saveButton": "Guardar perfil",
+    "cancelButton": "Cancelar",
+    "savedNotice": "Guardado.",
+    "errorNotice": "No pudimos guardar tus cambios. Tus datos siguen aquí — inténtalo de nuevo.",
+    "draftNotice": "Mostrando tus cambios sin guardar de la última vez.",
+    "discardDraft": "Descartar y recargar los valores guardados",
+    "emptyHint": "Todavía no hay nada guardado. Completa lo que puedas — siempre puedes volver y agregar más después.",
+    "cvNote": "No hay carga de CV en esta versión, así que tampoco hay un período de espera aquí — un aviso de corrección aparecerá en este lugar cuando la parte de CV del perfil esté disponible.",
+    "sections": {
+      "profile": { "heading": "Perfil" },
+      "preferences": { "heading": "Preferencias", "hint": "Cámbialas cuando quieras." }
+    },
+    "fields": {
+      "targetTitles": {
+        "label": "Títulos objetivo",
+        "description": "Un título por etiqueta. Presiona Enter o una coma después de cada uno.",
+        "remove": "Quitar {value}",
+        "duplicate": "\"{value}\" ya está agregado.",
+        "cap": "Puedes agregar hasta {max} valores.",
+        "length": "Los valores están limitados a {max} caracteres."
+      },
+      "seniority": {
+        "label": "Seniority",
+        "options": {
+          "junior": "Junior",
+          "mid": "Mid",
+          "senior": "Senior",
+          "lead": "Lead",
+          "staff": "Staff",
+          "principal": "Principal"
+        }
+      },
+      "yearsExperience": {
+        "label": "Años de experiencia",
+        "invalid": "Ingresa un número de años (0 o más)."
+      },
+      "skills": {
+        "heading": "Habilidades",
+        "nameLabel": "Habilidad",
+        "yearsLabel": "Años",
+        "levelLabel": "Nivel",
+        "levels": {
+          "beginner": "Principiante",
+          "intermediate": "Intermedio",
+          "advanced": "Avanzado",
+          "expert": "Experto"
+        },
+        "add": "Agregar habilidad",
+        "remove": "Quitar {value}"
+      },
+      "languages": {
+        "heading": "Idiomas",
+        "codeLabel": "Código de idioma",
+        "codeHint": "ISO 639-1, por ejemplo en, es, pt.",
+        "levelLabel": "Nivel",
+        "levels": { "A1": "A1", "A2": "A2", "B1": "B1", "B2": "B2", "C1": "C1", "C2": "C2", "native": "Nativo" },
+        "add": "Agregar idioma",
+        "remove": "Quitar idioma {value}"
+      },
+      "domains": {
+        "label": "Dominios",
+        "description": "Industrias en las que has trabajado. Presiona Enter después de cada una.",
+        "remove": "Quitar {value}",
+        "duplicate": "\"{value}\" ya está agregado.",
+        "cap": "Puedes agregar hasta {max} valores.",
+        "length": "Los valores están limitados a {max} caracteres."
+      },
+      "leadership": {
+        "heading": "Liderazgo",
+        "peopleManagedLabel": "Personas a cargo",
+        "yearsLabel": "Años liderando"
+      },
+      "country": {
+        "label": "País",
+        "options": { "CL": "Chile", "MX": "México", "BR": "Brasil", "CO": "Colombia", "AR": "Argentina", "PE": "Perú" }
+      },
+      "city": { "label": "Ciudad (para híbrido y presencial)" },
+      "workModes": {
+        "heading": "Modalidades de trabajo",
+        "remote": "Remoto",
+        "hybrid": "Híbrido",
+        "onsite": "Presencial"
+      },
+      "employmentTypes": {
+        "heading": "Tipos de contratación",
+        "employee": "Empleado",
+        "contractor": "Contratista"
+      },
+      "minSalary": {
+        "heading": "Salario mínimo",
+        "amountLabel": "Monto",
+        "amountInvalid": "Ingresa un número de 0 o más.",
+        "currencyLabel": "Moneda",
+        "periodLabel": "Período",
+        "basisLabel": "Base",
+        "periods": { "month": "Mes", "year": "Año", "hour": "Hora" },
+        "bases": { "gross": "Bruto", "net": "Neto" }
+      },
+      "excludeKeywords": {
+        "label": "Excluir empleos que mencionen",
+        "description": "Presiona Enter después de cada palabra o frase. Se ocultan los empleos que mencionen cualquiera de ellas.",
+        "remove": "Quitar {value}",
+        "duplicate": "\"{value}\" ya está agregado.",
+        "cap": "Puedes agregar hasta {max} valores.",
+        "length": "Los valores están limitados a {max} caracteres."
+      }
+    }
+  }
+}

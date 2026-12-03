@@ -80,9 +80,11 @@ func (s *Server) DeleteMe(w http.ResponseWriter, _ *http.Request)         { notI
 func (s *Server) GetMe(w http.ResponseWriter, _ *http.Request)            { notImplemented(w) }
 func (s *Server) GetMyExport(w http.ResponseWriter, _ *http.Request)      { notImplemented(w) }
 func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request)          { notImplemented(w) }
+func (s *Server) GetMyPreferences(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
 func (s *Server) PutMyPreferences(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
 func (s *Server) GetMyProfile(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
 func (s *Server) PutMyProfile(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
+func (s *Server) GetMySettings(w http.ResponseWriter, _ *http.Request)    { notImplemented(w) }
 func (s *Server) PatchMySettings(w http.ResponseWriter, _ *http.Request)  { notImplemented(w) }
 func (s *Server) ListMyTokens(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
 func (s *Server) CreateMyToken(w http.ResponseWriter, _ *http.Request)    { notImplemented(w) }

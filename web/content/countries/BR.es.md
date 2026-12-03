@@ -1,0 +1,3 @@
+<!-- DRAFT: awaiting the maintainer sign-off required by C-013. Not reviewed, not approved for publication. -->
+
+Brasil es el mercado de tecnología más grande de la región, y esta página reúne el trabajo remoto en tecnología al que pueden aplicar las personas que viven en el país: empleos abiertos en todo el mundo, empleos abiertos en América Latina y empleos locales. Más abajo solo hay cifras agregadas, actualizadas a diario: el reparto por modalidad y familia de rol, las empresas que más contratan, y cómo se publican el salario y el tipo de contrato. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.

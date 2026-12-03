@@ -286,7 +286,7 @@ Source policy and per-source conditions: PRD §8.
 
 ## 12. Website
 
-- **Responsive by default (mandatory):** mobile-first Tailwind layouts; supported widths 360 px to 1920 px; on phones the main navigation becomes a bottom tab bar plus a menu, tables become stacked cards or scroll inside their own box, dialogs go full screen; touch targets at least 44 px; no hover-only actions.
+- **Responsive by default (mandatory):** mobile-first Tailwind layouts; supported widths 360 px to 1920 px; on phones the main navigation becomes a bottom tab bar plus a menu, tables become stacked cards or scroll inside their own box, dialogs go full screen; touch targets at least 44 px, except the "Inline" exception WCAG 2.2 Success Criterion 2.5.8 Target Size (Minimum) (Level AA) states in its own words: "The target is in a sentence or its size is otherwise constrained by the line-height of non-target text" (amended 2026-12-02 — the original unconditional wording here was stricter than the standard it derives from; see `docs/DECISIONS.md`); no hover-only actions.
 - Next.js static export; UI strings in translation files (`en`, `es`, `pt` for Brazilian Portuguese), all three complete in v0; a CI check fails the build if any key is missing in any language. Every page exists per language under its path prefix (`/en/…`, `/es/…`, `/pt/…`).
 - **Language selection** (first match wins):
   1. signed-in user's `users.locale` (account settings);

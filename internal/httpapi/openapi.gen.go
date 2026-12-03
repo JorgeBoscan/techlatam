@@ -12,10 +12,119 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ApplicationStatus.
+const (
+	ApplicationStatusApplied   ApplicationStatus = "applied"
+	ApplicationStatusClosed    ApplicationStatus = "closed"
+	ApplicationStatusInterview ApplicationStatus = "interview"
+	ApplicationStatusOffer     ApplicationStatus = "offer"
+	ApplicationStatusSaved     ApplicationStatus = "saved"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationStatus enum.
+func (e ApplicationStatus) Valid() bool {
+	switch e {
+	case ApplicationStatusApplied:
+		return true
+	case ApplicationStatusClosed:
+		return true
+	case ApplicationStatusInterview:
+		return true
+	case ApplicationStatusOffer:
+		return true
+	case ApplicationStatusSaved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionLocale.
+const (
+	SessionLocaleEn SessionLocale = "en"
+	SessionLocaleEs SessionLocale = "es"
+	SessionLocalePt SessionLocale = "pt"
+)
+
+// Valid indicates whether the value is a known member of the SessionLocale enum.
+func (e SessionLocale) Valid() bool {
+	switch e {
+	case SessionLocaleEn:
+		return true
+	case SessionLocaleEs:
+		return true
+	case SessionLocalePt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionRole.
+const (
+	Admin SessionRole = "admin"
+	User  SessionRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the SessionRole enum.
+func (e SessionRole) Valid() bool {
+	switch e {
+	case Admin:
+		return true
+	case User:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionTheme.
+const (
+	SessionThemeDark   SessionTheme = "dark"
+	SessionThemeLight  SessionTheme = "light"
+	SessionThemeSystem SessionTheme = "system"
+)
+
+// Valid indicates whether the value is a known member of the SessionTheme enum.
+func (e SessionTheme) Valid() bool {
+	switch e {
+	case SessionThemeDark:
+		return true
+	case SessionThemeLight:
+		return true
+	case SessionThemeSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceType.
+const (
+	Ats       SourceType = "ats"
+	JobBoard  SourceType = "job_board"
+	UserAdded SourceType = "user_added"
+)
+
+// Valid indicates whether the value is a known member of the SourceType enum.
+func (e SourceType) Valid() bool {
+	switch e {
+	case Ats:
+		return true
+	case JobBoard:
+		return true
+	case UserAdded:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for GetHealth200JSONResponseBodyStatus.
 const (
@@ -32,21 +141,42 @@ func (e GetHealth200JSONResponseBodyStatus) Valid() bool {
 	}
 }
 
-// Defines values for ListJobsParamsTab.
+// Defines values for ListJobsParamsStatus.
 const (
-	All   ListJobsParamsTab = "all"
-	New   ListJobsParamsTab = "new"
-	Saved ListJobsParamsTab = "saved"
+	ListJobsParamsStatusAll   ListJobsParamsStatus = "all"
+	ListJobsParamsStatusNew   ListJobsParamsStatus = "new"
+	ListJobsParamsStatusSaved ListJobsParamsStatus = "saved"
 )
 
-// Valid indicates whether the value is a known member of the ListJobsParamsTab enum.
-func (e ListJobsParamsTab) Valid() bool {
+// Valid indicates whether the value is a known member of the ListJobsParamsStatus enum.
+func (e ListJobsParamsStatus) Valid() bool {
 	switch e {
-	case All:
+	case ListJobsParamsStatusAll:
 		return true
-	case New:
+	case ListJobsParamsStatusNew:
 		return true
-	case Saved:
+	case ListJobsParamsStatusSaved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListJobsParamsSort.
+const (
+	Match  ListJobsParamsSort = "match"
+	Newest ListJobsParamsSort = "newest"
+	Salary ListJobsParamsSort = "salary"
+)
+
+// Valid indicates whether the value is a known member of the ListJobsParamsSort enum.
+func (e ListJobsParamsSort) Valid() bool {
+	switch e {
+	case Match:
+		return true
+	case Newest:
+		return true
+	case Salary:
 		return true
 	default:
 		return false
@@ -55,19 +185,19 @@ func (e ListJobsParamsTab) Valid() bool {
 
 // Defines values for PatchMySettingsJSONBodyLocale.
 const (
-	En PatchMySettingsJSONBodyLocale = "en"
-	Es PatchMySettingsJSONBodyLocale = "es"
-	Pt PatchMySettingsJSONBodyLocale = "pt"
+	PatchMySettingsJSONBodyLocaleEn PatchMySettingsJSONBodyLocale = "en"
+	PatchMySettingsJSONBodyLocaleEs PatchMySettingsJSONBodyLocale = "es"
+	PatchMySettingsJSONBodyLocalePt PatchMySettingsJSONBodyLocale = "pt"
 )
 
 // Valid indicates whether the value is a known member of the PatchMySettingsJSONBodyLocale enum.
 func (e PatchMySettingsJSONBodyLocale) Valid() bool {
 	switch e {
-	case En:
+	case PatchMySettingsJSONBodyLocaleEn:
 		return true
-	case Es:
+	case PatchMySettingsJSONBodyLocaleEs:
 		return true
-	case Pt:
+	case PatchMySettingsJSONBodyLocalePt:
 		return true
 	default:
 		return false
@@ -76,24 +206,40 @@ func (e PatchMySettingsJSONBodyLocale) Valid() bool {
 
 // Defines values for PatchMySettingsJSONBodyTheme.
 const (
-	Dark   PatchMySettingsJSONBodyTheme = "dark"
-	Light  PatchMySettingsJSONBodyTheme = "light"
-	System PatchMySettingsJSONBodyTheme = "system"
+	PatchMySettingsJSONBodyThemeDark   PatchMySettingsJSONBodyTheme = "dark"
+	PatchMySettingsJSONBodyThemeLight  PatchMySettingsJSONBodyTheme = "light"
+	PatchMySettingsJSONBodyThemeSystem PatchMySettingsJSONBodyTheme = "system"
 )
 
 // Valid indicates whether the value is a known member of the PatchMySettingsJSONBodyTheme enum.
 func (e PatchMySettingsJSONBodyTheme) Valid() bool {
 	switch e {
-	case Dark:
+	case PatchMySettingsJSONBodyThemeDark:
 		return true
-	case Light:
+	case PatchMySettingsJSONBodyThemeLight:
 		return true
-	case System:
+	case PatchMySettingsJSONBodyThemeSystem:
 		return true
 	default:
 		return false
 	}
 }
+
+// Analysis Our own ranking assessment of a job (ARCHITECTURE §10, §11; data-model.md §4). Always a sibling of source, never nested inside it: keeping the publisher's facts (source.v1) apart from our opinion (this schema) is what makes 'always disclose the source' a checkable invariant rather than a convention. breakdown is a bounded map rather than enumerated keys because its components are config-driven weights (ARCHITECTURE §10), not a fixed set this schema can name.
+type Analysis struct {
+	// Breakdown Per-component score contributions; component names come from config (ARCHITECTURE §10), so they are not enumerated here.
+	Breakdown map[string]float32 `json:"breakdown"`
+
+	// Confidence Share of the job's fields that are known (ARCHITECTURE §10); the matching mission decides the exact value set, so this schema only bounds the string rather than enumerating it.
+	Confidence string `json:"confidence"`
+	Score      int    `json:"score"`
+
+	// Why A template-generated explanation (ARCHITECTURE §10), length-capped like every other text field that could otherwise grow unbounded.
+	Why string `json:"why"`
+}
+
+// ApplicationStatus The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+type ApplicationStatus string
 
 // Error The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Error struct {
@@ -104,8 +250,107 @@ type Error struct {
 	} `json:"error"`
 }
 
+// Job A job as returned anywhere. `source` is REQUIRED (FR-008). All third-party text is data only, sanitized and length-limited.
+type Job struct {
+	// Analysis Our own ranking assessment of a job (ARCHITECTURE §10, §11; data-model.md §4). Always a sibling of source, never nested inside it: keeping the publisher's facts (source.v1) apart from our opinion (this schema) is what makes 'always disclose the source' a checkable invariant rather than a convention. breakdown is a bounded map rather than enumerated keys because its components are config-driven weights (ARCHITECTURE §10), not a fixed set this schema can name.
+	Analysis *Analysis          `json:"analysis,omitempty"`
+	Company  string             `json:"company"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Source The attribution object required on every job-shaped payload returned anywhere in the system (ARCHITECTURE §11, data-model.md §4, charter: 'always disclose the source'). All five fields are required and additionalProperties is false, so a payload either discloses a complete source or fails validation — there is no partially-attributed job. This object states the publisher's facts only; our own ranking assessment lives in the separate analysis.v1 schema and is never merged in here, which is what makes the attribution guardrail checkable by a validator rather than left to convention (internal/schema/source_contract_test.go).
+	Source Source `json:"source"`
+
+	// Status The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+	Status  *ApplicationStatus `json:"status,omitempty"`
+	Summary *string            `json:"summary,omitempty"`
+	Title   string             `json:"title"`
+}
+
+// PersonalToken The list item for `GET /v1/me/tokens`. Never carries the token value — that exists once and only in the `POST /v1/me/tokens` creation response (`PersonalTokenCreated`), which is a distinct schema and not an `allOf` of this one, so a future field added here cannot leak into the list.
+type PersonalToken struct {
+	CreatedAt  time.Time          `json:"created_at"`
+	Id         openapi_types.UUID `json:"id"`
+	LastUsedAt *time.Time         `json:"last_used_at,omitempty"`
+	Name       string             `json:"name"`
+}
+
+// PersonalTokenCreated The only response in the whole contract that carries a token value. Shown once (F1); the website holds it in dialog state only and never caches, stores or logs it (data-model.md, Token creation). Written out explicitly rather than extending `PersonalToken` with `allOf`, so adding a field to the list item can never leak a token value.
+type PersonalTokenCreated struct {
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Name      string             `json:"name"`
+
+	// Token The plaintext token. Returned once and never again.
+	Token string `json:"token"`
+}
+
+// Preferences The v0 preference subset (PRD §7, §12.1): plain scalars and string arrays, so unlike Profile this costs no codegen trouble. Every string and array is bounded against denial-of-service-shaped input. Field names follow schemas/profile.v1.json where the concepts overlap (target_titles, seniority, skills, work_modes, domains); deliberate differences are recorded in the WP03 handover note.
+type Preferences struct {
+	// Country ISO 3166-1 alpha-2 country code.
+	Country          *string   `json:"country,omitempty"`
+	Domains          *[]string `json:"domains,omitempty"`
+	ExcludedKeywords *[]string `json:"excluded_keywords,omitempty"`
+	Languages        *[]string `json:"languages,omitempty"`
+	MinSalary        *struct {
+		Amount   float32 `json:"amount"`
+		Currency string  `json:"currency"`
+	} `json:"min_salary,omitempty"`
+
+	// Seniority A taxonomy value, declared as a bounded string rather than an enum, so a data change does not require a contract change.
+	Seniority          *string   `json:"seniority,omitempty"`
+	Skills             *[]string `json:"skills,omitempty"`
+	TargetRoleFamilies *[]string `json:"target_role_families,omitempty"`
+	TargetTitles       *[]string `json:"target_titles,omitempty"`
+	WorkModes          *[]string `json:"work_modes,omitempty"`
+}
+
 // Profile The profile shape validated server-side (ARCHITECTURE §5), with two distinguishable halves: the CV part (role_families … languages, replaceable once every 30 days) and preferences (location … exclude_keywords, editable any time). Every list is length-capped and additionalProperties is false at the root and every nested object ($defs.skill, $defs.language, $defs.leadership, location, min_salary), so an unbounded or smuggled field fails validation rather than being stored. No field exists for a protected or sensitive attribute, and there is no free-text 'notes' or 'about' field — that is where raw CV text and contact details would arrive. Update limits (profile_cv_cooldown_days, profile_correction_window_hours) and taxonomy normalization are behaviour, not shape, and belong to a follow-on mission (C-002); this schema declares the shape only. $defs.skill, $defs.language and $defs.leadership are shared with schemas/mcp/set_profile.input.json by absolute $ref, so the CV-part input tool and the stored profile cannot drift apart.
 type Profile = json.RawMessage
+
+// Session The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values.
+type Session struct {
+	Email  openapi_types.Email `json:"email"`
+	Id     openapi_types.UUID  `json:"id"`
+	Locale SessionLocale       `json:"locale"`
+
+	// Onboarding What the account holds, so the website derives onboarding completeness from the server rather than a local flag (data-model.md, Onboarding).
+	Onboarding struct {
+		HasPreferences bool `json:"has_preferences"`
+		HasProfile     bool `json:"has_profile"`
+	} `json:"onboarding"`
+	Role  SessionRole  `json:"role"`
+	Theme SessionTheme `json:"theme"`
+}
+
+// SessionLocale defines model for Session.Locale.
+type SessionLocale string
+
+// SessionRole defines model for Session.Role.
+type SessionRole string
+
+// SessionTheme defines model for Session.Theme.
+type SessionTheme string
+
+// Source The attribution object required on every job-shaped payload returned anywhere in the system (ARCHITECTURE §11, data-model.md §4, charter: 'always disclose the source'). All five fields are required and additionalProperties is false, so a payload either discloses a complete source or fails validation — there is no partially-attributed job. This object states the publisher's facts only; our own ranking assessment lives in the separate analysis.v1 schema and is never merged in here, which is what makes the attribution guardrail checkable by a validator rather than left to convention (internal/schema/source_contract_test.go).
+type Source struct {
+	// Attribution The credit wording the source's terms require (e.g. "via Himalayas"); "Added by you" for user_added.
+	Attribution string `json:"attribution"`
+
+	// Name Publisher name (e.g. "Greenhouse", "Himalayas"); for a user_added job, the site's domain.
+	Name string `json:"name"`
+
+	// RetrievedAt When this posting was fetched.
+	RetrievedAt time.Time `json:"retrieved_at"`
+
+	// Type Closed at exactly these three values on purpose: a fourth source kind is a product decision, not a schema convenience.
+	Type SourceType `json:"type"`
+
+	// Url The original posting link.
+	Url string `json:"url"`
+}
+
+// SourceType Closed at exactly these three values on purpose: a fourth source kind is a product decision, not a schema convenience.
+type SourceType string
 
 // Cursor defines model for Cursor.
 type Cursor = string
@@ -131,16 +376,37 @@ type GetHealth200JSONResponseBodyStatus string
 // ListJobsParams defines parameters for ListJobs.
 type ListJobsParams struct {
 	// Cursor Opaque cursor for endless scrolling (F9).
-	Cursor *Cursor            `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
-	Tab    *ListJobsParamsTab `form:"tab,omitempty" json:"tab,omitempty"`
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Status The three Today tabs. Distinct from `ApplicationStatus` (the board's status set) even though both include "saved" — see `ApplicationStatus`'s description.
+	Status *ListJobsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// ApplicationStatus Filters the list to jobs carrying one of these board statuses (`Job.status`, FR-038, FR-039) — a separate parameter from `status` on purpose, so the Today-tabs set and the applications-board set never share one enum. Repeatable, same `form`/`explode: false` style as the other array filters below.
+	ApplicationStatus *[]ApplicationStatus `form:"application_status,omitempty" json:"application_status,omitempty"`
 
 	// Q Search within the user's own matches (F9 search basics).
-	Q *string `form:"q,omitempty" json:"q,omitempty"`
+	Q              *string             `form:"q,omitempty" json:"q,omitempty"`
+	Sort           *ListJobsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+	WorkMode       *[]string           `form:"work_mode,omitempty" json:"work_mode,omitempty"`
+	RoleFamily     *[]string           `form:"role_family,omitempty" json:"role_family,omitempty"`
+	Seniority      *[]string           `form:"seniority,omitempty" json:"seniority,omitempty"`
+	EmploymentType *[]string           `form:"employment_type,omitempty" json:"employment_type,omitempty"`
+	Language       *[]string           `form:"language,omitempty" json:"language,omitempty"`
+	MinSalary      *int                `form:"min_salary,omitempty" json:"min_salary,omitempty"`
 }
 
-// ListJobsParamsTab defines parameters for ListJobs.
-type ListJobsParamsTab string
+// ListJobsParamsStatus defines parameters for ListJobs.
+type ListJobsParamsStatus string
+
+// ListJobsParamsSort defines parameters for ListJobs.
+type ListJobsParamsSort string
+
+// UpdateJobStatusJSONBody defines body for UpdateJobStatus for application/json ContentType.
+type UpdateJobStatusJSONBody struct {
+	// Status The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+	Status ApplicationStatus `json:"status"`
+}
 
 // PatchMySettingsJSONBody defines body for PatchMySettings for application/json ContentType.
 type PatchMySettingsJSONBody struct {
@@ -158,6 +424,12 @@ type PatchMySettingsJSONBodyTheme string
 type CreateMyTokenJSONBody struct {
 	Name string `json:"name"`
 }
+
+// UpdateJobStatusJSONRequestBody defines body for UpdateJobStatus for application/json ContentType.
+type UpdateJobStatusJSONRequestBody UpdateJobStatusJSONBody
+
+// PutMyPreferencesJSONRequestBody defines body for PutMyPreferences for application/json ContentType.
+type PutMyPreferencesJSONRequestBody = Preferences
 
 // PutMyProfileJSONRequestBody defines body for PutMyProfile for application/json ContentType.
 type PutMyProfileJSONRequestBody = Profile
@@ -197,6 +469,9 @@ type ServerInterface interface {
 	// PauseMe Pause my account. Declared in v0 only so the kill-switch allowlist (ARCHITECTURE §16) names a real route; the Privacy center lane implements it.
 	// (POST /v1/me/pause)
 	PauseMe(w http.ResponseWriter, r *http.Request)
+	// GetMyPreferences Preferences. Never rate-limited by the CV cooldown (F2).
+	// (GET /v1/me/preferences)
+	GetMyPreferences(w http.ResponseWriter, r *http.Request)
 	// PutMyPreferences Preferences. Never rate-limited by the CV cooldown (F2).
 	// (PUT /v1/me/preferences)
 	PutMyPreferences(w http.ResponseWriter, r *http.Request)
@@ -206,6 +481,9 @@ type ServerInterface interface {
 	// PutMyProfile Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details.
 	// (PUT /v1/me/profile)
 	PutMyProfile(w http.ResponseWriter, r *http.Request)
+	// GetMySettings Locale and theme (ARCHITECTURE §12), for WP13's and WP18's forms.
+	// (GET /v1/me/settings)
+	GetMySettings(w http.ResponseWriter, r *http.Request)
 	// PatchMySettings Locale and theme (ARCHITECTURE §12).
 	// (PATCH /v1/me/settings)
 	PatchMySettings(w http.ResponseWriter, r *http.Request)
@@ -292,15 +570,28 @@ func (siw *ServerInterfaceWrapper) ListJobs(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// ------------- Optional query parameter "tab" -------------
+	// ------------- Optional query parameter "status" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "tab", r.URL.Query(), &params.Tab, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tab"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tab", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "application_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "application_status", r.URL.Query(), &params.ApplicationStatus, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "application_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "application_status", Err: err})
 		}
 		return
 	}
@@ -314,6 +605,97 @@ func (siw *ServerInterfaceWrapper) ListJobs(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "work_mode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "work_mode", r.URL.Query(), &params.WorkMode, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "work_mode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "work_mode", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "role_family" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "role_family", r.URL.Query(), &params.RoleFamily, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role_family"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role_family", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "seniority" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "seniority", r.URL.Query(), &params.Seniority, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "seniority"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seniority", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "employment_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "employment_type", r.URL.Query(), &params.EmploymentType, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "employment_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employment_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "language" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "language", r.URL.Query(), &params.Language, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "language"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "language", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "min_salary" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "min_salary", r.URL.Query(), &params.MinSalary, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "min_salary"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "min_salary", Err: err})
 		}
 		return
 	}
@@ -437,6 +819,20 @@ func (siw *ServerInterfaceWrapper) PauseMe(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyPreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetMyPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PutMyPreferences operation middleware
 func (siw *ServerInterfaceWrapper) PutMyPreferences(w http.ResponseWriter, r *http.Request) {
 
@@ -470,6 +866,20 @@ func (siw *ServerInterfaceWrapper) PutMyProfile(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutMyProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMySettings operation middleware
+func (siw *ServerInterfaceWrapper) GetMySettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMySettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -670,6 +1080,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/healthz", wrapper.GetHealth)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me", wrapper.DeleteMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/settings", wrapper.GetMySettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/me/settings", wrapper.PatchMySettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/export", wrapper.GetMyExport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/pause", wrapper.PauseMe)
@@ -678,6 +1089,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me/tokens/{id}", wrapper.RevokeMyToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/profile", wrapper.GetMyProfile)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/me/profile", wrapper.PutMyProfile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/preferences", wrapper.GetMyPreferences)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/me/preferences", wrapper.PutMyPreferences)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs", wrapper.ListJobs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs/{id}", wrapper.GetJob)
@@ -790,6 +1202,25 @@ type ListJobsResponseObject interface {
 	VisitListJobsResponse(w http.ResponseWriter) error
 }
 
+type ListJobs200JSONResponse struct {
+	Jobs []Job `json:"jobs"`
+
+	// NextCursor Absent or null at the end of the list.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+func (response ListJobs200JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListJobs401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListJobs401JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
@@ -826,6 +1257,20 @@ type GetJobResponseObject interface {
 	VisitGetJobResponse(w http.ResponseWriter) error
 }
 
+type GetJob200JSONResponse Job
+
+func (response GetJob200JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetJob401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response GetJob401JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
@@ -855,11 +1300,32 @@ func (response GetJob501JSONResponse) VisitGetJobResponse(w http.ResponseWriter)
 }
 
 type UpdateJobStatusRequestObject struct {
-	Id openapi_types.UUID `json:"id"`
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateJobStatusJSONRequestBody
 }
 
 type UpdateJobStatusResponseObject interface {
 	VisitUpdateJobStatusResponse(w http.ResponseWriter) error
+}
+
+type UpdateJobStatus200JSONResponse struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Status The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+	Status    ApplicationStatus `json:"status"`
+	UpdatedAt *time.Time        `json:"updated_at,omitempty"`
+}
+
+func (response UpdateJobStatus200JSONResponse) VisitUpdateJobStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type UpdateJobStatus401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -897,6 +1363,14 @@ type DeleteMeResponseObject interface {
 	VisitDeleteMeResponse(w http.ResponseWriter) error
 }
 
+type DeleteMe204Response struct {
+}
+
+func (response DeleteMe204Response) VisitDeleteMeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type DeleteMe401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response DeleteMe401JSONResponse) VisitDeleteMeResponse(w http.ResponseWriter) error {
@@ -932,6 +1406,20 @@ type GetMeResponseObject interface {
 	VisitGetMeResponse(w http.ResponseWriter) error
 }
 
+type GetMe200JSONResponse Session
+
+func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMe401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response GetMe401JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
@@ -965,6 +1453,22 @@ type GetMyExportRequestObject struct {
 
 type GetMyExportResponseObject interface {
 	VisitGetMyExportResponse(w http.ResponseWriter) error
+}
+
+type GetMyExport200JSONResponse struct {
+	Body any
+}
+
+func (response GetMyExport200JSONResponse) VisitGetMyExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetMyExport401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -1030,11 +1534,75 @@ func (response PauseMe501JSONResponse) VisitPauseMeResponse(w http.ResponseWrite
 	return err
 }
 
+type GetMyPreferencesRequestObject struct {
+}
+
+type GetMyPreferencesResponseObject interface {
+	VisitGetMyPreferencesResponse(w http.ResponseWriter) error
+}
+
+type GetMyPreferences200JSONResponse Preferences
+
+func (response GetMyPreferences200JSONResponse) VisitGetMyPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyPreferences401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMyPreferences401JSONResponse) VisitGetMyPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyPreferences501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetMyPreferences501JSONResponse) VisitGetMyPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PutMyPreferencesRequestObject struct {
+	Body *PutMyPreferencesJSONRequestBody
 }
 
 type PutMyPreferencesResponseObject interface {
 	VisitPutMyPreferencesResponse(w http.ResponseWriter) error
+}
+
+type PutMyPreferences200JSONResponse Preferences
+
+func (response PutMyPreferences200JSONResponse) VisitPutMyPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type PutMyPreferences401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -1070,6 +1638,20 @@ type GetMyProfileRequestObject struct {
 
 type GetMyProfileResponseObject interface {
 	VisitGetMyProfileResponse(w http.ResponseWriter) error
+}
+
+type GetMyProfile200JSONResponse Profile
+
+func (response GetMyProfile200JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetMyProfile401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -1108,6 +1690,20 @@ type PutMyProfileResponseObject interface {
 	VisitPutMyProfileResponse(w http.ResponseWriter) error
 }
 
+type PutMyProfile200JSONResponse Profile
+
+func (response PutMyProfile200JSONResponse) VisitPutMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PutMyProfile401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response PutMyProfile401JSONResponse) VisitPutMyProfileResponse(w http.ResponseWriter) error {
@@ -1136,12 +1732,75 @@ func (response PutMyProfile501JSONResponse) VisitPutMyProfileResponse(w http.Res
 	return err
 }
 
+type GetMySettingsRequestObject struct {
+}
+
+type GetMySettingsResponseObject interface {
+	VisitGetMySettingsResponse(w http.ResponseWriter) error
+}
+
+type GetMySettings200JSONResponse Session
+
+func (response GetMySettings200JSONResponse) VisitGetMySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMySettings401JSONResponse) VisitGetMySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMySettings501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetMySettings501JSONResponse) VisitGetMySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PatchMySettingsRequestObject struct {
 	Body *PatchMySettingsJSONRequestBody
 }
 
 type PatchMySettingsResponseObject interface {
 	VisitPatchMySettingsResponse(w http.ResponseWriter) error
+}
+
+type PatchMySettings200JSONResponse Session
+
+func (response PatchMySettings200JSONResponse) VisitPatchMySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type PatchMySettings401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -1177,6 +1836,22 @@ type ListMyTokensRequestObject struct {
 
 type ListMyTokensResponseObject interface {
 	VisitListMyTokensResponse(w http.ResponseWriter) error
+}
+
+type ListMyTokens200JSONResponse struct {
+	Tokens []PersonalToken `json:"tokens"`
+}
+
+func (response ListMyTokens200JSONResponse) VisitListMyTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListMyTokens401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -1215,6 +1890,20 @@ type CreateMyTokenResponseObject interface {
 	VisitCreateMyTokenResponse(w http.ResponseWriter) error
 }
 
+type CreateMyToken201JSONResponse PersonalTokenCreated
+
+func (response CreateMyToken201JSONResponse) VisitCreateMyTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateMyToken401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response CreateMyToken401JSONResponse) VisitCreateMyTokenResponse(w http.ResponseWriter) error {
@@ -1249,6 +1938,14 @@ type RevokeMyTokenRequestObject struct {
 
 type RevokeMyTokenResponseObject interface {
 	VisitRevokeMyTokenResponse(w http.ResponseWriter) error
+}
+
+type RevokeMyToken204Response struct {
+}
+
+func (response RevokeMyToken204Response) VisitRevokeMyTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type RevokeMyToken401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -1308,6 +2005,9 @@ type StrictServerInterface interface {
 	// PauseMe Pause my account. Declared in v0 only so the kill-switch allowlist (ARCHITECTURE §16) names a real route; the Privacy center lane implements it.
 	// (POST /v1/me/pause)
 	PauseMe(ctx context.Context, request PauseMeRequestObject) (PauseMeResponseObject, error)
+	// GetMyPreferences Preferences. Never rate-limited by the CV cooldown (F2).
+	// (GET /v1/me/preferences)
+	GetMyPreferences(ctx context.Context, request GetMyPreferencesRequestObject) (GetMyPreferencesResponseObject, error)
 	// PutMyPreferences Preferences. Never rate-limited by the CV cooldown (F2).
 	// (PUT /v1/me/preferences)
 	PutMyPreferences(ctx context.Context, request PutMyPreferencesRequestObject) (PutMyPreferencesResponseObject, error)
@@ -1317,6 +2017,9 @@ type StrictServerInterface interface {
 	// PutMyProfile Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details.
 	// (PUT /v1/me/profile)
 	PutMyProfile(ctx context.Context, request PutMyProfileRequestObject) (PutMyProfileResponseObject, error)
+	// GetMySettings Locale and theme (ARCHITECTURE §12), for WP13's and WP18's forms.
+	// (GET /v1/me/settings)
+	GetMySettings(ctx context.Context, request GetMySettingsRequestObject) (GetMySettingsResponseObject, error)
 	// PatchMySettings Locale and theme (ARCHITECTURE §12).
 	// (PATCH /v1/me/settings)
 	PatchMySettings(ctx context.Context, request PatchMySettingsRequestObject) (PatchMySettingsResponseObject, error)
@@ -1479,6 +2182,13 @@ func (sh *strictHandler) UpdateJobStatus(w http.ResponseWriter, r *http.Request,
 
 	request.Id = id
 
+	var body UpdateJobStatusJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.UpdateJobStatus(ctx, request.(UpdateJobStatusRequestObject))
 	}
@@ -1595,9 +2305,40 @@ func (sh *strictHandler) PauseMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetMyPreferences operation middleware
+func (sh *strictHandler) GetMyPreferences(w http.ResponseWriter, r *http.Request) {
+	var request GetMyPreferencesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyPreferences(ctx, request.(GetMyPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyPreferencesResponseObject); ok {
+		if err := validResponse.VisitGetMyPreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PutMyPreferences operation middleware
 func (sh *strictHandler) PutMyPreferences(w http.ResponseWriter, r *http.Request) {
 	var request PutMyPreferencesRequestObject
+
+	var body PutMyPreferencesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.PutMyPreferences(ctx, request.(PutMyPreferencesRequestObject))
@@ -1667,6 +2408,30 @@ func (sh *strictHandler) PutMyProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutMyProfileResponseObject); ok {
 		if err := validResponse.VisitPutMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMySettings operation middleware
+func (sh *strictHandler) GetMySettings(w http.ResponseWriter, r *http.Request) {
+	var request GetMySettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMySettings(ctx, request.(GetMySettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMySettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMySettingsResponseObject); ok {
+		if err := validResponse.VisitGetMySettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

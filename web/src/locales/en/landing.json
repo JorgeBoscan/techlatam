@@ -1,0 +1,117 @@
+{
+  "hero": {
+    "eyebrow": "Free · for people in Latin America · every tech role",
+    "headingPrefix": "Tech jobs you can ",
+    "headingAccent": "actually take",
+    "headingSuffix": " from Latin America.",
+    "body": "Remote jobs worldwide that accept your country, plus local jobs in the region. Ranked against your profile every day, with every source shown and every score explained.",
+    "ctaSignIn": "Continue with Google",
+    "ctaConnectAi": "Connect your AI assistant",
+    "checkNoCv": "No CV files stored",
+    "checkNoTrackers": "No trackers",
+    "checkNoAutoApply": "We never apply for you",
+    "visualLabel": "Illustration of jobs ranked against your profile"
+  },
+  "sources": {
+    "label": "Sources we use:",
+    "credit": "How we credit them"
+  },
+  "howItWorks": {
+    "eyebrow": "How it works",
+    "heading": "From your CV to jobs you can apply to, in three steps.",
+    "steps": {
+      "step1": {
+        "number": "01",
+        "title": "Tell us about you",
+        "body": "Fill a short form, paste a profile, or let your AI assistant send it. Your CV file is never stored."
+      },
+      "step2": {
+        "number": "02",
+        "title": "We find jobs you can take",
+        "body": "Every day we collect tech jobs from sources that allow it and check which countries can apply."
+      },
+      "step3": {
+        "number": "03",
+        "title": "See why each one fits",
+        "body": "A score with its breakdown and a one-line reason. You apply on the official posting."
+      }
+    }
+  },
+  "connectAi": {
+    "eyebrow": "For your AI assistant",
+    "heading": "Ask “what’s new for me today?”",
+    "body": "Connect TechLatam to Claude, ChatGPT, Codex, Cursor or any assistant that supports MCP with one link. Your assistant reads your CV on your side and sends only your profile.",
+    "cta": "Connect your AI",
+    "demoPrompt": "What’s new for me on TechLatam today?",
+    "demoReply": "New matches are ranked for you every day, each one with its source and a score you can check.",
+    "demoCommand": "claude mcp add --transport http techlatam https://mcp.techlatam.dev"
+  },
+  "why": {
+    "eyebrow": "Why TechLatam",
+    "heading": "Built for how hiring works from Latin America.",
+    "cards": {
+      "card1": {
+        "title": "Only jobs you can take",
+        "body": "Eligibility from your country comes first. No more “remote, US only”.",
+        "ineligible": "Remote · US only",
+        "eligible": "Remote · Chile eligible"
+      },
+      "card2": {
+        "title": "Every source shown",
+        "body": "Each job says where it came from and links straight to it.",
+        "exampleTag": "Example posting",
+        "exampleSource": "via a source we credit"
+      },
+      "card3": {
+        "title": "Private by design",
+        "body": "No CV files or contact details stored. No trackers, ever.",
+        "cvCrossedOut": "CV.pdf",
+        "profilePill": "Profile",
+        "caption": "Contact details stay on your device"
+      },
+      "card4": {
+        "title": "Explainable",
+        "body": "Every score shows its breakdown. No black box.",
+        "rowSkills": "Skills",
+        "rowSeniority": "Seniority",
+        "rowSalary": "Salary",
+        "rowLanguages": "Languages"
+      }
+    }
+  },
+  "countries": {
+    "heading": "Tech jobs by country",
+    "allLink": "All countries",
+    "seeJobs": "See open roles"
+  },
+  "faq": {
+    "heading": "Questions",
+    "items": {
+      "item1": {
+        "question": "Is it really free?",
+        "answer": "Yes. There are no paid plans and nothing to unlock."
+      },
+      "item2": {
+        "question": "Where do the jobs come from?",
+        "answer": "From company job boards like Greenhouse, Lever and Ashby, and job boards whose terms allow it."
+      },
+      "item3": {
+        "question": "Do you apply for me?",
+        "answer": "No. You always apply on the official posting. We help you prepare."
+      },
+      "item4": {
+        "question": "What happens to my CV?",
+        "answer": "It is read to build your profile and then discarded. Your contact details stay on your device."
+      }
+    }
+  },
+  "finalCta": {
+    "heading": "Your next job, from where you already live.",
+    "body": "Sign in with Google and see today’s list in a few minutes.",
+    "cta": "Get started free"
+  },
+  "meta": {
+    "title": "TechLatam — Tech jobs you can actually take from Latin America",
+    "description": "Remote jobs worldwide that accept your country, plus local jobs in the region. Ranked against your profile every day, free, with every source shown."
+  }
+}

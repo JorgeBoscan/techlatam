@@ -1,0 +1,25 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "node e2e/checks/static-server.ts out 4460",
+      "startServerReadyPattern": "serving",
+      "url": [
+        "http://127.0.0.1:4460/en.html",
+        "http://127.0.0.1:4460/en/countries.html",
+        "http://127.0.0.1:4460/en/tech-jobs/mexico.html"
+      ],
+      "numberOfRuns": 3
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": ["error", { "minScore": 0.9 }],
+        "categories:accessibility": ["error", { "minScore": 0.95 }],
+        "categories:seo": ["error", { "minScore": 0.95 }]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": ".lighthouseci"
+    }
+  }
+}

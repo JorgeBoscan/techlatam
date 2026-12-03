@@ -1,0 +1,39 @@
+{
+  "heading": "Mis solicitudes",
+  "toolbar": {
+    "searchLabel": "Buscar",
+    "searchPlaceholder": "Buscar por puesto o empresa",
+    "searchScopeNote": "Busca solo entre las solicitudes ya cargadas en esta página.",
+    "showClosed": "Mostrar cerradas"
+  },
+  "view": {
+    "label": "Vista",
+    "board": "Tablero",
+    "list": "Lista"
+  },
+  "board": {
+    "columnCount": "{count} solicitudes",
+    "empty": "Nada en este estado"
+  },
+  "list": {
+    "groupCount": "{count} solicitudes"
+  },
+  "card": {
+    "statusMenuLabel": "Estado: {status}. Mover {title} en {company}",
+    "moveTo": "Mover a {status}"
+  },
+  "empty": {
+    "none": {
+      "heading": "Todavía no hay nada aquí",
+      "body": "Guarda un puesto desde Hoy para verlo aquí."
+    },
+    "noMatches": {
+      "heading": "Ninguna solicitud coincide con tu búsqueda",
+      "body": "Prueba con otro puesto o empresa."
+    }
+  },
+  "error": {
+    "heading": "No pudimos cargar tus solicitudes",
+    "body": "Algo salió mal. Por favor, inténtalo de nuevo."
+  }
+}
