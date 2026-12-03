@@ -5,4 +5,4 @@
 - Subagents in a worktree follow their own agent instructions, not the orchestrate skill.
 
 # Compact instructions
-When compacting, keep: the current goal, the active spec or work package path, files changed so far, decisions made in this session, open TODOs, and failing tests or lint errors with their messages. In the orchestrator session, also keep each active WP's id, worktree path and status, and any open questions to the maintainer. Drop exploration output, file listings, passing test output and subagent logs (keep only their reports).
+Keep as little as possible: mission slug, each active work package's id and lane, open questions to the maintainer, and the one failing test or lint error with its message. **Everything else is on disk** — `spec-kitty status`, the work package files and the event log reconstruct the rest, so retaining it only makes every later turn cost more. Drop exploration output, file listings, diffs, passing test output, subagent logs and reports, and any decision already written to `docs/DECISIONS.md` or a handover file.

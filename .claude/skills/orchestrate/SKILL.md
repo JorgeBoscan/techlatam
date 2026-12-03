@@ -11,6 +11,19 @@ If you are a subagent working inside a worktree, this skill isn't for you: follo
 
 ## Models
 
+**Two different identities, both required — do not confuse them.**
+
+| | What it is | Where it goes |
+|---|---|---|
+| `subagent_type` + `model` | Which agent definition runs, and on which model | The **Agent tool** spawn |
+| `--agent` / `--profile` | What Spec Kitty **records** as the actor | Every `spec-kitty` command that moves a work package |
+
+Getting the first right does nothing for the second. An implement transition recorded as `claude::` — tool but no profile — makes Spec Kitty's independence gate refuse the later approval outright (`REVIEW_NOT_INDEPENDENT`), because it needs a profile on **both** sides to prove the approver differs from the implementer. A genuine, independent review in hand does not help: the transition is refused, and the only ways out are re-emitting the claim with a real identity or having the maintainer record the approval. `--self-review-fallback --force` would write a false history; never use it.
+
+So: `--agent claude::implementer-ivan` (or `--agent claude --profile implementer-ivan`) on implement-side transitions, and the reviewer profile on approvals.
+
+**Set `subagent_type` and `model` on every spawn.** The table below is what the agent files declare, but frontmatter does not bind a spawn that omits the fields — an unset model inherits the orchestrator's. Measured across the v0 missions, one session spawned 63 subagents with no agent type at all and 37 of them silently ran on Opus.
+
 | Role | Runs as | Model | Effort |
 |---|---|---|---|
 | Planning (`/spec-kitty.specify`, `.plan`, `.tasks`) and orchestration | This main session | Opus (start with `claude --model opus`) | high |
@@ -30,6 +43,30 @@ Lane names and commands below match Spec Kitty 4.x at the time of writing (`plan
 
 Record who works on each WP with the agent identity `--agent claude:<model>:<profile>:<role>`, e.g. `claude:sonnet:wp-implementer:implementer`.
 
+## Before the loop: cap the work packages
+
+**Never run `/spec-kitty.tasks` as one shot.** It materialises whatever it generates, and what it generates is too fine: v0-01 produced 11 packages for a Makefile, a Compose file, a contract and some migrations; v0-06 produced 22 for a website. Each package costs a lane, a worktree, an `.env`, a port pair, a dispatch, a review and often two or three rework cycles — overhead that does not shrink with the size of the package.
+
+Use the three-command split and prune in the middle:
+
+```
+/spec-kitty.tasks-outline     # manifest only — nothing materialised yet
+    ↓  prune to 6–8 packages here
+/spec-kitty.tasks-packages
+/spec-kitty.tasks-finalize
+```
+
+Pruning rules: **merge anything under half a day's work**, and draw the boundary at **one package per owned file-set, not per subtask**. Two packages touching the same files should be one.
+
+## Before the loop: `/spec-kitty.analyze` is required
+
+**Never propose, start or spawn an implementer until `/spec-kitty.analyze` has run on this mission and its findings are resolved or explicitly accepted.** It is the cross-artifact consistency check between spec, plan and tasks, and it is cheap compared with discovering the same contradiction inside eleven work packages.
+
+- Run it after `/spec-kitty.tasks` is finalized and before anything in the Loop below.
+- Re-run it after any change to the spec, the plan or the work packages — including after a rejection that rewrites a WP.
+- Report its findings to the maintainer first. If one is being accepted rather than fixed, say so in one line and say why; do not let it pass silently.
+- If the maintainer asks to skip it, say what the skip risks and ask them to confirm. Their confirmation is the decision; record it in the mission.
+
 ## Loop
 1. Run `spec-kitty agent tasks status` and list WPs in `planned` whose dependencies are done or approved.
 2. Skip `[MAINTAINER]` WPs for implementation (AGENTS.md "Maintainer-written tasks"): a subagent may write the failing tests only if the WP says so; tell the maintainer the WP is ready for them.
@@ -38,9 +75,10 @@ Record who works on each WP with the agent identity `--agent claude:<model>:<pro
    - `spec-kitty implement WPxx` (add `--base WPyy` when it depends on another WP). Note the worktree path.
    - Copy `.env` into the worktree and set `TEST_DATABASE_URL` there to a database of its own, named after the WP (e.g. `…/techlatam_test_wp03`), so parallel test runs never share a database (AGENTS.md "Worktrees").
 5. Send the maintainer one line per WP: `▶ WPxx <title> — started`.
-6. Spawn one `wp-implementer` per WP with the brief below. Don't use Claude Code's own worktree isolation; Spec Kitty's worktree is the workspace.
+6. Spawn one `wp-implementer` per WP with the brief below, setting **both** `subagent_type` and `model` explicitly — `subagent_type: wp-implementer`, `model: sonnet`. Reviews are `subagent_type: wp-reviewer`, `model: opus`. Never rely on inheritance (an unset model inherits the orchestrator's, which is Opus) and never use `general-purpose` for work a defined agent covers: you lose the agent's brief, its effort setting, its output contract, and its restricted tool set — and a general-purpose agent explores more and burns more context for the same result. Don't use Claude Code's own worktree isolation; Spec Kitty's worktree is the workspace.
 7. When an implementer returns, act on its status (see "Acting on reports").
 8. Repeat until no WP is ready, then send a summary and wait.
+9. **Every 3–4 work packages, tell the maintainer you are at a safe point to restart or `/clear` this session.** Context re-read is this project's dominant cost — measured at 97.6% of all tokens — and an orchestrator at a full window pays roughly 500k per turn against ~20k for a fresh one, on every call including trivial ones. Mission state is on disk, so a restart loses nothing provided `spec-kitty status`, the work package files, the event log and a committed handover file carry what a cold session needs. A safe point means: no subagent running, every lane committed.
 
 ## Implementer brief (send this, filled in)
 - WP id and title, and the path of its WP file.
@@ -57,9 +95,23 @@ Record who works on each WP with the agent identity `--agent claude:<model>:<pro
   4. Reviewer says **APPROVE** → send the maintainer the review message (below).
   5. Reviewer says **CHANGES** → move the WP back to `planned` with the feedback (`--review-feedback-file`), and send a new `wp-implementer` to the same worktree with the brief plus the feedback. After **2** review rounds without approval, stop and ask the maintainer.
 - **BLOCKED:** send the maintainer the questions, prefixed with the WP id. When they answer, resume with a new `wp-implementer` in the same worktree, giving it the brief, the answers and the previous report.
-- **FAILED:** retry once with a new `wp-implementer` that gets the failure output. If that fails too, retry once more with the model overridden to **Opus**. If it still fails, report to the maintainer and leave the WP `in_progress`.
+- **FAILED:** first decide whether the work failed or the **account** did. A rate-limit death ("You've hit your session limit", "resets <time>") is **not** a task failure: a retry fails identically, and the ladder's last rung would spend Opus on an error that has nothing to do with the work. On a rate limit — stop dispatching entirely, sweep for salvage (below), record the stop state on disk, and wait for the reset. Otherwise: retry once with a new `wp-implementer` that gets the failure output; if that fails too, retry once more with the model overridden to **Opus**; if it still fails, report to the maintainer and leave the WP `in_progress`.
+- **After any abrupt stop, sweep every worktree** — not only the ones whose agents died, because reviewers run mutations too. Check three things in each: a dirty tree, `git stash list`, and `*.orig` / `*.rej` / `*.bak` / `*~`. A half-finished perturbation left in a working tree is the real hazard: the next implementer's `git checkout --` bakes it in. The exposure window is narrow — most agents die at their first tool call, before touching a file — but it is real, and the sweep is one command.
+- **If an agent died mid-edit, make a preservation commit before anything else.** You make it, not the implementer, explicitly labelled as preservation, with the body stating that nothing in it has been run or proven. That keeps the work, keeps it out of the evidence record, and leaves a clean tree so the next revert is safe.
 
 ## Messages to the maintainer
+
+**Ask the moment the question exists.** The maintainer steers from a phone and is the slowest resource in the loop; every minute a question sits unasked is a minute they could already have been answering. Not at the end of the work package, not when the subagents you dispatched come back, not batched for the end of the run.
+
+- **Never wait for in-flight work to finish before asking.** Dispatch, then ask.
+- **Never batch questions.** Two messages a minute apart beat one an hour late.
+- **Keep working while you wait.** Stop only if nothing else can proceed.
+- **A blocker is the most urgent message, not the least** — especially when the lane cannot even be marked blocked and the package sits in `in_progress` looking like progress.
+- **Every question goes through `AskUserQuestion`, never through prose.** The maintainer answers from a phone: an `AskUserQuestion` is one tap, a paragraph saying "what I need from you" is something they must read and retype. A question written in your response text is a question they did not receive. One question per decision, up to four per call, recommended option first, and each option says what it costs, what it risks and what it unblocks.
+- **Never claim to be waiting on the maintainer without a pending `AskUserQuestion`.** With no question on screen you are not waiting, you are stopped.
+- **Open-ended still uses the tool.** When there are no clean options, ask anyway and let them take `Other`. Never fall back to prose because the choice is hard to enumerate.
+- **A finding that changes a requirement is a question, not a note.** Charter and spec findings that would alter what the product must do go through the tool like any other decision.
+
 - Keep each message short; lead with the WP id; one WP per message unless summarizing.
 - Questions are numbered and answerable in one line (yes/no or a choice), with your recommendation.
 - Review message: `✅ WPxx <title> ready for review` + the implementer's SUMMARY + the reviewer's verdict in one line + anything in NOTES + `Approve / changes?`.
