@@ -155,6 +155,9 @@ is_allowed_domain() {
     # .terraform.lock.hcl by construction (not an identifier this project
     # controls).
     registry.terraform.io) return 0 ;;
+    # Google's public sign-in endpoints, the same for every Cognito pool
+    # (infra/modules/auth/idp.tf). Exact hosts only, never *.google.com.
+    accounts.google.com | people.googleapis.com | www.googleapis.com) return 0 ;;
     *) return 1 ;;
   esac
 }

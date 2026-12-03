@@ -173,6 +173,54 @@ run "mcp_other_negative_rejected" {
   ]
 }
 
+# --- GET /healthz reaches the api function ---------------------------------
+# Found by the first dev apply: without this route the gateway answered 404
+# itself. The route, its integration and its invoke permission are checked
+# together, because any one missing breaks the deploy health check.
+
+run "healthz_reaches_api" {
+  command = plan
+
+  override_resource {
+    target          = aws_apigatewayv2_api.this
+    override_during = plan
+    values = {
+      execution_arn = "arn:aws:execute-api:us-east-2:000000000000:fakeapi"
+    }
+  }
+  override_resource {
+    target          = aws_apigatewayv2_integration.api
+    override_during = plan
+    values          = { id = "fake-api-integration" }
+  }
+  override_resource {
+    target          = aws_apigatewayv2_integration.mcp
+    override_during = plan
+    values          = { id = "fake-mcp-integration" }
+  }
+
+  assert {
+    condition     = aws_apigatewayv2_route.healthz.route_key == "GET /healthz"
+    error_message = "GET /healthz must be routed at the root, where the contract and both deploy workflows expect it"
+  }
+  assert {
+    condition     = aws_apigatewayv2_route.healthz.target == "integrations/fake-api-integration"
+    error_message = "GET /healthz must go to the api function, not mcp"
+  }
+  assert {
+    condition     = aws_lambda_permission.healthz.source_arn == "arn:aws:execute-api:us-east-2:000000000000:fakeapi/$default/GET/healthz"
+    error_message = "API Gateway must be allowed to invoke the api function for GET /healthz, and the grant must cover nothing else"
+  }
+  assert {
+    condition     = aws_lambda_permission.healthz.function_name == aws_lambda_function.api.function_name
+    error_message = "the healthz permission must be on the api function"
+  }
+  assert {
+    condition     = length(aws_apigatewayv2_stage.this.route_settings) == 0
+    error_message = "healthz must have no route override, so the stage's default throttling applies to it"
+  }
+}
+
 # --- Per-route throttling for /mcp (T009 step 4) ---------------------------
 # Every other run in this file leaves both mcp_route_throttling_* inputs
 # null, so the dynamic "route_settings" block in main.tf never actually

@@ -128,6 +128,24 @@ run "dev_fixture" {
     error_message = "authorize_scopes must default to \"openid email profile\" (ARCHITECTURE §20.3)"
   }
 
+  # The keys Cognito fills in itself, with the values the first dev apply
+  # read back. Compared as a whole map: a missing key, a changed value or an
+  # extra key would each show up as a change on every later plan.
+  assert {
+    condition = tomap({
+      for k, v in aws_cognito_identity_provider.google.provider_details : k => v
+      if !contains(["client_id", "client_secret", "authorize_scopes"], k)
+      }) == tomap({
+      attributes_url                = "https://people.googleapis.com/v1/people/me?personFields="
+      attributes_url_add_attributes = "true"
+      authorize_url                 = "https://accounts.google.com/o/oauth2/v2/auth"
+      oidc_issuer                   = "https://accounts.google.com"
+      token_request_method          = "POST"
+      token_url                     = "https://www.googleapis.com/oauth2/v4/token"
+    })
+    error_message = "provider_details must declare exactly the six values Cognito sets itself, or every plan shows a change"
+  }
+
   # Group 2 — the attribute mapping is a closed, exactly-three-entry map.
   assert {
     condition = aws_cognito_identity_provider.google.attribute_mapping == tomap({

@@ -60,6 +60,17 @@ resource "aws_cognito_identity_provider" "google" {
     client_id        = data.aws_ssm_parameter.google_client_id.value
     client_secret    = data.aws_ssm_parameter.google_client_secret.value
     authorize_scopes = var.google_authorize_scopes
+
+    # Cognito fills these in itself. They are declared with the values it
+    # returned after the first dev apply, because leaving them out makes
+    # every plan try to remove them. Not ignore_changes: that would also hide
+    # drift in the client id, the secret and the scopes.
+    attributes_url                = "https://people.googleapis.com/v1/people/me?personFields="
+    attributes_url_add_attributes = "true"
+    authorize_url                 = "https://accounts.google.com/o/oauth2/v2/auth"
+    oidc_issuer                   = "https://accounts.google.com"
+    token_request_method          = "POST"
+    token_url                     = "https://www.googleapis.com/oauth2/v4/token"
   }
 
   # Exactly the three documented claims (ARCHITECTURE §20.3) — a closed

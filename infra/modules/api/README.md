@@ -1,7 +1,7 @@
 # infra/modules/api
 
 One throttled HTTP API (API Gateway v2) in front of two Lambda functions,
-`api` (`/v1/*`) and `mcp` (`/mcp`), both running the existing `cmd/api` and
+`api` (`/v1/*` and `GET /healthz`) and `mcp` (`/mcp`), both running the existing `cmd/api` and
 `cmd/mcp` binaries unmodified behind the AWS Lambda Web Adapter layer
 (FR-003, FR-004, FR-008, FR-016, NFR-003, SC-006).
 
@@ -117,8 +117,9 @@ API gains nothing from edge caching.
   `mcp_` equivalents are what WP06's alias records need — **not** a
   CloudFront distribution domain/zone, because there is no distribution in
   this path anymore. Both mappings are **root** (`/`) mappings of this
-  API's one `$default` stage, so `api.<domain>/mcp` and
-  `mcp.<domain>/v1/*` both answer too — harmless, since both hostnames
+  API's one `$default` stage, so `api.<domain>/mcp`,
+  `mcp.<domain>/v1/*` and `mcp.<domain>/healthz` (which checks the api
+  function, not mcp) all answer too — harmless, since both hostnames
   share the same auth and the same gateway-level throttling, but the two
   hostnames are not a path boundary and should not be treated as one.
 - **The default `execute-api` endpoint is an input, `var.disable_default_endpoint`,
@@ -167,9 +168,10 @@ API gains nothing from edge caching.
   `var.throttling_burst_limit`), not a per-caller policy.
 - **No AI, no email, no queue** (C-008): no Lambda in this module calls an
   LLM provider, sends mail, or is configured with a dead-letter queue.
-- **No native API Gateway authorizer**: `ANY /v1/{proxy+}` and `ANY /mcp`
-  both have `authorization_type` left at its default (`NONE`).
-  Authorization happens inside the application (Cognito JWT or personal
+- **No native API Gateway authorizer**: `ANY /v1/{proxy+}`, `ANY /mcp` and
+  `GET /healthz` all have `authorization_type` left at its default (`NONE`).
+  `/healthz` is public by contract; for the other two,
+  authorization happens inside the application (Cognito JWT or personal
   token, ARCHITECTURE §16's `AuthMiddleware`) — the same decision research
   R3 makes for throttling, applied consistently to authorization.
 
