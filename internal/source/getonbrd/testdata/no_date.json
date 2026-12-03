@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "id": "no-published-date",
+      "type": "job",
+      "attributes": {
+        "title": "No Published Date Stated",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>This posting states no published_at at all.</p>"
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-no-date" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 1 },
+  "links": {}
+}

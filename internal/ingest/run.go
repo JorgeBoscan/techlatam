@@ -1,0 +1,674 @@
+// Package ingest: this file (run.go, WP09 T052-T055) is the run itself --
+// RunIngestion, the package-level entry point docs/ARCHITECTURE.md §6.2
+// describes, independent of any deployment (WP11's `main` is the one
+// production caller; this package's own tests drive it directly).
+//
+// Three properties outrank everything else here (FR-014, FR-017, FR-018):
+//
+//   - One task's error never cancels the run. Every task runs through a
+//     plain worker-bounded pool with per-task error collection, never an
+//     error-cancelling errgroup -- the single most consequential line in
+//     this file is the one that makes a task's own error return nil to
+//     the pool.
+//   - A reply that failed produces no misses. The per-target trust
+//     verdict this file returns (RunResult.Targets) is computed per task,
+//     never per source, so a company that answered establishes absence
+//     for its own postings even when a sibling company at the same
+//     source failed (WP10 consumes this, not the source-level outcome).
+//   - Resume is keyed on outcome AND date, from the injected clock
+//     (Deps.Now), never time.Now() read inline -- and a crashed run
+//     (outcome 'ok' with a null finished_at) is never mistaken for a
+//     finished one.
+package ingest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"golang.org/x/sync/errgroup"
+
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/source"
+	"github.com/JorgeBoscan/techlatam/internal/source/ashby"
+	"github.com/JorgeBoscan/techlatam/internal/source/getonbrd"
+	"github.com/JorgeBoscan/techlatam/internal/source/greenhouse"
+	"github.com/JorgeBoscan/techlatam/internal/source/lever"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+// maxBoardPages bounds how many pages run.go ever walks for one
+// board-kind task, regardless of what a reply's meta.page and
+// total_pages claim. WP05's reviewer found that ListPage trusts the
+// reply's own page number: a board that always answers "page: 1" while
+// claiming a further page would otherwise make this walk spin forever.
+// The bound is generous for any board this mission's sources actually
+// publish (at getonbrd.go's perPage of 50, 200 pages is 10,000 postings)
+// and deliberately explicit rather than left to the per-task timeout,
+// which would still eventually stop a runaway walk but only after
+// burning the run's time budget on it.
+//
+// ponytail: a fixed ceiling, not a configured one -- sources/limits.yaml
+// has no field for it (contracts/sources-limits.md's schema closes
+// additionalProperties), and no board this mission collects from is
+// anywhere near this size. Raise it, or make it configurable, only if a
+// real board's page count ever approaches it.
+const maxBoardPages = 200
+
+// maxErrorChars bounds the error text FinishSourceRun writes.
+// contracts/source-adapter.md and C-006 both treat a source's reply as
+// untrusted; this is this file's own version of source.MaxTitleChars's
+// "clip at the boundary, never store unbounded" rule, sized generously
+// for a stack-less Go error chain while still refusing to carry a
+// posting's description.
+const maxErrorChars = 500
+
+// Deps carries everything RunIngestion needs, injected rather than read
+// from a global or from time.Now() -- so a test can supply an httptest
+// client, an in-memory clock, and its own database connection pool
+// without any package-level state (T052 step 1).
+type Deps struct {
+	// Client is the one polite HTTP client every adapter shares (WP03);
+	// RunIngestion builds no client of its own and adds no second
+	// concurrency limiter -- the client's gates are the only ones.
+	Client *source.Client
+
+	// DB is the database every write in this run goes through: Upsert's
+	// job/features pair, RecordBoardEmployer, Promote, and the run
+	// record itself (StartSourceRun, FinishSourceRun, GetSourceRun).
+	DB DB
+
+	// Validator backs Upsert's attribution validation (C-007).
+	Validator *schema.Validator
+
+	// Limits is sources/limits.yaml, already loaded: the run-wide bounds
+	// and the authoritative list of configured sources, enabled or not.
+	Limits source.Limits
+
+	// Now returns the moment this run uses for "today" -- resume's date
+	// comparison and every started_at/finished_at this run writes. Never
+	// time.Now() read inline, so a test can hold a day fixed or advance
+	// it (T055 step 3).
+	Now func() time.Time
+}
+
+// SourceOutcome is one enabled source's part of a run's RunResult: what
+// FinishSourceRun wrote, kept alongside the trust verdicts so a caller
+// never has to re-read source_runs to see what just happened (NFR-014).
+type SourceOutcome struct {
+	Source   string
+	Outcome  string // "ok" | "failed" | "partial"
+	Error    string
+	Returned int
+	Stored   int
+	Updated  int
+	Rejected int
+}
+
+// TargetTrust is one task's verdict: whether its reply succeeded, and
+// the posting URLs it returned when it did. WP10's miss ladder consumes
+// this, never SourceOutcome, because a `partial` source's record must
+// not suppress closure for the targets that actually answered (T053
+// step 6; finding A1).
+type TargetTrust struct {
+	Source  string
+	Target  string // a curated company's board identifier, or "" for a board-kind task (the whole board is one target)
+	Trusted bool
+	URLs    []string
+}
+
+// RunResult is everything one call to RunIngestion produced.
+type RunResult struct {
+	Sources []SourceOutcome
+	Targets []TargetTrust
+}
+
+// adapterSet is every adapter RunIngestion built for this run, keyed by
+// source key: list for an "ats" kind source (the plain source.Source
+// interface is enough -- one request, no pagination), board for a
+// "board" kind source (the richer getonbrd.Adapter, whose ListPage this
+// file's walkBoard drives directly; see task.go's buildBoardTasks for
+// why a board's pages are never separate, pool-scheduled tasks).
+type adapterSet struct {
+	list  map[string]source.Source
+	board map[string]*getonbrd.Adapter
+}
+
+// sourceTally is one source's running counts, accumulated across every
+// task that belongs to it -- possibly from many goroutines at once
+// (accumulator guards every field below with its own mutex; sourceTally
+// itself is never shared without it).
+//
+// anySuccess and anyFailure are tracked separately, rather than counting
+// tasks succeeded vs. failed, because a single board-kind task can be
+// BOTH: its earlier pages answering (anySuccess) and a later one failing
+// (anyFailure), T053 step 3's own "partial" case. Counting whole tasks
+// could never produce "partial" from one task alone -- classify needs
+// to ask "did anything work" and "did anything fail", not "how many
+// tasks of each".
+type sourceTally struct {
+	returned, stored, updated, rejected int
+	anySuccess, anyFailure              bool
+	failures                            []string
+}
+
+// accumulator collects every task's outcome across the whole pool
+// (runTasks launches one goroutine per task, bounded by the global
+// concurrency gate), so every method here is safe for concurrent use.
+// It never cancels or blocks a task -- see runTasks -- it only ever
+// records what already happened.
+type accumulator struct {
+	mu      sync.Mutex
+	sources map[string]*sourceTally
+	targets []TargetTrust
+}
+
+// buildAdapters wires deps.Client into one adapter per enabled source in
+// deps.Limits. The four source keys are mission-fixed (C-001; also
+// enforced by schemas/data/sources/limits.json's key enum), so this
+// mapping is wiring, not a business rule that belongs in configuration.
+func buildAdapters(deps Deps) (adapterSet, error) {
+	set := adapterSet{list: map[string]source.Source{}, board: map[string]*getonbrd.Adapter{}}
+	for _, s := range deps.Limits.Sources() {
+		if !s.Enabled {
+			continue
+		}
+		switch s.Key {
+		case "greenhouse":
+			set.list[s.Key] = greenhouse.New(deps.Client)
+		case "lever":
+			set.list[s.Key] = lever.New(deps.Client)
+		case "ashby":
+			set.list[s.Key] = ashby.New(deps.Client)
+		case "getonbrd":
+			set.board[s.Key] = getonbrd.New(deps.Client, s.Attribution)
+		default:
+			return adapterSet{}, fmt.Errorf(
+				"ingest: run: source %q has no adapter wired in this mission (C-001)",
+				s.Key,
+			)
+		}
+	}
+	return set, nil
+}
+
+// RunIngestion runs every enabled source's part of today's collection:
+// one row per enabled source is started (unless resume skips it),
+// tasks.go's candidate tasks run under a worker-bounded pool, and each
+// source's outcome, counts and failure text are written to the run
+// record before this returns.
+//
+// tasks is the FULL day's candidate list (task.go's BuildTasks' output);
+// RunIngestion itself decides, per source, which of them actually run
+// (resumeSkip). It returns an error -- naming every failed or partial
+// source -- when at least one source did not finish cleanly, so a
+// caller's exit status reflects it without reading the record (FR-017).
+func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, error) {
+	adapters, err := buildAdapters(deps)
+	if err != nil {
+		return RunResult{}, err
+	}
+
+	q := store.New(deps.DB)
+	now := deps.Now()
+	bySource := indexTasksBySource(tasks)
+
+	acc := newAccumulator()
+	active, runnable, err := startSources(ctx, q, deps.Limits, bySource, acc, now)
+	if err != nil {
+		return RunResult{}, err
+	}
+
+	runTasks(ctx, runnable, deps, adapters, acc)
+
+	result, failed := finishSources(ctx, q, active, acc, now)
+	if len(failed) > 0 {
+		return result, fmt.Errorf("ingest: run: source(s) failed or partial: %s", strings.Join(failed, ", "))
+	}
+	return result, nil
+}
+
+// startSources opens every enabled, non-skipped source's run record
+// (T053 step 1) and returns, in sources/limits.yaml's own order: the
+// list of sources now active for this run, and every task belonging to
+// one of them. A skipped source's tasks are dropped entirely -- no
+// tasks, no requests (T055).
+func startSources(
+	ctx context.Context,
+	q *store.Queries,
+	lim source.Limits,
+	bySource map[string][]Task,
+	acc *accumulator,
+	now time.Time,
+) (active []string, runnable []Task, err error) {
+	for _, s := range lim.Sources() {
+		if !s.Enabled {
+			continue
+		}
+		skip, skipErr := resumeSkip(ctx, q, s.Key, now)
+		if skipErr != nil {
+			return nil, nil, fmt.Errorf("ingest: run: resume check %q: %w", s.Key, skipErr)
+		}
+		if skip {
+			continue
+		}
+		if startErr := q.StartSourceRun(ctx, store.StartSourceRunParams{
+			Source: s.Key, StartedAt: pgtype.Timestamptz{Time: now, Valid: true},
+		}); startErr != nil {
+			return nil, nil, fmt.Errorf("ingest: run: start %q: %w", s.Key, startErr)
+		}
+		active = append(active, s.Key)
+		acc.ensure(s.Key) // guarantee a row even for a source with zero tasks today
+		runnable = append(runnable, bySource[s.Key]...)
+	}
+	return active, runnable, nil
+}
+
+// resumeSkip reports whether src's latest run record means "already done
+// today": outcome 'ok' AND a non-null finished_at AND that moment falls
+// on now's date (T055 step 1b). A row absent entirely, a non-'ok'
+// outcome, an in-flight row (finished_at null -- a crashed run, however
+// its outcome reads), or an 'ok' row from an earlier date are all "do not
+// skip" -- never the other way around, since skipping exactly the
+// sources a restart exists to recover would defeat FR-018.
+func resumeSkip(ctx context.Context, q *store.Queries, src string, now time.Time) (bool, error) {
+	row, err := q.GetSourceRun(ctx, src)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("get source run %q: %w", src, err)
+	}
+	if row.Outcome != "ok" || !row.FinishedAt.Valid {
+		return false, nil
+	}
+	return sameUTCDate(row.FinishedAt.Time, now), nil
+}
+
+// sameUTCDate compares a and b's calendar date in UTC, since every
+// moment this run reads or writes (started_at, finished_at, Deps.Now)
+// is a timestamptz already normalised to UTC by the database and by this
+// file's own callers.
+func sameUTCDate(a, b time.Time) bool {
+	ay, am, ad := a.UTC().Date()
+	by, bm, bd := b.UTC().Date()
+	return ay == by && am == bm && ad == bd
+}
+
+// indexTasksBySource groups tasks by their source key, preserving each
+// group's original relative order.
+func indexTasksBySource(tasks []Task) map[string][]Task {
+	out := make(map[string][]Task)
+	for _, t := range tasks {
+		out[t.Source] = append(out[t.Source], t)
+	}
+	return out
+}
+
+// runTasks runs every task in tasks under a pool bounded at the run's
+// global concurrency -- a worker bound, not a second rate or
+// concurrency limiter; the client remains the sole authority on both
+// (T052 step 2). A task's own error is collected (runOneTask, via acc)
+// and never returned to the group, which is what stops one failure from
+// cancelling every other task in flight (T052 step 3; this is the single
+// most consequential line in this file). ctx cancellation stops new
+// tasks from starting; an already-dispatched one finishes or fails on
+// its own per-task deadline (T052 step 4).
+func runTasks(ctx context.Context, tasks []Task, deps Deps, adapters adapterSet, acc *accumulator) {
+	g := new(errgroup.Group)
+	g.SetLimit(deps.Limits.Run.GlobalConcurrency)
+	for _, task := range tasks {
+		if ctx.Err() != nil {
+			break
+		}
+		g.Go(func() error {
+			runOneTask(ctx, task, deps, adapters, acc)
+			return nil // a task's own failure must never cancel the group (T052 step 3)
+		})
+	}
+	_ = g.Wait()
+}
+
+// runOneTask runs one task end to end -- adapter, excerpt and upsert, all
+// through deps -- within a per-task deadline (T052 step 5, NFR-008), and
+// records its outcome against acc: a trust verdict always, a promotion
+// only on a curated company's full success (company.go's Promote).
+//
+// fetchTarget's error and its partial results are not mutually
+// exclusive: walkBoard returns whatever pages it collected before a
+// later one failed, alongside that failure (T053 step 3's board-page
+// case). Nothing collected (fetchErr != nil and nothing came back) is a
+// full failure; something collected despite an error is stored, same as
+// any success, but the task is still recorded as a partial failure --
+// untrusted for closure (acc.partialFail), since an incomplete walk must
+// never be mistaken for "that board published only this much today".
+func runOneTask(ctx context.Context, task Task, deps Deps, adapters adapterSet, acc *accumulator) {
+	taskCtx, cancel := context.WithTimeout(ctx, deps.Limits.Run.TaskTimeout)
+	defer cancel()
+
+	jobs, rejections, fetchErr := fetchTarget(taskCtx, task, adapters)
+	if fetchErr != nil && len(jobs) == 0 && len(rejections) == 0 {
+		acc.fail(task, fetchErr)
+		return
+	}
+
+	q := store.New(deps.DB)
+	urls, storeErr := storeJobs(taskCtx, deps, q, task, jobs, rejections, acc)
+	if storeErr != nil {
+		acc.fail(task, storeErr)
+		return
+	}
+	if fetchErr != nil {
+		acc.partialFail(task, fetchErr)
+		return
+	}
+
+	if task.isCuratedCompany() {
+		if err := Promote(taskCtx, q, task.Company, deps.Now()); err != nil {
+			acc.fail(task, fmt.Errorf("promote: %w", err))
+			return
+		}
+	}
+	acc.succeed(task, urls)
+}
+
+// fetchTarget dispatches task to its adapter: a board-kind task walks
+// every page via walkBoard; an "ats" kind task makes the one request its
+// curated company needs.
+func fetchTarget(ctx context.Context, task Task, adapters adapterSet) ([]source.RawJob, []source.Rejection, error) {
+	if board, ok := adapters.board[task.Source]; ok {
+		return walkBoard(ctx, board, task.Target)
+	}
+	ad, ok := adapters.list[task.Source]
+	if !ok {
+		return nil, nil, fmt.Errorf("ingest: run: %s: no adapter configured for this source", task)
+	}
+	return ad.List(ctx, task.Target)
+}
+
+// walkBoard drives getonbrd.ListPage across every page of one board,
+// strictly in order, until a page states no further one exists, a page
+// fails, or the walk has not finished within maxBoardPages (T052,
+// FR-014's bounded-walk finding). It always returns whatever jobs and
+// rejections it collected before stopping, alongside the error when
+// there is one: a later page's failure, or hitting the bound, must not
+// discard an earlier page's results (T053 step 3) -- runOneTask is what
+// decides those results are stored but the whole board stays untrusted
+// for closure, never this function.
+func walkBoard(
+	ctx context.Context,
+	adapter *getonbrd.Adapter,
+	start string,
+) ([]source.RawJob, []source.Rejection, error) {
+	var jobs []source.RawJob
+	var rejections []source.Rejection
+	target := start
+	for i := 0; i < maxBoardPages; i++ {
+		page, err := adapter.ListPage(ctx, target)
+		if err != nil {
+			return jobs, rejections, fmt.Errorf("board walk page %q: %w", target, err)
+		}
+		jobs = append(jobs, page.Jobs...)
+		rejections = append(rejections, page.Rejections...)
+		if !page.HasNext {
+			return jobs, rejections, nil
+		}
+		target = page.NextTarget
+	}
+	return jobs, rejections, fmt.Errorf(
+		"board walk: did not finish within %d pages (stuck requesting %q) -- refusing to walk further",
+		maxBoardPages,
+		target,
+	)
+}
+
+// storeJobs upserts every job this task's reply translated and converts
+// every rejection the adapter itself reported (RejectAdapter), tallying
+// both against acc. It returns the URLs of every posting that reached
+// the database (new, changed, reopened or unchanged) -- never a
+// rejected one -- for the caller's trust verdict.
+func storeJobs(
+	ctx context.Context, deps Deps, q *store.Queries, task Task, jobs []source.RawJob, rejections []source.Rejection,
+	acc *accumulator,
+) ([]string, error) {
+	urls := make([]string, 0, len(jobs))
+	for _, raw := range jobs {
+		companyID, err := companyIDFor(ctx, q, task, raw)
+		if err != nil {
+			return nil, err
+		}
+		res, err := Upsert(ctx, deps.DB, deps.Validator, companyID, raw, deps.Limits)
+		if err != nil {
+			return nil, err
+		}
+		acc.addOutcome(task.Source, res.Outcome)
+		if res.Outcome != OutcomeRejected {
+			urls = append(urls, res.URL)
+		}
+	}
+	for _, rej := range rejections {
+		RejectAdapter(task.Source, rej)
+		acc.addOutcome(task.Source, OutcomeRejected)
+	}
+	acc.addReturned(task.Source, len(jobs)+len(rejections))
+	return urls, nil
+}
+
+// companyIDFor resolves the company id Upsert needs: a curated company's
+// id, already known from task.Company, or -- for a board-kind task -- the
+// discovered employer's id, from raw.EmployerName via RecordBoardEmployer
+// (company.go), computed once per job since a board reply names its
+// employer per posting, never once for the whole board.
+func companyIDFor(ctx context.Context, q *store.Queries, task Task, raw source.RawJob) (pgtype.UUID, error) {
+	if task.Company.ID.Valid {
+		return task.Company.ID, nil
+	}
+	c, err := RecordBoardEmployer(ctx, q, task.Source, raw.EmployerName)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+	return c.ID, nil
+}
+
+// finishSources writes FinishSourceRun for every source in active (in
+// its given order) from acc's final tally, and returns the assembled
+// Result together with the subset of active that did not finish 'ok' --
+// the names RunIngestion's own returned error reports (T054).
+func finishSources(
+	ctx context.Context, q *store.Queries, active []string, acc *accumulator, now time.Time,
+) (RunResult, []string) {
+	var result RunResult
+	var failed []string
+	for _, src := range active {
+		t := acc.snapshot(src)
+		outcome, errText := classify(t)
+		if finishErr := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
+			Source:     src,
+			Outcome:    outcome,
+			Returned:   int32(t.returned), //nolint:gosec // bounded by one run's postings, never near int32's range
+			Stored:     int32(t.stored),   //nolint:gosec // bounded by one run's postings, never near int32's range
+			Updated:    int32(t.updated),  //nolint:gosec // bounded by one run's postings, never near int32's range
+			Rejected:   int32(t.rejected), //nolint:gosec // bounded by one run's postings, never near int32's range
+			FinishedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			Error:      optionalText(errText),
+		}); finishErr != nil {
+			slog.Error("ingest: run: finish source run failed", "source", src, "error", finishErr)
+		}
+
+		result.Sources = append(result.Sources, SourceOutcome{
+			Source: src, Outcome: outcome, Error: errText,
+			Returned: t.returned, Stored: t.stored, Updated: t.updated, Rejected: t.rejected,
+		})
+		if outcome != "ok" {
+			failed = append(failed, src)
+		}
+	}
+	result.Targets = acc.targetsSnapshot()
+	return result, failed
+}
+
+// classify decides one source's outcome from its tally (T053 step 3): no
+// failure at all is 'ok' with no error; a failure with nothing ever
+// succeeding is 'failed'; a failure alongside at least one success --
+// whether that is a second company answering while a first one did not,
+// or the same board-kind task's earlier pages answering before a later
+// one failed -- is 'partial'. A non-'ok' outcome always carries a
+// non-empty, length-bounded error text (source_runs' own check
+// constraint; T053 steps 4-5).
+func classify(t sourceTally) (outcome, errText string) {
+	if !t.anyFailure {
+		return "ok", ""
+	}
+	text := truncateError(strings.Join(t.failures, "; "))
+	if !t.anySuccess {
+		return "failed", text
+	}
+	return "partial", text
+}
+
+// truncateError clips s to maxErrorChars on a rune boundary -- the
+// failure text is built from adapter and upsert errors, which name a
+// status code, a target or a field, never a posting's description
+// (C-006), but it is still third-party-influenced and must never reach
+// the database unbounded.
+func truncateError(s string) string {
+	r := []rune(s)
+	if len(r) <= maxErrorChars {
+		return s
+	}
+	return string(r[:maxErrorChars])
+}
+
+// newAccumulator returns an empty accumulator; no field needs a
+// constructor argument since every value here starts at zero.
+func newAccumulator() *accumulator {
+	return &accumulator{sources: make(map[string]*sourceTally)}
+}
+
+// ensure returns src's tally, creating an empty one on first use -- so a
+// source with zero tasks today still gets a tally (and so a row) rather
+// than being absent from the accumulator entirely.
+func (a *accumulator) ensure(src string) *sourceTally {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.ensureLocked(src)
+}
+
+func (a *accumulator) ensureLocked(src string) *sourceTally {
+	t, ok := a.sources[src]
+	if !ok {
+		t = &sourceTally{}
+		a.sources[src] = t
+	}
+	return t
+}
+
+// addOutcome tallies one posting's Upsert outcome against src: a new
+// posting counts as stored, a changed or reopened one as updated (both
+// mean "the source's record of this posting changed"; data-model.md's
+// own "updated" column has no separate bucket for a reopen), a rejected
+// one as rejected, and an unchanged posting advances no counter here --
+// source_runs has no column for it (its content is implied by
+// returned - stored - updated - rejected).
+func (a *accumulator) addOutcome(src string, outcome Outcome) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	t := a.ensureLocked(src)
+	switch outcome {
+	case OutcomeStored:
+		t.stored++
+	case OutcomeUpdated, OutcomeReopened:
+		t.updated++
+	case OutcomeRejected:
+		t.rejected++
+	case OutcomeUnchanged:
+		// no column tracks this bucket; see the comment above.
+	}
+}
+
+// addReturned adds n to src's "postings the source returned" count: the
+// jobs an adapter translated plus the rejections it reported, since both
+// were present in the reply (data-model.md's own description of
+// "returned").
+func (a *accumulator) addReturned(src string, n int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.ensureLocked(src).returned += n
+}
+
+// succeed records task as having completed fully and successfully: a
+// success for its source, and a trusted verdict naming the URLs it
+// returned.
+func (a *accumulator) succeed(task Task, urls []string) {
+	a.mu.Lock()
+	a.ensureLocked(task.Source).anySuccess = true
+	a.mu.Unlock()
+	a.addTrust(task, true, urls)
+}
+
+// fail records task as a total failure -- nothing of it succeeded: a
+// failure for its source and no success, the failure logged once (never
+// the posting text a rejection might otherwise carry -- err here is
+// always an adapter or upsert error naming a status, a target or a
+// field, per C-006), and an untrusted verdict with no URLs.
+func (a *accumulator) fail(task Task, err error) {
+	a.recordFailure(task, err)
+	a.addTrust(task, false, nil)
+}
+
+// partialFail records task as having collected something before
+// failing -- a board's earlier pages, say -- so it counts as BOTH a
+// success and a failure for its source (T053 step 3's own "partial"
+// case; see sourceTally's comment). What it did collect was already
+// stored by the caller before this is called; the trust verdict is
+// still untrusted with no URLs, since an incomplete walk must never
+// read as "that's everything this target published" (finding A1).
+func (a *accumulator) partialFail(task Task, err error) {
+	a.mu.Lock()
+	a.ensureLocked(task.Source).anySuccess = true
+	a.mu.Unlock()
+	a.recordFailure(task, err)
+	a.addTrust(task, false, nil)
+}
+
+// recordFailure marks src's tally as having seen at least one failure
+// and appends the failure text, shared by fail and partialFail.
+func (a *accumulator) recordFailure(task Task, err error) {
+	a.mu.Lock()
+	t := a.ensureLocked(task.Source)
+	t.anyFailure = true
+	t.failures = append(t.failures, fmt.Sprintf("%s: %v", task, err))
+	a.mu.Unlock()
+	slog.Warn("ingest: run: task failed", "source", task.Source, "target", task.Target, "error", err)
+}
+
+// addTrust appends task's per-target trust verdict.
+func (a *accumulator) addTrust(task Task, trusted bool, urls []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.targets = append(a.targets, TargetTrust{
+		Source: task.Source, Target: task.trustTarget(), Trusted: trusted, URLs: urls,
+	})
+}
+
+// snapshot returns a copy of src's tally (ensure never mutates the
+// original's slice header concurrently with a reader) once the pool has
+// finished and no further writer can race it.
+func (a *accumulator) snapshot(src string) sourceTally {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return *a.ensureLocked(src)
+}
+
+// targetsSnapshot returns a copy of every trust verdict recorded so far.
+func (a *accumulator) targetsSnapshot() []TargetTrust {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]TargetTrust(nil), a.targets...)
+}

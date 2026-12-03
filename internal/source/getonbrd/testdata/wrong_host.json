@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "id": "ats-shaped-link",
+      "type": "job",
+      "attributes": {
+        "title": "ATS-Shaped Link",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>This links.public_url points at an ATS, not Get on Board's own page.</p>",
+        "published_at": 1796268000
+      },
+      "links": { "public_url": "https://boards-api.greenhouse.io/v1/boards/invented-meridian/jobs/12" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 1 },
+  "links": {}
+}

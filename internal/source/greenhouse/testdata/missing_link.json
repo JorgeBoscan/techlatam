@@ -1,0 +1,18 @@
+{
+  "jobs": [
+    {
+      "id": 2001,
+      "title": "Has A Link",
+      "absolute_url": "https://job-boards.greenhouse.io/invented-nebula/jobs/2001",
+      "content": "<p>This one is fine.</p>",
+      "first_published_at": "2026-10-03T09:00:00-05:00"
+    },
+    {
+      "id": 2002,
+      "title": "Missing Its Link",
+      "absolute_url": "",
+      "content": "<p>This one has no absolute_url.</p>"
+    }
+  ],
+  "meta": { "total": 2 }
+}

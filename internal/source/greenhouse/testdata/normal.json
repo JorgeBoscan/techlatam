@@ -1,0 +1,29 @@
+{
+  "jobs": [
+    {
+      "id": 1001,
+      "title": "Backend Engineer",
+      "absolute_url": "https://job-boards.greenhouse.io/invented-nebula/jobs/1001",
+      "content": "<p>Build invented things at Nebula Labs (a made-up company for tests).</p>",
+      "first_published_at": "2026-10-01T09:00:00-05:00",
+      "location": { "name": "Remote - LATAM" }
+    },
+    {
+      "id": 1002,
+      "title": "Product Designer",
+      "absolute_url": "https://job-boards.greenhouse.io/invented-nebula/jobs/1002",
+      "content": "<p>Design invented things at Nebula Labs.</p>",
+      "first_published_at": "2026-10-02T09:00:00-05:00",
+      "location": { "name": "Remote - Argentina" }
+    },
+    {
+      "id": 1002,
+      "title": "Product Designer",
+      "absolute_url": "https://job-boards.greenhouse.io/invented-nebula/jobs/1002",
+      "content": "<p>Design invented things at Nebula Labs.</p>",
+      "first_published_at": "2026-10-02T09:00:00-05:00",
+      "location": { "name": "Remote - Argentina" }
+    }
+  ],
+  "meta": { "total": 3 }
+}

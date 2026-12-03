@@ -1,0 +1,18 @@
+{
+  "jobs": [
+    {
+      "id": "job-8001",
+      "title": "Compensation Included Role",
+      "jobUrl": "https://jobs.ashbyhq.com/invented-zenith/job-8001",
+      "descriptionHtml": "<p>Zenith Avionics role with structured compensation in the reply (a made-up company for tests).</p>",
+      "publishedAt": "2026-10-07T09:00:00-05:00",
+      "compensation": {
+        "compensationTierSummary": "$120K - $150K",
+        "scrapeableCompensationSalarySummary": "$120,000 - $150,000 USD",
+        "summaryComponents": [
+          { "compensationType": "Salary", "currencyCode": "USD", "minValue": 120000, "maxValue": 150000, "interval": "Yearly" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "id": "renamed-envelope-key",
+      "type": "job",
+      "attributes": {
+        "title": "Renamed Envelope Key",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>This reply's top-level key is \"results\", not \"data\".</p>",
+        "published_at": 1796528400
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-9" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 1 },
+  "links": {}
+}

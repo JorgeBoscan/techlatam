@@ -34,6 +34,7 @@ var SchemaByPath = map[string]string{
 	"taxonomy/skill_aliases.yaml":   "data/taxonomy/skill_aliases",
 	"taxonomy/skill_relations.yaml": "data/taxonomy/skill_relations",
 	"scoring/weights.yaml":          "data/scoring/weights",
+	"sources/limits.yaml":           "data/sources/limits",
 }
 
 // ignoredAtRoot lists files Validate skips rather than treating as an

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "b1",
+    "text": "Has A Link",
+    "hostedUrl": "https://jobs.lever.co/invented-atlas/b1",
+    "createdAt": 1735900000000,
+    "description": "<div>This one is fine.</div>"
+  },
+  {
+    "id": "b2",
+    "text": "Missing Its Link",
+    "hostedUrl": "",
+    "createdAt": 1735900000000,
+    "description": "<div>This one has no hostedUrl.</div>"
+  }
+]

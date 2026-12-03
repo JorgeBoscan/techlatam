@@ -1,0 +1,25 @@
+{
+  "jobs": [
+    {
+      "id": "job-2001",
+      "title": "Platform Engineer",
+      "jobUrl": "https://jobs.ashbyhq.com/invented-zenith/job-2001",
+      "descriptionHtml": "<p>Build invented avionics platforms at Zenith Avionics (a made-up company for tests).</p>",
+      "publishedAt": "2026-10-01T09:00:00-05:00"
+    },
+    {
+      "id": "job-2002",
+      "title": "Site Reliability Engineer",
+      "jobUrl": "https://jobs.ashbyhq.com/invented-zenith/job-2002",
+      "descriptionHtml": "<p>Keep invented systems flying at Zenith Avionics.</p>",
+      "publishedAt": "2026-10-02T09:00:00-05:00"
+    },
+    {
+      "id": "job-2002",
+      "title": "Site Reliability Engineer",
+      "jobUrl": "https://jobs.ashbyhq.com/invented-zenith/job-2002",
+      "descriptionHtml": "<p>Keep invented systems flying at Zenith Avionics.</p>",
+      "publishedAt": "2026-10-02T09:00:00-05:00"
+    }
+  ]
+}

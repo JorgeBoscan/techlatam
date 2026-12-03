@@ -41,7 +41,19 @@ Each git worktree needs its own `TEST_DATABASE_URL` (see `AGENTS.md` "Worktrees"
 
 **One-time upgrade if your stack predates the Postgres 18.7 pin:** 18+ images store data in a major-version-specific subdirectory (see https://github.com/docker-library/postgres/pull/1259), so a `techlatam-db-data` volume initialized by Postgres 17 has no such subdirectory and the image's startup guard refuses to proceed. `make up` (or `docker compose up`) will exit with the Postgres image's own refusal, starting `Error: in 18+, these Docker images are configured to store database data in a format which is compatible with "pg_ctlcluster"` and naming the conflicting path as `/var/lib/postgresql`. If you see that, run `docker compose down -v` once to discard the old volume — this is safe because every local table is rebuilt from zero by `make migrate` plus `/data-sample`; nothing in it is data you created and need to keep.
 
-**What doesn't work yet:** no sign-in, no jobs, no ranked list, no website pages beyond the skeleton. Every v0 route answers `501 not_implemented`. That's the correct state for this stage, not a broken product.
+**What doesn't work yet:** no sign-in, no ranked list, no website pages beyond the skeleton. Every v0 route answers `501 not_implemented`. That's the correct state for this stage, not a broken product.
+
+## Collecting jobs locally
+
+```bash
+make ingest              # one full collection pass, local services, sample data
+```
+
+`DATA_DIR` (defaults to `./data-sample`) points at the curated company list and the per-source limits file; both are plain data files, validated against a JSON Schema, with no code and no release needed to add a company or correct a limit. `make ingest` exits `0` only when every enabled source finished `ok`; a source failure and a startup failure (a bad config, an invalid data file) exit with different non-zero codes, so a caller can tell them apart without reading anything further.
+
+Afterwards, `source_runs` holds each source's last outcome and error, and `jobs` holds what was collected — see [`quickstart.md`](kitty-specs/v0-02-ingestion-01M8P616/quickstart.md) for the exact queries and a walkthrough of the behaviour that matters (re-runs, updates, the two-miss closure rule, failure isolation).
+
+**What this stage does not do:** nothing is parsed, nothing is ranked, no currency is converted, and no website page or MCP tool shows a collected job yet — collection only populates the database for a later mission to build on.
 
 ## License
 [Functional Source License 1.1, Apache 2.0 future license (FSL-1.1-ALv2)](LICENSE.md). You can use, modify and share TechLatam for any purpose except offering a competing product or service; each version becomes available under the Apache License 2.0 two years after its release. Curated data is not part of this repository.

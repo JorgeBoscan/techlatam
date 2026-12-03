@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "id": "page-one-posting",
+      "type": "job",
+      "attributes": {
+        "title": "Page One Posting",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>Page 1.</p>",
+        "published_at": 1796871600
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-p1" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 3 },
+  "links": {}
+}

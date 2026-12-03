@@ -1,0 +1,12 @@
+{
+  "openings": [
+    {
+      "id": 9001,
+      "title": "Renamed Envelope Key",
+      "absolute_url": "https://job-boards.greenhouse.io/invented-nebula/jobs/9001",
+      "content": "<p>This reply's top-level key is \"openings\", not \"jobs\".</p>",
+      "first_published_at": "2026-10-06T09:00:00-05:00"
+    }
+  ],
+  "meta": { "total": 1 }
+}

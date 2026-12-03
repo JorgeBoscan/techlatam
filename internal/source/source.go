@@ -1,0 +1,152 @@
+// source.go defines the Source interface every adapter in this package
+// satisfies, plus the RawJob, Attribution and Rejection types a List call
+// reports through. See doc.go for the package-level overview.
+
+package source
+
+import (
+	"context"
+	"strings"
+	"time"
+)
+
+// MaxTitleChars bounds a posting's title at the same limit every job
+// payload downstream is validated against
+// (schemas/mcp/list_new_jobs.output.json's job.title). An adapter clips at
+// this boundary rather than storing an untrusted, unbounded string from a
+// third-party reply (contracts/source-adapter.md obligation 6: "treat the
+// reply as untrusted").
+const MaxTitleChars = 300
+
+// Source lists the postings a single source publishes right now. An
+// implementation translates one source's reply and does nothing else: no
+// database access, no interpretation of any field, and no request other
+// than to its own configured source (contracts/source-adapter.md).
+type Source interface {
+	// Name is the source key used in jobs.source and source_runs.source:
+	// "greenhouse", "lever", "ashby" or "getonbrd".
+	Name() string
+
+	// List returns every posting currently published at target, split
+	// into postings that translated cleanly and postings rejected for a
+	// stated reason -- never silently dropped (FR-025).
+	//
+	// target is deliberately not called "board": spec.md's Domain
+	// Language reserves "ATS board" for a company's board identifier and
+	// "job board" for a multi-employer site, and warns against the bare
+	// word; this one parameter carries both meanings. For an applicant
+	// tracking system, target is the company's board identifier; for a
+	// job board, target identifies the page to fetch.
+	//
+	// A reply that answers with nothing published today returns an empty
+	// (or nil) jobs slice and a nil error: that is a genuine "nothing
+	// today", never represented as an error. A reply this adapter cannot
+	// parse -- malformed, truncated, or an unexpected shape -- is always
+	// an error, never an empty slice: an empty slice here would tell the
+	// run every previously known posting from this source is now gone
+	// (FR-014, the mission's worst failure mode). An HTTP error (a dead
+	// target, an exhausted retry budget, a cancelled context) is the
+	// *Client's error, propagated unchanged.
+	List(ctx context.Context, target string) ([]RawJob, []Rejection, error)
+}
+
+// RawJob is one posting translated from a source's reply, with nothing
+// interpreted: no seniority, role, skills, salary, work mode, eligibility
+// or currency conversion. Those are derived later, from RawDescription and
+// the structured fields a source already provides (C-002) -- RawJob has
+// no field to hold any of them.
+type RawJob struct {
+	// SourceKey is the adapter's Name().
+	SourceKey string
+
+	// ExternalID is the source's own identifier for this posting, when it
+	// has one.
+	ExternalID string
+
+	// URL is the posting's link: its identity. For an ATS source this is
+	// always the employer's own posting page, never a redirect or an
+	// aggregator link (FR-007).
+	URL string
+
+	// Title is as published, clipped at MaxTitleChars.
+	Title string
+
+	// RawDescription is the description exactly as the source returned
+	// it -- HTML or plain text -- untouched. It is never stored as-is; a
+	// later stage extracts a short excerpt from it.
+	RawDescription string
+
+	// PostedAt is the source's stated publish date. It stays the zero
+	// time.Time when the source states no date: the zero value means
+	// "unknown", and nothing may replace it with the moment this run
+	// collected the posting.
+	PostedAt time.Time
+
+	// EmployerName is set by a job-board adapter only, naming the
+	// employer a posting is for so a later stage can record a
+	// `discovered` company (D-1). An ATS adapter leaves this empty: for
+	// an ATS source the employer is already a known, configured company,
+	// never something discovered from the posting text.
+	EmployerName string
+
+	// Attribution carries the fields the source.v1 object
+	// (schemas/source.v1.json) needs, including the per-source credit
+	// wording its terms require.
+	Attribution Attribution
+}
+
+// Attribution carries the facts schemas/source.v1.json requires, named to
+// mirror its fields one-to-one except where "Attribution" would collide
+// with this struct's own name, so the required credit-wording field is
+// named Credit here, mapping to source.v1's "attribution".
+type Attribution struct {
+	// Name is source.v1.name: the publisher.
+	Name string
+
+	// Type is source.v1.type: "ats", "job_board" or "user_added".
+	Type string
+
+	// URL is source.v1.url: the original posting link, the same value as
+	// the enclosing RawJob.URL.
+	URL string
+
+	// Credit is source.v1.attribution: the credit wording the source's
+	// terms require. Empty for an ATS source, which owes no board
+	// credit; a job-board source always sets it (e.g. "Get on Board").
+	Credit string
+
+	// RetrievedAt is source.v1.retrieved_at: when this posting was
+	// fetched. One List call uses the same moment for every posting it
+	// returns.
+	RetrievedAt time.Time
+}
+
+// Rejection names one posting a source's reply contained but that could
+// not be translated into a RawJob -- most commonly, no usable link --
+// carrying whatever identity is known of it and why it was refused. A
+// rejection is counted and explained, never a silent drop and never an
+// error for the whole reply (FR-025).
+type Rejection struct {
+	// ExternalID is the source's own identifier, when known.
+	ExternalID string
+
+	// URL is the posting's link, when known (e.g. present but
+	// unusable -- the wrong shape for this source).
+	URL string
+
+	// Reason names what made the posting unusable.
+	Reason string
+}
+
+// ClipTitle trims surrounding whitespace and truncates s to MaxTitleChars,
+// on a rune boundary, so a title of unbounded length from an untrusted
+// reply never reaches a RawJob uncapped (contracts/source-adapter.md
+// obligation 6).
+func ClipTitle(s string) string {
+	s = strings.TrimSpace(s)
+	r := []rune(s)
+	if len(r) <= MaxTitleChars {
+		return s
+	}
+	return string(r[:MaxTitleChars])
+}

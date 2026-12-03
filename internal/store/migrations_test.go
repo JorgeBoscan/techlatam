@@ -33,6 +33,11 @@ var expectedTables = []string{
 	"added_jobs", "metrics_daily", "country_stats", "ai_rankings",
 	"ai_usage", "consents", "cv_contents", "tailorings",
 	"service_reviews", "review_prompts", "admin_audit",
+	// M9 — the per-source ingestion run record (ARCHITECTURE §6.2).
+	// §15's list predates it; it is listed here because this test is the
+	// drift guard in both directions and the table is part of the
+	// first-release schema from mission v0-02 onward.
+	"source_runs",
 }
 
 // columnInfo is one (table, column) pair from information_schema.

@@ -1,0 +1,11 @@
+{
+  "postings": [
+    {
+      "id": "job-9001",
+      "title": "Renamed Envelope Key",
+      "jobUrl": "https://jobs.ashbyhq.com/invented-zenith/job-9001",
+      "descriptionHtml": "<p>This reply's top-level key is \"postings\", not \"jobs\".</p>",
+      "publishedAt": "2026-10-06T09:00:00-05:00"
+    }
+  ]
+}

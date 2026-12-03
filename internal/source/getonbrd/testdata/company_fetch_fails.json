@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "id": "has-employer",
+      "type": "job",
+      "attributes": {
+        "title": "Has Employer",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>This one is fine.</p>",
+        "published_at": 1796440800
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-13" }
+    },
+    {
+      "id": "company-fetch-fails",
+      "type": "job",
+      "attributes": {
+        "title": "Company Fetch Fails",
+        "company": { "data": { "id": 9999, "type": "company" } },
+        "description": "<p>This posting's company id has no resolvable name against this test's mock.</p>",
+        "published_at": 1796440800
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-14" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 1 },
+  "links": {}
+}
