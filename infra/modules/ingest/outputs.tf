@@ -1,0 +1,28 @@
+# outputs.tf — values WP08 (the deploy role) and WP09/WP10 (environment
+# wiring, deploy workflow) read from this module.
+#
+# Never a secret, a host, a connection string or an insecure_value (C-006,
+# and the sharper edge WP02's review found: nonsensitive(...),
+# insecure_value and an endpoint's .host attribute all pass Terraform's
+# sensitivity guard silently). Nothing below reads any of those — every
+# output is an id, an ARN or a name, none of which carry a credential.
+
+output "function_name" {
+  description = "Name of the ingest Lambda function. WP08's deploy role and WP10's deploy workflow both need it to call update-function-code."
+  value       = aws_lambda_function.ingest.function_name
+}
+
+output "function_arn" {
+  description = "ARN of the ingest Lambda function."
+  value       = aws_lambda_function.ingest.arn
+}
+
+output "schedule_rule_name" {
+  description = "Name of the EventBridge rule driving the daily collection run."
+  value       = aws_cloudwatch_event_rule.schedule.name
+}
+
+output "schedule_rule_arn" {
+  description = "ARN of the EventBridge rule driving the daily collection run."
+  value       = aws_cloudwatch_event_rule.schedule.arn
+}

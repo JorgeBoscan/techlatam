@@ -1,0 +1,87 @@
+# modules_site.tf — "site" and "deploy-identity", split out of
+# modules.tf once that file reached NFR-008's 200-line ceiling. Still
+# the same fixed order as envs/prod/modules_site.tf (parity-check.sh
+# concatenates both roots' *.tf files in filename order before
+# comparing, so the split changes nothing about the order the check
+# enforces).
+
+# C-009 / constraint 2: the aliased provider, same reasoning as "auth"
+# in modules.tf.
+module "site" {
+  source = "../../modules/site"
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  name_prefix     = local.name_prefix
+  tags            = local.tags
+  public_hostname = var.public_hostname
+
+  # Zone-ownership asymmetry (data-model.md's Environment table): dev
+  # reads the id prod's root creates and outputs (envs/prod/zone.tf).
+  # Apply-order consequence: prod's zone must exist before dev's first
+  # apply (infra/RUNBOOK.md, WP12). infra/envs/parity-check.sh allowlists
+  # this asymmetry by name rather than treating it as drift.
+  hosted_zone_id = var.hosted_zone_id
+
+  api_domain_name                    = local.api_domain_name
+  api_target_domain_name             = module.api.api_domain_target_domain_name
+  api_target_hosted_zone_id          = module.api.api_domain_hosted_zone_id
+  api_certificate_validation_records = module.api.certificate_validation_records
+
+  mcp_domain_name           = local.mcp_domain_name
+  mcp_target_domain_name    = module.api.mcp_domain_target_domain_name
+  mcp_target_hosted_zone_id = module.api.mcp_domain_hosted_zone_id
+
+  # Constraint 5: explicit null, not module.auth's outputs. auth's
+  # custom_domain_cloudfront_distribution* outputs are empty STRINGS in
+  # dev (no custom domain created there), while this module's
+  # auth_target_* variables default to null and validate that
+  # auth_domain_name/auth_target_domain_name travel together as null ==
+  # null — threading auth's "" outputs through here would fail that
+  # validation ("" != null). Passed explicitly (not left to default) so
+  # both roots declare the same argument names (FR-001).
+  auth_domain_name                    = null
+  auth_target_domain_name             = null
+  auth_target_hosted_zone_id          = null
+  auth_certificate_validation_records = {}
+}
+
+module "deploy_identity" {
+  source = "../../modules/deploy-identity"
+
+  name_prefix       = local.name_prefix
+  tags              = local.tags
+  github_repository = var.github_repository
+  state_bucket_arn  = var.state_bucket_arn
+
+  # OIDC-provider ownership asymmetry (data-model.md's Environment
+  # table): prod's call creates the account-wide provider; dev's call
+  # looks it up instead. Apply-order consequence: prod must apply before
+  # dev the one time this resource does not already exist
+  # (infra/RUNBOOK.md, WP12). Allowlisted by name in
+  # infra/envs/parity-check.sh.
+  create_oidc_provider = false
+
+  # Dev's shape of the subject condition: a bare ref, no protected
+  # GitHub Environment (FR-014: dev deploys on every merge to main).
+  deploy_ref              = var.deploy_ref
+  github_environment      = var.github_environment
+  allowed_tag_ref_pattern = var.allowed_tag_ref_pattern
+
+  api_function_arn    = module.api.api_function_arn
+  mcp_function_arn    = module.api.mcp_function_arn
+  ingest_function_arn = module.ingest.function_arn
+
+  # Constraint 4: the DIRECT parameter only, and only here — never the
+  # pooled one (that one goes to "api"/"ingest" in modules.tf). A deploy
+  # role that could also read the pooled string would be one future
+  # change away from using it, and the resulting connection exhaustion
+  # would surface as an intermittent production fault, not a Terraform
+  # error.
+  database_url_direct_parameter_arn = module.data.database_url_direct_parameter_arn
+
+  site_bucket_arn  = module.site.bucket_arn
+  distribution_arn = module.site.distribution_arn
+}

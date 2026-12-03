@@ -1,9 +1,13 @@
-# variables.tf — inputs the follow-on infrastructure mission will supply
-# (dev environment)
+# variables.tf — identity, DNS and deploy-identity inputs (dev
+# environment). Limits (concurrency, throttling, retention, memory,
+# timeout, schedule, budget) live in variables_limits.tf — split once
+# this file reached NFR-008's 200-line ceiling, the same move
+# infra/modules/README.md's Size section sanctions for a module file.
 #
 # Every variable has a type and a description (infra/AGENTS.md). Fake
 # example values live in /infra/example.tfvars; real values live in the
-# private data repository or GitHub environment variables, never here.
+# private data repository or GitHub environment variables, never here
+# (C-005).
 
 variable "environment" {
   type        = string
@@ -27,36 +31,116 @@ variable "aws_region" {
   }
 }
 
-# The following three variables are not yet referenced by any resource,
-# because this work package declares none (see versions.tf). tflint's
-# terraform_unused_declarations rule cannot distinguish "unused because
-# forgotten" from "unused because nothing has been built yet", so each is
-# annotated below rather than left to fail a rule this resource-free module
-# cannot otherwise satisfy (infra/.tflint.hcl is not owned by this work
-# package and is not edited to work around this).
+# --- DNS and hostnames (data-model.md's Environment table) ----------------
 
-# Reserved for the website/API CloudFront distribution and Route 53 record
-# the infrastructure mission will add (ARCHITECTURE §12); no resource
-# exists yet to consume it.
-# tflint-ignore: terraform_unused_declarations # declared per T043 step 1; no resource consumes this yet (ARCHITECTURE section 12)
-variable "domain_name" {
+variable "public_hostname" {
   type        = string
-  description = "Public domain name for this environment's website and API, e.g. dev.techlatam.dev. Real value lives in prod.tfvars (private data repo) or a GitHub environment variable."
+  description = "This environment's own site hostname, e.g. dev.techlatam.dev (data-model.md's Environment table). Composes api.<host>, mcp.<host> and, in prod, auth.<host> as locals in main.tf. Never a literal here (C-005); real value lives in the private data repository or a GitHub environment variable."
+
+  validation {
+    condition     = can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$", var.public_hostname))
+    error_message = "public_hostname must be a valid DNS hostname with no scheme and no trailing slash (e.g. dev.techlatam.dev)."
+  }
 }
 
-# Reserved for the budget alarm and kill-switch notifications the
-# infrastructure mission will add (ARCHITECTURE §20.4); no resource exists
-# yet to consume it.
-# tflint-ignore: terraform_unused_declarations # declared per T043 step 1; no resource consumes this yet (ARCHITECTURE section 20.4)
+variable "hosted_zone_id" {
+  type        = string
+  description = "Id of the shared Route 53 hosted zone every DNS record in this mission is created in. Dev's half of the hosted-zone ownership asymmetry (data-model.md's Environment table): prod's environment root owns the zone (an aws_route53_zone resource in infra/envs/prod/zone.tf) and outputs its id; dev reads the same id here, supplied via tfvars — never created in this root. Apply-order consequence: prod's zone must exist before dev's first apply (infra/RUNBOOK.md, WP12). This variable exists only in dev's variables.tf; prod declares no equivalent, because prod creates the zone instead of reading its id (infra/envs/parity-check.sh documents this exact asymmetry by name, not as drift)."
+
+  validation {
+    condition     = can(regex("^Z[A-Z0-9]+$", var.hosted_zone_id))
+    error_message = "hosted_zone_id must look like a Route 53 hosted zone id (starts with \"Z\", e.g. Z1D633PJN98FT9)."
+  }
+}
+
+# --- Cost (infra/modules/cost) ---------------------------------------------
+
 variable "alert_email" {
   type        = string
-  description = "Email address that receives budget-alarm and kill-switch notifications. Real value lives in prod.tfvars (private data repo) or a GitHub environment variable."
+  description = "Email address that receives budget-alarm notifications (infra/modules/cost). Real value lives in the private data repository or a GitHub environment variable; this folder only ever sees alerts@example.invalid (C-005)."
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.alert_email))
+    error_message = "alert_email must look like an email address (local@domain.tld)."
+  }
 }
 
-# Reserved for the Neon provider data source the infrastructure mission
-# will add (ARCHITECTURE §20.3); no resource exists yet to consume it.
-# tflint-ignore: terraform_unused_declarations # declared per T043 step 1; no resource consumes this yet (ARCHITECTURE section 20.3)
+# --- Neon (infra/modules/data) ---------------------------------------------
+
 variable "neon_project_id" {
   type        = string
-  description = "Identifier of the existing Neon project (created manually with Postgres 17 selected explicitly — see /infra/README.md). This mission does not create the project."
+  description = "Identifier of the existing Neon project (created manually with Postgres 18.7 selected explicitly — see /infra/README.md). This mission does not create the project; infra/modules/data adopts it by import."
+}
+
+variable "neon_branch_id" {
+  type        = string
+  description = "Identifier of the existing Neon database branch this environment adopts (infra/modules/data's import target). Dev's own dev branch id — never prod's."
+}
+
+variable "neon_endpoint_id" {
+  type        = string
+  description = "Identifier of the existing primary compute endpoint on the adopted Neon branch (infra/modules/data's import target)."
+}
+
+variable "neon_branch_name" {
+  type        = string
+  description = "Name of the Neon branch infra/modules/data adopts: \"dev\" here, \"production\" in prod (data-model.md's Environment table — \"Database branch\" row). docs/ARCHITECTURE.md §20.5 calls prod's branch \"main\"; data-model.md and infra/modules/data's own validation both say \"production\" — this is a documentation inconsistency to raise with the maintainer, not something this root resolves silently (data-model.md is this work package's source of truth per its own brief)."
+  default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "production"], var.neon_branch_name)
+    error_message = "neon_branch_name must be \"dev\" or \"production\" — infra/modules/data's own validation accepts no other value."
+  }
+}
+
+# --- Deploy identity (infra/modules/deploy-identity) -----------------------
+
+variable "github_repository" {
+  type        = string
+  description = "\"<owner>/<repo>\" this environment's deploy role trusts (infra/modules/deploy-identity's whole security boundary). Never a literal here (C-005); example.tfvars uses example-owner/example-repo."
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", var.github_repository))
+    error_message = "github_repository must look like \"<owner>/<repo>\" using only letters, digits, \".\", \"_\" and \"-\" — no \"*\" or other glob character."
+  }
+}
+
+variable "deploy_ref" {
+  type        = string
+  description = "Dev's shape of infra/modules/deploy-identity's subject condition: the full git ref its deploy job runs from with no protected-environment gate (FR-014: dev deploys on every merge to main). Null in prod, which uses github_environment instead — the two are mutually exclusive (infra/modules/deploy-identity's own validation)."
+  default     = "refs/heads/main"
+
+  validation {
+    condition     = var.deploy_ref == null || can(regex("^refs/(heads|tags)/[A-Za-z0-9._/-]+$", var.deploy_ref))
+    error_message = "deploy_ref must be null or a full ref under refs/heads/ or refs/tags/."
+  }
+}
+
+variable "github_environment" {
+  type        = string
+  description = "Prod's shape of infra/modules/deploy-identity's subject condition: the protected GitHub Environment name its deploy job targets (FR-014: a release tag and explicit approval). Null in dev, which uses deploy_ref instead."
+  default     = null
+}
+
+variable "allowed_tag_ref_pattern" {
+  type        = string
+  description = "Prod-only StringLike pattern for infra/modules/deploy-identity's tag-ref condition (e.g. refs/tags/v*). Must travel with github_environment; null in dev."
+  default     = null
+}
+
+variable "web_adapter_layer_arn" {
+  type        = string
+  description = "Version-pinned ARN of the AWS-published Lambda Web Adapter layer, arm64 build, for us-east-2 (infra/modules/api/README.md). Account 753240598075 is AWS's own published account for this layer — public and documented, not a leaked identifier (C-005) — so, unlike every other no-default input in this file, a real value is safe to default here. Same value in both environments; bump only deliberately, reviewed like a provider upgrade (research.md's Supply chain section)."
+  default     = "arn:aws:lambda:us-east-2:753240598075:layer:LambdaAdapterLayerArm64:30"
+
+  validation {
+    condition     = can(regex("^arn:aws:lambda:[a-z0-9-]+:753240598075:layer:[A-Za-z0-9_-]+:[0-9]+$", var.web_adapter_layer_arn))
+    error_message = "web_adapter_layer_arn must be a layer ARN published by the AWS Lambda Web Adapter's publisher account (753240598075)."
+  }
+}
+
+variable "state_bucket_arn" {
+  type        = string
+  description = "ARN of the Terraform state bucket (research.md R8), once bootstrapped by hand. When set, infra/modules/deploy-identity adds an explicit Deny on every s3 action against it to the deploy role's policy. Null (the default) adds no Deny — this mission's composition does not know the bootstrapped bucket's real ARN, so it is left for the maintainer to supply once that one-time step runs (infra/RUNBOOK.md, WP12), never guessed here."
+  default     = null
 }

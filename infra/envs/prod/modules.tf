@@ -1,0 +1,131 @@
+# modules.tf — all seven modules, wired with prod's values (T038).
+#
+# Fixed order, mirrored exactly in envs/dev/modules.tf (parity-check.sh
+# enforces it): data, auth, cost, api, ingest, site, deploy-identity.
+# Every inter-module value below is a reference to another module's
+# output — never a literal duplicated in two places. Copy this file's
+# structure, not its values, when either root changes.
+
+module "data" {
+  source = "../../modules/data"
+
+  name_prefix      = local.name_prefix
+  tags             = local.tags
+  env              = var.environment
+  neon_project_id  = var.neon_project_id
+  neon_branch_name = var.neon_branch_name
+  neon_branch_id   = var.neon_branch_id
+  neon_endpoint_id = var.neon_endpoint_id
+}
+
+# C-009 / constraint 2: the aliased us_east_1 provider is passed here and
+# to "site" below — nowhere else. Both declare configuration_aliases for
+# it (Cognito's and CloudFront's certificates must be issued there).
+#
+# Day-6 ordering trap (constraint 6, auth/README.md): Cognito refuses to
+# create a custom domain unless an A record already exists for the
+# PARENT domain — "site" module's site_a/site_aaaa records below, not
+# anything in this call. This module has no input this root can use to
+# express that as a genuine Terraform dependency without creating a
+# cycle (verified: "site" already needs this module's
+# custom_domain_cloudfront_distribution* outputs for its own auth_a
+# alias record, so a module-level depends_on in either direction between
+# "auth" and "site" fails terraform validate with "Error: Cycle" — the
+# same shape proven for constraint 1 in modules.tf's "api" call, kept in
+# this work package's handover note). infra/modules/site has no output
+# derived from site_a/site_aaaa to thread through instead (confirmed by
+# reading infra/modules/site/outputs.tf in full) — adding one is a site
+# module change, outside this work package's owned_files. The ordering
+# is therefore a runbook step, not a Terraform dependency: apply this
+# environment root once, confirm the apex A/AAAA record resolves
+# publicly, THEN apply again if this module's custom domain failed on
+# the first pass (infra/RUNBOOK.md, WP12, lifts auth/README.md's "Day 6:
+# the custom-domain ordering trap" verbatim).
+module "auth" {
+  source = "../../modules/auth"
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  name_prefix     = local.name_prefix
+  tags            = local.tags
+  env             = var.environment
+  region          = var.aws_region
+  public_hostname = var.public_hostname
+
+  # Prod's real custom sign-in domain (ARCHITECTURE §20, line 298).
+  custom_domain_name = local.auth_domain_name
+}
+
+module "cost" {
+  source = "../../modules/cost"
+
+  name_prefix       = local.name_prefix
+  tags              = local.tags
+  budget_thresholds = var.budget_thresholds
+  alert_email       = var.alert_email
+}
+
+module "api" {
+  source = "../../modules/api"
+
+  name_prefix            = local.name_prefix
+  tags                   = local.tags
+  web_adapter_layer_arn  = var.web_adapter_layer_arn
+  throttling_rate_limit  = var.throttling_rate_limit
+  throttling_burst_limit = var.throttling_burst_limit
+
+  api_domain_name                    = local.api_domain_name
+  api_memory_size                    = var.api_memory_size
+  api_timeout                        = var.api_timeout
+  api_reserved_concurrent_executions = var.api_reserved_concurrent_executions
+  api_log_retention_in_days          = var.log_retention_in_days
+  # Constraint 4: the pooled parameter only — never database_url_direct_parameter_arn.
+  api_parameter_arns = [module.data.database_url_parameter_arn]
+
+  mcp_domain_name                    = local.mcp_domain_name
+  mcp_memory_size                    = var.mcp_memory_size
+  mcp_timeout                        = var.mcp_timeout
+  mcp_reserved_concurrent_executions = var.mcp_reserved_concurrent_executions
+  mcp_log_retention_in_days          = var.log_retention_in_days
+  mcp_parameter_arns                 = [module.data.database_url_parameter_arn]
+
+  access_log_retention_in_days = var.log_retention_in_days
+  cors_allowed_origins         = ["https://${var.public_hostname}"]
+
+  # Constraint 1: see envs/dev/modules.tf's "api" call for the full
+  # reasoning (identical here — this race has nothing to do with the
+  # environment). aws_acm_certificate_validation.gateway's wait has no
+  # graph edge to the Route 53 records "site" creates from this
+  # certificate's own validation data; a module-level depends_on cycles
+  # (verified), so this expression threads site's FQDN output through
+  # the existing acm_validation_timeout_minutes input instead, without
+  # changing its value. Verified cycle-free with terraform validate; NOT
+  # verified against a real apply (C-002) — infra/RUNBOOK.md, WP12,
+  # should watch this wait on the first real apply.
+  acm_validation_timeout_minutes = 30 + length(module.site.api_certificate_validation_record_fqdns) * 0
+}
+
+module "ingest" {
+  source = "../../modules/ingest"
+
+  name_prefix                    = local.name_prefix
+  tags                           = local.tags
+  schedule_expression            = var.ingest_schedule_expression
+  memory_size                    = var.ingest_memory_size
+  timeout                        = var.ingest_timeout
+  reserved_concurrent_executions = var.ingest_reserved_concurrent_executions
+  log_retention_in_days          = var.log_retention_in_days
+  # Constraint 4: the pooled parameter only, same reasoning as "api" above.
+  parameter_arns = [module.data.database_url_parameter_arn]
+}
+
+# "site" and "deploy-identity" are wired in modules_site.tf — split out
+# once this file reached NFR-008's 200-line ceiling (infra/modules/
+# README.md's Size section sanctions this move). Still the same fixed
+# order (data, auth, cost, api, ingest, site, deploy-identity): Terraform
+# does not care which file a module call lives in, and
+# infra/envs/parity-check.sh concatenates both roots' *.tf files in the
+# same (alphabetical) order before comparing, so the split is identical
+# in both roots and changes nothing about the order the check enforces.

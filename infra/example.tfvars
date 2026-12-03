@@ -1,10 +1,39 @@
 # example.tfvars — fake values only. Copy to a gitignored *.tfvars and fill
 # in real values, or pass them as GitHub environment variables / a tfvars
 # file from the private data repository. Never commit real values here
-# (infra/AGENTS.md).
+# (infra/AGENTS.md, C-005).
+#
+# Lists every variable BOTH infra/envs/dev and infra/envs/prod declare
+# with no default (T040) — a no-default variable missing from this file
+# is a trap for the maintainer on day 6. Every other variable either
+# root declares has a sensible, non-private default already (concurrency,
+# throttling, retention, memory, timeout, schedule, budget thresholds,
+# the Lambda Web Adapter layer ARN) — see each root's own variables.tf /
+# variables_limits.tf for those; this file does not repeat them.
+#
+# One file for both roots: apply it against whichever environment you
+# are initializing (-var-file=... per `terraform apply`/`plan`), with one
+# exception noted below (hosted_zone_id, dev only).
 
-environment     = "dev"
-aws_region      = "us-east-2"
-domain_name     = "example.invalid"
-alert_email     = "alerts@example.com"
-neon_project_id = "example-project-00000000"
+# --- Identity --------------------------------------------------------------
+environment = "dev" # or "prod"
+aws_region  = "us-east-2"
+
+# --- DNS --------------------------------------------------------------------
+public_hostname = "example.invalid" # dev.example.invalid in dev, example.invalid in prod
+
+# hosted_zone_id is declared ONLY in infra/envs/dev/variables.tf — prod
+# creates the zone itself (infra/envs/prod/zone.tf) and needs no
+# variable for it. Omit this line entirely when applying prod.
+hosted_zone_id = "Z1D633PJN98FT9"
+
+# --- Cost -------------------------------------------------------------------
+alert_email = "alerts@example.invalid"
+
+# --- Database (Neon, infra/modules/data) ------------------------------------
+neon_project_id  = "example-project-00000000"
+neon_branch_id   = "example-branch-00000000"
+neon_endpoint_id = "example-endpoint-00000000"
+
+# --- Deploy (infra/modules/deploy-identity) ----------------------------------
+github_repository = "example-owner/example-repo"
