@@ -37,6 +37,13 @@ The models are set in each agent file's frontmatter. Override with Opus only in 
 - **Main session (you):** planning, choosing which WPs to start, creating worktrees, spawning subagents, relaying questions, moving WPs between lanes, and reporting. Never implement WP code yourself in the main checkout.
 - **`wp-implementer`:** implements exactly one WP in exactly one worktree, commits, and returns a report. Can't talk to the maintainer or start other subagents.
 - **`wp-reviewer`:** reviews one WP's diff against its acceptance criteria and returns a verdict. Read-only; never edits code.
+- **`log-reader`:** reads long output — failing suites, CI logs, build output, lint output — and returns the failures, their likely causes and `file:line` pointers. Read-only, Haiku, low effort.
+
+**Never read a failing suite's output yourself, and never spawn `general-purpose` for work a read-only reader can do.** Both are the same mistake: output that costs almost nothing to read on Haiku gets read at orchestrator rates instead, and a failing suite is the longest output in the run. Measured across v0-01, v0-02, v0-06 and v0-07: `log-reader` was dispatched **4 times**, `general-purpose` **49 times** — and `general-purpose` inherits the session model, so most of that was Opus doing Haiku's job.
+
+Reach for `log-reader` when: a suite or gate fails and you need to know why; a CI run is red; a build or lint produces more than a screen; you want the one failing line out of a long file. Reach for `general-purpose` only when the task genuinely needs to write something or make a judgement a reader cannot.
+
+The `orchestrator-output-guard.sh` hook already denies the orchestrator running suites and reading whole files or diffs. The hook blocks the behaviour; this rule says where the work goes instead.
 
 ## Spec Kitty commands and lanes
 Lane names and commands below match Spec Kitty 4.x at the time of writing (`planned → in_progress → for_review → approved`, then `done` after merge). If a command fails or doesn't exist in the installed (pinned) version, check `spec-kitty --help` / `spec-kitty agent --help` for the current equivalent, use it, and tell the maintainer what changed so this file gets updated. Spec Kitty's own `spec-kitty-implement-review` skill covers similar ground; this skill replaces it for this repo.
@@ -57,6 +64,12 @@ Use the three-command split and prune in the middle:
 ```
 
 Pruning rules: **merge anything under half a day's work**, and draw the boundary at **one package per owned file-set, not per subtask**. Two packages touching the same files should be one.
+
+**Then, at `tasks-finalize`: every acceptance criterion names its falsifier.** Not "assert X holds" but "a change that does Y must fail this test." This is the single highest-leverage line in the file, because the dominant rejection class across v0-01, v0-02 and v0-06 was not an implementation that missed the spec — it was a test that passed without proving the property, written against a criterion that did not say enough.
+
+Worked example. v0-02's T074 said "no full description is stored". A test asserting it is absent from `jobs.summary` and `jobs.title` satisfies that, and a change routing the description into `jobs.external_id` passed the whole suite. The criterion that would have produced the right test first time: *"a change writing the description into **any** text, varchar or jsonb column in the schema must fail this test."* That is what it became — a runtime `information_schema` scan over 96 columns — two review cycles later.
+
+The cost of writing the falsifier is one sentence. The cost of omitting it was, repeatedly, two or three implement-review rounds: WP10 took three cycles with `close.go` **byte-identical throughout** — the code was right from cycle 1 and only the tests were wrong.
 
 ## Before the loop: `/spec-kitty.analyze` is required
 
@@ -85,14 +98,26 @@ Pruning rules: **merge anything under half a day's work**, and draw the boundary
 - Worktree path: **work only inside this folder.** Never edit the main checkout or another WP's worktree.
 - Read: the WP file, the spec and plan it references, `AGENTS.md`, and only the docs from `docs/INDEX.md` the WP needs.
 - Any review feedback or maintainer answers from earlier rounds, and the previous report.
+- **The falsifier for each acceptance criterion**, from the WP file. The implementer must watch each new test fail against the change the criterion names, then pass once it is restored, and report both. A test written against a bug nobody reproduced is how a vacuous assertion gets in: `alternates.test.ts` asserted output was "identical regardless of which locale asked" while the function never read its locale argument, so it could not fail by construction.
+- **Which rigour tier this WP is in** (below). Full-rigour properties are mutation-proven without exception; elsewhere, mutation-prove the assertions that carry the WP's own acceptance criteria and say plainly which you did not.
 - Return the report format from your agent instructions, nothing else.
+
+## Rigour tiers
+
+Blanket mutation-proof-everything is too expensive and blanket read-it-and-judge is how seven hollow greens reached review. Split it:
+
+**Full rigour — mutation-proven, no exceptions, and a timebox never reaches these:** privacy, admin access, source disclosure, ingestion isolation, and accessibility. Each of those has produced a real defect in this project, accessibility twice (`text-white` compiling to zero rules at 3.3:1 on the primary CTA, and 48 touch-target failures across four routes).
+
+**Normal rigour — mutation-prove the assertions carrying the WP's acceptance criteria**, read the rest. Say which is which in the report; "I read it and it looks right" and "I broke it and watched it fail" must not arrive in the same words.
+
+A reviewer re-establishes full-rigour items **by execution, independently** — not by reading the implementer's report. If a reviewer cannot establish one by execution, it is reported unverified rather than passed.
 
 ## Acting on reports
 - **DONE:**
   1. Check the worktree has the commit, and run `make lint` and `make test` there (use `log-reader` on failures).
   2. Move the WP to `for_review` (`spec-kitty agent tasks move-task WPxx --to for_review --note "<summary>"`).
   3. Spawn a fresh `wp-reviewer` with the WP id, WP file path and worktree path.
-  4. Reviewer says **APPROVE** → send the maintainer the review message (below).
+  4. Reviewer says **APPROVE** → check the verdict actually establishes what it claims before relaying it: a full-rigour item must be re-established by execution, and a new test must have been watched failing. An approval whose evidence is "reviewed and looks correct" on a full-rigour property is not an approval; send it back. Then send the maintainer the review message (below).
   5. Reviewer says **CHANGES** → move the WP back to `planned` with the feedback (`--review-feedback-file`), and send a new `wp-implementer` to the same worktree with the brief plus the feedback. After **2** review rounds without approval, stop and ask the maintainer.
 - **BLOCKED:** send the maintainer the questions, prefixed with the WP id. When they answer, resume with a new `wp-implementer` in the same worktree, giving it the brief, the answers and the previous report.
 - **FAILED:** first decide whether the work failed or the **account** did. A rate-limit death ("You've hit your session limit", "resets <time>") is **not** a task failure: a retry fails identically, and the ladder's last rung would spend Opus on an error that has nothing to do with the work. On a rate limit — stop dispatching entirely, sweep for salvage (below), record the stop state on disk, and wait for the reset. Otherwise: retry once with a new `wp-implementer` that gets the failure output; if that fails too, retry once more with the model overridden to **Opus**; if it still fails, report to the maintainer and leave the WP `in_progress`.
