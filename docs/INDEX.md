@@ -8,6 +8,7 @@ Read this first, then open only the document that answers your question.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How it's built: stack, repo layout, schemas, ingestion, parsing, eligibility, matching, MCP, website, AI, data model, security, testing, infrastructure |
 | [design/](design/README.md) | What every screen looks like: design system, tokens, one file per page (phone and desktop). Build UI from here |
 | [DECISIONS.md](DECISIONS.md) | Why a non-obvious decision was made, and when |
+| [adr/](adr/) | The few decisions worth a page: context, options considered, decision, consequences |
 | [../AGENTS.md](../AGENTS.md) | Rules for coding agents: commands, guardrails, CI checks, conventions |
 | [../web/AGENTS.md](../web/AGENTS.md) | Website-specific rules and commands |
 | [../infra/AGENTS.md](../infra/AGENTS.md) | Terraform-specific rules and commands |
