@@ -116,7 +116,7 @@ read, C-005): `DEV_DEPLOY_ROLE_ARN`, `DEV_API_FUNCTION_NAME`,
 `DEV_MCP_FUNCTION_NAME`, `DEV_INGEST_FUNCTION_NAME`,
 `DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`, `DEV_API_HOSTNAME`, and
 the same seven names with a `PROD_` prefix. Every value comes from the
-apply output in steps 6 and 8 below (`terraform output`) — nothing here
+apply output in steps 7 and 9 below (`terraform output`) — nothing here
 is invented ahead of the apply that produces it.
 
 **Verify**: the `production` environment's page lists at least one

@@ -33,7 +33,10 @@ lint: ## Run every linter with zero warnings: Go, website and Terraform
 			echo "  terraform validate $$env"; \
 			( cd "$$env" && terraform init -backend=false -input=false >/dev/null && terraform validate ); \
 		done; \
-		( cd infra && tflint --recursive ); \
+		( cd infra && tflint --init --config "$$PWD/.tflint.hcl" && \
+		  for sub in envs modules; do [ -d "$$sub" ] || continue; \
+		    tflint --recursive --chdir "$$sub" --config "$$PWD/.tflint.hcl" || exit 1; \
+		  done ); \
 	else echo "skip: infra/ has no Terraform yet (WP08)"; fi
 
 test: ## Reset the test database, then run Go (-race), integration and website tests
