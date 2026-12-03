@@ -63,7 +63,7 @@ variable "mcp_reserved_concurrent_executions" {
 
 variable "ingest_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling for the ingest function (research R10: 1 in both dev and prod — unlike api/mcp, this does not differ by environment)."
+  description = "Reserved concurrency ceiling for the ingest function (research R10: 1 in both dev and prod; dev temporarily has no reservation, docs/DECISIONS.md 2026-12-03)."
   default     = 1
 
   validation {

@@ -106,6 +106,34 @@ run "prod_fixture_control" {
   }
 }
 
+# --- No reservation: -1 is accepted, any other negative is not -------------
+# Dev's temporary exception (docs/DECISIONS.md, 2026-12-03).
+
+run "no_reservation_accepted" {
+  command = plan
+
+  variables {
+    reserved_concurrent_executions = -1
+  }
+
+  assert {
+    condition     = aws_lambda_function.ingest.reserved_concurrent_executions == -1
+    error_message = "-1 (no reservation) must reach the ingest function unchanged"
+  }
+}
+
+run "other_negative_rejected" {
+  command = plan
+
+  variables {
+    reserved_concurrent_executions = -2
+  }
+
+  expect_failures = [
+    var.reserved_concurrent_executions,
+  ]
+}
+
 run "schedule_disabled" {
   command = plan
 

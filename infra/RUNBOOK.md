@@ -241,6 +241,17 @@ terraform apply -var-file=<your dev tfvars>
    An extra resource type here is either a plan error or an unapproved
    cost (C-007) — stop and report it, do not apply through it.
 
+**Dev reserves no Lambda concurrency for now.** The plan shows
+`reserved_concurrent_executions = -1` on the api, mcp and ingest
+functions. The AWS account's limit is 10, and AWS requires 100 slots to
+stay unreserved, so any reservation would be refused. As soon as the
+limit is at least 104 (dev alone) or 120 (dev plus prod), set dev's
+three defaults in `infra/envs/dev/variables_limits.tf` back to api 2,
+mcp 1, ingest 1 and apply again. Check the current limit with
+`aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions`.
+**Do not apply prod (step 9) before the limit is at least 120 and dev's
+reservations are back.** (`docs/DECISIONS.md`, 2026-12-03.)
+
 **Named failure modes at this step, each with its symptom:**
 
 - The ACM certificate-validation wait (`aws_acm_certificate_validation`
@@ -287,6 +298,9 @@ placeholder from step 4.
 returns to the pool without an error.
 
 ### 9. Apply `prod` in full
+
+**First check that the Lambda concurrency limit is at least 120 and that
+dev's reservations are back (step 7).**
 
 Same command shape as step 7, against `infra/envs/prod`, with prod's
 own tfvars. Same three plan checks, with `tl-prod-` prefixes. Run the
