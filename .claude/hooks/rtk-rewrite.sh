@@ -17,7 +17,7 @@ if [[ "$cmd" =~ ^(make|go\ test|go\ tool|gotestsum|golangci-lint|npm|npx|tsc|esl
 fi
 
 # Allowlist of read-only commands RTK compresses well.
-if [[ "$cmd" =~ ^(git\ (status|log|diff|show|branch)|ls|find|tree)(\ |$) ]]; then
+if [[ "$cmd" =~ ^(git\ (status|log|diff|show|branch|worktree)|ls|find|tree|cat|head|tail|jq|spec-kitty\ (status|agent\ tasks\ status))(\ |$) ]]; then
   printf '%s' "$input" | jq --arg c "rtk $cmd" \
     '{hookSpecificOutput: {hookEventName: "PreToolUse", updatedInput: (.tool_input + {command: $c})}}' 2>/dev/null || echo '{}'
   exit 0
