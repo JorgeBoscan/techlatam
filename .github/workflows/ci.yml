@@ -14,10 +14,12 @@
 # tag is mutable; a SHA is not").
 name: CI
 
+# Manual only (2026-12-04): the repository is private, with 2,000 Actions
+# minutes a month, and a full run costs about 40. Local runs of make lint,
+# make test and make e2e are the gate (AGENTS.md "CI checks"). Start a run by
+# hand with: gh workflow run ci.yml --ref <branch>
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 # A force-push (or a new push while a run is in flight) cancels the
 # superseded run instead of queuing duplicate work, which would otherwise
