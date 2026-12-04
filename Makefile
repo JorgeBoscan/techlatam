@@ -11,7 +11,7 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse ingest
+.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse ingest spec-kitty-patch
 
 help: ## List every target with its one-line description
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -43,6 +43,7 @@ test: ## Reset the test database, then run Go (-race), integration and website t
 	scripts/dev/testdb.sh
 	scripts/dev/env-parity_test.sh
 	scripts/dev/preflight_test.sh
+	scripts/dev/spec-kitty-patch_test.sh
 	# -count=1 is load-bearing, not hygiene: the line above resets the test
 	# database, and Go's test cache does not key on database state. Without it a
 	# cached pass is a pass against a database that was just wiped, and only the
@@ -125,3 +126,6 @@ lighthouse: ## Run Lighthouse CI (mobile default + desktop) against a built stat
 
 ingest: ## Run one full collection pass against local services and the sample data
 	go run ./cmd/ingest
+
+spec-kitty-patch: ## Apply our local fixes to the installed Spec Kitty; rerun after every install or upgrade
+	scripts/dev/spec-kitty-patch.sh

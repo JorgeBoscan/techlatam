@@ -79,6 +79,7 @@ Install globally:
 
 - Install the **latest 4.x release candidate, pinned to an exact version**. Check Spec Kitty's releases for the newest RC, then for example: `uv tool install 'spec-kitty-cli==4.0.0rc8'`. A plain install picks the stable 3.x line, which is not what this project uses.
 - Check: `spec-kitty --version`.
+- **Apply our fixes:** `make spec-kitty-patch`, now and after every install or upgrade of Spec Kitty. It patches known bugs in the installed copy until upstream fixes them (`scripts/dev/spec-kitty-patches/`), skips what's already applied, and refuses another version.
 - **Don't run `spec-kitty init`**; the maintainer runs it once for the repository.
 
 ## 9. Claude Code tooling

@@ -1,0 +1,17 @@
+--- a/specify_cli/cli/commands/agent/mission_finalize_planning_pin.py
++++ b/specify_cli/cli/commands/agent/mission_finalize_planning_pin.py
+@@ -1028,6 +1028,14 @@
+             and _planning_changed_since_pin(repo_root, mission_slug, recorded, tip)
+             and not _drift_is_finalize_bookkeeping_only(repo_root, mission_slug, recorded, tip)
+         )
++        # LOCAL PATCH (techlatam, 2026-12-04): in a single_branch mission the pin is the base of
++        # the implementation-evidence window (single_branch_evidence_window), so auto-refreshing
++        # it after execution began erases every already-landed WP from that window and makes
++        # consolidate refuse it (SINGLE_BRANCH_IMPLEMENTATION_MISSING). Keep the pin there;
++        # an explicit --refresh-planning-commit still re-points it.
++        from specify_cli.lanes.single_branch_landing import is_single_branch_meta, stored_mission_meta
++        if planning_changed and is_single_branch_meta(stored_mission_meta(repo_root, mission_slug)):
++            planning_changed = False
+         if planning_changed:
+             return PlanningCommitResolution(sha=tip, action="refreshed", previous_sha=recorded, branch_tip=tip, pin_class=pin_class.value)
+     elif pin_class is PinClass.FOREIGN and recorded != tip:
