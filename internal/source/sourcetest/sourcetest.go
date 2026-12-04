@@ -47,13 +47,14 @@ import (
 
 // allowedRawJobFields is exactly contracts/source-adapter.md's RawJob field
 // table. assertNothingInterpreted uses it to catch a field added to RawJob
-// for anything this mission must never derive (seniority, salary, work
-// mode, eligibility, a score...): the risk table's mitigation is "RawJob
-// has no field to put it in", and this makes that mitigation a test
-// rather than a hope.
+// for anything this mission must never derive (seniority, eligibility, a
+// score...): the risk table's mitigation is "RawJob has no field to put it
+// in", and this makes that mitigation a test rather than a hope. Facts is
+// the one place a source's own places, work mode, salary and extra text go,
+// as sent.
 var allowedRawJobFields = map[string]bool{
 	"SourceKey": true, "ExternalID": true, "URL": true, "Title": true,
-	"RawDescription": true, "PostedAt": true, "EmployerName": true, "Attribution": true,
+	"RawDescription": true, "PostedAt": true, "EmployerName": true, "Attribution": true, "Facts": true,
 }
 
 // routes maps a real source hostname (e.g. "boards-api.greenhouse.io") to
@@ -398,7 +399,14 @@ func NewClientForFixture(t *testing.T, sourceKey, fixturePath string) (*source.C
 	if err != nil {
 		t.Fatalf("read fixture %s: %v", fixturePath, err)
 	}
+	return NewClientForBody(t, sourceKey, body)
+}
 
+// NewClientForBody is NewClientForFixture for a reply held in memory, so a
+// test can state one posting's exact shape inline instead of adding a file
+// per variant.
+func NewClientForBody(t *testing.T, sourceKey string, body []byte) (*source.Client, *Requests, func()) {
+	t.Helper()
 	limits, err := source.LoadLimits(dataSampleDir())
 	if err != nil {
 		t.Fatalf("LoadLimits(data-sample): %v", err)

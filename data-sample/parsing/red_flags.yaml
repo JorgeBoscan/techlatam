@@ -1,5 +1,11 @@
-# Sample for local runs and public CI (ARCHITECTURE §19). Invented phrase,
+# Sample for local runs and public CI (ARCHITECTURE §19). Invented phrases,
 # not the maintainer's real red-flag list.
 - phrase: "(?i)must reside in the United States"
   lang: en
   reason: Excludes candidates who are not US residents.
+- phrase: "(?i)debes residir en (los )?estados unidos"
+  lang: es
+  reason: Excluye a quienes no residen en Estados Unidos.
+- phrase: "(?i)deve residir nos estados unidos"
+  lang: pt
+  reason: Exclui quem não reside nos Estados Unidos.

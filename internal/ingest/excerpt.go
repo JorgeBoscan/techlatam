@@ -48,9 +48,14 @@ var blockTags = map[string]bool{
 // than an uncapped string, so a misconfiguration fails closed instead of
 // silently keeping a full description (C-006).
 func Excerpt(raw string, maxChars int) string {
-	text := extractText(raw)
-	normalized := normalizeWhitespace(text)
-	return capAtWordBoundary(normalized, maxChars)
+	return capAtWordBoundary(cleanText(raw), maxChars)
+}
+
+// cleanText is Excerpt without the cap: markup removed and whitespace
+// collapsed. Parsing reads the whole text through it (fullText in interpret.go), one
+// piece at a time, so a tag left open in one piece cannot swallow the next.
+func cleanText(raw string) string {
+	return normalizeWhitespace(extractText(raw))
 }
 
 // CapTitle length-limits a job title the same way Excerpt caps its text:

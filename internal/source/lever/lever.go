@@ -55,6 +55,16 @@ type posting struct {
 	CreatedAt        int64  `json:"createdAt"`
 	Description      string `json:"description"`
 	DescriptionPlain string `json:"descriptionPlain"`
+
+	// The members below are facts. They are kept raw, so one wrongly typed
+	// value cannot fail the whole reply (see facts.go in package source).
+	Country         json.RawMessage `json:"country"`
+	Categories      json.RawMessage `json:"categories"`
+	WorkplaceType   json.RawMessage `json:"workplaceType"`
+	SalaryRange     json.RawMessage `json:"salaryRange"`
+	Lists           json.RawMessage `json:"lists"`
+	Additional      json.RawMessage `json:"additional"`
+	AdditionalPlain json.RawMessage `json:"additionalPlain"`
 }
 
 // New builds Lever's source.Source from the one client every source task
@@ -141,6 +151,7 @@ func translateOne(p posting, retrievedAt time.Time) (*source.RawJob, *source.Rej
 		Title:          source.ClipTitle(p.Text),
 		RawDescription: description(p),
 		PostedAt:       postedAt(p.CreatedAt),
+		Facts:          facts(p),
 		Attribution: source.Attribution{
 			Name:        publisherName,
 			Type:        "ats",
@@ -158,6 +169,43 @@ func description(p posting) string {
 		return p.Description
 	}
 	return p.DescriptionPlain
+}
+
+// facts passes on what Lever sends beyond the description, as sent: the
+// places and the two-letter country, the work mode, the salary range and the
+// text kept outside the description.
+func facts(p posting) source.Facts {
+	var places source.Places
+	places.Location(p.Categories, "location")
+	places.LocationList(p.Categories, "allLocations")
+	places.Code(p.Country)
+	locations, countryCodes := places.Result()
+
+	return source.Facts{
+		Locations:    locations,
+		CountryCodes: countryCodes,
+		WorkMode:     source.WorkMode(p.WorkplaceType),
+		Salary: source.NewSalary(
+			source.Field(p.SalaryRange, "min"), source.Field(p.SalaryRange, "max"),
+			source.Field(p.SalaryRange, "currency"), source.Field(p.SalaryRange, "interval")),
+		ExtraText: source.ExtraText(extraText(p)),
+	}
+}
+
+// extraText lists the text outside the description in the order Lever sends
+// it: each list's text then content, then additional, or additionalPlain
+// when there is no additional (the same HTML-or-plain choice as the
+// description). Anything that is not a string is left out, and only it.
+func extraText(p posting) []string {
+	var pieces []string
+	lists, _ := source.Items(p.Lists)
+	for _, list := range lists {
+		pieces = append(pieces, source.Text(source.Field(list, "text")), source.Text(source.Field(list, "content")))
+	}
+	if more := source.Text(p.Additional); more != "" {
+		return append(pieces, more)
+	}
+	return append(pieces, source.Text(p.AdditionalPlain))
 }
 
 // isEmployerPage reports whether rawURL's host is employerPageDomain

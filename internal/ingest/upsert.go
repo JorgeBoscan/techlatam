@@ -17,6 +17,12 @@
 //     and its job_features row are written in one transaction, so a
 //     failure between them leaves neither, never a posting with no
 //     attribution at all.
+//
+// Mission v0-03 adds a second meaning of "changed" (plan.md, Design 1). The
+// fingerprint covers what the source sent: the old fields, and, when a parser
+// is configured, the facts and a hash of the full text. The rule set version
+// covers the rules. The same fingerprint with another version writes only the
+// features row and marks the job seen, and the outcome stays "unchanged".
 package ingest
 
 import (
@@ -92,6 +98,10 @@ type Result struct {
 	JobID     pgtype.UUID
 	Outcome   Outcome
 	Rejection *Rejection // non-nil only when Outcome == OutcomeRejected
+	// Crashed is true when the job was stored with unknown features because
+	// its parse crashed or gave a result that does not fit its schema. It is
+	// stored with no rule set version, so the next run tries it again.
+	Crashed bool
 }
 
 // fingerprintInput is the canonical, deterministic payload content_hash is
@@ -115,6 +125,9 @@ type fingerprintInput struct {
 	AttributionType   string `json:"attribution_type"`
 	AttributionURL    string `json:"attribution_url"`
 	AttributionCredit string `json:"attribution_credit"`
+	// Facts is left out entirely when no parser is configured, so a run
+	// without one computes the same fingerprint as v0-02 and rewrites nothing.
+	Facts *factsInput `json:"facts,omitempty"`
 }
 
 // preparedPosting is everything Upsert needs to decide and write, derived
@@ -124,8 +137,20 @@ type preparedPosting struct {
 	url         string
 	title       string
 	summary     string
+	text        string // the full text; empty when no parser is configured
 	fingerprint string
 	attribution SourceV1
+}
+
+// posting is one write: which job, what it says, and which parts of it to
+// write.
+type posting struct {
+	companyID     pgtype.UUID
+	raw           source.RawJob
+	p             preparedPosting
+	writeFeatures bool        // false for a second source: UpsertJobByURL keeps the first jobs.source
+	versionOnly   bool        // the fingerprint is unchanged: write the features row and mark the job seen
+	existingID    pgtype.UUID // set with versionOnly
 }
 
 // preparePosting validates raw's URL, builds its attribution and computes
@@ -133,14 +158,15 @@ type preparedPosting struct {
 // carries the rejection) or when the call itself cannot proceed (err then
 // names why, e.g. an unconfigured source).
 func preparePosting(
-	v *schema.Validator, raw source.RawJob, lim source.Limits,
+	v *schema.Validator, raw source.RawJob, lim source.Limits, parsing Parsing,
 ) (prepared preparedPosting, result Result, ok bool, err error) {
 	rawURL := strings.TrimSpace(raw.URL)
 	if rawURL == "" {
 		return preparedPosting{}, reject(raw, "posting has no url"), false, nil
 	}
 	if _, parseErr := url.ParseRequestURI(rawURL); parseErr != nil {
-		return preparedPosting{}, reject(raw, fmt.Sprintf("url is unparseable: %v", parseErr)), false, nil
+		// parseErr's text quotes the link: the reason says the error type only.
+		return preparedPosting{}, reject(raw, "url is unparseable ("+errType(parseErr)+")"), false, nil
 	}
 
 	sourceLimit, found := lim.Lookup(raw.SourceKey)
@@ -156,9 +182,16 @@ func preparePosting(
 
 	title := CapTitle(strings.TrimSpace(raw.Title), source.MaxTitleChars)
 	summary := Excerpt(raw.RawDescription, lim.Run.ExcerptMaxChars)
-	fp := fingerprint(title, summary, raw.PostedAt, raw.ExternalID, attribution)
-	return preparedPosting{url: rawURL, title: title, summary: summary, fingerprint: fp, attribution: attribution},
-		Result{}, true, nil
+	var text string
+	var facts *factsInput
+	if parsing.active() {
+		text = fullText(raw)
+		facts = newFactsInput(raw.Facts, text)
+	}
+	fp := fingerprint(title, summary, raw.PostedAt, raw.ExternalID, attribution, facts)
+	return preparedPosting{
+		url: rawURL, title: title, summary: summary, text: text, fingerprint: fp, attribution: attribution,
+	}, Result{}, true, nil
 }
 
 // lookupExisting reads a posting by URL, reporting absence as (zero value,
@@ -189,10 +222,20 @@ func isUnchanged(existing store.Job, exists bool, fp string) bool {
 // already fetched; for a job board, the discovered employer -- computed by
 // the caller via CompanyID or RecordBoardEmployer (WP07); this function
 // never derives or invents one (data-model.md "jobs").
+//
+// parsing is the zero value for a run that reads nothing (the v0-02
+// behaviour). Otherwise the job's features and eligibility are written with
+// it, and an unchanged job whose stored rule set version is out of date is
+// written again, for its features only.
 func Upsert(
 	ctx context.Context, db DB, v *schema.Validator, companyID pgtype.UUID, raw source.RawJob, lim source.Limits,
+	parsing Parsing,
 ) (Result, error) {
-	p, rejected, ok, err := preparePosting(v, raw, lim)
+	if err := parsing.check(); err != nil {
+		return Result{}, err
+	}
+	raw = sanitizeRaw(raw)
+	p, rejected, ok, err := preparePosting(v, raw, lim, parsing)
 	if err != nil {
 		return Result{}, err
 	}
@@ -206,75 +249,115 @@ func Upsert(
 		return Result{}, err
 	}
 
+	// Only a job's first source writes its features (T046 step 2b).
+	firstSource := !exists || existing.Source == raw.SourceKey
+	w := posting{companyID: companyID, raw: raw, p: p, writeFeatures: firstSource}
 	if isUnchanged(existing, exists, p.fingerprint) {
-		if err := q.MarkJobSeen(ctx, p.url); err != nil {
-			return Result{}, fmt.Errorf("ingest: upsert %s: mark seen: %w", p.url, err)
+		if !firstSource || !parsing.active() || !versionStale(ctx, q, existing.ID, parsing.version()) {
+			return markSeen(ctx, q, p.url, existing.ID)
 		}
-		return Result{URL: p.url, JobID: existing.ID, Outcome: OutcomeUnchanged}, nil
+		w.versionOnly, w.existingID = true, existing.ID
 	}
-
-	writeFeatures := !exists || existing.Source == raw.SourceKey
-	return writeChanged(ctx, db, companyID, raw, p.url, p.title, p.summary, p.fingerprint, p.attribution, writeFeatures)
+	return w.write(ctx, db, v, parsing)
 }
 
-// writeChanged performs the new-or-changed-or-reopened write: the job row
-// and its features row, in one transaction, so a failure between them
-// leaves no posting without attribution (T046 step 3; C-007). writeFeatures
-// is false only when an existing row's stored source differs from this
-// reply's -- UpsertJobFeatures replaces sources_json wholesale, while
-// UpsertJobByURL keeps the first-seen jobs.source, so writing it here would
-// make the two disagree (T046 step 2b, found during WP01's review).
-func writeChanged(
-	ctx context.Context, db DB, companyID pgtype.UUID, raw source.RawJob, rawURL, title, summary, fp string,
-	attribution SourceV1, writeFeatures bool,
-) (Result, error) {
+// markSeen is the unchanged-posting path: MarkJobSeen and nothing else.
+func markSeen(ctx context.Context, q *store.Queries, rawURL string, id pgtype.UUID) (Result, error) {
+	if err := q.MarkJobSeen(ctx, rawURL); err != nil {
+		return Result{}, fmt.Errorf("ingest: upsert %s: mark seen: %w", rawURL, err)
+	}
+	return Result{URL: rawURL, JobID: id, Outcome: OutcomeUnchanged}, nil
+}
+
+// versionStale reports whether the job's stored rule set version differs
+// from current. No row, a null version (a crashed parse) and a read that
+// fails all count as stale: writing again is the safe side.
+func versionStale(ctx context.Context, q *store.Queries, jobID pgtype.UUID, current string) bool {
+	stored, err := q.GetJobRulesVersion(ctx, jobID)
+	return err != nil || !stored.Valid || stored.String != current
+}
+
+// write performs the write in one transaction, so a failure between the job
+// row and its features row leaves no posting without attribution (T046 step
+// 3; C-007), and the features and the places counted with them are never
+// stored apart. The job is read before the transaction opens.
+func (w posting) write(ctx context.Context, db DB, v *schema.Validator, parsing Parsing) (Result, error) {
+	var read *interpreted
+	if w.writeFeatures && parsing.active() {
+		r := parsing.interpret(v, w.p.title, w.p.text, w.raw.Facts)
+		read = &r
+	}
+
 	tx, err := db.Begin(ctx)
 	if err != nil {
-		return Result{}, fmt.Errorf("ingest: upsert %s: begin: %w", rawURL, err)
+		return Result{}, fmt.Errorf("ingest: upsert %s: begin: %w", w.p.url, err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }() // no-op once Commit has succeeded
 
 	txq := store.New(tx) // tx itself satisfies store.DBTX; no pool-wrapping needed
-	row, err := txq.UpsertJobByURL(ctx, store.UpsertJobByURLParams{
-		ID:          newJobID(),
-		CompanyID:   companyID,
-		Source:      raw.SourceKey,
-		ExternalID:  optionalText(raw.ExternalID),
-		Url:         rawURL,
-		Title:       optionalText(title),
-		Summary:     optionalText(summary),
-		ContentHash: optionalText(fp),
-		PostedAt:    optionalTimestamp(raw.PostedAt),
-	})
-	if err != nil {
-		return Result{}, fmt.Errorf("ingest: upsert %s: write job: %w", rawURL, err)
+	jobID, outcome := w.existingID, OutcomeUnchanged
+	if w.versionOnly {
+		err = txq.MarkJobSeen(ctx, w.p.url)
+	} else {
+		jobID, outcome, err = w.writeJob(ctx, txq)
 	}
-
-	if writeFeatures {
-		if err := writeFeaturesRow(ctx, txq, row.ID, rawURL, attribution); err != nil {
+	if err != nil {
+		return Result{}, fmt.Errorf("ingest: upsert %s: write job: %w", w.p.url, err)
+	}
+	if w.writeFeatures {
+		if err := writeFeaturesRow(ctx, txq, jobID, w.p.url, w.p.attribution, read); err != nil {
 			return Result{}, err
 		}
 	}
-
 	if err := tx.Commit(ctx); err != nil {
-		return Result{}, fmt.Errorf("ingest: upsert %s: commit: %w", rawURL, err)
+		return Result{}, fmt.Errorf("ingest: upsert %s: commit: %w", w.p.url, err)
 	}
-	return Result{URL: rawURL, JobID: row.ID, Outcome: writeOutcome(row)}, nil
+	return Result{URL: w.p.url, JobID: jobID, Outcome: outcome, Crashed: read != nil && read.crashed}, nil
 }
 
-// writeFeaturesRow marshals attribution and writes it as the job's
-// sources_json, inside the caller's transaction.
+// writeJob writes the job row of a new, changed or reopened posting.
+func (w posting) writeJob(ctx context.Context, txq *store.Queries) (pgtype.UUID, Outcome, error) {
+	row, err := txq.UpsertJobByURL(ctx, store.UpsertJobByURLParams{
+		ID:          newJobID(),
+		CompanyID:   w.companyID,
+		Source:      w.raw.SourceKey,
+		ExternalID:  optionalText(w.raw.ExternalID),
+		Url:         w.p.url,
+		Title:       optionalText(w.p.title),
+		Summary:     optionalText(w.p.summary),
+		ContentHash: optionalText(w.p.fingerprint),
+		PostedAt:    optionalTimestamp(w.raw.PostedAt),
+	})
+	return row.ID, writeOutcome(row), err
+}
+
+// writeFeaturesRow writes the job's features row inside the caller's
+// transaction. read is nil when no parser is configured: only the source
+// object is written, as in v0-02. Otherwise everything one parse produced is
+// written with it, and the places it could not resolve are counted in the
+// same transaction.
 func writeFeaturesRow(
-	ctx context.Context, txq *store.Queries, jobID pgtype.UUID, rawURL string, attribution SourceV1,
+	ctx context.Context, txq *store.Queries, jobID pgtype.UUID, rawURL string, attribution SourceV1, read *interpreted,
 ) error {
 	sourcesJSON, err := json.Marshal(attribution)
 	if err != nil {
 		return fmt.Errorf("ingest: upsert %s: marshal attribution: %w", rawURL, err)
 	}
-	if err := txq.UpsertJobFeatures(ctx, store.UpsertJobFeaturesParams{
-		JobID: jobID, SourcesJson: sourcesJSON,
-	}); err != nil {
+	if read == nil {
+		err = txq.UpsertJobFeatures(ctx, store.UpsertJobFeaturesParams{JobID: jobID, SourcesJson: sourcesJSON})
+	} else {
+		err = txq.UpsertJobFeaturesParsed(ctx, store.UpsertJobFeaturesParsedParams{
+			JobID: jobID, FeaturesJson: read.features, EligibilityJson: read.eligibility,
+			SourcesJson: sourcesJSON, RulesVersion: read.version,
+		})
+	}
+	if err != nil {
 		return fmt.Errorf("ingest: upsert %s: write features: %w", rawURL, err)
+	}
+	if read != nil && len(read.unresolved) > 0 {
+		if err := txq.CountUnresolvedPlaces(ctx, read.unresolved); err != nil {
+			return fmt.Errorf("ingest: upsert %s: count places: %w", rawURL, err)
+		}
 	}
 	return nil
 }
@@ -317,13 +400,15 @@ func reject(raw source.RawJob, reason string) Result {
 // any other untrusted content (C-006; T047 step 4).
 func logRejection(r Rejection) {
 	slog.Warn("ingest: posting rejected",
-		"source", r.Source, "external_id", r.ExternalID, "url", r.URL, "reason", r.Reason)
+		"source", r.Source, "external_id", logID(r.ExternalID), "url", logLink(r.URL), "reason", r.Reason)
 }
 
 // fingerprint hashes a deterministic serialisation of in's fields with
 // SHA-256, returning a hex string stable for identical input (T045 step 2;
 // never hashing a Go map directly, whose key order is not guaranteed).
-func fingerprint(title, summary string, postedAt time.Time, externalID string, attribution SourceV1) string {
+func fingerprint(
+	title, summary string, postedAt time.Time, externalID string, attribution SourceV1, facts *factsInput,
+) string {
 	in := fingerprintInput{
 		Title:             title,
 		Summary:           summary,
@@ -333,6 +418,7 @@ func fingerprint(title, summary string, postedAt time.Time, externalID string, a
 		AttributionType:   attribution.Type,
 		AttributionURL:    attribution.URL,
 		AttributionCredit: attribution.Attribution,
+		Facts:             facts,
 	}
 	// in is a struct of plain strings; Marshal cannot fail on it.
 	b, _ := json.Marshal(in)

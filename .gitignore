@@ -5,6 +5,8 @@
 .DS_Store
 *.log
 coverage.out
+# make eval writes its JSON report here
+/.eval/
 /tmp/
 # Go
 /bin/

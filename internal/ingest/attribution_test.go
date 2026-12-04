@@ -232,7 +232,7 @@ func TestUpsert_AttributionEndToEnd(t *testing.T) {
 
 	atsCompany := upsertSeedCompany(ctx, t, q)
 	atsJob := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/attribution", "Backend Engineer")
-	if _, err := ingest.Upsert(ctx, pool, v, atsCompany, atsJob, lim); err != nil {
+	if _, err := ingest.Upsert(ctx, pool, v, atsCompany, atsJob, lim, ingest.Parsing{}); err != nil {
 		t.Fatalf("Upsert (ats): %v", err)
 	}
 	atsSources := upsertReadSourcesJSON(ctx, t, pool, atsJob.URL)
@@ -262,7 +262,7 @@ func TestUpsert_AttributionEndToEnd(t *testing.T) {
 			RetrievedAt: time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC),
 		},
 	}
-	if _, upsertErr := ingest.Upsert(ctx, pool, v, boardCompany.ID, boardJob, lim); upsertErr != nil {
+	if _, upsertErr := ingest.Upsert(ctx, pool, v, boardCompany.ID, boardJob, lim, ingest.Parsing{}); upsertErr != nil {
 		t.Fatalf("Upsert (board): %v", upsertErr)
 	}
 	boardSources := upsertReadSourcesJSON(ctx, t, pool, boardJob.URL)
@@ -297,7 +297,7 @@ func TestUpsert_AttributionEndToEnd(t *testing.T) {
 	invalid.URL = "https://boards.greenhouse.io/acme/jobs/invalid"
 	invalid.Attribution.Name = "" // missing required publisher name
 	invalid.Attribution.URL = invalid.URL
-	result, err := ingest.Upsert(ctx, pool, v, atsCompany, invalid, lim)
+	result, err := ingest.Upsert(ctx, pool, v, atsCompany, invalid, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (invalid) returned a hard error instead of a rejection: %v", err)
 	}
@@ -310,7 +310,7 @@ func TestUpsert_AttributionEndToEnd(t *testing.T) {
 
 	fixed := invalid
 	fixed.Attribution.Name = "Greenhouse"
-	if _, err := ingest.Upsert(ctx, pool, v, atsCompany, fixed, lim); err != nil {
+	if _, err := ingest.Upsert(ctx, pool, v, atsCompany, fixed, lim, ingest.Parsing{}); err != nil {
 		t.Fatalf("Upsert (fixed control): %v", err)
 	}
 	if upsertCountJobRows(ctx, t, pool, fixed.URL) != 1 {

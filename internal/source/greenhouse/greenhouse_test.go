@@ -10,6 +10,19 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/source/sourcetest"
 )
 
+// liveShapedReply is one posting shaped like Greenhouse's live reply
+// (research.md): first_published is present, first_published_at is absent,
+// and updated_at holds a different instant. Invented values.
+const liveShapedReply = `{"jobs":[{
+  "id": 7001,
+  "title": "Data Engineer",
+  "absolute_url": "https://job-boards.greenhouse.io/invented-nebula/jobs/7001",
+  "content": "<p>Invented posting.</p>",
+  "first_published": "2026-09-15T08:30:00-04:00",
+  "updated_at": "2026-11-20T10:00:00-05:00",
+  "location": { "name": "Remote, Canada; Remote, United States" }
+}]}`
+
 // isEmployerPage mirrors greenhouse's own employer-page recognition, kept
 // here only as the harness's LinkShape check -- the harness never knows
 // this is Greenhouse.
@@ -68,7 +81,7 @@ func TestGreenhouse_NoBoardCreditOnATSAttribution(t *testing.T) {
 }
 
 // TestGreenhouse_PostedAtFromFixture asserts PostedAt is the fixture's
-// own first_published_at, not the moment this run collected the posting
+// own first_published, not the moment this run collected the posting
 // (T022 step 3, Review Guidance): normal.json's posting 1001 states
 // 2026-10-01T09:00:00-05:00.
 func TestGreenhouse_PostedAtFromFixture(t *testing.T) {
@@ -88,7 +101,7 @@ func TestGreenhouse_PostedAtFromFixture(t *testing.T) {
 }
 
 // TestGreenhouse_AbsentPostedAtLeavesZero proves a posting with no
-// first_published_at at all keeps PostedAt at its zero value, mirroring
+// first_published at all keeps PostedAt at its zero value, mirroring
 // Lever's TestLever_AbsentCreatedAtLeavesPostedAtZero, so the same
 // substitution (parseDate returning time.Now()) that passes on Lever's
 // side cannot pass on Greenhouse's.
@@ -104,7 +117,7 @@ func TestGreenhouse_AbsentPostedAtLeavesZero(t *testing.T) {
 		t.Fatalf("len(jobs) = %d, want 1", len(jobs))
 	}
 	if !jobs[0].PostedAt.IsZero() {
-		t.Errorf("PostedAt = %s, want the zero value for a posting with no first_published_at", jobs[0].PostedAt)
+		t.Errorf("PostedAt = %s, want the zero value for a posting with no first_published", jobs[0].PostedAt)
 	}
 }
 
@@ -143,4 +156,21 @@ func mustListNormal(t *testing.T) []source.RawJob {
 		t.Fatalf("List() = %v, want nil", err)
 	}
 	return jobs
+}
+
+// TestGreenhouse_PostedAtIsFirstPublished is the live-shaped control:
+// PostedAt is first_published, never first_published_at (which the live
+// reply does not carry) and never updated_at (a different instant).
+func TestGreenhouse_PostedAtIsFirstPublished(t *testing.T) {
+	client, _, cleanup := sourcetest.NewClientForBody(t, "greenhouse", []byte(liveShapedReply))
+	defer cleanup()
+
+	jobs, _, err := greenhouse.New(client).List(t.Context(), "invented-nebula")
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("List() = %d jobs, %v, want 1 job and nil", len(jobs), err)
+	}
+	want, _ := time.Parse(time.RFC3339, "2026-09-15T08:30:00-04:00")
+	if !jobs[0].PostedAt.Equal(want) {
+		t.Errorf("PostedAt = %s, want first_published %s", jobs[0].PostedAt, want)
+	}
 }

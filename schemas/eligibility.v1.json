@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/eligibility.v1.json",
+  "title": "eligibility.v1",
+  "description": "Where a job can be done from (stored in job_features.eligibility_json; data-model.md of mission v0-03). `countries` and `regions` are sorted. A restricted or unknown result has empty countries and regions; an eligible one has at least one country. Sizes follow the data schemas: up to 1,000 regions, and up to 20,000 red flags plus 100 other reasons. Reasons are codes: place, region, unresolved_place, no_place, exclusion, missing_region (no suffix), red_flag:<id>, invalid_result.",
+  "type": "object",
+  "properties": {
+    "countries": {
+      "type": "array",
+      "maxItems": 300,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z]{2}$" }
+    },
+    "regions": {
+      "type": "array",
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 100 }
+    },
+    "work_mode": { "enum": ["remote", "hybrid", "onsite", "unknown"] },
+    "status": { "enum": ["eligible", "restricted", "unknown"] },
+    "reasons": {
+      "type": "array",
+      "maxItems": 20100,
+      "items": {
+        "type": "string",
+        "pattern": "^(place|region|unresolved_place|no_place|exclusion|missing_region|invalid_result|red_flag:[a-z0-9_-]{1,64})$"
+      }
+    }
+  },
+  "required": ["countries", "regions", "work_mode", "status", "reasons"],
+  "if": { "properties": { "status": { "const": "eligible" } }, "required": ["status"] },
+  "then": { "properties": { "countries": { "minItems": 1 } } },
+  "else": { "properties": { "countries": { "maxItems": 0 }, "regions": { "maxItems": 0 } } },
+  "additionalProperties": false
+}

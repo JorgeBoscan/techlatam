@@ -1,0 +1,312 @@
+# Fixed test set for `make eval` (spec FR-018). Every job here is INVENTED:
+# no real company, posting or person. The numbers it gives show regressions,
+# not real-world accuracy. Each job carries what a source could send and what
+# a careful reader would say about it (`expect`). Labels follow the spec, not
+# what the current rules answer: a miss is a real gap.
+#
+# expect.countries and expect.regions are expanded into one country set before
+# they are compared. A region named here but missing from the data expands to
+# nothing. expect.red_flags lists the language of each flag, never its text.
+# Salary is right only when min, max, currency, period and basis all match;
+# a missing `salary` means "unknown".
+
+# --- English -----------------------------------------------------------------
+- lang: en
+  title: Senior Backend Engineer
+  text: We are a small team. This is a fully remote role building billing tools.
+  locations: ["Remote - LATAM"]
+  expect:
+    work_mode: remote
+    seniority: senior
+    regions: [LATAM]
+- lang: en
+  title: Junior Frontend Developer
+  text: Help us build the dashboard used by our teams every day.
+  locations: ["Remote, Canada; Remote, United States"]
+  work_mode: remote
+  salary: {min: 50000, max: 70000, currency: USD, interval: per-year-salary}
+  expect:
+    work_mode: remote
+    seniority: junior
+    salary: {min: 50000, max: 70000, currency: USD, period: year}
+    countries: [CA, US]
+- lang: en
+  title: Backend Engineer
+  text: Hybrid schedule, two days a week at the office. Candidates must reside in the United States.
+  locations: ["Remote, United States", "Remote, Chile"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    red_flags: [en]
+- lang: en
+  title: Data Engineer
+  text: Work from wherever you like. We build pipelines for small shops.
+  locations: ["Remote"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+- lang: en
+  title: Platform Engineer
+  text: Fully remote. We keep our servers running.
+  locations: ["LATAM except Brazil"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    countries: [MX, CO, AR, CL]
+- lang: en
+  title: Support Engineer
+  text: On-site support for our office printers and badges.
+  locations: ["San Francisco, CA"]
+  expect:
+    work_mode: onsite
+    seniority: unknown
+- lang: en
+  title: Product Designer
+  text: A fully remote team, with a few shared days in the office each quarter.
+  locations: ["Santiago, Chile"]
+  work_mode: hybrid
+  expect:
+    work_mode: hybrid
+    seniority: unknown
+    countries: [CL]
+- lang: en
+  title: QA Engineer
+  text: You do not need to live in the US. Our US customers love the product.
+  locations: ["Remote - LATAM"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    regions: [LATAM]
+- lang: en
+  title: Release Engineer
+  text: Applicants do not need to live in the United States, and we welcome anyone from the region.
+  locations: ["Argentina", "Colombia"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [AR, CO]
+- lang: en
+  title: Lead Data Scientist
+  text: You will guide a team of three analysts.
+  locations: ["Brazil"]
+  expect:
+    work_mode: unknown
+    seniority: lead
+    countries: [BR]
+- lang: en
+  title: Engineering Manager
+  text: We want a senior person with a calm approach to planning.
+  locations: ["Mexico City"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+- lang: en
+  title: Operations Analyst
+  text: Fully remote work with quarterly travel. Some weeks are in-office at headquarters.
+  locations: ["Chile"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [CL]
+- lang: en
+  title: Support Specialist
+  text: Answer customer questions from home.
+  locations: ["Chile", "Peru"]
+  work_mode: remote_local
+  salary: {min: 2000, max: 3500}
+  expect:
+    work_mode: remote
+    seniority: unknown
+    salary: {min: 2000, max: 3500}
+    countries: [CL, PE]
+- lang: en
+  title: Billing Engineer
+  text: Keep invoices correct for small shops.
+  locations: ["Argentina"]
+  salary: {min: 90000, max: 40000, currency: USD, interval: per-year-salary}
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [AR]
+- lang: en
+  title: Infrastructure Engineer
+  text: Compensation is USD 5000 per month. Fully remote.
+  country_codes: [CA]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    countries: [CA]
+- lang: en
+  title: Integration Engineer
+  text: Connect small shops to payment tools.
+  locations: ["Chile or Atlantis"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [CL]
+- lang: en
+  title: Site Reliability Engineer
+  text: Carry the pager one week in four.
+  locations: ["Atlanta, Georgia"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+- lang: en
+  title: Mobile Engineer
+  text: Build the field app for delivery drivers.
+  locations: ["Global"]
+  work_mode: remote
+  expect:
+    work_mode: remote
+    seniority: unknown
+    regions: [worldwide]
+- lang: en
+  title: Developer Advocate
+  text: Write guides and talk at meetups.
+  locations: ["Mexico", "Centroamérica"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [MX]
+    regions: [Centroamérica]
+- lang: en
+  title: Security Engineer
+  text: Review code and train the team. Remote anywhere in the world.
+  locations: ["Worldwide except United States"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    countries: [GB, DE, MX, BR, CO, AR, CL]
+- lang: en
+  title: Senior Engineer (must reside in the United States)
+  text: Build the checkout service.
+  locations: ["Remote, United States"]
+  expect:
+    work_mode: remote
+    seniority: senior
+    red_flags: [en]
+- lang: en
+  title: Account Executive
+  text: Sell to small shops across the region. Fully remote.
+  locations: ["Remote - Worldwide"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    regions: [worldwide]
+
+# --- Español ------------------------------------------------------------------
+- lang: es
+  title: Ingeniero Backend Senior
+  text: Trabajo remoto desde cualquier país de América Latina.
+  locations: ["Remoto - América Latina"]
+  expect:
+    work_mode: remote
+    seniority: senior
+    regions: [LATAM]
+- lang: es
+  title: Desarrollador Semi Senior
+  text: Equipo pequeño que construye herramientas de facturación.
+  locations: ["Argentina"]
+  expect:
+    work_mode: unknown
+    seniority: mid
+    countries: [AR]
+- lang: es
+  title: Analista de Datos Junior
+  text: Puesto híbrido con dos días en la oficina.
+  locations: ["México"]
+  expect:
+    work_mode: hybrid
+    seniority: junior
+    countries: [MX]
+- lang: es
+  title: Ingeniero de Software
+  text: Debes residir en Estados Unidos para este puesto. Equipo remoto.
+  locations: ["Estados Unidos"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    red_flags: [es]
+- lang: es
+  title: Ingeniero de Datos
+  text: Trabajo remoto con visitas ocasionales.
+  locations: ["Colombia"]
+  work_mode: onsite
+  expect:
+    work_mode: onsite
+    seniority: unknown
+    countries: [CO]
+- lang: es
+  title: Diseñador de Producto
+  text: No necesitas vivir en Estados Unidos; atendemos clientes en Estados Unidos.
+  locations: ["Argentina", "Chile"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [AR, CL]
+- lang: es
+  title: Gerente de Operaciones
+  text: Modalidad totalmente remoto, con algunos días de trabajo presencial en la oficina.
+  locations: ["Colombia"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [CO]
+- lang: es
+  title: Desarrolladora Móvil
+  text: Puesto presencial en nuestras oficinas.
+  locations: ["Santiago, Chile"]
+  expect:
+    work_mode: onsite
+    seniority: unknown
+    countries: [CL]
+
+# --- Português ----------------------------------------------------------------
+- lang: pt
+  title: Engenheiro de Software Pleno
+  text: Trabalho remoto no Brasil, com equipe pequena.
+  locations: ["Brasil"]
+  expect:
+    work_mode: remote
+    seniority: mid
+    countries: [BR]
+- lang: pt
+  title: Desenvolvedor Júnior
+  text: Vaga híbrida com um dia por semana no escritório.
+  locations: ["Remoto - América Latina"]
+  expect:
+    work_mode: unknown
+    seniority: junior
+    regions: [LATAM]
+- lang: pt
+  title: Engenheiro de Dados
+  text: Você deve residir nos Estados Unidos para esta vaga.
+  locations: ["Estados Unidos"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    red_flags: [pt]
+- lang: pt
+  title: Analista de Suporte
+  text: Nossos clientes nos Estados Unidos recebem atendimento em português.
+  locations: ["Brasil"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [BR]
+- lang: pt
+  title: Engenheiro Sênior de Plataforma
+  text: Totalmente remoto, com horário flexível.
+  locations: ["Remote", "Brasil", "Argentina"]
+  expect:
+    work_mode: remote
+    seniority: senior
+    countries: [AR, BR]
+- lang: pt
+  title: Designer de Produto
+  text: Vaga presencial em nosso escritório.
+  locations: ["São Paulo, Brasil"]
+  expect:
+    work_mode: onsite
+    seniority: unknown
+    countries: [BR]

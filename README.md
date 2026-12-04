@@ -53,7 +53,17 @@ make ingest              # one full collection pass, local services, sample data
 
 Afterwards, `source_runs` holds each source's last outcome and error, and `jobs` holds what was collected — see [`quickstart.md`](kitty-specs/v0-02-ingestion-01M8P616/quickstart.md) for the exact queries and a walkthrough of the behaviour that matters (re-runs, updates, the two-miss closure rule, failure isolation).
 
-**What this stage does not do:** nothing is parsed, nothing is ranked, no currency is converted, and no website page or MCP tool shows a collected job yet — collection only populates the database for a later mission to build on.
+`DATA_DIR` also holds the parsing rules (`parsing/rules.yaml`, `parsing/red_flags.yaml`) and the places (`geo/aliases.yaml`, `geo/regions.yaml`). They are read before any source is contacted: a pattern that does not compile, an output a field does not allow or a file that breaks its schema stops the run with exit code `2`. The error names the file and, for a problem in one entry of the rules, red-flag or region files, the entry number; a broken alias file or broken YAML gives the file only. It never shows the file's content. Each job gets a work mode, a published salary (only from the fields a source sends), a seniority (from the title) and red flags, plus the countries that can apply. Until the eligibility rules exist, a job with a red flag is `restricted` and every other job is `unknown`.
+
+**What this stage does not do:** nothing is ranked, no currency is converted, salary is not read from free text, and no website page or MCP tool shows a collected job yet — collection only populates the database for a later mission to build on.
+
+## Measuring the parsing
+
+```bash
+make eval                # writes .eval/latest.json (git-ignored)
+```
+
+`make eval` reads a fixed set of invented jobs (English, Spanish, Portuguese) with the rules in `DATA_DIR` and writes JSON: accuracy and unknown share per feature, country accuracy, precision and recall per region, and the average time to read one 20 KB job with 200 rules. The jobs are invented, so **the numbers show regressions between rule versions, not real-world accuracy**. The report holds no job text.
 
 ## License
 [Functional Source License 1.1, Apache 2.0 future license (FSL-1.1-ALv2)](LICENSE.md). You can use, modify and share TechLatam for any purpose except offering a competing product or service; each version becomes available under the Apache License 2.0 two years after its release. Curated data is not part of this repository.

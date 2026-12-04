@@ -101,7 +101,7 @@ func validateMappedFile(path, rel string, v *schema.Validator) error {
 	if !ok {
 		return fmt.Errorf("%s: no schema mapped for this file (add it to datafile.SchemaByPath)", rel)
 	}
-	return validateFile(path, rel, name, v)
+	return validateFile(path, rel, name, v, true)
 }
 
 // missingFileErrors reports every SchemaByPath entry absent from found.
@@ -115,16 +115,30 @@ func missingFileErrors(dir string, found map[string]bool) []error {
 	return errs
 }
 
-// validateFile decodes the YAML file at path and validates it against the
-// named schema. YAML is round-tripped through encoding/json so the decoded
-// value has the exact Go types internal/schema.Validate expects (the output
-// of json.Unmarshal into any) rather than yaml.v3's own type conventions.
-func validateFile(path, rel, name string, v *schema.Validator) error {
+// ValidateFile validates the one YAML file at path against the named schema;
+// rel is the file's path relative to DATA_DIR, used in every message. YAML is
+// round-tripped through encoding/json so the decoded value has the exact Go
+// types internal/schema.Validate expects (the output of json.Unmarshal into
+// any) rather than yaml.v3's own type conventions.
+//
+// The files in privateFiles also get the checks in private.go, and their
+// errors never show what the file contains. The region check (LATAM and
+// worldwide present) is not one of them: only Validate runs it, because a
+// loader must be able to read regions that lack one (FR-021).
+func ValidateFile(path, rel, name string, v *schema.Validator) error {
+	return validateFile(path, rel, name, v, false)
+}
+
+// validateFile is ValidateFile, with the region check on when regionCheck is set.
+func validateFile(path, rel, name string, v *schema.Validator, regionCheck bool) error {
 	// path comes from filepath.WalkDir(dir) over a caller-controlled DATA_DIR
 	// (a local directory or CI checkout), never from untrusted user input.
 	raw, readErr := os.ReadFile(path) //nolint:gosec // path is from WalkDir(dir), not user input
 	if readErr != nil {
 		return fmt.Errorf("%s: read: %w", rel, readErr)
+	}
+	if privateFiles[rel] {
+		return validatePrivate(raw, rel, name, v, regionCheck)
 	}
 
 	var yamlValue any
@@ -132,17 +146,25 @@ func validateFile(path, rel, name string, v *schema.Validator) error {
 		return fmt.Errorf("%s: parse yaml: %w", rel, unmarshalErr)
 	}
 
-	jsonBytes, marshalErr := json.Marshal(yamlValue)
-	if marshalErr != nil {
-		return fmt.Errorf("%s: convert to json: %w", rel, marshalErr)
+	payload, convErr := toPayload(yamlValue)
+	if convErr != nil {
+		return fmt.Errorf("%s: %w", rel, convErr)
 	}
-	var payload any
-	if decodeErr := json.Unmarshal(jsonBytes, &payload); decodeErr != nil {
-		return fmt.Errorf("%s: decode json: %w", rel, decodeErr)
-	}
-
 	if validateErr := v.Validate(name, payload); validateErr != nil {
 		return fmt.Errorf("%s: %w", rel, validateErr)
 	}
 	return nil
+}
+
+// toPayload converts a decoded YAML value to what json.Unmarshal would give.
+func toPayload(yamlValue any) (any, error) {
+	jsonBytes, marshalErr := json.Marshal(yamlValue)
+	if marshalErr != nil {
+		return nil, fmt.Errorf("convert to json: %w", marshalErr)
+	}
+	var payload any
+	if decodeErr := json.Unmarshal(jsonBytes, &payload); decodeErr != nil {
+		return nil, fmt.Errorf("decode json: %w", decodeErr)
+	}
+	return payload, nil
 }

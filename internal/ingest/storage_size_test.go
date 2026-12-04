@@ -24,6 +24,8 @@ package ingest_test
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"strings"
@@ -32,6 +34,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -45,6 +48,13 @@ const storageSizeCapBytes = 2048
 // stays fast. One posting is not an average; this is T079's own
 // requirement.
 const storageSizePostingCount = 25
+
+// storageSizeWideJobs is how many of the filled-in rows list 249 countries
+// (storageSizeWideCountries), the widest list the data can give a job.
+const (
+	storageSizeWideJobs      = 5
+	storageSizeWideCountries = 249
+)
 
 // storageSizeDescription is a realistic-length HTML job description
 // (comparable to a real Greenhouse posting's body), used as every
@@ -73,7 +83,7 @@ func storageSizeGreenhouseHandler() http.HandlerFunc {
 		slug := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/boards/"), "/jobs")
 		body := fmt.Sprintf(
 			`{"jobs":[{"id":1,"title":"Backend Engineer","absolute_url":"https://boards.greenhouse.io/%s/jobs/1",`+
-				`"content":%q,"first_published_at":"2026-10-01T09:00:00Z"}],"meta":{"total":1}}`,
+				`"content":%q,"first_published":"2026-10-01T09:00:00Z"}],"meta":{"total":1}}`,
 			slug, storageSizeDescription,
 		)
 		_, _ = w.Write([]byte(body)) //nolint:gosec // test fixture body (JSON), not user-facing HTML; no XSS surface
@@ -212,5 +222,109 @@ func TestStorageSize_AveragePerPostingAtMost2KB(t *testing.T) {
 	if average > float64(storageSizeCapBytes) {
 		t.Errorf("average stored bytes per posting = %.1f over %d posting(s), want <= %d (NFR-006)",
 			average, postings, storageSizeCapBytes)
+	}
+}
+
+// storageSizeRandomHex is unique and cannot be compressed, so a title built
+// from it cannot make the measurement look smaller than a real one.
+func storageSizeRandomHex(t *testing.T, n int) string {
+	t.Helper()
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatalf("crypto/rand: %v", err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// storageSizeWideEvaluator lists 249 countries for a job placed in "Wide"
+// and nothing for the others.
+func storageSizeWideEvaluator() geo.Evaluator {
+	return evaluatorFunc("wide/1", func(in geo.Input) geo.Result {
+		if len(in.Locations) == 0 || in.Locations[0] != "Wide" {
+			return geo.Result{Eligibility: geo.Eligibility{Status: geo.StatusUnknown}}
+		}
+		countries := make([]string, 0, storageSizeWideCountries)
+		for i := range storageSizeWideCountries {
+			countries = append(countries, string([]byte{byte('A' + i/26), byte('A' + i%26)}))
+		}
+		return geo.Result{Eligibility: geo.Eligibility{
+			Countries: countries, Status: geo.StatusEligible, Reasons: []string{"place"},
+		}}
+	})
+}
+
+// storageSizeLeverJobs builds storageSizePostingCount Lever postings, each
+// with a salary and a unique incompressible title, the first
+// storageSizeWideJobs placed in "Wide".
+func storageSizeLeverJobs(t *testing.T) []map[string]any {
+	t.Helper()
+	jobs := make([]map[string]any, 0, storageSizePostingCount)
+	for i := range storageSizePostingCount {
+		place := "Santiago, Chile"
+		if i < storageSizeWideJobs {
+			place = "Wide"
+		}
+		jobs = append(
+			jobs,
+			leverJob(storageSizeRandomHex(t, 12), storageSizeRandomHex(t, 40), storageSizeDescription,
+				map[string]any{
+					"country":       "CL",
+					"categories":    map[string]any{"location": place},
+					"workplaceType": "remote",
+					"salaryRange": map[string]any{
+						"min":      90000,
+						"max":      120000,
+						"currency": "USD",
+						"interval": "per-year-salary",
+					},
+				}),
+		)
+	}
+	return jobs
+}
+
+// TestStorageSize_FilledInRowsAtMost2KB is NFR-001 with features and
+// eligibility filled in: a Lever fixture of 25 jobs, every one with a salary,
+// five with a 249-country list. The rows are checked before they are
+// measured, because a measurement over empty feature columns would pass
+// whatever the real rows weigh.
+func TestStorageSize_FilledInRowsAtMost2KB(t *testing.T) {
+	e := newParsingEnv(t)
+	e.serve("lever/acme", leverBody(t, storageSizeLeverJobs(t)...))
+	p := parsingFrom(t, parsingData(t, nil), storageSizeWideEvaluator())
+	res, err := e.run(p)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if lv := parsingOutcome(t, res, "lever"); lv.Stored != storageSizePostingCount {
+		t.Fatalf("control failed: lever stored %d, want %d", lv.Stored, storageSizePostingCount)
+	}
+
+	var withSalary, wide int
+	if err := e.pool.QueryRow(e.ctx, `
+		SELECT count(*) FILTER (WHERE features_json -> 'salary' ->> 'max' IS NOT NULL),
+		       count(*) FILTER (WHERE jsonb_array_length(eligibility_json -> 'countries') = $1)
+		FROM job_features`, storageSizeWideCountries).Scan(&withSalary, &wide); err != nil {
+		t.Fatalf("check rows: %v", err)
+	}
+	if withSalary != storageSizePostingCount || wide != storageSizeWideJobs {
+		t.Fatalf("rows are not filled in: %d with a salary (want %d), %d with %d countries (want %d)",
+			withSalary, storageSizePostingCount, wide, storageSizeWideCountries, storageSizeWideJobs)
+	}
+
+	total, rows := storageSizeMeasure(e.ctx, t, e.pool)
+	if rows != storageSizePostingCount {
+		t.Fatalf("measured %d rows, want %d", rows, storageSizePostingCount)
+	}
+	average := float64(total) / float64(rows)
+	t.Logf(
+		"filled-in rows: %d bytes over %d rows, average %.1f bytes (cap %d)",
+		total,
+		rows,
+		average,
+		storageSizeCapBytes,
+	)
+	if average > float64(storageSizeCapBytes) {
+		t.Errorf("average stored bytes per job = %.1f, want <= %d (NFR-001)", average, storageSizeCapBytes)
 	}
 }

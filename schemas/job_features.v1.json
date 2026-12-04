@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/job_features.v1.json",
+  "title": "job_features.v1",
+  "description": "What the parser read from a job (stored in job_features.features_json; data-model.md of mission v0-03). All four features are required. `origin` says where a known value came from: `api` (the source sent it) or `rule:<id>` (a parsing rule matched); it is required whenever the value is known (for salary: when min or max is known) and must be left out when the value is unknown. The sizes follow the data schemas (a seniority is a rule's output, up to 200 characters; up to 20,000 red flags). Red flags carry the rule id and language only, never the matched text.",
+  "type": "object",
+  "properties": {
+    "work_mode": {
+      "type": "object",
+      "properties": {
+        "value": { "enum": ["remote", "hybrid", "onsite", "unknown"] },
+        "origin": { "$ref": "#/$defs/origin" }
+      },
+      "required": ["value"],
+      "if": { "properties": { "value": { "not": { "const": "unknown" } } }, "required": ["value"] },
+      "then": { "required": ["origin"] },
+      "else": { "not": { "required": ["origin"] } },
+      "additionalProperties": false
+    },
+    "seniority": {
+      "type": "object",
+      "properties": {
+        "value": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "origin": { "$ref": "#/$defs/origin" }
+      },
+      "required": ["value"],
+      "if": { "properties": { "value": { "not": { "const": "unknown" } } }, "required": ["value"] },
+      "then": { "required": ["origin"] },
+      "else": { "not": { "required": ["origin"] } },
+      "additionalProperties": false
+    },
+    "salary": {
+      "type": "object",
+      "properties": {
+        "min": { "type": ["number", "null"], "minimum": 0 },
+        "max": { "type": ["number", "null"], "minimum": 0 },
+        "currency": { "type": "string", "pattern": "^([A-Z]{3}|unknown)$" },
+        "period": { "enum": ["year", "month", "week", "day", "hour", "unknown"] },
+        "basis": { "enum": ["gross", "net", "unknown"] },
+        "origin": { "$ref": "#/$defs/origin" }
+      },
+      "required": ["min", "max", "currency", "period", "basis"],
+      "if": {
+        "anyOf": [
+          { "properties": { "min": { "type": "number" } }, "required": ["min"] },
+          { "properties": { "max": { "type": "number" } }, "required": ["max"] }
+        ]
+      },
+      "then": { "required": ["origin"] },
+      "else": { "not": { "required": ["origin"] } },
+      "additionalProperties": false
+    },
+    "red_flags": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
+          "lang": { "enum": ["en", "es", "pt"] }
+        },
+        "required": ["id", "lang"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["work_mode", "seniority", "salary", "red_flags"],
+  "additionalProperties": false,
+  "$defs": {
+    "origin": {
+      "type": "string",
+      "pattern": "^(api|rule:[a-z0-9_-]{1,64})$"
+    }
+  }
+}

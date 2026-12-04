@@ -35,6 +35,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +80,8 @@ var boundaryMissionPackages = []string{
 	boundaryModule + "/internal/source/greenhouse",
 	boundaryModule + "/internal/source/lever",
 	boundaryModule + "/internal/normalize",
+	boundaryModule + "/internal/parse",
+	boundaryModule + "/internal/geo",
 }
 
 // boundaryMissionDirs mirrors boundaryMissionPackages as filesystem
@@ -93,6 +96,8 @@ var boundaryMissionDirs = []string{
 	"../source/greenhouse",
 	"../source/lever",
 	"../normalize",
+	"../parse",
+	"../geo",
 }
 
 // boundaryForbiddenImportPrefixes names every import path prefix that
@@ -129,7 +134,7 @@ type boundaryAddedJobSnapshot struct {
 func boundaryGreenhouseJobHandler(absoluteURL, title, description string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		body := fmt.Sprintf(
-			`{"jobs":[{"id":1,"title":%q,"absolute_url":%q,"content":%q,"first_published_at":"2026-10-01T09:00:00Z"}],`+
+			`{"jobs":[{"id":1,"title":%q,"absolute_url":%q,"content":%q,"first_published":"2026-10-01T09:00:00Z"}],`+
 				`"meta":{"total":1}}`,
 			title, absoluteURL, description,
 		)
@@ -149,6 +154,7 @@ func boundaryRunFullCollection(
 	t *testing.T,
 	pool *pgxpool.Pool,
 	companiesYAML string,
+	parsing ingest.Parsing,
 ) ingest.RunResult {
 	t.Helper()
 	dir, lim := runWriteFixture(t, companiesYAML, runGreenhouseOnlyLimitsYAML)
@@ -162,6 +168,7 @@ func boundaryRunFullCollection(
 		t.Fatalf("BuildTasks() = %v, want nil", err)
 	}
 	deps := runDeps(t, lim, pool, func() time.Time { return time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC) })
+	deps.Parser, deps.Gazetteer, deps.Evaluator = parsing.Parser, parsing.Gazetteer, parsing.Evaluator
 	result, err := ingest.RunIngestion(ctx, tasks, deps)
 	if err != nil {
 		t.Fatalf("RunIngestion() = %v, want nil", err)
@@ -220,11 +227,12 @@ func boundaryCountRowsFxRates(ctx context.Context, t *testing.T, pool *pgxpool.P
 	return n
 }
 
-// TestBoundary_NothingInterpretedNoCurrencyConverted is T070 (FR-027,
-// C-002, C-003): a posting whose text carries everything tempting --
-// seniority, a salary range with a currency, a work-mode phrase, a
-// country restriction -- must leave job_features' interpreted columns
-// NULL and fx_rates untouched after a real run.
+// TestBoundary_NoParserInterpretsNothingAndConvertsNoCurrency is T070
+// (FR-027, C-002, C-003) for a run with no parser, which behaves as in v0-02:
+// a posting whose text carries everything tempting -- seniority, a salary
+// range with a currency, a work-mode phrase, a country restriction -- must
+// leave job_features' interpreted columns NULL and fx_rates untouched
+// after a real run. (Mission v0-03 adds the filled-in version below.)
 //
 // Verified by introducing the violation once, on a disposable copy of
 // this module outside the worktree: internal/store's generated
@@ -236,7 +244,7 @@ func boundaryCountRowsFxRates(ctx context.Context, t *testing.T, pool *pgxpool.P
 // touched). That query has no parameter for features_json at all in the
 // unmutated code -- confirming structurally, not just by this one
 // observed run, that nothing in this mission's write path can set it.
-func TestBoundary_NothingInterpretedNoCurrencyConverted(t *testing.T) {
+func TestBoundary_NoParserInterpretsNothingAndConvertsNoCurrency(t *testing.T) {
 	ctx := context.Background()
 	pool := runFreshSchema(ctx, t)
 
@@ -250,7 +258,7 @@ func TestBoundary_NothingInterpretedNoCurrencyConverted(t *testing.T) {
 	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": srv.Listener.Addr().String()})
 
 	const companiesYAML = "- name: Acme\n  source: greenhouse\n  board: acme\n"
-	boundaryRunFullCollection(ctx, t, pool, companiesYAML)
+	boundaryRunFullCollection(ctx, t, pool, companiesYAML, ingest.Parsing{})
 
 	// Positive control: the posting itself was stored, with its title --
 	// an implementation that stores nothing cannot pass this test.
@@ -273,6 +281,39 @@ func TestBoundary_NothingInterpretedNoCurrencyConverted(t *testing.T) {
 	}
 	if n := boundaryCountRowsFxRates(ctx, t, pool); n != 0 {
 		t.Errorf("fx_rates has %d row(s), want 0: no currency is ever converted (C-002, C-003)", n)
+	}
+}
+
+// TestBoundary_FilledInRowsConvertNoCurrency is the same posting with a
+// parser configured: the columns are now filled in, but the salary text is
+// still not read (Greenhouse sends no salary field, A-4), nothing is
+// converted, and no country is listed without rules.
+func TestBoundary_FilledInRowsConvertNoCurrency(t *testing.T) {
+	ctx := context.Background()
+	pool := runFreshSchema(ctx, t)
+
+	const postingURL = "https://boards.greenhouse.io/acme/jobs/7"
+	const description = `<p>We need a <strong>Senior</strong> Backend Engineer.</p>` +
+		`<p>Salary: $120,000 - $150,000 USD per year.</p><p>Remote work only.</p>`
+	srv := runServer(t, boundaryGreenhouseJobHandler(postingURL, "Senior Backend Engineer", description))
+	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": srv.Listener.Addr().String()})
+	boundaryRunFullCollection(ctx, t, pool, "- name: Acme\n  source: greenhouse\n  board: acme\n", parsingSample(t))
+
+	r := readParsingRow(ctx, t, pool, postingURL)
+	checkStoredShape(t, r)
+	if !r.Version.Valid {
+		t.Error("control failed: the posting was stored without a rule set version")
+	}
+	feats := decodeMap(t, r.Features)
+	salary, _ := feats["salary"].(map[string]any)
+	if salary["min"] != nil || salary["max"] != nil || salary["currency"] != "unknown" {
+		t.Errorf("salary = %v, want nothing read from the text", salary)
+	}
+	if el := decodeEligibility(t, r); el.Status != "unknown" || len(el.Countries) != 0 {
+		t.Errorf("eligibility = %+v, want unknown with no countries (no rules, no flag)", el)
+	}
+	if n := boundaryCountRowsFxRates(ctx, t, pool); n != 0 {
+		t.Errorf("fx_rates has %d row(s), want 0: no currency is ever converted", n)
 	}
 }
 
@@ -372,6 +413,18 @@ func boundaryCountRowsProfiles(ctx context.Context, t *testing.T, pool *pgxpool.
 // exactly the stated reason; the mutation was then discarded (the copy
 // itself was deleted, nothing in this repository was touched).
 func TestBoundary_PrivateAndUserOwnedTablesUntouched(t *testing.T) {
+	boundaryPrivateTablesUntouched(t, ingest.Parsing{})
+}
+
+// TestBoundary_PrivateAndUserOwnedTablesUntouchedWhenParsing is the same run
+// with a parser: reading and writing jobs never reaches added_jobs, and
+// nothing read from it is copied into a shared table.
+func TestBoundary_PrivateAndUserOwnedTablesUntouchedWhenParsing(t *testing.T) {
+	boundaryPrivateTablesUntouched(t, parsingSample(t))
+}
+
+func boundaryPrivateTablesUntouched(t *testing.T, parsing ingest.Parsing) {
+	t.Helper()
 	ctx := context.Background()
 	pool := runFreshSchema(ctx, t)
 
@@ -388,7 +441,7 @@ func TestBoundary_PrivateAndUserOwnedTablesUntouched(t *testing.T) {
 	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": srv.Listener.Addr().String()})
 
 	const companiesYAML = "- name: Acme\n  source: greenhouse\n  board: acme\n"
-	boundaryRunFullCollection(ctx, t, pool, companiesYAML)
+	boundaryRunFullCollection(ctx, t, pool, companiesYAML, parsing)
 
 	// Positive control: the run's own posting -- at the identical URL the
 	// private row already used -- was stored anyway, with the REAL
@@ -410,6 +463,10 @@ func TestBoundary_PrivateAndUserOwnedTablesUntouched(t *testing.T) {
 	}
 	if after := boundaryReadAddedJob(ctx, t, pool, addedID); after != before {
 		t.Errorf("added_jobs row changed: before=%+v after=%+v, want byte-identical (C-013)", before, after)
+	}
+	// Nothing read from the private row was copied into any other table.
+	for _, private := range []string{"My Private Add", "PrivateCo", "do not touch"} {
+		boundaryScanAllColumnsForMarker(ctx, t, pool, private, "added_jobs")
 	}
 }
 
@@ -493,10 +550,13 @@ func boundaryGrepForbiddenEnvKey(t *testing.T) []string {
 // report "no match" regardless of what they are given.
 func TestBoundary_NoLanguageModelOrCloudSDKPath(t *testing.T) {
 	ctx := context.Background()
-	deps := boundaryGoListDeps(ctx, t, boundaryMissionPackages...)
-
-	if hits := boundaryMatchingPrefixes(deps, boundaryForbiddenImportPrefixes); len(hits) > 0 {
-		t.Errorf("mission packages import a forbidden AI/cloud SDK path: %v (C-012, C-015, NFR-013)", hits)
+	// One package at a time, so a failure names the package (internal/parse
+	// and internal/geo are on the list since mission v0-03).
+	for _, pkg := range boundaryMissionPackages {
+		deps := boundaryGoListDeps(ctx, t, pkg)
+		if hits := boundaryMatchingPrefixes(deps, boundaryForbiddenImportPrefixes); len(hits) > 0 {
+			t.Errorf("%s imports a forbidden AI/cloud SDK path: %v (C-012, C-015, NFR-013)", pkg, hits)
+		}
 	}
 	if hits := boundaryGrepForbiddenEnvKey(t); len(hits) > 0 {
 		t.Errorf("mission packages read AI_PROVIDER_API_KEY directly: %v (C-012)", hits)
@@ -577,7 +637,7 @@ func TestBoundary_SuitePassesOffline(t *testing.T) {
 	}
 
 	const companiesYAML = "- name: Acme\n  source: greenhouse\n  board: acme-offline\n"
-	boundaryRunFullCollection(ctx, t, pool, companiesYAML)
+	boundaryRunFullCollection(ctx, t, pool, companiesYAML, parsingSample(t))
 	if !runJobExists(ctx, t, pool, "https://boards.greenhouse.io/acme-offline/jobs/1") {
 		t.Error("the fixture's posting was not stored even though the run reported success, under the offline guard")
 	}
@@ -606,7 +666,9 @@ func boundaryLongDescription() string {
 // ever looked at.) jsonb columns are cast to text (:: text) so the
 // marker is found regardless of quoting; system schemas are excluded by
 // the table_schema = 'public' filter.
-func boundaryScanAllColumnsForMarker(ctx context.Context, t *testing.T, pool *pgxpool.Pool, marker string) {
+func boundaryScanAllColumnsForMarker(
+	ctx context.Context, t *testing.T, pool *pgxpool.Pool, marker string, skipTables ...string,
+) {
 	t.Helper()
 	rows, err := pool.Query(ctx, `
 		SELECT table_name, column_name
@@ -639,6 +701,9 @@ func boundaryScanAllColumnsForMarker(ctx context.Context, t *testing.T, pool *pg
 	}
 
 	for _, c := range cols {
+		if slices.Contains(skipTables, c.table) {
+			continue
+		}
 		column := pgx.Identifier{c.column}.Sanitize()
 		table := pgx.Identifier{c.table}.Sanitize()
 		query := fmt.Sprintf(
@@ -679,6 +744,19 @@ func boundaryScanAllColumnsForMarker(ctx context.Context, t *testing.T, pool *pg
 // were then discarded (the copy itself was deleted, nothing in this
 // repository was touched).
 func TestBoundary_NoFullDescriptionOrTitleStored(t *testing.T) {
+	boundaryNoFullDescriptionStored(t, ingest.Parsing{})
+}
+
+// TestBoundary_NoFullDescriptionOrTitleStoredWhenParsing is the same run
+// with a parser, where the description is read whole: features and
+// eligibility are now filled in, and still no stored column or log line
+// holds the text past the excerpt.
+func TestBoundary_NoFullDescriptionOrTitleStoredWhenParsing(t *testing.T) {
+	boundaryNoFullDescriptionStored(t, parsingSample(t))
+}
+
+func boundaryNoFullDescriptionStored(t *testing.T, parsing ingest.Parsing) {
+	t.Helper()
 	ctx := context.Background()
 	pool := runFreshSchema(ctx, t)
 
@@ -691,7 +769,7 @@ func TestBoundary_NoFullDescriptionOrTitleStored(t *testing.T) {
 
 	const companiesYAML = "- name: Acme\n  source: greenhouse\n  board: acme\n"
 	logs := withCapturedLogs(t, func() {
-		boundaryRunFullCollection(ctx, t, pool, companiesYAML)
+		boundaryRunFullCollection(ctx, t, pool, companiesYAML, parsing)
 	})
 	if strings.Contains(logs, boundaryLongDescriptionMarker) {
 		t.Error("a log line from the run contains the description's distinctive late sentence (C-006)")
@@ -731,4 +809,11 @@ func TestBoundary_NoFullDescriptionOrTitleStored(t *testing.T) {
 	// the cap-length and prefix controls above (which a scan alone cannot
 	// replace, since a scan passes if nothing was stored at all).
 	boundaryScanAllColumnsForMarker(ctx, t, pool, boundaryLongDescriptionMarker)
+
+	// With a parser the feature columns are filled in, so the scan above has
+	// something to find (control).
+	featuresNull, eligibilityNull, versionNull := boundaryFeaturesNull(ctx, t, pool, postingURL)
+	if filled := !featuresNull && !eligibilityNull && !versionNull; filled != (parsing.Parser != nil) {
+		t.Errorf("feature columns filled = %v, want %v", filled, parsing.Parser != nil)
+	}
 }

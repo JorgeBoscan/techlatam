@@ -130,17 +130,14 @@ func TestAshby_AlternateAshbyHostAccepted(t *testing.T) {
 	}
 }
 
-// TestAshby_CompensationFixtureDerivesNothing is T033: the compensation
+// TestAshby_CompensationFixturePassesSalaryAsSent is T033: the compensation
 // fixture's posting -- Ashby's reply includes a "compensation" object
 // because includeCompensation=true is always set -- maps to a RawJob
 // with exactly the same mapped fields as any other posting (the positive
-// control: the test cannot pass by producing an empty posting) and
-// nothing derived from compensation. source.RawJob has no field for
-// compensation at all (sourcetest.RunContractTests' own
-// assertNothingInterpreted enforces this at the type level for every
-// case in this file), so there is no currency, range or seniority this
-// adapter could have produced from it.
-func TestAshby_CompensationFixtureDerivesNothing(t *testing.T) {
+// control: the test cannot pass by producing an empty posting) and its
+// salary in Facts exactly as sent: no conversion, and the interval as the
+// live reply words it ("1 YEAR").
+func TestAshby_CompensationFixturePassesSalaryAsSent(t *testing.T) {
 	client, _, cleanup := sourcetest.NewClientForFixture(t, "ashby", "testdata/compensation.json")
 	defer cleanup()
 
@@ -180,6 +177,11 @@ func TestAshby_CompensationFixtureDerivesNothing(t *testing.T) {
 	}
 	if j.EmployerName != "" {
 		t.Errorf("EmployerName = %q, want empty: Ashby is an ATS source, never a board", j.EmployerName)
+	}
+	s := j.Facts.Salary
+	if s == nil || s.Min == nil || s.Max == nil || *s.Min != 120000 || *s.Max != 150000 ||
+		s.Currency != "USD" || s.Interval != "1 YEAR" {
+		t.Errorf("Facts.Salary = %+v, want 120000 to 150000 USD per \"1 YEAR\", as sent", s)
 	}
 }
 

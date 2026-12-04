@@ -145,12 +145,50 @@ SET status = 'active',
     last_ok_at = sqlc.arg('last_ok_at')
 WHERE source = $1 AND board = $2;
 
--- UpsertJobFeatures writes the posting's attribution. sources_json is NOT
--- NULL, so the database refuses a posting with no source object (C-007).
+-- UpsertJobFeatures writes the posting's attribution only. sources_json is
+-- NOT NULL, so the database refuses a posting with no source object (C-007).
 -- features_json, eligibility_json and rules_version are deliberately left
--- untouched: nothing is interpreted in this mission (C-002, FR-027).
+-- untouched: this is the write ingestion uses when no parser is configured
+-- (the v0-02 behaviour), and what was stored earlier stays.
 -- name: UpsertJobFeatures :exec
 INSERT INTO job_features (job_id, sources_json)
 VALUES ($1, $2)
 ON CONFLICT (job_id) DO UPDATE
 SET sources_json = EXCLUDED.sources_json;
+
+-- UpsertJobFeaturesParsed writes everything one parse produced, together
+-- with the source object (FR-012): sources_json is always written, and
+-- parsed_at is set on every write (it is when the job was last parsed, not
+-- when it was first stored). A null rules_version marks a job whose parse
+-- crashed, so the next run reads it as out of date and retries it
+-- (NFR-005, SC-003).
+-- name: UpsertJobFeaturesParsed :exec
+INSERT INTO job_features (job_id, features_json, eligibility_json, sources_json, rules_version, parsed_at)
+VALUES ($1, $2, $3, $4, $5, now())
+ON CONFLICT (job_id) DO UPDATE
+SET features_json = EXCLUDED.features_json,
+    eligibility_json = EXCLUDED.eligibility_json,
+    sources_json = EXCLUDED.sources_json,
+    rules_version = EXCLUDED.rules_version,
+    parsed_at = now();
+
+-- GetJobRulesVersion reads the rule set version a job was last parsed with.
+-- No row, or a null version, both mean "parse it again" (FR-014).
+-- name: GetJobRulesVersion :one
+SELECT rules_version
+FROM job_features
+WHERE job_id = $1;
+
+-- CountUnresolvedPlaces adds one to each place's count (FR-016). The caller
+-- passes each place once, already sorted: rows are locked in that order, so
+-- two jobs writing the same places in parallel can never lock them in
+-- opposite orders and deadlock. The ORDER BY keeps the insert order equal
+-- to the array order.
+-- name: CountUnresolvedPlaces :exec
+INSERT INTO unknown_terms (term, kind, count, last_seen_at)
+SELECT u.term, 'location', 1, now()
+FROM unnest(sqlc.arg('places')::text[]) WITH ORDINALITY AS u (term, ord)
+ORDER BY u.ord
+ON CONFLICT (term, kind) DO UPDATE
+SET count = unknown_terms.count + 1,
+    last_seen_at = now();

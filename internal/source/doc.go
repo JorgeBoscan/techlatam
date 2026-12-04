@@ -5,8 +5,9 @@
 //
 // An adapter (contracts/source-adapter.md) translates one source's reply
 // into RawJob values and nothing else: no database write, no
-// interpretation of any field (seniority, role, skills, salary, work
-// mode, eligibility or currency), and no request beyond its own
+// interpretation of any field (seniority, role, skills, eligibility or
+// currency): the places, work mode, salary and extra text a source sends
+// are copied into RawJob.Facts as sent. No request beyond its own
 // configured source -- the *Client it receives (see client.go) is the
 // only way out to the network, and it is supplied, never constructed.
 // Greenhouse and Lever are implemented here (this mission); Ashby and

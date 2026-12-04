@@ -2,6 +2,8 @@ package schema_test
 
 import (
 	"encoding/json"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,6 +31,11 @@ const architectureProfileExample = `{
   "min_salary": {"amount": 6000, "currency": "USD", "period": "month", "basis": "gross"},
   "exclude_keywords": ["PHP"]
 }`
+
+type storedCase struct {
+	name string
+	edit func(m map[string]any)
+}
 
 // TestNew_CompilesEverySchema asserts every schema under schemas/ compiles —
 // a broken schema fails the suite here, not silently at runtime.
@@ -211,5 +218,247 @@ func TestValidationError_NeverEchoesValue(t *testing.T) {
 				t.Fatalf("validation error echoed the offending value: %v", err)
 			}
 		})
+	}
+}
+
+// featuresJSON and eligibilityJSON build valid stored shapes; each case below
+// edits one thing, so a rejection can only come from that edit.
+func featuresJSON(t *testing.T, edit func(m map[string]any)) any {
+	t.Helper()
+	m := map[string]any{
+		"work_mode": map[string]any{"value": "remote", "origin": "api"},
+		"seniority": map[string]any{"value": "senior", "origin": "rule:ab12"},
+		"salary": map[string]any{
+			"min": 1000, "max": 2000, "currency": "USD", "period": "month", "basis": "gross", "origin": "api",
+		},
+		"red_flags": []any{map[string]any{"id": "ab12", "lang": "en"}},
+	}
+	if edit != nil {
+		edit(m)
+	}
+	return roundTrip(t, m)
+}
+
+func eligibilityJSON(t *testing.T, edit func(m map[string]any)) any {
+	t.Helper()
+	m := map[string]any{
+		"countries": []any{"BR", "MX"},
+		"regions":   []any{"LATAM"},
+		"work_mode": "remote",
+		"status":    "eligible",
+		"reasons":   []any{"region"},
+	}
+	if edit != nil {
+		edit(m)
+	}
+	return roundTrip(t, m)
+}
+
+// roundTrip makes the payload look like json.Unmarshal output.
+func roundTrip(t *testing.T, m map[string]any) any {
+	t.Helper()
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatalf("marshal fixture: %v", err)
+	}
+	var out any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("unmarshal fixture: %v", err)
+	}
+	return out
+}
+
+func sub(m map[string]any, key string) map[string]any {
+	v, _ := m[key].(map[string]any)
+	return v
+}
+
+func checkStored(
+	t *testing.T,
+	name string,
+	build func(*testing.T, func(map[string]any)) any,
+	valid, invalid []storedCase,
+) {
+	t.Helper()
+	v, err := schema.New()
+	if err != nil {
+		t.Fatalf("New() = %v, want nil", err)
+	}
+	for _, tc := range valid {
+		t.Run("valid/"+tc.name, func(t *testing.T) {
+			if err := v.Validate(name, build(t, tc.edit)); err != nil {
+				t.Fatalf("%s rejected a valid payload: %v", name, err)
+			}
+		})
+	}
+	for _, tc := range invalid {
+		t.Run("invalid/"+tc.name, func(t *testing.T) {
+			if err := v.Validate(name, build(t, tc.edit)); err == nil {
+				t.Fatalf("%s accepted an invalid payload", name)
+			}
+		})
+	}
+}
+
+func TestEligibilityV1(t *testing.T) {
+	setStatus := func(status string, countries, regions []any) func(map[string]any) {
+		return func(m map[string]any) { m["status"], m["countries"], m["regions"] = status, countries, regions }
+	}
+	valid := []storedCase{
+		{"eligible", nil},
+		{"eligible without regions", setStatus("eligible", []any{"BR"}, []any{})},
+		{"restricted empty", setStatus("restricted", []any{}, []any{})},
+		{"unknown empty", setStatus("unknown", []any{}, []any{})},
+		{"every reason code", func(m map[string]any) {
+			setStatus("restricted", []any{}, []any{})(m)
+			m["reasons"] = []any{"place", "region", "unresolved_place", "no_place", "exclusion",
+				"missing_region", "invalid_result", "red_flag:x_1"}
+		}},
+		// The data schemas allow 20,000 red flags and 1,000 regions, and a job can
+		// match many of them, so these sizes must be accepted.
+		{"101 regions", func(m map[string]any) { m["regions"] = numbered(101, "region") }},
+		{"1,000 regions", func(m map[string]any) { m["regions"] = numbered(1000, "region") }},
+		{"101 reasons", func(m map[string]any) { m["reasons"] = numbered(101, "red_flag:f") }},
+		{"20,100 reasons", func(m map[string]any) { m["reasons"] = numbered(20100, "red_flag:f") }},
+	}
+	invalid := []storedCase{
+		{"restricted with a country", setStatus("restricted", []any{"US"}, []any{})},
+		{"unknown with a country", setStatus("unknown", []any{"US"}, []any{})},
+		{"restricted with a region", setStatus("restricted", []any{}, []any{"LATAM"})},
+		{"unknown with a region", setStatus("unknown", []any{}, []any{"LATAM"})},
+		{"eligible with no country", setStatus("eligible", []any{}, []any{"LATAM"})},
+		{"extra field", func(m map[string]any) { m["matched_text"] = "x" }},
+		{"bad status", func(m map[string]any) { m["status"] = "maybe" }},
+		{"bad work mode", func(m map[string]any) { m["work_mode"] = "remot" }},
+		{"lowercase country", func(m map[string]any) { m["countries"] = []any{"br"} }},
+		{"missing_region with suffix", func(m map[string]any) { m["reasons"] = []any{"missing_region:LATAM"} }},
+		{"red_flag with empty id", func(m map[string]any) { m["reasons"] = []any{"red_flag:"} }},
+		{"unknown reason", func(m map[string]any) { m["reasons"] = []any{"because"} }},
+		{"1,001 regions", func(m map[string]any) { m["regions"] = numbered(1001, "region") }},
+		{"20,101 reasons", func(m map[string]any) { m["reasons"] = numbered(20101, "red_flag:f") }},
+		{"repeated country", func(m map[string]any) { m["countries"] = []any{"BR", "BR"} }},
+		{"repeated region", func(m map[string]any) { m["regions"] = []any{"LATAM", "LATAM"} }},
+	}
+	checkStored(t, "eligibility.v1", eligibilityJSON, valid, invalid)
+}
+
+// numbered gives n distinct strings, each the prefix and its position.
+func numbered(n int, prefix string) []any {
+	out := make([]any, n)
+	for i := range out {
+		out[i] = prefix + strconv.Itoa(i)
+	}
+	return out
+}
+
+func TestJobFeaturesV1(t *testing.T) {
+	unknownFeatures := func(m map[string]any) {
+		m["work_mode"] = map[string]any{"value": "unknown"}
+		m["seniority"] = map[string]any{"value": "unknown"}
+		m["salary"] = map[string]any{
+			"min": nil, "max": nil, "currency": "unknown", "period": "unknown", "basis": "unknown",
+		}
+		m["red_flags"] = []any{}
+	}
+	valid := []storedCase{
+		{"known", nil},
+		{"all unknown, no origin", unknownFeatures},
+		{
+			"rule origin",
+			func(m map[string]any) { m["work_mode"] = map[string]any{"value": "hybrid", "origin": "rule:ab-1"} },
+		},
+		{"only max known", func(m map[string]any) { sub(m, "salary")["min"] = nil }},
+		{"only min known", func(m map[string]any) { sub(m, "salary")["max"] = nil }},
+		// The data schemas allow 200 characters for a rule's output and 20,000 red flags.
+		{"200 character seniority", func(m map[string]any) {
+			sub(m, "seniority")["value"] = strings.Repeat("s", 200)
+		}},
+		{"150 character seniority", func(m map[string]any) {
+			sub(m, "seniority")["value"] = strings.Repeat("s", 150)
+		}},
+		{"101 red flags", func(m map[string]any) { m["red_flags"] = flags(101) }},
+		{"20,000 red flags", func(m map[string]any) { m["red_flags"] = flags(20000) }},
+	}
+	invalid := []storedCase{
+		{"extra top field", func(m map[string]any) { m["extra"] = 1 }},
+		{"extra work_mode field", func(m map[string]any) { sub(m, "work_mode")["extra"] = 1 }},
+		{"extra seniority field", func(m map[string]any) { sub(m, "seniority")["extra"] = 1 }},
+		{"extra salary field", func(m map[string]any) { sub(m, "salary")["extra"] = 1 }},
+		{"matched text in a red flag", func(m map[string]any) {
+			m["red_flags"] = []any{map[string]any{"id": "ab12", "lang": "en", "match": "must reside"}}
+		}},
+		{"bad work mode", func(m map[string]any) { sub(m, "work_mode")["value"] = "remot" }},
+		{"bad origin", func(m map[string]any) { sub(m, "work_mode")["origin"] = "guess" }},
+		{"lowercase currency", func(m map[string]any) { sub(m, "salary")["currency"] = "usd" }},
+		{"bad period", func(m map[string]any) { sub(m, "salary")["period"] = "decade" }},
+		{"bad basis", func(m map[string]any) { sub(m, "salary")["basis"] = "pretax" }},
+		{"red flag without lang", func(m map[string]any) { m["red_flags"] = []any{map[string]any{"id": "ab12"}} }},
+		{"red flag without id", func(m map[string]any) { m["red_flags"] = []any{map[string]any{"lang": "en"}} }},
+		{"201 character seniority", func(m map[string]any) {
+			sub(m, "seniority")["value"] = strings.Repeat("s", 201)
+		}},
+		{"20,001 red flags", func(m map[string]any) { m["red_flags"] = flags(20001) }},
+		// data-model.md: origin is absent when the value is unknown.
+		{"work_mode unknown with an origin", func(m map[string]any) {
+			m["work_mode"] = map[string]any{"value": "unknown", "origin": "api"}
+		}},
+		{"seniority unknown with an origin", func(m map[string]any) {
+			m["seniority"] = map[string]any{"value": "unknown", "origin": "api"}
+		}},
+		{"salary unknown with an origin", func(m map[string]any) {
+			s := sub(m, "salary")
+			s["min"], s["max"] = nil, nil
+		}},
+	}
+	// Dropping one required field, or the origin of one known value.
+	required := make([]storedCase, 0, 9)
+	for _, key := range []string{"work_mode", "seniority", "salary", "red_flags"} {
+		required = append(required, storedCase{"missing " + key, func(m map[string]any) { delete(m, key) }})
+	}
+	for _, key := range []string{"min", "max", "currency", "period", "basis"} {
+		required = append(required, storedCase{"missing salary " + key, func(m map[string]any) {
+			delete(sub(m, "salary"), key)
+		}})
+	}
+	// A feature object with no value at all is not "unknown": value is required.
+	noValue := []storedCase{
+		{"work_mode without value", func(m map[string]any) { m["work_mode"] = map[string]any{} }},
+		{"seniority without value", func(m map[string]any) { m["seniority"] = map[string]any{} }},
+	}
+	noOrigin := []storedCase{
+		{"work_mode known without origin", func(m map[string]any) { delete(sub(m, "work_mode"), "origin") }},
+		{"seniority known without origin", func(m map[string]any) { delete(sub(m, "seniority"), "origin") }},
+		{"salary min known without origin", func(m map[string]any) {
+			s := sub(m, "salary")
+			s["max"] = nil
+			delete(s, "origin")
+		}},
+		{"salary max known without origin", func(m map[string]any) {
+			s := sub(m, "salary")
+			s["min"] = nil
+			delete(s, "origin")
+		}},
+	}
+	invalid = slices.Concat(invalid, required, noValue, noOrigin)
+	checkStored(t, "job_features.v1", featuresJSON, valid, invalid)
+}
+
+// flags gives n red flags with distinct ids.
+func flags(n int) []any {
+	out := make([]any, n)
+	for i := range out {
+		out[i] = map[string]any{"id": "f" + strconv.Itoa(i), "lang": "en"}
+	}
+	return out
+}
+
+func TestEligibilityV1_EachFieldRequired(t *testing.T) {
+	for _, key := range []string{"countries", "regions", "work_mode", "status", "reasons"} {
+		checkStored(t, "eligibility.v1", eligibilityJSON, nil, []storedCase{{"missing " + key, func(m map[string]any) {
+			// An unknown status with empty lists passes the status rules,
+			// so only the required list can refuse the payload.
+			m["status"], m["countries"], m["regions"] = "unknown", []any{}, []any{}
+			delete(m, key)
+		}}})
 	}
 }

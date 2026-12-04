@@ -465,7 +465,7 @@ func TestUpsert_NewUnchangedChanged(t *testing.T) {
 	raw := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/1", "Backend Engineer")
 
 	spy.reset()
-	first, err := ingest.Upsert(ctx, spy, v, company, raw, lim)
+	first, err := ingest.Upsert(ctx, spy, v, company, raw, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (new): %v", err)
 	}
@@ -491,7 +491,7 @@ func assertUnchangedTakesMarkJobSeenOnly(
 ) {
 	t.Helper()
 	spy.reset()
-	result, err := ingest.Upsert(ctx, spy, v, company, raw, lim)
+	result, err := ingest.Upsert(ctx, spy, v, company, raw, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (identical): %v", err)
 	}
@@ -528,7 +528,7 @@ func assertChangedUpdatesFieldsAndFingerprint(
 	changed.Title = "Senior Backend Engineer"
 
 	spy.reset()
-	result, err := ingest.Upsert(ctx, spy, v, company, changed, lim)
+	result, err := ingest.Upsert(ctx, spy, v, company, changed, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (changed): %v", err)
 	}
@@ -571,7 +571,7 @@ func TestUpsert_RetrievedAtNeverAffectsTheFingerprint(t *testing.T) {
 
 	raw := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/retrieved-at", "Data Engineer")
 	raw.Attribution.RetrievedAt = time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)
-	if _, err := ingest.Upsert(ctx, pool, v, company, raw, lim); err != nil {
+	if _, err := ingest.Upsert(ctx, pool, v, company, raw, lim, ingest.Parsing{}); err != nil {
 		t.Fatalf("Upsert (run 1): %v", err)
 	}
 
@@ -579,7 +579,7 @@ func TestUpsert_RetrievedAtNeverAffectsTheFingerprint(t *testing.T) {
 	// "two runs on two different days" (T050's fixture reuses one fixed
 	// RetrievedAt across both calls, which this test deliberately does not).
 	raw.Attribution.RetrievedAt = time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
-	result, err := ingest.Upsert(ctx, pool, v, company, raw, lim)
+	result, err := ingest.Upsert(ctx, pool, v, company, raw, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (run 2, later retrieved_at): %v", err)
 	}
@@ -593,7 +593,7 @@ func TestUpsert_RetrievedAtNeverAffectsTheFingerprint(t *testing.T) {
 	// reported as changed".
 	raw.Title = "Senior Data Engineer"
 	raw.Attribution.RetrievedAt = time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
-	result, err = ingest.Upsert(ctx, pool, v, company, raw, lim)
+	result, err = ingest.Upsert(ctx, pool, v, company, raw, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (run 3, real change): %v", err)
 	}
@@ -614,7 +614,7 @@ func TestUpsert_DatelessPostingStaysNull(t *testing.T) {
 
 	dateless := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/dateless", "Support Engineer")
 	// PostedAt is left at its zero value on purpose: "the source states no date".
-	result, err := ingest.Upsert(ctx, pool, v, company, dateless, lim)
+	result, err := ingest.Upsert(ctx, pool, v, company, dateless, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (dateless): %v", err)
 	}
@@ -628,7 +628,7 @@ func TestUpsert_DatelessPostingStaysNull(t *testing.T) {
 
 	dated := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/dated", "Support Engineer II")
 	dated.PostedAt = time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
-	if _, err := ingest.Upsert(ctx, pool, v, company, dated, lim); err != nil {
+	if _, err := ingest.Upsert(ctx, pool, v, company, dated, lim, ingest.Parsing{}); err != nil {
 		t.Fatalf("Upsert (dated control): %v", err)
 	}
 	datedRow := upsertReadJob(ctx, t, pool, dated.URL)
@@ -649,7 +649,7 @@ func TestUpsert_ClosedPostingReopensOnRepublish(t *testing.T) {
 	company := upsertSeedCompany(ctx, t, q)
 
 	raw := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/reopen", "QA Engineer")
-	if _, err := ingest.Upsert(ctx, pool, v, company, raw, lim); err != nil {
+	if _, err := ingest.Upsert(ctx, pool, v, company, raw, lim, ingest.Parsing{}); err != nil {
 		t.Fatalf("Upsert (first): %v", err)
 	}
 	before := upsertReadJob(ctx, t, pool, raw.URL)
@@ -660,7 +660,7 @@ func TestUpsert_ClosedPostingReopensOnRepublish(t *testing.T) {
 		t.Fatalf("precondition: posting should be closed, got %q", closedRow.Status)
 	}
 
-	result, err := ingest.Upsert(ctx, pool, v, company, raw, lim)
+	result, err := ingest.Upsert(ctx, pool, v, company, raw, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (reopen): %v", err)
 	}
@@ -702,7 +702,7 @@ func TestUpsert_CrossSourceReplyDoesNotRewriteAttribution(t *testing.T) {
 	greenhouseCompany := upsertSeedCompany(ctx, t, q)
 	sharedURL := "https://boards.greenhouse.io/acme/jobs/shared"
 	first := upsertGreenhouseJob(sharedURL, "Backend Engineer")
-	if _, err := ingest.Upsert(ctx, pool, v, greenhouseCompany, first, lim); err != nil {
+	if _, err := ingest.Upsert(ctx, pool, v, greenhouseCompany, first, lim, ingest.Parsing{}); err != nil {
 		t.Fatalf("Upsert (first, greenhouse): %v", err)
 	}
 	originalSources := upsertReadSourcesJSON(ctx, t, pool, sharedURL)
@@ -724,7 +724,7 @@ func TestUpsert_CrossSourceReplyDoesNotRewriteAttribution(t *testing.T) {
 			RetrievedAt: time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC),
 		},
 	}
-	result, err := ingest.Upsert(ctx, pool, v, boardCompany.ID, second, lim)
+	result, err := ingest.Upsert(ctx, pool, v, boardCompany.ID, second, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (second, getonbrd): %v", err)
 	}
@@ -787,7 +787,7 @@ func TestUpsert_FailureBetweenJobAndFeaturesLeavesNeither(t *testing.T) {
 	raw := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/crash", "SRE")
 
 	crashing := &upsertCrashingDB{pool: pool, failOn: "-- name: UpsertJobFeatures"}
-	if _, err := ingest.Upsert(ctx, crashing, v, company, raw, lim); err == nil {
+	if _, err := ingest.Upsert(ctx, crashing, v, company, raw, lim, ingest.Parsing{}); err == nil {
 		t.Fatal("Upsert succeeded despite the forced failure between the job write and the features write")
 	}
 	if upsertCountJobRows(ctx, t, pool, raw.URL) != 0 {
@@ -796,7 +796,7 @@ func TestUpsert_FailureBetweenJobAndFeaturesLeavesNeither(t *testing.T) {
 	}
 
 	plain := &upsertCrashingDB{pool: pool, failOn: "-- name: NothingMatchesThisQuery"}
-	result, err := ingest.Upsert(ctx, plain, v, company, raw, lim)
+	result, err := ingest.Upsert(ctx, plain, v, company, raw, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (control, no forced failure): %v", err)
 	}
@@ -830,7 +830,7 @@ func TestUpsert_TwoRunsChangeNothingExceptLastSeen(t *testing.T) {
 	fixture[2].PostedAt = time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)
 	runAll := func(jobs []source.RawJob) {
 		for _, raw := range jobs {
-			if _, err := ingest.Upsert(ctx, pool, v, company, raw, lim); err != nil {
+			if _, err := ingest.Upsert(ctx, pool, v, company, raw, lim, ingest.Parsing{}); err != nil {
 				t.Fatalf("Upsert %s: %v", raw.URL, err)
 			}
 		}
@@ -960,7 +960,7 @@ func TestUpsert_RejectionIsCountedExplainedAndNeverLogsTheDescription(t *testing
 	var result ingest.Result
 	logs := withCapturedLogs(t, func() {
 		var err error
-		result, err = ingest.Upsert(ctx, pool, v, company, bad, lim)
+		result, err = ingest.Upsert(ctx, pool, v, company, bad, lim, ingest.Parsing{})
 		if err != nil {
 			t.Fatalf("Upsert (rejected): %v", err)
 		}
@@ -984,7 +984,7 @@ func TestUpsert_RejectionIsCountedExplainedAndNeverLogsTheDescription(t *testing
 
 	// Positive control: a valid sibling posting still stores.
 	sibling := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/sibling", "Sibling Role")
-	siblingResult, err := ingest.Upsert(ctx, pool, v, company, sibling, lim)
+	siblingResult, err := ingest.Upsert(ctx, pool, v, company, sibling, lim, ingest.Parsing{})
 	if err != nil {
 		t.Fatalf("Upsert (sibling): %v", err)
 	}

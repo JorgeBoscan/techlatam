@@ -59,6 +59,26 @@ func (q *Queries) CloseMissedJobs(ctx context.Context, arg CloseMissedJobsParams
 	return err
 }
 
+const countUnresolvedPlaces = `-- name: CountUnresolvedPlaces :exec
+INSERT INTO unknown_terms (term, kind, count, last_seen_at)
+SELECT u.term, 'location', 1, now()
+FROM unnest($1::text[]) WITH ORDINALITY AS u (term, ord)
+ORDER BY u.ord
+ON CONFLICT (term, kind) DO UPDATE
+SET count = unknown_terms.count + 1,
+    last_seen_at = now()
+`
+
+// CountUnresolvedPlaces adds one to each place's count (FR-016). The caller
+// passes each place once, already sorted: rows are locked in that order, so
+// two jobs writing the same places in parallel can never lock them in
+// opposite orders and deadlock. The ORDER BY keeps the insert order equal
+// to the array order.
+func (q *Queries) CountUnresolvedPlaces(ctx context.Context, places []string) error {
+	_, err := q.db.Exec(ctx, countUnresolvedPlaces, places)
+	return err
+}
+
 const createJob = `-- name: CreateJob :one
 
 INSERT INTO jobs (id, company_id, source, external_id, url, title, summary, content_hash, status)
@@ -137,6 +157,21 @@ func (q *Queries) GetJobByURL(ctx context.Context, url string) (Job, error) {
 		&i.ClosedAt,
 	)
 	return i, err
+}
+
+const getJobRulesVersion = `-- name: GetJobRulesVersion :one
+SELECT rules_version
+FROM job_features
+WHERE job_id = $1
+`
+
+// GetJobRulesVersion reads the rule set version a job was last parsed with.
+// No row, or a null version, both mean "parse it again" (FR-014).
+func (q *Queries) GetJobRulesVersion(ctx context.Context, jobID pgtype.UUID) (pgtype.Text, error) {
+	row := q.db.QueryRow(ctx, getJobRulesVersion, jobID)
+	var rules_version pgtype.Text
+	err := row.Scan(&rules_version)
+	return rules_version, err
 }
 
 const listOpenJobURLsBySource = `-- name: ListOpenJobURLsBySource :many
@@ -374,11 +409,48 @@ type UpsertJobFeaturesParams struct {
 	SourcesJson []byte      `db:"sources_json" json:"sources_json"`
 }
 
-// UpsertJobFeatures writes the posting's attribution. sources_json is NOT
-// NULL, so the database refuses a posting with no source object (C-007).
+// UpsertJobFeatures writes the posting's attribution only. sources_json is
+// NOT NULL, so the database refuses a posting with no source object (C-007).
 // features_json, eligibility_json and rules_version are deliberately left
-// untouched: nothing is interpreted in this mission (C-002, FR-027).
+// untouched: this is the write ingestion uses when no parser is configured
+// (the v0-02 behaviour), and what was stored earlier stays.
 func (q *Queries) UpsertJobFeatures(ctx context.Context, arg UpsertJobFeaturesParams) error {
 	_, err := q.db.Exec(ctx, upsertJobFeatures, arg.JobID, arg.SourcesJson)
+	return err
+}
+
+const upsertJobFeaturesParsed = `-- name: UpsertJobFeaturesParsed :exec
+INSERT INTO job_features (job_id, features_json, eligibility_json, sources_json, rules_version, parsed_at)
+VALUES ($1, $2, $3, $4, $5, now())
+ON CONFLICT (job_id) DO UPDATE
+SET features_json = EXCLUDED.features_json,
+    eligibility_json = EXCLUDED.eligibility_json,
+    sources_json = EXCLUDED.sources_json,
+    rules_version = EXCLUDED.rules_version,
+    parsed_at = now()
+`
+
+type UpsertJobFeaturesParsedParams struct {
+	JobID           pgtype.UUID `db:"job_id" json:"job_id"`
+	FeaturesJson    []byte      `db:"features_json" json:"features_json"`
+	EligibilityJson []byte      `db:"eligibility_json" json:"eligibility_json"`
+	SourcesJson     []byte      `db:"sources_json" json:"sources_json"`
+	RulesVersion    pgtype.Text `db:"rules_version" json:"rules_version"`
+}
+
+// UpsertJobFeaturesParsed writes everything one parse produced, together
+// with the source object (FR-012): sources_json is always written, and
+// parsed_at is set on every write (it is when the job was last parsed, not
+// when it was first stored). A null rules_version marks a job whose parse
+// crashed, so the next run reads it as out of date and retries it
+// (NFR-005, SC-003).
+func (q *Queries) UpsertJobFeaturesParsed(ctx context.Context, arg UpsertJobFeaturesParsedParams) error {
+	_, err := q.db.Exec(ctx, upsertJobFeaturesParsed,
+		arg.JobID,
+		arg.FeaturesJson,
+		arg.EligibilityJson,
+		arg.SourcesJson,
+		arg.RulesVersion,
+	)
 	return err
 }
