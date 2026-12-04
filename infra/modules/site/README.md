@@ -172,13 +172,18 @@ deliberately rather than leaving the provider's default
 
 `var.content_security_policy` defaults to `null`, which builds a
 strict policy from this environment's own hostnames (`'self'`
-everywhere, plus `connect-src` allowing `api.<domain>` and
+everywhere, plus `connect-src` allowing `api.<domain>`,
 `mcp.<domain>` — the one consequence of research R5's cross-origin
-shape). An explicit, non-null value lets the website mission tighten
-the policy later without changing this module; an explicit empty
-string is rejected outright (`variables.tf`'s validation block),
-because `null` already means "use the strict default" and nothing else
-should mean "no CSP at all". **Widening this policy, or adding a host
+shape — and the one Cognito hosted sign-in host the browser's code
+exchange posts to). That last host is `var.cognito_domain_name`, which
+each environment root fills from `module.auth.hosted_domain`: exactly
+that hostname, never a wildcard such as `*.amazoncognito.com` (the
+hostname regex has no `*` in it, and `site.tftest.hcl` compares the
+whole `connect-src` directive). An explicit, non-null value lets the
+website mission tighten the policy later without changing this module;
+an explicit empty string is rejected outright (`variables.tf`'s
+validation block), because `null` already means "use the strict
+default" and nothing else should mean "no CSP at all". **Widening this policy, or adding a host
 "to make something work", is a product-guardrail change** (ARCHITECTURE
 §16, §14.4: nothing else should be able to read the contact details the
 browser holds) — raise it with the maintainer, do not fold it into a
@@ -197,7 +202,7 @@ routine PR.
   marks optional; excluded by the same C-007 decision.
 - **No wildcard record, anywhere.** Stronger than an incidental
   property of this module's own records: every hostname variable
-  (`public_hostname`, `api_domain_name`, `mcp_domain_name`,
+  (`public_hostname`, `api_domain_name`, `mcp_domain_name`, `cognito_domain_name`,
   `auth_domain_name`) is validated against a hostname regex that
   contains no `*` in its character class at all, so a wildcard cannot
   even be accepted as an input. `site.tftest.hcl`'s

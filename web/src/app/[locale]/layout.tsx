@@ -3,6 +3,7 @@ import "@/styles/globals.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { fontVariableClasses } from "@/fonts/fonts";
 import { t } from "@/i18n/dictionaries";
 import { isSupportedLocale, type Locale, localeToBcp47, SUPPORTED_LOCALES } from "@/i18n/locales";
 import { siteOrigin } from "@/lib/seo/site";
@@ -53,7 +54,7 @@ export default async function LocaleLayout({
 }>): Promise<React.ReactElement> {
   const locale = requireLocale((await params).locale);
   return (
-    <html lang={localeToBcp47(locale)}>
+    <html lang={localeToBcp47(locale)} className={fontVariableClasses}>
       <head>
         {/*
          * Plain synchronous <script src>, not `next/script`'s

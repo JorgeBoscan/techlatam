@@ -260,6 +260,11 @@ export interface components {
             email: string;
             /** @enum {string} */
             role: "user" | "admin";
+            /**
+             * @description Waitlisted accounts can read GET /v1/me and nothing else.
+             * @enum {string}
+             */
+            status: "active" | "waitlist";
             /** @enum {string} */
             locale: "en" | "es" | "pt";
             /** @enum {string} */
@@ -460,9 +465,29 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description Authenticated but not permitted. Returned to a user session and to any personal access token on an /v1/admin/* route. */
+        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route), `waitlisted` (a waitlisted account on any route except GET /v1/me) or `account_inactive` (a paused or deleted account). */
         Forbidden: {
             headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description The verified email already belongs to another sign-in identity (`error.code` `account_conflict`). Accounts are never merged. */
+        AccountConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description Sign-in is temporarily unavailable: the API could not reach the sign-in provider's token-signing keys, so it cannot tell a good token from a bad one (`error.code` `auth_unavailable`). Retry after the `Retry-After` delay. Returned by any operation that checks a token. */
+        AuthUnavailable: {
+            headers: {
+                /** @description Seconds to wait before retrying. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -533,7 +558,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountConflict"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     deleteMe: {
@@ -554,6 +581,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     getMySettings: {
@@ -576,6 +604,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     patchMySettings: {
@@ -607,6 +636,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     getMyExport: {
@@ -629,6 +659,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     pauseMe: {
@@ -642,6 +673,7 @@ export interface operations {
         responses: {
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     listMyTokens: {
@@ -666,6 +698,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     createMyToken: {
@@ -694,6 +727,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     revokeMyToken: {
@@ -716,6 +750,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     getMyProfile: {
@@ -738,6 +773,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     putMyProfile: {
@@ -764,6 +800,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     getMyPreferences: {
@@ -786,6 +823,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     putMyPreferences: {
@@ -812,6 +850,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     listJobs: {
@@ -855,6 +894,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     getJob: {
@@ -879,6 +919,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     updateJobStatus: {
@@ -915,6 +956,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     adminListUsers: {
@@ -929,6 +971,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
 }

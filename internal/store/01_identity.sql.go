@@ -11,6 +11,71 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countActiveUsers = `-- name: CountActiveUsers :one
+SELECT count(*) FROM users WHERE status = 'active'
+`
+
+func (q *Queries) CountActiveUsers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveUsers)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createUser = `-- name: CreateUser :one
+INSERT INTO users (id, cognito_sub, email, status) VALUES ($1, $2, $3, $4)
+ON CONFLICT DO NOTHING
+RETURNING id, cognito_sub, email, locale, theme, status, created_at
+`
+
+type CreateUserParams struct {
+	ID         pgtype.UUID `db:"id" json:"id"`
+	CognitoSub pgtype.Text `db:"cognito_sub" json:"cognito_sub"`
+	Email      string      `db:"email" json:"email"`
+	Status     string      `db:"status" json:"status"`
+}
+
+// ON CONFLICT DO NOTHING has no target on purpose: it covers both the
+// cognito_sub and the lower(email) unique indexes. A hit returns no row.
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, createUser,
+		arg.ID,
+		arg.CognitoSub,
+		arg.Email,
+		arg.Status,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.CognitoSub,
+		&i.Email,
+		&i.Locale,
+		&i.Theme,
+		&i.Status,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getUserByCognitoSub = `-- name: GetUserByCognitoSub :one
+SELECT id, cognito_sub, email, locale, theme, status, created_at FROM users WHERE cognito_sub = $1
+`
+
+func (q *Queries) GetUserByCognitoSub(ctx context.Context, cognitoSub pgtype.Text) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByCognitoSub, cognitoSub)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.CognitoSub,
+		&i.Email,
+		&i.Locale,
+		&i.Theme,
+		&i.Status,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getUserByID = `-- name: GetUserByID :one
 
 SELECT id, cognito_sub, email, locale, theme, status, created_at

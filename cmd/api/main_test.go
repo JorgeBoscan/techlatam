@@ -102,13 +102,21 @@ func runBounded(t *testing.T, logOut io.Writer, readParameter parameterReader) e
 	return err
 }
 
-// setEnv clears every setting the program can read, so a developer's .env
-// (which make test exports) cannot change the result, then sets only vars.
-func setEnv(t *testing.T, vars map[string]string) {
+// clearEnv clears every setting the program can read, so a developer's .env
+// (which make test exports) cannot change the result.
+func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range config.Keys() {
 		t.Setenv(k, "")
 	}
+	t.Setenv("AWS_LAMBDA_FUNCTION_NAME", "")
+}
+
+// setEnv clears every setting, then sets AUTH_MODE=dev and vars (which may override it).
+func setEnv(t *testing.T, vars map[string]string) {
+	t.Helper()
+	clearEnv(t)
+	t.Setenv("AUTH_MODE", config.AuthModeDev)
 	for k, v := range vars {
 		t.Setenv(k, v)
 	}
@@ -167,10 +175,22 @@ func startAPI(
 	param parameterReader,
 ) (port int, logs *syncBuffer, console func() string, stop func() error) {
 	t.Helper()
+	return startAPIWith(t, map[string]string{"DATABASE_URL_PARAMETER": paramSetting}, param)
+}
+
+// startAPIWith is startAPI with its own settings added to LOG_LEVEL, API_PORT and AUTH_MODE=dev.
+func startAPIWith(
+	t *testing.T,
+	vars map[string]string,
+	param parameterReader,
+) (port int, logs *syncBuffer, console func() string, stop func() error) {
+	t.Helper()
 	port = freePort(t)
-	setEnv(t, map[string]string{
-		"LOG_LEVEL": "debug", "API_PORT": fmt.Sprint(port), "DATABASE_URL_PARAMETER": paramSetting,
-	})
+	env := map[string]string{"LOG_LEVEL": "debug", "API_PORT": fmt.Sprint(port)}
+	for k, v := range vars {
+		env[k] = v
+	}
+	setEnv(t, env)
 	console = captureConsole(t)
 	logs = &syncBuffer{}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -298,18 +318,23 @@ func TestRun_ReadFailureNamesTheParameter(t *testing.T) {
 
 func apiEnv(t *testing.T, vars map[string]string) error {
 	t.Helper()
-	setEnv(t, vars)
+	clearEnv(t)
+	for k, v := range vars {
+		t.Setenv(k, v)
+	}
 	_, err := config.Load(requiredSettings...)
 	return err
 }
 
-// The API needs exactly LOG_LEVEL, API_PORT and one database source.
+// The API needs exactly LOG_LEVEL, API_PORT, AUTH_MODE and one database source; the Cognito pair only under aws.
 func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
-	good := map[string]string{"LOG_LEVEL": "info", "API_PORT": "8080", "DATABASE_URL_PARAMETER": paramName}
+	good := map[string]string{
+		"LOG_LEVEL": "info", "API_PORT": "8080", "AUTH_MODE": "dev", "DATABASE_URL_PARAMETER": paramName,
+	}
 	if err := apiEnv(t, good); err != nil {
 		t.Fatalf("Load() = %v with only the AWS settings, want nil (the API must not need anything else)", err)
 	}
-	for _, drop := range []string{"LOG_LEVEL", "API_PORT", "DATABASE_URL_PARAMETER"} {
+	for _, drop := range []string{"LOG_LEVEL", "API_PORT", "AUTH_MODE", "DATABASE_URL_PARAMETER"} {
 		m := map[string]string{}
 		for k, v := range good {
 			if k != drop {
@@ -322,7 +347,7 @@ func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 	}
 	//nolint:gosec // fake fixture credentials for a test, never real (C-010)
 	both := map[string]string{
-		"LOG_LEVEL": "info", "API_PORT": "8080", "DATABASE_URL_PARAMETER": paramName,
+		"LOG_LEVEL": "info", "API_PORT": "8080", "AUTH_MODE": "dev", "DATABASE_URL_PARAMETER": paramName,
 		"DATABASE_URL": "postgres://u:p@localhost/db",
 	}
 	if err := apiEnv(t, both); err == nil {

@@ -22,6 +22,10 @@ declare namespace NodeJS {
     NEXT_PUBLIC_SITE_URL?: string;
     /** The MCP server's address, ending in `/mcp`: shown in the connect snippets and on the landing page. Defaults to production when unset or empty — see `components/app/tokens/mcp-config.ts`. */
     NEXT_PUBLIC_MCP_URL?: string;
+    /** Hostname only (no scheme, no path) of Cognito's hosted sign-in domain. Unset: real-mode sign-in shows "not available". See `lib/auth/config.ts`. */
+    NEXT_PUBLIC_COGNITO_DOMAIN?: string;
+    /** The Cognito app client id (a public client, no secret). Unset: real-mode sign-in shows "not available". */
+    NEXT_PUBLIC_COGNITO_CLIENT_ID?: string;
     /** `"1"` marks a build that will be deployed: `scripts/check-addresses.ts` then requires all three addresses (https, MCP ending in `/mcp`). Read only by that script. */
     DEPLOY_BUILD?: string;
   }

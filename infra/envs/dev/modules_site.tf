@@ -34,6 +34,11 @@ module "site" {
   mcp_target_domain_name    = module.api.mcp_domain_target_domain_name
   mcp_target_hosted_zone_id = module.api.mcp_domain_hosted_zone_id
 
+  # The hosted sign-in hostname (hostname only), from the auth module's
+  # output — never a literal. The default CSP's connect-src allows exactly
+  # this host so the browser can complete the sign-in code exchange.
+  cognito_domain_name = module.auth.hosted_domain
+
   # Constraint 5: explicit null, not module.auth's outputs. auth's
   # custom_domain_cloudfront_distribution* outputs are empty STRINGS in
   # dev (no custom domain created there), while this module's

@@ -25,18 +25,28 @@ const H = "modules/site/headers.tf";
 // The policy Terraform ships today, with the e2e test hostnames. Pinned on
 // purpose: the maintainer asked that the policy stay exactly as it is, so a
 // change to it should fail here and be looked at, not follow along.
-const EXPECTED_POLICY = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  "connect-src 'self' https://api.e2e.test https://mcp.e2e.test",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
+// With the Cognito sign-in host (the module has `${var.cognito_domain_name}` in connect-src) or without it
+// (the module has no such placeholder): the server must serve either one, so the real file decides which is expected.
+function policyWith(cognitoHost?: string): string {
+  const extra = cognitoHost === undefined ? "" : " https://" + cognitoHost;
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    `connect-src 'self' https://api.e2e.test https://mcp.e2e.test${extra}`,
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ].join("; ");
+}
+
+const PLACEHOLDER = "${var.cognito_domain_name}";
+const MCP_PLACEHOLDER = "https://${var.mcp_domain_name}";
+const realHasPlaceholder = readFileSync(join(realInfra, V), "utf8").includes(PLACEHOLDER);
+const EXPECTED_POLICY = realHasPlaceholder ? policyWith("auth.e2e.test") : policyWith();
 
 const children: ChildProcess[] = [];
 const folders: string[] = [];
@@ -62,7 +72,13 @@ interface Run {
 function start(args: string[], env: Record<string, string> = {}): Promise<Run> {
   return new Promise((done) => {
     const child = spawn(process.execPath, [serverPath, ...args], {
-      env: { ...process.env, NEXT_PUBLIC_API_BASE_URL: "", NEXT_PUBLIC_MCP_URL: "", ...env },
+      env: {
+        ...process.env,
+        NEXT_PUBLIC_API_BASE_URL: "",
+        NEXT_PUBLIC_MCP_URL: "",
+        NEXT_PUBLIC_COGNITO_DOMAIN: "",
+        ...env,
+      },
     });
     children.push(child);
     let stderr = "";
@@ -100,7 +116,10 @@ function siteFolder(): string {
 const withoutTerraformDownloads = (source: string): boolean => basename(source) !== ".terraform";
 
 /** A copy of the real infra files the server reads, with `edit` applied to the named file's text (a new file starts empty). */
-function infraCopy(edit?: { file: string; change: (text: string) => string }, from = realInfra): string {
+function infraCopy(
+  edit?: { file: string; change: (text: string) => string; same?: boolean },
+  from = realInfra,
+): string {
   const copy = join(tempFolder(), "infra");
   cpSync(join(from, "modules/site"), join(copy, "modules/site"), {
     recursive: true,
@@ -118,11 +137,34 @@ function infraCopy(edit?: { file: string; change: (text: string) => string }, fr
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- see above.
     const before = existsSync(path) ? readFileSync(path, "utf8") : "";
     const after = edit.change(before);
-    expect(after, `the edit to ${edit.file} changed nothing: the test's target text is gone`).not.toBe(before);
+    if (edit.same !== true) {
+      expect(after, `the edit to ${edit.file} changed nothing: the test's target text is gone`).not.toBe(before);
+    }
     write(path, after);
   }
   return join(copy, "modules/site/variables.tf");
 }
+
+/** A copy of the Terraform files whose connect-src has the Cognito placeholder, or has none, whatever the real file has. */
+function fixtureWith(placeholder: boolean): string {
+  return infraCopy({
+    file: V,
+    same: true,
+    change: (text) => {
+      expect(text, "the MCP placeholder is the anchor of this fixture").toContain(MCP_PLACEHOLDER);
+      return text
+        .replace(` https://${PLACEHOLDER}`, "")
+        .replace(MCP_PLACEHOLDER, placeholder ? `${MCP_PLACEHOLDER} https://${PLACEHOLDER}` : MCP_PLACEHOLDER);
+    },
+  });
+}
+
+// The three policy files the sign-in host is tried against: the real one, and one fixture of each kind.
+const sources: [string, () => string[]][] = [
+  ["the real Terraform file", () => []],
+  ["a policy with the Cognito placeholder", () => [fixtureWith(true)]],
+  ["a policy without the Cognito placeholder", () => [fixtureWith(false)]],
+];
 
 async function header(run: Run, path: string): Promise<{ status: number; policy: string | null }> {
   const response = await fetch(`http://127.0.0.1:${String(run.port)}${path}`);
@@ -149,8 +191,59 @@ describe("static-server policy", () => {
       NEXT_PUBLIC_MCP_URL: "https://mcp.other.test/mcp",
     });
     expect((await header(run, "/")).policy).toContain(
-      "connect-src 'self' https://api.other.test https://mcp.other.test;",
+      "connect-src 'self' https://api.other.test https://mcp.other.test",
     );
+  });
+
+  describe.each(sources)("the sign-in host, with %s", (_name, source) => {
+    const hasPlaceholder = (name: string): boolean =>
+      name === "a policy with the Cognito placeholder" || (name === "the real Terraform file" && realHasPlaceholder);
+
+    it("takes the host of the environment into connect-src, once, and into no other directive", async () => {
+      const run = await start([siteFolder(), "0", ...source()], { NEXT_PUBLIC_COGNITO_DOMAIN: "auth.example.test" });
+      expect(run.port, run.stderr).not.toBeNull();
+      const policy = (await header(run, "/")).policy;
+      expect(policy).toBe(policyWith("auth.example.test"));
+      expect(policy?.match(/auth\.example\.test/g)).toHaveLength(1);
+      for (const directive of policy?.split("; ") ?? []) {
+        if (directive.includes("auth.example.test")) expect(directive).toMatch(/^connect-src /);
+      }
+    });
+
+    it("has the host of the environment on top of the policy's own, whichever the policy is", async () => {
+      const run = await start([siteFolder(), "0", ...source()], {
+        NEXT_PUBLIC_API_BASE_URL: "https://api.other.test",
+        NEXT_PUBLIC_MCP_URL: "https://mcp.other.test/mcp",
+        NEXT_PUBLIC_COGNITO_DOMAIN: "auth.other.test",
+      });
+      expect((await header(run, "/")).policy).toContain(
+        "connect-src 'self' https://api.other.test https://mcp.other.test https://auth.other.test;",
+      );
+    });
+
+    it.each([
+      "*.amazoncognito.com",
+      "*",
+      "https://auth.other.test",
+      "auth.other.test:443",
+      "auth.other.test/x",
+      "auth.example.test; script-src *",
+      "auth.example.test script-src",
+      "localhost",
+    ])("does not start when the sign-in domain is %s: it is not a plain hostname", async (value) => {
+      const run = await start([siteFolder(), "0", ...source()], { NEXT_PUBLIC_COGNITO_DOMAIN: value });
+      expect(run.port).toBeNull();
+      expect(run.exitCode).not.toBe(0);
+      expect(run.stderr).toContain("not a plain hostname");
+    });
+
+    it("has no sign-in host of its own when the environment gives none (a placeholder takes the default host)", async () => {
+      const run = await start([siteFolder(), "0", ...source()]);
+      expect(run.port, run.stderr).not.toBeNull();
+      const policy = (await header(run, "/")).policy;
+      expect(policy).toBe(hasPlaceholder(_name) ? policyWith("auth.e2e.test") : policyWith());
+      expect(policy).not.toContain("*");
+    });
   });
 
   it("uses the same API and MCP hostnames as the addresses the Playwright config builds the site with", () => {
@@ -293,7 +386,7 @@ describe("static-server policy", () => {
       "a value in the policy the server cannot fill in",
       "modules/site/variables.tf",
       (t) => t.replace("${var.mcp_domain_name}", "${var.public_hostname}"),
-      /other than the API and MCP hostnames/,
+      /other than the API, MCP and Cognito hostnames/,
     ],
 
     // --- The Terraform text must be read as Terraform would: live lines only, whole values, every list item a plain string. ---

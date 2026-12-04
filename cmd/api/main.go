@@ -15,10 +15,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 // Explicit server timeouts: gosec flags their absence, and NFR-004 allows
@@ -29,12 +34,18 @@ const (
 	writeTimeout      = 10 * time.Second
 	idleTimeout       = 60 * time.Second
 	shutdownTimeout   = 10 * time.Second
+	// jwksTimeout bounds the Cognito signing-key fetch (the verifier also applies its own limit).
+	jwksTimeout = 5 * time.Second
 )
 
-// requiredSettings is everything the API reads: its log level, its port and
-// a database source (DATABASE_URL locally, DATABASE_URL_PARAMETER on AWS).
-// Nothing else is required, so the Lambda needs no made-up values.
-var requiredSettings = []string{"LOG_LEVEL", "API_PORT", config.DatabaseSource}
+// requiredSettings is everything the API reads: its log level, its port, a
+// database source (DATABASE_URL locally, DATABASE_URL_PARAMETER on AWS) and
+// the sign-in settings. The two Cognito names are listed so the Lambda gets
+// them; config.Load makes them mandatory only when AUTH_MODE=aws. Nothing
+// else is required, so the Lambda needs no made-up values.
+var requiredSettings = []string{
+	"LOG_LEVEL", "API_PORT", "AUTH_MODE", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID", config.DatabaseSource,
+}
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
 type parameterReader func(ctx context.Context, name string) (string, error)
@@ -63,17 +74,17 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	}
 	// db.New opens the pool lazily, so a database that is down does not stop
 	// the API from starting or from answering /healthz.
-	_, closePool, err := db.New(ctx, cfg)
+	pool, closePool, err := db.New(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
 	defer closePool()
 
-	handler, _ := httpapi.NewHandler(httpapi.NewServer(),
-		httpapi.AuthMiddleware,
-		httpapi.LimitsMiddleware,
-		httpapi.KillSwitchMiddleware,
-	)
+	authn, err := newAuthn(cfg, pool, logger)
+	if err != nil {
+		return fmt.Errorf("api: %w", err)
+	}
+	handler := apiHandler(store.New(pool), authn)
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.APIPort),
@@ -85,6 +96,52 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	}
 
 	return serve(ctx, httpServer, logger)
+}
+
+// apiHandler is the one place the middleware order is chosen: httpapi.Middlewares puts authn outside
+// AdminGuard, so the guard always sees the identity authn set.
+func apiHandler(me httpapi.MeStore, authn httpapi.MiddlewareFunc) http.Handler {
+	handler, _ := httpapi.NewHandler(httpapi.NewServer(me), httpapi.Middlewares(authn)...)
+	return handler
+}
+
+// newAuthn builds the sign-in middleware for the configured mode. It fails at startup, never on a request.
+func newAuthn(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) (httpapi.MiddlewareFunc, error) {
+	verifier, admins, userCap, err := authFor(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AuthMode == config.AuthModeAWS {
+		logger.Warn("auth: nobody is an admin and sign-ups are uncapped until the settings store is wired")
+	}
+	return auth.Middleware(auth.Config{
+		Verifier: verifier,
+		Admins:   admins,
+		Accounts: auth.NewAccounts(pool, userCap, logger),
+		Public:   httpapi.PublicRoutes(),
+		Log:      logger,
+	})
+}
+
+// authFor picks the verifier, admin source and user cap for AUTH_MODE. Dev login is built only under dev;
+// config.Load already refuses dev on AWS, and any other mode is refused here too.
+func authFor(cfg *config.Config) (auth.Verifier, auth.AdminSource, auth.UserCap, error) {
+	switch cfg.AuthMode {
+	case config.AuthModeDev:
+		return auth.DevVerifier{}, auth.NewEmailAdmins(auth.DevAdminEmail), auth.Uncapped{}, nil
+	case config.AuthModeAWS:
+		verifier := cognito.New(cognito.Config{
+			Region:      cfg.CognitoRegion(),
+			UserPoolID:  cfg.CognitoUserPoolID,
+			AppClientID: cfg.CognitoAppClientID,
+			HTTPClient:  &http.Client{Timeout: jwksTimeout},
+		})
+		// WP08 swaps DenyAll and Uncapped for v0-09's settings adapters. Until then nobody is an admin
+		// (fail closed) and sign-ups are uncapped.
+		return verifier, auth.DenyAll{}, auth.Uncapped{}, nil
+	default:
+		return nil, nil, nil, errors.New("unknown AUTH_MODE")
+	}
 }
 
 // resolveDatabaseURL fetches the database address from the parameter store

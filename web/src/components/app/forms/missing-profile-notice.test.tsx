@@ -27,6 +27,7 @@ function session(hasProfile: boolean, hasPreferences: boolean): Session {
     id: "00000000-0000-4000-8000-000000000101",
     email: "ana@example.test",
     role: "user",
+    status: "active",
     locale: "en",
     theme: "system",
     onboarding: { has_profile: hasProfile, has_preferences: hasPreferences },

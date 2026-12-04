@@ -201,6 +201,12 @@ func checkInvalidation(t testing.TB, e *awsEnv, files map[string]string) {
 		t.Fatalf("want one invalidation call, got %d", n)
 	}
 	want := []string{"/", "/index.html", "/404.html", "/en*", "/es*", "/pt*"}
+	for key := range files {
+		if strings.HasPrefix(key, "auth/") { // the sign-in callback page lives outside the language folders
+			want = append(want, "/auth*")
+			break
+		}
+	}
 	sort.Strings(paths)
 	sort.Strings(want)
 	if strings.Join(paths, " ") != strings.Join(want, " ") {

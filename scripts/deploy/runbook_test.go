@@ -45,8 +45,9 @@ printf '%s\n' "$out"
 `
 
 var (
-	headingRe = regexp.MustCompile(`(?m)^### (\d+)\. `)
-	secretRe  = regexp.MustCompile(`get-parameters?(-by-path)?\b|--with-decryption|get-secret-value`)
+	workflowVarRe = regexp.MustCompile(`vars\.([A-Z][A-Z0-9_]*)`)
+	headingRe     = regexp.MustCompile(`(?m)^### (\d+)\. `)
+	secretRe      = regexp.MustCompile(`get-parameters?(-by-path)?\b|--with-decryption|get-secret-value`)
 )
 
 var sixNames = []string{
@@ -62,9 +63,9 @@ var sixNames = []string{
 
 var itemRe = regexp.MustCompile(`^(\d+)\. \*\*([^*]+)\*\*(.*)$`)
 
-var sevenVars = []string{
+var devVars = []string{
 	"DEV_DEPLOY_ROLE_ARN", "DEV_API_FUNCTION_NAME", "DEV_MCP_FUNCTION_NAME", "DEV_INGEST_FUNCTION_NAME",
-	"DEV_SITE_BUCKET_NAME", "DEV_DISTRIBUTION_ID", "DEV_API_HOSTNAME",
+	"DEV_SITE_BUCKET_NAME", "DEV_DISTRIBUTION_ID", "DEV_API_HOSTNAME", "DEV_COGNITO_DOMAIN", "DEV_COGNITO_CLIENT_ID",
 }
 
 // shellRun is one way a person might run a pasted block.
@@ -410,13 +411,13 @@ func TestRunbookFirstRolloutOrder(t *testing.T) {
 		}
 	}
 	vars := texts[indexOfItem(labels, "Set variables")]
-	for _, v := range sevenVars {
+	for _, v := range devVars {
 		if !strings.Contains(vars, v) {
 			t.Errorf("Set variables does not name %s", v)
 		}
 	}
 	last := strings.LastIndex(vars, "DEV_DEPLOY_ROLE_ARN")
-	for _, v := range sevenVars[1:] {
+	for _, v := range devVars[1:] {
 		if i := strings.LastIndex(vars, v); i > last {
 			t.Errorf("%s comes after DEV_DEPLOY_ROLE_ARN, which must be set last", v)
 		}
@@ -440,7 +441,7 @@ func TestRunbookLaterChangesOrder(t *testing.T) {
 		}
 	}
 	confirm := texts[indexOfItem(labels, "Confirm variables")]
-	for _, v := range sevenVars {
+	for _, v := range devVars {
 		if !strings.Contains(confirm, v) {
 			t.Errorf("Confirm variables does not name %s", v)
 		}
@@ -448,6 +449,87 @@ func TestRunbookLaterChangesOrder(t *testing.T) {
 	for _, n := range []string{"check can fail", "re-run the failed job", "newest", "whenever its settings change"} {
 		if !strings.Contains(section, n) {
 			t.Errorf("step 11 does not say %q about merging first", n)
+		}
+	}
+}
+
+// TestRunbookNamesEveryVariableTheWorkflowsRead: the variable names are taken
+// from the deploy workflows themselves, so a new `vars.X` there that the
+// runbook does not name fails here. Step 5 lists them all; the sign-in
+// settings of each environment are also set at the step that applies it.
+func TestRunbookNamesEveryVariableTheWorkflowsRead(t *testing.T) {
+	rb := readRunbook(t)
+	files, err := filepath.Glob(filepath.Join(repoRoot(t), ".github/workflows/deploy-*.yml"))
+	if err != nil || len(files) != 2 {
+		t.Fatalf("want the two deploy workflows, got %v (%v)", files, err)
+	}
+	seen := map[string]bool{}
+	for _, f := range files {
+		text := readRepoFile(t, ".github/workflows/"+filepath.Base(f))
+		for _, m := range workflowVarRe.FindAllStringSubmatch(text, -1) {
+			seen[m[1]] = true
+		}
+	}
+	for _, must := range []string{
+		"DEV_COGNITO_DOMAIN", "PROD_COGNITO_DOMAIN", "DEV_COGNITO_CLIENT_ID", "PROD_COGNITO_CLIENT_ID",
+	} {
+		if !seen[must] {
+			t.Errorf("the deploy workflows no longer read %s: the scan or the workflow changed", must)
+		}
+	}
+	// Step 5 lists the DEV_ names and says the PROD_ ones are the same names with that prefix.
+	for name := range seen {
+		listed := "DEV_" + strings.TrimPrefix(name, "PROD_")
+		if strings.HasPrefix(name, "DEV_") {
+			listed = name
+		}
+		if !strings.Contains(rb.sections[5], "`"+listed+"`") {
+			t.Errorf("step 5 does not list the repository variable %s", name)
+		}
+	}
+	if !strings.Contains(strings.Join(strings.Fields(rb.sections[5]), " "), "same nine names with a `PROD_` prefix") {
+		t.Error("step 5 does not say the PROD_ variables are the same names with a PROD_ prefix")
+	}
+	for _, v := range []string{"DEV_COGNITO_DOMAIN", "DEV_COGNITO_CLIENT_ID"} {
+		if !strings.Contains(rb.sections[11], v) {
+			t.Errorf("step 11 does not set %s", v)
+		}
+	}
+	for _, v := range []string{"PROD_COGNITO_DOMAIN", "PROD_COGNITO_CLIENT_ID"} {
+		if !strings.Contains(rb.sections[9], v) {
+			t.Errorf("step 9 does not record %s", v)
+		}
+	}
+	for _, n := range []string{"hosted_domain", "app_client_id", "not secrets"} {
+		if !strings.Contains(rb.sections[5], n) {
+			t.Errorf("step 5 does not say %q about the sign-in variables", n)
+		}
+	}
+}
+
+// TestRunbookSignInOrder: apply, then variables, then merge, then the smoke check.
+func TestRunbookSignInOrder(t *testing.T) {
+	section := strings.Join(strings.Fields(readRunbook(t).sections[11]), " ")
+	at := strings.Index(section, "**Sign-in settings: the order that must not be reversed.**")
+	if at < 0 {
+		t.Fatal("step 11 has no sign-in order paragraph")
+	}
+	order := section[at:]
+	apply := strings.Index(order, "(1) `terraform apply`")
+	vars := strings.Index(order, "(2) set the two `DEV_COGNITO_*`")
+	merge := strings.Index(order, "(3) merge to `main`")
+	check := strings.Index(order, "(4) run `scripts/deploy/check-sign-in.sh")
+	if apply < 0 || vars < apply || merge < vars || check < merge {
+		t.Errorf("sign-in order is wrong: apply %d, variables %d, merge %d, check %d", apply, vars, merge, check)
+	}
+	for _, n := range []string{
+		"**before** merging", "If you merge first", "browser blocks",
+		"network tab", "`Authorization` header", "`GET /v1/me`", "must be the ID token",
+		"not an access token and not the stored refresh token", "`SIGN_IN_ID_TOKEN`", "hidden prompt",
+		"never as an argument",
+	} {
+		if !strings.Contains(order, n) {
+			t.Errorf("the sign-in order does not say %q", n)
 		}
 	}
 }
@@ -479,6 +561,7 @@ func TestRunbookRecordsProdRoleArnInStep9(t *testing.T) {
 	for _, v := range []string{
 		"PROD_API_FUNCTION_NAME", "PROD_MCP_FUNCTION_NAME", "PROD_INGEST_FUNCTION_NAME",
 		"PROD_SITE_BUCKET_NAME", "PROD_DISTRIBUTION_ID", "PROD_API_HOSTNAME",
+		"PROD_COGNITO_DOMAIN", "PROD_COGNITO_CLIENT_ID",
 	} {
 		if i := strings.Index(rest, v); i < 0 || i > last {
 			t.Errorf("step 9: %s must be recorded before %s (the last one)", v, arn)

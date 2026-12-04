@@ -6,3 +6,16 @@
 SELECT id, cognito_sub, email, locale, theme, status, created_at
 FROM users
 WHERE id = $1;
+
+-- name: GetUserByCognitoSub :one
+SELECT id, cognito_sub, email, locale, theme, status, created_at FROM users WHERE cognito_sub = $1;
+
+-- name: CreateUser :one
+-- ON CONFLICT DO NOTHING has no target on purpose: it covers both the
+-- cognito_sub and the lower(email) unique indexes. A hit returns no row.
+INSERT INTO users (id, cognito_sub, email, status) VALUES ($1, $2, $3, $4)
+ON CONFLICT DO NOTHING
+RETURNING id, cognito_sub, email, locale, theme, status, created_at;
+
+-- name: CountActiveUsers :one
+SELECT count(*) FROM users WHERE status = 'active';

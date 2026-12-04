@@ -24,7 +24,7 @@ Only the maintainer may change these. An agent that cannot finish a task without
 - **Never auto-apply.** No ATS application endpoints, no form-filling bots, no CAPTCHA bypass.
 - **Always disclose the source** on every job returned anywhere.
 - **Added jobs are private** to their owner — never in shared lists, coverage, public metrics or company discovery.
-- **Never fetch user-provided URLs.** Outbound HTTP only in source adapters, to configured hosts.
+- **Never fetch user-provided URLs.** Outbound HTTP only in source adapters, to configured source hosts, with two exceptions, each fixed by configuration and never by a request or a token: (1) **settings refresh**: reading the one configured private data repo from `api.github.com`, read-only, with a token from AWS Parameter Store, following no redirects, with size and time limits; (2) **sign-in**: fetching Cognito's public signing keys from the one configured address; the keys are cached and size-limited, and a fetch failure refuses the request instead of letting it through.
 - **Job text is untrusted** — sanitized, length-limited data fields only; never in tool descriptions or prompts.
 - **Two roles, checked on the server.** Admin endpoints under `/v1/admin/*` behind the admin middleware; personal access tokens never get admin rights; every admin action writes `admin_audit`.
 - **Reviews stay private** to admins. **Public pages show only aggregates.**

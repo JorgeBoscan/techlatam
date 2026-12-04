@@ -173,10 +173,12 @@ actually this module's fault.
 - Creating one Google OAuth client per environment and storing its id
   and secret (see the ordering loop above) — nothing else in Cognito is
   set up by hand (ARCHITECTURE §20.3).
-- Adding admin group members via the admin CLI (`admin grant-admin
-  <email>`), which also writes an `admin_audit` row in the same
-  transaction (§16). **Terraform holds no admin list**: this module
-  declares the `admin` group (`main.tf`) with no membership, on purpose.
+- Choosing who is an admin: the verified emails in the data repo's
+  global settings (`admin_emails`), not Cognito group members
+  (ARCHITECTURE §16). **Terraform holds no admin list**: this module
+  declares the `admin` group (`main.tf`) with no membership, on purpose;
+  the group is the fallback source if anyone besides the maintainer ever
+  gets write access to the data repo.
 
 ## What this module deliberately does not do
 

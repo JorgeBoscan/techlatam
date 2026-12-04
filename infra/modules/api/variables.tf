@@ -88,7 +88,7 @@ variable "api_kms_key_arn" {
 
 variable "api_environment_variables" {
   type        = map(string)
-  description = "Extra api function env vars: LOG_LEVEL and DATABASE_URL_PARAMETER (the pooled parameter's ARN; the API reads the value itself at start-up). Never a secret value or a connection string (C-006). Merged with, and cannot override, API_PORT/AWS_LWA_PORT."
+  description = "Extra api function env vars: LOG_LEVEL, DATABASE_URL_PARAMETER (the pooled parameter's ARN; the API reads the value itself at start-up), AUTH_MODE (always aws on Lambda), COGNITO_USER_POOL_ID and COGNITO_APP_CLIENT_ID (not secrets). Never a secret value or a connection string (C-006). Merged with, and cannot override, API_PORT/AWS_LWA_PORT."
   default     = {}
 }
 

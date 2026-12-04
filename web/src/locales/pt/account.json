@@ -8,7 +8,9 @@
     "privacyLabel": "política de privacidade",
     "alreadySignedIn": "Você já entrou — levando você para Hoje.",
     "title": "Entrar — TechLatam",
-    "description": "Entre com o Google para receber sua lista classificada de vagas de tecnologia para as quais você é elegível, de graça."
+    "description": "Entre com o Google para receber sua lista classificada de vagas de tecnologia para as quais você é elegível, de graça.",
+    "unavailable": "A entrada não está disponível agora. Tente novamente mais tarde.",
+    "failed": "Não conseguimos iniciar a entrada. Tente novamente."
   },
   "nav": {
     "today": "Hoje",
@@ -43,5 +45,20 @@
     "heading": "Algo deu errado",
     "body": "Não foi possível carregar sua sessão. Tente novamente em breve."
   },
-  "loading": "Carregando…"
+  "loading": "Carregando…",
+  "callback": {
+    "signingIn": "Entrando na sua conta…",
+    "errorHeading": "Não conseguimos fazer sua entrada",
+    "errorBody": "A entrada não foi concluída ou o link expirou. Nada foi salvo. Tente novamente.",
+    "tryAgain": "Tentar de novo"
+  },
+  "waitlist": {
+    "badge": "Você está na lista de espera",
+    "heading": "Obrigado por se cadastrar",
+    "body": "O TechLatam está aberto a um número limitado de pessoas enquanto cresce. Avisaremos por e-mail em {email} assim que sua vaga abrir.",
+    "meanwhile": "Enquanto isso, você pode explorar as vagas por país ou ler como o serviço funciona.",
+    "countries": "Vagas por país",
+    "sources": "Fontes",
+    "signOut": "Sair"
+  }
 }
