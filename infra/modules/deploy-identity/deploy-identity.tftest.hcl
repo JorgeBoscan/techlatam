@@ -393,6 +393,64 @@ run "different_repo_control" {
   }
 }
 
+# --- GitHub's immutable subject form is pinned exactly ----------------------
+# A repository with use_immutable_subject on sends
+# repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:<ref> as its sub claim. The
+# plain-name subject never matches it, and every AssumeRoleWithWebIdentity
+# is refused.
+run "immutable_repository_subject" {
+  command = plan
+
+  variables {
+    name_prefix          = "tl-dev"
+    tags                 = { environment = "dev", mission = "v0-07-aws-deployment" }
+    create_oidc_provider = false
+    github_repository    = "example-owner@1234567/example-repo@7654321"
+    deploy_ref           = "refs/heads/main"
+
+    api_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-api"
+    mcp_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-mcp"
+    ingest_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest"
+    database_url_direct_parameter_arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct"
+    site_bucket_arn                   = "arn:aws:s3:::tl-dev-site"
+    distribution_arn                  = "arn:aws:cloudfront::000000000000:distribution/EDFDVBD6EXAMPLE"
+  }
+
+  override_data {
+    target = data.aws_iam_openid_connect_provider.github[0]
+    values = { arn = "arn:aws:iam::000000000000:oidc-provider/token.actions.githubusercontent.com" }
+  }
+
+  assert {
+    condition     = jsondecode(aws_iam_role.deploy.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:example-owner@1234567/example-repo@7654321:ref:refs/heads/main"
+    error_message = "the immutable repository form must reach the subject unchanged"
+  }
+}
+
+# --- an id is digits only: a wildcard id is still rejected -----------------
+run "wildcard_repository_id_rejected" {
+  command = plan
+
+  variables {
+    name_prefix          = "tl-dev"
+    tags                 = { environment = "dev", mission = "v0-07-aws-deployment" }
+    create_oidc_provider = false
+    github_repository    = "example-owner@1234567/example-repo@*"
+    deploy_ref           = "refs/heads/main"
+
+    api_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-api"
+    mcp_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-mcp"
+    ingest_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest"
+    database_url_direct_parameter_arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct"
+    site_bucket_arn                   = "arn:aws:s3:::tl-dev-site"
+    distribution_arn                  = "arn:aws:cloudfront::000000000000:distribution/EDFDVBD6EXAMPLE"
+  }
+
+  expect_failures = [
+    var.github_repository,
+  ]
+}
+
 # --- the module's own validation rejects a wildcard repository input -------
 run "wildcard_repository_rejected" {
   command = plan

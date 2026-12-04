@@ -94,6 +94,13 @@ OpenID Connect" docs, example subject claims table):
 | No | `repo:<owner>/<repo>:ref:<full-ref>` |
 | Yes | `repo:<owner>/<repo>:environment:<name>` |
 
+A repository with GitHub's immutable subject on (`use_immutable_subject`)
+sends `<owner>@<owner-id>/<repo>@<repo-id>` in place of `<owner>/<repo>`.
+Set `github_repository` to that form: the plain names never match it, and
+every `AssumeRoleWithWebIdentity` is refused. Read it with
+`gh api repos/<owner>/<repo>/actions/oidc/customization/sub`
+(`sub_claim_prefix`). An id is digits only, so no wildcard can get in.
+
 - **Dev** (`var.deploy_ref` set, `var.github_environment` null): the
   ref-based shape, pinned to exactly `refs/heads/main` (or whichever ref
   WP09 supplies) via `StringEquals`. FR-014's "dev on merge" needs no

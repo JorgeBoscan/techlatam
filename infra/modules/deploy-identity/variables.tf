@@ -26,11 +26,11 @@ variable "create_oidc_provider" {
 
 variable "github_repository" {
   type        = string
-  description = "\"<owner>/<repo>\" this role's trust policy pins in its subject condition — the whole security boundary this module exists for. Validated against a closed character set that cannot contain \"*\" or any other glob character, so a wildcard repository input is rejected by this module's OWN validation rather than trusted from the caller (T036)."
+  description = "\"<owner>/<repo>\" this role's trust policy pins in its subject condition — the whole security boundary this module exists for. Validated against a closed character set that cannot contain \"*\" or any other glob character, so a wildcard repository input is rejected by this module's OWN validation rather than trusted from the caller (T036). GitHub's immutable subject form, \"<owner>@<owner-id>/<repo>@<repo-id>\" (digits only after each @), is accepted: a repository with use_immutable_subject on sends it in the OIDC sub claim, and the trust policy must match it exactly."
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", var.github_repository))
-    error_message = "github_repository must look like \"<owner>/<repo>\" using only letters, digits, \".\", \"_\" and \"-\" — no \"*\" or any other glob character. A wildcard here would let any fork or repository assume this role."
+    condition     = can(regex("^[A-Za-z0-9._-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?$", var.github_repository))
+    error_message = "github_repository must look like \"<owner>/<repo>\" (or GitHub's immutable form \"<owner>@<id>/<repo>@<id>\") using only letters, digits, \".\", \"_\" and \"-\" — no \"*\" or any other glob character. A wildcard here would let any fork or repository assume this role."
   }
 }
 
