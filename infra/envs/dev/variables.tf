@@ -97,11 +97,11 @@ variable "neon_branch_name" {
 
 variable "github_repository" {
   type        = string
-  description = "\"<owner>/<repo>\" this environment's deploy role trusts (infra/modules/deploy-identity's whole security boundary). Never a literal here (C-005); example.tfvars uses example-owner/example-repo."
+  description = "\"<owner>/<repo>\" this environment's deploy role trusts (infra/modules/deploy-identity's whole security boundary). Never a literal here (C-005); example.tfvars uses example-owner/example-repo. GitHub's immutable subject form, \"<owner>@<owner-id>/<repo>@<repo-id>\" (digits only after each @), is accepted: a repository with use_immutable_subject on sends it in the OIDC sub claim, and the trust policy must match it exactly."
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", var.github_repository))
-    error_message = "github_repository must look like \"<owner>/<repo>\" using only letters, digits, \".\", \"_\" and \"-\" — no \"*\" or other glob character."
+    condition     = can(regex("^[A-Za-z0-9._-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?$", var.github_repository))
+    error_message = "github_repository must look like \"<owner>/<repo>\" (or GitHub's immutable form \"<owner>@<id>/<repo>@<id>\") using only letters, digits, \".\", \"_\" and \"-\" — no \"*\" or other glob character."
   }
 }
 
