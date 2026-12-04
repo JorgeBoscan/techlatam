@@ -7,7 +7,9 @@ The approved design for the website. **Build UI from these files**, not from mem
 | [design-system.md](design-system.md) | Voice, color roles, type scale, spacing, components, logo, icons, motion. Read first. |
 | [tokens.json](tokens.json) | Every design token for light and dark (colors, type, spacing, radius, shadow). The source for `web/src/styles/colors.css` and the Tailwind theme. |
 | [design-system.json](design-system.json) | Token metadata. |
-| `pages/*.dc.html` | One file per screen (below). |
+| `pages/*.dc.html` | One file per screen (below). The source of truth. |
+| [screenshots/](screenshots/README.md) | Each page's default state at 1440 px and 390 px, light and dark. The visual reference to compare built pages with; when it disagrees with the page source, the source wins. |
+| [hero-animation/](hero-animation/README.md) | The landing hero (WebGL globe and the 5-scene demo), runnable on its own, with a still per scene. To port into `web/`, never to ship as is. |
 
 ## How to read a page file
 
