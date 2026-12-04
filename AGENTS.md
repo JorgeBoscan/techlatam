@@ -61,6 +61,7 @@ Run `make fmt`, `make lint` and `make test` before every commit.
 - **Parallel missions:** the shared Conventions below allow only one branch at a time to change migrations or infrastructure code. With several missions in flight that means one mission holds the migration lock and the others wait rather than rebasing around it. Check the shared Postgres `max_connections` before fanning out: the pool default is 10 connections per lane, so roughly ten concurrently active lanes saturate a stock 100-connection server and the symptom is an intermittent "too many clients already" that reads like a flaky test.
 
 ## Agent tooling
+- **Every wait has a limit:** wrap background commands and wait loops in `timeout`, normally `10m`, at most `30m` for a full test or mutation run unless the brief says otherwise. Wait on a process id or the tool's completion notice, never on `pgrep -f <name>`: it matches the waiting command itself and never ends. At the limit, stop only your own command and report what it had done. The orchestrator checks any agent silent for 30 minutes.
 - **Logs and CI output:** use the `log-reader` subagent instead of reading long output yourself; it returns failures with file and line. (Subagents can't start other subagents; inside one, rely on `gotestsum` output and read only the failures.)
 - **Parallel work packages:** the main session orchestrates them with the `orchestrate` skill; see `CLAUDE.md`.
 - **Architecture overview:** use the `architecture` skill before exploring unfamiliar parts of the repo.
