@@ -284,16 +284,16 @@ terraform apply -var-file=<your dev tfvars>
    An extra resource type here is either a plan error or an unapproved
    cost (C-007) — stop and report it, do not apply through it.
 
-**Dev reserves no Lambda concurrency for now.** The plan shows
-`reserved_concurrent_executions = -1` on the api, mcp and ingest
-functions. The AWS account's limit is 10, and AWS requires 100 slots to
-stay unreserved, so any reservation would be refused. As soon as the
-limit is at least 104 (dev alone) or 120 (dev plus prod), set dev's
-three defaults in `infra/envs/dev/variables_limits.tf` back to api 2,
-mcp 1, ingest 1 and apply again. Check the current limit with
+**Dev reserves Lambda concurrency: api 2, mcp 1, ingest 0.** The AWS
+account's limit is 1,000, and AWS keeps 100 unreserved, so these fit.
+Ingest is 0 because it is not set up on AWS yet: its daily schedule still
+fires, but the function never runs. Set it to 1 in
+`infra/envs/dev/variables_limits.tf` when ingest is deployed, and apply
+again. Check the limit with
 `aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions`.
-**Do not apply prod (step 9) before the limit is at least 120 and dev's
-reservations are back.** (`docs/DECISIONS.md`, 2026-12-03.)
+**Do not apply prod (step 9) before the limit is at least 120.** Prod's
+ingest also has no AWS setup yet: decide its value before that apply.
+(`docs/DECISIONS.md`, 2026-12-04.)
 
 **Named failure modes at this step, each with its symptom:**
 
