@@ -73,6 +73,8 @@ Run `make fmt`, `make lint` and `make test` before every commit.
 The maintainer writes some core logic by hand: dedup/normalization, the location/eligibility rules, and the scorer. Mark these tasks `[MAINTAINER]`; write the failing tests and review, but don't implement them unless asked. In v0 they're optional and may be rewritten by hand later.
 
 ## CI checks (a PR fails if any of these fail)
+While the repository is private, CI runs only when started by hand (2,000 Actions minutes a month; a full run costs about 40). Until then the gate is local: every PR states the result of `make lint`, `make test` and `make e2e` at its head commit. Push once, when the work is ready to merge, never fixup commits one at a time.
+
 - Tests: `go test -race ./...`, integration tests on a fresh Postgres, Playwright e2e.
 - Everything in "Linting and formatting" above with zero warnings.
 - MCP contract tests: every job in every tool response has a complete `source` object; instruction-like job text stays inside data fields; no tool returns another user's added jobs.
