@@ -1,5 +1,5 @@
-# main.tf — Neon project/branch/endpoint adoption and parameter reads
-# (data module)
+# main.tf — Neon project/branch/endpoint adoption and the ARNs of the
+# parameters that hold the secrets (data module)
 #
 # Pins match infra/envs/*/versions.tf exactly (NFR-006); not this work
 # package's to change. Declared via required_providers only — no
@@ -58,52 +58,34 @@ resource "neon_endpoint" "this" {
   type       = "read_write"
 }
 
+# The account and region the parameters live in. Neither is a secret and
+# neither reads a parameter: both are answered by the provider's own
+# credentials, so no account id is written in any file here.
+data "aws_caller_identity" "current" {}
+
+data "aws_region" "current" {}
+
 locals {
   parameter_prefix = "/techlatam/${var.env}"
-}
 
-# None of the four data sources below ever read `insecure_value`: the AWS
-# provider documents that attribute as never marked sensitive, unlike
-# `value` (whose use in an unmarked output fails planning outright — proof
-# recorded in the WP02 handover note, not reproducible here because a
-# passing fixture cannot demonstrate a command that must fail). Reading
-# `insecure_value` from a SecureString would bypass that guard entirely
-# (C-006); do not add it.
+  # The four parameters this module names. Their VALUES are never read here:
+  # a data source for an SSM parameter would decrypt the value and write it
+  # into Terraform state, and Terraform only ever needs the ARN. The
+  # application reads the value itself at runtime; the Neon provider reads its
+  # API key from the NEON_API_KEY environment variable (infra/envs/*/main.tf),
+  # never from a literal in this configuration.
+  parameter_names = {
+    neon_api_key           = coalesce(var.neon_api_key_parameter_name, "${local.parameter_prefix}/neon_api_key")
+    database_url           = coalesce(var.database_url_parameter_name, "${local.parameter_prefix}/database_url")
+    database_url_direct    = coalesce(var.database_url_direct_parameter_name, "${local.parameter_prefix}/database_url_direct")
+    model_provider_api_key = coalesce(var.model_provider_api_key_parameter_name, "${local.parameter_prefix}/openrouter_api_key")
+  }
 
-# The Neon provider itself reads its API key from the NEON_API_KEY
-# environment variable (infra/envs/*/main.tf), never from a literal in
-# this configuration. This data source exists so WP08's deploy role and
-# WP03's function roles can be granted read access to exactly this
-# parameter's ARN (outputs.tf) — not to pass the key into the provider.
-#
-# This is a SecureString: its decrypted value lands in Terraform state,
-# which is private and encrypted (ARCHITECTURE §20.1). No output below
-# re-exposes it (C-006).
-data "aws_ssm_parameter" "neon_api_key" {
-  name            = coalesce(var.neon_api_key_parameter_name, "${local.parameter_prefix}/neon_api_key")
-  with_decryption = true
-}
-
-# SecureString; its value lands in state for the same reason as above. The
-# application reads this parameter itself at runtime — this data source
-# only resolves its ARN for WP03's grant, and never re-exposes the value.
-# Pooled — the runtime connection string (ARCHITECTURE §1).
-data "aws_ssm_parameter" "database_url" {
-  name            = coalesce(var.database_url_parameter_name, "${local.parameter_prefix}/database_url")
-  with_decryption = true
-}
-
-# SecureString; its value lands in state for the same reason as above.
-# Direct (unpooled) — migrations only (research.md R7). This data source
-# only resolves its ARN for WP08's deploy-role grant; no Lambda execution
-# role may be granted this ARN (outputs.tf).
-data "aws_ssm_parameter" "database_url_direct" {
-  name            = coalesce(var.database_url_direct_parameter_name, "${local.parameter_prefix}/database_url_direct")
-  with_decryption = true
-}
-
-# SecureString; its value lands in state for the same reason as above.
-data "aws_ssm_parameter" "model_provider_api_key" {
-  name            = coalesce(var.model_provider_api_key_parameter_name, "${local.parameter_prefix}/openrouter_api_key")
-  with_decryption = true
+  # An SSM parameter ARN is arn:aws:ssm:<region>:<account>:parameter/<name>
+  # where the name's own leading slash is not repeated, so a name given with
+  # or without it gives the same ARN.
+  parameter_arns = {
+    for key, name in local.parameter_names :
+    key => "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(name, "/")}"
+  }
 }

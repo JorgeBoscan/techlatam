@@ -23,10 +23,11 @@ One throttled HTTP API (API Gateway v2) in front of two Lambda functions,
   `http://127.0.0.1:$AWS_LWA_PORT`. The `api` function sets `API_PORT` and
   `AWS_LWA_PORT` to the same value (`var.api_port`, default 8080) because
   `cmd/api/main.go` binds `:$API_PORT` directly. The `mcp` function sets
-  `MCP_URL` to `http://127.0.0.1:$AWS_LWA_PORT/mcp` because
-  `cmd/mcp/main.go` derives its listen address from `MCP_URL`'s host
-  rather than a bare port — any host other than loopback would make the
-  server try to bind an address the adapter cannot reach.
+  `MCP_PORT` and `AWS_LWA_PORT` to one value (`var.mcp_port`, default 8081)
+  for the same reason. Both are set after the caller's settings, so a
+  caller cannot override either. The module does **not** set `MCP_URL`: that
+  is the public address, of which `cmd/mcp` uses only the hostname, and the
+  environment root passes it.
 - **The architecture.** Both functions declare `architectures = ["arm64"]`.
   This is coupled to how `.github/workflows/deploy-dev.yml` (WP10) builds
   the Go binary: a function declared `arm64` here with an `amd64` binary
@@ -193,7 +194,8 @@ every input has a `description` and, where a wrong value would otherwise
 fail confusingly at apply time, a `validation` block (throttle numbers,
 port ranges, memory, timeout, the layer ARN's publisher account, the
 domain name shapes, `cors_allowed_origins` rejecting `"*"`).
-`api_parameter_arns` / `mcp_parameter_arns` and the optional
+`api_parameter_arns` / `mcp_parameter_arns` (the mcp list is empty in both
+environments, since MCP reads no parameter) and the optional
 `api_kms_key_arn` / `mcp_kms_key_arn` come from WP02's `data` module
 outputs via WP09 — this module never names a parameter path or a key
 itself. `api_domain_name` / `mcp_domain_name` and `cors_allowed_origins`
@@ -212,7 +214,10 @@ module needs. `certificate_arn` and `certificate_validation_records` are
 what WP06 needs to create the certificate's DNS validation records in the
 shared zone. `api_function_name` / `api_function_arn` /
 `mcp_function_name` / `mcp_function_arn` are read by WP08's deploy role and
-WP10's deploy workflow. No output carries a secret, a connection string, a
+WP10's deploy workflow. `api_environment_variables` / `mcp_environment_variables`
+(each function's final settings) and `api_policy` / `mcp_policy` (each role's
+policy text) exist so the environment roots' tests can read them: a root
+test sees only outputs. No output carries a secret, a connection string, a
 host, or an `insecure_value` (C-006) — a certificate ARN and DNS
 validation records are public, not secrets.
 
@@ -221,7 +226,9 @@ validation records are public, not secrets.
 Two execution roles, `aws_iam_role.api` and `aws_iam_role.mcp`, each with
 its own inline policy: write access to its own log group only (never a
 bare `"*"`), read access to exactly the parameter ARNs that function was
-given, and `kms:Decrypt` on an explicit key only if one is passed in.
+given, and `kms:Decrypt` on an explicit key only if one is passed in. A
+role whose parameter list is empty carries no parameter statement at all (an
+empty `Resource` is invalid): MCP's role has only its own log group.
 Built with plain `jsonencode`, not `aws_iam_policy_document` — under
 `mock_provider "aws" {}` every data source the AWS provider implements,
 including that one, is itself mocked, so its `.json` output would be a

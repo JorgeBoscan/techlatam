@@ -44,7 +44,7 @@
     "cta": "Connect your AI",
     "demoPrompt": "What’s new for me on TechLatam today?",
     "demoReply": "New matches are ranked for you every day, each one with its source and a score you can check.",
-    "demoCommand": "claude mcp add --transport http techlatam https://mcp.techlatam.dev"
+    "demoCommand": "claude mcp add --transport http techlatam {mcpUrl}"
   },
   "why": {
     "eyebrow": "Why TechLatam",

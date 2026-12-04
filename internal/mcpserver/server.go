@@ -17,9 +17,14 @@ package mcpserver
 
 import (
 	"net/http"
+	"net/netip"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/JorgeBoscan/techlatam/internal/config"
 )
 
 // maxRequestBodyBytes bounds a single MCP request body. MCP messages are
@@ -48,8 +53,8 @@ type Config struct {
 // New builds the MCP Streamable HTTP handler described by cfg.
 //
 // The returned handler registers nothing (see RegisterTools) and performs
-// no authentication (see Authenticate): both are deliberate seams for
-// later missions, not omissions.
+// no authentication: the caller wraps it in Authenticate and, behind a
+// public hostname, in AcceptHostname (cmd/mcp does both).
 func New(cfg Config) http.Handler {
 	return wrap(NewServer(cfg))
 }
@@ -73,7 +78,7 @@ func NewServer(cfg Config) *mcp.Server {
 }
 
 // wrap applies this package's Streamable HTTP transport settings (body
-// size limit, idle session timeout) and the authentication seam to server.
+// size limit, idle session timeout) to server.
 func wrap(server *mcp.Server) http.Handler {
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return server
@@ -82,7 +87,7 @@ func wrap(server *mcp.Server) http.Handler {
 		SessionTimeout:      sessionIdleTimeout,
 	})
 
-	return Authenticate(handler)
+	return handler
 }
 
 // RegisterTools is the seam where TechLatam's v0 MCP tools will be
@@ -101,15 +106,84 @@ func RegisterTools(_ *mcp.Server) {
 	// Intentionally empty. See the doc comment above before adding a tool.
 }
 
-// Authenticate is the seam where personal-access-token authentication will
-// be added (docs/ARCHITECTURE.md §11: "personal access tokens (bearer) for
-// v0 and testing"). Dev auth and its seeding were explicitly deferred to
-// the auth feature mission, so this work package implements no validation
-// logic: every request currently passes through unauthenticated.
+// Authenticate is the sign-in gate. Personal-access-token sign-in is not
+// built yet (docs/ARCHITECTURE.md §11), so only AUTH_MODE=dev (local runs)
+// passes requests on; every other mode, including an empty or unknown one,
+// answers 401 with `WWW-Authenticate: Bearer` to every path and method,
+// whatever Authorization header the request carries. The MCP endpoint
+// therefore stays closed on AWS until the sign-in work replaces this.
 //
-// This transport must never be exposed before the auth mission lands:
-// C-001 means nothing in this mission deploys, but a later mission must
-// not mistake this pass-through for a finished authentication layer.
-func Authenticate(next http.Handler) http.Handler {
-	return next
+// Put it outermost, outside the router, so no path or method (including
+// `OPTIONS *`) can reach a handler without it.
+func Authenticate(authMode string, next http.Handler) http.Handler {
+	if authMode == config.AuthModeDev {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+}
+
+// AcceptHostname lets requests addressed to hostname (MCP_URL's hostname)
+// through the SDK's DNS-rebinding check. The SDK refuses any Host that is
+// not localhost on a loopback listener, and the web adapter in front of
+// this server is reached by a public name, so a request whose hostname
+// equals hostname is passed on as "localhost", on a copy of the request.
+// Names are compared whole, without case and without the port; an empty
+// name, configured or in the request, never matches. Every other request
+// is passed on unchanged, so the SDK still refuses it with 403.
+func AcceptHostname(hostname string, next http.Handler) http.Handler {
+	hostname = canonicalHost(hostname)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if name := requestHostname(r.Host); name != "" && name == hostname {
+			r = r.Clone(r.Context())
+			r.Host = "localhost"
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requestHostname returns the canonical name in a Host header, or "" if the
+// header is not a well-formed host and optional port. Square brackets are
+// accepted only around an IPv6 address (required for one: a bare address
+// with colons is refused), and a port only if it is empty (RFC 9110 allows
+// it and it means the default port) or a number from 0 to 65535.
+func requestHostname(hostPort string) string {
+	host, rest := hostPort, ""
+	if strings.HasPrefix(hostPort, "[") {
+		end := strings.IndexByte(hostPort, ']')
+		if end < 0 {
+			return ""
+		}
+		host, rest = hostPort[1:end], hostPort[end+1:]
+		if addr, err := netip.ParseAddr(host); err != nil || !addr.Is6() {
+			return ""
+		}
+	} else if i := strings.IndexByte(hostPort, ':'); i >= 0 {
+		host, rest = hostPort[:i], hostPort[i:]
+	}
+	if rest != "" && !validPort(rest) {
+		return ""
+	}
+	return canonicalHost(host)
+}
+
+// validPort reports whether s is ":" followed by nothing or a number from 0
+// to 65535 (ParseUint refuses signs and prefixes such as 0x).
+func validPort(s string) bool {
+	if s[0] != ':' {
+		return false
+	}
+	_, err := strconv.ParseUint(s[1:], 10, 16)
+	return s == ":" || err == nil
+}
+
+// canonicalHost lower-cases a name, and writes an IP address in its one
+// canonical form, so equal addresses compare equal however they are written.
+func canonicalHost(name string) string {
+	if addr, err := netip.ParseAddr(name); err == nil {
+		return addr.String()
+	}
+	return strings.ToLower(name)
 }

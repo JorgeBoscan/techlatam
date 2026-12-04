@@ -8,8 +8,11 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build && npm run check:fixture-leakage && npm run check:no-job-text && npm run check:search-surface",
-    "build:e2e": "NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_E2E_MOCK_BUILD=1 next build && npm run check:fixture-leakage",
+    "build": "npm run check:deploy-env && next build && npm run move:inline-scripts && npm run check:addresses && npm run check:fixture-leakage && npm run check:no-job-text && npm run check:search-surface",
+    "build:e2e": "NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_E2E_MOCK_BUILD=1 next build && npm run move:inline-scripts && node scripts/check-addresses.ts out out site mcp && npm run check:fixture-leakage",
+    "check:deploy-env": "node scripts/check-addresses.ts env",
+    "check:addresses": "node scripts/check-addresses.ts out out",
+    "move:inline-scripts": "node scripts/move-inline-scripts.ts out",
     "check:fixture-leakage": "node scripts/check-fixture-leakage.ts out",
     "check:no-job-text": "node scripts/check-no-job-text.ts out",
     "check:search-surface": "node scripts/check-search-surface.ts out",

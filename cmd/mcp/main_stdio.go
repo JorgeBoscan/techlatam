@@ -4,6 +4,11 @@
 // (docs/ARCHITECTURE.md §4: "stdio build for development only"). Plain
 // `go run ./cmd/mcp` / `go build ./cmd/mcp` (no tag) uses Streamable HTTP,
 // the deployed transport and this command's default; see main.go.
+//
+// This build is for local use only: it reads no settings (no MCP_URL, no
+// AUTH_MODE), opens no port and has no sign-in, because the only client is
+// the process that started it. It is never deployed. Logs go to stderr
+// because stdout carries the protocol.
 package main
 
 import (
@@ -18,7 +23,7 @@ import (
 )
 
 func main() {
-	logger := newLogger()
+	logger := newLogger(os.Stderr)
 
 	server := mcpserver.NewServer(mcpserver.Config{Name: serverName, Version: serverVersion})
 

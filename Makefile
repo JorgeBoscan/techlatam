@@ -66,6 +66,13 @@ test: ## Reset the test database, then run Go (-race), integration and website t
 	# test exists to prevent. (The test exists because a bare 404 shipped once.)
 	@if [ -f web/package.json ]; then cd web && npm run build && npm test; \
 		else echo "skip: web tests not set up yet (WP07)"; fi
+	# The deploy scripts' tests ran above against a pretend `aws` and local
+	# servers. These two also run them on the real export just built, so the
+	# page list, the short addresses and the pages the check compares come from
+	# what the website really produces. Without DEPLOY_TEST_BUILD_DIR they skip.
+	@if [ -f web/package.json ]; then \
+		DEPLOY_TEST_BUILD_DIR=web/out go tool gotestsum -- -race -count=1 -run 'RealBuild' ./scripts/deploy/...; \
+		else echo "skip: no web build to test the deploy scripts against"; fi
 
 eval: ## Run the parser, eligibility and ranking evals; write results as JSON
 	@mkdir -p .eval

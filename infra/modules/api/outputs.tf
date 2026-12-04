@@ -98,3 +98,28 @@ output "mcp_function_arn" {
   description = "ARN of the mcp Lambda function."
   value       = aws_lambda_function.mcp.arn
 }
+
+# --- Final settings and policies, for the environment roots' tests -----------
+# A root test sees only module outputs, not the resources inside a module.
+# None carries a secret: a function's settings never hold a connection string
+# (C-006) and a policy names parameters by ARN only.
+
+output "api_environment_variables" {
+  description = "The api function's final settings, after the module's own keys are merged over the caller's. Read by the environment roots' tests; contains no secret."
+  value       = aws_lambda_function.api.environment[0].variables
+}
+
+output "mcp_environment_variables" {
+  description = "The mcp function's final settings, after the module's own keys are merged over the caller's. Read by the environment roots' tests; contains no secret."
+  value       = aws_lambda_function.mcp.environment[0].variables
+}
+
+output "api_policy" {
+  description = "The api role's policy as JSON text. Read by the environment roots' tests; contains ARNs only."
+  value       = aws_iam_role_policy.api.policy
+}
+
+output "mcp_policy" {
+  description = "The mcp role's policy as JSON text. Read by the environment roots' tests; contains ARNs only."
+  value       = aws_iam_role_policy.mcp.policy
+}

@@ -364,9 +364,6 @@ type Forbidden = Error
 // NotImplemented The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type NotImplemented = Error
 
-// ServicePaused The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
-type ServicePaused = Error
-
 // Unauthorized The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Unauthorized = Error
 
@@ -442,7 +439,7 @@ type CreateMyTokenJSONRequestBody CreateMyTokenJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// GetHealth Liveness and readiness.
+	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
 	// AdminListUsers Email, status and activity counts only — never profiles (F11). The one v0 admin route: it exists so the admin scheme has something to apply to and the "personal tokens never reach admin" test has a target.
@@ -1103,8 +1100,6 @@ type ForbiddenJSONResponse Error
 
 type NotImplementedJSONResponse Error
 
-type ServicePausedJSONResponse Error
-
 type UnauthorizedJSONResponse Error
 
 type GetHealthRequestObject struct {
@@ -1127,20 +1122,6 @@ func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetHealth503JSONResponse struct{ ServicePausedJSONResponse }
-
-func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.ServicePausedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1978,7 +1959,7 @@ func (response RevokeMyToken501JSONResponse) VisitRevokeMyTokenResponse(w http.R
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
-	// GetHealth Liveness and readiness.
+	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
 	// AdminListUsers Email, status and activity counts only — never profiles (F11). The one v0 admin route: it exists so the admin scheme has something to apply to and the "personal tokens never reach admin" test has a target.

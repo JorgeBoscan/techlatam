@@ -265,6 +265,8 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    # Kept for the kill switch (ARCHITECTURE §16); no operation uses it yet, so
+    # the generated Go types for it are pruned until one does.
     ServicePaused:
       description: Kill switch active (ARCHITECTURE §16).
       content:
@@ -277,11 +279,15 @@ paths:
     get:
       tags: [ops]
       operationId: getHealth
-      summary: Liveness and readiness.
+      summary: Liveness only.
+      description: >-
+        Says only that the app is running. It never uses the database or any
+        other dependency, so an outage there cannot make the platform restart a
+        healthy API. Always 200 while the process answers.
       security: []          # the only unauthenticated route in the whole API
       responses:
         '200':
-          description: Healthy.
+          description: The app is running.
           content:
             application/json:
               schema:
@@ -291,7 +297,6 @@ paths:
                 properties:
                   status: { type: string, enum: [ok] }
                   version: { type: string }
-        '503': { $ref: '#/components/responses/ServicePaused' }
 
   # ─── 2. account (F1, F21) ─────────────────────────────────────────────────
   /v1/me:

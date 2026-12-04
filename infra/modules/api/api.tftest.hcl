@@ -264,19 +264,22 @@ run "mcp_route_throttling_absent_by_default" {
 
 # --- Environment variable precedence (functions.tf merge()) ----------------
 # Review caught functions.tf merging the caller's extra env vars AFTER the
-# adapter's own port/URL keys, so the caller's map won (Terraform's
-# merge() lets the later map win on a key collision) — the exact opposite
-# of variables.tf's documented "cannot override" contract. This run passes
-# a caller value for every module-owned key and asserts the module's own
+# adapter's own port keys, so the caller's map won (Terraform's merge() lets
+# the later map win on a key collision) — the exact opposite of
+# variables.tf's documented "cannot override" contract. This run passes a
+# caller value for every module-owned key and asserts the module's own
 # values survive. Swap functions.tf's merge() argument order back to
-# reproduce the bug and this run goes red (recorded in the handover note).
+# reproduce the bug and this run goes red.
+#
+# MCP_URL is no longer module-owned: the caller passes the public address
+# (the server reads only its hostname), so a caller's MCP_URL passes through.
 
 run "module_env_vars_win_precedence" {
   command = plan
 
   variables {
-    api_environment_variables = { ENVIRONMENT = "dev", API_PORT = "9999" }
-    mcp_environment_variables = { ENVIRONMENT = "dev", MCP_URL = "http://evil.example/mcp", AWS_LWA_PORT = "9999" }
+    api_environment_variables = { ENVIRONMENT = "dev", API_PORT = "9999", AWS_LWA_PORT = "9999" }
+    mcp_environment_variables = { ENVIRONMENT = "dev", MCP_PORT = "9999", AWS_LWA_PORT = "9999", MCP_URL = "https://mcp.example.test/mcp" }
   }
 
   assert {
@@ -285,19 +288,256 @@ run "module_env_vars_win_precedence" {
   }
   assert {
     condition     = aws_lambda_function.api.environment[0].variables["AWS_LWA_PORT"] == tostring(var.api_port)
-    error_message = "the module's AWS_LWA_PORT must always win, even though the caller never set it in this run"
+    error_message = "a caller-supplied AWS_LWA_PORT must NOT win over the module's own var.api_port"
   }
   assert {
-    condition     = aws_lambda_function.mcp.environment[0].variables["MCP_URL"] == "http://127.0.0.1:${var.mcp_port}/mcp"
-    error_message = "a caller-supplied MCP_URL must NOT win over the module's own loopback URL — the server would try to bind an address the adapter cannot reach"
+    condition     = aws_lambda_function.mcp.environment[0].variables["MCP_PORT"] == tostring(var.mcp_port)
+    error_message = "a caller-supplied MCP_PORT must NOT win over the module's own var.mcp_port — the adapter and the server would desync"
   }
   assert {
     condition     = aws_lambda_function.mcp.environment[0].variables["AWS_LWA_PORT"] == tostring(var.mcp_port)
     error_message = "a caller-supplied AWS_LWA_PORT must NOT win over the module's own var.mcp_port"
   }
   assert {
+    condition     = aws_lambda_function.mcp.environment[0].variables["MCP_URL"] == "https://mcp.example.test/mcp"
+    error_message = "MCP_URL is the caller's public address: the module must not force a loopback value over it"
+  }
+  assert {
     condition     = aws_lambda_function.api.environment[0].variables["ENVIRONMENT"] == "dev"
     error_message = "sanity companion: a caller key that is NOT module-owned must still pass through, so the assertions above are not vacuously true because the module simply drops every caller key"
+  }
+}
+
+run "mcp_gets_no_url_unless_the_caller_passes_one" {
+  command = plan
+
+  variables {
+    mcp_environment_variables = {}
+  }
+
+  assert {
+    condition     = !contains(keys(aws_lambda_function.mcp.environment[0].variables), "MCP_URL")
+    error_message = "the module must not invent an MCP_URL: it no longer forces a loopback address"
+  }
+  assert {
+    condition     = aws_lambda_function.mcp.environment[0].variables["MCP_PORT"] == "8081" && aws_lambda_function.mcp.environment[0].variables["AWS_LWA_PORT"] == "8081"
+    error_message = "MCP_PORT and AWS_LWA_PORT must both be var.mcp_port"
+  }
+}
+
+# --- The parameter statement is left out when a list is empty ----------------
+# An IAM statement with an empty Resource is invalid, and a role that reads
+# no parameter should not carry the statement at all. The policy text is read
+# through the module's outputs, with the log group ARN overridden because the
+# mocked provider leaves it unknown at plan.
+
+run "empty_parameter_lists_drop_the_statement" {
+  command = plan
+
+  variables {
+    api_parameter_arns = []
+    mcp_parameter_arns = []
+  }
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.api
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition = jsonencode(jsondecode(output.api_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api:*"
+      },
+    ])
+    error_message = "with an empty api_parameter_arns the api role must hold only its own log group (no empty-Resource statement); got ${jsonencode(jsondecode(output.api_policy).Statement)}"
+  }
+  assert {
+    condition = jsonencode(jsondecode(output.mcp_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp:*"
+      },
+    ])
+    error_message = "with an empty mcp_parameter_arns the mcp role must hold only its own log group (no empty-Resource statement); got ${jsonencode(jsondecode(output.mcp_policy).Statement)}"
+  }
+}
+
+run "api_list_only_keeps_its_statement_and_mcp_drops_it" {
+  command = plan
+
+  variables {
+    mcp_parameter_arns = []
+  }
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.api
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition = jsonencode(jsondecode(output.api_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api:*"
+      },
+      {
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+      },
+    ])
+    error_message = "a non-empty api_parameter_arns must give the api role exactly: its log group, and read of that one ARN; got ${jsonencode(jsondecode(output.api_policy).Statement)}"
+  }
+  assert {
+    condition = jsonencode(jsondecode(output.mcp_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp:*"
+      },
+    ])
+    error_message = "an empty mcp_parameter_arns must leave mcp with only its log group even while api keeps its own statement; got ${jsonencode(jsondecode(output.mcp_policy).Statement)}"
+  }
+}
+
+run "both_lists_set_keep_both_statements" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.api
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition = jsonencode(jsondecode(output.api_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api:*"
+      },
+      {
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+      },
+    ])
+    error_message = "control: with the base fixture, the api role must hold exactly its log group and the read of its ARN; got ${jsonencode(jsondecode(output.api_policy).Statement)}"
+  }
+  assert {
+    condition = jsonencode(jsondecode(output.mcp_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp:*"
+      },
+      {
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+      },
+    ])
+    error_message = "control: with the base fixture, the mcp role must hold exactly its log group and the read of its ARN; got ${jsonencode(jsondecode(output.mcp_policy).Statement)}"
+  }
+}
+
+# With a KMS key set, each role gets its decrypt statement, scoped to that
+# key, after the parameter statement. Not set by either environment today.
+run "kms_keys_add_a_scoped_decrypt_statement" {
+  command = plan
+
+  variables {
+    api_kms_key_arn = "arn:aws:kms:us-east-2:000000000000:key/00000000-0000-0000-0000-00000000000d"
+    mcp_kms_key_arn = "arn:aws:kms:us-east-2:000000000000:key/00000000-0000-0000-0000-00000000000e"
+  }
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.api
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition = jsonencode(jsondecode(output.api_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api:*"
+      },
+      {
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+      },
+      {
+        Sid      = "DecryptOwnParameters"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
+        Resource = "arn:aws:kms:us-east-2:000000000000:key/00000000-0000-0000-0000-00000000000d"
+      },
+    ])
+    error_message = "api_kms_key_arn must add exactly one kms:Decrypt statement on that key; got ${jsonencode(jsondecode(output.api_policy).Statement)}"
+  }
+  assert {
+    condition = jsonencode(jsondecode(output.mcp_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp:*"
+      },
+      {
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+      },
+      {
+        Sid      = "DecryptOwnParameters"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
+        Resource = "arn:aws:kms:us-east-2:000000000000:key/00000000-0000-0000-0000-00000000000e"
+      },
+    ])
+    error_message = "mcp_kms_key_arn must add exactly one kms:Decrypt statement on that key; got ${jsonencode(jsondecode(output.mcp_policy).Statement)}"
   }
 }
 

@@ -20,5 +20,9 @@ declare namespace NodeJS {
     NEXT_PUBLIC_API_BASE_URL?: string;
     /** The site's own absolute origin (T053), used to build canonical URLs and hreflang alternates at build time. Defaults to the production domain when unset — see `lib/seo/site.ts`. */
     NEXT_PUBLIC_SITE_URL?: string;
+    /** The MCP server's address, ending in `/mcp`: shown in the connect snippets and on the landing page. Defaults to production when unset or empty — see `components/app/tokens/mcp-config.ts`. */
+    NEXT_PUBLIC_MCP_URL?: string;
+    /** `"1"` marks a build that will be deployed: `scripts/check-addresses.ts` then requires all three addresses (https, MCP ending in `/mcp`). Read only by that script. */
+    DEPLOY_BUILD?: string;
   }
 }

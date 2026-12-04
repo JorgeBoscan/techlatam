@@ -6,15 +6,17 @@
 //   - stdio, for local development only (ARCHITECTURE §4): build or run
 //     with `-tags stdio`. See main_stdio.go.
 //
-// This mission registers zero tools and zero prompts (C-002) and performs
-// no authentication (internal/mcpserver.Authenticate is a pass-through
-// seam for the auth feature mission). This endpoint must never be exposed
-// before that mission lands: C-001 means nothing in this mission deploys.
+// This mission registers zero tools and zero prompts (C-002). Sign-in is
+// not built yet: on AWS (AUTH_MODE=aws) internal/mcpserver.Authenticate
+// answers 401 to every request, so the endpoint stays closed until the
+// sign-in work replaces it. Only AUTH_MODE=dev serves requests, for local
+// runs. The stdio build reads no settings, opens no port and is for local
+// use only.
 package main
 
 import (
+	"io"
 	"log/slog"
-	"os"
 )
 
 // serverName and serverVersion are this mission's MCP server identity,
@@ -37,6 +39,6 @@ const registeredToolCount = 0
 // newLogger returns the structured JSON logger every entrypoint in this
 // command uses (docs/ARCHITECTURE.md §17). Never log a credential or a
 // request body here: once tools exist, those bodies carry user data.
-func newLogger() *slog.Logger {
-	return slog.New(slog.NewJSONHandler(os.Stdout, nil))
+func newLogger(out io.Writer) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(out, nil))
 }

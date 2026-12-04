@@ -49,13 +49,15 @@ resource "aws_iam_role_policy" "api" {
           Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
           Resource = "${aws_cloudwatch_log_group.api.arn}:*"
         },
-        {
-          Sid      = "ReadOwnParameters"
-          Effect   = "Allow"
-          Action   = ["ssm:GetParameter", "ssm:GetParameters"]
-          Resource = var.api_parameter_arns
-        },
       ],
+      # An IAM statement with an empty Resource is invalid, so a role that
+      # reads no parameter carries no parameter statement at all.
+      length(var.api_parameter_arns) > 0 ? [{
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = var.api_parameter_arns
+      }] : [],
       var.api_kms_key_arn != null ? [{
         Sid      = "DecryptOwnParameters"
         Effect   = "Allow"
@@ -74,13 +76,10 @@ resource "aws_iam_role" "mcp" {
   tags               = var.tags
 }
 
-# Built the same way as the api policy above, from mcp's own inputs. If
-# var.api_parameter_arns and var.mcp_parameter_arns happen to be equal
-# today, this policy's rendered JSON equals the api policy's — that is a
-# coincidence of today's inputs, not a reason to collapse the two roles
-# into one: the two functions will diverge the first time either gains a
-# capability the other does not need, and having two roles already in
-# place means that divergence is a one-line change, not a migration.
+# Built the same way as the api policy above, from mcp's own inputs. The two
+# policies differ today (the api role reads the database parameter, the mcp
+# role reads none), and that is the point of two roles: each function's
+# permissions change on their own, as a one-line change here, never a migration.
 resource "aws_iam_role_policy" "mcp" {
   name = "${var.name_prefix}-mcp-policy"
   role = aws_iam_role.mcp.id
@@ -95,13 +94,15 @@ resource "aws_iam_role_policy" "mcp" {
           Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
           Resource = "${aws_cloudwatch_log_group.mcp.arn}:*"
         },
-        {
-          Sid      = "ReadOwnParameters"
-          Effect   = "Allow"
-          Action   = ["ssm:GetParameter", "ssm:GetParameters"]
-          Resource = var.mcp_parameter_arns
-        },
       ],
+      # Left out when empty, as for the api role above: the mcp function
+      # reads no parameter today, so its role has no ssm statement.
+      length(var.mcp_parameter_arns) > 0 ? [{
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = var.mcp_parameter_arns
+      }] : [],
       var.mcp_kms_key_arn != null ? [{
         Sid      = "DecryptOwnParameters"
         Effect   = "Allow"

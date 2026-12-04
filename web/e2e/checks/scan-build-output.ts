@@ -229,6 +229,147 @@ export function scanServerRuntimeArtifacts(exportDir: string): Violation[] {
   return violations;
 }
 
+// T017: nothing executable may stay inline, because the site's policy is
+// `script-src 'self'`. scripts/move-inline-scripts.ts moves them and checks
+// its own work; this re-runs the check on the finished export, so it fails if
+// the step is skipped or broken. It uses the same HTML reading logic as that
+// step, copied here because no script can import another (tsc rejects the
+// ".ts" an import needs), so a bug in the logic itself would be in both: keep
+// the two in step. Only the two JSON data types may
+// stay inline.
+const INLINE_DATA_TYPES = new Set(["application/ld+json", "application/json"]);
+
+interface HtmlTag {
+  name: string;
+  attributes: Map<string, string>;
+  /** Index after the tag, or after `</script>` for a script. */
+  to: number;
+}
+
+const HTML_TAG_NAME = /[a-z][^\s/>]*/iy;
+
+function skipWhile(text: string, from: number, pattern: RegExp): number {
+  let at = from;
+  while (at < text.length && pattern.test(text.charAt(at))) at += 1;
+  return at;
+}
+
+function readAttributeValue(text: string, from: number): { value: string; next: number } {
+  const quote = text.charAt(from);
+  if (quote === '"' || quote === "'") {
+    const close = text.indexOf(quote, from + 1);
+    const stop = close === -1 ? text.length : close;
+    return { value: text.slice(from + 1, stop), next: stop + 1 };
+  }
+  const end = skipWhile(text, from, /\S/);
+  return { value: text.slice(from, end), next: end };
+}
+
+function readAttributes(text: string): Map<string, string> {
+  const attributes = new Map<string, string>();
+  let at = 0;
+  while (at < text.length) {
+    const nameStart = skipWhile(text, at, /[\s/]/);
+    at = skipWhile(text, nameStart, /[^\s/=]/);
+    const name = text.slice(nameStart, at).toLowerCase();
+    at = skipWhile(text, at, /\s/);
+    let value = "";
+    if (text.charAt(at) === "=") {
+      ({ value, next: at } = readAttributeValue(text, skipWhile(text, at + 1, /\s/)));
+    } else if (at === nameStart) {
+      at += 1;
+    }
+    if (name !== "" && !attributes.has(name)) attributes.set(name, value);
+  }
+  return attributes;
+}
+
+/** Index of the ">" that ends a start tag, skipping quoted values; -1 if there is none. */
+function findTagEnd(html: string, from: number): number {
+  let quote = "";
+  for (let at = from; at < html.length; at += 1) {
+    const char = html.charAt(at);
+    if (quote !== "") quote = char === quote ? "" : quote;
+    else if (char === '"' || char === "'") quote = char;
+    else if (char === ">") return at;
+  }
+  return -1;
+}
+
+function readTagAt(html: string, lower: string, from: number): HtmlTag | null {
+  HTML_TAG_NAME.lastIndex = from + 1;
+  const match = HTML_TAG_NAME.exec(html);
+  if (match === null) return null;
+  const nameEnd = from + 1 + match[0].length;
+  const close = findTagEnd(html, nameEnd);
+  if (close === -1) return null;
+  const name = match[0].toLowerCase();
+  const attributes = readAttributes(html.slice(nameEnd, close));
+  if (name !== "script") return { name, attributes, to: close + 1 };
+  const end = lower.indexOf("</script", close + 1);
+  const endClose = html.indexOf(">", end);
+  return { name, attributes, to: end === -1 || endClose === -1 ? html.length : endClose + 1 };
+}
+
+/** Every start tag of a page, in order. Comments and script text are not read as tags. */
+function readHtmlTags(html: string): HtmlTag[] {
+  const tags: HtmlTag[] = [];
+  const lower = html.toLowerCase();
+  let at = html.indexOf("<");
+  while (at !== -1) {
+    let next = at + 1;
+    if (html.startsWith("<!--", at)) {
+      const close = html.indexOf("-->", at + 4);
+      next = close === -1 ? html.length : close + 3;
+    } else {
+      const tag = readTagAt(html, lower, at);
+      if (tag !== null) {
+        tags.push(tag);
+        next = tag.to;
+      }
+    }
+    at = html.indexOf("<", next);
+  }
+  return tags;
+}
+
+/** Browsers drop tabs and newlines inside a URL and skip leading control characters and spaces. */
+function isJavascriptUrl(value: string): boolean {
+  // eslint-disable-next-line no-control-regex -- the control characters are the point: the URL parser skips them.
+  const url = value.replace(/[\t\n\r]/g, "").replace(/^[\u0000-\u0020]+/, "");
+  return url.toLowerCase().startsWith("javascript:");
+}
+
+function inlineExecutablesOf(tag: HtmlTag): string[] {
+  const found: string[] = [];
+  const type = (tag.attributes.get("type") ?? "").trim().toLowerCase();
+  if (tag.name === "script" && !tag.attributes.has("src") && !INLINE_DATA_TYPES.has(type)) {
+    found.push(type === "" ? "executable inline script" : `executable inline script of type "${type}"`);
+  }
+  for (const [name, value] of tag.attributes) {
+    if (/^on[a-z]/.test(name)) found.push(`inline event handler "${name}"`);
+    // eslint-disable-next-line sonarjs/code-eval -- this reports a javascript: URL, it is not one.
+    if (isJavascriptUrl(value)) found.push(`javascript: URL in "${name}"`);
+  }
+  return found;
+}
+
+function findInlineExecutables(html: string): string[] {
+  return readHtmlTags(html).flatMap(inlineExecutablesOf);
+}
+
+export function scanInlineExecutables(exportDir: string): Violation[] {
+  const violations: Violation[] = [];
+  walk(exportDir, (filePath) => {
+    if (extname(filePath) !== ".html") return;
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- filePath is produced by walk() above, which only ever descends from exportDir.
+    for (const detail of findInlineExecutables(readFileSync(filePath, "utf8"))) {
+      violations.push({ file: relative(exportDir, filePath), detail });
+    }
+  });
+  return violations;
+}
+
 function main(): void {
   const exportDir = process.argv[2];
   if (!exportDir) {
@@ -236,14 +377,20 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
-  const violations = [...scanExternalOrigins(exportDir), ...scanServerRuntimeArtifacts(exportDir)];
+  const violations = [
+    ...scanExternalOrigins(exportDir),
+    ...scanServerRuntimeArtifacts(exportDir),
+    ...scanInlineExecutables(exportDir),
+  ];
   if (violations.length > 0) {
     console.error(`FAIL: ${String(violations.length)} build-output violation(s) in ${exportDir}:`);
     for (const violation of violations) console.error(`  ${violation.file}: ${violation.detail}`);
     process.exitCode = 1;
     return;
   }
-  console.warn(`OK: ${exportDir} has zero external origins and no server-runtime artifacts.`);
+  console.warn(
+    `OK: ${exportDir} has zero external origins, no server-runtime artifacts and no executable inline scripts.`,
+  );
 }
 
 if (process.argv[1]?.endsWith("scan-build-output.ts") === true) {

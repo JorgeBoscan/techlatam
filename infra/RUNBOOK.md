@@ -71,9 +71,34 @@ three are new to this mission.
 | `/techlatam/<env>/google/client-id` | String | **no — new** | Google Auth Platform, see step 4 below |
 | `/techlatam/<env>/google/client-secret` | SecureString | **no — new** | same client |
 
-**Verify**: `aws ssm get-parameters-by-path --path /techlatam/dev --recursive`
-(and the same for `/techlatam/prod`) lists all six names for that
-environment.
+**Verify** (names only; this command returns no value and decrypts
+nothing). It lists the parameter names under `/techlatam/<env>/`,
+including the nested `google/...` ones, and prints every one of the six
+that is missing. It works in bash and in zsh. Run it for `dev`, then change
+the first line to `env=prod` and run it again:
+
+```
+env=dev
+have="$(aws ssm describe-parameters \
+  --parameter-filters "Key=Name,Option=BeginsWith,Values=/techlatam/$env/" \
+  --query 'Parameters[].Name' --output text)" || { echo "the aws call failed"; have=""; }
+missing=0
+for n in neon_api_key database_url openrouter_api_key database_url_direct google/client-id google/client-secret; do
+  printf '%s\n' "$have" | tr '\t' '\n' | grep -qx "/techlatam/$env/$n" || { echo "MISSING /techlatam/$env/$n"; missing=1; }
+done
+[ "$missing" = 0 ] && echo "all six names are present"
+```
+
+It must end with `all six names are present`. If `the aws call failed`
+appears, the list is not trustworthy and all six names print as missing: fix
+the credentials first.
+
+Replacing the values of the four secrets (`neon_api_key`,
+`database_url`, `openrouter_api_key`, `database_url_direct`) is optional.
+`infra/modules/data` never reads them, so nothing it applies puts a value
+into Terraform state. If an earlier apply used an older version of that
+module, which did read them, the old state still holds copies, and
+replacing the values makes those copies useless.
 
 ### 4. Create the Google OAuth clients (placeholder redirect)
 
@@ -110,18 +135,21 @@ push — FR-014's approval gate would not exist, only look like it does
 from reading the workflow file. This is a step, not a note: do it now,
 before step 12 (the first production deploy) is possible.
 
-Also add, as GitHub Actions **Variables** (never **Secrets** — none of
-these values are secret, and `vars.*` is what both deploy workflows
-read, C-005): `DEV_DEPLOY_ROLE_ARN`, `DEV_API_FUNCTION_NAME`,
-`DEV_MCP_FUNCTION_NAME`, `DEV_INGEST_FUNCTION_NAME`,
-`DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`, `DEV_API_HOSTNAME`, and
-the same seven names with a `PROD_` prefix. Every value comes from the
-apply output in steps 7 and 9 below (`terraform output`) — nothing here
-is invented ahead of the apply that produces it.
+The deploy workflows also read GitHub Actions **Variables** (never
+**Secrets** — none of these values are secret, and `vars.*` is what both
+deploy workflows read, C-005): `DEV_DEPLOY_ROLE_ARN`,
+`DEV_API_FUNCTION_NAME`, `DEV_MCP_FUNCTION_NAME`,
+`DEV_INGEST_FUNCTION_NAME`, `DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`,
+`DEV_API_HOSTNAME`, and the same seven names with a `PROD_` prefix. **Do
+not add them yet.** Add the `DEV_` ones only after the dev apply (step 7)
+and the `PROD_` ones only after the prod apply (step 9), each environment's
+`*_DEPLOY_ROLE_ARN` last (step 9 records `PROD_DEPLOY_ROLE_ARN`): every value comes
+from that apply's output (`terraform output`), and a `DEV_DEPLOY_ROLE_ARN`
+that exists before the apply opens the deploy gate on a role that is not
+there.
 
 **Verify**: the `production` environment's page lists at least one
-required reviewer; the repository's Variables tab lists all fourteen
-names (empty values are fine until steps 6/8 fill them in).
+required reviewer.
 
 ---
 
@@ -146,7 +174,7 @@ terraform init \
 export NEON_API_KEY="<value of /techlatam/prod/neon_api_key>"
 terraform plan \
   -target=aws_route53_zone.shared \
-  -target=module.deploy_identity.aws_iam_role.deploy   # read it before applying
+  -target=module.deploy_identity.aws_iam_role.deploy
 terraform apply \
   -target=aws_route53_zone.shared \
   -target=module.deploy_identity.aws_iam_role.deploy
@@ -160,7 +188,7 @@ every session, not a one-time step. The same applies to step 7 below
 (dev) and step 9 (the Google-client correction needs no key, but a
 second `terraform apply` in either root does).
 
-**This apply is targeted, not bare.** `infra/envs/prod/modules.tf` and
+Read the plan before you apply. **This apply is targeted, not bare.** `infra/envs/prod/modules.tf` and
 `modules_site.tf` call all seven modules unconditionally — correctly,
 `docs/DECISIONS.md` forbids enable flags — so a bare `terraform apply`
 here would also create every ACM certificate this root declares
@@ -209,12 +237,27 @@ validation below (dev's and prod's) waits — it does not fail.** A
 fault; it is a DNS-propagation race against delegation that had not
 finished, and the fix is patience, not a definition change.
 
-Record `DEV_DEPLOY_ROLE_ARN` and `PROD_DEPLOY_ROLE_ARN` (from
-`terraform output deploy_role_arn` in each root) as GitHub Variables —
-prod's role exists after this step's targeted apply; dev's after
-step 7's full apply.
+Do not record `PROD_DEPLOY_ROLE_ARN` yet: step 9 records it, after the
+full prod apply, last of the `PROD_` variables. Dev's role does not exist
+until step 7's full apply, so `DEV_DEPLOY_ROLE_ARN` is recorded there, last
+of the `DEV_` variables.
 
 ### 7. Apply `dev` in full
+
+First the name check from step 3, for dev (names only, nothing is
+decrypted). It must end with `all six names are present`:
+
+```
+env=dev
+have="$(aws ssm describe-parameters \
+  --parameter-filters "Key=Name,Option=BeginsWith,Values=/techlatam/$env/" \
+  --query 'Parameters[].Name' --output text)" || { echo "the aws call failed"; have=""; }
+missing=0
+for n in neon_api_key database_url openrouter_api_key database_url_direct google/client-id google/client-secret; do
+  printf '%s\n' "$have" | tr '\t' '\n' | grep -qx "/techlatam/$env/$n" || { echo "MISSING /techlatam/$env/$n"; missing=1; }
+done
+[ "$missing" = 0 ] && echo "all six names are present"
+```
 
 ```
 cd infra/envs/dev
@@ -223,7 +266,7 @@ terraform init \
   -backend-config="key=envs/dev/terraform.tfstate" \
   -backend-config="region=us-east-2"
 export NEON_API_KEY="<value of /techlatam/dev/neon_api_key>"
-terraform plan -var-file=<your dev tfvars>   # read it before applying
+terraform plan -var-file=<your dev tfvars>
 terraform apply -var-file=<your dev tfvars>
 ```
 
@@ -258,9 +301,14 @@ reservations are back.** (`docs/DECISIONS.md`, 2026-12-03.)
   in `infra/modules/site` and `infra/modules/api`) times out after ~10
   minutes if delegation (step 6) has not actually propagated yet — read
   as a DNS-propagation race, not an ACM fault.
-- A missing stored parameter (step 3 or step 4 incomplete) fails the
-  apply **by name**, not by producing a pool without sign-in
-  (`infra/modules/auth/README.md`'s "no `try`, no coalesce" guard).
+- Only the two Google parameters (`google/client-id` and
+  `google/client-secret`; step 3 or step 4 incomplete) fail the apply,
+  **by name**, not by producing a pool without sign-in
+  (`infra/modules/auth/README.md`'s "no `try`, no coalesce" guard). The
+  other four parameters are never read by an apply, so a missing one
+  does not stop it: `database_url` missing stops the API's next start,
+  `database_url_direct` missing stops the deploy's migration step. That
+  is why the name check comes first.
 - Cognito's custom domain is prod-only (dev uses the free prefix
   domain), so this failure mode does not apply to dev's apply.
 
@@ -280,12 +328,16 @@ budgets appear in the AWS Budgets console; `terraform output
 hosted_domain` is ready for step 4's "go back and correct the redirect
 URI" (dev's client).
 
-Record `DEV_API_FUNCTION_NAME`, `DEV_MCP_FUNCTION_NAME`,
-`DEV_INGEST_FUNCTION_NAME` (from `api_function_name`,
-`mcp_function_name`, `ingest_function_name`), `DEV_SITE_BUCKET_NAME`
-(`bucket_name`), `DEV_DISTRIBUTION_ID` (`distribution_id`),
-`DEV_API_HOSTNAME` (`api.<public_hostname>`) and
-`DEV_DEPLOY_ROLE_ARN` (`deploy_role_arn`) as GitHub Variables now.
+Record the `DEV_` variables now, **`DEV_DEPLOY_ROLE_ARN` last**: once it
+is set, a merge to `main` runs the deploy. `DEV_API_FUNCTION_NAME`,
+`DEV_MCP_FUNCTION_NAME`, `DEV_INGEST_FUNCTION_NAME` (from
+`api_function_name`, `mcp_function_name`, `ingest_function_name`),
+`DEV_SITE_BUCKET_NAME` (`bucket_name`), `DEV_DISTRIBUTION_ID`
+(`distribution_id`), `DEV_API_HOSTNAME` (exactly `api.<public_hostname>`,
+no `https://`, no path) and then `DEV_DEPLOY_ROLE_ARN`
+(`deploy_role_arn`). The deploy builds the site and checks the MCP and
+site addresses from `DEV_API_HOSTNAME`: it removes the leading `api.`
+for the site and uses `mcp.` plus that for MCP.
 
 ### 8. Correct the dev Google client's redirect URI
 
@@ -302,8 +354,23 @@ returns to the pool without an error.
 **First check that the Lambda concurrency limit is at least 120 and that
 dev's reservations are back (step 7).**
 
-Same command shape as step 7, against `infra/envs/prod`, with prod's
-own tfvars. Same three plan checks, with `tl-prod-` prefixes. Run the
+First the name check, for prod (the same command as step 3, names only,
+nothing is decrypted). It must end with `all six names are present`:
+
+```
+env=prod
+have="$(aws ssm describe-parameters \
+  --parameter-filters "Key=Name,Option=BeginsWith,Values=/techlatam/$env/" \
+  --query 'Parameters[].Name' --output text)" || { echo "the aws call failed"; have=""; }
+missing=0
+for n in neon_api_key database_url openrouter_api_key database_url_direct google/client-id google/client-secret; do
+  printf '%s\n' "$have" | tr '\t' '\n' | grep -qx "/techlatam/$env/$n" || { echo "MISSING /techlatam/$env/$n"; missing=1; }
+done
+[ "$missing" = 0 ] && echo "all six names are present"
+```
+
+Then the same command shape as step 7, against `infra/envs/prod`, with
+prod's own tfvars. Same three plan checks, with `tl-prod-` prefixes. Run the
 repeat-apply check again (SC-007) — prod's idempotency is its own
 proof, not inherited from dev's.
 
@@ -325,9 +392,11 @@ prefix domain.
 
 Record `PROD_API_FUNCTION_NAME`, `PROD_MCP_FUNCTION_NAME`,
 `PROD_INGEST_FUNCTION_NAME`, `PROD_SITE_BUCKET_NAME`,
-`PROD_DISTRIBUTION_ID`, `PROD_API_HOSTNAME` and
-`PROD_DEPLOY_ROLE_ARN` as GitHub Variables now, the same way step 7
-did for dev.
+`PROD_DISTRIBUTION_ID` and `PROD_API_HOSTNAME` (exactly
+`api.<public_hostname>`) as GitHub Variables now, the same way step 7
+did for dev, and then `PROD_DEPLOY_ROLE_ARN` (`deploy_role_arn`), last. The
+prod deploy runs on a tag, so no merge starts it, but the variable is what
+lets it run.
 
 ### 10. Correct the prod Google client's redirect URI
 
@@ -340,25 +409,96 @@ client.
 
 ### 11. Ship real code into `dev`
 
-Merge to the main line. `deploy-dev.yml` deliberately has no
-`workflow_dispatch` trigger (T042 step 1), so there is no Run-workflow
-button — if `main` already has everything and no new merge will
-trigger it, re-run the existing run's jobs from the Actions tab
-instead. It applies migrations first, then replaces each function's
-code, then the site, then checks `/healthz`.
+`deploy-dev.yml` deliberately has no `workflow_dispatch` trigger
+(T042 step 1), so there is no Run-workflow button. A merge to `main`
+starts it. What it does, in order: builds the three programs and the
+site (the site build stops if its three addresses are wrong), applies
+migrations, replaces each function's code, uploads the site, and
+**ends with a check** of the three services: the API's `/healthz`
+answers `{"status":"ok"}` (it says only that the app is running, it does
+not use the database), MCP answers `401` (closed until sign-in exists,
+but running), and the home page and `/en/faq` are the pages that were just
+built. It retries for up to 120 seconds and then fails, naming every
+service that did not answer.
 
-**Verify**: the dev hostname's `/healthz` response changes from the
-placeholder's behaviour to the real application's. This check matters
-on its own — a deploy that silently left the placeholder in place
-(a skipped `update-function-code`, say) otherwise looks like a
+Dev needs an apply whenever its settings change: the deploy role cannot
+change a Lambda's settings, and must not. Pick the order that matches
+the state of the variables.
+
+**First rollout, use this order only if `DEV_DEPLOY_ROLE_ARN` is not set:**
+
+1. **Check.** List the variable names only, never their values:
+   `gh variable list --json name`. If `DEV_DEPLOY_ROLE_ARN` is not in
+   the list, continue here; if it is, use the other order below.
+2. **Merge.** Merge to `main`. The deploy is skipped, because
+   `preflight` finds no role.
+3. **Name check.** The step 3 command, for dev. It must end with
+   `all six names are present`.
+4. **Apply.** From the newest `main` commit: `terraform plan`, read it
+   (step 7's three checks), then `terraform apply`, as in step 7.
+5. **Set variables.** From step 7's outputs: `DEV_API_FUNCTION_NAME`,
+   `DEV_MCP_FUNCTION_NAME`, `DEV_INGEST_FUNCTION_NAME`,
+   `DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`, `DEV_API_HOSTNAME`
+   (exactly `api.<public_hostname>`, no scheme) and, last,
+   `DEV_DEPLOY_ROLE_ARN`.
+6. **Re-run all jobs.** In the Actions run of the newest `main` commit
+   (never an older one), choose "Re-run all jobs", not only `deploy`:
+   re-running only `deploy` keeps the old answer of `preflight`, which
+   said "skip".
+7. **Page check.** After the run passes, open `/en/faq` on the dev
+   site, click a button, and check in the browser's network tab that the
+   page's content type is `text/html`.
+
+**Later changes that need new settings, use this order if
+`DEV_DEPLOY_ROLE_ARN` is already set:**
+
+1. **Name check.** The step 3 command, for dev.
+2. **Apply.** From the commit to be merged, before merging:
+   `terraform plan`, read it, then `terraform apply`. A merge to `main`
+   starts a deploy, and new code can need settings the apply provides.
+3. **Confirm variables.** All seven `DEV_` variables are set:
+   `DEV_DEPLOY_ROLE_ARN`, `DEV_API_FUNCTION_NAME`,
+   `DEV_MCP_FUNCTION_NAME`, `DEV_INGEST_FUNCTION_NAME`,
+   `DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`, `DEV_API_HOSTNAME`
+   (`gh variable list --json name` shows the names).
+4. **Merge.** Merge to `main`.
+5. **Page check.** The same as step 7 of the first rollout.
+
+If you merge first in this second order, the deploy's check can fail,
+because the new code may need a setting that only the apply provides. The
+fix is to apply, then re-run the failed job of the newest `main` run.
+
+**Verify**: the deploy run is green, which includes its last step, the
+service check. The check's `FAIL` lines say which service failed and
+why. A deploy that silently left the placeholder in place (a skipped
+`update-function-code`, say) would fail here instead of looking like a
 successful deploy from the outside.
+
+**After the first deploy, once: check the real tool's excludes.** The
+upload keeps each page's short-address copy (`/en/faq`) by excluding its
+name from the one sync that deletes. Tests use a pretend `aws`; this
+checks the real one. In the deploy run's log, the `+ aws s3 sync` line
+with the long list of `--exclude` flags is that sync. The log line starts
+with `+ `, which is the log's own marker and not part of the command: copy
+from `aws` on. The log quotes each argument, so what you copy pastes into
+bash or zsh with the same arguments. From a build of the deployed commit,
+run that command yourself with your own `web/out` as the source and
+`--dryrun` added:
+
+```
+aws s3 sync web/out s3://<bucket> --delete --dryrun <the --cache-control and every --exclude from the log line>
+```
+
+Never run it without `--dryrun`. It must list no short address (`en`,
+`en/faq`, ...) for deletion.
 
 ### 12. Ship production
 
 Tag a release (e.g. `v0.0.1`) and push the tag. Approve the
 `production` environment's pending deployment when GitHub asks (step 5
 is what makes this approval exist at all). Same verification as
-step 11, against prod's hostname.
+step 11 (the deploy's last step checks prod's three services), against
+prod's hostname.
 
 ---
 
@@ -399,9 +539,9 @@ step 11, against prod's hostname.
 |---|---|
 | 6, 7, 9 (apply) | `terraform destroy` in that environment. Safe for `dev`. For `prod`, destroying the hosted zone means re-delegating at the registrar from scratch — destroy the zone last, and only deliberately. |
 | 8, 10 (redirect URI) | Edit the Google client in Google Auth Platform; nothing in AWS changes. |
-| 11, 12 (deploy) | There is no Lambda alias to flip in this definition — only `update-function-code` + `publish-version`. Going back means shipping forward with the old source: re-run `deploy-dev.yml` against the prior commit, or push a new tag built from the prior release for `deploy-prod.yml`. Migrations are expand-only (§20.6), so the previous code keeps running against the newer schema — **never** roll a migration back to "match" older code; that is the dangerous direction. |
+| 11, 12 (deploy) | There is no Lambda alias to flip in this definition — only `update-function-code` + `publish-version`. Going back means shipping forward with the old source: re-run `deploy-dev.yml` against the prior commit, or push a new tag built from the prior release for `deploy-prod.yml`. Migrations are expand-only (§20.6), so the previous code keeps running against the newer schema — **never** roll a migration back to "match" older code; that is the dangerous direction. **Re-running a deploy from before this mission uses the old upload**, which ran `s3 sync --delete` on `_next/static` and on the whole site: it deletes the old scripts that cached pages still load, and the short addresses (`/en/faq`). Ship forward from a commit that has `scripts/deploy/upload-site.sh`, never back past it. |
 | 4 (Google clients) | Delete the client in Google Auth Platform; delete its two stored parameters. |
-| 3 (parameters) | Deleting a parameter breaks the next apply (naming it), not the running service. |
+| 3 (parameters) | Deleting `database_url` stops the API's next start (it reads the value at startup). Deleting a `google/*` parameter breaks the next apply, naming it. Deleting `database_url_direct` stops the next deploy's migration step. The other parameters are not read by an apply. |
 | 2 (state bucket) | Do not delete while any environment exists — the state is the only record of what Terraform believes exists. |
 
 ---

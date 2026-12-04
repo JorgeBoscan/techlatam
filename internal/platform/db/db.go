@@ -7,9 +7,6 @@ package db
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -27,14 +24,17 @@ const (
 )
 
 // New opens a pgx connection pool for cfg.DatabaseURL and returns it along
-// with a close function the caller must defer. Any error names what failed
-// without ever including the DSN's credentials (C-010).
+// with a close function the caller must defer. Its errors never contain any
+// part of the address (user, password, host, database name or query), and
+// they do not wrap the driver's own error, because that text can echo the
+// address back (C-010). The cost is a less detailed message.
 func New(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, func(), error) {
+	if config.AmbiguousDatabaseAddress(cfg.DatabaseURL) {
+		return nil, nil, errors.New("db: the database address is ambiguous")
+	}
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
-		return nil, nil, fmt.Errorf(
-			"db: parse DATABASE_URL (%s): %w", config.RedactDSN(cfg.DatabaseURL), scrubDSNError(cfg.DatabaseURL, err),
-		)
+		return nil, nil, errors.New("db: the database address could not be parsed")
 	}
 	poolCfg.MaxConns = defaultMaxConns
 	poolCfg.MaxConnLifetime = defaultMaxConnLifetime
@@ -45,40 +45,22 @@ func New(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, func(), error)
 
 	pool, err := pgxpool.NewWithConfig(connectCtx, poolCfg)
 	if err != nil {
-		return nil, nil, fmt.Errorf(
-			"db: connect to %s: %w", config.RedactDSN(cfg.DatabaseURL), scrubDSNError(cfg.DatabaseURL, err),
-		)
+		return nil, nil, errors.New("db: could not open the connection pool")
 	}
 
 	return pool, pool.Close, nil
 }
 
-// Ping is a cheap, schema-free health check: one round trip with a short
-// timeout, never a query against a table. cmd/api's /healthz depends on
-// this staying schema-free, so it works before any migration exists.
+// Ping is a cheap, schema-free round trip with a short timeout, never a
+// query against a table, so it works before any migration exists. /healthz
+// does not use it: the health check says only that the app is running, so a
+// database outage never makes the platform restart a healthy API. Like New,
+// its error is a fixed message that does not wrap the driver's error.
 func Ping(ctx context.Context, pool *pgxpool.Pool) error {
 	ctx, cancel := context.WithTimeout(ctx, defaultPingTimeout)
 	defer cancel()
 	if err := pool.Ping(ctx); err != nil {
-		return fmt.Errorf("db: ping failed: %w", err)
+		return errors.New("db: the database did not answer")
 	}
 	return nil
-}
-
-// scrubDSNError removes the DSN's username and password from err's message
-// wherever they appear, so a malformed-DSN error can still describe the
-// problem without ever printing the credential (C-010).
-func scrubDSNError(dsn string, err error) error {
-	msg := err.Error()
-	u, parseErr := url.Parse(dsn)
-	if parseErr != nil || u.User == nil {
-		return errors.New(msg)
-	}
-	if pw, ok := u.User.Password(); ok && pw != "" {
-		msg = strings.ReplaceAll(msg, pw, "***")
-	}
-	if user := u.User.Username(); user != "" {
-		msg = strings.ReplaceAll(msg, user, "***")
-	}
-	return errors.New(msg)
 }

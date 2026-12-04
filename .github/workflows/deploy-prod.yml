@@ -134,13 +134,24 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.applied == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment: production
     env:
       GOFLAGS: -mod=readonly
       CGO_ENABLED: "0" # Cross-compiling for a different GOARCH than the runner; CGO would need a cross cc.
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      # --- Addresses: the website is built for THIS environment's own API,
+      # site and MCP addresses, all derived from the one API hostname
+      # variable. Before the website build, so before the AWS credentials
+      # and the migrations: a bad hostname stops the run with nothing
+      # changed. addresses.sh prints nothing on a bad value, so nothing
+      # reaches $GITHUB_ENV either. -------------------------------------
+      - name: Work out the website's three addresses from the API hostname
+        env:
+          API_HOSTNAME: ${{ vars.PROD_API_HOSTNAME }}
+        run: scripts/deploy/addresses.sh "$API_HOSTNAME" >> "$GITHUB_ENV"
 
       # --- Build: the three Go binaries, for the architecture WP03's
       # functions declare (see LAMBDA_GOARCH's comment above), packaged
@@ -176,6 +187,10 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: npm ci --ignore-scripts && npm run build (web/, static export to web/out)
+        env:
+          # Makes the build stop if one of the three addresses from the step
+          # above is missing or wrong (web/scripts/check-addresses.ts).
+          DEPLOY_BUILD: "1"
         run: |
           cd web
           npm ci --ignore-scripts
@@ -266,51 +281,26 @@ jobs:
           aws lambda publish-version \
             --function-name "${{ vars.PROD_INGEST_FUNCTION_NAME }}"
 
-      # --- Site: upload, then invalidate only what needs it. Ordered
-      # after the function updates — shipping the site first could let a
-      # new page call an endpoint the old code does not serve yet. -------
-      - name: Upload static export (split cache headers)
-        run: |
-          set -euo pipefail
-          # Hashed, content-addressed assets: Next embeds a content hash
-          # in every filename under _next/static/, so a changed file is a
-          # new, never-before-requested URL. Safe to cache for a year.
-          aws s3 sync web/out/_next/static \
-            "s3://${{ vars.PROD_SITE_BUCKET_NAME }}/_next/static" \
-            --delete \
-            --cache-control "public, max-age=31536000, immutable"
-          # Everything else — every exported HTML page, plus any
-          # non-hashed static file (favicon.ico, robots.txt): no-cache,
-          # so a browser always revalidates. Getting this split backwards
-          # serves stale HTML for up to a day.
-          aws s3 sync web/out "s3://${{ vars.PROD_SITE_BUCKET_NAME }}" \
-            --delete \
-            --exclude "_next/static/*" \
-            --cache-control "no-cache"
-      - name: Invalidate the HTML entry points (never /*)
-        run: |
-          set -euo pipefail
-          # Scoped to the paths that actually change: the exported HTML
-          # pages and the root. A hashed asset under _next/static/ never
-          # needs invalidation (a changed file is a new URL by
-          # construction, see above). A wildcard "/*" invalidation on
-          # every deploy is both slower and, past CloudFront's free
-          # monthly allowance, a cost this mission's ~US$2-6 budget has no
-          # room for (C-007).
-          aws cloudfront create-invalidation \
-            --distribution-id "${{ vars.PROD_DISTRIBUTION_ID }}" \
-            --paths "/" "/*.html"
+      # --- Site: upload, then check. Ordered after the function updates:
+      # shipping the site first could let a new page call an endpoint the
+      # old code does not serve yet. upload-site.sh uploads new scripts
+      # before the pages that load them, deletes only in the page step
+      # (never a script or a hashed file), uploads each page's short-address
+      # copy, and invalidates a few paths, never one per page (CloudFront
+      # charges after 1,000 paths a month; C-007). Its comments explain why.
+      - name: Upload the site (scripts first, short-address copies, a few invalidation paths)
+        env:
+          SITE_BUCKET: ${{ vars.PROD_SITE_BUCKET_NAME }}
+          DISTRIBUTION_ID: ${{ vars.PROD_DISTRIBUTION_ID }}
+        run: scripts/deploy/upload-site.sh web/out "$SITE_BUCKET" "$DISTRIBUTION_ID"
 
-      # --- Verify: the placeholder must actually be gone. Without this,
-      # a deploy that silently left the inert placeholder artifact in
-      # place looks successful from the outside (infra/modules/api/
-      # README.md's "drift boundary" section names exactly this risk). --
-      - name: Verify the health endpoint answers (placeholder guard)
-        run: |
-          set -euo pipefail
-          status="$(curl -fsS "https://${{ vars.PROD_API_HOSTNAME }}/healthz" | \
-            python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')"
-          if [ "${status}" != "ok" ]; then
-            echo "::error::health check returned status=${status}, expected ok"
-            exit 1
-          fi
+      # --- Check: LAST. The API answers, MCP answers 401 (closed until
+      # sign-in exists, but running), and the home page and /en/faq are the
+      # pages just built. Without it a deploy that left the placeholder in
+      # place, or one service down, looks successful from the outside
+      # (infra/modules/api/README.md's "drift boundary" section names this
+      # risk). The three addresses come from the first step through
+      # $GITHUB_ENV. Retries for up to 120 seconds, then fails naming every
+      # service that did not answer. ---------------------------------------
+      - name: Check that the API, MCP and website answer
+        run: scripts/deploy/check-services.sh "$NEXT_PUBLIC_API_BASE_URL" "$NEXT_PUBLIC_SITE_URL" "$NEXT_PUBLIC_MCP_URL" web/out

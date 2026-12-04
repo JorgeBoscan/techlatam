@@ -1,0 +1,264 @@
+# root.tftest.hcl — what this environment hands the two programs, proved with
+# mocked providers and `command = plan` only: no credential, no state, no
+# AWS or Neon call (spec C-002).
+#
+# The settings each program needs are READ FROM ITS Go SOURCE
+# (cmd/<program>/main.go, `var requiredSettings`), never from a list copied
+# here, so adding a setting there fails this test until Terraform sets it.
+# The expected full set is the names in that list, with DATABASE_URL_PARAMETER
+# standing in for config.DatabaseSource, plus the adapter's AWS_LWA_PORT: any
+# other setting, or any missing or blank one, fails. Whole values are then
+# checked against literal strings (AUTH_MODE, LOG_LEVEL, MCP_URL and the
+# database parameter's ARN), the two roles' policies are read as text, and no
+# value may look like a connection string.
+#
+# Setup: `terraform init -backend=false`, then `terraform test`. The three
+# imported Neon resources, the certificates (whose validation records are only
+# known after apply), both log groups (the policy text needs their ARNs), the
+# account id and the region are replaced with fake values. Everything fake is
+# a reserved-looking placeholder, never a real account, host or address.
+#
+# Not covered here (see check-no-private-values.sh): that no real account id,
+# hostname or connection string is committed anywhere in this tree. Whether a
+# real apply works is not proved offline.
+
+mock_provider "aws" {}
+mock_provider "aws" {
+  alias = "us_east_1"
+}
+mock_provider "neon" {}
+
+variables {
+  public_hostname   = "prod.example.test"
+  alert_email       = "alerts@example.test"
+  neon_project_id   = "example-project-00000000"
+  neon_branch_id    = "example-branch-00000000"
+  neon_endpoint_id  = "example-endpoint-00000000"
+  github_repository = "example-owner/example-repo"
+}
+
+override_resource {
+  target = module.data.neon_project.this
+  values = { id = "example-project-00000000" }
+}
+override_resource {
+  target = module.data.neon_branch.this
+  values = { id = "example-branch-00000000" }
+}
+override_resource {
+  target = module.data.neon_endpoint.this
+  values = { id = "example-endpoint-00000000" }
+}
+override_data {
+  target = module.data.data.aws_caller_identity.current
+  values = { account_id = "111111111111" }
+}
+override_data {
+  target = module.data.data.aws_region.current
+  values = { region = "us-east-2" }
+}
+override_resource {
+  target          = module.site.aws_acm_certificate.site
+  override_during = plan
+  values = {
+    arn = "arn:aws:acm:us-east-2:111111111111:certificate/00000000-0000-0000-0000-00000000000a"
+    domain_validation_options = [
+      {
+        domain_name           = "prod.example.test"
+        resource_record_name  = "_a.prod.example.test."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_b.example.test."
+      },
+    ]
+  }
+}
+override_resource {
+  target          = module.api.aws_acm_certificate.gateway
+  override_during = plan
+  values = {
+    arn = "arn:aws:acm:us-east-2:111111111111:certificate/00000000-0000-0000-0000-00000000000b"
+    domain_validation_options = [
+      {
+        domain_name           = "api.prod.example.test"
+        resource_record_name  = "_a.api.prod.example.test."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_b.example.test."
+      },
+      {
+        domain_name           = "mcp.prod.example.test"
+        resource_record_name  = "_a.mcp.prod.example.test."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_b.example.test."
+      },
+    ]
+  }
+}
+override_resource {
+  target          = module.auth.aws_acm_certificate.custom_domain[0]
+  override_during = plan
+  values = {
+    arn = "arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-00000000000c"
+    domain_validation_options = [
+      {
+        domain_name           = "auth.prod.example.test"
+        resource_record_name  = "_a.auth.prod.example.test."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_b.example.test."
+      },
+    ]
+  }
+}
+override_resource {
+  target          = module.api.aws_cloudwatch_log_group.api
+  override_during = plan
+  values          = { arn = "arn:aws:logs:us-east-2:111111111111:log-group:/aws/lambda/tl-prod-api" }
+}
+override_resource {
+  target          = module.api.aws_cloudwatch_log_group.mcp
+  override_during = plan
+  values          = { arn = "arn:aws:logs:us-east-2:111111111111:log-group:/aws/lambda/tl-prod-mcp" }
+}
+
+run "settings" {
+  command = plan
+
+  # --- api: the names come from cmd/api/main.go ---
+  assert {
+    condition     = length(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))) == 1 && length(module.api.api_environment_variables) > 0
+    error_message = "cmd/api/main.go must contain exactly one `var requiredSettings = []string{...}` list"
+  }
+
+  assert {
+    condition     = length([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]]) >= 1 && length(module.api.api_environment_variables) > 0
+    error_message = "the api list in cmd/api/main.go gave no setting names, so nothing was compared"
+  }
+
+  assert {
+    condition     = replace(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "/\"[A-Z][A-Z0-9_]*\"|config\\.DatabaseSource|[,\\s]/", "") == "" && length(module.api.api_environment_variables) > 0
+    error_message = "every entry in the api list must be a quoted name or exactly config.DatabaseSource; anything else (a comment, another constant) cannot be compared"
+  }
+
+  assert {
+    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))
+    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))))}"
+  }
+
+  assert {
+    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
+    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
+  }
+
+  assert {
+    condition     = !contains(keys(module.api.api_environment_variables), "DATABASE_URL")
+    error_message = "no function may be given DATABASE_URL: the database address must never be in a Lambda setting"
+  }
+
+  assert {
+    condition     = !anytrue([for v in values(module.api.api_environment_variables) : can(regex("(?i)postgres(ql)?:", v))])
+    error_message = "no api setting value may look like a connection string"
+  }
+
+  # --- mcp: the names come from cmd/mcp/main.go ---
+  assert {
+    condition     = length(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))) == 1 && length(module.api.mcp_environment_variables) > 0
+    error_message = "cmd/mcp/main.go must contain exactly one `var requiredSettings = []string{...}` list"
+  }
+
+  assert {
+    condition     = length([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]]) >= 1 && length(module.api.mcp_environment_variables) > 0
+    error_message = "the mcp list in cmd/mcp/main.go gave no setting names, so nothing was compared"
+  }
+
+  assert {
+    condition     = replace(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "/\"[A-Z][A-Z0-9_]*\"|config\\.DatabaseSource|[,\\s]/", "") == "" && length(module.api.mcp_environment_variables) > 0
+    error_message = "every entry in the mcp list must be a quoted name or exactly config.DatabaseSource; anything else (a comment, another constant) cannot be compared"
+  }
+
+  assert {
+    condition     = toset(keys(module.api.mcp_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))
+    error_message = "the mcp function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])), keys(module.api.mcp_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.mcp_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))))}"
+  }
+
+  assert {
+    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : trimspace(lookup(module.api.mcp_environment_variables, k, "")) != ""])
+    error_message = "every required mcp setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : k if trimspace(lookup(module.api.mcp_environment_variables, k, "")) == ""])}"
+  }
+
+  assert {
+    condition     = !contains(keys(module.api.mcp_environment_variables), "DATABASE_URL")
+    error_message = "no function may be given DATABASE_URL: the database address must never be in a Lambda setting"
+  }
+
+  assert {
+    condition     = !anytrue([for v in values(module.api.mcp_environment_variables) : can(regex("(?i)postgres(ql)?:", v))])
+    error_message = "no mcp setting value may look like a connection string"
+  }
+
+  assert {
+    condition     = lookup(module.api.api_environment_variables, "LOG_LEVEL", "") == "info"
+    error_message = "the api function must have LOG_LEVEL=info"
+  }
+
+  assert {
+    condition     = lookup(module.api.api_environment_variables, "DATABASE_URL_PARAMETER", "") == "arn:aws:ssm:us-east-2:111111111111:parameter/techlatam/prod/database_url"
+    error_message = "DATABASE_URL_PARAMETER must be exactly the pooled address parameter /techlatam/prod/database_url: not the direct one, not another environment"
+  }
+
+  assert {
+    condition     = lookup(module.api.api_environment_variables, "API_PORT", "") == lookup(module.api.api_environment_variables, "AWS_LWA_PORT", "x")
+    error_message = "the api function's API_PORT must equal AWS_LWA_PORT"
+  }
+
+  assert {
+    condition     = lookup(module.api.mcp_environment_variables, "AUTH_MODE", "") == "aws"
+    error_message = "the mcp function must have AUTH_MODE exactly aws"
+  }
+
+  assert {
+    condition     = lookup(module.api.mcp_environment_variables, "MCP_URL", "") == "https://mcp.prod.example.test/mcp"
+    error_message = "MCP_URL must be exactly https://mcp.prod.example.test/mcp, this environment's MCP custom domain"
+  }
+
+  assert {
+    condition     = lookup(module.api.mcp_environment_variables, "MCP_PORT", "") == lookup(module.api.mcp_environment_variables, "AWS_LWA_PORT", "x")
+    error_message = "the mcp function's MCP_PORT must equal AWS_LWA_PORT"
+  }
+
+  # --- the two roles' policies: each whole statement list, compared as text ---
+  # Effect, Action and Resource of every statement are in the literal, so
+  # widening an action, flipping an effect or adding a statement fails here.
+  assert {
+    condition = jsonencode(jsondecode(module.api.api_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:111111111111:log-group:/aws/lambda/tl-prod-api:*"
+      },
+      {
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = ["arn:aws:ssm:us-east-2:111111111111:parameter/techlatam/prod/database_url"]
+      },
+    ])
+    error_message = "the api role must hold exactly: its own log group, and read of the pooled address parameter /techlatam/prod/database_url; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
+  }
+
+  assert {
+    condition = jsonencode(jsondecode(module.api.mcp_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:111111111111:log-group:/aws/lambda/tl-prod-mcp:*"
+      },
+    ])
+    error_message = "the mcp role must hold only its own log group: no SSM or KMS statement; got ${jsonencode(jsondecode(module.api.mcp_policy).Statement)}"
+  }
+
+  assert {
+    condition     = flatten([for st in jsondecode(module.api.api_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == [lookup(module.api.api_environment_variables, "DATABASE_URL_PARAMETER", "")]
+    error_message = "the api role's ssm:GetParameter resource must be the same ARN as DATABASE_URL_PARAMETER"
+  }
+}

@@ -409,6 +409,24 @@ jobs:
           cd infra/envs/prod
           terraform init -backend=false
           terraform validate
+      # Run after both environments' init and validate. The secret-read scan
+      # (and its own test) fail the job if a Terraform file could read a
+      # secret's value into state. `terraform test` uses mock providers and
+      # `command = plan`: no credential, no state, no cloud call.
+      - name: "check: no Terraform file reads a secret's value"
+        run: infra/scripts/check-no-secret-reads.sh infra
+      - name: "check: the secret-read scan still catches what it should"
+        run: infra/scripts/check-no-secret-reads_test.sh
+      - name: "terraform test: both environment roots (mock providers)"
+        run: infra/scripts/run-env-tests.sh
+      - name: "terraform test: the api, data and site modules (mock providers)"
+        run: |
+          terraform -chdir=infra/modules/api init -backend=false -input=false
+          terraform -chdir=infra/modules/api test
+          terraform -chdir=infra/modules/data init -backend=false -input=false
+          terraform -chdir=infra/modules/data test
+          terraform -chdir=infra/modules/site init -backend=false -input=false
+          terraform -chdir=infra/modules/site test
       - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
         with:
           tflint_version: ${{ env.TFLINT_VERSION }}
@@ -448,6 +466,41 @@ jobs:
         with:
           directory: infra/modules
           quiet: true
+
+  deploy-scripts:
+    # The scripts the deploy workflows run (upload, address and service checks)
+    # are tested against a pretend `aws` and local servers, never AWS. Two of
+    # the tests also need the real export, built the way a deploy builds it, so
+    # the page list and the pages the check compares are the real ones.
+    name: deploy scripts (pretend aws, local servers, the real build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci --ignore-scripts (web/)
+        run: cd web && npm ci --ignore-scripts
+      - name: npm run build (a deploy build, with example addresses)
+        env:
+          DEPLOY_BUILD: "1"
+          NEXT_PUBLIC_API_BASE_URL: https://api.example.test
+          NEXT_PUBLIC_SITE_URL: https://example.test
+          NEXT_PUBLIC_MCP_URL: https://mcp.example.test/mcp
+        run: cd web && npm run build
+      - name: go test ./scripts/deploy/... (deploy scripts and workflows)
+        env:
+          DEPLOY_TEST_BUILD_DIR: web/out
+        run: go test -count=1 ./scripts/deploy/...
 
   data:
     name: data (data-sample validates against schemas; WP09)

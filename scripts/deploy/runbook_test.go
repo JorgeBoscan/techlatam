@@ -1,0 +1,534 @@
+package deploy_test
+
+// Tests of infra/RUNBOOK.md: the name-only parameter check is run for real
+// against a pretend `aws`, and the two dev orders are read as numbered steps.
+
+import (
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// fakeSSM answers only the one call the runbook may make: describe-parameters
+// with a Name filter, asking for Parameters[].Name as text.
+const fakeSSM = `#!/bin/bash
+[ -z "$FAKE_FAIL" ] || { echo "AccessDenied" >&2; exit 254; }
+[ "$1 $2" = "ssm describe-parameters" ] || { echo "fake aws: not on the list: $*" >&2; exit 2; }
+shift 2
+prefix=""; query=""; output=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --parameter-filters)
+      case "$2" in
+        Key=Name,Option=BeginsWith,Values=*) prefix="${2#*Values=}" ;;
+        *) echo "fake aws: filter not on the list: $2" >&2; exit 2 ;;
+      esac; shift 2 ;;
+    --query) query="$2"; shift 2 ;;
+    --output) output="$2"; shift 2 ;;
+    *) echo "fake aws: flag not on the list: $1" >&2; exit 2 ;;
+  esac
+done
+[ "$query" = 'Parameters[].Name' ] || { echo "fake aws: --query must be Parameters[].Name, got $query" >&2; exit 2; }
+[ "$output" = text ] || { echo "fake aws: --output must be text" >&2; exit 2; }
+out=""
+while IFS= read -r name; do
+  case "$name" in "$prefix"*) out="$out${out:+	}$name" ;; esac
+done <<EOF
+$FAKE_NAMES
+EOF
+printf '%s\n' "$out"
+[ -z "$FAKE_FAIL_AFTER" ] || { echo "ThrottlingException" >&2; exit 254; }
+`
+
+var (
+	headingRe = regexp.MustCompile(`(?m)^### (\d+)\. `)
+	secretRe  = regexp.MustCompile(`get-parameters?(-by-path)?\b|--with-decryption|get-secret-value`)
+)
+
+var sixNames = []string{
+	"neon_api_key",
+	"database_url",
+	"openrouter_api_key",
+	"database_url_direct",
+	"google/client-id",
+	"google/client-secret",
+}
+
+// ---- the two dev orders, read as numbered steps.
+
+var itemRe = regexp.MustCompile(`^(\d+)\. \*\*([^*]+)\*\*(.*)$`)
+
+var sevenVars = []string{
+	"DEV_DEPLOY_ROLE_ARN", "DEV_API_FUNCTION_NAME", "DEV_MCP_FUNCTION_NAME", "DEV_INGEST_FUNCTION_NAME",
+	"DEV_SITE_BUCKET_NAME", "DEV_DISTRIBUTION_ID", "DEV_API_HOSTNAME",
+}
+
+// shellRun is one way a person might run a pasted block.
+type shellRun struct {
+	name string
+	// run runs the block; ok is false when the shell is not installed.
+	run func(t testing.TB, block, bin string, env map[string]string) (result, bool)
+}
+
+type runbook struct {
+	text     string
+	sections map[int]string
+}
+
+func readRunbook(t testing.TB) runbook {
+	t.Helper()
+	rb := runbook{text: readRepoFile(t, "infra/RUNBOOK.md"), sections: map[int]string{}}
+	locs := headingRe.FindAllStringSubmatchIndex(rb.text, -1)
+	for i, loc := range locs {
+		n, _ := strconv.Atoi(rb.text[loc[2]:loc[3]])
+		end := len(rb.text)
+		if i+1 < len(locs) {
+			end = locs[i+1][0]
+		}
+		if h := strings.Index(rb.text[loc[0]:end], "\n---\n"); h >= 0 {
+			end = loc[0] + h
+		}
+		rb.sections[n] = rb.text[loc[0]:end]
+	}
+	return rb
+}
+
+// fencedBlocks returns the contents of the ``` blocks of a section, in order.
+func fencedBlocks(section string) []string {
+	var blocks []string
+	var cur []string
+	in := false
+	for _, line := range strings.Split(section, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			if in {
+				blocks = append(blocks, strings.Join(cur, "\n"))
+				cur = nil
+			}
+			in = !in
+			continue
+		}
+		if in {
+			cur = append(cur, line)
+		}
+	}
+	return blocks
+}
+
+func envNames(env string, skip string) string {
+	var names []string
+	for _, n := range sixNames {
+		if n != skip {
+			names = append(names, "/techlatam/"+env+"/"+n)
+		}
+	}
+	return strings.Join(names, "\n")
+}
+
+// shells: bash; zsh running the block as a script; and zsh reading the block
+// from its input as an interactive shell does when it is pasted, where a
+// comment after a command is not a comment. zsh is skipped where it is absent.
+func shells() []shellRun {
+	zsh, _ := exec.LookPath("zsh")
+	paste := func(t testing.TB, block, bin string, env map[string]string) (result, bool) {
+		if zsh == "" {
+			return result{}, false
+		}
+		env["TERM"] = "dumb"
+		return runCmd(t, zsh, block+"\n", bin, env, "-f", "-i"), true
+	}
+	script := func(t testing.TB, block, bin string, env map[string]string) (result, bool) {
+		if zsh == "" {
+			return result{}, false
+		}
+		return runCmd(t, zsh, "", bin, env, "-f", "-c", block), true
+	}
+	return []shellRun{
+		{"bash", func(t testing.TB, block, bin string, env map[string]string) (result, bool) {
+			return runCmd(t, "/bin/bash", "", bin, env, "-c", block), true
+		}},
+		{"zsh script", script},
+		{"zsh pasted", paste},
+	}
+}
+
+// runNameCheck runs the block with the names the pretend aws knows. failure is
+// "" (the call works), "FAKE_FAIL" (it fails at once) or "FAKE_FAIL_AFTER" (it
+// prints the names and then fails).
+func runNameCheck(t testing.TB, sh shellRun, block, names, failure string) result {
+	t.Helper()
+	bin := t.TempDir()
+	writeFile(t, filepath.Join(bin, "aws"), fakeSSM, 0o700)
+	env := map[string]string{"FAKE_NAMES": names}
+	if failure != "" {
+		env[failure] = "1"
+	}
+	r, ok := sh.run(t, block, bin, env)
+	if !ok {
+		t.Skip(sh.name + " is not installed")
+	}
+	return r
+}
+
+// nameCheckBlock is the one fenced block of a step that lists parameter names.
+func nameCheckBlock(t testing.TB, rb runbook, step int) (string, int) {
+	t.Helper()
+	blocks := fencedBlocks(rb.sections[step])
+	found, at := "", -1
+	for i, b := range blocks {
+		if strings.Contains(b, "describe-parameters") {
+			if found != "" {
+				t.Fatalf("step %d has two name checks", step)
+			}
+			found, at = b, i
+		}
+	}
+	if found == "" {
+		t.Fatalf("step %d has no describe-parameters check", step)
+	}
+	return found, at
+}
+
+func TestRunbookNameCheckReportsExactlyTheMissingNames(t *testing.T) {
+	t.Parallel()
+	rb := readRunbook(t)
+	for _, c := range []struct {
+		step int
+		env  string
+		// other is the environment whose names must not hide a missing one.
+		other string
+	}{{3, "dev", "prod"}, {7, "dev", "prod"}, {9, "prod", "dev"}} {
+		block, _ := nameCheckBlock(t, rb, c.step)
+		if c.step == 3 {
+			// Step 3 is for either environment: its first line says which.
+			if !regexp.MustCompile(`(?m)^env=dev$`).MatchString(block) {
+				t.Errorf("step 3's check should start with a bare env=dev line (change it to prod for the other)")
+			}
+		}
+		for _, sh := range shells() {
+			runNameCheckCases(t, sh, c.step, c.env, c.other, block)
+		}
+	}
+}
+
+func runNameCheckCases(t *testing.T, sh shellRun, step int, env, other, block string) {
+	prefix := fmt.Sprintf("%s step %d ", sh.name, step)
+	t.Run(prefix+"all present", func(t *testing.T) {
+		t.Parallel()
+		r := runNameCheck(t, sh, block, envNames(env, "")+"\n"+envNames(other, ""), "")
+		if strings.Contains(r.Out+r.Err, "MISSING") || !strings.Contains(r.Out, "all six names are present") {
+			t.Errorf("a full set was reported wrongly:\n%s%s", r.Out, r.Err)
+		}
+	})
+	for _, gone := range sixNames {
+		t.Run(prefix+"without "+gone, func(t *testing.T) {
+			t.Parallel()
+			// The other environment has everything, so only a check that
+			// looks at its own environment can see the gap.
+			r := runNameCheck(t, sh, block, envNames(env, gone)+"\n"+envNames(other, ""), "")
+			missing := regexp.MustCompile(`MISSING (\S+)`).FindAllStringSubmatch(r.Out+r.Err, -1)
+			want := "/techlatam/" + env + "/" + gone
+			if len(missing) != 1 || missing[0][1] != want {
+				t.Errorf("want only %s reported missing, got %v\n%s%s", want, missing, r.Out, r.Err)
+			}
+			if strings.Contains(r.Out, "all six names are present") {
+				t.Error("said all six are present")
+			}
+		})
+	}
+	t.Run(prefix+"empty answer", func(t *testing.T) {
+		t.Parallel()
+		r := runNameCheck(t, sh, block, "", "")
+		if got := len(regexp.MustCompile(`MISSING`).FindAllString(r.Out+r.Err, -1)); got != 6 {
+			t.Errorf("want all six reported missing, got %d\n%s%s", got, r.Out, r.Err)
+		}
+	})
+	// A call that fails, even after it printed every name, is not a pass: the
+	// block says so, reports all six as missing, and never says all are present.
+	for _, failure := range []string{"FAKE_FAIL", "FAKE_FAIL_AFTER"} {
+		t.Run(prefix+"aws fails ("+failure+")", func(t *testing.T) {
+			t.Parallel()
+			r := runNameCheck(t, sh, block, envNames(env, "")+"\n"+envNames(other, ""), failure)
+			out := r.Out + r.Err
+			if strings.Contains(r.Out, "all six names are present") {
+				t.Errorf("a failed aws call was reported as all present:\n%s", out)
+			}
+			if !strings.Contains(out, "the aws call failed") {
+				t.Errorf("a failed aws call was not reported:\n%s", out)
+			}
+			if got := len(regexp.MustCompile(`MISSING`).FindAllString(out, -1)); got != 6 {
+				t.Errorf("want all six reported missing after a failed call, got %d\n%s", got, out)
+			}
+		})
+	}
+}
+
+// TestRunbookCommandsHaveNoTrailingComment: pasted into an interactive zsh, a
+// "# comment" after a command is not a comment, so the command breaks.
+func TestRunbookCommandsHaveNoTrailingComment(t *testing.T) {
+	quoted := regexp.MustCompile(`"[^"]*"|'[^']*'`)
+	for step, section := range readRunbook(t).sections {
+		for _, b := range fencedBlocks(section) {
+			for _, line := range strings.Split(b, "\n") {
+				code := quoted.ReplaceAllString(line, "")
+				if strings.HasPrefix(strings.TrimSpace(code), "#") {
+					continue
+				}
+				if regexp.MustCompile(`\s#`).MatchString(code) {
+					t.Errorf("step %d: a comment after a command, which breaks pasting in zsh: %q", step, line)
+				}
+			}
+		}
+	}
+}
+
+func TestRunbookNameCheckComesBeforeTheApply(t *testing.T) {
+	rb := readRunbook(t)
+	// Step 7 has the apply in a code block of its own.
+	blocks := fencedBlocks(rb.sections[7])
+	check, apply := -1, -1
+	for i, b := range blocks {
+		if strings.Contains(b, "describe-parameters") && check < 0 {
+			check = i
+		}
+		if strings.Contains(b, "terraform apply") && apply < 0 {
+			apply = i
+		}
+	}
+	if check < 0 || apply < 0 || check >= apply {
+		t.Errorf("step 7: the name check (block %d) must come before the apply (block %d)", check, apply)
+	}
+	// Step 9 sends you to step 7's command shape, after its own name check.
+	nine := rb.sections[9]
+	at, shape := strings.Index(nine, "describe-parameters"), strings.Index(nine, "command shape as step 7")
+	if at < 0 || shape < 0 || at > shape {
+		t.Errorf("step 9: the name check (at %d) must come before the apply instruction (at %d)", at, shape)
+	}
+	for _, b := range fencedBlocks(nine) {
+		if strings.Contains(b, "terraform apply") && strings.Index(nine, b) < at {
+			t.Error("step 9 has an apply before its name check")
+		}
+	}
+}
+
+func TestRunbookNeverReadsOrDecryptsAValue(t *testing.T) {
+	rb := readRunbook(t)
+	if m := secretRe.FindString(rb.text); m != "" {
+		t.Errorf("the runbook mentions %q, which reads or decrypts a value", m)
+	}
+	for _, m := range regexp.MustCompile(`gh variable \w+[^\n]*`).FindAllString(rb.text, -1) {
+		if m != "gh variable list --json name" && !strings.HasPrefix(m, "gh variable list --json name") {
+			t.Errorf("gh variable used as %q; only `gh variable list --json name` (names, no values) is allowed", m)
+		}
+	}
+	for step, section := range rb.sections {
+		for _, b := range fencedBlocks(section) {
+			if strings.Contains(b, "s3 sync") && strings.Contains(b, "--delete") && !strings.Contains(b, "--dryrun") {
+				t.Errorf("step %d has a delete sync without --dryrun: %q", step, b)
+			}
+		}
+	}
+	if !strings.Contains(rb.sections[11], "--dryrun") {
+		t.Error("step 11 does not tell the maintainer to check the real tool's excludes with --dryrun")
+	}
+}
+
+// orderedList reads the numbered items that follow the paragraph starting with
+// heading, up to the first line that is neither an item nor its continuation.
+func orderedList(t testing.TB, section, heading string) (labels, texts []string) {
+	t.Helper()
+	lines := strings.Split(section, "\n")
+	start := -1
+	for i, l := range lines {
+		if strings.HasPrefix(l, heading) {
+			start = i + 1
+			break
+		}
+	}
+	if start < 0 {
+		t.Fatalf("no paragraph starting %q", heading)
+	}
+	// The heading paragraph may wrap; the list starts after its blank line.
+	for ; start < len(lines) && strings.TrimSpace(lines[start]) != ""; start++ {
+	}
+	for ; start < len(lines) && strings.TrimSpace(lines[start]) == ""; start++ {
+	}
+	want := 1
+	for i := start; i < len(lines); i++ {
+		m := itemRe.FindStringSubmatch(lines[i])
+		switch {
+		case m != nil:
+			if n, _ := strconv.Atoi(m[1]); n != want {
+				t.Fatalf("%s: item numbered %s, want %d", heading, m[1], want)
+			}
+			want++
+			labels = append(labels, strings.TrimSuffix(strings.TrimSpace(m[2]), "."))
+			texts = append(texts, m[3])
+		case strings.HasPrefix(lines[i], "   ") && len(texts) > 0:
+			texts[len(texts)-1] += " " + strings.TrimSpace(lines[i])
+		case strings.TrimSpace(lines[i]) == "" && i+1 < len(lines) && strings.HasPrefix(lines[i+1], "   "):
+		default:
+			return labels, texts
+		}
+	}
+	return labels, texts
+}
+
+func indexOfItem(labels []string, want string) int {
+	for i, l := range labels {
+		if l == want {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestRunbookFirstRolloutOrder(t *testing.T) {
+	section := readRunbook(t).sections[11]
+	labels, texts := orderedList(t, section, "**First rollout")
+	want := []string{"Check", "Merge", "Name check", "Apply", "Set variables", "Re-run all jobs", "Page check"}
+	if strings.Join(labels, "|") != strings.Join(want, "|") {
+		t.Fatalf("first rollout steps = %q, want %q", labels, want)
+	}
+	for label, needles := range map[string][]string{
+		"Check":           {"DEV_DEPLOY_ROLE_ARN", "gh variable list --json name"},
+		"Merge":           {"skip"},
+		"Name check":      {"step 3"},
+		"Apply":           {"plan", "newest", "main"},
+		"Set variables":   {"DEV_API_HOSTNAME", "api.<public_hostname>", "last"},
+		"Re-run all jobs": {"Re-run all jobs", "newest", "preflight"},
+		"Page check":      {"/en/faq", "content type"},
+	} {
+		text := texts[indexOfItem(labels, label)]
+		for _, n := range needles {
+			if !strings.Contains(text, n) {
+				t.Errorf("step %q does not say %q: %s", label, n, text)
+			}
+		}
+	}
+	vars := texts[indexOfItem(labels, "Set variables")]
+	for _, v := range sevenVars {
+		if !strings.Contains(vars, v) {
+			t.Errorf("Set variables does not name %s", v)
+		}
+	}
+	last := strings.LastIndex(vars, "DEV_DEPLOY_ROLE_ARN")
+	for _, v := range sevenVars[1:] {
+		if i := strings.LastIndex(vars, v); i > last {
+			t.Errorf("%s comes after DEV_DEPLOY_ROLE_ARN, which must be set last", v)
+		}
+	}
+	if strings.Contains(vars, "https://api") {
+		t.Error("DEV_API_HOSTNAME must have no scheme")
+	}
+}
+
+func TestRunbookLaterChangesOrder(t *testing.T) {
+	section := readRunbook(t).sections[11]
+	labels, texts := orderedList(t, section, "**Later changes")
+	want := []string{"Name check", "Apply", "Confirm variables", "Merge", "Page check"}
+	if strings.Join(labels, "|") != strings.Join(want, "|") {
+		t.Fatalf("later-changes steps = %q, want %q", labels, want)
+	}
+	apply := texts[indexOfItem(labels, "Apply")]
+	for _, n := range []string{"plan", "commit to be merged", "before merging"} {
+		if !strings.Contains(apply, n) {
+			t.Errorf("Apply does not say %q: %s", n, apply)
+		}
+	}
+	confirm := texts[indexOfItem(labels, "Confirm variables")]
+	for _, v := range sevenVars {
+		if !strings.Contains(confirm, v) {
+			t.Errorf("Confirm variables does not name %s", v)
+		}
+	}
+	for _, n := range []string{"check can fail", "re-run the failed job", "newest", "whenever its settings change"} {
+		if !strings.Contains(section, n) {
+			t.Errorf("step 11 does not say %q about merging first", n)
+		}
+	}
+}
+
+// TestRunbookRecordsProdRoleArnInStep9: the prod role ARN is recorded once, in
+// step 9 after the full prod apply, last of the PROD_ variables. Nothing says
+// step 6 does it, in the runbook or in the workflow that points to it.
+func TestRunbookRecordsProdRoleArnInStep9(t *testing.T) {
+	rb := readRunbook(t)
+	const arn = "PROD_DEPLOY_ROLE_ARN"
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	for _, step := range []int{5, 6} {
+		for _, sentence := range strings.Split(flat(rb.sections[step]), ". ") {
+			if strings.Contains(sentence, arn) && !strings.Contains(sentence, "step 9") {
+				t.Errorf("step %d mentions %s without saying that step 9 records it: %q", step, arn, sentence)
+			}
+		}
+	}
+	nine := flat(rb.sections[9])
+	at := strings.Index(nine, "Record `PROD_API_FUNCTION_NAME`")
+	if at < 0 {
+		t.Fatal("step 9 does not record the PROD_ variables")
+	}
+	rest := nine[at:]
+	last := strings.Index(rest, arn)
+	if last < 0 {
+		t.Fatalf("step 9 does not record %s", arn)
+	}
+	for _, v := range []string{
+		"PROD_API_FUNCTION_NAME", "PROD_MCP_FUNCTION_NAME", "PROD_INGEST_FUNCTION_NAME",
+		"PROD_SITE_BUCKET_NAME", "PROD_DISTRIBUTION_ID", "PROD_API_HOSTNAME",
+	} {
+		if i := strings.Index(rest, v); i < 0 || i > last {
+			t.Errorf("step 9: %s must be recorded before %s (the last one)", v, arn)
+		}
+	}
+	for _, sentence := range strings.Split(nine, ". ") {
+		if strings.Contains(sentence, arn) && !strings.Contains(sentence, "last") {
+			t.Errorf("step 9 records %s without saying it is the last one: %q", arn, sentence)
+		}
+	}
+	if m := regexp.MustCompile(arn + `[^.]*recorded in step 6`).FindString(flat(rb.text)); m != "" {
+		t.Errorf("the runbook says %q", m)
+	}
+	for _, line := range strings.Split(readRepoFile(t, ".github/workflows/deploy-prod.yml"), "\n") {
+		if m := regexp.MustCompile(`RUNBOOK\.md step (\d+)`).FindStringSubmatch(line); m != nil && m[1] != "9" {
+			t.Errorf("deploy-prod.yml points to step %s for the role ARN: %q", m[1], line)
+		}
+	}
+}
+
+// TestRunbookUndoWarnsAboutTheOldUpload: re-running a deploy from before this
+// mission uses the old upload, which deletes old scripts and short addresses.
+func TestRunbookUndoWarnsAboutTheOldUpload(t *testing.T) {
+	var row string
+	for _, line := range strings.Split(readRunbook(t).text, "\n") {
+		if strings.HasPrefix(line, "| 11, 12") {
+			row = line
+		}
+	}
+	if row == "" {
+		t.Fatal("no Undo row for steps 11 and 12")
+	}
+	for _, n := range []string{"before this mission", "old upload", "--delete", "old scripts", "short addresses"} {
+		if !strings.Contains(row, n) {
+			t.Errorf("the Undo row for steps 11 and 12 does not say %q", n)
+		}
+	}
+}
+
+// TestRunbookSaysWhatToPasteFromTheLog: the log line starts with "+ ", the
+// log's own marker. The runbook must say to copy from `aws` on, not that the
+// line pastes as it is.
+func TestRunbookSaysWhatToPasteFromTheLog(t *testing.T) {
+	flat := strings.Join(strings.Fields(readRunbook(t).sections[11]), " ")
+	if strings.Contains(flat, "as it is") {
+		t.Error("step 11 says the log line pastes as it is, but it starts with `+ `")
+	}
+	for _, n := range []string{"starts with `+ `", "copy from `aws` on"} {
+		if !strings.Contains(flat, n) {
+			t.Errorf("step 11 does not say %q about the log line", n)
+		}
+	}
+}

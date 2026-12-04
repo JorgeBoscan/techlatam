@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liveness and readiness. */
+        /**
+         * Liveness only.
+         * @description Says only that the app is running. It never uses the database or any other dependency, so an outage there cannot make the platform restart a healthy API. Always 200 while the process answers.
+         */
         get: operations["getHealth"];
         put?: never;
         post?: never;
@@ -496,7 +499,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Healthy. */
+            /** @description The app is running. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -509,7 +512,6 @@ export interface operations {
                     };
                 };
             };
-            503: components["responses"]["ServicePaused"];
         };
     };
     getMe: {

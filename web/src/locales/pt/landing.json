@@ -44,7 +44,7 @@
     "cta": "Conecte sua IA",
     "demoPrompt": "O que há de novo para mim no TechLatam hoje?",
     "demoReply": "Novas correspondências são classificadas para você todos os dias, cada uma com sua fonte e uma pontuação que você pode conferir.",
-    "demoCommand": "claude mcp add --transport http techlatam https://mcp.techlatam.dev"
+    "demoCommand": "claude mcp add --transport http techlatam {mcpUrl}"
   },
   "why": {
     "eyebrow": "Por que o TechLatam",

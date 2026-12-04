@@ -4,10 +4,12 @@
 # (no reservation) and rejects -2; prod rejects -1 and -2; both accept 0.
 #
 # Runs Terraform's own validation on a copy of each root's
-# variables_limits.tf alone. A `terraform test` of the whole root does not
-# work offline: its Neon import blocks cannot use mock providers, and the
-# site module's certificate for_each is unknown at plan. This file needs no
-# provider. It does not cover the root's module wiring — parity-check.sh does.
+# variables_limits.tf alone, so it needs no provider and no overrides. A
+# `terraform test` of the whole root also works offline (each root's
+# root.tftest.hcl, run by run-env-tests.sh), but only with the three imported
+# Neon resources and the certificates overridden; this file stays the narrow
+# check of these limits. It does not cover the root's module wiring: the root
+# tests and parity-check.sh do.
 #
 # Usage: infra/scripts/check-concurrency-limits.sh [infra-root]
 set -euo pipefail

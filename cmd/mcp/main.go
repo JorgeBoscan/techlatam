@@ -6,11 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -53,65 +56,80 @@ const (
 	shutdownTimeout   = 10 * time.Second
 )
 
-func main() {
-	logger := newLogger()
+// listenHost is the only address the server listens on. The web adapter in
+// front of it runs in the same function and reaches it here; nothing else
+// may. mcpPath is the only path served, whatever path MCP_URL has.
+const (
+	listenHost = "127.0.0.1"
+	mcpPath    = "/mcp"
+)
 
-	cfg, err := config.Load()
+// requiredSettings is everything the MCP server reads: its port, its public
+// address (used only for the hostname) and the sign-in mode. Nothing else is
+// required, so the Lambda needs no made-up values.
+var requiredSettings = []string{"MCP_PORT", "MCP_URL", "AUTH_MODE"}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := run(ctx, os.Stdout)
+	stop()
 	if err != nil {
-		logger.Error("mcp: invalid configuration", "error", err)
+		slog.Error("mcp: exiting", "error", err)
 		os.Exit(1)
 	}
+}
 
-	// config.Load already validated MCP_URL has a scheme and a host, so
-	// the only remaining decision here is the mount path: MCP_URL's own
-	// path if it has one, "/mcp" otherwise.
+func run(ctx context.Context, logOut io.Writer) error {
+	cfg, err := config.Load(requiredSettings...)
+	if err != nil {
+		return fmt.Errorf("mcp: %w", err)
+	}
+	// config.Load already validated MCP_URL has a scheme and a host.
 	mcpURL, err := url.Parse(cfg.MCPURL)
 	if err != nil {
-		logger.Error("mcp: invalid MCP_URL", "error", err)
-		os.Exit(1)
-	}
-	addr := mcpURL.Host
-	path := mcpURL.Path
-	if path == "" {
-		path = "/mcp"
+		return fmt.Errorf("mcp: invalid MCP_URL: %w", err)
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle(path, mcpserver.New(mcpserver.Config{Name: serverName, Version: serverVersion}))
+	mux.Handle(mcpPath, mcpserver.AcceptHostname(mcpURL.Hostname(),
+		mcpserver.New(mcpserver.Config{Name: serverName, Version: serverVersion})))
 
 	srv := &http.Server{
-		Addr:              addr,
-		Handler:           mux,
+		Handler:           mcpserver.Authenticate(cfg.AuthMode, mux),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
+		// Otherwise Go answers `OPTIONS *` with 200 before any handler,
+		// including the sign-in gate, runs.
+		DisableGeneralOptionsHandler: true,
 	}
 
-	logger.Info("mcp: starting",
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(listenHost, strconv.Itoa(cfg.MCPPort)))
+	if err != nil {
+		return fmt.Errorf("mcp: %w", err)
+	}
+
+	logger := newLogger(logOut)
+	logger.Info("mcp: listening",
 		"transport", "streamable-http",
-		"addr", addr,
-		"path", path,
+		"addr", listener.Addr().String(),
+		"path", mcpPath,
+		"auth_mode", cfg.AuthMode,
 		"server_name", serverName,
 		"server_version", serverVersion,
 		"registered_tools", registeredToolCount,
 	)
 
-	if err := serveUntilSignal(logger, srv); err != nil {
-		logger.Error("mcp: exited with error", "error", err)
-		os.Exit(1)
-	}
+	return serve(ctx, logger, srv, listener)
 }
 
-// serveUntilSignal runs srv until SIGINT or SIGTERM, then drains with
+// serve runs srv on listener until ctx is cancelled, then drains with
 // shutdownTimeout.
-func serveUntilSignal(logger *slog.Logger, srv *http.Server) error {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
+func serve(ctx context.Context, logger *slog.Logger, srv *http.Server, listener net.Listener) error {
 	serveErr := make(chan error, 1)
 	go func() {
-		serveErr <- srv.ListenAndServe()
+		serveErr <- srv.Serve(listener)
 	}()
 
 	select {

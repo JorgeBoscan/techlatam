@@ -1,3 +1,4 @@
+import { MCP_SERVER_URL } from "@/components/app/tokens/mcp-config";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
@@ -37,7 +38,7 @@ export function LandingConnectAi({ locale }: { readonly locale: Locale }): React
             </p>
             <p className="max-w-[92%]">{t(locale, "landing", "connectAi.demoReply")}</p>
             <p className="border-t border-inverse-border pt-3 font-mono text-xs text-inverse-muted">
-              {t(locale, "landing", "connectAi.demoCommand")}
+              {t(locale, "landing", "connectAi.demoCommand", { mcpUrl: MCP_SERVER_URL })}
             </p>
           </div>
         </div>

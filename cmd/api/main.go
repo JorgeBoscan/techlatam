@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
+	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 )
 
 // Explicit server timeouts: gosec flags their absence, and NFR-004 allows
@@ -29,35 +31,45 @@ const (
 	shutdownTimeout   = 10 * time.Second
 )
 
+// requiredSettings is everything the API reads: its log level, its port and
+// a database source (DATABASE_URL locally, DATABASE_URL_PARAMETER on AWS).
+// Nothing else is required, so the Lambda needs no made-up values.
+var requiredSettings = []string{"LOG_LEVEL", "API_PORT", config.DatabaseSource}
+
+// parameterReader fetches a decrypted parameter store value; tests pass a fake.
+type parameterReader func(ctx context.Context, name string) (string, error)
+
 func main() {
-	if err := run(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := run(ctx, os.Stdout, secrets.ReadParameter)
+	stop()
+	if err != nil {
 		slog.Error("api: exiting", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
-	cfg, err := config.Load()
+func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) error {
+	cfg, err := config.Load(requiredSettings...)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
 
-	logger := newLogger(cfg.LogLevel)
+	logger := newLogger(logOut, cfg.LogLevel)
 	slog.SetDefault(logger)
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
-	pool, closePool, err := db.New(ctx, cfg)
+	if err = resolveDatabaseURL(ctx, cfg, readParameter); err != nil {
+		return fmt.Errorf("api: %w", err)
+	}
+	// db.New opens the pool lazily, so a database that is down does not stop
+	// the API from starting or from answering /healthz.
+	_, closePool, err := db.New(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
 	defer closePool()
 
-	server := httpapi.NewServer(func(pingCtx context.Context) error {
-		return db.Ping(pingCtx, pool)
-	})
-	handler, _ := httpapi.NewHandler(server,
+	handler, _ := httpapi.NewHandler(httpapi.NewServer(),
 		httpapi.AuthMiddleware,
 		httpapi.LimitsMiddleware,
 		httpapi.KillSwitchMiddleware,
@@ -73,6 +85,19 @@ func run() error {
 	}
 
 	return serve(ctx, httpServer, logger)
+}
+
+// resolveDatabaseURL fetches the database address from the parameter store
+// when DATABASE_URL_PARAMETER names one. Errors never contain the address.
+func resolveDatabaseURL(ctx context.Context, cfg *config.Config, readParameter parameterReader) error {
+	if cfg.DatabaseURLParameter == "" {
+		return nil
+	}
+	value, err := readParameter(ctx, cfg.DatabaseURLParameter)
+	if err != nil {
+		return fmt.Errorf("database address: %w", err)
+	}
+	return cfg.SetDatabaseURL(value)
 }
 
 // serve runs httpServer until ctx is cancelled (SIGINT/SIGTERM), then drains
@@ -104,13 +129,13 @@ func serve(ctx context.Context, httpServer *http.Server, logger *slog.Logger) er
 }
 
 // newLogger builds the structured JSON logger (ARCHITECTURE §17). It never
-// receives a secret or a DSN: callers pass only cfg.LogLevel, and every
-// error logged elsewhere is already redacted (internal/config.RedactDSN).
-func newLogger(level string) *slog.Logger {
+// receives a secret or a database address: callers pass only the log level,
+// and no startup log line carries the address.
+func newLogger(out io.Writer, level string) *slog.Logger {
 	var lvl slog.Level
 	if err := lvl.UnmarshalText([]byte(level)); err != nil {
 		lvl = slog.LevelInfo
 	}
-	handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: lvl})
+	handler := slog.NewJSONHandler(out, &slog.HandlerOptions{Level: lvl})
 	return slog.New(handler)
 }

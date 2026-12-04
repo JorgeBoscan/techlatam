@@ -41,12 +41,20 @@ const (
 	exitStartupFailed = 2
 )
 
+// requiredSettings is everything ingest reads. It takes the database address
+// from DATABASE_URL only and does not use the parameter store, so a
+// DATABASE_URL_PARAMETER alone does not start it.
+var requiredSettings = []string{"DATABASE_URL", "DATA_DIR", "LOG_LEVEL"}
+
 // startupError marks an error from before any source was touched, so
 // exitCode can choose exitStartupFailed without re-parsing error text.
 type startupError struct{ err error }
 
 func (e *startupError) Error() string { return e.err.Error() }
 func (e *startupError) Unwrap() error { return e.err }
+
+// loadConfig reads ingest's settings; tests call it to pin the list above.
+func loadConfig() (*config.Config, error) { return config.Load(requiredSettings...) }
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -78,7 +86,7 @@ func exitCode(err error) int {
 // problem it finds at once, in internal/config's own style, so this
 // function adds no further aggregation, only the wrapping.
 func run(ctx context.Context) error {
-	cfg, err := config.Load()
+	cfg, err := loadConfig()
 	if err != nil {
 		return &startupError{fmt.Errorf("ingest: %w", err)}
 	}
@@ -172,7 +180,7 @@ func printSummary(w io.Writer, result ingest.RunResult) {
 // newLogger builds the structured JSON logger this command uses
 // (docs/ARCHITECTURE.md §17), mirroring cmd/api's own. It never receives
 // a secret: cfg.LogLevel is the only value passed in, and every error
-// logged elsewhere is already redacted (internal/config.RedactDSN).
+// logged elsewhere never contains the database address (internal/platform/db).
 func newLogger(level string) *slog.Logger {
 	var lvl slog.Level
 	if err := lvl.UnmarshalText([]byte(level)); err != nil {
