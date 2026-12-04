@@ -80,7 +80,7 @@ func decodeError(t *testing.T, body []byte) Error {
 // answered every route with 501 — including /healthz — would pass that
 // sweep too.
 func TestHealth_ReturnsOKWithNoCredentials(t *testing.T) {
-	handler, _ := NewHandler(NewServer())
+	handler, _ := NewHandler(NewServer(nil))
 
 	req := newTestRequest(http.MethodGet, "/healthz")
 	rec := httptest.NewRecorder()
@@ -106,7 +106,7 @@ func TestHealth_ReturnsOKWithNoCredentials(t *testing.T) {
 // route the contract adds later cannot silently escape this sweep
 // (FR-006, SC-007).
 func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
-	handler, routes := NewHandler(NewServer())
+	handler, routes := NewHandler(NewServer(nil))
 	if len(routes) != approvedV0Operations {
 		t.Fatalf(
 			"generated route table has %d routes, want %d (the approved v0 surface)",
@@ -114,9 +114,10 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		)
 	}
 
+	// GET /v1/me is built (me_test.go), so it no longer answers 501.
 	tested := 0
 	for _, route := range routes {
-		if route.Method == http.MethodGet && route.Path == "/healthz" {
+		if route.Method == http.MethodGet && (route.Path == "/healthz" || route.Path == "/v1/me") {
 			continue
 		}
 		tested++
@@ -145,8 +146,8 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		}
 	}
 
-	if tested != approvedV0Operations-1 {
-		t.Fatalf("swept %d non-health routes, want %d", tested, approvedV0Operations-1)
+	if tested != approvedV0Operations-2 {
+		t.Fatalf("swept %d unbuilt routes, want %d", tested, approvedV0Operations-2)
 	}
 }
 
@@ -159,7 +160,7 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 func TestParameterBindingError_UsesStandardShapeWithoutEchoingRequestValue(t *testing.T) {
 	const sentinelBadUUID = "not-a-uuid-sentinel-zzyzx"
 
-	handler, _ := NewHandler(NewServer())
+	handler, _ := NewHandler(NewServer(nil))
 	req := newTestRequest(http.MethodGet, "/v1/jobs/"+sentinelBadUUID)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)

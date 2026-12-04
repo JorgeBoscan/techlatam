@@ -1,15 +1,17 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SUPPORTED_LOCALES } from "@/i18n/locales";
 import { resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
+import { challengeFor } from "@/lib/auth/pkce";
 
 import { SignInCard } from "./sign-in-card";
 
+const nav = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.search),
 }));
 
 beforeEach(() => {
@@ -40,6 +42,14 @@ describe("SignInCard (T058, FR-027)", () => {
     expect(mark).not.toBeNull();
   });
 
+  it("keeps the button 48 px tall: a 22 px line, 12 px padding and a 1 px border, not text-base's 24 px line", async () => {
+    render(<SignInCard locale="en" />);
+    const googleButton = await screen.findByRole("link", { name: /google/i });
+    expect(googleButton.className).toMatch(/\bmin-h-12\b/);
+    expect(googleButton.className).toMatch(/\bpy-3\b/);
+    expect(googleButton.className).toMatch(/\bleading-\[22px\]/);
+  });
+
   it("keeps the button's own label off the fixed-light Google backdrop (review cycle 1, item 1: 1.10:1 in dark mode)", async () => {
     render(<SignInCard locale="en" />);
     const googleButton = await screen.findByRole("link", { name: /google/i });
@@ -50,5 +60,117 @@ describe("SignInCard (T058, FR-027)", () => {
     expect(googleButton.className).toMatch(/\btext-text\b/);
     const markWrapper = googleButton.querySelector("img")?.parentElement;
     expect(markWrapper?.className).toMatch(/\bbg-google-surface\b/);
+  });
+});
+
+describe("SignInCard in real mode (hosted sign-in, authorization code with PKCE)", () => {
+  const assign = vi.fn();
+  const originalLocation = window.location;
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_API_MOCK", "0");
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.e2e.test");
+    vi.stubEnv("NEXT_PUBLIC_COGNITO_DOMAIN", "auth.example.test");
+    vi.stubEnv("NEXT_PUBLIC_COGNITO_CLIENT_ID", "exampleclientid");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://e2e.test");
+    // No token is stored, so the session call is a 401 and the visitor is signed out.
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ error: { code: "no_session", message: "no" } }), { status: 401 })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    assign.mockReset();
+    sessionStorage.clear();
+    nav.search = "";
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { assign, replace: vi.fn(), pathname: "/en/sign-in", search: "" },
+    });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  // The card is inert until sign-in has had its chance to restore a stored session and hydrate; wait for that.
+  async function clickGoogle(): Promise<void> {
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith("https://api.e2e.test/v1/me", expect.anything());
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /google/i }));
+  }
+
+  it("shows a button, not a link to the return page", async () => {
+    render(<SignInCard locale="en" />);
+    expect(await screen.findByRole("button", { name: /google/i })).not.toBeNull();
+    expect(screen.queryByRole("link", { name: /google/i })).toBeNull();
+  });
+
+  it("stores the verifier, state and return path under one key and goes to the hosted UI with an S256 challenge", async () => {
+    nav.search = "return=/en/applications";
+    render(<SignInCard locale="en" />);
+    await clickGoogle();
+
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(1);
+    });
+    expect(sessionStorage).toHaveLength(1);
+    const saved = JSON.parse(sessionStorage.getItem("techlatam.pending_sign_in") ?? "{}") as Record<string, string>;
+    expect(saved).toMatchObject({ returnPath: "/en/applications", locale: "en" });
+
+    const url = new URL(String(assign.mock.calls[0]?.[0]));
+    expect(`${url.origin}${url.pathname}`).toBe("https://auth.example.test/oauth2/authorize");
+    expect(url.search).toContain("scope=openid+email+profile");
+    expect(url.searchParams.get("response_type")).toBe("code");
+    expect(url.searchParams.get("client_id")).toBe("exampleclientid");
+    expect(url.searchParams.get("redirect_uri")).toBe("https://e2e.test/auth/callback");
+    expect(url.searchParams.get("identity_provider")).toBe("Google");
+    expect(url.searchParams.get("state")).toBe(saved["state"]);
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("code_challenge")).toBe(await challengeFor(saved["verifier"] ?? ""));
+    expect(url.searchParams.get("code_challenge")).not.toBe(saved["verifier"]);
+  });
+
+  it.each(["https://evil.example/x", "//evil.example", "/es/today", "javascript:alert(1)"])(
+    "does not save an off-site or other-language return path (%s)",
+    async (ret) => {
+      nav.search = `return=${encodeURIComponent(ret)}`;
+      render(<SignInCard locale="en" />);
+      await clickGoogle();
+      await waitFor(() => {
+        expect(assign).toHaveBeenCalled();
+      });
+      const saved = JSON.parse(sessionStorage.getItem("techlatam.pending_sign_in") ?? "{}") as Record<string, string>;
+      expect(saved["returnPath"]).toBe("/en/today");
+    },
+  );
+
+  it("says sign-in is not available, and does nothing on click, when the build lacks the sign-in settings", async () => {
+    vi.stubEnv("NEXT_PUBLIC_COGNITO_DOMAIN", "");
+    render(<SignInCard locale="en" />);
+    const button = await screen.findByRole("button", { name: /google/i });
+    const note = await screen.findByText(/isn't available/i);
+    // No render has this state: it uses the warning pair from the design system, like the waitlist badge.
+    expect(note.className).toContain("bg-warning-soft");
+    expect(note.className).toContain("text-warning");
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(button);
+    expect(assign).not.toHaveBeenCalled();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("says so when it cannot start (storage refused)", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    render(<SignInCard locale="en" />);
+    await clickGoogle();
+    const note = await screen.findByText(/couldn't start sign-in/i);
+    expect(note.className).toContain("bg-danger-soft");
+    expect(note.className).toContain("text-danger");
+    expect(assign).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });

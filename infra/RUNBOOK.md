@@ -140,8 +140,12 @@ The deploy workflows also read GitHub Actions **Variables** (never
 deploy workflows read, C-005): `DEV_DEPLOY_ROLE_ARN`,
 `DEV_API_FUNCTION_NAME`, `DEV_MCP_FUNCTION_NAME`,
 `DEV_INGEST_FUNCTION_NAME`, `DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`,
-`DEV_API_HOSTNAME`, and the same seven names with a `PROD_` prefix. **Do
-not add them yet.** Add the `DEV_` ones only after the dev apply (step 7)
+`DEV_API_HOSTNAME`, `DEV_COGNITO_DOMAIN`, `DEV_COGNITO_CLIENT_ID`, and the
+same nine names with a `PROD_` prefix. The two `COGNITO` ones are the
+sign-in settings the website is built with: `*_COGNITO_DOMAIN` is that
+environment's `hosted_domain` output (a bare hostname, no scheme) and
+`*_COGNITO_CLIENT_ID` is its `app_client_id` output. Both are public values
+(they ship inside the website), not secrets. **Do not add them yet.** Add the `DEV_` ones only after the dev apply (step 7)
 and the `PROD_` ones only after the prod apply (step 9), each environment's
 `*_DEPLOY_ROLE_ARN` last (step 9 records `PROD_DEPLOY_ROLE_ARN`): every value comes
 from that apply's output (`terraform output`), and a `DEV_DEPLOY_ROLE_ARN`
@@ -392,8 +396,9 @@ prefix domain.
 
 Record `PROD_API_FUNCTION_NAME`, `PROD_MCP_FUNCTION_NAME`,
 `PROD_INGEST_FUNCTION_NAME`, `PROD_SITE_BUCKET_NAME`,
-`PROD_DISTRIBUTION_ID` and `PROD_API_HOSTNAME` (exactly
-`api.<public_hostname>`) as GitHub Variables now, the same way step 7
+`PROD_DISTRIBUTION_ID`, `PROD_API_HOSTNAME` (exactly
+`api.<public_hostname>`), `PROD_COGNITO_DOMAIN` (the `hosted_domain` output)
+and `PROD_COGNITO_CLIENT_ID` (the `app_client_id` output) as GitHub Variables now, the same way step 7
 did for dev, and then `PROD_DEPLOY_ROLE_ARN` (`deploy_role_arn`), last. The
 prod deploy runs on a tag, so no merge starts it, but the variable is what
 lets it run.
@@ -439,7 +444,8 @@ the state of the variables.
 5. **Set variables.** From step 7's outputs: `DEV_API_FUNCTION_NAME`,
    `DEV_MCP_FUNCTION_NAME`, `DEV_INGEST_FUNCTION_NAME`,
    `DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`, `DEV_API_HOSTNAME`
-   (exactly `api.<public_hostname>`, no scheme) and, last,
+   (exactly `api.<public_hostname>`, no scheme), `DEV_COGNITO_DOMAIN`
+   (`hosted_domain`), `DEV_COGNITO_CLIENT_ID` (`app_client_id`) and, last,
    `DEV_DEPLOY_ROLE_ARN`.
 6. **Re-run all jobs.** In the Actions run of the newest `main` commit
    (never an older one), choose "Re-run all jobs", not only `deploy`:
@@ -456,10 +462,11 @@ the state of the variables.
 2. **Apply.** From the commit to be merged, before merging:
    `terraform plan`, read it, then `terraform apply`. A merge to `main`
    starts a deploy, and new code can need settings the apply provides.
-3. **Confirm variables.** All seven `DEV_` variables are set:
+3. **Confirm variables.** All nine `DEV_` variables are set:
    `DEV_DEPLOY_ROLE_ARN`, `DEV_API_FUNCTION_NAME`,
    `DEV_MCP_FUNCTION_NAME`, `DEV_INGEST_FUNCTION_NAME`,
-   `DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`, `DEV_API_HOSTNAME`
+   `DEV_SITE_BUCKET_NAME`, `DEV_DISTRIBUTION_ID`, `DEV_API_HOSTNAME`,
+   `DEV_COGNITO_DOMAIN`, `DEV_COGNITO_CLIENT_ID`
    (`gh variable list --json name` shows the names).
 4. **Merge.** Merge to `main`.
 5. **Page check.** The same as step 7 of the first rollout.
@@ -467,6 +474,29 @@ the state of the variables.
 If you merge first in this second order, the deploy's check can fail,
 because the new code may need a setting that only the apply provides. The
 fix is to apply, then re-run the failed job of the newest `main` run.
+
+**Sign-in settings: the order that must not be reversed.** The website is
+built with `DEV_COGNITO_DOMAIN` and `DEV_COGNITO_CLIENT_ID`, and the page's
+Content Security Policy (set by Terraform) allows the sign-in host only after
+the dev apply. So: (1) `terraform apply` in `infra/envs/dev`, **before**
+merging to `main`; (2) set the two `DEV_COGNITO_*` repository variables from
+that apply's `hosted_domain` and `app_client_id` outputs, **before** the
+merge; (3) merge to `main`, which deploys dev; (4) run
+`scripts/deploy/check-sign-in.sh <api-url>` by hand, once, with an ID token
+from a real sign-in (the smoke check). Get the token by signing in on the
+deployed site, opening the browser's network tab and copying the bearer
+value from the `Authorization` header of the site's own `GET /v1/me`
+request. It must be the ID token, not an access token and not the stored
+refresh token (either gives a misleading 401 or a shape error). Put it in
+`SIGN_IN_ID_TOKEN` or type it at the script's hidden prompt, never as an
+argument or on any command line that shell history records. If you
+merge first, the site build stops with a message naming the missing
+sign-in setting and nothing is deployed. If the variables are set but
+the apply has not run, the deploy succeeds, but the browser blocks the
+sign-in code exchange because the policy does not yet list the sign-in
+host, so no ID token can be obtained for the check in (4). The fix in both cases is to finish the missing step, then
+re-run all jobs of the newest `main` run. In the first-rollout order above,
+the two variables are set in its step 5, before "Re-run all jobs".
 
 **Verify**: the deploy run is green, which includes its last step, the
 service check. The check's `FAIL` lines say which service failed and

@@ -6,13 +6,20 @@ import (
 	"strings"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/JorgeBoscan/techlatam/internal/auth"
 )
 
-// Server implements ServerInterface. Every operation except GetHealth
-// delegates to the single notImplemented helper (research.md R10): the
+// adminPrefix is the path every admin route lives under (ARCHITECTURE §16).
+const adminPrefix = "/v1/admin/"
+
+// Server implements ServerInterface. Every operation except GetHealth and
+// GetMe delegates to the single notImplemented helper (research.md R10): the
 // mission that builds a route deletes its one-line call here rather than
 // editing a response body.
-type Server struct{}
+type Server struct {
+	me MeStore
+}
 
 // Route is one declared (method, path) pair, as registered by the
 // generated code — the source T018's route-table test iterates, so it
@@ -29,9 +36,9 @@ type routeRecordingMux struct {
 	routes []Route
 }
 
-// NewServer builds a Server.
-func NewServer() *Server {
-	return &Server{}
+// NewServer builds a Server. me answers GET /v1/me; *store.Queries fits.
+func NewServer(me MeStore) *Server {
+	return &Server{me: me}
 }
 
 // GetHealth is the one operation this mission actually implements
@@ -56,7 +63,6 @@ func (s *Server) UpdateJobStatus(w http.ResponseWriter, _ *http.Request, _ opena
 	notImplemented(w)
 }
 func (s *Server) DeleteMe(w http.ResponseWriter, _ *http.Request)         { notImplemented(w) }
-func (s *Server) GetMe(w http.ResponseWriter, _ *http.Request)            { notImplemented(w) }
 func (s *Server) GetMyExport(w http.ResponseWriter, _ *http.Request)      { notImplemented(w) }
 func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request)          { notImplemented(w) }
 func (s *Server) GetMyPreferences(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
@@ -87,16 +93,10 @@ func parseMuxPattern(pattern string) Route {
 // NewHandler builds the http.Handler the generated code serves (an
 // http.Handler, not a framework type, is what lets a Lambda adapter wrap it
 // later with no translation layer — ARCHITECTURE §3) and returns the exact
-// route table it registered, for T018's SC-007 sweep.
+// route table it registered, for the route sweeps.
 //
-// middlewares are seams only (C-002): every entry, including
-// AuthMiddleware, LimitsMiddleware and KillSwitchMiddleware below, is a
-// documented pass-through carrying no behaviour. Runtime authentication and
-// admin authorisation are the owning auth mission's job, not this WP's
-// (C-002 forbids building authentication here). FR-021 — that the contract
-// declares privilege separation before any handler exists — is enforced at
-// the contract level, by TestContract_NoAdminOperationListsPersonalToken in
-// server_test.go.
+// middlewares run last-to-first: the last in the list is outermost and sees
+// the request first. Middlewares gives the required order.
 //
 // ErrorHandlerFunc replaces oapi-codegen's default, which echoes the
 // rejected request value into a text/plain body (openapi.gen.go's
@@ -116,10 +116,35 @@ func NewHandler(impl ServerInterface, middlewares ...MiddlewareFunc) (http.Handl
 	return handler, mux.routes
 }
 
-// AuthMiddleware is a seam: the Cognito session / personal token
-// authentication mission wires real behaviour here (ARCHITECTURE §16).
-// Pass-through only — no auth logic (C-002).
-func AuthMiddleware(next http.Handler) http.Handler { return next }
+// Middlewares lists the middlewares in NewHandler's order, so the request
+// runs authn -> AdminGuard -> limits -> kill switch -> handler. authn is
+// auth.Middleware(...) in production.
+func Middlewares(authn MiddlewareFunc) []MiddlewareFunc {
+	return []MiddlewareFunc{KillSwitchMiddleware, LimitsMiddleware, AdminGuard, authn}
+}
+
+// AdminGuard puts auth.RequireAdmin in front of every /v1/admin/* route and
+// nothing else. It is the only place the guard is mounted, and it must run
+// after authentication: it reads the Identity the auth middleware set.
+func AdminGuard(next http.Handler) http.Handler {
+	guarded := auth.RequireAdmin(next)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(parseMuxPattern(r.Pattern).Path, adminPrefix) {
+			guarded.ServeHTTP(w, r)
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// PublicRoutes lists the patterns that need no sign-in: the operations whose
+// contract security is []. A test keeps it equal to api/openapi.yaml.
+func PublicRoutes() map[string]bool {
+	return map[string]bool{"GET /healthz": true}
+}
 
 // LimitsMiddleware is a seam: the per-user and per-token rate-limit mission
 // wires real behaviour here (ARCHITECTURE §16 "Admin exemptions" / limits

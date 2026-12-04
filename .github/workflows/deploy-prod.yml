@@ -191,6 +191,12 @@ jobs:
           # Makes the build stop if one of the three addresses from the step
           # above is missing or wrong (web/scripts/check-addresses.ts).
           DEPLOY_BUILD: "1"
+          # Sign-in settings the website is built with. Repository variables
+          # (not secrets: both values are public in the shipped site), set
+          # from this environment's `terraform output` values; the build stops
+          # if either is missing or malformed (check-addresses.ts).
+          NEXT_PUBLIC_COGNITO_DOMAIN: ${{ vars.PROD_COGNITO_DOMAIN }}
+          NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ vars.PROD_COGNITO_CLIENT_ID }}
         run: |
           cd web
           npm ci --ignore-scripts

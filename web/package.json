@@ -12,6 +12,7 @@
     "build:e2e": "NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_E2E_MOCK_BUILD=1 next build && npm run move:inline-scripts && node scripts/check-addresses.ts out out site mcp && npm run check:fixture-leakage",
     "check:deploy-env": "node scripts/check-addresses.ts env",
     "check:addresses": "node scripts/check-addresses.ts out out",
+    "build:e2e-real": "NEXT_PUBLIC_COGNITO_DOMAIN=auth.example.test NEXT_PUBLIC_COGNITO_CLIENT_ID=exampleclientid next build && npm run move:inline-scripts",
     "move:inline-scripts": "node scripts/move-inline-scripts.ts out",
     "check:fixture-leakage": "node scripts/check-fixture-leakage.ts out",
     "check:no-job-text": "node scripts/check-no-job-text.ts out",

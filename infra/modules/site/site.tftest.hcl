@@ -91,6 +91,7 @@ run "dev_fixture" {
     api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
     api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
     mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "tl-dev-auth.auth.us-east-2.amazoncognito.com"
     mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
     mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
 
@@ -294,6 +295,17 @@ run "dev_fixture" {
     condition     = strcontains(aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].content_security_policy, "api.dev.techlatam.dev")
     error_message = "the default CSP's connect-src must allow this run's own api. hostname, built from var.api_domain_name, not a literal"
   }
+  # The Cognito host is allowed exactly: the whole connect-src directive
+  # is compared, so a wildcard (https://*.amazoncognito.com), a second
+  # host or any other host changes it and fails here.
+  assert {
+    condition     = one([for d in split("; ", aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].content_security_policy) : d if startswith(d, "connect-src ")]) == "connect-src 'self' https://api.dev.techlatam.dev https://mcp.dev.techlatam.dev https://tl-dev-auth.auth.us-east-2.amazoncognito.com"
+    error_message = "connect-src must be exactly 'self' plus the api, mcp and configured Cognito hosts, nothing else"
+  }
+  assert {
+    condition     = !strcontains(aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].content_security_policy, "*")
+    error_message = "the default CSP must contain no wildcard anywhere"
+  }
   assert {
     condition     = aws_cloudfront_response_headers_policy.site.security_headers_config[0].strict_transport_security[0].include_subdomains == true
     error_message = "HSTS must include subdomains"
@@ -319,6 +331,7 @@ run "prod_fixture_control" {
     api_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
     api_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
     mcp_domain_name           = "mcp.techlatam.dev"
+    cognito_domain_name       = "auth.techlatam.dev"
     mcp_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
     mcp_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
 
@@ -404,6 +417,10 @@ run "prod_fixture_control" {
     condition     = strcontains(aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].content_security_policy, "api.techlatam.dev")
     error_message = "a hardcoded (or dev-shaped) CSP connect-src would fail this control"
   }
+  assert {
+    condition     = one([for d in split("; ", aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].content_security_policy) : d if startswith(d, "connect-src ")]) == "connect-src 'self' https://api.techlatam.dev https://mcp.techlatam.dev https://auth.techlatam.dev"
+    error_message = "prod's connect-src must carry prod's own Cognito host, not dev's, and no wildcard"
+  }
 }
 
 # --- The CSP input: overridable, and never silently empty (T027, T029) ---
@@ -422,6 +439,7 @@ run "csp_override_honoured" {
     api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
     api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
     mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "tl-dev-auth.auth.us-east-2.amazoncognito.com"
     mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
     mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
 
@@ -467,6 +485,7 @@ run "csp_empty_rejected" {
     api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
     api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
     mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "tl-dev-auth.auth.us-east-2.amazoncognito.com"
     mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
     mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
 
@@ -514,6 +533,7 @@ run "wildcard_hostname_rejected" {
     api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
     api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
     mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "tl-dev-auth.auth.us-east-2.amazoncognito.com"
     mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
     mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
 
@@ -539,6 +559,82 @@ run "wildcard_hostname_rejected" {
   ]
 }
 
+run "cognito_wildcard_rejected" {
+  command = plan
+
+  variables {
+    name_prefix     = "tl-dev"
+    public_hostname = "dev.techlatam.dev"
+    hosted_zone_id  = "Z1EXAMPLE00000A"
+
+    api_domain_name           = "api.dev.techlatam.dev"
+    api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+    mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "*.amazoncognito.com"
+    mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+
+    api_certificate_validation_records = {}
+  }
+
+  override_resource {
+    target          = aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/55555555-5555-5555-5555-555555555555"
+      domain_validation_options = [{
+        domain_name           = "dev.techlatam.dev"
+        resource_record_name  = "_fixture-site.dev.techlatam.dev."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  expect_failures = [
+    var.cognito_domain_name,
+  ]
+}
+
+run "cognito_scheme_rejected" {
+  command = plan
+
+  variables {
+    name_prefix     = "tl-dev"
+    public_hostname = "dev.techlatam.dev"
+    hosted_zone_id  = "Z1EXAMPLE00000A"
+
+    api_domain_name           = "api.dev.techlatam.dev"
+    api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+    mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "https://auth.example-fixture.test"
+    mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+
+    api_certificate_validation_records = {}
+  }
+
+  override_resource {
+    target          = aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/55555555-5555-5555-5555-555555555555"
+      domain_validation_options = [{
+        domain_name           = "dev.techlatam.dev"
+        resource_record_name  = "_fixture-site.dev.techlatam.dev."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  expect_failures = [
+    var.cognito_domain_name,
+  ]
+}
+
 # --- Both auth_target_* inputs must travel with auth_domain_name ----------
 
 run "auth_inputs_must_travel_together" {
@@ -553,6 +649,7 @@ run "auth_inputs_must_travel_together" {
     api_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
     api_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
     mcp_domain_name           = "mcp.techlatam.dev"
+    cognito_domain_name       = "auth.techlatam.dev"
     mcp_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
     mcp_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
 

@@ -119,6 +119,19 @@ override_resource {
   values          = { arn = "arn:aws:logs:us-east-2:111111111111:log-group:/aws/lambda/tl-prod-mcp" }
 }
 
+# Fake Cognito ids, known at plan time, so the api settings can be compared
+# against the auth module's outputs (never a real pool or client id).
+override_resource {
+  target          = module.auth.aws_cognito_user_pool.this
+  override_during = plan
+  values          = { id = "us-east-2_ExamplePoolprod" }
+}
+override_resource {
+  target          = module.auth.aws_cognito_user_pool_client.web
+  override_during = plan
+  values          = { id = "example-client-id-prod" }
+}
+
 run "settings" {
   command = plan
 
@@ -202,6 +215,21 @@ run "settings" {
   assert {
     condition     = lookup(module.api.api_environment_variables, "DATABASE_URL_PARAMETER", "") == "arn:aws:ssm:us-east-2:111111111111:parameter/techlatam/prod/database_url"
     error_message = "DATABASE_URL_PARAMETER must be exactly the pooled address parameter /techlatam/prod/database_url: not the direct one, not another environment"
+  }
+
+  assert {
+    condition     = lookup(module.api.api_environment_variables, "AUTH_MODE", "") == "aws"
+    error_message = "the api function must have AUTH_MODE exactly aws: dev login must never reach Lambda"
+  }
+
+  assert {
+    condition     = lookup(module.api.api_environment_variables, "COGNITO_USER_POOL_ID", "") == "us-east-2_ExamplePoolprod" && module.auth.user_pool_id == "us-east-2_ExamplePoolprod"
+    error_message = "COGNITO_USER_POOL_ID must be this environment's auth module user_pool_id output"
+  }
+
+  assert {
+    condition     = lookup(module.api.api_environment_variables, "COGNITO_APP_CLIENT_ID", "") == "example-client-id-prod" && module.auth.app_client_id == "example-client-id-prod"
+    error_message = "COGNITO_APP_CLIENT_ID must be this environment's auth module app_client_id output"
   }
 
   assert {

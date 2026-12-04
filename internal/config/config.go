@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -39,6 +40,8 @@ const DatabaseSource = "DATABASE_SOURCE"
 const (
 	keyDatabaseURL      = "DATABASE_URL"
 	keyDatabaseURLParam = "DATABASE_URL_PARAMETER"
+	keyCognitoPoolID    = "COGNITO_USER_POOL_ID"
+	keyCognitoClientID  = "COGNITO_APP_CLIENT_ID"
 	sensitive           = true
 	notSensitive        = false
 )
@@ -53,6 +56,17 @@ var (
 	ssmParameterARN  = regexp.MustCompile(
 		`^arn:aws(?:-[a-z]+)*:ssm:[a-z0-9-]+:[0-9]{12}:parameter/([A-Za-z0-9_.-][A-Za-z0-9_./-]*)$`)
 )
+
+// Cognito settings. The pool id carries the region ("us-east-2_AbC123"), so there is no region setting: Lambda
+// reserves AWS_REGION and Terraform cannot set it. Both are formats, not secrets, but an error never repeats the
+// value, because this text ends up in the URL the API fetches signing keys from.
+var (
+	cognitoPoolIDPattern   = regexp.MustCompile(`^[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+$`)
+	cognitoClientIDPattern = regexp.MustCompile(`^[a-z0-9]{1,128}$`)
+)
+
+// awsOnlySettings are optional under AUTH_MODE=dev and required under aws, for a program that names them in Load.
+var awsOnlySettings = []string{keyCognitoPoolID, keyCognitoClientID}
 
 var validAuthModes = []string{AuthModeDev, AuthModeAWS}
 
@@ -75,6 +89,16 @@ var settings = []setting{
 	{"API_PORT", true, func(v *validator, c *Config, k string) { c.APIPort = v.port(k) }},
 	{"MCP_PORT", true, func(v *validator, c *Config, k string) { c.MCPPort = v.port(k) }},
 	{"AUTH_MODE", true, func(v *validator, c *Config, k string) { c.AuthMode = v.enum(k, validAuthModes) }},
+	{
+		keyCognitoPoolID,
+		false,
+		func(v *validator, c *Config, k string) { c.CognitoUserPoolID = v.pattern(k, cognitoPoolIDPattern) },
+	},
+	{
+		keyCognitoClientID,
+		false,
+		func(v *validator, c *Config, k string) { c.CognitoAppClientID = v.pattern(k, cognitoClientIDPattern) },
+	},
 	// Optional: empty means "unavailable", never invalid.
 	{"AI_PROVIDER_API_KEY", false, func(v *validator, c *Config, k string) { c.AIProviderAPIKey = v.getenv(k) }},
 	{
@@ -104,6 +128,8 @@ type Config struct {
 	APIPort              int
 	MCPPort              int
 	AuthMode             string
+	CognitoUserPoolID    string
+	CognitoAppClientID   string
 	AIProviderAPIKey     string
 	AIMonthlyBudgetUSD   float64
 	DataDir              string
@@ -123,9 +149,10 @@ type setting struct {
 // validator accumulates every validation failure instead of stopping at
 // the first, per FR-003 and this WP's "report all missing keys at once".
 type validator struct {
-	getenv func(string) string
-	need   map[string]bool
-	errs   []string
+	getenv  func(string) string
+	need    map[string]bool
+	awsOnly []string // aws-only settings the program named
+	errs    []string
 }
 
 // Keys returns every environment key Load reads, so a test can clear them all.
@@ -160,7 +187,7 @@ func load(getenv func(string) string, envExists func() bool, required ...string)
 	if err != nil {
 		return nil, err
 	}
-	v := &validator{getenv: getenv, need: need}
+	v := &validator{getenv: getenv, need: need, awsOnly: namedAWSOnly(required)}
 	cfg := &Config{}
 	for _, s := range settings {
 		s.read(v, cfg, s.key)
@@ -168,6 +195,7 @@ func load(getenv func(string) string, envExists func() bool, required ...string)
 	if sourceNeeded {
 		v.checkDatabaseSource()
 	}
+	v.checkAuthMode(cfg.AuthMode)
 
 	if len(v.errs) == 0 {
 		return cfg, nil
@@ -195,6 +223,8 @@ func requiredSet(names []string) (need map[string]bool, sourceNeeded bool, err e
 		switch {
 		case n == DatabaseSource:
 			sourceNeeded = true
+		case slices.Contains(awsOnlySettings, n):
+			// Naming it says the program reads it; checkAuthMode decides whether it must be set.
 		case known[n]:
 			need[n] = true
 		default:
@@ -202,6 +232,41 @@ func requiredSet(names []string) (need map[string]bool, sourceNeeded bool, err e
 		}
 	}
 	return need, sourceNeeded, nil
+}
+
+// namedAWSOnly returns the aws-only settings the program named.
+func namedAWSOnly(names []string) []string {
+	var named []string
+	for _, k := range awsOnlySettings {
+		if slices.Contains(names, k) {
+			named = append(named, k)
+		}
+	}
+	return named
+}
+
+// checkAuthMode holds the rules that join AUTH_MODE to other settings. Under aws, each aws-only setting the
+// program named must be set. Dev login accepts fixed bearer words, so it must never run on Lambda. No error
+// here repeats a value.
+func (v *validator) checkAuthMode(mode string) {
+	switch mode {
+	case AuthModeDev:
+		if strings.TrimSpace(v.getenv(lambdaEnvKey)) != "" {
+			v.errs = append(v.errs, "AUTH_MODE=dev is not allowed on AWS")
+		}
+	case AuthModeAWS:
+		for _, k := range v.awsOnly {
+			if strings.TrimSpace(v.getenv(k)) == "" {
+				v.errs = append(v.errs, k+" is required when AUTH_MODE=aws but not set")
+			}
+		}
+	}
+}
+
+// CognitoRegion is the AWS region of the user pool: the part of the pool id before "_". Empty when no pool id is set.
+func (c *Config) CognitoRegion() string {
+	region, _, _ := strings.Cut(c.CognitoUserPoolID, "_")
+	return region
 }
 
 // checkDatabaseSource requires exactly one of DATABASE_URL and
@@ -262,10 +327,12 @@ func (c *Config) String() string {
 	return fmt.Sprintf(
 		"Config{DatabaseURL:%s DatabaseURLParameter:%s TestDatabaseURL:%s SMTPHost:%s SMTPPort:%d MailFrom:%s "+
 			"SiteURL:%s APIURL:%s MCPURL:%s APIPort:%d MCPPort:%d AuthMode:%s "+
+			"CognitoUserPoolID:%s CognitoAppClientID:%s "+
 			"AIProviderAPIKey:%s AIMonthlyBudgetUSD:%g DataDir:%s BlobstoreDir:%s LogLevel:%s}",
 		redactSecret(c.DatabaseURL), redactSecret(c.DatabaseURLParameter), redactSecret(c.TestDatabaseURL),
 		c.SMTPHost, c.SMTPPort, c.MailFrom,
 		c.SiteURL, c.APIURL, c.MCPURL, c.APIPort, c.MCPPort, c.AuthMode,
+		c.CognitoUserPoolID, c.CognitoAppClientID,
 		redactSecret(c.AIProviderAPIKey), c.AIMonthlyBudgetUSD, c.DataDir, c.BlobstoreDir, c.LogLevel,
 	)
 }
@@ -285,6 +352,19 @@ func (v *validator) value(key string) string {
 		v.errs = append(v.errs, key+" is required but not set")
 	}
 	return val
+}
+
+// pattern returns the value if it matches re. A mismatch names the key only, never the value.
+func (v *validator) pattern(key string, re *regexp.Regexp) string {
+	raw := v.value(key)
+	if raw == "" {
+		return ""
+	}
+	if !re.MatchString(raw) {
+		v.errs = append(v.errs, key+" has an invalid format")
+		return ""
+	}
+	return raw
 }
 
 func (v *validator) port(key string) int {

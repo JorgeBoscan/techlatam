@@ -1,0 +1,191 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+// waitlistAllowedPattern is the only route a waitlisted account may call
+// (spec FR-005): enough for the website to show its waitlist screen.
+const waitlistAllowedPattern = "GET /v1/me"
+
+const bearerPrefix = "bearer "
+
+// ErrIncompleteConfig means Middleware was built without a part it needs.
+var ErrIncompleteConfig = errors.New("auth middleware: verifier, admins, accounts and log are all required")
+
+// accountResolver finds or creates the account for verified claims.
+// *Accounts is the only production implementation.
+type accountResolver interface {
+	Resolve(ctx context.Context, c Claims) (store.User, error)
+}
+
+// Config wires the middleware.
+type Config struct {
+	Verifier Verifier
+	Admins   AdminSource
+	Accounts *Accounts
+	Public   map[string]bool // r.Pattern values that need no sign-in, e.g. "GET /healthz"
+	Log      *slog.Logger
+}
+
+type authenticator struct {
+	verifier Verifier
+	admins   AdminSource
+	accounts accountResolver
+	public   map[string]bool
+	log      *slog.Logger
+}
+
+// Middleware turns a bearer token into an Identity in the request context, or
+// refuses the request. Every failure path ends in a response, never in next.
+// It refuses at construction when a required part is nil, so a wiring mistake
+// stops startup instead of panicking on the first request.
+func Middleware(cfg Config) (func(http.Handler) http.Handler, error) {
+	if cfg.Verifier == nil || cfg.Admins == nil || cfg.Accounts == nil || cfg.Log == nil {
+		return nil, ErrIncompleteConfig
+	}
+
+	return newAuthenticator(cfg.Verifier, cfg.Admins, cfg.Accounts, cfg.Public, cfg.Log).middleware, nil
+}
+
+func newAuthenticator(v Verifier, ad AdminSource, ac accountResolver, public map[string]bool, log *slog.Logger,
+) *authenticator {
+	return &authenticator{verifier: v, admins: ad, accounts: ac, public: public, log: log}
+}
+
+func (a *authenticator) middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.public[r.Pattern] {
+			next.ServeHTTP(w, r)
+
+			return
+		}
+
+		id, ok := a.authenticate(w, r)
+		if !ok {
+			return
+		}
+
+		if !statusAllows(w, id.Status, r.Pattern) {
+			return
+		}
+
+		next.ServeHTTP(w, r.WithContext(WithIdentity(r.Context(), id)))
+	})
+}
+
+// authenticate writes the refusal itself and returns false when it fails.
+func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Identity, bool) {
+	ctx := r.Context()
+
+	token, ok := bearerToken(r.Header.Get("Authorization"))
+	if !ok {
+		unauthorized(w)
+
+		return Identity{}, false
+	}
+
+	claims, err := a.verifier.Verify(ctx, token)
+	if err != nil {
+		// The reason says which check failed; verifiers keep values out of it.
+		a.log.DebugContext(ctx, "token refused", "reason", err.Error())
+
+		if errors.Is(err, ErrUnavailable) {
+			w.Header().Set("Retry-After", "30")
+			writeError(w, http.StatusServiceUnavailable, "auth_unavailable", "Sign-in is temporarily unavailable.")
+		} else {
+			unauthorized(w)
+		}
+
+		return Identity{}, false
+	}
+
+	u, err := a.accounts.Resolve(ctx, claims)
+	if err != nil {
+		a.refuseAccount(w, r, err)
+
+		return Identity{}, false
+	}
+
+	return Identity{
+		UserID:  toUUID(u.ID),
+		Subject: claims.Subject,
+		Method:  MethodSession,
+		Admin:   a.isAdmin(ctx, claims),
+		Status:  Status(u.Status),
+	}, true
+}
+
+func (a *authenticator) refuseAccount(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, ErrAccountConflict) {
+		writeError(w, http.StatusConflict, "account_conflict", "This email is already used by another account.")
+
+		return
+	}
+
+	if errors.Is(err, ErrNoEmail) {
+		a.log.DebugContext(r.Context(), "token refused", "reason", err.Error())
+		unauthorized(w)
+
+		return
+	}
+
+	a.log.ErrorContext(r.Context(), "resolve account failed", "err", err)
+	writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
+}
+
+// isAdmin needs a verified email and the AdminSource's yes; a source error is no.
+func (a *authenticator) isAdmin(ctx context.Context, c Claims) bool {
+	if !c.EmailVerified {
+		return false
+	}
+
+	admin, err := a.admins.IsAdmin(ctx, c)
+	if err != nil {
+		a.log.WarnContext(ctx, "admin check failed; treating as not admin")
+
+		return false
+	}
+
+	return admin
+}
+
+// statusAllows applies the account status rules; it writes the refusal itself.
+func statusAllows(w http.ResponseWriter, s Status, pattern string) bool {
+	switch s {
+	case StatusActive:
+		return true
+	case StatusWaitlist:
+		if pattern == waitlistAllowedPattern {
+			return true
+		}
+
+		writeError(w, http.StatusForbidden, "waitlisted", "Your account is on the waitlist.")
+	default: // paused, deleted, or anything unknown: closed
+		writeError(w, http.StatusForbidden, "account_inactive", "This account is not active.")
+	}
+
+	return false
+}
+
+// bearerToken extracts the token from "Bearer <token>" (scheme is case-insensitive).
+func bearerToken(h string) (string, bool) {
+	if len(h) <= len(bearerPrefix) || !strings.EqualFold(h[:len(bearerPrefix)], bearerPrefix) {
+		return "", false
+	}
+
+	t := strings.TrimSpace(h[len(bearerPrefix):])
+
+	return t, t != ""
+}
+
+func unauthorized(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	writeError(w, http.StatusUnauthorized, "unauthorized", "Sign in to continue.")
+}

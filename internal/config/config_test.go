@@ -20,10 +20,17 @@ const sharedFixtureEnvMatching = "FOO=real\nBAR=real\n"
 const sharedFixtureEnvMissingBar = "FOO=real\n"                   // .env is missing BAR
 const sharedFixtureEnvExtraBaz = "FOO=real\nBAR=real\nBAZ=real\n" // .env has an extra key, BAZ
 
+const (
+	fakePoolID   = "us-east-2_AbC123"
+	fakeClientID = "exampleclientid"
+)
+
 var (
 	apiSettings    = []string{"LOG_LEVEL", "API_PORT", DatabaseSource}
 	ingestSettings = []string{"DATABASE_URL", "DATA_DIR", "LOG_LEVEL"}
 	mcpSettings    = []string{"MCP_PORT", "MCP_URL", "AUTH_MODE"}
+	// authSettings is what the API names: AUTH_MODE plus the aws-only Cognito pair.
+	authSettings = []string{"AUTH_MODE", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID"}
 )
 
 // validEnv returns a complete, valid environment map that load() accepts.
@@ -799,5 +806,124 @@ func TestLoad_DatabaseURLParameterRefusesAnythingElseWithoutEchoingIt(t *testing
 				}
 			}
 		})
+	}
+}
+
+// --- Cognito settings and AUTH_MODE rules ---
+
+func authEnv(mode string, extra map[string]string) map[string]string {
+	m := map[string]string{"AUTH_MODE": mode}
+	for k, v := range extra {
+		m[k] = v
+	}
+	return m
+}
+
+func TestLoad_AWSModeDerivesTheRegionFromThePoolID(t *testing.T) {
+	env := authEnv("aws", map[string]string{"COGNITO_USER_POOL_ID": fakePoolID, "COGNITO_APP_CLIENT_ID": fakeClientID})
+	cfg, err := load(getenvFrom(env), alwaysExists, authSettings...)
+	if err != nil {
+		t.Fatalf("load() = %v, want nil with both Cognito settings", err)
+	}
+	if got := cfg.CognitoRegion(); got != "us-east-2" {
+		t.Errorf("CognitoRegion() = %q, want us-east-2", got)
+	}
+	if cfg.CognitoUserPoolID != fakePoolID || cfg.CognitoAppClientID != fakeClientID {
+		t.Error("the Cognito settings were not stored")
+	}
+	if got := (&Config{}).CognitoRegion(); got != "" {
+		t.Errorf("CognitoRegion() = %q with no pool id, want empty", got)
+	}
+}
+
+func TestLoad_AWSModeRequiresEachCognitoSettingAndNamesIt(t *testing.T) {
+	full := map[string]string{"COGNITO_USER_POOL_ID": fakePoolID, "COGNITO_APP_CLIENT_ID": fakeClientID}
+	for _, missing := range []string{"COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID"} {
+		env := authEnv("aws", full)
+		delete(env, missing)
+		_, err := load(getenvFrom(env), alwaysExists, authSettings...)
+		if err == nil || !strings.Contains(err.Error(), missing) {
+			t.Errorf("load() = %v without %s under aws, want an error naming it", err, missing)
+		}
+	}
+	// Both missing: one combined error names both.
+	_, err := load(getenvFrom(authEnv("aws", nil)), alwaysExists, authSettings...)
+	if err == nil || !strings.Contains(err.Error(), "COGNITO_USER_POOL_ID") ||
+		!strings.Contains(err.Error(), "COGNITO_APP_CLIENT_ID") {
+		t.Errorf("load() = %v, want one error naming both missing settings", err)
+	}
+}
+
+func TestLoad_DevModeNeedsNoCognitoSettings(t *testing.T) {
+	if _, err := load(getenvFrom(authEnv("dev", nil)), alwaysExists, authSettings...); err != nil {
+		t.Fatalf("load() = %v, want nil under dev without Cognito settings", err)
+	}
+}
+
+// A program that does not name the Cognito settings (the ingest job, say) is not made to supply them.
+func TestLoad_AWSModeOnlyRequiresTheCognitoSettingsAProgramNames(t *testing.T) {
+	if _, err := load(getenvFrom(authEnv("aws", nil)), alwaysExists, "AUTH_MODE"); err != nil {
+		t.Fatalf("load() = %v, want nil: the program did not name the Cognito settings", err)
+	}
+}
+
+func TestLoad_DevModeIsRefusedOnLambda(t *testing.T) {
+	env := authEnv("dev", map[string]string{"AWS_LAMBDA_FUNCTION_NAME": "techlatam-api"})
+	for name, names := range map[string][]string{"api list": authSettings, "no names": nil} {
+		_, err := load(getenvFrom(env), alwaysExists, names...)
+		if err == nil || !strings.Contains(err.Error(), "AUTH_MODE=dev is not allowed on AWS") {
+			t.Errorf("%s: load() = %v, want the dev-on-AWS refusal", name, err)
+		}
+	}
+	// Positive controls: aws on Lambda, and dev off Lambda, both start.
+	ok := authEnv("aws", map[string]string{
+		"AWS_LAMBDA_FUNCTION_NAME": "techlatam-api",
+		"COGNITO_USER_POOL_ID":     fakePoolID, "COGNITO_APP_CLIENT_ID": fakeClientID,
+	})
+	if _, err := load(getenvFrom(ok), alwaysExists, authSettings...); err != nil {
+		t.Errorf("load() = %v for aws on Lambda, want nil", err)
+	}
+}
+
+func TestLoad_BadCognitoValuesAreRefusedWithoutEchoingThem(t *testing.T) {
+	cases := []struct{ key, value string }{
+		{"COGNITO_USER_POOL_ID", "us-east-2"},                        // no pool part
+		{"COGNITO_USER_POOL_ID", "us-east_AbC123"},                   // bad region
+		{"COGNITO_USER_POOL_ID", "US-EAST-2_AbC123"},                 // uppercase region
+		{"COGNITO_USER_POOL_ID", "us-east-2_"},                       // empty pool part
+		{"COGNITO_USER_POOL_ID", "us-east-2_ab/../evil.test"},        // path characters
+		{"COGNITO_USER_POOL_ID", "us-east-2.evil.test/x_AbC123"},     // host injection
+		{"COGNITO_USER_POOL_ID", "us-east-2_AbC123\nus-east-1_Evil"}, // two values
+		{"COGNITO_APP_CLIENT_ID", "Example"},                         // uppercase
+		{"COGNITO_APP_CLIENT_ID", "client_id"},                       // underscore
+		{"COGNITO_APP_CLIENT_ID", strings.Repeat("a", 129)},          // too long
+	}
+	for _, tc := range cases {
+		env := authEnv(
+			"aws",
+			map[string]string{"COGNITO_USER_POOL_ID": fakePoolID, "COGNITO_APP_CLIENT_ID": fakeClientID},
+		)
+		env[tc.key] = tc.value
+		_, err := load(getenvFrom(env), alwaysExists, authSettings...)
+		if err == nil || !strings.Contains(err.Error(), tc.key) {
+			t.Errorf("load() = %v for %s=%q, want an error naming the key", err, tc.key, tc.value)
+			continue
+		}
+		if strings.Contains(err.Error(), strings.TrimSpace(tc.value)) {
+			t.Errorf("the error for %s repeats the value: %v", tc.key, err)
+		}
+	}
+	// A bad value is checked even when the program did not name the key, and under dev.
+	env := authEnv("dev", map[string]string{"COGNITO_USER_POOL_ID": "nope"})
+	if _, err := load(getenvFrom(env), alwaysExists, "AUTH_MODE"); err == nil {
+		t.Error("load() = nil for a bad pool id under dev, want an error")
+	}
+}
+
+// The pool id and client id are not secret, so String() may show them.
+func TestConfigString_ListsTheCognitoSettings(t *testing.T) {
+	cfg := &Config{CognitoUserPoolID: fakePoolID, CognitoAppClientID: fakeClientID}
+	if s := cfg.String(); !strings.Contains(s, fakePoolID) {
+		t.Errorf("String() = %s, want the (non-secret) pool id", s)
 	}
 }

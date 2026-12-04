@@ -1,0 +1,134 @@
+import { setSessionToken } from "@/lib/api-client";
+
+import { type AuthConfig, readAuthConfig, tokenEndpoint } from "./config";
+import { clearPending } from "./pending";
+
+// The ID token lives in this module's memory only and is handed to the API client; the API checks the ID token, so the
+// access token is never read. The refresh token is the one thing kept: sessionStorage, this tab only, so a reload stays
+// signed in (maintainer decision, 2026-12-04). Nothing here ever reaches a log, a cookie or a URL.
+const REFRESH_TOKEN_KEY = "techlatam.refresh_token";
+/** The ID token is renewed this long before it expires. */
+const REFRESH_LEAD_MS = 60_000;
+/** A floor, so a very short `expires_in` cannot turn the renewal into a tight loop. */
+const MIN_REFRESH_DELAY_MS = 5_000;
+
+/** How long a refresh waits before its one retry after a network error. */
+const NETWORK_RETRY_DELAY_MS = 2_000;
+
+/** The token endpoint could not be reached (fetch rejected). The only failure a refresh retries. */
+class TokenNetworkError extends Error {}
+
+export interface TokenSet {
+  readonly id_token: string;
+  /** Absent on a refresh: the stored one stays valid. */
+  readonly refresh_token?: string;
+  /** Seconds. */
+  readonly expires_in: number;
+}
+
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let restoring: Promise<void> | undefined;
+let onSessionLost: (() => void) | undefined;
+
+/** Called when a refresh fails after the tokens were cleared: the provider sends the person to sign-in. */
+export function setOnSessionLost(handler: (() => void) | undefined): void {
+  onSessionLost = handler;
+}
+
+function isTokenSet(value: unknown): value is TokenSet {
+  const body = value as Partial<Record<keyof TokenSet, unknown>> | null;
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    typeof body.id_token === "string" &&
+    body.id_token !== "" &&
+    typeof body.expires_in === "number" &&
+    body.expires_in > 0 &&
+    (body.refresh_token === undefined || typeof body.refresh_token === "string")
+  );
+}
+
+/** One POST to the token endpoint. The error carries no detail on purpose: the response can echo codes and tokens. */
+export async function requestTokens(config: AuthConfig, params: Record<string, string>): Promise<TokenSet> {
+  const response = await fetch(tokenEndpoint(config), {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ...params, client_id: config.clientId }),
+  }).catch(() => {
+    throw new TokenNetworkError("token request failed");
+  });
+  if (!response.ok) throw new Error("token request failed");
+  const body: unknown = await response.json();
+  if (!isTokenSet(body)) throw new Error("token response malformed");
+  return body;
+}
+
+export async function exchangeCode(
+  config: AuthConfig,
+  params: { code: string; codeVerifier: string },
+): Promise<TokenSet> {
+  return requestTokens(config, {
+    grant_type: "authorization_code",
+    code: params.code,
+    redirect_uri: config.redirectUri,
+    code_verifier: params.codeVerifier,
+  });
+}
+
+function scheduleRefresh(expiresInSeconds: number): void {
+  clearTimeout(refreshTimer);
+  const delay = Math.max(expiresInSeconds * 1000 - REFRESH_LEAD_MS, MIN_REFRESH_DELAY_MS);
+  refreshTimer = setTimeout(() => {
+    void refresh();
+  }, delay);
+}
+
+/** Keeps the ID token in memory for the API client, stores the refresh token, schedules the renewal. */
+export function adopt(tokens: TokenSet): void {
+  setSessionToken(tokens.id_token);
+  if (tokens.refresh_token !== undefined) {
+    sessionStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token);
+  }
+  scheduleRefresh(tokens.expires_in);
+}
+
+/** Forgets everything: the timer, the in-memory token, the stored refresh token and any unfinished sign-in. */
+export function clear(): void {
+  clearTimeout(refreshTimer);
+  refreshTimer = undefined;
+  setSessionToken(undefined);
+  sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  clearPending();
+}
+
+/** One refresh call; a network error (and only that) is tried once more. Any other failure is Cognito's answer. */
+async function requestRefresh(config: AuthConfig, refreshToken: string): Promise<TokenSet> {
+  const params = { grant_type: "refresh_token", refresh_token: refreshToken };
+  try {
+    return await requestTokens(config, params);
+  } catch (error) {
+    if (!(error instanceof TokenNetworkError)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAY_MS));
+    return requestTokens(config, params);
+  }
+}
+
+async function refresh(): Promise<void> {
+  const refreshToken = sessionStorage.getItem(REFRESH_TOKEN_KEY);
+  const config = readAuthConfig();
+  if (refreshToken === null || config === undefined) return;
+  try {
+    adopt(await requestRefresh(config, refreshToken));
+  } catch {
+    clear();
+    onSessionLost?.();
+  }
+}
+
+/** App start: with a refresh token stored, gets a fresh ID token before the first API call. Safe to call twice. */
+export function restore(): Promise<void> {
+  restoring ??= refresh().finally(() => {
+    restoring = undefined;
+  });
+  return restoring;
+}

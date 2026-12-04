@@ -23,15 +23,18 @@ locals {
 
   # 'self' everywhere except connect-src, which also allows the two
   # gateway hostnames the browser calls cross-origin (research R5
-  # rewrite — see var.content_security_policy's description). No
-  # third-party host anywhere (the charter guardrail).
+  # rewrite — see var.content_security_policy's description) and the one
+  # Cognito hosted-sign-in hostname the browser's token exchange posts to
+  # (var.cognito_domain_name: exactly that host, never a wildcard like
+  # *.amazoncognito.com). No other third-party host anywhere (the
+  # charter guardrail).
   default_content_security_policy = join("; ", [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    "connect-src 'self' https://${var.api_domain_name} https://${var.mcp_domain_name}",
+    "connect-src 'self' https://${var.api_domain_name} https://${var.mcp_domain_name} https://${var.cognito_domain_name}",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -66,9 +69,11 @@ variable "content_security_policy" {
   description = <<-EOT
     The Content-Security-Policy value attached to the default behaviour
     (cloudfront.tf). Null (the default) builds a strict policy from
-    var.public_hostname/var.api_domain_name/var.mcp_domain_name — 'self'
+    var.public_hostname/var.api_domain_name/var.mcp_domain_name/
+    var.cognito_domain_name — 'self'
     everywhere except connect-src, which also allows the two gateway
-    hostnames this environment's browser calls cross-origin (research
+    hostnames and the one Cognito hosted-sign-in hostname this
+    environment's browser calls cross-origin (research
     R5: the API has no CloudFront in front of it, so the browser calling
     it is cross-origin by construction, not same-origin as the
     superseded design assumed). An explicit (non-null) value lets the
@@ -118,6 +123,16 @@ variable "mcp_domain_name" {
   validation {
     condition     = can(regex(local.hostname_regex, var.mcp_domain_name))
     error_message = "mcp_domain_name must be a valid DNS hostname (e.g. mcp.example.com)."
+  }
+}
+
+variable "cognito_domain_name" {
+  type        = string
+  description = "The Cognito hosted sign-in hostname (hostname only, no scheme) — infra/modules/auth's hosted_domain output. The browser's sign-in code exchange posts to it, so the default CSP's connect-src allows exactly this host. Never a wildcard: the hostname regex has no '*' in its character class."
+
+  validation {
+    condition     = can(regex(local.hostname_regex, var.cognito_domain_name))
+    error_message = "cognito_domain_name must be a valid DNS hostname with no scheme (e.g. auth.example.com)."
   }
 }
 

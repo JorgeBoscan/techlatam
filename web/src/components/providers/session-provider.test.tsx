@@ -1,13 +1,22 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
+import { clear as clearTokens } from "@/lib/auth/session-tokens";
+import { useProfile } from "@/lib/queries/me";
 
 import { SessionProvider, useAppSession } from "./session-provider";
+
+// The waitlist screen composes in the public header, which calls Next's app-router hooks; no router is mounted here.
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/en/today",
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 function renderSession(client: QueryClient) {
   return renderHook(() => useAppSession(), {
@@ -114,5 +123,212 @@ describe("SessionProvider (T059)", () => {
     expect(replaceHref).toHaveBeenCalledWith("/en");
 
     Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+  });
+});
+
+describe("SessionProvider in real mode", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const replace = vi.fn();
+  const originalLocation = window.location;
+  const REFRESH_KEY = "techlatam.refresh_token";
+  const me = { id: "u-1", email: "marker@example.test", role: "user", status: "active" };
+
+  function requestUrl(input: Parameters<typeof fetch>[0]): string {
+    if (typeof input === "string") return input;
+    return input instanceof URL ? input.href : input.url;
+  }
+
+  function json(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), { status });
+  }
+
+  function calls(path: string): [string, RequestInit | undefined][] {
+    return fetchMock.mock.calls
+      .filter(([url]) => requestUrl(url).endsWith(path))
+      .map(([url, init]) => [requestUrl(url), init]);
+  }
+
+  function authorization(init: RequestInit | undefined): string | undefined {
+    return (init?.headers as Record<string, string> | undefined)?.["Authorization"];
+  }
+
+  function setLocation(pathname = "/en/applications", onHref?: (value: string) => void): void {
+    const location = { pathname, replace };
+    if (onHref) Object.defineProperty(location, "href", { set: onHref });
+    Object.defineProperty(window, "location", { configurable: true, value: location });
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_API_MOCK", "0");
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.e2e.test");
+    vi.stubEnv("NEXT_PUBLIC_COGNITO_DOMAIN", "auth.example.test");
+    vi.stubEnv("NEXT_PUBLIC_COGNITO_CLIENT_ID", "exampleclientid");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://e2e.test");
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+    replace.mockReset();
+    sessionStorage.clear();
+    setLocation();
+  });
+
+  afterEach(() => {
+    clearTokens();
+    Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("turns a stored refresh token into an ID token before the first GET /v1/me, and sends that token", async () => {
+    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(
+        requestUrl(url).endsWith("/oauth2/token") ? json({ id_token: "id-fresh", expires_in: 3600 }) : json(me),
+      ),
+    );
+    const { result } = renderSession(new QueryClient());
+
+    await waitFor(() => {
+      expect(result.current.session?.identity.email).toBe("marker@example.test");
+    });
+    expect(fetchMock.mock.calls.map(([url]) => requestUrl(url))).toStrictEqual([
+      "https://auth.example.test/oauth2/token",
+      "https://api.e2e.test/v1/me",
+    ]);
+    expect(authorization(calls("/v1/me")[0]?.[1])).toBe("Bearer id-fresh");
+  });
+
+  it("does not wait on anything, and sends no token, when nothing is stored; the 401 sends the person to sign-in and back", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json({ error: { code: "no_session", message: "no" } }, 401)));
+    renderSession(new QueryClient());
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Fapplications");
+    });
+    expect(calls("/oauth2/token")).toHaveLength(0);
+    expect(authorization(calls("/v1/me")[0]?.[1])).toBeUndefined();
+  });
+
+  it("clears the stored refresh token and goes to sign-in on a 401 from the API", async () => {
+    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(
+        requestUrl(url).endsWith("/oauth2/token")
+          ? json({ id_token: "id-fresh", expires_in: 3600 })
+          : json({ error: { code: "invalid_token", message: "no" } }, 401),
+      ),
+    );
+    renderSession(new QueryClient());
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Fapplications");
+    });
+    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  });
+
+  it("goes to sign-in when the refresh token is rejected", async () => {
+    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(requestUrl(url).endsWith("/oauth2/token") ? json({ error: "invalid_grant" }, 400) : json(me)),
+    );
+    renderSession(new QueryClient());
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Fapplications");
+    });
+    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  });
+
+  it("does not redirect again when it is already on the sign-in page", async () => {
+    setLocation("/en/sign-in");
+    fetchMock.mockImplementation(() => Promise.resolve(json({ error: { code: "no_session", message: "no" } }, 401)));
+    const { result } = renderSession(new QueryClient());
+    await waitFor(() => {
+      expect(result.current.error?.status).toBe(401);
+    });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("signs out: clears the cache, the refresh token and the API token, then goes to the hosted logout", async () => {
+    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(
+        requestUrl(url).endsWith("/oauth2/token") ? json({ id_token: "id-fresh", expires_in: 3600 }) : json(me),
+      ),
+    );
+    const hrefs: string[] = [];
+    setLocation("/en/applications", (value) => hrefs.push(value));
+    const client = new QueryClient();
+    const { result } = renderSession(client);
+    await waitFor(() => {
+      expect(result.current.session).toBeDefined();
+    });
+    expect(client.getQueryCache().getAll().length).toBeGreaterThan(0);
+
+    result.current.signOut();
+
+    expect(client.getQueryCache().getAll()).toHaveLength(0);
+    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(hrefs).toStrictEqual([
+      "https://auth.example.test/logout?client_id=exampleclientid&logout_uri=https%3A%2F%2Fe2e.test%2F",
+    ]);
+    // A call made now carries no token.
+    fetchMock.mockClear();
+    const { apiClient } = await import("@/lib/api-client");
+    await apiClient.request("/v1/me", "get");
+    expect(authorization(fetchMock.mock.calls[0]?.[1])).toBeUndefined();
+  });
+
+  function renderApp(client: QueryClient, child: React.ReactNode): void {
+    render(
+      <QueryClientProvider client={client}>
+        <SessionProvider locale="en">{child}</SessionProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it("shows the waitlist, with the person's own email, instead of the app for a waitlisted session", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json({ ...me, status: "waitlist" })));
+    renderApp(new QueryClient(), <p>the app</p>);
+    expect(await screen.findByRole("heading", { name: "Thanks for signing up" })).not.toBeNull();
+    expect(screen.queryByText("the app")).toBeNull();
+    expect(screen.getByText(/marker@example\.test/)).not.toBeNull();
+  });
+
+  it("shows nothing but the person's own email from the session on the waitlist screen", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        json({ ...me, id: "u-secret-id", status: "waitlist", role: "admin", otherEmail: "x@example.test" }),
+      ),
+    );
+    renderApp(new QueryClient(), <p>the app</p>);
+    await screen.findByRole("heading", { name: "Thanks for signing up" });
+    const text = screen.getByRole("main").textContent;
+    expect(text).toContain("marker@example.test");
+    for (const leaked of ["u-secret-id", "x@example.test", "admin"]) expect(text).not.toContain(leaked);
+  });
+
+  it("shows the app for an active session", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json(me)));
+    renderApp(new QueryClient(), <p>the app</p>);
+    expect(await screen.findByText("the app")).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "Thanks for signing up" })).toBeNull();
+  });
+
+  it("reads the session again, and shows the waitlist, when another route refuses with 403 waitlisted", async () => {
+    let meCalls = 0;
+    fetchMock.mockImplementation((url) => {
+      if (requestUrl(url).endsWith("/v1/me")) {
+        meCalls += 1;
+        return Promise.resolve(json({ ...me, status: meCalls === 1 ? "active" : "waitlist" }));
+      }
+      return Promise.resolve(json({ error: { code: "waitlisted", message: "on the waitlist" } }, 403));
+    });
+    function Probe(): React.ReactElement {
+      useProfile();
+      return <p>the app</p>;
+    }
+    renderApp(new QueryClient({ defaultOptions: { queries: { retry: false } } }), <Probe />);
+    expect(await screen.findByRole("heading", { name: "Thanks for signing up" })).not.toBeNull();
+    expect(screen.queryByText("the app")).toBeNull();
   });
 });

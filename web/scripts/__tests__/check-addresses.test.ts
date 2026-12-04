@@ -24,8 +24,12 @@ const GOOD_ENV = {
   NEXT_PUBLIC_API_BASE_URL: "https://api.dev.example.test",
   NEXT_PUBLIC_SITE_URL: "https://dev.example.test",
   NEXT_PUBLIC_MCP_URL: "https://mcp.dev.example.test/mcp",
+  NEXT_PUBLIC_COGNITO_DOMAIN: "auth.dev.example.test",
+  NEXT_PUBLIC_COGNITO_CLIENT_ID: "exampleclientid0123",
 };
 const NO_ADDRESSES = {
+  NEXT_PUBLIC_COGNITO_DOMAIN: "",
+  NEXT_PUBLIC_COGNITO_CLIENT_ID: "",
   NEXT_PUBLIC_API_BASE_URL: "",
   NEXT_PUBLIC_SITE_URL: "",
   NEXT_PUBLIC_MCP_URL: "",
@@ -114,6 +118,51 @@ describe("check-addresses env (the deploy gate)", () => {
     expect(status).toBe(1);
     expect(stderr).toContain("NEXT_PUBLIC_MCP_URL");
     expect(stderr).toContain("path must be exactly /mcp");
+  });
+
+  it.each([
+    ["a scheme", "https://auth.dev.example.test"],
+    ["a wildcard", "*.amazoncognito.com"],
+    ["a wildcard label", "*.auth.dev.example.test"],
+    ["a port", "auth.dev.example.test:443"],
+    ["a path", "auth.dev.example.test/login"],
+    ["a trailing newline", "auth.dev.example.test\n"],
+    ["upper-case letters", "Auth.dev.example.test"],
+    ["no dot", "localhost"],
+    ["a space", "auth.dev.example.test evil.test"],
+  ])("stops a deploy build whose Cognito domain has %s", (_label, value) => {
+    const { status, stderr } = run(["env"], { DEPLOY_BUILD: "1", ...GOOD_ENV, NEXT_PUBLIC_COGNITO_DOMAIN: value });
+    expect(status).toBe(1);
+    expect(stderr).toContain("NEXT_PUBLIC_COGNITO_DOMAIN must be a bare hostname");
+  });
+
+  it.each([
+    ["upper-case letters", "ExampleClient"],
+    ["an underscore", "example_client"],
+    ["a hyphen", "example-client"],
+    ["a space", "example client"],
+    ["a trailing newline", "exampleclient\n"],
+    ["129 characters", "a".repeat(129)],
+  ])("stops a deploy build whose Cognito client id has %s", (_label, value) => {
+    const { status, stderr } = run(["env"], { DEPLOY_BUILD: "1", ...GOOD_ENV, NEXT_PUBLIC_COGNITO_CLIENT_ID: value });
+    expect(status).toBe(1);
+    expect(stderr).toContain("NEXT_PUBLIC_COGNITO_CLIENT_ID must be 1 to 128");
+  });
+
+  it("accepts a 128-character Cognito client id and a Cognito prefix domain", () => {
+    const env = {
+      DEPLOY_BUILD: "1",
+      ...GOOD_ENV,
+      NEXT_PUBLIC_COGNITO_DOMAIN: "tl-dev-auth.auth.us-east-2.amazoncognito.com",
+      NEXT_PUBLIC_COGNITO_CLIENT_ID: "a".repeat(128),
+    };
+    expect(run(["env"], env).status).toBe(0);
+  });
+
+  it("ignores the Cognito settings without DEPLOY_BUILD", () => {
+    expect(
+      run(["env"], { NEXT_PUBLIC_COGNITO_DOMAIN: "https://bad/", NEXT_PUBLIC_COGNITO_CLIENT_ID: "BAD!" }).status,
+    ).toBe(0);
   });
 
   it("stops a deploy build whose MCP address is http, with the https message", () => {

@@ -71,6 +71,11 @@ module "api" {
   api_environment_variables = {
     LOG_LEVEL              = "info"
     DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
+    # Always "aws" on Lambda: the API refuses "dev" there, and pinning it
+    # here is the second defence. Pool and client ids are not secrets.
+    AUTH_MODE             = "aws"
+    COGNITO_USER_POOL_ID  = module.auth.user_pool_id
+    COGNITO_APP_CLIENT_ID = module.auth.app_client_id
   }
 
   mcp_domain_name                    = local.mcp_domain_name

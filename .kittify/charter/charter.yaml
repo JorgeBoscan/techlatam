@@ -75,7 +75,7 @@ governance:
       - Never auto-apply: no ATS application endpoints, no form-filling bots, no CAPTCHA bypass.
       - Always disclose the source: every job returned anywhere carries its complete source object.
       - Added jobs are private to their owner and never appear in shared lists, coverage, public metrics or company discovery.
-      - Never fetch user-provided URLs. Outbound HTTP only in source adapters, to configured source hosts.
+      - "Never fetch user-provided URLs. Outbound HTTP only in source adapters, to configured source hosts, with two exceptions, each fixed by configuration and never by a request or a token: (1) settings refresh: reading the one configured private data repo from api.github.com, read-only, with a token from AWS Parameter Store, following no redirects, with size and time limits; (2) sign-in: fetching Cognito's public signing keys from the one configured address; the keys are cached and size-limited, and a fetch failure refuses the request instead of letting it through."
       - Job text is untrusted: return it only in sanitized, length-limited data fields, never in tool descriptions or prompts.
       - Two roles checked on the server. Admin endpoints live under /v1/admin/* behind the admin middleware; personal access tokens never get admin rights; every admin action writes admin_audit.
       - Service reviews are shown only to admins.

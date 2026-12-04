@@ -130,9 +130,28 @@ function handleUpdateJobStatus(id: string, body: UpdateStatusBody): UpdateStatus
   return { id, status: body.status, updated_at: new Date().toISOString() };
 }
 
+/**
+ * `localStorage.tl.e2eWaitlisted = "1"`, written by a Playwright init script, makes the stand-in answer `GET /v1/me`
+ * with a waitlisted account (waitlist.spec.ts). Only in the e2e build, like `tl.e2eRole` (role.ts); the real API is
+ * what decides this in production.
+ */
+function isE2eWaitlisted(): boolean {
+  if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD !== "1") return false;
+  try {
+    return window.localStorage.getItem("tl.e2eWaitlisted") === "1";
+  } catch {
+    return false; // blocked storage: the safe direction is "not waitlisted"
+  }
+}
+
 function sessionResponse(): operations["getMe"]["responses"][200]["content"]["application/json"] {
   const state = currentUserState();
-  return { ...state.session, onboarding: { has_profile: state.hasProfile, has_preferences: state.hasPreferences } };
+  const status = isE2eWaitlisted() ? "waitlist" : state.session.status;
+  return {
+    ...state.session,
+    status,
+    onboarding: { has_profile: state.hasProfile, has_preferences: state.hasPreferences },
+  };
 }
 
 function handleDeleteMe(): undefined {

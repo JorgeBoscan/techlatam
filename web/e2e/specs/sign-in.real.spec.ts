@@ -1,0 +1,189 @@
+// Sign-in in the REAL-mode build (WP09, FR-001, FR-014, SC-007): no stand-in API, fake sign-in settings baked in by
+// `npm run build:e2e-real`, served on its own port (playwright.config.ts, second webServer entry). Nothing leaves the
+// machine: the sign-in host (auth.example.test) and the API host (api.e2e.test) are `.test` names that page.route
+// answers, so this can never reach a real Cognito or API.
+import { createHash } from "node:crypto";
+
+import type { Page, Request, Route } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+const BASE_URL = `http://127.0.0.1:${process.env["E2E_REAL_PORT"] ?? "0"}`;
+const API = "https://api.e2e.test";
+const COGNITO = "https://auth.example.test";
+const REFRESH_KEY = "techlatam.refresh_token";
+const ID_TOKEN = "fake-id-token-1";
+const NEXT_ID_TOKEN = "fake-id-token-2";
+
+test.use({ baseURL: BASE_URL });
+
+interface Seen {
+  tokenBodies: URLSearchParams[];
+  apiAuthorization: (string | undefined)[];
+}
+
+const ME = {
+  id: "00000000-0000-4000-8000-000000000999",
+  email: "fake.person@example.test",
+  role: "user",
+  status: "active",
+  locale: "en",
+  theme: "system",
+  onboarding: { has_profile: true, has_preferences: true },
+};
+
+function cors(request: Request): Record<string, string> {
+  return {
+    "access-control-allow-origin": request.headers()["origin"] ?? BASE_URL,
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+  };
+}
+
+/** The fake API: GET /v1/me is answered only with a bearer token, like the real one; everything else is a 404. */
+async function fakeApi(page: Page, seen: Seen): Promise<void> {
+  await page.route(`${API}/**`, async (route: Route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(request) });
+    const authorization = request.headers()["authorization"];
+    seen.apiAuthorization.push(authorization);
+    const isMe = new URL(request.url()).pathname === "/v1/me";
+    const known = isMe && authorization !== undefined;
+    let status = 404;
+    if (isMe) status = known ? 200 : 401;
+    return route.fulfill({
+      status,
+      headers: { ...cors(request), "content-type": "application/json" },
+      body: JSON.stringify(known ? ME : { error: { code: "not_found", message: "not found" } }),
+    });
+  });
+}
+
+type TokenAnswer = "ok" | "next" | "network" | "refused";
+
+/** The fake sign-in host. `answers` is what each token request gets, in order; the last one repeats. */
+async function fakeCognito(page: Page, seen: Seen, answers: TokenAnswer[]): Promise<void> {
+  await page.route(`${COGNITO}/oauth2/authorize*`, (route) => {
+    const state = new URL(route.request().url()).searchParams.get("state") ?? "";
+    return route.fulfill({
+      status: 302,
+      headers: { location: `${BASE_URL}/auth/callback?code=fake-code&state=${encodeURIComponent(state)}` },
+    });
+  });
+  await page.route(`${COGNITO}/oauth2/token`, (route) => {
+    const request = route.request();
+    seen.tokenBodies.push(new URLSearchParams(request.postData() ?? ""));
+    const answer = answers[Math.min(seen.tokenBodies.length, answers.length) - 1] ?? "ok";
+    if (answer === "network") return route.abort("failed");
+    const refused = answer === "refused";
+    return route.fulfill({
+      status: refused ? 400 : 200,
+      headers: { ...cors(request), "content-type": "application/json" },
+      body: JSON.stringify(
+        refused
+          ? { error: "invalid_grant" }
+          : {
+              id_token: answer === "next" ? NEXT_ID_TOKEN : ID_TOKEN,
+              refresh_token: "fake-refresh-token",
+              expires_in: 3600,
+            },
+      ),
+    });
+  });
+}
+
+const grants = (seen: Seen): (string | null)[] => seen.tokenBodies.map((body) => body.get("grant_type"));
+
+// Landing on the return path is a full page load, and a page load with a stored refresh token starts by refreshing it
+// (`restore`), so every sign-in below is followed by one `refresh_token` call before the test's own steps.
+function newSeen(): Seen {
+  return { tokenBodies: [], apiAuthorization: [] };
+}
+
+async function signIn(page: Page, seen: Seen): Promise<URL> {
+  let authorizeUrl: URL | undefined;
+  page.on("request", (request) => {
+    if (request.url().startsWith(`${COGNITO}/oauth2/authorize`)) authorizeUrl = new URL(request.url());
+  });
+  await page.goto("/en/sign-in?return=%2Fen%2Fsettings");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
+  // Settled: the landing page's own refresh is done and the signed-in session has been read.
+  await expect.poll(() => grants(seen)).toEqual(["authorization_code", "refresh_token"]);
+  await expect
+    .poll(
+      () =>
+        seen.apiAuthorization.includes(`Bearer ${ID_TOKEN}`) ||
+        seen.apiAuthorization.includes(`Bearer ${NEXT_ID_TOKEN}`),
+    )
+    .toBe(true);
+  if (authorizeUrl === undefined) throw new Error("the browser never went to the authorize address");
+  return authorizeUrl;
+}
+
+test("signs in through the hosted page: PKCE, the code exchange, the ID token on the API call, the return path", async ({
+  page,
+}) => {
+  const seen = newSeen();
+  await fakeApi(page, seen);
+  await fakeCognito(page, seen, ["ok", "ok"]);
+  const authorize = await signIn(page, seen);
+
+  expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(authorize.searchParams.get("redirect_uri")).toBe("https://e2e.test/auth/callback");
+  const body = seen.tokenBodies[0];
+  expect(body?.get("grant_type")).toBe("authorization_code");
+  expect(body?.get("code")).toBe("fake-code");
+  const challenge = createHash("sha256")
+    .update(body?.get("code_verifier") ?? "")
+    .digest("base64url");
+  expect(challenge).toBe(authorize.searchParams.get("code_challenge"));
+  await expect.poll(() => seen.apiAuthorization.includes(`Bearer ${ID_TOKEN}`)).toBe(true);
+  // Every API call after the exchange carries the ID token; the only call without one is the first, signed-out read.
+  expect(seen.apiAuthorization.filter((value) => value !== undefined && value !== `Bearer ${ID_TOKEN}`)).toEqual([]);
+  // The one-time code and state are gone from the address, and only the refresh token is kept in the tab.
+  expect(page.url()).not.toMatch(/code=|state=/);
+  const stored = await page.evaluate(() => Object.keys(sessionStorage));
+  expect(stored).toEqual([REFRESH_KEY]);
+});
+
+test("a reload stays signed in by refreshing the stored refresh token", async ({ page }) => {
+  const seen = newSeen();
+  await fakeApi(page, seen);
+  await fakeCognito(page, seen, ["ok", "ok", "next"]);
+  await signIn(page, seen);
+  await page.reload();
+
+  await expect.poll(() => seen.apiAuthorization.includes(`Bearer ${NEXT_ID_TOKEN}`)).toBe(true);
+  await expect.poll(() => grants(seen)).toEqual(["authorization_code", "refresh_token", "refresh_token"]);
+  await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
+});
+
+test("a refresh that fails on the network is retried once, and the person stays signed in (FR-014, SC-007)", async ({
+  page,
+}) => {
+  const seen = newSeen();
+  await fakeApi(page, seen);
+  await fakeCognito(page, seen, ["ok", "ok", "network", "next"]);
+  await signIn(page, seen);
+  await page.reload();
+
+  await expect.poll(() => seen.apiAuthorization.includes(`Bearer ${NEXT_ID_TOKEN}`)).toBe(true);
+  // The network failure and its one retry are the 3rd and 4th token calls; there is no 5th.
+  await expect
+    .poll(() => grants(seen))
+    .toEqual(["authorization_code", "refresh_token", "refresh_token", "refresh_token"]);
+  await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
+});
+
+test("a refresh the sign-in service refuses signs out at once, with no retry", async ({ page }) => {
+  const seen = newSeen();
+  await fakeApi(page, seen);
+  await fakeCognito(page, seen, ["ok", "ok", "refused"]);
+  await signIn(page, seen);
+  await page.reload();
+
+  await expect(page).toHaveURL(/\/en\/sign-in\?return=/);
+  // One refusal is the 3rd token call. A retry would come before the sign-out, so none can follow it.
+  expect(grants(seen)).toEqual(["authorization_code", "refresh_token", "refresh_token"]);
+  expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual([]);
+});

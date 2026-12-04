@@ -34,13 +34,38 @@ const MIME_TYPES: Record<string, string> = {
 // CloudFront header), never copied here: a copy would keep passing after the
 // real policy changed. If it cannot be read or understood the server does not
 // start, and there is no fallback policy. The only inputs Terraform gets from
-// outside are the API and MCP hostnames in `connect-src`; tests use these.
+// outside are the API, MCP and Cognito hostnames in `connect-src`; tests use these.
 const DEFAULT_POLICY_FILE = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../../infra/modules/site/variables.tf",
 );
 const DEFAULT_TEST_API_HOST = "api.e2e.test";
 const DEFAULT_TEST_MCP_HOST = "mcp.e2e.test";
+const DEFAULT_TEST_COGNITO_HOST = "auth.e2e.test";
+// The shape infra/modules/site/variables.tf allows for the Cognito domain: a bare hostname, so no "*" fits.
+function isBareHostname(value: string): boolean {
+  const labels = value.split(".");
+  return (
+    labels.length >= 2 &&
+    labels.every(
+      (label) =>
+        label.length >= 1 &&
+        label.length <= 63 &&
+        /^[a-z0-9-]+$/.test(label) &&
+        !label.startsWith("-") &&
+        !label.endsWith("-"),
+    )
+  );
+}
+
+/** The Cognito hostname from the environment: undefined when unset or empty, and a throw for anything but a bare hostname. */
+function cognitoHostFromEnv(name: string): string | undefined {
+  // eslint-disable-next-line security/detect-object-injection -- name is this file's one literal variable name.
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return undefined;
+  if (!isBareHostname(raw)) throw new Error(`${name} is not a plain hostname`);
+  return raw;
+}
 
 /** The hostname of an https address in the environment; anything else (unset, or a local http address) takes the default. */
 function hostFromEnv(name: string, fallback: string): string {
@@ -129,8 +154,35 @@ function between(text: string, start: RegExp, end: string, what: string): string
 
 const POLICY_LIST_START = /(?<![\w-])default_content_security_policy[ \t]*=[ \t]*join\(\s*"; "\s*,\s*\[/g;
 
-/** Rebuilds the module's default policy from its `join("; ", [...])` list, filling in the two hostnames. */
-function buildPolicy(code: string, hosts: { api: string; mcp: string }): string {
+interface Hosts {
+  api: string;
+  mcp: string;
+  cognito: string | undefined;
+}
+
+const COGNITO_PLACEHOLDER = "${var.cognito_domain_name}";
+
+/**
+ * Fills in the hostnames. A policy with the Cognito placeholder takes the environment's host, else the default one.
+ * A policy without it (Terraform before the sign-in settings) gets the environment's host added to `connect-src` only,
+ * and nothing when none is given.
+ */
+function fillHosts(joined: string, hosts: Hosts): string {
+  const policy = joined
+    .replaceAll("${var.api_domain_name}", hosts.api)
+    .replaceAll("${var.mcp_domain_name}", hosts.mcp)
+    .replaceAll(COGNITO_PLACEHOLDER, hosts.cognito ?? DEFAULT_TEST_COGNITO_HOST);
+  if (policy.includes("${")) throw new Error("the policy uses a value other than the API, MCP and Cognito hostnames");
+  const host = hosts.cognito;
+  if (joined.includes(COGNITO_PLACEHOLDER) || host === undefined) return policy;
+  const directives = policy.split("; ");
+  const index = directives.findIndex((directive) => directive.startsWith("connect-src "));
+  if (index < 0) throw new Error("the policy has no connect-src to add the sign-in domain to");
+  return directives.map((directive, at) => (at === index ? `${directive} https://${host}` : directive)).join("; ");
+}
+
+/** Rebuilds the module's default policy from its `join("; ", [...])` list, filling in the hostnames. */
+function buildPolicy(code: string, hosts: Hosts): string {
   const starts = [...code.matchAll(POLICY_LIST_START)];
   const first = starts[0];
   if (first === undefined) throw new Error("could not find the policy list");
@@ -155,12 +207,7 @@ function buildPolicy(code: string, hosts: { api: string; mcp: string }): string 
     throw new Error("the policy list has an item that is not a plain quoted string, or has something after it");
   }
   if (directives.length === 0) throw new Error("the policy list is empty");
-  const policy = directives
-    .join("; ")
-    .replaceAll("${var.api_domain_name}", hosts.api)
-    .replaceAll("${var.mcp_domain_name}", hosts.mcp);
-  if (policy.includes("${")) throw new Error("the policy uses a value other than the API and MCP hostnames");
-  return policy;
+  return fillHosts(directives.join("; "), hosts);
 }
 
 const COALESCE = "coalesce(var.content_security_policy, local.default_content_security_policy)";
@@ -238,6 +285,7 @@ function loadPolicy(policyFile: string): string {
     const hosts = {
       api: hostFromEnv("NEXT_PUBLIC_API_BASE_URL", DEFAULT_TEST_API_HOST),
       mcp: hostFromEnv("NEXT_PUBLIC_MCP_URL", DEFAULT_TEST_MCP_HOST),
+      cognito: cognitoHostFromEnv("NEXT_PUBLIC_COGNITO_DOMAIN"),
     };
     const code = liveCode(readTf(policyFile));
     const policy = buildPolicy(code, hosts);

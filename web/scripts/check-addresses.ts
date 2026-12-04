@@ -7,8 +7,13 @@
 //     Before `next build`. When `DEPLOY_BUILD=1`, stops the build if any of the
 //     three is missing (an empty value counts as missing), is not https, or the
 //     MCP address is not a plain https address whose path is exactly `/mcp` (no
-//     `?`, `#`, whitespace, user name or password). Without DEPLOY_BUILD it does nothing:
-//     a local build uses the local `.env` and the defaults.
+//     `?`, `#`, whitespace, user name or password). It also stops the build if
+//     the Cognito sign-in settings are missing or malformed:
+//     `NEXT_PUBLIC_COGNITO_DOMAIN` must be a bare hostname (no scheme, port,
+//     path or wildcard) and `NEXT_PUBLIC_COGNITO_CLIENT_ID` must match
+//     `^[a-z0-9]{1,128}$`. A deployed site is never in mock sign-in mode, so
+//     both are required. Without DEPLOY_BUILD it does nothing: a local build
+//     uses the local `.env` and the defaults.
 //
 //   node check-addresses.ts out <export-dir> [api|site|mcp ...]
 //     After the build. For each named address (all three by default) that is
@@ -72,9 +77,46 @@ function describeEnv(name: Name, value: string | undefined): string[] {
   return [];
 }
 
+// The same hostname shape infra/modules/site/variables.tf allows (dot-separated labels, no "*"), written without a
+// backtracking pattern.
+function isBareHostname(value: string): boolean {
+  const labels = value.split(".");
+  return (
+    labels.length >= 2 &&
+    labels.every(
+      (label) =>
+        label.length >= 1 &&
+        label.length <= 63 &&
+        /^[a-z0-9-]+$/.test(label) &&
+        !label.startsWith("-") &&
+        !label.endsWith("-"),
+    )
+  );
+}
+const COGNITO_CLIENT_ID = /^[a-z0-9]{1,128}$/;
+
+function describeCognito(variable: string, valid: (value: string) => boolean, shape: string): string[] {
+  // eslint-disable-next-line security/detect-object-injection -- variable is one of the two literal names below.
+  const value = process.env[variable];
+  if (value === undefined || value === "") return [`${variable} is missing`];
+  return valid(value) ? [] : [`${variable} must be ${shape}, got ${JSON.stringify(value)}`];
+}
+
 function checkEnv(): string[] {
   if (process.env.DEPLOY_BUILD !== "1") return [];
-  return NAMES.flatMap((name) => describeEnv(name, given(name)));
+  return [
+    ...NAMES.flatMap((name) => describeEnv(name, given(name))),
+    ...describeCognito(
+      "NEXT_PUBLIC_COGNITO_DOMAIN",
+      isBareHostname,
+      "a bare hostname (no scheme, port, path or wildcard)",
+    ),
+    ...describeCognito(
+      "NEXT_PUBLIC_COGNITO_CLIENT_ID",
+      (value) => COGNITO_CLIENT_ID.test(value),
+      "1 to 128 lower-case letters and digits",
+    ),
+  ];
 }
 
 function walk(dir: string, visit: (file: string) => void): void {

@@ -1,0 +1,93 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+// MeStore is what GET /v1/me reads. *store.Queries implements it.
+type MeStore interface {
+	GetUserByID(ctx context.Context, id pgtype.UUID) (store.User, error)
+	GetProfile(ctx context.Context, userID pgtype.UUID) (store.GetProfileRow, error)
+}
+
+// GetMe returns the caller's own session: the one place their email goes back
+// to them. It answers from the Identity the auth middleware set, so it can
+// never describe anyone else.
+func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {
+	id, ok := auth.FromContext(r.Context())
+	if !ok {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		writeError(w, http.StatusUnauthorized, "unauthorized", "Sign in to continue.")
+
+		return
+	}
+
+	session, err := s.session(r.Context(), id)
+	if err != nil {
+		status, code, msg := http.StatusInternalServerError, "internal", "Something went wrong."
+		if errors.Is(err, pgx.ErrNoRows) { // the account vanished after sign-in
+			status, code, msg = http.StatusUnauthorized, "unauthorized", "Sign in to continue."
+		} else {
+			slog.ErrorContext(r.Context(), "load session failed", "err", err)
+		}
+
+		writeError(w, status, code, msg)
+
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store") // holds the owner's email
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(session) // headers are sent; nothing safe left on failure
+}
+
+func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error) {
+	pgID := pgtype.UUID{Bytes: id.UserID, Valid: true}
+
+	u, err := s.me.GetUserByID(ctx, pgID)
+	if err != nil {
+		return Session{}, err
+	}
+
+	p, err := s.me.GetProfile(ctx, pgID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return Session{}, err
+	}
+
+	out := Session{
+		Id:     id.UserID,
+		Email:  openapi_types.Email(u.Email),
+		Role:   User,
+		Status: SessionStatus(id.Status),
+		Locale: SessionLocale(u.Locale),
+		Theme:  SessionTheme(u.Theme),
+	}
+	// The same test RequireAdmin applies: admin needs a session, whatever the Admin flag says.
+	if id.Admin && id.Method == auth.MethodSession {
+		out.Role = Admin
+	}
+
+	out.Onboarding.HasProfile = filled(p.CvJson)
+	out.Onboarding.HasPreferences = filled(p.PrefsJson)
+
+	return out, nil
+}
+
+// filled says whether a jsonb column holds anything beyond null or {}.
+func filled(b []byte) bool {
+	s := string(b)
+
+	return s != "" && s != "null" && s != "{}"
+}

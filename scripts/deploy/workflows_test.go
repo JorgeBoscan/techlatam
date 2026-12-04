@@ -29,6 +29,11 @@ var exprRe = regexp.MustCompile(`\$\{\{\s*([^}]*?)\s*\}\}`)
 var deployVars = map[string]string{
 	"DEV_API_HOSTNAME":  "api.dev-site.example.test",
 	"PROD_API_HOSTNAME": "api.prod-site.example.test",
+
+	"DEV_COGNITO_DOMAIN":     "auth.dev-site.example.test",
+	"DEV_COGNITO_CLIENT_ID":  "devclientid0123",
+	"PROD_COGNITO_DOMAIN":    "auth.prod-site.example.test",
+	"PROD_COGNITO_CLIENT_ID": "prodclientid0123",
 }
 
 var awsCall = regexp.MustCompile(`\baws\s+([a-z0-9-]+)\s+([a-z0-9-]+)`)
@@ -413,6 +418,30 @@ func TestDeployWorkflowsWebsiteBuildSeesDeployBuildAndTheThreeAddresses(t *testi
 				t.Errorf("the website build sees DEPLOY_BUILD=%q, want 1", env["DEPLOY_BUILD"])
 			}
 			for k, v := range expectedAddresses(siteFor(d)) {
+				if env[k] != v {
+					t.Errorf("the website build sees %s=%q, want %q", k, env[k], v)
+				}
+			}
+		})
+	}
+}
+
+func TestDeployWorkflowsWebsiteBuildSeesItsOwnEnvironmentsCognitoSettings(t *testing.T) {
+	for _, d := range deployEnvs {
+		t.Run(d.lower, func(t *testing.T) {
+			w, _ := readWorkflow(t, d.file)
+			job := deployJob(t, w)
+			sb, _, _ := walk(t, d, deployVars, "")
+			i := job.indexOf(runContains("npm run build"))
+			if i < 0 {
+				t.Fatal("no step runs npm run build")
+			}
+			env := effectiveEnv(t, w, job, job.Steps[i], sb.githubEnv())
+			want := map[string]string{
+				"NEXT_PUBLIC_COGNITO_DOMAIN":    "auth." + siteFor(d),
+				"NEXT_PUBLIC_COGNITO_CLIENT_ID": d.lower + "clientid0123",
+			}
+			for k, v := range want {
 				if env[k] != v {
 					t.Errorf("the website build sees %s=%q, want %q", k, env[k], v)
 				}

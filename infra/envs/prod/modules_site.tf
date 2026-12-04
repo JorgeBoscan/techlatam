@@ -47,6 +47,11 @@ module "site" {
   mcp_target_domain_name    = module.api.mcp_domain_target_domain_name
   mcp_target_hosted_zone_id = module.api.mcp_domain_hosted_zone_id
 
+  # The hosted sign-in hostname (hostname only), from the auth module's
+  # output — never a literal. The default CSP's connect-src allows exactly
+  # this host so the browser can complete the sign-in code exchange.
+  cognito_domain_name = module.auth.hosted_domain
+
   # Constraint 5 (prod's half): auth's real custom-domain outputs,
   # unlike dev's explicit null (envs/dev/modules_site.tf's "site" call
   # carries the full reasoning for the null/"" mismatch this validation

@@ -1,13 +1,18 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 
 import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, isMockMode } from "@/lib/api-client";
+import { logoutUrl, readAuthConfig } from "@/lib/auth/config";
+import { clear, restore, setOnSessionLost } from "@/lib/auth/session-tokens";
+import { keys } from "@/lib/queries/keys";
 import { useSession as useSessionQuery } from "@/lib/queries/me";
 import type { components } from "@/types/api";
+
+import { WaitlistNotice } from "./waitlist-notice";
 
 type Role = components["schemas"]["Session"]["role"];
 
@@ -41,17 +46,100 @@ export interface SessionContextValue {
   readonly signOut: () => void;
 }
 
+/** TanStack's own default (3 retries) for the session query's server and network errors. */
+const MAX_SESSION_RETRIES = 3;
+
 // Exported (not just the hook) so tests can supply a session directly —
 // `<SessionContext.Provider value={...}>` — without going through the
 // mock API's role switch at all. See nav-items.test.ts.
 export const SessionContext = createContext<SessionContextValue | undefined>(undefined);
 
-export function SessionProvider({
-  locale,
-  children,
-}: Readonly<{ locale: Locale; children: ReactNode }>): React.ReactElement {
-  const query = useSessionQuery();
+/** To the sign-in page, returning here afterwards. Not when already there: that would loop. */
+function redirectToSignIn(locale: Locale): void {
+  const signIn = `${localePath(locale)}/sign-in`;
+  if (window.location.pathname.startsWith(signIn)) return;
+  window.location.replace(`${signIn}?return=${encodeURIComponent(window.location.pathname)}`);
+}
+
+/**
+ * Forgets the session here, then (real mode) ends it at the hosted sign-in too. The cache is cleared first: the next
+ * person using this browser must not see the previous user's cached list (data-model.md, T059).
+ */
+function signOutOf(queryClient: QueryClient, locale: Locale): void {
+  queryClient.clear();
+  clear();
+  const config = isMockMode() ? undefined : readAuthConfig();
+  window.location.href = config === undefined ? localePath(locale) : logoutUrl(config);
+}
+
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+/**
+ * Real mode only. Before the first `GET /v1/me`, a stored refresh token is turned into an ID token (`restore`), so
+ * that call carries it; the returned flag says that has finished. Any 401 afterwards, from a query or a mutation,
+ * means the token is no longer accepted: forget it and go to sign-in; a 403 `waitlisted` re-reads the session. A refresh that fails does the same.
+ */
+function useRestoredSession(locale: Locale): boolean {
   const queryClient = useQueryClient();
+  const [ready, setReady] = useState(isMockMode());
+
+  useEffect(() => {
+    if (isMockMode()) return;
+    // A route other than GET /v1/me refusing with 403 `waitlisted` means the account was waitlisted after the session
+    // was cached: read the status again, and the notice replaces the app.
+    const react = (error: unknown): void => {
+      if (isUnauthorized(error)) {
+        clear();
+        redirectToSignIn(locale);
+      } else if (error instanceof ApiError && error.status === 403 && error.code === "waitlisted") {
+        void queryClient.invalidateQueries({ queryKey: keys.me.session() });
+      }
+    };
+    setOnSessionLost(() => {
+      redirectToSignIn(locale);
+    });
+    const stopQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "error") react(event.action.error);
+    });
+    const stopMutations = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "error") react(event.action.error);
+    });
+    void restore().then(() => {
+      setReady(true);
+    });
+    return () => {
+      setOnSessionLost(undefined);
+      stopQueries();
+      stopMutations();
+    };
+  }, [queryClient, locale]);
+
+  return ready;
+}
+
+function retryUnlessClientError(failureCount: number, error: Error): boolean {
+  const clientError = error instanceof ApiError && error.status >= 400 && error.status < 500;
+  return !clientError && failureCount < MAX_SESSION_RETRIES;
+}
+
+interface ProviderProps {
+  readonly locale: Locale;
+  /** True when a `<main>` already surrounds the provider (the sign-in page). Only the waitlist notice cares. */
+  readonly insideMain?: boolean;
+  readonly children: ReactNode;
+}
+
+/** Once the session query may run: resolves `GET /v1/me`, and shows the waitlist instead of the app for a waitlisted account. */
+function ResolvedSessionProvider({ locale, insideMain = false, children }: ProviderProps): React.ReactElement {
+  const queryClient = useQueryClient();
+  // A 4xx here is an answer ("not signed in", "waitlisted"), not a hiccup: retrying it would hold the page blank for
+  // several seconds before the sign-in redirect. Set before the query starts, real mode only.
+  useState(() => {
+    if (!isMockMode()) queryClient.setQueryDefaults(keys.me.session(), { retry: retryUnlessClientError });
+  });
+  const query = useSessionQuery();
 
   const value = useMemo<SessionContextValue>(() => {
     const session: AppSession | undefined = query.data
@@ -62,17 +150,47 @@ export function SessionProvider({
       isLoading: query.isLoading,
       error: query.error instanceof ApiError ? query.error : undefined,
       signOut: () => {
-        // The leak shape this guards against: the next person using this
-        // browser must not see the previous user's cached list
-        // (data-model.md, T059). See session-provider.test.tsx's
-        // cache-emptiness assertion.
-        queryClient.clear();
-        window.location.href = localePath(locale);
+        signOutOf(queryClient, locale);
       },
     };
   }, [query.data, query.isLoading, query.error, queryClient, locale]);
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  const waitlisted = query.data?.status === "waitlist";
+  return (
+    <SessionContext.Provider value={value}>
+      {waitlisted ? (
+        <WaitlistNotice
+          locale={locale}
+          email={query.data?.email ?? ""}
+          onSignOut={value.signOut}
+          insideMain={insideMain}
+        />
+      ) : (
+        children
+      )}
+    </SessionContext.Provider>
+  );
+}
+
+export function SessionProvider(props: ProviderProps): React.ReactElement {
+  const ready = useRestoredSession(props.locale);
+  const queryClient = useQueryClient();
+  const pending = useMemo<SessionContextValue>(
+    () => ({
+      session: undefined,
+      isLoading: true,
+      error: undefined,
+      signOut: () => {
+        signOutOf(queryClient, props.locale);
+      },
+    }),
+    [queryClient, props.locale],
+  );
+
+  if (!ready) {
+    return <SessionContext.Provider value={pending}>{props.children}</SessionContext.Provider>;
+  }
+  return <ResolvedSessionProvider {...props} />;
 }
 
 export function useAppSession(): SessionContextValue {

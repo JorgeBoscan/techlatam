@@ -58,3 +58,8 @@ resource "aws_cloudfront_response_headers_policy" "site" {
 # gateway, dns.tf) — so the "CSP on a JSON response is harmless but
 # pointless" question T027 anticipated does not arise in this module's
 # shape at all.
+
+output "content_security_policy" {
+  description = "The Content-Security-Policy value the response-headers policy attaches to every site response. Consumer: the environment roots' tests, which assert its connect-src carries the auth module's hosted_domain and no wildcard."
+  value       = local.content_security_policy
+}

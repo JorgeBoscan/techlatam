@@ -1,12 +1,15 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 
 import { QueryProvider } from "@/components/providers/query-provider";
 import { SessionProvider, useAppSession } from "@/components/providers/session-provider";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
+import { isMockMode } from "@/lib/api-client";
+import { readAuthConfig } from "@/lib/auth/config";
+import { startSignIn } from "@/lib/auth/start-sign-in";
 import { sanitizeReturnPath } from "@/lib/return-path";
 
 /**
@@ -23,18 +26,18 @@ function ConsentText({ locale }: { readonly locale: Locale }): React.ReactElemen
   const parts = template.split(/(\{terms\}|\{privacy\})/);
 
   return (
-    <p className="text-xs leading-relaxed text-muted">
+    <p className="text-xs leading-[1.6] text-muted">
       {parts.map((part, index) => {
         if (part === "{terms}") {
           return (
-            <a key={index} href={`${root}/terms`} className="underline">
+            <a key={index} href={`${root}/terms`} className="text-accent-text underline">
               {termsLabel}
             </a>
           );
         }
         if (part === "{privacy}") {
           return (
-            <a key={index} href={`${root}/privacy`} className="underline">
+            <a key={index} href={`${root}/privacy`} className="text-accent-text underline">
               {privacyLabel}
             </a>
           );
@@ -44,6 +47,9 @@ function ConsentText({ locale }: { readonly locale: Locale }): React.ReactElemen
     </p>
   );
 }
+
+const GOOGLE_BUTTON_CLASS =
+  "flex min-h-12 items-center justify-center gap-2.5 rounded-[8px] border border-border bg-surface px-4 py-3 text-base leading-[22px] font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * The Google button's "G" (web/AGENTS.md "Third-party logos"): unchanged
@@ -62,43 +68,122 @@ function ConsentText({ locale }: { readonly locale: Locale }): React.ReactElemen
  * `bg-surface` pairing in this file already is); only the small wrapper
  * around `<img>` carries the fixed-light backdrop the mark needs.
  */
-function GoogleButton({ locale, href }: { readonly locale: Locale; readonly href: string }): React.ReactElement {
-  return (
-    <a
-      href={href}
-      className="flex min-h-12 items-center justify-center gap-2.5 rounded-[8px] border border-border bg-surface px-4 py-3 text-sm font-semibold text-text"
-    >
+/**
+ * What the Google button does: `link` goes straight to a page (mock mode, and the already-signed-in card);
+ * `start` begins the real sign-in (a button, since it computes a challenge first), and is `disabled` when the
+ * build has no sign-in service configured.
+ */
+type GoogleAction =
+  | { readonly kind: "link"; readonly href: string }
+  | { readonly kind: "start"; readonly onStart?: () => void; readonly disabled?: boolean };
+
+function GoogleButton({
+  locale,
+  action,
+}: {
+  readonly locale: Locale;
+  readonly action: GoogleAction;
+}): React.ReactElement {
+  const content = (
+    <>
       <span className="flex items-center justify-center rounded-[4px] bg-google-surface p-0.5">
         {/* eslint-disable-next-line @next/next/no-img-element -- next/image's optimizer is disabled in this static export (next.config.ts: images.unoptimized) and this is Google's unaltered mark, not a candidate for optimization anyway. */}
         <img src="/third-party/google/google-g.svg" alt="" width={18} height={18} aria-hidden="true" />
       </span>
       {t(locale, "account", "signIn.continueWithGoogle")}
-    </a>
+    </>
+  );
+  if (action.kind === "link") {
+    return (
+      <a href={action.href} className={GOOGLE_BUTTON_CLASS}>
+        {content}
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={action.onStart} disabled={action.disabled} className={GOOGLE_BUTTON_CLASS}>
+      {content}
+    </button>
   );
 }
 
+/**
+ * A state the design has no render for (already signed in, sign-in unavailable, sign-in failed), drawn with the
+ * design system's state colours: positive pill, warning, danger (design-system.md "States"). The words carry the
+ * meaning; the colour only backs them.
+ */
+interface StatusNote {
+  readonly text: string;
+  readonly tone: "positive" | "warning" | "danger";
+}
+
+const STATUS_TONE_CLASS: Record<StatusNote["tone"], string> = {
+  positive: "bg-accent-soft text-accent-text",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
+};
+
 function SignInCardBody({
   locale,
-  googleHref,
-  statusNote,
+  action,
+  status,
 }: {
   readonly locale: Locale;
-  readonly googleHref: string;
-  readonly statusNote?: string;
+  readonly action: GoogleAction;
+  readonly status?: StatusNote;
 }): React.ReactElement {
+  // The page already pads 40 px; the design adds 40 px more (main 40 + wrapper 40; 24 + 40 on phones). The 641 px
+  // switch is the design's own (`tl-only-d` / `tl-only-p`: 640 px and below is the phone layout). The page's side
+  // padding on phones is 20 px and the design's 16 px, so the box is 8 px wider there until the page's own padding
+  // (sign-in/page.tsx, not in this package) matches.
   return (
-    <div className="w-full max-w-[440px] rounded-[18px] border border-border bg-surface p-8">
-      <div className="flex flex-col items-stretch gap-4 text-center">
-        <h1 className="font-display text-[28px] leading-tight font-bold tracking-tight text-text">
-          {t(locale, "account", "signIn.heading")}
-        </h1>
-        <p className="text-sm leading-relaxed text-muted">{t(locale, "account", "signIn.subtitle")}</p>
-        {statusNote !== undefined && <p className="text-sm font-medium text-accent-text">{statusNote}</p>}
-        <GoogleButton locale={locale} href={googleHref} />
-        <ConsentText locale={locale} />
+    <div className="flex w-[calc(100%+0.5rem)] shrink-0 justify-center py-6 min-[641px]:w-full min-[641px]:py-10">
+      <div className="w-full max-w-[440px] rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-8">
+        <div className="flex flex-col items-stretch gap-4 text-center">
+          <h1 className="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-text">
+            {t(locale, "account", "signIn.heading")}
+          </h1>
+          <p className="text-sm leading-[1.6] text-muted">{t(locale, "account", "signIn.subtitle")}</p>
+          {status !== undefined && (
+            <p
+              role="status"
+              className={`rounded-[8px] px-3 py-2 text-sm font-medium ${STATUS_TONE_CLASS[status.tone]}`}
+            >
+              {status.text}
+            </p>
+          )}
+          <GoogleButton locale={locale} action={action} />
+          <ConsentText locale={locale} />
+        </div>
       </div>
     </div>
   );
+}
+
+/**
+ * Real mode (a build without the in-memory stand-in): the button starts the hosted sign-in. Without the sign-in
+ * settings in the build, or if starting fails, it says so instead of leaving a dead or broken button.
+ */
+function RealSignInBody({
+  locale,
+  returnPath,
+}: {
+  readonly locale: Locale;
+  readonly returnPath: string;
+}): React.ReactElement {
+  const config = readAuthConfig();
+  const [failed, setFailed] = useState(false);
+  const onStart = (): void => {
+    if (config === undefined) return;
+    startSignIn(config, { returnPath, locale }).catch(() => {
+      setFailed(true);
+    });
+  };
+  let status: StatusNote | undefined;
+  if (config === undefined) status = { text: t(locale, "account", "signIn.unavailable"), tone: "warning" };
+  else if (failed) status = { text: t(locale, "account", "signIn.failed"), tone: "danger" };
+  const action: GoogleAction = { kind: "start", onStart, disabled: config === undefined };
+  return <SignInCardBody locale={locale} action={action} {...(status !== undefined && { status })} />;
 }
 
 /**
@@ -117,40 +202,43 @@ function SignInForm({ locale }: { readonly locale: Locale }): React.ReactElement
     return (
       <SignInCardBody
         locale={locale}
-        googleHref={returnPath}
-        statusNote={t(locale, "account", "signIn.alreadySignedIn")}
+        action={{ kind: "link", href: returnPath }}
+        status={{ text: t(locale, "account", "signIn.alreadySignedIn"), tone: "positive" }}
       />
     );
   }
-
-  return <SignInCardBody locale={locale} googleHref={returnPath} />;
+  if (!isMockMode()) {
+    return <RealSignInBody locale={locale} returnPath={returnPath} />;
+  }
+  return <SignInCardBody locale={locale} action={{ kind: "link", href: returnPath }} />;
 }
 
 /**
  * The fallback rendered during static prerender and before the
  * `Suspense` boundary's content hydrates — a real, usable card, not
  * `null` (header-actions.tsx's LocaleFallbackLinks sets the precedent).
- * It cannot read `?return=` without `useSearchParams`, so the button
- * targets Today directly; once JS hydrates, `SignInForm` takes over
- * with the real return path and the already-signed-in check.
+ * It cannot read `?return=` without `useSearchParams`, so in mock mode
+ * the button targets Today directly; once JS hydrates, `SignInForm` takes
+ * over with the real return path and the already-signed-in check. In real
+ * mode it is the same button, inert until then (signing in needs scripts).
  */
 function SignInFormFallback({ locale }: { readonly locale: Locale }): React.ReactElement {
-  return <SignInCardBody locale={locale} googleHref={`${localePath(locale)}/today`} />;
+  const action: GoogleAction = isMockMode() ? { kind: "link", href: `${localePath(locale)}/today` } : { kind: "start" };
+  return <SignInCardBody locale={locale} action={action} />;
 }
 
 /**
- * Clicking "Continue with Google" establishes a session through WP06's
- * stand-in (T058): the mock's `GET /v1/me` always has a seeded session
- * ready, so navigating into the `(app)` group is itself what
- * "signs in" here — there is no separate login call in the contract
- * (research.md: mock session, real UI). Lands on Today; WP13's
- * onboarding will replace this once it exists (seam noted in this WP's
- * handover).
+ * Mock mode: clicking "Continue with Google" establishes a session through
+ * WP06's stand-in (T058): the mock's `GET /v1/me` always has a seeded
+ * session ready, so navigating into the `(app)` group is itself what
+ * "signs in" here (research.md: mock session, real UI). Lands on Today.
+ * Real mode: the button starts the hosted sign-in (authorization code with
+ * PKCE) and `/auth/callback` finishes it.
  */
 export function SignInCard({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
     <QueryProvider>
-      <SessionProvider locale={locale}>
+      <SessionProvider locale={locale} insideMain>
         <Suspense fallback={<SignInFormFallback locale={locale} />}>
           <SignInForm locale={locale} />
         </Suspense>

@@ -8,7 +8,9 @@
     "privacyLabel": "política de privacidad",
     "alreadySignedIn": "Ya iniciaste sesión — te llevamos a Hoy.",
     "title": "Iniciar sesión — TechLatam",
-    "description": "Inicia sesión con Google para obtener tu lista clasificada de empleos de tecnología a los que puedes aplicar, gratis."
+    "description": "Inicia sesión con Google para obtener tu lista clasificada de empleos de tecnología a los que puedes aplicar, gratis.",
+    "unavailable": "El inicio de sesión no está disponible ahora. Inténtalo de nuevo más tarde.",
+    "failed": "No pudimos iniciar el proceso. Inténtalo de nuevo."
   },
   "nav": {
     "today": "Hoy",
@@ -43,5 +45,20 @@
     "heading": "Algo salió mal",
     "body": "No pudimos cargar tu sesión. Intenta de nuevo en un momento."
   },
-  "loading": "Cargando…"
+  "loading": "Cargando…",
+  "callback": {
+    "signingIn": "Iniciando tu sesión…",
+    "errorHeading": "No pudimos iniciar tu sesión",
+    "errorBody": "El inicio de sesión no terminó o el enlace había caducado. No se guardó nada. Inténtalo de nuevo.",
+    "tryAgain": "Intentar de nuevo"
+  },
+  "waitlist": {
+    "badge": "Estás en la lista de espera",
+    "heading": "Gracias por registrarte",
+    "body": "TechLatam está abierto a un número limitado de personas mientras crece. Te escribiremos a {email} en cuanto se libere tu lugar.",
+    "meanwhile": "Mientras tanto, puedes explorar los empleos por país o leer cómo funciona el servicio.",
+    "countries": "Empleos por país",
+    "sources": "Fuentes",
+    "signOut": "Cerrar sesión"
+  }
 }
