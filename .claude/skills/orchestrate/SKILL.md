@@ -106,11 +106,18 @@ The cost of writing the falsifier is one sentence. The cost of omitting it was, 
 
 Blanket mutation-proof-everything is too expensive and blanket read-it-and-judge is how seven hollow greens reached review. Split it:
 
-**Full rigour — mutation-proven, no exceptions, and a timebox never reaches these:** privacy, admin access, source disclosure, ingestion isolation, and accessibility. Each of those has produced a real defect in this project, accessibility twice (`text-white` compiling to zero rules at 3.3:1 on the primary CTA, and 48 touch-target failures across four routes).
+**Full rigour — mutation-proven, no exceptions, and a timebox never reaches these:** privacy, admin access, source disclosure, ingestion isolation, and accessibility. **Design fidelity is full rigour too, proven by screenshots, not mutation:** every WP that changes a screen hands the reviewer its built pages next to their `docs/design/pages/*.dc.html` at 390 px and 1440 px, and the reviewer compares them by eye (web/AGENTS.md). The whole v0-06 website reached `main` with every test green and not one page matching its design. Each of those has produced a real defect in this project, accessibility twice (`text-white` compiling to zero rules at 3.3:1 on the primary CTA, and 48 touch-target failures across four routes).
 
 **Normal rigour — mutation-prove the assertions carrying the WP's acceptance criteria**, read the rest. Say which is which in the report; "I read it and it looks right" and "I broke it and watched it fail" must not arrive in the same words.
 
 A reviewer re-establishes full-rigour items **by execution, independently** — not by reading the implementer's report. If a reviewer cannot establish one by execution, it is reported unverified rather than passed.
+
+## Spec Kitty approvals: three rules
+Each of these broke a mission's consolidate on 2026-12-04.
+1. **Approved is final.** An approval is bound to the reviewed commit; any later commit on that lane, or a WP editing an approved WP's owned files, is refused at consolidate (`LANE_MOVED_AFTER_APPROVAL`, or in `single_branch` missions `SINGLE_BRANCH_IMPLEMENTATION_MISSING`). New work goes into a WP not yet approved. If it belongs to the approved WP, reopen it the normal way: an unforced move back with `--review-feedback-file`, a new implementation commit, and a fresh independent approval.
+2. **A lane takes changes only from its own mission branch,** through Spec Kitty's sync. Never merge `main` or another mission's branch into a lane: other missions' `kitty-specs/` arrive with it, and the planning-artifact guard refuses every normal move after that. `main` enters the mission branch at the start, before the WPs that need it are claimed, and the feature branch once after consolidate.
+3. **No `--force` on a lane move.** A forced approval is not a review approval and fails at consolidate. When a guard refuses, report the exact text and stop on that WP.
+Before consolidating, run `spec-kitty consolidate --dry-run --target <feature branch>` and `git merge-tree` on each pair of lanes, and fix what they find in WPs not yet approved.
 
 ## Acting on reports
 - **DONE:**
