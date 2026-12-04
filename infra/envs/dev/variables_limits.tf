@@ -6,11 +6,10 @@
 # these are user-supplied secrets, so a real default belongs here, not
 # in example.tfvars (T040 only lists variables with NO default).
 #
-# Exception: the three reserved-concurrency defaults are -1 (no
-# reservation) while the AWS account's concurrency limit is too low to
-# reserve any. Restore api 2, mcp 1, ingest 1 as soon as the limit is at
-# least 104 (dev alone) or 120 (dev plus prod); see docs/DECISIONS.md,
-# 2026-12-03. Prod never takes this exception.
+# Reserved concurrency: api 2 and mcp 1 (research R10). Ingest is 0, so
+# its daily schedule fires but the function never runs: ingest is not set
+# up on AWS yet, and every run would fail. Set it to 1 when ingest is
+# deployed. See docs/DECISIONS.md, 2026-12-04.
 
 variable "log_retention_in_days" {
   type        = number
@@ -47,8 +46,8 @@ variable "throttling_burst_limit" {
 
 variable "api_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling for the api function (research R10: 2 in dev, 10 in prod; -1, no reservation, for now — see the top of this file)."
-  default     = -1
+  description = "Reserved concurrency ceiling for the api function (research R10: 2 in dev, 10 in prod)."
+  default     = 2
 
   validation {
     condition     = var.api_reserved_concurrent_executions == -1 || var.api_reserved_concurrent_executions >= 0
@@ -58,8 +57,8 @@ variable "api_reserved_concurrent_executions" {
 
 variable "mcp_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling for the mcp function (research R10: 1 in dev, 5 in prod; -1, no reservation, for now — see the top of this file)."
-  default     = -1
+  description = "Reserved concurrency ceiling for the mcp function (research R10: 1 in dev, 5 in prod)."
+  default     = 1
 
   validation {
     condition     = var.mcp_reserved_concurrent_executions == -1 || var.mcp_reserved_concurrent_executions >= 0
@@ -69,8 +68,8 @@ variable "mcp_reserved_concurrent_executions" {
 
 variable "ingest_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling for the ingest function (research R10: 1 in both dev and prod; -1, no reservation, for now — see the top of this file)."
-  default     = -1
+  description = "Reserved concurrency ceiling for the ingest function (research R10: 1 in both dev and prod; 0 in dev until ingest is deployed — see the top of this file)."
+  default     = 0
 
   validation {
     condition     = var.ingest_reserved_concurrent_executions == -1 || var.ingest_reserved_concurrent_executions >= 0

@@ -91,10 +91,9 @@ sources a first run is already contacting. Raising the ceiling to "fix"
 an observed throttle would remove exactly the protection FR-005 and
 ARCHITECTURE §6 ask for.
 
-**Temporary dev exception (2026-12-03, `docs/DECISIONS.md`):** dev passes
--1, meaning no reservation, so an overlapping dev run is **not** throttled.
-Dev goes back to 1 as soon as the AWS account's concurrency limit is at
-least 104 (dev alone) or 120 (dev plus prod). Prod stays at 1.
+**Dev pause (2026-12-04, `docs/DECISIONS.md`):** dev passes 0, so the
+schedule fires but the function never runs, because ingest is not set up
+on AWS yet. Dev goes back to 1 when it is. Prod stays at 1.
 
 ## No VPC needed for outbound calls
 
