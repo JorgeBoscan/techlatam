@@ -60,16 +60,16 @@ export default defineConfig({
     // into a build that already baked in "missing". `webServer.env` is
     // the one place Playwright guarantees reaches that build invocation.
     env: {
-      // Unused in practice: `build:e2e` enables the stand-in, so no
-      // request ever leaves the page. It stays as a fail-closed backstop
-      // for the case where the mock is somehow not in effect — an RFC
-      // 2606 reserved TLD can never resolve, so such a request fails
-      // instead of silently reaching a real host. (An earlier version of
-      // this comment claimed "every spec intercepts it with page.route()";
-      // that was never true — only settings-data-rights.spec.ts routes
-      // anything, and the other specs relied on the mock build instead.)
-      // eslint-disable-next-line sonarjs/no-clear-text-protocols -- never carries traffic; see above
-      NEXT_PUBLIC_API_BASE_URL: "http://e2e-test.invalid",
+      // https test addresses for the three the site is built with. RFC 2606
+      // reserves `.test`, so none can ever resolve: a request that somehow
+      // left the page (the stand-in API is on, so none should) fails instead
+      // of reaching a real host. The API and MCP hostnames are the ones
+      // static-server.ts puts in the policy's connect-src (its defaults match
+      // these; static-server-policy.test.ts checks that they do), so the
+      // browser tests run under the same rules as the real site.
+      NEXT_PUBLIC_API_BASE_URL: "https://api.e2e.test",
+      NEXT_PUBLIC_SITE_URL: "https://e2e.test",
+      NEXT_PUBLIC_MCP_URL: "https://mcp.e2e.test/mcp",
     },
   },
   projects: [

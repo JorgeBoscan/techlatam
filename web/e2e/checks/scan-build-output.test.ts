@@ -61,3 +61,25 @@ void test("a planted middleware-manifest.json fails the server-runtime scan", ()
   assert.equal(status, 1);
   assert.match(stderr, /middleware-manifest\.json.*server-runtime artifact/);
 });
+
+// T017: after the move step nothing executable may stay inline. These
+// fixtures prove the scan fails on each shape, and passes on the two data
+// types it must leave alone (the brief's "must catch" list).
+void test("only JSON data scripts inline, plus text that merely mentions onclick= or javascript:, passes", () => {
+  const { status, stderr } = runScan("inline-data-only");
+  assert.equal(status, 0, `expected a clean exit, got stderr:\n${stderr}`);
+});
+
+for (const [fixture, detail] of [
+  ["inline-plain", /index\.html: executable inline script/],
+  ["inline-module", /index\.html: executable inline script of type "module"/],
+  ["inline-importmap", /index\.html: executable inline script of type "importmap"/],
+  ["inline-handler", /index\.html: inline event handler "onclick"/],
+  ["inline-javascript-link", /index\.html: javascript: URL in "href"/],
+] as const) {
+  void test(`${fixture} fails the inline-executable scan`, () => {
+    const { status, stderr } = runScan(fixture);
+    assert.equal(status, 1);
+    assert.match(stderr, detail);
+  });
+}

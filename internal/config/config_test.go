@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,12 +10,21 @@ import (
 	"testing"
 )
 
+// fakeParameterARN uses the fake account 000000000000.
+const fakeParameterARN = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"
+
 // sharedFixture is the one pair every parity case below derives from
 // (T012: "build both from the same fixture so they cannot drift apart").
 const sharedFixtureExample = "FOO=placeholder\nBAR=placeholder\n"
 const sharedFixtureEnvMatching = "FOO=real\nBAR=real\n"
 const sharedFixtureEnvMissingBar = "FOO=real\n"                   // .env is missing BAR
 const sharedFixtureEnvExtraBaz = "FOO=real\nBAR=real\nBAZ=real\n" // .env has an extra key, BAZ
+
+var (
+	apiSettings    = []string{"LOG_LEVEL", "API_PORT", DatabaseSource}
+	ingestSettings = []string{"DATABASE_URL", "DATA_DIR", "LOG_LEVEL"}
+	mcpSettings    = []string{"MCP_PORT", "MCP_URL", "AUTH_MODE"}
+)
 
 // validEnv returns a complete, valid environment map that load() accepts.
 // Every other test in this file starts from a copy of it and mutates one
@@ -123,22 +133,37 @@ func TestLoad_InvalidDSNNeverLeaksCredential(t *testing.T) {
 	const sentinelPassword = "SuperSecretSentinelPassw0rd" // fake sentinel, never a real credential (C-010)
 
 	cases := []struct {
-		name  string
-		key   string
-		value string
+		name      string
+		key       string
+		value     string
+		ambiguous bool
 	}{
 		// Missing scheme: url.Parse succeeds with an empty Host, so this is
 		// the exact shape review cycle 1 reproduced against DATABASE_URL.
-		{"database url without scheme", "DATABASE_URL", "techlatam:" + sentinelPassword + "@localhost:5432/techlatam"},
+		{
+			"database url without scheme",
+			"DATABASE_URL",
+			"techlatam:" + sentinelPassword + "@localhost:5432/techlatam",
+			false,
+		},
 		{
 			"test database url without scheme", "TEST_DATABASE_URL",
-			"techlatam:" + sentinelPassword + "@localhost:5432/techlatam_test",
+			"techlatam:" + sentinelPassword + "@localhost:5432/techlatam_test", false,
+		},
+		// Two "@" before the host: the URL parser and the driver would read different hosts.
+		{
+			"database url with a raw at sign in the password", "DATABASE_URL",
+			"postgres://techlatam:" + sentinelPassword + "@Tail99@localhost:5432/techlatam", true,
+		},
+		{
+			"test database url with a raw at sign in the password", "TEST_DATABASE_URL",
+			"postgres://techlatam:" + sentinelPassword + "@Tail99@localhost:5432/techlatam_test", true,
 		},
 		// A space in the password makes url.Parse itself fail.
 		{
 			"database url with space in password",
 			"DATABASE_URL",
-			"postgres://techlatam:" + sentinelPassword + " x@localhost:5432/techlatam",
+			"postgres://techlatam:" + sentinelPassword + " x@localhost:5432/techlatam", false,
 		},
 	}
 	for _, tc := range cases {
@@ -152,10 +177,27 @@ func TestLoad_InvalidDSNNeverLeaksCredential(t *testing.T) {
 			if !strings.Contains(err.Error(), tc.key) {
 				t.Errorf("error %v does not name %s", err, tc.key)
 			}
-			if strings.Contains(err.Error(), sentinelPassword) {
-				t.Errorf("error leaked the sentinel password: %v", err)
+			if tc.ambiguous && !strings.Contains(err.Error(), tc.key+": the database address is ambiguous") {
+				t.Errorf("error %v does not call %s ambiguous", err, tc.key)
 			}
+			assertNoSecret(t, err, sentinelPassword)
 		})
+	}
+}
+
+// assertNoSecret fails when the text of err, or of any error it wraps,
+// holds secret whole or any 6-character run of it.
+func assertNoSecret(t *testing.T, err error, secret string) {
+	t.Helper()
+	const run = 6
+	for ; err != nil; err = errors.Unwrap(err) {
+		msg := err.Error()
+		for i := 0; i+run <= len(secret); i++ {
+			if strings.Contains(msg, secret[i:i+run]) {
+				t.Errorf("error text holds part of the invented value: %v", err)
+				return
+			}
+		}
 	}
 }
 
@@ -167,6 +209,13 @@ func TestLoad_ValidDSNPositiveControl(t *testing.T) {
 	_, err := load(getenvFrom(validEnv()), alwaysExists)
 	if err != nil {
 		t.Fatalf("load() = %v, want nil for a valid DATABASE_URL/TEST_DATABASE_URL", err)
+	}
+	// A percent-encoded at sign in the password is not ambiguous.
+	m := validEnv()
+	m["DATABASE_URL"] = "postgres://techlatam:pass%40word@localhost:5432/techlatam"
+	m["TEST_DATABASE_URL"] = "postgres://techlatam:pass%40word@localhost:5432/techlatam_test"
+	if _, err := load(getenvFrom(m), alwaysExists); err != nil {
+		t.Fatalf("load() = %v, want nil for an address with %%40", err)
 	}
 }
 
@@ -206,32 +255,6 @@ func TestLoad_MissingDotEnvFileIsSilentWhenEverythingIsSet(t *testing.T) {
 	_, err := load(getenvFrom(validEnv()), neverExists)
 	if err != nil {
 		t.Fatalf("load() = %v, want nil: a fully-set environment must not require .env to exist", err)
-	}
-}
-
-func TestConfig_StringRedactsSecrets(t *testing.T) {
-	cfg, err := load(getenvFrom(validEnv()), alwaysExists)
-	if err != nil {
-		t.Fatalf("load(): %v", err)
-	}
-	cfg.AIProviderAPIKey = "sk-should-never-appear"
-
-	s := cfg.String()
-	if strings.Contains(s, "techlatam:techlatam") {
-		t.Errorf("String() leaked the database credential: %s", s)
-	}
-	if strings.Contains(s, "sk-should-never-appear") {
-		t.Errorf("String() leaked the AI provider key: %s", s)
-	}
-}
-
-func TestRedactDSN(t *testing.T) {
-	got := RedactDSN("postgres://techlatam:secret-password@localhost:5432/techlatam?sslmode=disable")
-	if strings.Contains(got, "secret-password") {
-		t.Errorf("RedactDSN leaked the password: %s", got)
-	}
-	if strings.Contains(got, "techlatam:") {
-		t.Errorf("RedactDSN leaked the username: %s", got)
 	}
 }
 
@@ -364,5 +387,417 @@ func repoRoot() (string, error) {
 			return "", os.ErrNotExist
 		}
 		dir = parent
+	}
+}
+
+// --- per-program settings ---
+
+// only returns validEnv() reduced to the named keys, so a test can say
+// exactly which settings a program is given.
+func only(keys ...string) map[string]string {
+	full := validEnv()
+	m := map[string]string{}
+	for _, k := range keys {
+		m[k] = full[k]
+	}
+	return m
+}
+
+func TestLoad_ProgramNeedsOnlyItsOwnSettings(t *testing.T) {
+	cases := map[string]struct {
+		required []string
+		given    map[string]string
+	}{
+		"api": {apiSettings, only("LOG_LEVEL", "API_PORT", "DATABASE_URL")},
+		// MCP starts with no database source at all.
+		"mcp":    {mcpSettings, only(mcpSettings...)},
+		"ingest": {ingestSettings, only(ingestSettings...)},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := load(getenvFrom(tc.given), alwaysExists, tc.required...); err != nil {
+				t.Fatalf("load() = %v, want nil with only that program's settings", err)
+			}
+		})
+	}
+}
+
+func TestLoad_APIDoesNotRequireSMTPHost(t *testing.T) {
+	m := only("LOG_LEVEL", "API_PORT", "DATABASE_URL")
+	if _, ok := m["SMTP_HOST"]; ok {
+		t.Fatal("fixture error: SMTP_HOST must be absent")
+	}
+	if _, err := load(getenvFrom(m), alwaysExists, apiSettings...); err != nil {
+		t.Fatalf("load() = %v, want nil: the API does not use SMTP_HOST", err)
+	}
+}
+
+func TestLoad_EachProgramSettingIsRequired(t *testing.T) {
+	cases := map[string]struct {
+		required []string
+		given    []string
+	}{
+		"api":    {apiSettings, []string{"LOG_LEVEL", "API_PORT", "DATABASE_URL"}},
+		"ingest": {ingestSettings, ingestSettings},
+	}
+	for name, tc := range cases {
+		for _, drop := range tc.given {
+			t.Run(name+" without "+drop, func(t *testing.T) {
+				m := only(tc.given...)
+				delete(m, drop)
+				_, err := load(getenvFrom(m), alwaysExists, tc.required...)
+				if err == nil || !strings.Contains(err.Error(), drop) {
+					t.Fatalf("load() = %v, want an error naming %s", err, drop)
+				}
+			})
+		}
+	}
+}
+
+func TestLoad_ReportsEveryMissingSettingOfTheProgram(t *testing.T) {
+	_, err := load(getenvFrom(map[string]string{}), alwaysExists, ingestSettings...)
+	if err == nil {
+		t.Fatal("load() = nil error for an empty environment")
+	}
+	for _, k := range ingestSettings {
+		if !strings.Contains(err.Error(), k) {
+			t.Errorf("error does not name %s: %v", k, err)
+		}
+	}
+}
+
+func TestLoad_ChecksASettingThatIsSetButNotRequired(t *testing.T) {
+	for key, bad := range map[string]string{
+		"SMTP_PORT":              "not-a-port",
+		"SITE_URL":               "not a url",
+		"AUTH_MODE":              "google",
+		"TEST_DATABASE_URL":      "no-scheme-or-host",
+		"DATABASE_URL_PARAMETER": "has spaces",
+		"AI_MONTHLY_BUDGET_USD":  "-1",
+	} {
+		t.Run(key, func(t *testing.T) {
+			m := only(apiSettings[:2]...)
+			m["DATABASE_URL"] = validEnv()["DATABASE_URL"]
+			m[key] = bad
+			_, err := load(getenvFrom(m), alwaysExists, apiSettings...)
+			if err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("load() = %v, want an error naming %s", err, key)
+			}
+		})
+	}
+}
+
+func TestLoad_OptionalSettingsStayOptionalForEveryProgram(t *testing.T) {
+	m := only(ingestSettings...) // no TEST_DATABASE_URL, AI_PROVIDER_API_KEY or DATABASE_URL_PARAMETER.
+	if _, err := load(getenvFrom(m), alwaysExists, ingestSettings...); err != nil {
+		t.Fatalf("load() = %v, want nil", err)
+	}
+	if _, err := load(getenvFrom(validEnv()), alwaysExists); err != nil {
+		t.Fatalf("load() with no names = %v, want nil: the old form still works", err)
+	}
+}
+
+func TestLoad_NoNamesRequiresWhatItAlwaysDid(t *testing.T) {
+	_, err := load(getenvFrom(map[string]string{}), alwaysExists)
+	if err == nil {
+		t.Fatal("load() = nil error for an empty environment")
+	}
+	defaults := []string{"DATABASE_URL", "SMTP_HOST", "API_PORT", "MCP_PORT", "AUTH_MODE", "LOG_LEVEL", "DATA_DIR"}
+	for _, k := range defaults {
+		if !strings.Contains(err.Error(), k) {
+			t.Errorf("error does not name %s: %v", k, err)
+		}
+	}
+	for _, k := range []string{"TEST_DATABASE_URL", "AI_PROVIDER_API_KEY", "DATABASE_URL_PARAMETER"} {
+		if strings.Contains(err.Error(), k) {
+			t.Errorf("error names the optional %s: %v", k, err)
+		}
+	}
+}
+
+func TestLoad_UnknownNameIsAnError(t *testing.T) {
+	_, err := load(getenvFrom(validEnv()), alwaysExists, "LOG_LEVEL", "NOT_A_SETTING")
+	if err == nil || !strings.Contains(err.Error(), "NOT_A_SETTING") {
+		t.Fatalf("load() = %v, want an error naming NOT_A_SETTING", err)
+	}
+}
+
+// --- database source ---
+
+func TestLoad_DatabaseSourceNeedsExactlyOne(t *testing.T) {
+	param := "/techlatam/dev/database-url"
+	cases := map[string]struct {
+		url, param string
+		wantErr    string
+	}{
+		"url only":       {url: validEnv()["DATABASE_URL"]},
+		"parameter only": {param: param},
+		"neither":        {wantErr: "neither"},
+		"both":           {url: validEnv()["DATABASE_URL"], param: param, wantErr: "both"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			m := only("LOG_LEVEL", "API_PORT")
+			m["DATABASE_URL"], m["DATABASE_URL_PARAMETER"] = tc.url, tc.param
+			cfg, err := load(getenvFrom(m), alwaysExists, apiSettings...)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("load() = %v, want nil", err)
+				}
+				if cfg.DatabaseURL != tc.url || cfg.DatabaseURLParameter != tc.param {
+					t.Errorf("one source was changed or dropped: %s", cfg)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("load() = %v, want an error containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestLoad_NamingDatabaseURLMeansThatSettingOnly(t *testing.T) {
+	m := only("LOG_LEVEL", "DATA_DIR")
+	m["DATABASE_URL_PARAMETER"] = "/techlatam/dev/database-url"
+	_, err := load(getenvFrom(m), alwaysExists, ingestSettings...)
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL is required") {
+		t.Fatalf("load() = %v, want ingest to refuse a parameter-only environment", err)
+	}
+}
+
+func TestLoad_ProgramWithoutDatabaseSourceStartsWithNeither(t *testing.T) {
+	m := only(mcpSettings...)
+	if _, err := load(getenvFrom(m), alwaysExists, mcpSettings...); err != nil {
+		t.Fatalf("load() = %v, want nil for MCP with neither database setting", err)
+	}
+}
+
+func TestSetDatabaseURL(t *testing.T) {
+	const marker = "MARKERUSER:MARKERPASS@markerhost.invalid:5432/MARKERDB?password=MARKERQUERY"
+	cfg := &Config{}
+	if err := cfg.SetDatabaseURL(" postgres://" + marker + "\n"); err != nil {
+		t.Fatalf("SetDatabaseURL() = %v for a valid address", err)
+	}
+	if err := (&Config{}).SetDatabaseURL(
+		"postgres://MARKERUSER:pass%40word@markerhost.invalid:5432/MARKERDB",
+	); err != nil {
+		t.Fatalf("SetDatabaseURL() = %v for an address with %%40", err)
+	}
+	if cfg.DatabaseURL != "postgres://"+marker {
+		t.Errorf("the address was not stored (trimmed)")
+	}
+	//nolint:gosec // fake marker credentials for a test, never real (C-010)
+	for name, bad := range map[string]string{
+		"empty":          "",
+		"blank":          " \n",
+		"no scheme":      marker,
+		"no host":        "postgres:///MARKERDB?password=MARKERQUERY",
+		"unparseable":    "postgres://MARKERUSER:MARKERPASS@mark erhost.invalid:xx/MARKERDB?password=MARKERQUERY",
+		"space in query": "postgres://MARKERUSER:MARKERPASS x@",
+		"two at signs":   "postgres://MARKERUSER:MARKERPASS@MARKERQUERY@markerhost.invalid:5432/MARKERDB",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := &Config{}
+			err := c.SetDatabaseURL(bad)
+			if err == nil {
+				t.Fatalf("SetDatabaseURL(%q) = nil, want an error", name)
+			}
+			if c.DatabaseURL != "" {
+				t.Error("a rejected address was stored")
+			}
+			for _, part := range []string{"MARKERUSER", "MARKERPASS", "markerhost", "MARKERDB", "MARKERQUERY"} {
+				if strings.Contains(err.Error(), part) {
+					t.Errorf("error contains %q: %v", part, err)
+				}
+			}
+			if (bad == "" || strings.TrimSpace(bad) == "") && !strings.Contains(err.Error(), "empty") {
+				t.Errorf("an empty address should be called empty: %v", err)
+			}
+			if name == "two at signs" &&
+				!strings.Contains(err.Error(), "DATABASE_URL_PARAMETER: the database address is ambiguous") {
+				t.Errorf("the ambiguous address should name the setting: %v", err)
+			}
+		})
+	}
+}
+
+func TestConfig_StringShowsDatabaseAddressesOnlyAsSetOrUnset(t *testing.T) {
+	cfg, err := load(getenvFrom(validEnv()), alwaysExists)
+	if err != nil {
+		t.Fatalf("load(): %v", err)
+	}
+	cfg.AIProviderAPIKey = "sk-should-never-appear"
+	if err := cfg.SetDatabaseURL(
+		"postgres://MARKERUSER:MARKERPASS@markerhost.invalid:5432/MARKERDB?password=MARKERQUERY",
+	); err != nil {
+		t.Fatal(err)
+	}
+	cfg.TestDatabaseURL = "postgres://TESTUSER:TESTPASS@testhost.invalid:5432/TESTDB"
+
+	s := cfg.String()
+	for _, part := range []string{
+		"MARKERUSER", "MARKERPASS", "markerhost", "MARKERDB", "MARKERQUERY",
+		"TESTUSER", "TESTPASS", "testhost", "TESTDB", "techlatam:techlatam", "sk-should-never-appear",
+	} {
+		if strings.Contains(s, part) {
+			t.Errorf("String() contains %q: %s", part, s)
+		}
+	}
+	for _, want := range []string{"DatabaseURL:(set)", "TestDatabaseURL:(set)", "DatabaseURLParameter:(unset)"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("String() lacks %q: %s", want, s)
+		}
+	}
+}
+
+// Invalid addresses must not echo any part of themselves, whatever key they
+// came in on.
+func TestLoad_InvalidDatabaseURLNamesNoPartOfTheAddress(t *testing.T) {
+	m := only("LOG_LEVEL", "API_PORT")
+	m["DATABASE_URL"] = "MARKERUSER:MARKERPASS@markerhost.invalid:5432/MARKERDB?password=MARKERQUERY"
+	_, err := load(getenvFrom(m), alwaysExists, apiSettings...)
+	if err == nil {
+		t.Fatal("load() = nil error for a malformed address")
+	}
+	for _, part := range []string{"MARKERUSER", "MARKERPASS", "markerhost", "MARKERDB", "MARKERQUERY"} {
+		if strings.Contains(err.Error(), part) {
+			t.Errorf("error contains %q: %v", part, err)
+		}
+	}
+}
+
+// --- the .env hint ---
+
+func TestLoad_EnvHintOnlyOffAWS(t *testing.T) {
+	const hint = "cp .env.example .env"
+	cases := map[string]struct {
+		lambda   string
+		wantHint bool
+	}{
+		"on a developer machine": {"", true},
+		"on AWS Lambda":          {"techlatam-dev-api", false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			m := only("API_PORT")
+			m["AWS_LAMBDA_FUNCTION_NAME"] = tc.lambda
+			_, err := load(getenvFrom(m), neverExists, apiSettings...)
+			if err == nil {
+				t.Fatal("load() = nil error, want missing settings")
+			}
+			if got := strings.Contains(err.Error(), hint); got != tc.wantHint {
+				t.Fatalf("hint shown = %v, want %v: %v", got, tc.wantHint, err)
+			}
+		})
+	}
+}
+
+// --- .env.example ---
+
+// A complete local .env (the keys of .env.example) must start every program.
+func TestEnvExample_StartsEveryProgram(t *testing.T) {
+	content := readEnvExample(t)
+	m := map[string]string{}
+	for _, line := range strings.Split(content, "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(line, "#") {
+			m[k] = v
+		}
+	}
+	for name, required := range map[string][]string{
+		"api": apiSettings, "mcp": mcpSettings, "ingest": ingestSettings, "all settings": nil,
+	} {
+		if _, err := load(getenvFrom(m), alwaysExists, required...); err != nil {
+			t.Errorf("%s: load() with the .env.example values = %v", name, err)
+		}
+	}
+}
+
+// DATABASE_URL_PARAMETER and NEXT_PUBLIC_MCP_URL are documented as comments:
+// as real keys they would be forced into every .env, and a .env that sets
+// DATABASE_URL_PARAMETER next to DATABASE_URL breaks the API.
+func TestEnvExample_DocumentsAwsOnlySettingsAsComments(t *testing.T) {
+	content := readEnvExample(t)
+	keys := toSet(parseEnvKeys(content))
+	for _, k := range []string{"DATABASE_URL_PARAMETER", "NEXT_PUBLIC_MCP_URL"} {
+		if keys[k] {
+			t.Errorf("%s is a real key in .env.example; it must stay a comment", k)
+		}
+		if !strings.Contains(content, "# "+k+"=") {
+			t.Errorf("%s is not documented as a comment in .env.example", k)
+		}
+	}
+}
+
+func readEnvExample(t *testing.T) string {
+	t.Helper()
+	root, err := repoRoot()
+	if err != nil {
+		t.Fatalf("locate repo root: %v", err)
+	}
+	//nolint:gosec // repo's own committed file, not user input
+	b, err := os.ReadFile(filepath.Join(root, envExampleFileName))
+	if err != nil {
+		t.Fatalf("read %s: %v", envExampleFileName, err)
+	}
+	return string(b)
+}
+
+// --- DATABASE_URL_PARAMETER: a parameter name or a full parameter ARN ---
+
+func TestLoad_DatabaseURLParameterAcceptsANameOrAnARNUnchanged(t *testing.T) {
+	for name, param := range map[string]string{
+		"name with a slash":      "/techlatam/dev/database-url",
+		"name without a slash":   "techlatam-dev-database_url",
+		"parameter ARN":          fakeParameterARN,
+		"ARN in the China part":  "arn:aws-cn:ssm:cn-north-1:000000000000:parameter/techlatam/dev/database_url",
+		"ARN in the GovCloud":    "arn:aws-us-gov:ssm:us-gov-west-1:000000000000:parameter/techlatam/dev/database_url",
+		"ARN of a top-level key": "arn:aws:ssm:us-east-2:000000000000:parameter/database_url",
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := only("LOG_LEVEL", "API_PORT")
+			m["DATABASE_URL_PARAMETER"] = param
+			cfg, err := load(getenvFrom(m), alwaysExists, apiSettings...)
+			if err != nil {
+				t.Fatalf("load() = %v, want nil", err)
+			}
+			if cfg.DatabaseURLParameter != param {
+				t.Errorf("DatabaseURLParameter = %q, want it unchanged", cfg.DatabaseURLParameter)
+			}
+		})
+	}
+}
+
+func TestLoad_DatabaseURLParameterRefusesAnythingElseWithoutEchoingIt(t *testing.T) {
+	//nolint:gosec // fake marker credentials for a test, never real (C-010)
+	for name, bad := range map[string]string{
+		"database address": "postgres://MARKERUSER:MARKERPASS@markerhost.invalid:5432/MARKERDB" +
+			"?password=MARKERQUERY",
+		"database address no scheme":    "MARKERUSER:MARKERPASS@markerhost.invalid/MARKERDB",
+		"text with spaces":              "MARKERTEXT with spaces",
+		"another service's ARN":         "arn:aws:s3:::MARKERBUCKET/techlatam/dev/database_url",
+		"other service, same ARN shape": "arn:aws:lambda:us-east-2:000000000000:parameter/MARKERPARAM",
+		"not an aws ARN":                "arn:other:ssm:us-east-2:000000000000:parameter/MARKERPARAM",
+		"secrets manager ARN":           "arn:aws:secretsmanager:us-east-2:000000000000:secret:MARKERSECRET",
+		"ssm ARN of a document":         "arn:aws:ssm:us-east-2:000000000000:document/MARKERDOC",
+		"ARN with a short account":      "arn:aws:ssm:us-east-2:0000:parameter/MARKERPARAM",
+		"ARN with no parameter":         "arn:aws:ssm:us-east-2:000000000000:parameter/",
+		"ARN with a space":              "arn:aws:ssm:us-east-2:000000000000:parameter/MARKER PARAM",
+		"ARN with a query":              "arn:aws:ssm:us-east-2:000000000000:parameter/MARKERPARAM?x=1",
+		"colon in a plain name":         "MARKER:name",
+		"too long a name":               "/" + strings.Repeat("MARKERLONG", 110),
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := only("LOG_LEVEL", "API_PORT")
+			m["DATABASE_URL_PARAMETER"] = bad
+			_, err := load(getenvFrom(m), alwaysExists, apiSettings...)
+			if err == nil || !strings.Contains(err.Error(), "DATABASE_URL_PARAMETER") {
+				t.Fatalf("load() = %v, want an error naming DATABASE_URL_PARAMETER", err)
+			}
+			for _, part := range []string{"MARKER", "markerhost", "postgres://"} {
+				if strings.Contains(err.Error(), part) {
+					t.Errorf("error contains %q: %.200v", part, err)
+				}
+			}
+		})
 	}
 }

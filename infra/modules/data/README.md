@@ -11,13 +11,16 @@ any of them (C-006, C-011).
   (`imports.tf`). No `terraform apply` or `terraform plan` has run against
   a real account — that is the first time an import block in this module
   is actually exercised (C-002).
-- Four SSM parameters, by reading their SSM-stored values (not their
-  contents) through `data "aws_ssm_parameter"`: the Neon API key, the
-  pooled Neon connection string, the direct (unpooled) Neon connection
-  string, and the model provider (OpenRouter) API key. This module
-  exposes only their **ARNs**, so WP08's deploy role and WP03's function
-  roles can be granted read access to exactly these parameters — never a
-  value, a connection string, a host or a password.
+- Four SSM parameters, by **name only**: the Neon API key, the pooled Neon
+  connection string, the direct (unpooled) Neon connection string, and the
+  model provider (OpenRouter) API key. This module builds each ARN from the
+  looked-up region, the looked-up account id and the parameter's name
+  (`arn:aws:ssm:<region>:<account>:parameter/<name>`; a leading slash on the
+  name is not doubled) and exposes only those **ARNs**, so WP08's deploy role
+  and the function roles can be granted read access to exactly these
+  parameters. It never reads a parameter, so no value, connection string,
+  host or password can reach Terraform state or an output. The account id is
+  looked up with the provider's own credentials and written in no file.
 
 ## What this module deliberately does not manage
 
@@ -32,8 +35,10 @@ any of them (C-006, C-011).
   blind spot, not an oversight.
 - **The pooled and direct connection strings, and the Neon API key.**
   Created and stored by the maintainer in Parameter Store before this
-  module's first apply; read here, never written, never re-exposed in an
-  output. The direct string (`/techlatam/<env>/database_url_direct`,
+  module's first apply; named here, never read or written by Terraform and
+  never re-exposed in an output. Rotating one is optional and needs no
+  apply: Terraform holds no value, and the application reads the current
+  value itself when a function starts. The direct string (`/techlatam/<env>/database_url_direct`,
   research.md R7) exists because pooled connections run in
   transaction-pooling mode, where session-scoped state — including
   goose's advisory locks — does not survive between statements, exactly
@@ -58,7 +63,8 @@ offline (research.md R6) — `data.tftest.hcl` asserts that the identifiers
 this module plumbs into its resources track its own inputs rather than a
 hardcoded literal, which is as close as an offline test can get; it does
 not and cannot prove that a real plan will resolve those identifiers to
-the intended objects.
+the intended objects. The same file compares each of the four ARNs whole,
+for dev and prod, with the account and region replaced by fake values.
 
 ## The beta provider
 
@@ -97,11 +103,13 @@ semver guarantees.
 No output carries a parameter value, a connection string, a host or a
 password (C-006).
 
-## A sharper edge than Terraform's built-in guard
+## No read, by design
 
-Terraform refuses to plan an unmarked output built from `value` on an
-`aws_ssm_parameter` data source (the AWS provider marks that attribute
-sensitive) — this module relies on that as a backstop, verified by hand
-during review (WP02 handover note). The same data source's
-`insecure_value` attribute is documented by the AWS provider as **never**
-marked sensitive. Nothing in this module reads it, and nothing should.
+An earlier version read the four parameters with `data "aws_ssm_parameter"`
+only to get their ARNs, which wrote every decrypted value into state.
+Nothing here reads a parameter now, whatever the `with_decryption` setting,
+and `infra/scripts/check-no-secret-reads.sh` fails if anything under
+`infra/modules` or `infra/envs` does (a data source, an ephemeral resource,
+the by-path form, Secrets Manager, or an `aws_ssm_parameter` resource), with
+the two Google sign-in data sources in `modules/auth/idp.tf` as the only
+named exceptions.

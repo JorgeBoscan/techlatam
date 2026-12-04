@@ -35,7 +35,7 @@ make test                     # 5. Go unit + race, integration on Postgres, web 
 
 What to expect: `docker compose ps` shows two healthy services (`db`, `mailpit`); the Mailpit inbox is at `http://localhost:8025`; after `make run-api`, `curl localhost:8080/healthz` returns `{"status":"ok"}`; after `make run-mcp`, an MCP client completes the handshake and reports **zero tools** — that is the correct result for this stage, not a bug.
 
-`API_URL` and `MCP_URL` both default to port 8080 in `.env.example`, so `make run-api` and `make run-mcp` can't run at the same time without changing one of them first — run one at a time.
+`.env.example` gives the API port 8080 (`API_PORT`) and the MCP server port 8081 (`MCP_PORT`, served at `http://localhost:8081/mcp`), so `make run-api` and `make run-mcp` can run at the same time.
 
 Each git worktree needs its own `TEST_DATABASE_URL` (see `AGENTS.md` "Worktrees"); `make test` creates that database if missing and resets it at the start of every run. The Postgres and Mailpit containers are shared across worktrees, but **run `make up` from one worktree only**: Compose names its project after the directory, so running `make up` again from a *different* worktree starts a second, unpublished-port project instead of reusing the first. Re-running `make up` in the worktree that started the stack is safe and a no-op; other worktrees should just use the running stack. Never run `docker compose down` while other work may depend on it — doing it from the wrong worktree removes the wrong project.
 

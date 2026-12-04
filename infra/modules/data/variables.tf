@@ -49,13 +49,13 @@ variable "neon_api_key_parameter_name" {
 
 variable "database_url_parameter_name" {
   type        = string
-  description = "SSM parameter name holding the pooled Neon connection string, for the application's runtime connections (ARCHITECTURE §1 requires Neon's pooler; nothing stays running between requests). Null adopts the documented default, /techlatam/<env>/database_url. This module reads the parameter's ARN only, never its value (C-006)."
+  description = "SSM parameter name holding the pooled Neon connection string, for the application's runtime connections (ARCHITECTURE §1 requires Neon's pooler; nothing stays running between requests). Null adopts the documented default, /techlatam/<env>/database_url. This module builds the parameter's ARN from this name and never reads its value (C-006)."
   default     = null
 }
 
 variable "database_url_direct_parameter_name" {
   type        = string
-  description = "SSM parameter name holding the direct (unpooled) Neon connection string, for migrations only (research.md R7: goose's session-level work, including advisory locks, is not reliable through a transaction-mode pooler). Null adopts the documented default, /techlatam/<env>/database_url_direct. This module reads the parameter's ARN only, never its value (C-006). No Lambda execution role may be granted this ARN — a runtime role that can read it will eventually use it, and the resulting connection exhaustion arrives as an intermittent production fault rather than an obvious misconfiguration. The only legitimate consumer is the deploy role in infra/modules/deploy-identity."
+  description = "SSM parameter name holding the direct (unpooled) Neon connection string, for migrations only (research.md R7: goose's session-level work, including advisory locks, is not reliable through a transaction-mode pooler). Null adopts the documented default, /techlatam/<env>/database_url_direct. This module builds the parameter's ARN from this name and never reads its value (C-006). No Lambda execution role may be granted this ARN — a runtime role that can read it will eventually use it, and the resulting connection exhaustion arrives as an intermittent production fault rather than an obvious misconfiguration. The only legitimate consumer is the deploy role in infra/modules/deploy-identity."
   default     = null
 }
 

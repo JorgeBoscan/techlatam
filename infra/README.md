@@ -22,7 +22,24 @@ maintainer-facing documents below.
   `outputs.tf`.
 - `scripts/` — `offline-checks.sh` (the whole offline verification suite
   in one command), `check-no-private-values.sh`, `check-no-forbidden-types.sh`
-  and their fixtures; `infra/envs/parity-check.sh`.
+  and their fixtures; `infra/envs/parity-check.sh`. Also
+  `check-no-secret-reads.sh` (fails if a Terraform file reads the value of
+  an SSM parameter or a Secrets Manager secret; its own test is
+  `check-no-secret-reads_test.sh`) and `run-env-tests.sh` (each
+  environment root's `terraform test`). `check-no-secret-reads.sh` is a
+  line-by-line scan with two written limits (see the top of the script):
+  a read can hide behind a block comment closed earlier on a line that
+  starts with `#` or `//`, or behind a comment between the words of a
+  block header. It catches an accidental read; one hidden on purpose still
+  needs a reviewer. CI's `terraform` job runs all three after both
+  environments' `validate`, and runs `terraform init -backend=false` and
+  `terraform test` for the `api`, `data` and `site` modules.
+- `../scripts/deploy/` — what the deploy workflows run, not Terraform:
+  `addresses.sh` (the website's three addresses from the API hostname
+  variable), `upload-site.sh` (uploads the site; see `RUNBOOK.md` step 11)
+  and `check-services.sh` (the deploy's last step: the API, MCP and the
+  website must answer). Their tests use a pretend `aws` and local servers
+  only.
 - `example.tfvars` — fake values only. Real values live in the private
   data repository (`prod.tfvars`) or as GitHub Actions Variables, never
   in this public folder.

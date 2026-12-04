@@ -83,13 +83,26 @@ module "api" {
   api_log_retention_in_days          = var.log_retention_in_days
   # Constraint 4: the pooled parameter only — never database_url_direct_parameter_arn.
   api_parameter_arns = [module.data.database_url_parameter_arn]
+  # DATABASE_URL_PARAMETER is that same pooled ARN: the API reads its value
+  # itself at start-up. Terraform never reads it, and no Lambda setting holds
+  # a connection string.
+  api_environment_variables = {
+    LOG_LEVEL              = "info"
+    DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
+  }
 
   mcp_domain_name                    = local.mcp_domain_name
   mcp_memory_size                    = var.mcp_memory_size
   mcp_timeout                        = var.mcp_timeout
   mcp_reserved_concurrent_executions = var.mcp_reserved_concurrent_executions
   mcp_log_retention_in_days          = var.log_retention_in_days
-  mcp_parameter_arns                 = [module.data.database_url_parameter_arn]
+  # MCP reads no parameter, so its role has no parameter permission.
+  mcp_parameter_arns = []
+  # MCP_URL is the public address: the server reads only its hostname.
+  mcp_environment_variables = {
+    AUTH_MODE = "aws"
+    MCP_URL   = "https://${local.mcp_domain_name}/mcp"
+  }
 
   access_log_retention_in_days = var.log_retention_in_days
   cors_allowed_origins         = ["https://${var.public_hostname}"]

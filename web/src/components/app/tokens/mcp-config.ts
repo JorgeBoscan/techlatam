@@ -12,13 +12,19 @@
  */
 
 /**
- * The MCP endpoint clients connect to. An endpoint is configuration, not
- * behaviour, so it is read from the environment; the fallback is the
- * production host from docs/design/pages/SetupSteps.dc.html, which keeps
- * the page correct in a build that does not set the variable (the static
- * export inlines `NEXT_PUBLIC_*` at build time).
+ * The MCP endpoint clients connect to, always ending in `/mcp`. An endpoint
+ * is configuration, not behaviour, so it is read from the environment (the
+ * static export inlines `NEXT_PUBLIC_*` at build time, and only for dot
+ * notation); an empty value counts as missing. The fallback is the production
+ * address from docs/design/pages/SetupSteps.dc.html, which keeps the page
+ * correct in a build that does not set the variable.
+ * `scripts/check-addresses.ts` refuses a deploy build without it and checks the
+ * built pages use it. The landing page shows the same address (see
+ * `landing-connect-ai.tsx`), so there is one place it can come from.
  */
-export const MCP_SERVER_URL = process.env["NEXT_PUBLIC_MCP_URL"] ?? "https://mcp.techlatam.dev";
+const configuredMcpUrl = process.env.NEXT_PUBLIC_MCP_URL;
+export const MCP_SERVER_URL =
+  configuredMcpUrl !== undefined && configuredMcpUrl !== "" ? configuredMcpUrl : "https://mcp.techlatam.dev/mcp";
 
 /** The literal stand-in shown instead of a real token (FR-045). */
 export const TOKEN_PLACEHOLDER = "YOUR_TOKEN";

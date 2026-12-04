@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -81,7 +80,7 @@ func decodeError(t *testing.T, body []byte) Error {
 // answered every route with 501 — including /healthz — would pass that
 // sweep too.
 func TestHealth_ReturnsOKWithNoCredentials(t *testing.T) {
-	handler, _ := NewHandler(NewServer(nil))
+	handler, _ := NewHandler(NewServer())
 
 	req := newTestRequest(http.MethodGet, "/healthz")
 	rec := httptest.NewRecorder()
@@ -107,7 +106,7 @@ func TestHealth_ReturnsOKWithNoCredentials(t *testing.T) {
 // route the contract adds later cannot silently escape this sweep
 // (FR-006, SC-007).
 func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
-	handler, routes := NewHandler(NewServer(nil))
+	handler, routes := NewHandler(NewServer())
 	if len(routes) != approvedV0Operations {
 		t.Fatalf(
 			"generated route table has %d routes, want %d (the approved v0 surface)",
@@ -151,27 +150,6 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 	}
 }
 
-// TestHealth_ReturnsServiceUnavailableWhenCheckFails exercises /healthz's
-// other declared status: a failing HealthChecker must produce the standard
-// error body at 503, not the 200 success body.
-func TestHealth_ReturnsServiceUnavailableWhenCheckFails(t *testing.T) {
-	handler, _ := NewHandler(NewServer(func(context.Context) error {
-		return errors.New("database unreachable")
-	}))
-
-	req := newTestRequest(http.MethodGet, "/healthz")
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("GET /healthz with a failing check: got status %d, want 503", rec.Code)
-	}
-	got := decodeError(t, rec.Body.Bytes())
-	if got.Error.Code != "service_unavailable" {
-		t.Fatalf("GET /healthz with a failing check: error.code = %q, want \"service_unavailable\"", got.Error.Code)
-	}
-}
-
 // TestParameterBindingError_UsesStandardShapeWithoutEchoingRequestValue
 // pins NewHandler's ErrorHandlerFunc wiring: oapi-codegen's default handler
 // returns a text/plain body that echoes the rejected request value, which
@@ -181,7 +159,7 @@ func TestHealth_ReturnsServiceUnavailableWhenCheckFails(t *testing.T) {
 func TestParameterBindingError_UsesStandardShapeWithoutEchoingRequestValue(t *testing.T) {
 	const sentinelBadUUID = "not-a-uuid-sentinel-zzyzx"
 
-	handler, _ := NewHandler(NewServer(nil))
+	handler, _ := NewHandler(NewServer())
 	req := newTestRequest(http.MethodGet, "/v1/jobs/"+sentinelBadUUID)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -403,5 +381,23 @@ func TestContract_TokenListSchemaHasNoTokenValue(t *testing.T) {
 	}
 	if _, hasToken := createdProperties["token"]; !hasToken {
 		t.Fatal("components.schemas.PersonalTokenCreated has no \"token\" property, want one")
+	}
+}
+
+// /healthz says only that the app is running, so 200 is its only answer; the
+// ServicePaused response stays in the contract for the later kill switch.
+func TestContract_HealthDeclaresOnly200AndServicePausedStaysDefined(t *testing.T) {
+	doc := loadOpenAPIDoc(t)
+	paths, _ := doc["paths"].(map[string]any)
+	health, _ := paths["/healthz"].(map[string]any)
+	get, _ := health["get"].(map[string]any)
+	responses, _ := get["responses"].(map[string]any)
+	if len(responses) != 1 || responses["200"] == nil {
+		t.Errorf("/healthz declares %v, want only 200", responses)
+	}
+	components, _ := doc["components"].(map[string]any)
+	defined, _ := components["responses"].(map[string]any)
+	if defined["ServicePaused"] == nil {
+		t.Error("components.responses.ServicePaused was removed; the kill switch needs it")
 	}
 }

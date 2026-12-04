@@ -1,6 +1,6 @@
 # data.tftest.hcl — behavioural assertions with no credential and no
-# state (research.md R2), covering the three properties this module
-# cannot otherwise prove offline (T007):
+# state (research.md R2), covering what this module cannot otherwise prove
+# offline:
 #
 #   1. no create path: the identifiers this module plumbs into the Neon
 #      branch and endpoint resources (project_id, branch_id, name) follow
@@ -9,24 +9,19 @@
 #      its adoption is only verified by the sanity check below (its `id`
 #      is supplied entirely by `override_resource`, since the real
 #      project identity can only be confirmed by a real import — research
-#      R6; see "run.adopts_prod_branch" for the inverse control that would
-#      fail if any of these were hardcoded instead of input-driven).
-#   2. no secret in outputs: each declared output is pinned to its
-#      expected shape (an ARN, a branch id) — never a parameter value.
-#      Terraform's own sensitivity propagation is the deeper backstop: an
-#      output assigning a data source's `value` attribute directly, without
-#      `sensitive = true`, fails planning outright (verified by hand, see
-#      the WP02 handover note — not reproduced here because a passing
-#      fixture cannot demonstrate a command that must fail to prove
-#      anything). `insecure_value` is NOT covered by that guard (the AWS
-#      provider never marks it sensitive) — outputs.tf and main.tf say so.
-#   3. import targets resolve from inputs: the SSM parameter paths this
-#      module reads are asserted to contain the `env` input, so a
-#      hardcoded "dev" would fail the "adopts_prod_branch" run below.
+#      R6). "adopts_prod_branch" is the inverse control: it would fail if
+#      any of these were hardcoded instead of input-driven.
+#   2. the four parameter ARNs: built from the looked-up region, the
+#      looked-up account id and the parameter name, never from a read of
+#      the parameter (so no secret value can reach state). Each output is
+#      compared whole, with ==, against a literal ARN, in dev and in prod,
+#      for the default names and for names overridden with and without a
+#      leading slash (a leading slash must never double, and its absence
+#      must give the same form).
 #
-# Mocked values are obviously fake (fictitious project/branch/endpoint
-# ids, a reserved example AWS account id) so this file carries nothing
-# private (C-005).
+# The account id and region are replaced by obviously fake values
+# (000000000000 and 111111111111, reserved-looking) so this file carries
+# nothing private (C-005).
 
 mock_provider "aws" {}
 mock_provider "neon" {}
@@ -42,7 +37,7 @@ run "adopts_dev_branch" {
     neon_endpoint_id = "ep-black-mouse-00000001"
     env              = "dev"
     name_prefix      = "tl-dev"
-    tags             = { environment = "dev", mission = "v0-07-aws-deployment" }
+    tags             = { environment = "dev", mission = "v0-08-aws-startup" }
   }
 
   # Import blocks cannot run against a mock provider (R1/C-002): mocked
@@ -63,30 +58,15 @@ run "adopts_dev_branch" {
     target = neon_endpoint.this
     values = { id = "ep-black-mouse-00000001" }
   }
-
-  # Fake, obviously non-real ARNs (C-005) — shaped like the real thing so
-  # the regex assertions below mean something.
   override_data {
-    target = data.aws_ssm_parameter.neon_api_key
-    values = { arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/neon_api_key" }
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
   }
   override_data {
-    target = data.aws_ssm_parameter.database_url
-    values = { arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url" }
-  }
-  override_data {
-    target = data.aws_ssm_parameter.database_url_direct
-    values = { arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct" }
-  }
-  override_data {
-    target = data.aws_ssm_parameter.model_provider_api_key
-    values = { arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/openrouter_api_key" }
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
   }
 
-  # Group 1 — no create path: the project's adopted identity (sanity
-  # check; this resource has no other settable identifying attribute) and
-  # the branch/endpoint arguments that genuinely come from this module's
-  # own code, not from the override above.
   assert {
     condition     = neon_project.this.id == "proj-shiny-cell-00000001"
     error_message = "the adopted project must carry the input project id, never a literal"
@@ -107,58 +87,33 @@ run "adopts_dev_branch" {
     condition     = neon_endpoint.this.branch_id == var.neon_branch_id
     error_message = "the endpoint's branch_id must come from var.neon_branch_id, never a literal"
   }
-
-  # Group 3 — import targets (here, parameter paths) resolve from inputs:
-  # each path must contain this run's `env` value.
-  assert {
-    condition     = data.aws_ssm_parameter.neon_api_key.name == "/techlatam/dev/neon_api_key"
-    error_message = "the neon_api_key parameter path must compose /techlatam/<env>/... from var.env"
-  }
-  assert {
-    condition     = data.aws_ssm_parameter.database_url.name == "/techlatam/dev/database_url"
-    error_message = "the database_url parameter path must compose /techlatam/<env>/... from var.env"
-  }
-  assert {
-    condition     = data.aws_ssm_parameter.database_url_direct.name == "/techlatam/dev/database_url_direct"
-    error_message = "the database_url_direct parameter path must compose /techlatam/<env>/... from var.env"
-  }
-  assert {
-    condition     = data.aws_ssm_parameter.model_provider_api_key.name == "/techlatam/dev/openrouter_api_key"
-    error_message = "the model provider parameter path must compose /techlatam/<env>/... from var.env"
-  }
-
-  # Group 2 — no secret in outputs: exactly these five outputs, each
-  # shaped as an ARN or an identifier, never a value.
   assert {
     condition     = output.neon_branch_id == "br-snowy-mountain-00000001"
     error_message = "neon_branch_id output must echo the adopted branch's id"
   }
+
   assert {
-    condition     = can(regex("^arn:aws:ssm:us-east-2:[0-9]{12}:parameter/techlatam/dev/neon_api_key$", output.neon_api_key_parameter_arn))
-    error_message = "neon_api_key_parameter_arn must be an ARN, never a value"
+    condition     = output.neon_api_key_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/neon_api_key"
+    error_message = "neon_api_key_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/dev/neon_api_key"
   }
   assert {
-    condition     = can(regex("^arn:aws:ssm:us-east-2:[0-9]{12}:parameter/techlatam/dev/database_url$", output.database_url_parameter_arn))
-    error_message = "database_url_parameter_arn must be an ARN, never a value"
+    condition     = output.database_url_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"
+    error_message = "database_url_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/dev/database_url"
   }
   assert {
-    condition     = can(regex("^arn:aws:ssm:us-east-2:[0-9]{12}:parameter/techlatam/dev/database_url_direct$", output.database_url_direct_parameter_arn))
-    error_message = "database_url_direct_parameter_arn must be an ARN, never a value"
+    condition     = output.database_url_direct_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct"
+    error_message = "database_url_direct_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/dev/database_url_direct"
   }
   assert {
-    condition     = can(regex("^arn:aws:ssm:us-east-2:[0-9]{12}:parameter/techlatam/dev/openrouter_api_key$", output.model_provider_api_key_parameter_arn))
-    error_message = "model_provider_api_key_parameter_arn must be an ARN, never a value"
+    condition     = output.model_provider_api_key_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/openrouter_api_key"
+    error_message = "model_provider_api_key_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/dev/openrouter_api_key"
   }
 }
 
-# --- prod, with different identifiers: the inverse control for groups 1
-# and 3 -------------------------------------------------------------------
-# Every identifier and the env below differs from "adopts_dev_branch".
-# Any hardcoded literal in main.tf (a project/branch/endpoint id, or a
-# parameter path with "dev" baked in) makes exactly one of these two runs
-# fail — proving the assertions read the real, input-driven value rather
-# than a constant that happens to match one fixture (acceptance-criteria
-# non-vacuity).
+# --- prod, with different identifiers: the inverse control ---------------
+# Every identifier, the env, the region and the account below differ from
+# "adopts_dev_branch". A hardcoded "dev", region or account in main.tf
+# makes exactly one of these two runs fail.
 run "adopts_prod_branch" {
   command = plan
 
@@ -169,7 +124,7 @@ run "adopts_prod_branch" {
     neon_endpoint_id = "ep-other-example-00000002"
     env              = "prod"
     name_prefix      = "tl-prod"
-    tags             = { environment = "prod", mission = "v0-07-aws-deployment" }
+    tags             = { environment = "prod", mission = "v0-08-aws-startup" }
   }
 
   override_resource {
@@ -184,22 +139,13 @@ run "adopts_prod_branch" {
     target = neon_endpoint.this
     values = { id = "ep-other-example-00000002" }
   }
-
   override_data {
-    target = data.aws_ssm_parameter.neon_api_key
-    values = { arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/prod/neon_api_key" }
+    target = data.aws_caller_identity.current
+    values = { account_id = "111111111111" }
   }
   override_data {
-    target = data.aws_ssm_parameter.database_url
-    values = { arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/prod/database_url" }
-  }
-  override_data {
-    target = data.aws_ssm_parameter.database_url_direct
-    values = { arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/prod/database_url_direct" }
-  }
-  override_data {
-    target = data.aws_ssm_parameter.model_provider_api_key
-    values = { arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/prod/openrouter_api_key" }
+    target = data.aws_region.current
+    values = { region = "eu-west-1" }
   }
 
   assert {
@@ -222,42 +168,139 @@ run "adopts_prod_branch" {
     condition     = neon_endpoint.this.branch_id == var.neon_branch_id
     error_message = "the endpoint's branch_id must come from var.neon_branch_id, never a literal"
   }
-
-  assert {
-    condition     = data.aws_ssm_parameter.neon_api_key.name == "/techlatam/prod/neon_api_key"
-    error_message = "the neon_api_key parameter path must compose /techlatam/<env>/... from var.env — a hardcoded \"dev\" would fail here"
-  }
-  assert {
-    condition     = data.aws_ssm_parameter.database_url.name == "/techlatam/prod/database_url"
-    error_message = "the database_url parameter path must compose /techlatam/<env>/... from var.env — a hardcoded \"dev\" would fail here"
-  }
-  assert {
-    condition     = data.aws_ssm_parameter.database_url_direct.name == "/techlatam/prod/database_url_direct"
-    error_message = "the database_url_direct parameter path must compose /techlatam/<env>/... from var.env — a hardcoded \"dev\" would fail here"
-  }
-  assert {
-    condition     = data.aws_ssm_parameter.model_provider_api_key.name == "/techlatam/prod/openrouter_api_key"
-    error_message = "the model provider parameter path must compose /techlatam/<env>/... from var.env — a hardcoded \"dev\" would fail here"
-  }
-
   assert {
     condition     = output.neon_branch_id == "br-other-example-00000002"
     error_message = "neon_branch_id output must echo the adopted branch's id"
   }
+
   assert {
-    condition     = can(regex("^arn:aws:ssm:us-east-2:[0-9]{12}:parameter/techlatam/prod/neon_api_key$", output.neon_api_key_parameter_arn))
-    error_message = "neon_api_key_parameter_arn must be an ARN, never a value"
+    condition     = output.neon_api_key_parameter_arn == "arn:aws:ssm:eu-west-1:111111111111:parameter/techlatam/prod/neon_api_key"
+    error_message = "neon_api_key_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/prod/neon_api_key — a hardcoded \"dev\", region or account would fail here"
   }
   assert {
-    condition     = can(regex("^arn:aws:ssm:us-east-2:[0-9]{12}:parameter/techlatam/prod/database_url$", output.database_url_parameter_arn))
-    error_message = "database_url_parameter_arn must be an ARN, never a value"
+    condition     = output.database_url_parameter_arn == "arn:aws:ssm:eu-west-1:111111111111:parameter/techlatam/prod/database_url"
+    error_message = "database_url_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/prod/database_url — a hardcoded \"dev\", region or account would fail here"
   }
   assert {
-    condition     = can(regex("^arn:aws:ssm:us-east-2:[0-9]{12}:parameter/techlatam/prod/database_url_direct$", output.database_url_direct_parameter_arn))
-    error_message = "database_url_direct_parameter_arn must be an ARN, never a value"
+    condition     = output.database_url_direct_parameter_arn == "arn:aws:ssm:eu-west-1:111111111111:parameter/techlatam/prod/database_url_direct"
+    error_message = "database_url_direct_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/prod/database_url_direct — a hardcoded \"dev\", region or account would fail here"
   }
   assert {
-    condition     = can(regex("^arn:aws:ssm:us-east-2:[0-9]{12}:parameter/techlatam/prod/openrouter_api_key$", output.model_provider_api_key_parameter_arn))
-    error_message = "model_provider_api_key_parameter_arn must be an ARN, never a value"
+    condition     = output.model_provider_api_key_parameter_arn == "arn:aws:ssm:eu-west-1:111111111111:parameter/techlatam/prod/openrouter_api_key"
+    error_message = "model_provider_api_key_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/prod/openrouter_api_key — a hardcoded \"dev\", region or account would fail here"
+  }
+}
+
+# --- name overrides, both ways ---------------------------------------------
+# An override with a leading slash must not give "parameter//...", and one
+# without must give the same single-slash form. All four overrides are set
+# in each run and each ARN is compared whole.
+run "overrides_with_leading_slash" {
+  command = plan
+
+  variables {
+    neon_project_id                       = "proj-shiny-cell-00000001"
+    neon_branch_name                      = "dev"
+    neon_branch_id                        = "br-snowy-mountain-00000001"
+    neon_endpoint_id                      = "ep-black-mouse-00000001"
+    env                                   = "dev"
+    name_prefix                           = "tl-dev"
+    neon_api_key_parameter_name           = "/extra/alpha"
+    database_url_parameter_name           = "/extra/bravo"
+    database_url_direct_parameter_name    = "/extra/charlie"
+    model_provider_api_key_parameter_name = "/extra/delta"
+  }
+
+  override_resource {
+    target = neon_project.this
+    values = { id = "proj-shiny-cell-00000001" }
+  }
+  override_resource {
+    target = neon_branch.this
+    values = { id = "br-snowy-mountain-00000001" }
+  }
+  override_resource {
+    target = neon_endpoint.this
+    values = { id = "ep-black-mouse-00000001" }
+  }
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
+
+  assert { # checkov:skip=CKV_SECRET_6: a fake SSM parameter name and ARN, no credential (C-005) — review by 2027-05-30
+    condition     = output.neon_api_key_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/alpha"
+    error_message = "a neon_api_key name with a leading slash must give parameter/extra/alpha, with no doubled slash"
+  }
+  assert {
+    condition     = output.database_url_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/bravo"
+    error_message = "a database_url name with a leading slash must give parameter/extra/bravo, with no doubled slash"
+  }
+  assert {
+    condition     = output.database_url_direct_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/charlie"
+    error_message = "a database_url_direct name with a leading slash must give parameter/extra/charlie, with no doubled slash"
+  }
+  assert { # checkov:skip=CKV_SECRET_6: a fake SSM parameter name and ARN, no credential (C-005) — review by 2027-05-30
+    condition     = output.model_provider_api_key_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/delta"
+    error_message = "a model provider name with a leading slash must give parameter/extra/delta, with no doubled slash"
+  }
+}
+
+run "overrides_without_leading_slash" {
+  command = plan
+
+  variables {
+    neon_project_id                       = "proj-shiny-cell-00000001"
+    neon_branch_name                      = "dev"
+    neon_branch_id                        = "br-snowy-mountain-00000001"
+    neon_endpoint_id                      = "ep-black-mouse-00000001"
+    env                                   = "dev"
+    name_prefix                           = "tl-dev"
+    neon_api_key_parameter_name           = "extra/alpha" # checkov:skip=CKV_SECRET_6: a fake SSM parameter name, no credential (C-005) — review by 2027-05-30
+    database_url_parameter_name           = "extra/bravo"
+    database_url_direct_parameter_name    = "extra/charlie"
+    model_provider_api_key_parameter_name = "extra/delta"
+  }
+
+  override_resource {
+    target = neon_project.this
+    values = { id = "proj-shiny-cell-00000001" }
+  }
+  override_resource {
+    target = neon_branch.this
+    values = { id = "br-snowy-mountain-00000001" }
+  }
+  override_resource {
+    target = neon_endpoint.this
+    values = { id = "ep-black-mouse-00000001" }
+  }
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
+
+  assert {
+    condition     = output.neon_api_key_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/alpha"
+    error_message = "a neon_api_key name without a leading slash must give the same form, parameter/extra/alpha"
+  }
+  assert {
+    condition     = output.database_url_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/bravo"
+    error_message = "a database_url name without a leading slash must give the same form, parameter/extra/bravo"
+  }
+  assert {
+    condition     = output.database_url_direct_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/charlie"
+    error_message = "a database_url_direct name without a leading slash must give the same form, parameter/extra/charlie"
+  }
+  assert {
+    condition     = output.model_provider_api_key_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/delta"
+    error_message = "a model provider name without a leading slash must give the same form, parameter/extra/delta"
   }
 }

@@ -107,9 +107,9 @@ Everything runs locally (Docker Compose) until the AWS deploy step. Infrastructu
 | `Scheduler` (daily ingestion trigger) | `make ingest` / ticker in the dev server | EventBridge |
 | `BlobStore` (backups, exports) | Local folder | S3 |
 | `Mailer` | Mailpit (local inbox UI) | SES |
-| `Secrets` | `.env` (never committed) | SSM Parameter Store |
+| `Secrets` | `.env` (never committed) | SSM Parameter Store (the API reads the database address from it once, at startup) |
 | `Tracer` | No-op implementation (spans created and discarded) | Same seam, with an exporter once tracing ships (§17) |
-| `Auth` | Dev login with seeded users and personal tokens | Cognito + Google; MCP OAuth |
+| `Auth` | Dev login with seeded users and personal tokens | Cognito + Google; MCP OAuth (not built yet: until it is, MCP on AWS answers 401 to every request) |
 | HTTP API and MCP server | Go HTTP servers on `localhost` | Same handlers in Lambda behind API Gateway |
 | Website | Next.js dev server | Static export on S3 + CloudFront |
 | Cost guards | AI caps (F12) | Throttling, reserved concurrency, budgets, kill switch (§16) |
@@ -261,7 +261,7 @@ Source policy and per-source conditions: PRD §8.
 
 ## 11. MCP server
 
-- **Transport:** Streamable HTTP at `https://mcp.<domain>`.
+- **Transport:** Streamable HTTP at `https://mcp.<domain>/mcp`. It listens only on `127.0.0.1:MCP_PORT`, behind the Lambda web adapter.
 - **Tools:** `set_profile`, `set_preferences`, `get_profile` (includes the next allowed CV upload date), `list_new_jobs(min_score?, limit?)`, `search_jobs(query, filters)`, `get_job(id)`, `update_job_status(id, status, reason?)`, `get_apply_kit(job_id)`, `report_job(job_id, problem, note?)`, `add_job(url, company, title, location?, salary?, notes?)` (F18).
 - **Prompts:** `profile_from_cv`, `draft_application`, `tailor_cv` (job id → posting fields + facts-only rules; the CV stays in the client).
 - **No server-side AI in any tool.**
@@ -298,6 +298,7 @@ Source policy and per-source conditions: PRD §8.
 - Only the root `/` redirects, client-side, to the chosen prefix; localized URLs never redirect, so crawlers and shared links always get the language in the address (`hreflang` alternates, `x-default` = `/en/`).
 - The language menu switches to the same page in the other prefix and saves the choice (`localStorage` when signed out; `PATCH /v1/me/settings` when signed in). On sign-in, a stored visitor choice is written to the account only if the account has none.
 - Custom domains: site `<domain>`, API `api.<domain>`, MCP `mcp.<domain>`, sign-in on the Cognito custom domain `auth.<domain>` (prod; the `dev` environment uses the default Cognito domain `techlatam-dev.auth.us-east-2.amazoncognito.com`); ACM certificates: **`us-east-1` only where CloudFront requires it** — the site distribution and the Cognito custom domain, which is CloudFront-backed. The API and MCP custom domains are **regional** API Gateway domains with their certificates in `us-east-2`; CloudFront is not in front of the API (an authenticated JSON API gains nothing from edge caching, and a regional domain avoids the `execute-api` Host-header problem by construction).
+- **Delivery:** the build moves every executable inline script into `_next/static/inline/<hash>.js`, so the strict Content Security Policy (§14.4) stays unchanged. A deploy uploads the new scripts and hashed files before the pages that load them, and deletes only in the page step, never a script or a file under `_next/static`. A link goes to `/en/faq` while the file is `en/faq.html`, so each page is also uploaded under its short address (`scripts/deploy/upload-site.sh`). A deploy ends by checking the API, MCP and the site against the build.
 - Source badges without board logos unless permitted (Remote OK forbids its logo).
 - **Admin area:** `/admin/*` pages in the same static app, shown only when the session has the admin role; every admin API call is authorized on the server, never by the UI.
 - **Service review (F12):** a star widget (1–5, keyboard accessible) with an optional comment, shown under the AI ranking once per ranking; dismissing it is stored so it doesn't reappear; never shown to admins.

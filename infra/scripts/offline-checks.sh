@@ -22,6 +22,12 @@
 #      LAST, not right after stage 3, so a missing test file never stops
 #      tflint/checkov from judging a module's own shape (kitty-specs
 #      WP11's "added scope" fix 2; see the comment at this stage below).
+#   8. test attributions, 9. reserved-concurrency rules (described where
+#      they run, below)
+#  10. no read of a secret's value (check-no-secret-reads.sh and, for the
+#      real tree, its fixtures)
+#  11. each environment root's own `terraform test` (run-env-tests.sh;
+#      real tree only)
 #
 # tflint and checkov are only ever pointed at envs/ and modules/ under the
 # chosen root, never at the root itself. That is what keeps this script
@@ -336,6 +342,26 @@ if [[ -z "$INFRA_ROOT_ARG" || -f "$INFRA_ROOT/envs/prod/variables_limits.tf" ]];
   "$REPO_ROOT/infra/scripts/check-concurrency-limits.sh" "$INFRA_ROOT" \
     || die "concurrency limits" "an environment root accepts or rejects the wrong reserved-concurrency values"
   record "concurrency limits" "PASS"
+fi
+
+# --- 10. Terraform never reads a secret's value -------------------------
+# Runs on whichever tree was chosen. Its own fixtures are checked only for
+# the real tree, because they are part of this repository's scripts.
+"$REPO_ROOT/infra/scripts/check-no-secret-reads.sh" "$INFRA_ROOT" \
+  || die "secret reads" "a .tf or .tf.json file reads a parameter or secret value, or none was scanned"
+if [[ -z "$INFRA_ROOT_ARG" ]]; then
+  "$REPO_ROOT/infra/scripts/check-no-secret-reads_test.sh" \
+    || die "secret reads fixtures" "check-no-secret-reads.sh does not fail on every failing fixture"
+fi
+record "secret reads" "PASS"
+
+# --- 11. environment roots' own tests -------------------------------------
+# What each environment hands the API and MCP, from mock providers and
+# `command = plan` only. The tests read cmd/*/main.go, so the real tree only.
+if [[ -z "$INFRA_ROOT_ARG" ]]; then
+  "$REPO_ROOT/infra/scripts/run-env-tests.sh" "$INFRA_ROOT" \
+    || die "environment root tests" "an environment root has no test, a failing test, or zero tests"
+  record "environment root tests" "PASS"
 fi
 
 echo

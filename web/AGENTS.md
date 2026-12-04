@@ -24,6 +24,8 @@ Rules for the Next.js website. They add to the root [AGENTS.md](../AGENTS.md), w
 - **Static export only:** no server components that need a running server, no API routes; all data comes from the TechLatam API.
 - **Types come from the contract:** use the types generated from `/api/openapi.yaml` (`make generate`); never hand-write API types.
 - **No third-party scripts, fonts or analytics.** The strict Content Security Policy must keep working.
+- **A deploy build needs the three addresses.** With `DEPLOY_BUILD=1`, `npm run build` stops unless `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_MCP_URL` are all set (MCP's ends in `/mcp`). The deploy workflows set `DEPLOY_BUILD=1` and take the three from `scripts/deploy/addresses.sh`; a local build needs none of this.
+- **The build moves inline scripts into files.** After `next build`, `npm run move:inline-scripts` moves every executable inline script to `_next/static/inline/<hash>.js`, so the strict Content Security Policy needs no list of script hashes. Do not add an inline script, and do not add a policy exception for one. Non-executable blocks such as JSON-LD stay inline.
 - **Job text is untrusted:** render it as text only; never use `dangerouslySetInnerHTML`.
 - **Contact details from the CV stay in the browser** (IndexedDB, encrypted) and are never sent to the API; tailored CV files are generated client-side (ARCHITECTURE §14.3–14.4).
 - **Public pages show only aggregates** (country pages, F19): never job titles, descriptions or job links.

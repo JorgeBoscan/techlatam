@@ -77,7 +77,7 @@ variable "api_log_retention_in_days" {
 
 variable "api_parameter_arns" {
   type        = list(string)
-  description = "SSM parameter ARNs the api role may read (ssm:GetParameter/GetParameters) — exactly what this function uses, from WP02's data module outputs via WP09. Never a wildcard (FR-008, C-005)."
+  description = "SSM parameter ARNs the api role may read (ssm:GetParameter/GetParameters) — exactly what this function uses, from the data module's outputs. Empty leaves the statement out. Never a wildcard (FR-008, C-005)."
 }
 
 variable "api_kms_key_arn" {
@@ -88,13 +88,13 @@ variable "api_kms_key_arn" {
 
 variable "api_environment_variables" {
   type        = map(string)
-  description = "Extra api function env vars: environment name, SSM parameter paths it reads, public hostname. Never a secret value (C-006) — it reads the parameter itself at runtime. Merged with, and cannot override, the adapter's port variables."
+  description = "Extra api function env vars: LOG_LEVEL and DATABASE_URL_PARAMETER (the pooled parameter's ARN; the API reads the value itself at start-up). Never a secret value or a connection string (C-006). Merged with, and cannot override, API_PORT/AWS_LWA_PORT."
   default     = {}
 }
 
 variable "mcp_port" {
   type        = number
-  description = "Loopback port the mcp function's net/http server listens on. cmd/mcp/main.go derives its listen address from MCP_URL's host, so this module sets MCP_URL to http://127.0.0.1:<mcp_port>/mcp — loopback because the adapter forwards invocations to 127.0.0.1; any other host would bind an address the adapter cannot reach. AWS_LWA_PORT is set to this same value."
+  description = "Loopback port the mcp function's net/http server listens on (cmd/mcp reads MCP_PORT). Sets both MCP_PORT and the adapter's AWS_LWA_PORT to this value, after the caller's settings. MCP_URL is not set here: it is the public address, passed by the caller."
   default     = 8081
   validation {
     condition     = var.mcp_port > 0 && var.mcp_port <= 65535
@@ -140,7 +140,7 @@ variable "mcp_log_retention_in_days" {
 
 variable "mcp_parameter_arns" {
   type        = list(string)
-  description = "SSM parameter ARNs the mcp role may read (ssm:GetParameter/GetParameters) — exactly what this function uses, from WP02's data module outputs via WP09. Never a wildcard (FR-008, C-005)."
+  description = "SSM parameter ARNs the mcp role may read (ssm:GetParameter/GetParameters) — exactly what this function uses, from the data module's outputs. Empty (both environments today: MCP reads no parameter) leaves the statement out. Never a wildcard (FR-008, C-005)."
 }
 
 variable "mcp_kms_key_arn" {
@@ -151,6 +151,6 @@ variable "mcp_kms_key_arn" {
 
 variable "mcp_environment_variables" {
   type        = map(string)
-  description = "Extra mcp function env vars: environment name, SSM parameter paths it reads, public hostname. Never a secret value (C-006) — it reads the parameter itself at runtime. Merged with, and cannot override, MCP_URL/AWS_LWA_PORT."
+  description = "Extra mcp function env vars: AUTH_MODE and MCP_URL (the public address, of which only the hostname is used). Never a secret value (C-006). Merged with, and cannot override, MCP_PORT/AWS_LWA_PORT."
   default     = {}
 }

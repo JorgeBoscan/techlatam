@@ -131,17 +131,14 @@ resource "aws_lambda_function" "mcp" {
   environment {
     variables = merge(
       # Module-owned keys go LAST — see the api function's comment above.
-      # Without this order, var.mcp_environment_variables could replace
-      # MCP_URL outright (review caught a caller setting MCP_URL to an
-      # arbitrary non-loopback host, which the adapter can never reach).
+      # MCP_PORT is the port cmd/mcp binds; AWS_LWA_PORT is where the adapter
+      # forwards each invocation. They are one value so they cannot desync.
+      # MCP_URL is not set here: it is the public address (the server reads
+      # only its hostname), so the environment root passes it.
       var.mcp_environment_variables,
       {
         AWS_LWA_PORT = tostring(var.mcp_port)
-        # cmd/mcp/main.go parses MCP_URL and binds its listener to the
-        # URL's host — loopback, because the adapter forwards invocations
-        # to 127.0.0.1:$AWS_LWA_PORT, and any other host would make the
-        # server try to bind an address the adapter cannot reach.
-        MCP_URL = "http://127.0.0.1:${var.mcp_port}/mcp"
+        MCP_PORT     = tostring(var.mcp_port)
       },
     )
   }
