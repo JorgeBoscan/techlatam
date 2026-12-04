@@ -7,11 +7,11 @@
 // here, carries the credit wording its terms require, and names the
 // employer it is for -- never Get on Board itself -- on
 // RawJob.EmployerName (D-1). This adapter never follows, inspects or
-// stores an apply link a posting carries (C-004), and it decodes none of
-// attributes' seniority, min_salary, max_salary, remote, countries,
-// category_name or tags fields: every one is a field C-002 forbids this
-// mission from interpreting, and the job struct below simply has no
-// field to receive any of them into. A posting's attributes.company
+// stores an apply link a posting carries (C-004). It passes countries,
+// remote_modality, the country and region tag names, min_salary, max_salary
+// and the text sections to RawJob.Facts as sent, and decodes none of
+// seniority, remote, category_name or tags: it must not interpret them, and the job struct
+// below has no field to receive them. A posting's attributes.company
 // names its employer by id only, with no name and no "included" block
 // (verified live, 2026-12-02), so this adapter makes one further request
 // per distinct company, through the same client every job-list request
@@ -21,6 +21,7 @@ package getonbrd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -49,8 +50,14 @@ const attributionType = "job_board"
 // (WP05 prompt, "Get on Board's real wire shape", 2026-12-01):
 // /api/v0/search/jobs, public, no API key. /api/v0/jobs 401s; that path
 // is credentialed and unrelated to this one. query, page and per_page
-// are substituted, in that order, matching the documented param order.
-const endpointTemplate = "https://www.getonbrd.com/api/v0/search/jobs?query=%s&page=%s&per_page=%d"
+// are substituted, in that order, matching the documented param order. The
+// last parameter, expand (its % signs doubled for Sprintf), asks in the same
+// request for the country and region tags to carry their names: without it
+// each tag is an id and a type only (verified live, 2026-12-03). The published
+// API description does not list these two values; if they stop working, tags
+// arrive without names and the jobs are unknown.
+const endpointTemplate = "https://www.getonbrd.com/api/v0/search/jobs?query=%s&page=%s&per_page=%d" +
+	"&expand=%%5B%%22location_tenants%%22%%2C%%22location_regions%%22%%5D"
 
 // searchQuery is this adapter's query parameter value. The endpoint 422s
 // when query is omitted entirely, but whether an empty-but-present value
@@ -155,11 +162,10 @@ type meta struct {
 
 // job is one JSON:API element this adapter consumes: an id (a slug
 // string, not a number), and the subset of attributes and links fields
-// this adapter maps onto RawJob. It has no field for seniority,
-// min_salary, max_salary, remote, countries, category_name, tags or any
-// apply link: this adapter derives nothing from the first group (C-002)
-// and never reads, follows or stores an apply link (C-004) -- there is
-// no field here to decode either into.
+// this adapter maps onto RawJob. It has no field for seniority, remote,
+// category_name, tags or any apply link: this adapter derives nothing from
+// the first group (C-002) and never reads, follows or stores an apply link
+// (C-004) -- there is no field here to decode either into.
 type job struct {
 	ID         string     `json:"id"`
 	Attributes attributes `json:"attributes"`
@@ -182,6 +188,31 @@ type attributes struct {
 	Company     companyRef `json:"company"`
 	Description string     `json:"description"`
 	PublishedAt int64      `json:"published_at"`
+
+	// The members below are facts. They are kept raw, so one wrongly typed
+	// value cannot fail the whole reply (see facts.go in package source).
+	Countries      json.RawMessage `json:"countries"`
+	RemoteModality json.RawMessage `json:"remote_modality"`
+	MinSalary      json.RawMessage `json:"min_salary"`
+	MaxSalary      json.RawMessage `json:"max_salary"`
+	Projects       json.RawMessage `json:"projects"`
+	Functions      json.RawMessage `json:"functions"`
+	Benefits       json.RawMessage `json:"benefits"`
+	Desirable      json.RawMessage `json:"desirable"`
+
+	// The country and region tags (expanded by endpointTemplate), read by addTags.
+	LocationTenants json.RawMessage `json:"location_tenants"`
+	LocationRegions json.RawMessage `json:"location_regions"`
+}
+
+// tagList is one expanded tag list, {"data": [{"attributes": {"name": ...}}]}.
+// Name stays raw so a wrongly typed one is seen, not a decode failure.
+type tagList struct {
+	Data []*struct {
+		Attributes *struct {
+			Name json.RawMessage `json:"name"`
+		} `json:"attributes"`
+	} `json:"data"`
 }
 
 // companyRef is attributes.company's shape: a JSON:API relationship
@@ -352,6 +383,7 @@ func (a *Adapter) translateOne(ctx context.Context, j job, retrievedAt time.Time
 		Title:          source.ClipTitle(j.Attributes.Title),
 		RawDescription: j.Attributes.Description,
 		PostedAt:       parseDate(j.Attributes.PublishedAt),
+		Facts:          facts(j.Attributes),
 		EmployerName:   employer,
 		Attribution: source.Attribution{
 			Name:        publisherName,
@@ -361,6 +393,54 @@ func (a *Adapter) translateOne(ctx context.Context, j job, retrievedAt time.Time
 			RetrievedAt: retrievedAt,
 		},
 	}, nil
+}
+
+// facts passes on what Get on Board sends beyond the description, as sent:
+// the country names (which can be "Remote"), remote_modality as the work
+// mode (remote is not read), the salary bounds, and the four text sections.
+// It sends no currency and no interval, since the source has neither.
+func facts(a attributes) source.Facts {
+	var places source.Places
+	places.LocationList(a.Countries)
+	addTags(&places, a.LocationTenants)
+	addTags(&places, a.LocationRegions)
+	locations, countryCodes := places.Result()
+
+	return source.Facts{
+		Locations:    locations,
+		CountryCodes: countryCodes,
+		WorkMode:     source.WorkMode(a.RemoteModality),
+		Salary:       source.NewSalary(a.MinSalary, a.MaxSalary, nil, nil),
+		ExtraText: source.ExtraText([]string{
+			source.Text(a.Projects), source.Text(a.Functions), source.Text(a.Benefits), source.Text(a.Desirable),
+		}),
+	}
+}
+
+// addTags adds each tag's name as a place, as sent. A list or item that is not
+// sent (missing or null) is skipped; a tag without a usable name (attributes
+// or name missing or null, wrongly typed, empty or blank, as when only ids
+// arrive) or a list of the wrong shape marks the places unusable, so the job
+// is unknown and the run goes on. Never an id as a place.
+func addTags(p *source.Places, raw json.RawMessage) {
+	if !source.Sent(raw) {
+		return
+	}
+	var l tagList
+	if json.Unmarshal(raw, &l) != nil {
+		p.Bad()
+		return
+	}
+	for _, t := range l.Data {
+		if t == nil {
+			continue
+		}
+		if t.Attributes == nil || strings.TrimSpace(source.Text(t.Attributes.Name)) == "" {
+			p.Bad()
+			return
+		}
+		p.Location(t.Attributes.Name)
+	}
 }
 
 // resolveEmployer returns the posting's employer name for companyID, or
@@ -374,9 +454,26 @@ func (a *Adapter) resolveEmployer(ctx context.Context, companyID int64) (string,
 	}
 	name, err := a.resolveCompanyName(ctx, companyID)
 	if err != nil {
-		return "", fmt.Sprintf("company %d: %v", companyID, err)
+		return "", failureReason(ctx, companyID, err)
 	}
 	return clipEmployerName(name), ""
+}
+
+// failureReason is the Rejection reason for a failed company lookup. It is
+// built only from fixed words, the company id, the Go type of each error in
+// err's chain and, when the context ended, the context's own (fixed) error:
+// never err's message nor any wrapped error's, which can quote the reply
+// (a redirect's Location header, a body), and ingestion logs the reason.
+func failureReason(ctx context.Context, companyID int64, err error) string {
+	var types []string
+	for e := err; e != nil; e = errors.Unwrap(e) {
+		types = append(types, fmt.Sprintf("%T", e))
+	}
+	reason := fmt.Sprintf("company %d: lookup failed (%s)", companyID, strings.Join(types, " > "))
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		reason += "; " + ctxErr.Error()
+	}
+	return reason
 }
 
 // resolveCompanyName returns the employer name for a Get on Board

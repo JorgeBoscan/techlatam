@@ -51,10 +51,10 @@ type Source interface {
 }
 
 // RawJob is one posting translated from a source's reply, with nothing
-// interpreted: no seniority, role, skills, salary, work mode, eligibility
-// or currency conversion. Those are derived later, from RawDescription and
-// the structured fields a source already provides (C-002) -- RawJob has
-// no field to hold any of them.
+// interpreted: no seniority, role, skills, eligibility or currency
+// conversion. Those are derived later, from RawDescription and Facts, the
+// structured fields a source already provides (C-002). Facts holds them as
+// the source sent them.
 type RawJob struct {
 	// SourceKey is the adapter's Name().
 	SourceKey string
@@ -93,6 +93,41 @@ type RawJob struct {
 	// (schemas/source.v1.json) needs, including the per-source credit
 	// wording its terms require.
 	Attribution Attribution
+
+	// Facts are the places, work mode, salary and extra text the source
+	// sent, as sent and within the limits in facts.go.
+	Facts Facts
+}
+
+// Facts are a source's own structured statements about a posting. An adapter
+// copies them and interprets nothing: a place stays the text the source
+// sent, a work mode keeps the source's own word, a salary is never
+// converted. A fact the source did not send, or sent in a shape this package
+// cannot read, is empty (nil for the salary and its bounds, never 0), and
+// the posting is kept.
+type Facts struct {
+	// Locations are the place names the source sent, in the order sent.
+	Locations []string
+
+	// CountryCodes are two-letter codes, only where the source sends codes.
+	// A country name belongs in Locations.
+	CountryCodes []string
+
+	// WorkMode is the source's own word, e.g. "remote_local".
+	WorkMode string
+
+	// Salary is nil when the source sent none.
+	Salary *Salary
+
+	// ExtraText is text a source keeps outside its description (lists,
+	// benefits and the like), in the order sent.
+	ExtraText []string
+}
+
+// Salary is a source's pay range as sent. A nil bound was not sent.
+type Salary struct {
+	Min, Max           *float64
+	Currency, Interval string
 }
 
 // Attribution carries the facts schemas/source.v1.json requires, named to

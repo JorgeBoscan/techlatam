@@ -49,14 +49,15 @@ func TestGetOnBrd_ContractTests(t *testing.T) {
 			a.PrimeCompanyName(testCompanyID, testCompanyName)
 			return a
 		},
-		Target:             "1",
-		FixtureDir:         "testdata",
-		NormalJobCount:     2,
-		AttributionType:    "job_board",
-		AttributionName:    "Get on Board",
-		LinkShape:          isOwnPage,
-		WrongLinkFixture:   "wrong_host.json",
-		ExpectedRequestURI: "/api/v0/search/jobs?query=&page=1&per_page=50",
+		Target:           "1",
+		FixtureDir:       "testdata",
+		NormalJobCount:   2,
+		AttributionType:  "job_board",
+		AttributionName:  "Get on Board",
+		LinkShape:        isOwnPage,
+		WrongLinkFixture: "wrong_host.json",
+		ExpectedRequestURI: "/api/v0/search/jobs?query=&page=1&per_page=50" +
+			"&expand=%5B%22location_tenants%22%2C%22location_regions%22%5D",
 	})
 }
 

@@ -61,11 +61,15 @@ type reply struct {
 
 // job is the subset of one Greenhouse posting this adapter consumes.
 type job struct {
-	ID               int64  `json:"id"`
-	Title            string `json:"title"`
-	AbsoluteURL      string `json:"absolute_url"`
-	Content          string `json:"content"`
-	FirstPublishedAt string `json:"first_published_at"`
+	ID          int64  `json:"id"`
+	Title       string `json:"title"`
+	AbsoluteURL string `json:"absolute_url"`
+	Content     string `json:"content"`
+
+	// FirstPublished and Location are kept raw, so one wrongly typed value
+	// cannot fail the whole reply (source.Text and source.Places read them).
+	FirstPublished json.RawMessage `json:"first_published"`
+	Location       json.RawMessage `json:"location"`
 }
 
 // New builds Greenhouse's source.Source from the one client every source
@@ -145,7 +149,8 @@ func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejecti
 		URL:            j.AbsoluteURL,
 		Title:          source.ClipTitle(j.Title),
 		RawDescription: j.Content,
-		PostedAt:       parseDate(j.FirstPublishedAt),
+		PostedAt:       parseDate(source.Text(j.FirstPublished)),
+		Facts:          facts(j),
 		Attribution: source.Attribution{
 			Name:        publisherName,
 			Type:        "ats",
@@ -153,6 +158,15 @@ func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejecti
 			RetrievedAt: retrievedAt,
 		},
 	}, nil
+}
+
+// facts passes on the one fact Greenhouse sends: location.name, as sent.
+// Its reply has no work mode or salary (research.md).
+func facts(j job) source.Facts {
+	var p source.Places
+	p.Location(j.Location, "name")
+	locations, countryCodes := p.Result()
+	return source.Facts{Locations: locations, CountryCodes: countryCodes}
 }
 
 // isEmployerPage reports whether rawURL's host is employerPageDomain
@@ -167,12 +181,12 @@ func isEmployerPage(rawURL string) bool {
 	return host == employerPageDomain || strings.HasSuffix(host, "."+employerPageDomain)
 }
 
-// parseDate parses Greenhouse's first_published_at, an RFC 3339 timestamp.
+// parseDate parses Greenhouse's first_published, an RFC 3339 timestamp.
 // An absent value leaves PostedAt at its zero value, which means "the
 // source states no date" -- never replaced by the moment this run
 // collected the posting. A value that is present but fails to parse is
-// treated the same as absent (zero), a deliberate choice: an unparseable
-// date is a data-quality defect in that one field, not evidence the
+// treated the same as absent (zero), as is a first_published of another type
+// than text, a deliberate choice: an unreadable date is a data-quality defect in that one field, not evidence the
 // posting itself is unusable, so it does not go through Rejection the
 // way a missing link does.
 func parseDate(s string) time.Time {

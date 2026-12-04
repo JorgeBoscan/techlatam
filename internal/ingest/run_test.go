@@ -477,7 +477,7 @@ func runGreenhouseHandler(delay time.Duration, counter, hostCounter *runCounter)
 		slug := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/boards/"), "/jobs")
 		body := fmt.Sprintf(
 			`{"jobs":[{"id":1,"title":"Role","absolute_url":"https://boards.greenhouse.io/%s/jobs/1",`+
-				`"content":"<p>d</p>","first_published_at":"2026-10-01T09:00:00Z"}],"meta":{"total":1}}`,
+				`"content":"<p>d</p>","first_published":"2026-10-01T09:00:00Z"}],"meta":{"total":1}}`,
 			slug,
 		)
 		_, _ = w.Write([]byte(body)) //nolint:gosec // test fixture body (JSON), not user-facing HTML; no XSS surface
@@ -1013,8 +1013,9 @@ func TestRunIngestion_PartialBoardSecondPageFails(t *testing.T) {
 	if gob.Outcome != "partial" {
 		t.Errorf("getonbrd outcome = %q, want %q", gob.Outcome, "partial")
 	}
-	if !strings.Contains(gob.Error, "2") {
-		t.Errorf("getonbrd error = %q, want it to name the failing page", gob.Error)
+	// The error text is the safe form: the task and an error type, never the failing page's own error.
+	if !strings.Contains(gob.Error, `getonbrd board, starting at page "1": error type `) {
+		t.Errorf("getonbrd error = %q, want the task and an error type", gob.Error)
 	}
 }
 

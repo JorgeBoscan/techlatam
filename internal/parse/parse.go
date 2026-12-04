@@ -1,0 +1,189 @@
+package parse
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+)
+
+const (
+	unknown   = "unknown"
+	originAPI = "api"
+
+	remote = "remote"
+	hybrid = "hybrid"
+	onsite = "onsite"
+)
+
+// brackets finds the text inside round or square brackets, without nesting.
+var brackets = regexp.MustCompile(`\(([^()]*)\)|\[([^\[\]]*)\]`)
+
+// sourceWorkModes maps the work mode a source sends (lower case) to ours.
+// Anything else, including "unspecified", falls to the text rules.
+var sourceWorkModes = map[string]string{
+	"remote":       remote,
+	"remote_local": remote,
+	"fully_remote": remote,
+	"no_remote":    onsite,
+	"hybrid":       hybrid,
+	"onsite":       onsite,
+	"on-site":      onsite,
+}
+
+// Input is one job as the parser sees it. Text is the full plain text,
+// already including any extra text a source sent. Locations are the places as
+// sent; the parser reads only a work-mode word in brackets from them.
+type Input struct {
+	Title     string
+	Text      string
+	WorkMode  string
+	Locations []string
+	Salary    *SalaryFact
+}
+
+// SalaryFact is the salary a source sent, unchanged. It has the same fields as
+// source.Salary, so a conversion between them compiles.
+type SalaryFact struct {
+	Min, Max *float64
+	Currency string
+	Interval string
+}
+
+// Field is one text feature: a value and where it came from. Origin is empty
+// (and left out of the JSON) when the value is unknown.
+type Field struct {
+	Value  string `json:"value"`
+	Origin string `json:"origin,omitempty"`
+}
+
+// Salary is the published salary. Missing parts are null or "unknown". Origin
+// is "api" when min or max is known, and empty otherwise.
+type Salary struct {
+	Min      *float64 `json:"min"`
+	Max      *float64 `json:"max"`
+	Currency string   `json:"currency"`
+	Period   string   `json:"period"`
+	Basis    string   `json:"basis"`
+	Origin   string   `json:"origin,omitempty"`
+}
+
+// RedFlag names a matched phrase by rule id and language, never by its text.
+type RedFlag struct {
+	ID   string `json:"id"`
+	Lang string `json:"lang"`
+}
+
+// Features is stored as job_features.features_json (schemas/job_features.v1.json).
+type Features struct {
+	WorkMode  Field     `json:"work_mode"`
+	Seniority Field     `json:"seniority"`
+	Salary    Salary    `json:"salary"`
+	RedFlags  []RedFlag `json:"red_flags"`
+}
+
+// document is the title and the text of one job, each with its folded copy.
+type document struct {
+	hidden
+	title, text haystack
+}
+
+// Parse reads the features of one job. It is pure and safe for concurrent use.
+func (p *Parser) Parse(in Input) Features {
+	doc := newDocument(in)
+	return Features{
+		WorkMode:  p.workMode(in, doc),
+		Seniority: p.seniority(doc.title),
+		Salary:    parseSalary(in.Salary),
+		RedFlags:  p.redFlags(doc),
+	}
+}
+
+func newDocument(in Input) document {
+	return document{title: newHaystack(in.Title), text: newHaystack(in.Text)}
+}
+
+// matchesAny reports whether the pattern matches the title or the text.
+func (d document) matchesAny(p pattern) bool {
+	return p.matches(d.title) || p.matches(d.text)
+}
+
+// workMode: the source field wins; then a work-mode word in brackets in a
+// location ("Chile (Hybrid)"); then the text rules. In each step two different
+// outputs are a conflict, so unknown.
+func (p *Parser) workMode(in Input, doc document) Field {
+	if mode, ok := sourceWorkModes[strings.ToLower(strings.TrimSpace(in.WorkMode))]; ok {
+		return Field{Value: mode, Origin: originAPI}
+	}
+	if f, found := p.modeFrom(bracketTexts(in.Locations)...); found {
+		return f
+	}
+	f, _ := p.modeFrom(doc.title, doc.text)
+	return f
+}
+
+// modeFrom applies the work-mode rules to the texts. found is false when no rule
+// matched; a conflict is found, with the value unknown.
+func (p *Parser) modeFrom(texts ...haystack) (f Field, found bool) {
+	ids := map[string]string{} // output -> id of the first rule in the file that gave it
+	for _, r := range p.ruleSet().workModeRules {
+		if _, seen := ids[r.output]; !seen && slices.ContainsFunc(texts, r.pat.matches) {
+			ids[r.output] = r.id
+		}
+	}
+	for output, id := range ids {
+		if len(ids) == 1 {
+			return Field{Value: output, Origin: "rule:" + id}, true
+		}
+	}
+	return Field{Value: unknown}, len(ids) > 0
+}
+
+// bracketTexts is the text inside the brackets of the locations; text outside
+// a bracket is left out.
+func bracketTexts(locations []string) []haystack {
+	var out []haystack
+	for _, loc := range locations {
+		for _, m := range brackets.FindAllString(loc, -1) {
+			out = append(out, newHaystack(m[1:len(m)-1]))
+		}
+	}
+	return out
+}
+
+// seniority reads the title only. The match that starts earliest wins; rules
+// starting at the same place with different outputs are a conflict, and equal
+// outputs use the first of those rules in the file.
+func (p *Parser) seniority(title haystack) Field {
+	best := -1
+	var winner rule
+	conflict := false
+	for _, r := range p.ruleSet().seniorityRules {
+		var loc []int
+		if r.pat.mayMatch(title) {
+			loc = r.pat.re.FindStringIndex(title.raw)
+		}
+		switch {
+		case loc == nil:
+		case best == -1 || loc[0] < best:
+			best, winner, conflict = loc[0], r, false
+		case loc[0] == best && r.output != winner.output:
+			conflict = true
+		}
+	}
+	if best == -1 || conflict {
+		return Field{Value: unknown}
+	}
+	return Field{Value: winner.output, Origin: "rule:" + winner.id}
+}
+
+// redFlags finds every flag in the title or the text, in every language. The
+// flags are already sorted by id and free of duplicates.
+func (p *Parser) redFlags(doc document) []RedFlag {
+	found := []RedFlag{}
+	for _, f := range p.ruleSet().flags {
+		if doc.matchesAny(f.pat) {
+			found = append(found, RedFlag{ID: f.id, Lang: f.lang})
+		}
+	}
+	return found
+}

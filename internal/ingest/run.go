@@ -34,6 +34,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/source/ashby"
@@ -69,6 +70,11 @@ const maxBoardPages = 200
 // posting's description.
 const maxErrorChars = 500
 
+// errUnsaved is the failure of a task with a job that could not be stored. The
+// count is in the source's error text; nothing about the job is. Its type is
+// what the safe error text names (see safeErrorText).
+var errUnsaved error = unsavedError{}
+
 // Deps carries everything RunIngestion needs, injected rather than read
 // from a global or from time.Now() -- so a test can supply an httptest
 // client, an in-memory clock, and its own database connection pool
@@ -96,6 +102,15 @@ type Deps struct {
 	// time.Now() read inline, so a test can hold a day fixed or advance
 	// it (T055 step 3).
 	Now func() time.Time
+
+	// Parser, Gazetteer and Evaluator read each job (mission v0-03). With no
+	// Parser the run behaves as in v0-02: no features are read, the
+	// fingerprint has no facts, stored features stay as they are, regions are
+	// not replaced and no Gazetteer is needed. A Parser without a Gazetteer
+	// is an error before any request. The zero Evaluator means geo.Unknown.
+	Parser    Parser
+	Gazetteer *geo.Gazetteer
+	Evaluator geo.Evaluator
 }
 
 // SourceOutcome is one enabled source's part of a run's RunResult: what
@@ -109,6 +124,12 @@ type SourceOutcome struct {
 	Stored   int
 	Updated  int
 	Rejected int
+	// Crashed counts jobs stored with unknown features because their parse
+	// crashed or gave a result that breaks its schema; Unsaved counts jobs
+	// that could not be stored at all. Either makes the outcome partial or
+	// failed, never ok.
+	Crashed int
+	Unsaved int
 }
 
 // TargetTrust is one task's verdict: whether its reply succeeded, and
@@ -127,6 +148,19 @@ type TargetTrust struct {
 type RunResult struct {
 	Sources []SourceOutcome
 	Targets []TargetTrust
+}
+
+// unsavedError is the type of errUnsaved.
+type unsavedError struct{}
+
+// storedJobs is what storeJobs did for one task. The counts of damaged jobs
+// are in the accumulator the moment they happen, never only here, so no way
+// out of a task can lose them.
+type storedJobs struct {
+	urls    []string // every posting that reached the database, crashed ones included
+	saved   int      // jobs saved, crashed ones included; a refused posting is not a saved job
+	crashed int
+	unsaved int
 }
 
 // adapterSet is every adapter RunIngestion built for this run, keyed by
@@ -154,6 +188,7 @@ type adapterSet struct {
 // tasks of each".
 type sourceTally struct {
 	returned, stored, updated, rejected int
+	crashed, unsaved                    int
 	anySuccess, anyFailure              bool
 	failures                            []string
 }
@@ -167,6 +202,36 @@ type accumulator struct {
 	mu      sync.Mutex
 	sources map[string]*sourceTally
 	targets []TargetTrust
+}
+
+func (unsavedError) Error() string { return "some jobs could not be stored" }
+
+// failure is why a task did not fully work, or nil: the store's own error (a
+// cancelled or timed-out context), else the fetch's, else jobs left unsaved.
+func (s storedJobs) failure(storeErr, fetchErr error) error {
+	switch {
+	case storeErr != nil:
+		return storeErr
+	case fetchErr != nil:
+		return fetchErr
+	case s.unsaved > 0:
+		return errUnsaved
+	}
+	return nil
+}
+
+// partial says whether a task that failed still worked in part. A task with a
+// crashed or unsaved job worked when it saved a job; refused postings do not
+// count. Otherwise only v0-02's own case is partial: a later page failed after
+// pages that answered.
+func (s storedJobs) partial(laterPageFailed bool) bool {
+	damaged := s.crashed > 0 || s.unsaved > 0
+	return damaged && s.saved > 0 || laterPageFailed && !damaged
+}
+
+// parsing is the part of Deps that reads a job.
+func (d Deps) parsing() Parsing {
+	return Parsing{Parser: d.Parser, Gazetteer: d.Gazetteer, Evaluator: d.Evaluator}
 }
 
 // buildAdapters wires deps.Client into one adapter per enabled source in
@@ -210,8 +275,14 @@ func buildAdapters(deps Deps) (adapterSet, error) {
 // source -- when at least one source did not finish cleanly, so a
 // caller's exit status reflects it without reading the record (FR-017).
 func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, error) {
+	if err := deps.parsing().check(); err != nil {
+		return RunResult{}, err
+	}
 	adapters, err := buildAdapters(deps)
 	if err != nil {
+		return RunResult{}, err
+	}
+	if err = replaceRegions(ctx, deps); err != nil {
 		return RunResult{}, err
 	}
 
@@ -253,7 +324,7 @@ func startSources(
 		}
 		skip, skipErr := resumeSkip(ctx, q, s.Key, now)
 		if skipErr != nil {
-			return nil, nil, fmt.Errorf("ingest: run: resume check %q: %w", s.Key, skipErr)
+			return nil, nil, fmt.Errorf("ingest: run: resume check %q (%s)", s.Key, safeErrorText(skipErr))
 		}
 		if skip {
 			continue
@@ -261,7 +332,7 @@ func startSources(
 		if startErr := q.StartSourceRun(ctx, store.StartSourceRunParams{
 			Source: s.Key, StartedAt: pgtype.Timestamptz{Time: now, Valid: true},
 		}); startErr != nil {
-			return nil, nil, fmt.Errorf("ingest: run: start %q: %w", s.Key, startErr)
+			return nil, nil, fmt.Errorf("ingest: run: start %q (%s)", s.Key, safeErrorText(startErr))
 		}
 		active = append(active, s.Key)
 		acc.ensure(s.Key) // guarantee a row even for a source with zero tasks today
@@ -283,7 +354,7 @@ func resumeSkip(ctx context.Context, q *store.Queries, src string, now time.Time
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}
-		return false, fmt.Errorf("get source run %q: %w", src, err)
+		return false, err
 	}
 	if row.Outcome != "ok" || !row.FinishedAt.Valid {
 		return false, nil
@@ -359,23 +430,33 @@ func runOneTask(ctx context.Context, task Task, deps Deps, adapters adapterSet, 
 	}
 
 	q := store.New(deps.DB)
-	urls, storeErr := storeJobs(taskCtx, deps, q, task, jobs, rejections, acc)
-	if storeErr != nil {
-		acc.fail(task, storeErr)
-		return
+	stored, storeErr := storeJobs(taskCtx, deps, q, task, jobs, rejections, acc)
+	err := stored.failure(storeErr, fetchErr)
+	if err == nil {
+		err = promoteCurated(taskCtx, q, task, deps.Now())
 	}
-	if fetchErr != nil {
-		acc.partialFail(task, fetchErr)
-		return
+	switch {
+	case err == nil:
+		acc.succeed(task, stored.urls)
+	case stored.partial(storeErr == nil && fetchErr != nil):
+		// Whatever was saved stays saved, but the task says nothing about what
+		// the target no longer publishes: untrusted, so nothing closes.
+		acc.partialFail(task, err)
+	default:
+		acc.fail(task, err)
 	}
+}
 
-	if task.isCuratedCompany() {
-		if err := Promote(taskCtx, q, task.Company, deps.Now()); err != nil {
-			acc.fail(task, fmt.Errorf("promote: %w", err))
-			return
-		}
+// promoteCurated marks a curated company as having answered; any other target
+// has nothing to promote.
+func promoteCurated(ctx context.Context, q *store.Queries, task Task, now time.Time) error {
+	if !task.isCuratedCompany() {
+		return nil
 	}
-	acc.succeed(task, urls)
+	if err := Promote(ctx, q, task.Company, now); err != nil {
+		return fmt.Errorf("promote: %w", err)
+	}
+	return nil
 }
 
 // fetchTarget dispatches task to its adapter: a board-kind task walks
@@ -430,34 +511,68 @@ func walkBoard(
 
 // storeJobs upserts every job this task's reply translated and converts
 // every rejection the adapter itself reported (RejectAdapter), tallying
-// both against acc. It returns the URLs of every posting that reached
-// the database (new, changed, reopened or unchanged) -- never a
-// rejected one -- for the caller's trust verdict.
+// both against acc as it goes. A job that cannot be stored is counted and
+// logged by link and error type, and the rest of the task goes on: one bad
+// job must not hide the others. A job that fails because the context ended
+// is not one of those: as in v0-02 the task stops there with that error,
+// and nothing after it is counted, with what was done so far.
 func storeJobs(
 	ctx context.Context, deps Deps, q *store.Queries, task Task, jobs []source.RawJob, rejections []source.Rejection,
 	acc *accumulator,
-) ([]string, error) {
-	urls := make([]string, 0, len(jobs))
+) (storedJobs, error) {
+	out := storedJobs{urls: make([]string, 0, len(jobs))}
 	for _, raw := range jobs {
-		companyID, err := companyIDFor(ctx, q, task, raw)
+		res, err := storeOne(ctx, deps, q, task, raw)
 		if err != nil {
-			return nil, err
+			if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
+				return out, err
+			}
+			out.unsaved++
+			acc.addDamage(task.Source, 0, 1)
+			slog.Warn(
+				"ingest: job not stored",
+				"source",
+				task.Source,
+				"url",
+				logLink(raw.URL),
+				"error_type",
+				errType(err),
+			)
+			continue
 		}
-		res, err := Upsert(ctx, deps.DB, deps.Validator, companyID, raw, deps.Limits)
-		if err != nil {
-			return nil, err
-		}
-		acc.addOutcome(task.Source, res.Outcome)
-		if res.Outcome != OutcomeRejected {
-			urls = append(urls, res.URL)
-		}
+		out.record(acc, task.Source, res)
 	}
 	for _, rej := range rejections {
 		RejectAdapter(task.Source, rej)
 		acc.addOutcome(task.Source, OutcomeRejected)
 	}
 	acc.addReturned(task.Source, len(jobs)+len(rejections))
-	return urls, nil
+	return out, nil
+}
+
+// record tallies one job that reached Upsert: a refused one only counts as
+// refused; any other is saved, and a crashed one is also counted as damaged.
+func (s *storedJobs) record(acc *accumulator, src string, res Result) {
+	if res.Crashed {
+		s.crashed++
+		acc.addDamage(src, 1, 0)
+		slog.Warn("ingest: job stored with unknown features", "source", src, "url", logLink(res.URL))
+	}
+	acc.addOutcome(src, res.Outcome)
+	if res.Outcome != OutcomeRejected {
+		s.saved++
+		s.urls = append(s.urls, res.URL)
+	}
+}
+
+// storeOne resolves one job's company and upserts it.
+func storeOne(ctx context.Context, deps Deps, q *store.Queries, task Task, raw source.RawJob) (Result, error) {
+	raw = sanitizeRaw(raw)
+	companyID, err := companyIDFor(ctx, q, task, raw)
+	if err != nil {
+		return Result{}, err
+	}
+	return Upsert(ctx, deps.DB, deps.Validator, companyID, raw, deps.Limits, deps.parsing())
 }
 
 // companyIDFor resolves the company id Upsert needs: a curated company's
@@ -498,13 +613,17 @@ func finishSources(
 			FinishedAt: pgtype.Timestamptz{Time: now, Valid: true},
 			Error:      optionalText(errText),
 		}); finishErr != nil {
-			slog.Error("ingest: run: finish source run failed", "source", src, "error", finishErr)
+			slog.Error("ingest: run: finish source run failed", "source", src, "error_type", errType(finishErr))
 		}
 
 		result.Sources = append(result.Sources, SourceOutcome{
 			Source: src, Outcome: outcome, Error: errText,
 			Returned: t.returned, Stored: t.stored, Updated: t.updated, Rejected: t.rejected,
+			Crashed: t.crashed, Unsaved: t.unsaved,
 		})
+		if t.crashed > 0 || t.unsaved > 0 {
+			slog.Warn("ingest: run: damaged jobs", "source", src, "crashed", t.crashed, "unsaved", t.unsaved)
+		}
 		if outcome != "ok" {
 			failed = append(failed, src)
 		}
@@ -514,29 +633,38 @@ func finishSources(
 }
 
 // classify decides one source's outcome from its tally (T053 step 3): no
-// failure at all is 'ok' with no error; a failure with nothing ever
-// succeeding is 'failed'; a failure alongside at least one success --
+// failure and no damaged job is 'ok' with no error; a failure with nothing
+// ever succeeding is 'failed'; a failure alongside at least one success --
 // whether that is a second company answering while a first one did not,
 // or the same board-kind task's earlier pages answering before a later
-// one failed -- is 'partial'. A non-'ok' outcome always carries a
-// non-empty, length-bounded error text (source_runs' own check
-// constraint; T053 steps 4-5).
+// one failed -- is 'partial'. A crashed or unsaved job is a failure too: a
+// source that lost any job is never 'ok'. A non-'ok' outcome always carries
+// a non-empty, length-bounded error text (source_runs' own check
+// constraint; T053 steps 4-5), and when jobs were damaged the two counts
+// come first, so the cut keeps them.
 func classify(t sourceTally) (outcome, errText string) {
-	if !t.anyFailure {
+	damaged := t.crashed > 0 || t.unsaved > 0
+	if !t.anyFailure && !damaged {
 		return "ok", ""
 	}
-	text := truncateError(strings.Join(t.failures, "; "))
+	text := strings.Join(t.failures, "; ")
+	if damaged {
+		text = strings.TrimSuffix(
+			fmt.Sprintf("crashed jobs: %d; unsaved jobs: %d; %s", t.crashed, t.unsaved, text),
+			"; ",
+		)
+	}
+	text = truncateError(text)
 	if !t.anySuccess {
 		return "failed", text
 	}
 	return "partial", text
 }
 
-// truncateError clips s to maxErrorChars on a rune boundary -- the
-// failure text is built from adapter and upsert errors, which name a
-// status code, a target or a field, never a posting's description
-// (C-006), but it is still third-party-influenced and must never reach
-// the database unbounded.
+// truncateError clips s to maxErrorChars on a rune boundary. The failure
+// text is already the safe form (safeErrorText: task, error type and the
+// context's own error, never an error's message), but it grows with the
+// number of failed targets and must never reach the database unbounded.
 func truncateError(s string) string {
 	r := []rune(s)
 	if len(r) <= maxErrorChars {
@@ -592,6 +720,15 @@ func (a *accumulator) addOutcome(src string, outcome Outcome) {
 	}
 }
 
+// addDamage adds one task's crashed and unsaved jobs to src's tally.
+func (a *accumulator) addDamage(src string, crashed, unsaved int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	t := a.ensureLocked(src)
+	t.crashed += crashed
+	t.unsaved += unsaved
+}
+
 // addReturned adds n to src's "postings the source returned" count: the
 // jobs an adapter translated plus the rejections it reported, since both
 // were present in the reply (data-model.md's own description of
@@ -613,10 +750,10 @@ func (a *accumulator) succeed(task Task, urls []string) {
 }
 
 // fail records task as a total failure -- nothing of it succeeded: a
-// failure for its source and no success, the failure logged once (never
-// the posting text a rejection might otherwise carry -- err here is
-// always an adapter or upsert error naming a status, a target or a
-// field, per C-006), and an untrusted verdict with no URLs.
+// failure for its source and no success, the failure logged once, and an
+// untrusted verdict with no URLs. err's message is never used, because
+// it can quote a reply or a database value: only the safe form of it is
+// logged and recorded (safeErrorText).
 func (a *accumulator) fail(task Task, err error) {
 	a.recordFailure(task, err)
 	a.addTrust(task, false, nil)
@@ -643,9 +780,26 @@ func (a *accumulator) recordFailure(task Task, err error) {
 	a.mu.Lock()
 	t := a.ensureLocked(task.Source)
 	t.anyFailure = true
-	t.failures = append(t.failures, fmt.Sprintf("%s: %v", task, err))
+	safe := safeErrorText(err)
+	t.failures = append(t.failures, fmt.Sprintf("%s: %s", task, safe))
 	a.mu.Unlock()
-	slog.Warn("ingest: run: task failed", "source", task.Source, "target", task.Target, "error", err)
+	slog.Warn("ingest: run: task failed", "source", task.Source, "target", task.Target, "error", safe)
+}
+
+// safeErrorText is the only form in which a task's error is logged, returned or
+// stored. An error's own text can carry what a source's reply or a database
+// quoted (an employer name, a posting's title), and no list of known errors can
+// promise otherwise, so the text is never used: only the type of the innermost
+// error and the context's own error (deadline exceeded or canceled), which are
+// fixed words. The task, which names curated data only, is added by the caller.
+func safeErrorText(err error) string {
+	text := "error type " + errType(err)
+	for _, ctxErr := range []error{context.DeadlineExceeded, context.Canceled} {
+		if errors.Is(err, ctxErr) {
+			text += "; " + ctxErr.Error()
+		}
+	}
+	return text
 }
 
 // addTrust appends task's per-target trust verdict.

@@ -1,13 +1,10 @@
 // Package ashby adapts Ashby's public job-board API into source.RawJob
 // values. See docs/ARCHITECTURE.md §6.1 and contracts/source-adapter.md.
 // It translates one company's reply and does nothing else: no database
-// write, no interpretation of any field -- including the compensation
-// data Ashby returns structurally when includeCompensation=true is set.
-// This adapter derives nothing from it (C-002, C-003: the parsing
-// mission owns that), and the cleanest way to guarantee that is to never
-// decode it into any field in the first place -- the job struct below
-// has none, so a compensation-laden reply is translated exactly like any
-// other.
+// write, no interpretation of any field. The places, work mode and salary
+// Ashby sends (includeCompensation=true adds the salary) go to RawJob.Facts
+// as sent; deriving anything from them is the parsing mission's work
+// (C-002, C-003).
 package ashby
 
 import (
@@ -15,6 +12,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,8 +31,8 @@ const sourceKey = "ashby"
 const publisherName = "Ashby"
 
 // endpointTemplate is Ashby's job-board endpoint (ARCHITECTURE §6.1).
-// includeCompensation=true adds a "compensation" key to the reply; this
-// adapter reads nothing from it (see the package doc).
+// includeCompensation=true adds a "compensation" key to the reply, which
+// facts reads the salary from.
 const endpointTemplate = "https://api.ashbyhq.com/posting-api/job-board/%s?includeCompensation=true"
 
 // employerPageDomain is the domain (or its subdomain) a posting's jobUrl
@@ -67,6 +66,14 @@ type job struct {
 	DescriptionHTML  string `json:"descriptionHtml"`
 	DescriptionPlain string `json:"descriptionPlain"`
 	PublishedAt      string `json:"publishedAt"`
+
+	// The members below are facts. They are kept raw, so one wrongly typed
+	// value cannot fail the whole reply (see facts.go in package source).
+	Location           json.RawMessage `json:"location"`
+	SecondaryLocations json.RawMessage `json:"secondaryLocations"`
+	Address            json.RawMessage `json:"address"`
+	WorkplaceType      json.RawMessage `json:"workplaceType"`
+	Compensation       json.RawMessage `json:"compensation"`
 }
 
 // New builds Ashby's source.Source from the one client every source task
@@ -146,6 +153,7 @@ func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejecti
 		Title:          source.ClipTitle(j.Title),
 		RawDescription: description(j),
 		PostedAt:       parseDate(j.PublishedAt),
+		Facts:          facts(j),
 		Attribution: source.Attribution{
 			Name:        publisherName,
 			Type:        "ats",
@@ -153,6 +161,65 @@ func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejecti
 			RetrievedAt: retrievedAt,
 		},
 	}, nil
+}
+
+// facts passes on what Ashby sends beyond the description, as sent. Every
+// place is a name, including address.postalAddress.addressCountry, which
+// Ashby sends as a country name and not a code, so no country code is
+// produced. The work mode is workplaceType; isRemote is not read.
+func facts(j job) source.Facts {
+	var places source.Places
+	places.Location(j.Location)
+	secondary, err := source.Items(j.SecondaryLocations)
+	if err != nil {
+		places.Bad()
+	}
+	for _, item := range secondary {
+		places.Location(item, "location")
+	}
+	places.Location(j.Address, "postalAddress", "addressCountry")
+	names, codes := places.Result()
+
+	return source.Facts{
+		Locations:    names,
+		CountryCodes: codes,
+		WorkMode:     source.WorkMode(j.WorkplaceType),
+		Salary:       salary(j.Compensation),
+	}
+}
+
+// salary returns the pay of the compensation parts of type "Salary" and no
+// other: bonus, equity and the like are not salary. A Salary part that sent
+// none of its four values is skipped. A part that sent something unreadable
+// still counts as a statement: if another Salary part differs from it in
+// anything, the posting states no single salary and none is sent.
+func salary(compensation json.RawMessage) *source.Salary {
+	parts, _ := source.Items(source.Field(compensation, "summaryComponents"))
+	var found *source.Salary
+	for _, part := range parts {
+		if source.Text(source.Field(part, "compensationType")) != "Salary" {
+			continue
+		}
+		values := []json.RawMessage{
+			source.Field(part, "minValue"), source.Field(part, "maxValue"),
+			source.Field(part, "currencyCode"), source.Field(part, "interval"),
+		}
+		if !slices.ContainsFunc(values, source.Sent) {
+			continue
+		}
+		s := source.NewSalary(values[0], values[1], values[2], values[3])
+		if s == nil {
+			s = &source.Salary{} // sent, but nothing in it was readable
+		}
+		if found != nil && !reflect.DeepEqual(found, s) {
+			return nil
+		}
+		found = s
+	}
+	if found == nil || *found == (source.Salary{}) {
+		return nil
+	}
+	return found
 }
 
 // description passes j's description through untouched, preferring

@@ -1,0 +1,124 @@
+// Package ingest: this file (sanitize.go, mission v0-03 WP06) holds the
+// small helpers that make a third-party string safe to store and to log.
+package ingest
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/JorgeBoscan/techlatam/internal/source"
+)
+
+// maxPlaceChars is the longest unresolved place that is recorded (FR-016).
+const maxPlaceChars = 200
+
+// What a log line may say about a link or an id of a posting (T017). A value
+// that does not fit is replaced by a fixed word.
+const (
+	maxLoggedLinkChars = 200
+	maxLoggedIDChars   = 128
+	unloggedLink       = "link-not-logged"
+	unloggedID         = "id-not-logged"
+	idChars            = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+)
+
+// cleanString makes s storable: Postgres rejects a NUL character in text
+// and in jsonb, and rejects bytes that are not valid UTF-8, so a job whose
+// location or title carried either would otherwise be lost whole.
+func cleanString(s string) string {
+	if strings.IndexByte(s, 0) >= 0 {
+		s = strings.ReplaceAll(s, "\x00", "")
+	}
+	return strings.ToValidUTF8(s, "�")
+}
+
+// cutChars keeps the first n characters of s, never half of one.
+func cutChars(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
+}
+
+// sanitizeRaw cleans every string of raw that reaches the database. Facts
+// are left alone: a place is cleaned where it is recorded (cleanPlaces), and
+// the rest are only read, never stored.
+func sanitizeRaw(raw source.RawJob) source.RawJob {
+	raw.SourceKey = cleanString(raw.SourceKey)
+	raw.ExternalID = cleanString(raw.ExternalID)
+	raw.URL = cleanString(raw.URL)
+	raw.Title = cleanString(raw.Title)
+	raw.RawDescription = cleanString(raw.RawDescription)
+	raw.EmployerName = cleanString(raw.EmployerName)
+	raw.Attribution.Name = cleanString(raw.Attribution.Name)
+	raw.Attribution.URL = cleanString(raw.Attribution.URL)
+	return raw
+}
+
+// cleanPlaces prepares unresolved places for counting: cleaned, cut to
+// maxPlaceChars, without empty ones or repeats, and sorted. The sort is what
+// keeps two jobs that count the same places at the same time from locking
+// them in opposite orders (store.CountUnresolvedPlaces).
+func cleanPlaces(places []string) []string {
+	out := make([]string, 0, len(places))
+	for _, place := range places {
+		if place = cutChars(cleanString(place), maxPlaceChars); place != "" {
+			out = append(out, place)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// logLink is the only form in which a posting's link is logged: an https link
+// with a host and no user info, query or fragment, cut to maxLoggedLinkChars;
+// anything else (free text, another scheme, a link with a secret in it) is the
+// fixed word unloggedLink. Every real link of the four sources fits, except one
+// with a query (a Greenhouse employer's own site, "?gh_jid=...").
+// Known limit: the path of an https link can still carry words; T017 allows links.
+func logLink(link string) string {
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		strings.ContainsAny(link, "?#") || !isPlainASCII(link) {
+		return unloggedLink
+	}
+	return cutChars(link, maxLoggedLinkChars)
+}
+
+// isPlainASCII reports whether every byte of s is a visible ASCII character: no
+// space, no control character, no newline.
+func isPlainASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] <= ' ' || s[i] > '~' {
+			return false
+		}
+	}
+	return true
+}
+
+// logID is the only form in which a posting's id is logged: short, and made of
+// letters, digits, "-" and "_" (numbers, UUIDs and slugs, which are all the
+// four sources use); anything else is the fixed word unloggedID.
+func logID(id string) string {
+	if len(id) > maxLoggedIDChars || strings.Trim(id, idChars) != "" {
+		return unloggedID
+	}
+	return id
+}
+
+// errType names the type of err's innermost error. It is all a log or a run
+// record may say about a failed job: a database error's text can quote the
+// value that broke it, and that value is job text.
+func errType(err error) string {
+	for {
+		next := errors.Unwrap(err)
+		if next == nil {
+			return fmt.Sprintf("%T", err)
+		}
+		err = next
+	}
+}

@@ -9,6 +9,18 @@ import (
 	"context"
 )
 
+const deleteRegions = `-- name: DeleteRegions :exec
+DELETE FROM regions
+`
+
+// DeleteRegions and InsertRegion replace the whole table inside one
+// transaction at the start of a run (FR-015): a region removed from the data
+// must disappear, which an insert-only or update-only write cannot do.
+func (q *Queries) DeleteRegions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteRegions)
+	return err
+}
+
 const getRegionByName = `-- name: GetRegionByName :one
 
 SELECT name, countries
@@ -23,4 +35,19 @@ func (q *Queries) GetRegionByName(ctx context.Context, name string) (Region, err
 	var i Region
 	err := row.Scan(&i.Name, &i.Countries)
 	return i, err
+}
+
+const insertRegion = `-- name: InsertRegion :exec
+INSERT INTO regions (name, countries)
+VALUES ($1, $2)
+`
+
+type InsertRegionParams struct {
+	Name      string   `db:"name" json:"name"`
+	Countries []string `db:"countries" json:"countries"`
+}
+
+func (q *Queries) InsertRegion(ctx context.Context, arg InsertRegionParams) error {
+	_, err := q.db.Exec(ctx, insertRegion, arg.Name, arg.Countries)
+	return err
 }

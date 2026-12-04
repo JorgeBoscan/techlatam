@@ -1,10 +1,119 @@
 # Sample for local runs and public CI (ARCHITECTURE §19). Invented patterns,
-# not the maintainer's real parsing rules.
+# not the maintainer's real parsing rules. Go regular expressions (linear
+# time). `location_exclusion` rules are the words that start an excluded part
+# of a location ("LATAM except Brazil"): the text after a match is the
+# excluded part, and the countries left are the result. The job is unknown
+# only when that part can't be resolved, a second exclusion word appears, or
+# nothing is left (spec, Exclusions). RE2 has no lookaround and \b is ASCII
+# only, so the older words (except, excluding and their es/pt forms) use \b and
+# are not safe beside accented letters. The newer ones (not, sin, menos) take
+# one separator on each side instead: the start/end of the text or one
+# character that is not a letter, digit or mark. They can't match inside
+# another word, also beside accented letters, and the match includes that
+# neighbor character, so the text after it is exactly the excluded part.
+# `location_remote` and `location_separator` rules are plain words: the code
+# checks their neighbors.
 - kind: work_mode
   lang: en
   pattern: "(?i)fully remote"
   output: remote
+- kind: work_mode
+  lang: en
+  pattern: "(?i)\\bhybrid\\b"
+  output: hybrid
+- kind: work_mode
+  lang: en
+  pattern: "(?i)on-?site|in[- ]office"
+  output: onsite
+- kind: work_mode
+  lang: es
+  pattern: "(?i)totalmente remoto|trabajo remoto"
+  output: remote
+- kind: work_mode
+  lang: es
+  pattern: "(?i)h[ií]brido"
+  output: hybrid
+- kind: work_mode
+  lang: es
+  pattern: "(?i)presencial"
+  output: onsite
+- kind: work_mode
+  lang: pt
+  pattern: "(?i)totalmente remoto|trabalho remoto"
+  output: remote
+- kind: work_mode
+  lang: pt
+  pattern: "(?i)h[ií]brido"
+  output: hybrid
+- kind: work_mode
+  lang: pt
+  pattern: "(?i)presencial"
+  output: onsite
 - kind: seniority
   lang: en
   pattern: "(?i)senior"
   output: senior
+- kind: seniority
+  lang: en
+  pattern: "(?i)junior"
+  output: junior
+- kind: seniority
+  lang: es
+  pattern: "(?i)s[eé]nior"
+  output: senior
+- kind: seniority
+  lang: es
+  pattern: "(?i)semi[- ]?senior"
+  output: mid
+- kind: seniority
+  lang: pt
+  pattern: "(?i)pleno"
+  output: mid
+- kind: seniority
+  lang: pt
+  pattern: "(?i)j[uú]nior"
+  output: junior
+- kind: location_exclusion
+  lang: en
+  pattern: "(?i)\\b(except|excluding)\\b"
+  output: exclusion
+- kind: location_exclusion
+  lang: es
+  pattern: "(?i)\\b(excepto|excluyendo)\\b"
+  output: exclusion
+- kind: location_exclusion
+  lang: pt
+  pattern: "(?i)\\b(exceto|excluindo)\\b"
+  output: exclusion
+- kind: location_exclusion
+  lang: en
+  pattern: "(?i)(?:^|[^\\p{L}\\p{N}\\p{M}])not(?:$|[^\\p{L}\\p{N}\\p{M}])"
+  output: exclusion
+- kind: location_exclusion
+  lang: es
+  pattern: "(?i)(?:^|[^\\p{L}\\p{N}\\p{M}])sin(?:$|[^\\p{L}\\p{N}\\p{M}])"
+  output: exclusion
+- kind: location_exclusion
+  lang: es
+  pattern: "(?i)(?:^|[^\\p{L}\\p{N}\\p{M}])menos(?:$|[^\\p{L}\\p{N}\\p{M}])"
+  output: exclusion
+- kind: location_exclusion
+  lang: pt
+  pattern: "(?i)(?:^|[^\\p{L}\\p{N}\\p{M}])menos(?:$|[^\\p{L}\\p{N}\\p{M}])"
+  output: exclusion
+- kind: location_remote
+  lang: es
+  pattern: "(?i)remot[oa]"
+  output: remote
+- kind: location_remote
+  lang: pt
+  pattern: "(?i)remot[oa]"
+  output: remote
+- kind: location_separator
+  lang: es
+  pattern: "(?i)o"
+  output: or
+- kind: location_separator
+  lang: pt
+  pattern: "(?i)ou"
+  output: or

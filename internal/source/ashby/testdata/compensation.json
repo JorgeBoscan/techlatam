@@ -10,7 +10,7 @@
         "compensationTierSummary": "$120K - $150K",
         "scrapeableCompensationSalarySummary": "$120,000 - $150,000 USD",
         "summaryComponents": [
-          { "compensationType": "Salary", "currencyCode": "USD", "minValue": 120000, "maxValue": 150000, "interval": "Yearly" }
+          { "compensationType": "Salary", "currencyCode": "USD", "minValue": 120000, "maxValue": 150000, "interval": "1 YEAR" }
         ]
       }
     }

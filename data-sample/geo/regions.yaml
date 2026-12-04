@@ -1,6 +1,8 @@
 # Sample for local runs and public CI (ARCHITECTURE §19). Country lists are
 # illustrative, not exhaustive — this is a minimal sample, not the real file.
+# `LATAM` and `worldwide` must exist, and worldwide must include every LATAM
+# country (checked when the data is validated).
 - name: LATAM
   countries: [MX, CO, AR, BR, CL]
 - name: worldwide
-  countries: [US, GB, DE, MX, BR]
+  countries: [US, GB, DE, MX, BR, CO, AR, CL]

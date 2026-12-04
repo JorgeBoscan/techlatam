@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
@@ -45,6 +46,9 @@ const (
 // from DATABASE_URL only and does not use the parameter store, so a
 // DATABASE_URL_PARAMETER alone does not start it.
 var requiredSettings = []string{"DATABASE_URL", "DATA_DIR", "LOG_LEVEL"}
+
+// openFunc has db.New's shape.
+type openFunc func(context.Context, *config.Config) (*pgxpool.Pool, func(), error)
 
 // startupError marks an error from before any source was touched, so
 // exitCode can choose exitStartupFailed without re-parsing error text.
@@ -79,12 +83,8 @@ func exitCode(err error) int {
 	return exitRunFailed
 }
 
-// run performs the whole sequence: configure, open the store, load the
-// curated data, run, close the miss ladder, report. Every error before
-// RunIngestion is wrapped as a *startupError (T063 step 3) -- each of
-// config.Load, source.LoadLimits and ingest.Load already names every
-// problem it finds at once, in internal/config's own style, so this
-// function adds no further aggregation, only the wrapping.
+// run reads the configuration, opens the database and runs the whole sequence (execute). Errors here come
+// before any source is touched, so they are startup errors too.
 func run(ctx context.Context) error {
 	cfg, err := loadConfig()
 	if err != nil {
@@ -92,12 +92,29 @@ func run(ctx context.Context) error {
 	}
 	slog.SetDefault(newLogger(cfg.LogLevel))
 
-	pool, closePool, err := db.New(ctx, cfg)
+	pool, closePool, err := openPool(ctx, cfg, db.New)
 	if err != nil {
-		return &startupError{fmt.Errorf("ingest: %w", err)}
+		return err
 	}
 	defer closePool()
 
+	return execute(ctx, cfg, pool, os.Stdout)
+}
+
+// openPool opens the database. The error says only that the step failed and the error type (stepFailed): the text
+// of a connection error can quote what the operator set.
+func openPool(ctx context.Context, cfg *config.Config, open openFunc) (*pgxpool.Pool, func(), error) {
+	pool, closePool, err := open(ctx, cfg)
+	if err != nil {
+		return nil, nil, &startupError{stepFailed("opening the database", err)}
+	}
+	return pool, closePool, nil
+}
+
+// execute performs the sequence: load the curated data (limits, then the rules and places, then companies), run,
+// close the miss ladder, report. Every error before RunIngestion is a *startupError (T063 step 3). It names the step
+// that failed and the error type, never the error's own text, which can quote a file or a database value (stepFailed).
+func execute(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, stdout io.Writer) error {
 	deps, q, err := loadDeps(cfg, pool)
 	if err != nil {
 		return &startupError{err}
@@ -109,18 +126,17 @@ func run(ctx context.Context) error {
 
 	now := deps.Now()
 	result, runErr := ingest.RunIngestion(ctx, tasks, deps)
-	printSummary(os.Stdout, result)
+	printSummary(stdout, result)
 
 	// CloseMissed is this command's to call (no other production caller
 	// exists yet): it consumes this same run's trust verdicts and the
 	// same injected `now`, so a posting's absence is judged against the
 	// moment this run started, never a later clock reading.
-	stats, closeErr := ingest.CloseMissed(ctx, q, result.Targets, now)
-	if closeErr != nil {
-		slog.Error("ingest: close missed failed", "error", closeErr)
-	} else {
-		_, _ = fmt.Fprintf(os.Stdout, "miss ladder: %d hidden, %d closed\n", stats.Hidden, stats.Closed)
-	}
+	closeErr := closeAndReport(ctx, stdout, result.Targets, func(
+		ctx context.Context, targets []ingest.TargetTrust,
+	) (ingest.ClosureStats, error) {
+		return ingest.CloseMissed(ctx, q, targets, now)
+	})
 
 	return errors.Join(runErr, closeErr)
 }
@@ -133,11 +149,17 @@ func run(ctx context.Context) error {
 func loadDeps(cfg *config.Config, pool *pgxpool.Pool) (ingest.Deps, *store.Queries, error) {
 	lim, err := source.LoadLimits(cfg.DataDir)
 	if err != nil {
-		return ingest.Deps{}, nil, fmt.Errorf("ingest: %w", err)
+		return ingest.Deps{}, nil, stepFailed("loading the source limits", err)
 	}
 	validator, err := schema.New()
 	if err != nil {
 		return ingest.Deps{}, nil, fmt.Errorf("ingest: %w", err)
+	}
+	// The rules and places are read before the client exists, so bad data
+	// stops the run with no request made.
+	parser, gazetteer, err := loadParsing(cfg.DataDir)
+	if err != nil {
+		return ingest.Deps{}, nil, err
 	}
 	now := time.Now().UTC()
 	deps := ingest.Deps{
@@ -146,6 +168,9 @@ func loadDeps(cfg *config.Config, pool *pgxpool.Pool) (ingest.Deps, *store.Queri
 		Validator: validator,
 		Limits:    lim,
 		Now:       func() time.Time { return now },
+		Parser:    parser,
+		Gazetteer: gazetteer,
+		Evaluator: geo.Current(),
 	}
 	return deps, store.New(pool), nil
 }
@@ -158,22 +183,28 @@ func loadDeps(cfg *config.Config, pool *pgxpool.Pool) (ingest.Deps, *store.Queri
 func loadTasks(ctx context.Context, cfg *config.Config, q *store.Queries, lim source.Limits) ([]ingest.Task, error) {
 	companies, err := ingest.Load(ctx, q, cfg.DataDir, lim)
 	if err != nil {
-		return nil, fmt.Errorf("ingest: %w", err)
+		return nil, stepFailed("loading the companies", err)
 	}
+	return buildTasks(companies, lim)
+}
+
+// buildTasks turns the curated companies and the limits into tasks. The error says only that the step failed and
+// the error type: a duplicate entry's own message quotes the company's board.
+func buildTasks(companies []ingest.Company, lim source.Limits) ([]ingest.Task, error) {
 	tasks, err := ingest.BuildTasks(companies, lim)
 	if err != nil {
-		return nil, fmt.Errorf("ingest: %w", err)
+		return nil, stepFailed("building the tasks", err)
 	}
 	return tasks, nil
 }
 
 // printSummary prints one line per source naming its outcome and the
-// four counts (T063 step 4) -- a courtesy for an operator watching the
+// six counts (T063 step 4) -- a courtesy for an operator watching the
 // terminal; source_runs, not this, is the authority on what happened.
 func printSummary(w io.Writer, result ingest.RunResult) {
 	for _, s := range result.Sources {
-		_, _ = fmt.Fprintf(w, "%-10s %-8s returned=%d stored=%d updated=%d rejected=%d\n",
-			s.Source, s.Outcome, s.Returned, s.Stored, s.Updated, s.Rejected)
+		_, _ = fmt.Fprintf(w, "%-10s %-8s returned=%d stored=%d updated=%d rejected=%d crashed=%d unsaved=%d\n",
+			s.Source, s.Outcome, s.Returned, s.Stored, s.Updated, s.Rejected, s.Crashed, s.Unsaved)
 	}
 }
 

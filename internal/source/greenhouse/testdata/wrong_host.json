@@ -5,7 +5,7 @@
       "title": "Board-Shaped Link",
       "absolute_url": "https://invented-job-board.example.test/postings/3001",
       "content": "<p>This absolute_url points at a board, not Nebula Labs' own Greenhouse page.</p>",
-      "first_published_at": "2026-10-04T09:00:00-05:00"
+      "first_published": "2026-10-04T09:00:00-05:00"
     }
   ],
   "meta": { "total": 1 }
