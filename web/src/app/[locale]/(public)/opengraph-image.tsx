@@ -67,8 +67,8 @@ export default async function OpengraphImage({
       }}
     >
       <div style={{ display: "flex", fontSize: 96, fontWeight: 700 }}>
-        <span style={{ color: lightColors["color-text"] }}>Tech</span>
-        <span style={{ color: lightColors["color-accent-text"] }}>Latam</span>
+        <span style={{ color: lightColors["color-text"] }}>tech</span>
+        <span style={{ color: lightColors["color-accent-text"] }}>latam</span>
       </div>
       <div
         style={{ display: "flex", fontSize: 36, color: lightColors["color-muted"], textAlign: "center", maxWidth: 900 }}

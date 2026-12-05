@@ -7,7 +7,9 @@ import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { localeNativeName, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
+import { localeNativeName, SUPPORTED_LOCALES } from "@/i18n/locales";
+
+import { SessionLink } from "./session-link";
 
 /**
  * No-JS fallback for the `Suspense` boundary below (T032 fix, review
@@ -55,7 +57,7 @@ export const BAR = {
 
 /**
  * The bar's right side: the language button (desktop), the theme toggle, Sign
- * in, and the menu button (phone). The design's Sign in is 40 px high and is
+ * in (Today when signed in, SessionLink), and the menu button (phone). The design's Sign in is 40 px high and is
  * built at 44 (maintainer decision 2026-12-04: buttons are at least 44 px).
  */
 export function HeaderActions({
@@ -85,15 +87,13 @@ export function HeaderActions({
         </Suspense>
       </div>
       <ThemeToggle locale={locale} />
-      <a
-        href={`${localePath(locale)}/sign-in`}
+      <SessionLink
+        locale={locale}
         className={cn(
           "inline-flex min-h-11 items-center justify-center rounded-[8px] bg-accent text-sm font-semibold whitespace-nowrap text-on-accent",
           landing ? "px-4 py-2.5" : "border border-accent px-3.5 py-[9px]",
         )}
-      >
-        {t(locale, "nav", "header.signIn")}
-      </a>
+      />
       <button
         type="button"
         onClick={onOpenMenu}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { NavItem } from "@/components/public/header-nav";
+import { SessionLink } from "@/components/public/session-link";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 
@@ -18,7 +19,7 @@ interface MenuProps {
  * The phone menu of every public page except the landing
  * (docs/design/pages/NotFound.dc.html `menuOpen`): a drawer with the logo and a
  * close button, the nav links and Sources, the language select with the theme
- * button, and a full Sign in button.
+ * button, and a full Sign in button (Today when signed in).
  */
 export function PublicDrawer({
   locale,
@@ -58,12 +59,10 @@ export function PublicDrawer({
         <ThemeToggle locale={locale} />
       </div>
       <div className="px-1 pt-3">
-        <a
-          href={`${root}/sign-in`}
+        <SessionLink
+          locale={locale}
           className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[12px] border border-accent bg-accent px-5 py-[13px] text-[15px] font-semibold whitespace-nowrap text-on-accent"
-        >
-          {t(locale, "nav", "header.signIn")}
-        </a>
+        />
       </div>
     </ShellDrawer>
   );

@@ -45,7 +45,7 @@ Tech jobs you can actually take from Latin America. TechLatam is a calm, trustwo
 
 ## Logo
 
-A wordmark only, no icon: "Tech" in `ink` and "Latam" in `accent-text`, Space Grotesk 700, 22 px in the header. It's live text inside the home link, never an image. The favicon and app icons are a separate mark, "tl" on a dark tile: see [icons.md](icons.md).
+A wordmark only, no icon, all lowercase to match the favicon (maintainer, 2026-12-05; the page renders show "TechLatam"): "tech" in `ink` and "latam" in `accent-text`, Space Grotesk 700, 22 px in the header. It's live text inside the home link, never an image. The favicon and app icons are a separate mark, "tl" on a dark tile: see [icons.md](icons.md).
 
 ## Iconography
 

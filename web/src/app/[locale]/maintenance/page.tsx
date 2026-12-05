@@ -77,7 +77,7 @@ export default async function MaintenancePage({
       <header className="border-b border-border bg-bg">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
           <span className="font-display text-[22px] font-bold tracking-tight text-text">
-            Tech<span className="text-accent-text">Latam</span>
+            tech<span className="text-accent-text">latam</span>
           </span>
           <nav
             aria-label={t(locale, "content", "maintenance.headerLabel")}
