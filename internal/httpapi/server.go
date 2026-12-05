@@ -13,13 +13,16 @@ import (
 // adminPrefix is the path every admin route lives under (ARCHITECTURE §16).
 const adminPrefix = "/v1/admin/"
 
-// Server implements ServerInterface. Every operation except GetHealth and
-// GetMe delegates to the single notImplemented helper (research.md R10): the
+// Server implements ServerInterface. Every operation that is not built
+// delegates to the single notImplemented helper (research.md R10): the
 // mission that builds a route deletes its one-line call here rather than
 // editing a response body.
 type Server struct {
-	me      MeStore
-	refresh SettingsRefresher
+	me       MeStore
+	refresh  SettingsRefresher
+	profiles ProfileService
+	jobs     JobsService
+	tokens   TokenService
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -37,8 +40,17 @@ type routeRecordingMux struct {
 	routes []Route
 }
 
+// WithProfiles sets the service behind the profile and preferences routes (*profile.Service).
+func WithProfiles(p ProfileService) ServerOption { return func(s *Server) { s.profiles = p } }
+
+// WithJobs sets the service behind the job routes (*jobs.Service).
+func WithJobs(j JobsService) ServerOption { return func(s *Server) { s.jobs = j } }
+
+// WithTokens sets the service behind the personal access token routes (*auth.Tokens).
+func WithTokens(t TokenService) ServerOption { return func(s *Server) { s.tokens = t } }
+
 // NewServer builds a Server. me answers GET /v1/me; *store.Queries fits.
-// Options add what the other routes need (WithSettingsRefresh).
+// Options add what the other routes need (WithProfiles, WithJobs, WithTokens, WithSettingsRefresh).
 func NewServer(me MeStore, opts ...ServerOption) *Server {
 	s := &Server{me: me}
 	for _, o := range opts {
@@ -60,29 +72,14 @@ func (s *Server) GetHealth(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) AdminListUsers(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
-func (s *Server) ListJobs(w http.ResponseWriter, _ *http.Request, _ ListJobsParams) {
-	notImplemented(w)
-}
-func (s *Server) GetJob(w http.ResponseWriter, _ *http.Request, _ openapi_types.UUID) {
-	notImplemented(w)
-}
 func (s *Server) UpdateJobStatus(w http.ResponseWriter, _ *http.Request, _ openapi_types.UUID) {
 	notImplemented(w)
 }
-func (s *Server) DeleteMe(w http.ResponseWriter, _ *http.Request)         { notImplemented(w) }
-func (s *Server) GetMyExport(w http.ResponseWriter, _ *http.Request)      { notImplemented(w) }
-func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request)          { notImplemented(w) }
-func (s *Server) GetMyPreferences(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
-func (s *Server) PutMyPreferences(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
-func (s *Server) GetMyProfile(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
-func (s *Server) PutMyProfile(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
-func (s *Server) GetMySettings(w http.ResponseWriter, _ *http.Request)    { notImplemented(w) }
-func (s *Server) PatchMySettings(w http.ResponseWriter, _ *http.Request)  { notImplemented(w) }
-func (s *Server) ListMyTokens(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
-func (s *Server) CreateMyToken(w http.ResponseWriter, _ *http.Request)    { notImplemented(w) }
-func (s *Server) RevokeMyToken(w http.ResponseWriter, _ *http.Request, _ openapi_types.UUID) {
-	notImplemented(w)
-}
+func (s *Server) DeleteMe(w http.ResponseWriter, _ *http.Request)        { notImplemented(w) }
+func (s *Server) GetMyExport(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
+func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request)         { notImplemented(w) }
+func (s *Server) GetMySettings(w http.ResponseWriter, _ *http.Request)   { notImplemented(w) }
+func (s *Server) PatchMySettings(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
 
 func (m *routeRecordingMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
 	m.routes = append(m.routes, parseMuxPattern(pattern))

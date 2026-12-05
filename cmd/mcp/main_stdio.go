@@ -22,6 +22,9 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/mcpserver"
 )
 
+// registeredToolCount is zero: the stdio build has no sign-in, so it cannot know whose data a tool would touch.
+const registeredToolCount = 0
+
 func main() {
 	logger := newLogger(os.Stderr)
 

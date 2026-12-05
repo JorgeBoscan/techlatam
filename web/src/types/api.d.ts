@@ -138,7 +138,10 @@ export interface paths {
         };
         /** Profile, including the next allowed CV upload date. */
         get: operations["getMyProfile"];
-        /** Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details. */
+        /**
+         * Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details.
+         * @description The body is a `profile.v1` document. Preference fields in it (`location`, `work_modes`, `employment_types`, `min_salary`, `exclude_keywords`) are saved as sent; those it leaves out keep their stored values. The CV part (`role_families`, `target_titles`, `seniority`, `years_experience`, `skills`, `leadership`, `domains`, `languages`) follows the 30-day rule: a CV part that differs while the limit runs refuses the whole request with 409 `cv_change_blocked` and stores nothing. An invalid body is a 422 with `error.fields`.
+         */
         put: operations["putMyProfile"];
         post?: never;
         delete?: never;
@@ -172,7 +175,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object. */
+        /**
+         * The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
+         * @description v0 applies `work_mode`, `seniority`, `min_salary`, `q`, `status=saved` and `sort`; `status=new` returns jobs the user has not set a status on; `role_family`, `employment_type`, `language` and `application_status` are accepted and not applied yet.
+         */
         get: operations["listJobs"];
         put?: never;
         post?: never;
@@ -357,6 +363,13 @@ export interface components {
             error: {
                 code: string;
                 message: string;
+                /** @description JSON pointers of invalid fields; never values. */
+                fields?: string[];
+                /**
+                 * Format: date-time
+                 * @description When a CV-part change is next allowed (F2).
+                 */
+                next_allowed_at?: string;
                 /** @description Optional. One entry per problem a validation failure found (the settings refresh): the file, the path inside it and the rule broken. Never a value from the request or from the file. */
                 details?: {
                     file: string;
@@ -530,6 +543,62 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
+        /** @description Temporarily unavailable. Either sign-in could not reach the sign-in provider's token-signing keys (`error.code` `auth_unavailable`, retry after the `Retry-After` delay), or the active settings set has no usable scoring file, so jobs cannot be ranked (`error.code` `scoring_unavailable`, until an admin loads valid settings). */
+        RankingUnavailable: {
+            headers: {
+                /** @description Seconds to wait before retrying (auth_unavailable only). */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description A request parameter is not valid (`error.code` `bad_request`), for example a cursor this API did not give out. */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description The body fails `profile.v1` (or the `Preferences` limits) (`error.code` `invalid_profile`). `error.fields` lists the JSON pointers of the bad fields, never their values. Nothing is stored. */
+        InvalidProfile: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description The CV part differs from the stored one while the 30-day limit runs and the correction window is closed (`error.code` `cv_change_blocked`). `error.next_allowed_at` is the date a change is next allowed. Nothing is stored. */
+        CVChangeBlocked: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description The user has no profile yet (`error.code` `profile_required`); save one first. */
+        ProfileRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description No such record for this user (`error.code` `not_found`): no profile yet, or an unknown or closed job id. */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
         /** @description Kill switch active (ARCHITECTURE §16). */
         ServicePaused: {
             headers: {
@@ -543,6 +612,8 @@ export interface components {
     parameters: {
         /** @description Opaque cursor for endless scrolling (F9). */
         Cursor: string;
+        /** @description Language of `analysis.why`: en, es or pt. Anything else gives en. */
+        Locale: string;
         Limit: number;
     };
     requestBodies: never;
@@ -761,6 +832,7 @@ export interface operations {
                     "application/json": components["schemas"]["PersonalTokenCreated"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuthUnavailable"];
@@ -808,7 +880,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -835,7 +907,8 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
+            409: components["responses"]["CVChangeBlocked"];
+            422: components["responses"]["InvalidProfile"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -858,7 +931,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -885,7 +958,8 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
+            409: components["responses"]["CVChangeBlocked"];
+            422: components["responses"]["InvalidProfile"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -895,6 +969,8 @@ export interface operations {
                 /** @description Opaque cursor for endless scrolling (F9). */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
+                /** @description Language of `analysis.why`: en, es or pt. Anything else gives en. */
+                locale?: components["parameters"]["Locale"];
                 /** @description The three Today tabs. Distinct from `ApplicationStatus` (the board's status set) even though both include "saved" — see `ApplicationStatus`'s description. */
                 status?: "new" | "saved" | "all";
                 /** @description Filters the list to jobs carrying one of these board statuses (`Job.status`, FR-038, FR-039) — a separate parameter from `status` on purpose, so the Today-tabs set and the applications-board set never share one enum. Repeatable, same `form`/`explode: false` style as the other array filters below. */
@@ -928,14 +1004,18 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
-            503: components["responses"]["AuthUnavailable"];
+            409: components["responses"]["ProfileRequired"];
+            503: components["responses"]["RankingUnavailable"];
         };
     };
     getJob: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Language of `analysis.why`: en, es or pt. Anything else gives en. */
+                locale?: components["parameters"]["Locale"];
+            };
             header?: never;
             path: {
                 id: string;
@@ -954,8 +1034,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
-            503: components["responses"]["AuthUnavailable"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileRequired"];
+            503: components["responses"]["RankingUnavailable"];
         };
     };
     updateJobStatus: {

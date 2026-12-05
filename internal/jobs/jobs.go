@@ -1,0 +1,422 @@
+// Package jobs reads open jobs for one signed-in user and ranks them with the scorer (internal/match).
+// Nothing is stored: scores are computed on every read from the user's profile and the parsed job data.
+// The HTTP handlers and the MCP tools both call this package, so they return the same results.
+package jobs
+
+import (
+	"cmp"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/JorgeBoscan/techlatam/internal/match"
+	"github.com/JorgeBoscan/techlatam/internal/parse"
+	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+// Sort orders of List.
+// ProfileLocale as a Locale means "write the why in the user's own language"; the MCP tools use it.
+const ProfileLocale = "profile"
+
+const (
+	SortMatch  = "match"
+	SortNewest = "newest"
+	SortSalary = "salary"
+)
+
+// Status filters of List (the three Today tabs).
+const (
+	StatusNew   = "new"
+	StatusSaved = "saved"
+
+	savedStatus = "saved" // user_jobs.status of a saved job
+)
+
+// Paging.
+const (
+	DefaultLimit = 25
+	MaxLimit     = 100
+
+	unknownSalaryKey = -1.0 // sorts after every real salary, which is never negative
+)
+
+// ErrProfileRequired means the user has no profile, so nothing can be ranked.
+var ErrProfileRequired = errors.New("jobs: profile required")
+
+// ErrNotFound means the job does not exist, is closed, or has not been parsed.
+var ErrNotFound = errors.New("jobs: not found")
+
+// ErrBadCursor means the cursor is not one this service gave out for this sort order.
+var ErrBadCursor = errors.New("jobs: bad cursor")
+
+// ErrScoringUnavailable means the active settings set has no usable scoring file (none active, or one in an older
+// format), so no job can be ranked until valid settings are loaded.
+var ErrScoringUnavailable = errors.New("jobs: scoring unavailable")
+
+// ProfileReader is the one thing the service needs from the profile service.
+type ProfileReader interface {
+	Get(ctx context.Context, userID uuid.UUID) (profile.Result, error)
+}
+
+// Query is a request for a page of jobs. Zero values mean "no filter" and the defaults.
+type Query struct {
+	Limit  int
+	Cursor string
+	Sort   string // match (default), newest or salary
+	// Filters. A job whose value is unknown is kept: an unknown value never excludes.
+	WorkModes, Seniorities []string
+	MinSalary              *int // yearly, in the job's own currency
+	Q                      string
+	Status                 string // new, saved or all ("" = all)
+	OnlyNew                bool   // jobs the user has no user_jobs row for; same as Status new
+	MinScore               int
+	// Locale is the language of analysis.why (en, es, pt; anything else gives en). ProfileLocale picks the
+	// first language of the user's profile that the templates cover other than en.
+	Locale string
+}
+
+// Item is one ranked job.
+type Item struct {
+	ID       uuid.UUID
+	Title    string
+	Company  string
+	Summary  string
+	Source   json.RawMessage // the source.v1 object, as stored
+	Analysis match.Analysis
+	Status   *string // the user's own status for the job, nil when none
+}
+
+// Page is a page of items and the cursor for the next one ("" at the end).
+type Page struct {
+	Items      []Item
+	NextCursor string
+}
+
+// Service ranks jobs for a user.
+type Service struct {
+	q        *store.Queries
+	profiles ProfileReader
+	scoring  ScoringSource
+}
+
+// ScoringSource returns the scoring configuration for a request: (*settings.Scoring).Config reads it from
+// the active settings set; tests pass FixedScoring.
+type ScoringSource func(ctx context.Context) (*match.Config, error)
+
+// ranked is a job with everything the filters, the sort and the cursor read.
+type ranked struct {
+	item        Item
+	features    parse.Features
+	postedAt    time.Time
+	hasUserRow  bool
+	salaryYear  float64 // yearly maximum, unknownSalaryKey when unknown
+	salaryKnown bool
+}
+
+// cursor is what an opaque cursor holds: where in the order the last item of the page was.
+type cursor struct {
+	Sort string    `json:"s"`
+	Key  float64   `json:"k"`
+	ID   uuid.UUID `json:"i"`
+}
+
+// NewService builds a Service.
+func NewService(q *store.Queries, profiles ProfileReader, scoring ScoringSource) *Service {
+	return &Service{q: q, profiles: profiles, scoring: scoring}
+}
+
+// FixedScoring is a ScoringSource that always returns cfg.
+func FixedScoring(cfg *match.Config) ScoringSource {
+	return func(context.Context) (*match.Config, error) { return cfg, nil }
+}
+
+// List returns the user's eligible open jobs, ranked, one page at a time.
+func (s *Service) List(ctx context.Context, userID uuid.UUID, qry Query) (Page, error) {
+	prof, cfg, err := s.loadProfileAndConfig(ctx, userID, qry.Locale)
+	if err != nil {
+		return Page{}, err
+	}
+
+	rows, err := s.q.ListRankableJobs(ctx, pgtype.UUID{Bytes: userID, Valid: true})
+	if err != nil {
+		return Page{}, fmt.Errorf("jobs: list: %w", err)
+	}
+
+	var kept []ranked
+
+	for _, row := range rows {
+		r, ok := rank(cfg, prof, row)
+		if ok && r.item.Analysis.Excluded == "" && s.keep(r, qry) {
+			kept = append(kept, r)
+		}
+	}
+
+	return paginate(kept, qry)
+}
+
+// Get returns one job with the same analysis List gives it. A job that is filtered out for this user is
+// still returned, with score 0 and a why that names the filter.
+func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, locale string) (Item, error) {
+	prof, cfg, err := s.loadProfileAndConfig(ctx, userID, locale)
+	if err != nil {
+		return Item{}, err
+	}
+
+	row, err := s.q.GetRankableJob(ctx, store.GetRankableJobParams{
+		UserID: pgtype.UUID{Bytes: userID, Valid: true}, ID: pgtype.UUID{Bytes: jobID, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.JobStatus != "open") {
+		return Item{}, ErrNotFound
+	}
+
+	if err != nil {
+		return Item{}, fmt.Errorf("jobs: get: %w", err)
+	}
+
+	r, ok := rank(cfg, prof, store.ListRankableJobsRow{
+		ID: row.ID, Title: row.Title, Summary: row.Summary, PostedAt: row.PostedAt, FirstSeenAt: row.FirstSeenAt,
+		CompanyName: row.CompanyName, FeaturesJson: row.FeaturesJson, EligibilityJson: row.EligibilityJson,
+		SourcesJson: row.SourcesJson, UserStatus: row.UserStatus, DiscardReason: row.DiscardReason,
+		HasUserRow: row.HasUserRow,
+	})
+	if !ok {
+		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
+	}
+
+	return r.item, nil
+}
+
+// loadProfileAndConfig returns the user's profile, with the language of the why line chosen, and the scoring data.
+func (s *Service) loadProfileAndConfig(
+	ctx context.Context, userID uuid.UUID, locale string,
+) (match.Profile, *match.Config, error) {
+	res, err := s.profiles.Get(ctx, userID)
+	if errors.Is(err, profile.ErrNotFound) {
+		return match.Profile{}, nil, ErrProfileRequired
+	}
+
+	if err != nil {
+		return match.Profile{}, nil, fmt.Errorf("jobs: profile: %w", err)
+	}
+
+	cfg, err := s.scoring(ctx)
+	if err != nil {
+		return match.Profile{}, nil, fmt.Errorf("%w: %w", ErrScoringUnavailable, err)
+	}
+
+	prof := toMatchProfile(res.Profile)
+	prof.Locale = locale
+
+	if locale == ProfileLocale {
+		prof.Locale = profileLocale(cfg, res.Profile.Languages)
+	}
+
+	return prof, cfg, nil
+}
+
+// profileLocale is the first of the profile's languages that the why templates cover other than English.
+func profileLocale(cfg *match.Config, languages []profile.Language) string {
+	for _, l := range languages {
+		if _, ok := cfg.Why[l.Code]; ok && l.Code != "en" {
+			return l.Code
+		}
+	}
+
+	return "en"
+}
+
+// toMatchProfile gives the scorer what it reads of a profile: no contact details, no protected attribute.
+func toMatchProfile(d profile.Document) match.Profile {
+	p := match.Profile{
+		RoleFamilies: d.RoleFamilies, TargetTitles: d.TargetTitles, WorkModes: d.WorkModes,
+		ExcludeKeywords: d.ExcludeKeywords, Seniority: d.Seniority,
+	}
+
+	for _, sk := range d.Skills {
+		p.Skills = append(p.Skills, sk.Name)
+	}
+
+	if d.Location != nil && d.Location.Country != nil {
+		p.Country = *d.Location.Country
+	}
+
+	if m := d.MinSalary; m != nil {
+		p.MinSalary = &match.Salary{Amount: m.Amount, Currency: m.Currency, Period: m.Period, Basis: m.Basis}
+	}
+
+	return p
+}
+
+// rank decodes one stored job and scores it. ok is false when its stored data cannot be read; List skips
+// such a job rather than failing the whole page.
+func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) (ranked, bool) {
+	job := match.Job{
+		ID: row.ID.Bytes, Title: row.Title, Summary: row.Summary,
+		Discarded: row.DiscardReason.Valid && row.DiscardReason.String != "",
+	}
+
+	if !decode(row.FeaturesJson, &job.Features) || !decode(row.EligibilityJson, &job.Eligibility) ||
+		len(row.SourcesJson) == 0 {
+		return ranked{}, false
+	}
+
+	r := ranked{
+		features: job.Features, hasUserRow: row.HasUserRow, postedAt: row.FirstSeenAt.Time,
+		item: Item{
+			ID: row.ID.Bytes, Title: row.Title, Company: row.CompanyName, Summary: row.Summary,
+			Source: row.SourcesJson, Analysis: cfg.Rank(prof, job),
+		},
+	}
+
+	if row.PostedAt.Valid {
+		r.postedAt = row.PostedAt.Time
+	}
+
+	if row.UserStatus.Valid {
+		r.item.Status = &row.UserStatus.String
+	}
+
+	_, high, ok := cfg.YearlyRange(job.Features.Salary)
+	r.salaryYear, r.salaryKnown = unknownSalaryKey, ok
+
+	if ok {
+		r.salaryYear = high
+	}
+
+	return r, true
+}
+
+// decode reads a stored JSON column; an empty column is the zero value.
+func decode(raw []byte, into any) bool {
+	return len(raw) == 0 || json.Unmarshal(raw, into) == nil
+}
+
+// keep applies the query's filters. A job whose value is unknown is kept.
+func (s *Service) keep(r ranked, q Query) bool {
+	if r.item.Analysis.Score < q.MinScore || !matchesStatus(r, q) {
+		return false
+	}
+
+	if q.MinSalary != nil && r.salaryKnown && r.salaryYear < float64(*q.MinSalary) {
+		return false
+	}
+
+	if strings.TrimSpace(q.Q) != "" && !match.ContainsAll(r.item.Title, r.item.Summary, q.Q) {
+		return false
+	}
+
+	return filterValue(r.features.WorkMode.Value, q.WorkModes) && filterValue(r.features.Seniority.Value, q.Seniorities)
+}
+
+// matchesStatus applies the Today tab: new (no status row yet), saved, or all.
+func matchesStatus(r ranked, q Query) bool {
+	switch {
+	case q.OnlyNew || q.Status == StatusNew:
+		return !r.hasUserRow
+	case q.Status == StatusSaved:
+		return r.item.Status != nil && *r.item.Status == savedStatus
+	}
+
+	return true
+}
+
+// filterValue keeps a job whose value is unknown or one of the wanted values.
+func filterValue(value string, wanted []string) bool {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if len(wanted) == 0 || value == "" || value == "unknown" {
+		return true
+	}
+
+	return slices.ContainsFunc(wanted, func(w string) bool { return strings.ToLower(strings.TrimSpace(w)) == value })
+}
+
+// key is the value a sort order puts first when it is larger.
+func key(r ranked, sort string) float64 {
+	switch sort {
+	case SortNewest:
+		return float64(r.postedAt.UnixMicro())
+	case SortSalary:
+		return r.salaryYear
+	}
+
+	return float64(r.item.Analysis.Score)
+}
+
+// paginate sorts the kept jobs (key descending, id ascending) and cuts one page after the cursor.
+func paginate(kept []ranked, q Query) (Page, error) {
+	sortBy := cmp.Or(q.Sort, SortMatch)
+	if !slices.Contains([]string{SortMatch, SortNewest, SortSalary}, sortBy) {
+		sortBy = SortMatch
+	}
+
+	slices.SortFunc(kept, func(a, b ranked) int {
+		return cmp.Or(
+			cmp.Compare(key(b, sortBy), key(a, sortBy)),
+			strings.Compare(a.item.ID.String(), b.item.ID.String()),
+		)
+	})
+
+	if q.Cursor != "" {
+		after, err := decodeCursor(q.Cursor, sortBy)
+		if err != nil {
+			return Page{}, err
+		}
+
+		kept = slices.DeleteFunc(kept, func(r ranked) bool { return !comesAfter(r, after, sortBy) })
+	}
+
+	limit := q.Limit
+	if limit <= 0 {
+		limit = DefaultLimit
+	}
+
+	limit = min(limit, MaxLimit)
+
+	page := Page{}
+	for _, r := range kept[:min(limit, len(kept))] {
+		page.Items = append(page.Items, r.item)
+	}
+
+	if len(kept) > limit {
+		last := kept[limit-1]
+		page.NextCursor = encodeCursor(cursor{Sort: sortBy, Key: key(last, sortBy), ID: last.item.ID})
+	}
+
+	return page, nil
+}
+
+func comesAfter(r ranked, c cursor, sortBy string) bool {
+	k := key(r, sortBy)
+
+	return k < c.Key || (k == c.Key && strings.Compare(r.item.ID.String(), c.ID.String()) > 0)
+}
+
+func encodeCursor(c cursor) string {
+	raw, err := json.Marshal(c)
+	if err != nil {
+		panic("jobs: marshal cursor: " + err.Error()) // unreachable: a string, a float and a uuid
+	}
+
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+func decodeCursor(s, sortBy string) (cursor, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+
+	var c cursor
+	if err != nil || json.Unmarshal(raw, &c) != nil || c.Sort != sortBy {
+		return cursor{}, ErrBadCursor
+	}
+
+	return c, nil
+}

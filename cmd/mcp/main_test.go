@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -80,21 +81,40 @@ func freePort(t *testing.T) int {
 	return tcp.Port
 }
 
-// startMCP runs the real run with the three required settings plus extra
+// baseSettings are the settings besides the port, the public address and the sign-in mode: a database address
+// (never connected to: the pool is opened lazily) and the two profile limits.
+func baseSettings() map[string]string {
+	return map[string]string{
+		"DATABASE_URL":             "postgres://127.0.0.1:1/none?sslmode=disable",
+		"PROFILE_CV_COOLDOWN_DAYS": "30", "PROFILE_CORRECTION_WINDOW_HOURS": "24",
+	}
+}
+
+// noParameters is the parameter store of a run that was given no DATABASE_URL_PARAMETER.
+func noParameters(context.Context, string) (string, error) {
+	return "", fmt.Errorf("no parameter store in this test")
+}
+
+// startMCP runs the real run with the required settings plus extra
 // ones and waits until it says it is listening. If run ends first, the test
 // fails with run's own error, so a taken port is not mistaken for a bug in
 // the code under test.
-func startMCP(t *testing.T, mcpURL, authMode string) (port int, logs *syncBuffer) {
+func startMCP(t *testing.T, mcpURL, authMode string, extra ...map[string]string) (port int, logs *syncBuffer) {
 	t.Helper()
 	port = freePort(t)
-	setEnv(t, map[string]string{"MCP_PORT": strconv.Itoa(port), "MCP_URL": mcpURL, "AUTH_MODE": authMode})
+	vars := baseSettings()
+	vars["MCP_PORT"], vars["MCP_URL"], vars["AUTH_MODE"] = strconv.Itoa(port), mcpURL, authMode
+	for _, more := range extra {
+		maps.Copy(vars, more)
+	}
+	setEnv(t, vars)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	logs = &syncBuffer{}
 	var runErr error
 	stopped := make(chan struct{})
 	go func() {
-		runErr = run(ctx, logs)
+		runErr = run(ctx, logs, noParameters)
 		close(stopped)
 	}()
 	t.Cleanup(func() {
@@ -170,8 +190,8 @@ func send(t *testing.T, port int, method, target string, host *string, headers m
 func ptr(s string) *string { return &s }
 
 // T007: it listens on 127.0.0.1:MCP_PORT, never on MCP_URL's host or port or on
-// all interfaces, starts with only the three settings, and answers 401.
-func TestRun_ListensOnLoopbackOnlyWithOnlyTheThreeSettings(t *testing.T) {
+// all interfaces, starts with only the required settings, and answers 401.
+func TestRun_ListensOnLoopbackOnlyWithOnlyTheRequiredSettings(t *testing.T) {
 	// MCP_URL's host and port differ from 127.0.0.1:MCP_PORT.
 	port, logs := startMCP(t, "https://mcp.example.test:9443/mcp", "aws")
 
@@ -271,10 +291,12 @@ func TestRun_ServesExactlySlashMcpWhateverMCPURLsPath(t *testing.T) {
 	}
 }
 
-// T007: each of the three settings is required, by name, and a missing
+// T007: each required setting is required, by name, and a missing
 // MCP_PORT never becomes a random port.
 func TestRun_RefusesToStartWithoutEachRequiredSetting(t *testing.T) {
-	all := map[string]string{"MCP_PORT": strconv.Itoa(freePort(t)), "MCP_URL": publicURL, "AUTH_MODE": "dev"}
+	all := baseSettings()
+	all["MCP_PORT"], all["MCP_URL"], all["AUTH_MODE"] = strconv.Itoa(freePort(t)), publicURL, "dev"
+
 	for missing := range all {
 		t.Run(missing, func(t *testing.T) {
 			vars := map[string]string{}
@@ -286,7 +308,7 @@ func TestRun_RefusesToStartWithoutEachRequiredSetting(t *testing.T) {
 			setEnv(t, vars)
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
-			err := run(ctx, io.Discard)
+			err := run(ctx, io.Discard, noParameters)
 			if ctx.Err() != nil {
 				t.Fatalf("run kept serving without %s", missing)
 			}

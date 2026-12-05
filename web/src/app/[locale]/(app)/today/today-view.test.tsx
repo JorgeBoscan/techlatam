@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/en/today",
   useSearchParams: () => new URLSearchParams(EMPTY_AND_INCOMPLETE_SEARCH),
   useRouter: () => ({ push: pushMock }),
+  useParams: () => ({ locale: "en" }),
 }));
 
 function renderToday(locale: Locale) {

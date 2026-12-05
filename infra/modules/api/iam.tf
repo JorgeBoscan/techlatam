@@ -84,10 +84,10 @@ resource "aws_iam_role" "mcp" {
   tags               = var.tags
 }
 
-# Built the same way as the api policy above, from mcp's own inputs. The two
-# policies differ today (the api role reads the database parameter, the mcp
-# role reads none), and that is the point of two roles: each function's
-# permissions change on their own, as a one-line change here, never a migration.
+# Built the same way as the api policy above, from mcp's own inputs. Both
+# roles read the pooled database parameter today (mcp opens a pool since
+# v0-04), but each gets its own statement, so one function's permissions can
+# change without touching the other's.
 resource "aws_iam_role_policy" "mcp" {
   name = "${var.name_prefix}-mcp-policy"
   role = aws_iam_role.mcp.id
@@ -103,8 +103,7 @@ resource "aws_iam_role_policy" "mcp" {
           Resource = "${aws_cloudwatch_log_group.mcp.arn}:*"
         },
       ],
-      # Left out when empty, as for the api role above: the mcp function
-      # reads no parameter today, so its role has no ssm statement.
+      # Left out when empty, as for the api role above.
       length(var.mcp_parameter_arns) > 0 ? [{
         Sid      = "ReadOwnParameters"
         Effect   = "Allow"

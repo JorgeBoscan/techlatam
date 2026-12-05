@@ -44,6 +44,11 @@ const (
 	keyCognitoClientID  = "COGNITO_APP_CLIENT_ID"
 	sensitive           = true
 	notSensitive        = false
+
+	keyProfileCVCooldownDays        = "PROFILE_CV_COOLDOWN_DAYS"
+	keyProfileCorrectionWindowHours = "PROFILE_CORRECTION_WINDOW_HOURS"
+	maxCooldownDays                 = 365
+	maxWindowHours                  = 168
 )
 
 // DATABASE_URL_PARAMETER is a parameter store name (letters, digits and _ . / -,
@@ -133,6 +138,19 @@ var settings = []setting{
 	}},
 	{"BLOBSTORE_DIR", true, func(v *validator, c *Config, k string) { c.BlobstoreDir = v.value(k) }},
 	{"LOG_LEVEL", true, func(v *validator, c *Config, k string) { c.LogLevel = v.enum(k, validLogLevels) }},
+	// Profile limits (ARCHITECTURE §5). Not required by default: only the API names them.
+	{
+		keyProfileCVCooldownDays,
+		false,
+		func(v *validator, c *Config, k string) { c.ProfileCVCooldownDays = v.intRange(k, 1, maxCooldownDays) },
+	},
+	{
+		keyProfileCorrectionWindowHours,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.ProfileCorrectionWindowHours = v.intRange(k, 0, maxWindowHours)
+		},
+	},
 }
 
 // Config holds every setting the application reads from the environment.
@@ -159,6 +177,10 @@ type Config struct {
 	BlobstoreDir         string
 	LogLevel             string
 
+	// ProfileCVCooldownDays is how long a CV-part change blocks the next one; ProfileCorrectionWindowHours is the
+	// time after a change in which it can still be corrected. Zero when the program did not require them.
+	ProfileCVCooldownDays        int
+	ProfileCorrectionWindowHours int
 	// The settings repository the admin refresh reads (v0-09). SettingsRef defaults to main.
 	SettingsRepo       string
 	SettingsRef        string
@@ -406,6 +428,20 @@ func (v *validator) port(key string) int {
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 1 || n > 65535 {
 		v.errs = append(v.errs, fmt.Sprintf("%s must be a port number between 1 and 65535, got %q", key, raw))
+		return 0
+	}
+	return n
+}
+
+// intRange returns the integer value of key, which must lie in [lo, hi].
+func (v *validator) intRange(key string, lo, hi int) int {
+	raw := v.value(key)
+	if raw == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < lo || n > hi {
+		v.errs = append(v.errs, fmt.Sprintf("%s must be a whole number between %d and %d, got %q", key, lo, hi, raw))
 		return 0
 	}
 	return n

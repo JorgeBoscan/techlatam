@@ -80,12 +80,15 @@ function normalizeApplicationsFilters(filters: ApplicationsFilters): Record<stri
 
 export const keys = {
   jobs: {
-    list: (filters: JobListFilters = {}) => ["jobs", "list", normalizeJobListFilters(filters)] as const,
-    detail: (id: string) => ["jobs", "detail", id] as const,
+    // `locale` is the language of `analysis.why`; it is part of the key so a language switch refetches.
+    list: (filters: JobListFilters = {}, locale?: string) =>
+      ["jobs", "list", { ...normalizeJobListFilters(filters), ...(locale ? { locale } : {}) }] as const,
+    detail: (id: string, locale?: string): readonly string[] =>
+      locale ? ["jobs", "detail", id, locale] : ["jobs", "detail", id],
   },
   applications: {
-    list: (filters: ApplicationsFilters = {}) =>
-      ["applications", "list", normalizeApplicationsFilters(filters)] as const,
+    list: (filters: ApplicationsFilters = {}, locale?: string) =>
+      ["applications", "list", { ...normalizeApplicationsFilters(filters), ...(locale ? { locale } : {}) }] as const,
   },
   me: {
     session: () => ["me", "session"] as const,

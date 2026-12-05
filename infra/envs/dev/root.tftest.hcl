@@ -284,13 +284,24 @@ run "settings" {
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp:*"
       },
+      {
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+      },
     ])
-    error_message = "the mcp role must hold only its own log group: no SSM or KMS statement; got ${jsonencode(jsondecode(module.api.mcp_policy).Statement)}"
+    error_message = "the mcp role must hold exactly: its own log group, and read of the one pooled address parameter /techlatam/dev/database_url (no wildcard, no KMS); got ${jsonencode(jsondecode(module.api.mcp_policy).Statement)}"
   }
 
   assert {
     condition     = flatten([for st in jsondecode(module.api.api_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == [lookup(module.api.api_environment_variables, "DATABASE_URL_PARAMETER", "")]
     error_message = "the api role's ssm:GetParameter resource must be the same ARN as DATABASE_URL_PARAMETER"
+  }
+
+  assert {
+    condition     = flatten([for st in jsondecode(module.api.mcp_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == [lookup(module.api.mcp_environment_variables, "DATABASE_URL_PARAMETER", "")]
+    error_message = "the mcp role's ssm:GetParameter resource must be the one ARN in DATABASE_URL_PARAMETER, nothing wider"
   }
 }
 

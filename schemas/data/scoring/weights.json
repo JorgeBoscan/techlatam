@@ -2,25 +2,101 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://techlatam.dev/schemas/data/scoring/weights.json",
   "title": "scoring/weights.yaml",
-  "description": "Scoring weights per role family (ARCHITECTURE §10, §15, §19). A map of role family to a map of scoring component to weight; component names (role match, skills coverage, seniority, salary, language fit, work mode, employment type — ARCHITECTURE §10) are config-driven, not a fixed set this schema enumerates, so both levels are typed dictionaries rather than fixed-shape records: `additionalProperties` types every value instead of leaving it open the way companies/seed.yaml's documented exception does.",
+  "description": "Scoring data (ARCHITECTURE §10, §15, §19): per role family, the maxima of the six score components; a default family; the ordered seniority levels; the scorer's parameters; and the templates of the 'why' line. Component keys are fixed (they match the six components of the job detail screen); their maxima per family must add up to exactly 100, which the loader checks because JSON Schema cannot. Nothing here is a protected attribute.",
   "type": "object",
-  "minProperties": 1,
-  "maxProperties": 1000,
-  "propertyNames": {
-    "pattern": "^[a-z][a-z0-9_]{0,49}$"
-  },
-  "additionalProperties": {
-    "type": "object",
-    "minProperties": 1,
-    "maxProperties": 50,
-    "propertyNames": {
-      "pattern": "^[a-z][a-z0-9_]{0,49}$"
+  "required": ["default_family", "families", "seniority_levels", "params", "why"],
+  "additionalProperties": false,
+  "properties": {
+    "default_family": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,49}$",
+      "description": "The family used when none of the profile's role families is listed. Must exist in families (checked by the loader)."
     },
-    "additionalProperties": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1000,
-      "description": "This component's weight for this role family; bounded to rule out negative or runaway values."
+    "families": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1000,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,49}$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["role_title", "skills", "seniority", "salary", "languages", "work_mode_type"],
+        "additionalProperties": false,
+        "properties": {
+          "role_title": { "$ref": "#/$defs/maximum" },
+          "skills": { "$ref": "#/$defs/maximum" },
+          "seniority": { "$ref": "#/$defs/maximum" },
+          "salary": { "$ref": "#/$defs/maximum" },
+          "languages": { "$ref": "#/$defs/maximum" },
+          "work_mode_type": { "$ref": "#/$defs/maximum" }
+        }
+      }
+    },
+    "seniority_levels": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,29}$" },
+      "description": "Ordered from the most junior to the most senior; the distance between two levels is the difference of their positions."
+    },
+    "params": {
+      "type": "object",
+      "required": [
+        "neutral_share",
+        "work_mode_share",
+        "salary_near_share",
+        "period_factors",
+        "seniority_max_distance",
+        "confidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "neutral_share": { "$ref": "#/$defs/share", "description": "Share of its maximum an unknown component gets." },
+        "work_mode_share": {
+          "$ref": "#/$defs/share",
+          "description": "Share of work_mode_type that the work mode decides; the rest is the employment type, neutral in v0."
+        },
+        "salary_near_share": {
+          "$ref": "#/$defs/share",
+          "description": "Share of the salary maximum when the published range reaches the minimum."
+        },
+        "period_factors": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 10,
+          "propertyNames": { "pattern": "^[a-z]{2,20}$" },
+          "additionalProperties": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+          "description": "How many of each salary period make one year."
+        },
+        "seniority_max_distance": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "confidence": {
+          "type": "object",
+          "required": ["high", "medium"],
+          "additionalProperties": false,
+          "properties": {
+            "high": { "$ref": "#/$defs/share" },
+            "medium": { "$ref": "#/$defs/share" }
+          }
+        }
+      }
+    },
+    "why": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 10,
+      "propertyNames": { "pattern": "^[a-z]{2}$" },
+      "required": ["en", "es", "pt"],
+      "additionalProperties": {
+        "type": "object",
+        "maxProperties": 80,
+        "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9_]{0,49}$" },
+        "additionalProperties": { "type": "string", "maxLength": 200 }
+      },
+      "description": "Templates per locale; en, es and pt are required. Optional term keys (mode_*, level_*, country_*) name the inserted values. Placeholders are written {name}."
     }
+  },
+  "$defs": {
+    "maximum": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "share": { "type": "number", "minimum": 0, "maximum": 1 }
   }
 }

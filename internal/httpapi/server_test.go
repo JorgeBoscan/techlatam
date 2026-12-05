@@ -117,10 +117,17 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		)
 	}
 
-	// GET /v1/me is built (me_test.go), so it no longer answers 501.
+	// These routes are built (me_test.go, profile_test.go, jobs_test.go, tokens_test.go), so they no longer answer 501.
+	built := map[string]bool{
+		"GET /healthz": true, "GET /v1/me": true,
+		"GET /v1/me/profile": true, "PUT /v1/me/profile": true,
+		"GET /v1/me/preferences": true, "PUT /v1/me/preferences": true,
+		"GET /v1/jobs": true, "GET /v1/jobs/{id}": true,
+		"GET /v1/me/tokens": true, "POST /v1/me/tokens": true, "DELETE /v1/me/tokens/{id}": true,
+	}
 	tested := 0
 	for _, route := range routes {
-		if route.Method == http.MethodGet && (route.Path == "/healthz" || route.Path == "/v1/me") {
+		if built[route.Method+" "+route.Path] {
 			continue
 		}
 		tested++
@@ -149,8 +156,8 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		}
 	}
 
-	if tested != approvedV0Operations-2 {
-		t.Fatalf("swept %d unbuilt routes, want %d", tested, approvedV0Operations-2)
+	if tested != approvedV0Operations-len(built) {
+		t.Fatalf("swept %d unbuilt routes, want %d", tested, approvedV0Operations-len(built))
 	}
 }
 

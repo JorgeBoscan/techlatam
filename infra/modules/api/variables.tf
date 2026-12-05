@@ -140,7 +140,7 @@ variable "mcp_log_retention_in_days" {
 
 variable "mcp_parameter_arns" {
   type        = list(string)
-  description = "SSM parameter ARNs the mcp role may read (ssm:GetParameter/GetParameters) — exactly what this function uses, from the data module's outputs. Empty (both environments today: MCP reads no parameter) leaves the statement out. Never a wildcard (FR-008, C-005)."
+  description = "SSM parameter ARNs the mcp role may read (ssm:GetParameter/GetParameters) — exactly what this function uses, from the data module's outputs. Both environments pass the one pooled database parameter (MCP opens a Postgres pool since v0-04). Empty leaves the statement out. Never a wildcard (FR-008, C-005)."
 }
 
 variable "mcp_kms_key_arn" {
@@ -151,6 +151,6 @@ variable "mcp_kms_key_arn" {
 
 variable "mcp_environment_variables" {
   type        = map(string)
-  description = "Extra mcp function env vars: AUTH_MODE and MCP_URL (the public address, of which only the hostname is used). Never a secret value (C-006). Merged with, and cannot override, MCP_PORT/AWS_LWA_PORT."
+  description = "Extra mcp function env vars: AUTH_MODE, MCP_URL (the public address, of which only the hostname is used), DATABASE_URL_PARAMETER (the pooled parameter's ARN; read by the server at start-up), and the two PROFILE_* limits. Never a secret value (C-006). Merged with, and cannot override, MCP_PORT/AWS_LWA_PORT."
   default     = {}
 }

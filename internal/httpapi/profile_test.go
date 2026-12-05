@@ -1,0 +1,430 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/jobs"
+	"github.com/JorgeBoscan/techlatam/internal/match"
+	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+)
+
+const (
+	testCooldown = 30 * 24 * time.Hour
+	userToken    = "dev-user" // the dev verifier's bearer for an ordinary user
+)
+
+const cvPut = `{"schema":"profile.v1","role_families":["software_engineering"],"target_titles":["Backend Engineer"],` +
+	`"seniority":"senior","skills":[{"name":"Go"},{"name":"Postgres"}]}`
+
+const fullPut = `{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Go"}],"location":{"country":"CL"},` +
+	`"work_modes":["remote"]`
+
+// syncLog collects log output, safe for the handlers' goroutines.
+type syncLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+// apiFixture is the real handler chain (dev auth, real services) over the test database.
+type apiFixture struct {
+	t    *testing.T
+	pool *pgxpool.Pool
+	h    http.Handler
+}
+
+// failingProfiles answers every call with an error that carries database-looking detail.
+type failingProfiles struct{}
+
+func (l *syncLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.buf.Write(p)
+}
+
+func (l *syncLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.buf.String()
+}
+
+// captureLogs sends the default logger to a buffer for the test, at debug level so nothing is hidden.
+func captureLogs(t *testing.T) *syncLog {
+	t.Helper()
+
+	sink := &syncLog{}
+	previous := slog.Default()
+
+	slog.SetDefault(slog.New(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	return sink
+}
+
+// newAPI builds the handlers over real profile and job services. window is the correction window: 0 makes a
+// CV change blocked as soon as it is saved, which the 30-day tests need without moving a clock.
+func newAPI(t *testing.T, window time.Duration) *apiFixture {
+	t.Helper()
+
+	pool := testPool(t)
+
+	for _, q := range []string{"TRUNCATE jobs CASCADE", "TRUNCATE companies CASCADE"} {
+		if _, err := pool.Exec(context.Background(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ranker, err := match.Load(os.DirFS("../../data-sample"), v)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	profiles := profile.NewService(pool, v, testCooldown, window)
+	jobsSvc := jobs.NewService(queries(pool), profiles, jobs.FixedScoring(ranker))
+	srv := NewServer(queries(pool), WithProfiles(profiles), WithJobs(jobsSvc))
+	h, _ := NewHandler(srv, Middlewares(realAuth(pool, auth.Uncapped{}))...)
+
+	return &apiFixture{t: t, pool: pool, h: h}
+}
+
+// send serves one request as the dev user.
+func (f *apiFixture) send(method, path, body string) *httptest.ResponseRecorder {
+	f.t.Helper()
+
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+
+	req := httptest.NewRequestWithContext(context.Background(), method, path, reader)
+	req.Header.Set("Authorization", "Bearer "+userToken)
+
+	rec := httptest.NewRecorder()
+	f.h.ServeHTTP(rec, req)
+
+	return rec
+}
+
+func (f *apiFixture) mustSend(want int, method, path, body string) *httptest.ResponseRecorder {
+	f.t.Helper()
+
+	rec := f.send(method, path, body)
+	if rec.Code != want {
+		f.t.Fatalf("%s %s: status %d, want %d (body %s)", method, path, rec.Code, want, rec.Body)
+	}
+
+	return rec
+}
+
+func errBody(t *testing.T, rec *httptest.ResponseRecorder) Error {
+	t.Helper()
+
+	return decodeError(t, rec.Body.Bytes())
+}
+
+func TestProfileRoutes_NoProfileIs404(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	for _, path := range []string{"/v1/me/profile", "/v1/me/preferences"} {
+		rec := f.mustSend(http.StatusNotFound, http.MethodGet, path, "")
+		if got := errBody(t, rec).Error.Code; got != "not_found" {
+			t.Errorf("GET %s: code %q, want not_found", path, got)
+		}
+	}
+}
+
+func TestPutProfile_RoundTripsAndNeverCaches(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	put := f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut)
+	get := f.mustSend(http.StatusOK, http.MethodGet, "/v1/me/profile", "")
+
+	for name, rec := range map[string]*httptest.ResponseRecorder{"PUT": put, "GET": get} {
+		if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
+			t.Errorf("%s Cache-Control = %q, want no-store", name, cc)
+		}
+
+		if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+			t.Errorf("%s Content-Type = %q", name, ct)
+		}
+	}
+
+	var stored profile.Document
+	if err := json.Unmarshal(get.Body.Bytes(), &stored); err != nil {
+		t.Fatal(err)
+	}
+
+	if stored.Schema != "profile.v1" || stored.Seniority != "senior" || len(stored.Skills) != 2 ||
+		stored.TargetTitles[0] != "Backend Engineer" {
+		t.Errorf("GET after PUT = %s", get.Body)
+	}
+
+	if put.Body.String() != get.Body.String() {
+		t.Errorf("PUT answered %s but GET answers %s", put.Body, get.Body)
+	}
+}
+
+func TestPutProfile_InvalidIs422WithFieldPointers(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	tests := []struct {
+		name, body string
+		want       []string
+	}{
+		{"bad preference value", `{"schema":"profile.v1","min_salary":{"amount":-1}}`, []string{"/min_salary/amount"}},
+		{"wrong schema", `{"schema":"profile.v2"}`, []string{"/schema"}},
+		{"not json", `not json`, []string{""}},
+		{
+			"skill too long",
+			`{"schema":"profile.v1","skills":[{"name":"` + strings.Repeat("x", 101) + `"}]}`,
+			[]string{"/skills/0/name"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := f.mustSend(http.StatusUnprocessableEntity, http.MethodPut, "/v1/me/profile", tc.body)
+
+			e := errBody(t, rec).Error
+			if e.Code != "invalid_profile" || e.Fields == nil {
+				t.Fatalf("error = %+v, want invalid_profile with fields", e)
+			}
+
+			for _, w := range tc.want {
+				if !strings.Contains(strings.Join(*e.Fields, "|"), w) {
+					t.Errorf("fields %v do not include %q", *e.Fields, w)
+				}
+			}
+		})
+	}
+
+	if rec := f.send(http.MethodGet, "/v1/me/profile", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("invalid requests stored a profile: GET = %d", rec.Code)
+	}
+}
+
+func TestPutProfile_OversizedBodyIs422(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	body := `{"schema":"profile.v1","domains":["` + strings.Repeat("x", maxProfileBody) + `"]}`
+	rec := f.mustSend(http.StatusUnprocessableEntity, http.MethodPut, "/v1/me/profile", body)
+
+	if e := errBody(t, rec).Error; e.Code != "invalid_profile" || e.Fields == nil || (*e.Fields)[0] != "" {
+		t.Errorf("error = %+v, want invalid_profile with the whole body as the field", e)
+	}
+}
+
+// US1 scenario 2: a different CV part inside the block is refused with the date, nothing changes.
+func TestPutProfile_BlockedIs409WithTheNextAllowedDate(t *testing.T) {
+	f := newAPI(t, 0) // no correction window: the second change is blocked at once
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut)
+
+	before := time.Now()
+	rec := f.mustSend(http.StatusConflict, http.MethodPut, "/v1/me/profile",
+		strings.Replace(cvPut, `"seniority":"senior"`, `"seniority":"staff"`, 1))
+
+	e := errBody(t, rec).Error
+	if e.Code != "cv_change_blocked" || e.NextAllowedAt == nil {
+		t.Fatalf("error = %+v, want cv_change_blocked with next_allowed_at", e)
+	}
+
+	if d := e.NextAllowedAt.Sub(before); d < testCooldown-time.Minute || d > testCooldown+time.Minute {
+		t.Errorf("next_allowed_at is %v from now, want about 30 days", d)
+	}
+
+	if e.NextAllowedAt.Location() != time.UTC {
+		t.Errorf("next_allowed_at is not UTC: %v", e.NextAllowedAt)
+	}
+
+	got := f.mustSend(http.StatusOK, http.MethodGet, "/v1/me/profile", "")
+	if !strings.Contains(got.Body.String(), `"senior"`) {
+		t.Errorf("a blocked change altered the profile: %s", got.Body)
+	}
+}
+
+// US1 scenarios 4-6 through the preferences route.
+func TestPutPreferences_RoutesCVFieldsThroughTheRule(t *testing.T) {
+	f := newAPI(t, 0)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut)
+
+	same := `{"target_titles":["Backend Engineer"],"target_role_families":["software_engineering"],` +
+		`"seniority":"senior","skills":["Go","Postgres"],"country":"CL","work_modes":["remote"],` +
+		`"min_salary":{"amount":5000,"currency":"USD"},"excluded_keywords":["crypto"]}`
+	rec := f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/preferences", same)
+
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+
+	wantKeys := []string{"target_titles", "skills", "country", "work_modes", "min_salary", "excluded_keywords"}
+	for _, key := range wantKeys {
+		if _, ok := out[key]; !ok {
+			t.Errorf("PUT answer has no %q: %s", key, rec.Body)
+		}
+	}
+
+	got := f.mustSend(http.StatusOK, http.MethodGet, "/v1/me/preferences", "")
+	if got.Body.String() != rec.Body.String() {
+		t.Errorf("GET %s differs from PUT answer %s", got.Body, rec.Body)
+	}
+
+	// A preference-only change.
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/preferences", `{"work_modes":["hybrid"]}`)
+
+	// Different skills inside the block refuse the whole request.
+	rec = f.mustSend(
+		http.StatusConflict,
+		http.MethodPut,
+		"/v1/me/preferences",
+		`{"skills":["Go","Rust"],"work_modes":["onsite"]}`,
+	)
+	if e := errBody(t, rec).Error; e.Code != "cv_change_blocked" || e.NextAllowedAt == nil {
+		t.Errorf("error = %+v, want cv_change_blocked with a date", e)
+	}
+
+	after := f.mustSend(http.StatusOK, http.MethodGet, "/v1/me/preferences", "")
+	if !strings.Contains(after.Body.String(), `"hybrid"`) || strings.Contains(after.Body.String(), "Rust") {
+		t.Errorf("a refused request changed the profile: %s", after.Body)
+	}
+}
+
+func TestPutPreferences_InvalidIs422WithWireFieldNames(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	rec := f.mustSend(
+		http.StatusUnprocessableEntity,
+		http.MethodPut,
+		"/v1/me/preferences",
+		`{"country":"chile","min_salary":{"amount":-1,"currency":"USD"},"excluded_keywords":["`+strings.Repeat(
+			"k",
+			101,
+		)+`"]}`,
+	)
+
+	e := errBody(t, rec).Error
+	if e.Code != "invalid_profile" || e.Fields == nil {
+		t.Fatalf("error = %+v", e)
+	}
+
+	joined := strings.Join(*e.Fields, "|")
+	for _, want := range []string{"/country", "/min_salary/amount", "/excluded_keywords/0"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("fields %v do not include %q", *e.Fields, want)
+		}
+	}
+}
+
+func (failingProfiles) Get(context.Context, uuid.UUID) (profile.Result, error) {
+	return profile.Result{}, errors.New("connection reset by peer")
+}
+
+func (failingProfiles) PutCV(context.Context, uuid.UUID, json.RawMessage) (profile.Result, error) {
+	return profile.Result{}, errors.New("connection reset by peer")
+}
+
+func (failingProfiles) PutPreferences(context.Context, uuid.UUID, json.RawMessage) (profile.Result, error) {
+	return profile.Result{}, errors.New("connection reset by peer")
+}
+
+func TestProfileRoutes_UnexpectedErrorIs500WithoutDetail(t *testing.T) {
+	pool := testPool(t)
+	logs := captureLogs(t)
+	h, _ := NewHandler(NewServer(queries(pool), WithProfiles(failingProfiles{})),
+		Middlewares(realAuth(pool, auth.Uncapped{}))...)
+
+	for _, rt := range []struct{ method, path, body string }{
+		{http.MethodGet, "/v1/me/profile", ""}, {http.MethodPut, "/v1/me/profile", cvPut},
+		{http.MethodGet, "/v1/me/preferences", ""}, {http.MethodPut, "/v1/me/preferences", `{}`},
+	} {
+		req := httptest.NewRequestWithContext(context.Background(), rt.method, rt.path, strings.NewReader(rt.body))
+		req.Header.Set("Authorization", "Bearer "+userToken)
+
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "reset") {
+			t.Errorf("%s %s: %d %s, want 500 with no detail", rt.method, rt.path, rec.Code, rec.Body)
+		}
+	}
+
+	if !strings.Contains(logs.String(), "profile request failed") {
+		t.Errorf("an unexpected error was not logged: %q", logs.String())
+	}
+}
+
+// NFR-002: no profile value reaches the logs, whatever the outcome of the request.
+func TestProfileRoutes_NoProfileValueReachesTheLogs(t *testing.T) {
+	logs := captureLogs(t)
+	f := newAPI(t, 0)
+
+	const (
+		skill   = "SENTINELSKILLQX"
+		title   = "SENTINELTITLEQX"
+		keyword = "SENTINELKEYWORDQX"
+	)
+
+	put := `{"schema":"profile.v1","target_titles":["` + title + `"],"skills":[{"name":"` + skill + `"}]}`
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", put) // accepted
+	f.send(http.MethodPut, "/v1/me/profile", strings.Replace(put, skill, skill+"2", 1))
+	f.send(http.MethodPut, "/v1/me/profile", `{"schema":"profile.v1","seniority":"`+strings.Repeat(keyword, 10)+`"}`)
+	f.send(http.MethodPut, "/v1/me/preferences", `{"excluded_keywords":["`+keyword+`"],"country":"`+keyword+`"}`)
+	f.send(http.MethodPut, "/v1/me/preferences", `{"skills":["`+skill+`","other"],"excluded_keywords":["`+keyword+`"]}`)
+	f.send(http.MethodGet, "/v1/me/profile", "")
+	f.send(http.MethodGet, "/v1/me/preferences", "")
+
+	if strings.Contains(logs.String(), "SENTINEL") {
+		t.Fatalf("a profile value reached the logs: %s", logs.String())
+	}
+}
+
+// v0-11's website sends the whole profile.v1 (what GET returned, edited) to PUT /v1/me/profile.
+func TestPutProfile_FullDocumentWithPreferencesIs200(t *testing.T) {
+	f := newAPI(t, 0) // no window: any CV change after the first is blocked
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", fullPut+`}`)
+
+	// Echoing GET back with changed preferences and the same CV part: accepted inside the block.
+	rec := f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile",
+		`{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Go"}],"work_modes":["hybrid"]}`)
+	if !strings.Contains(rec.Body.String(), `"hybrid"`) || !strings.Contains(rec.Body.String(), `"CL"`) {
+		t.Errorf("PUT answer = %s, want the new work mode and the kept country", rec.Body)
+	}
+
+	// A changed CV part inside the block: 409, and the preferences it carried are not stored.
+	rec = f.mustSend(http.StatusConflict, http.MethodPut, "/v1/me/profile",
+		`{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Rust"}],"work_modes":["onsite"]}`)
+	if e := errBody(t, rec).Error; e.Code != "cv_change_blocked" || e.NextAllowedAt == nil {
+		t.Errorf("error = %+v, want cv_change_blocked with a date", e)
+	}
+
+	got := f.mustSend(http.StatusOK, http.MethodGet, "/v1/me/profile", "").Body.String()
+	if strings.Contains(got, "onsite") || strings.Contains(got, "Rust") || !strings.Contains(got, "hybrid") {
+		t.Errorf("a refused request changed the profile: %s", got)
+	}
+}

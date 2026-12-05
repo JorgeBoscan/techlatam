@@ -76,6 +76,9 @@ module "api" {
     AUTH_MODE             = "aws"
     COGNITO_USER_POOL_ID  = module.auth.user_pool_id
     COGNITO_APP_CLIENT_ID = module.auth.app_client_id
+    # Profile limits (cmd/api requiredSettings): cooldown 1-365 days, correction window 0-168 hours.
+    PROFILE_CV_COOLDOWN_DAYS        = "30"
+    PROFILE_CORRECTION_WINDOW_HOURS = "24"
   }
 
   mcp_domain_name                    = local.mcp_domain_name
@@ -83,12 +86,17 @@ module "api" {
   mcp_timeout                        = var.mcp_timeout
   mcp_reserved_concurrent_executions = var.mcp_reserved_concurrent_executions
   mcp_log_retention_in_days          = var.log_retention_in_days
-  # MCP reads no parameter, so its role has no parameter permission.
-  mcp_parameter_arns = []
+  # MCP opens a Postgres pool since v0-04, so it reads the same pooled
+  # parameter as the API and nothing else (never the direct one).
+  mcp_parameter_arns = [module.data.database_url_parameter_arn]
   # MCP_URL is the public address: the server reads only its hostname.
   mcp_environment_variables = {
-    AUTH_MODE = "aws"
-    MCP_URL   = "https://${local.mcp_domain_name}/mcp"
+    AUTH_MODE              = "aws"
+    MCP_URL                = "https://${local.mcp_domain_name}/mcp"
+    DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
+    # Same profile limits as the API (cmd/mcp requiredSettings).
+    PROFILE_CV_COOLDOWN_DAYS        = "30"
+    PROFILE_CORRECTION_WINDOW_HOURS = "24"
   }
 
   # The admin settings refresh (v0-09): the API gets the repo, ref and the token

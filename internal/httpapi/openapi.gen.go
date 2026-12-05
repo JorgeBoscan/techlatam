@@ -289,7 +289,13 @@ type Error struct {
 			Path string `json:"path"`
 			Rule string `json:"rule"`
 		} `json:"details,omitempty"`
-		Message string `json:"message"`
+
+		// Fields JSON pointers of invalid fields; never values.
+		Fields  *[]string `json:"fields,omitempty"`
+		Message string    `json:"message"`
+
+		// NextAllowedAt When a CV-part change is next allowed (F2).
+		NextAllowedAt *time.Time `json:"next_allowed_at,omitempty"`
 	} `json:"error"`
 }
 
@@ -427,17 +433,38 @@ type Cursor = string
 // Limit defines model for Limit.
 type Limit = int
 
+// Locale defines model for Locale.
+type Locale = string
+
 // AccountConflict The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type AccountConflict = Error
 
 // AuthUnavailable The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type AuthUnavailable = Error
 
+// BadRequest The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type BadRequest = Error
+
+// CVChangeBlocked The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type CVChangeBlocked = Error
+
 // Forbidden The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Forbidden = Error
 
+// InvalidProfile The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type InvalidProfile = Error
+
+// NotFound The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type NotFound = Error
+
 // NotImplemented The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type NotImplemented = Error
+
+// ProfileRequired The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type ProfileRequired = Error
+
+// RankingUnavailable The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type RankingUnavailable = Error
 
 // Unauthorized The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Unauthorized = Error
@@ -450,6 +477,9 @@ type ListJobsParams struct {
 	// Cursor Opaque cursor for endless scrolling (F9).
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Locale Language of `analysis.why`: en, es or pt. Anything else gives en.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
 
 	// Status The three Today tabs. Distinct from `ApplicationStatus` (the board's status set) even though both include "saved" — see `ApplicationStatus`'s description.
 	Status *ListJobsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -473,6 +503,12 @@ type ListJobsParamsStatus string
 
 // ListJobsParamsSort defines parameters for ListJobs.
 type ListJobsParamsSort string
+
+// GetJobParams defines parameters for GetJob.
+type GetJobParams struct {
+	// Locale Language of `analysis.why`: en, es or pt. Anything else gives en.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+}
 
 // UpdateJobStatusJSONBody defines body for UpdateJobStatus for application/json ContentType.
 type UpdateJobStatusJSONBody struct {
@@ -528,7 +564,7 @@ type ServerInterface interface {
 	ListJobs(w http.ResponseWriter, r *http.Request, params ListJobsParams)
 	// GetJob One job, with its complete `source` object.
 	// (GET /v1/jobs/{id})
-	GetJob(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	GetJob(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetJobParams)
 	// UpdateJobStatus Move a job on the applications board (F9). The status value set is the matching lane's design.
 	// (PATCH /v1/jobs/{id}/status)
 	UpdateJobStatus(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -655,6 +691,19 @@ func (siw *ServerInterfaceWrapper) ListJobs(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
 		}
 		return
 	}
@@ -815,8 +864,24 @@ func (siw *ServerInterfaceWrapper) GetJob(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetJobParams
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetJob(w, r, id)
+		siw.Handler.GetJob(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1200,9 +1265,28 @@ type AuthUnavailableJSONResponse struct {
 	Headers AuthUnavailableResponseHeaders
 }
 
+type BadRequestJSONResponse Error
+
+type CVChangeBlockedJSONResponse Error
+
 type ForbiddenJSONResponse Error
 
+type InvalidProfileJSONResponse Error
+
+type NotFoundJSONResponse Error
+
 type NotImplementedJSONResponse Error
+
+type ProfileRequiredJSONResponse Error
+
+type RankingUnavailableResponseHeaders struct {
+	RetryAfter *int
+}
+type RankingUnavailableJSONResponse struct {
+	Body Error
+
+	Headers RankingUnavailableResponseHeaders
+}
 
 type UnauthorizedJSONResponse Error
 
@@ -1457,6 +1541,20 @@ func (response ListJobs200JSONResponse) VisitListJobsResponse(w http.ResponseWri
 	return err
 }
 
+type ListJobs400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListJobs400JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListJobs401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListJobs401JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
@@ -1471,21 +1569,21 @@ func (response ListJobs401JSONResponse) VisitListJobsResponse(w http.ResponseWri
 	return err
 }
 
-type ListJobs501JSONResponse struct{ NotImplementedJSONResponse }
+type ListJobs409JSONResponse struct{ ProfileRequiredJSONResponse }
 
-func (response ListJobs501JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
+func (response ListJobs409JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ProfileRequiredJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ListJobs503JSONResponse struct{ AuthUnavailableJSONResponse }
+type ListJobs503JSONResponse struct{ RankingUnavailableJSONResponse }
 
 func (response ListJobs503JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
 
@@ -1509,7 +1607,8 @@ func (response ListJobs503JSONResponse) VisitListJobsResponse(w http.ResponseWri
 }
 
 type GetJobRequestObject struct {
-	Id openapi_types.UUID `json:"id"`
+	Id     openapi_types.UUID `json:"id"`
+	Params GetJobParams
 }
 
 type GetJobResponseObject interface {
@@ -1544,21 +1643,35 @@ func (response GetJob401JSONResponse) VisitGetJobResponse(w http.ResponseWriter)
 	return err
 }
 
-type GetJob501JSONResponse struct{ NotImplementedJSONResponse }
+type GetJob404JSONResponse struct{ NotFoundJSONResponse }
 
-func (response GetJob501JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+func (response GetJob404JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type GetJob503JSONResponse struct{ AuthUnavailableJSONResponse }
+type GetJob409JSONResponse struct{ ProfileRequiredJSONResponse }
+
+func (response GetJob409JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProfileRequiredJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJob503JSONResponse struct{ RankingUnavailableJSONResponse }
 
 func (response GetJob503JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
 
@@ -1980,16 +2093,16 @@ func (response GetMyPreferences401JSONResponse) VisitGetMyPreferencesResponse(w 
 	return err
 }
 
-type GetMyPreferences501JSONResponse struct{ NotImplementedJSONResponse }
+type GetMyPreferences404JSONResponse struct{ NotFoundJSONResponse }
 
-func (response GetMyPreferences501JSONResponse) VisitGetMyPreferencesResponse(w http.ResponseWriter) error {
+func (response GetMyPreferences404JSONResponse) VisitGetMyPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2053,16 +2166,30 @@ func (response PutMyPreferences401JSONResponse) VisitPutMyPreferencesResponse(w 
 	return err
 }
 
-type PutMyPreferences501JSONResponse struct{ NotImplementedJSONResponse }
+type PutMyPreferences409JSONResponse struct{ CVChangeBlockedJSONResponse }
 
-func (response PutMyPreferences501JSONResponse) VisitPutMyPreferencesResponse(w http.ResponseWriter) error {
+func (response PutMyPreferences409JSONResponse) VisitPutMyPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.CVChangeBlockedJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutMyPreferences422JSONResponse struct{ InvalidProfileJSONResponse }
+
+func (response PutMyPreferences422JSONResponse) VisitPutMyPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidProfileJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2125,16 +2252,16 @@ func (response GetMyProfile401JSONResponse) VisitGetMyProfileResponse(w http.Res
 	return err
 }
 
-type GetMyProfile501JSONResponse struct{ NotImplementedJSONResponse }
+type GetMyProfile404JSONResponse struct{ NotFoundJSONResponse }
 
-func (response GetMyProfile501JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+func (response GetMyProfile404JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2198,16 +2325,30 @@ func (response PutMyProfile401JSONResponse) VisitPutMyProfileResponse(w http.Res
 	return err
 }
 
-type PutMyProfile501JSONResponse struct{ NotImplementedJSONResponse }
+type PutMyProfile409JSONResponse struct{ CVChangeBlockedJSONResponse }
 
-func (response PutMyProfile501JSONResponse) VisitPutMyProfileResponse(w http.ResponseWriter) error {
+func (response PutMyProfile409JSONResponse) VisitPutMyProfileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.CVChangeBlockedJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutMyProfile422JSONResponse struct{ InvalidProfileJSONResponse }
+
+func (response PutMyProfile422JSONResponse) VisitPutMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidProfileJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2472,6 +2613,20 @@ func (response CreateMyToken201JSONResponse) VisitCreateMyTokenResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMyToken400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateMyToken400JSONResponse) VisitCreateMyTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2796,10 +2951,11 @@ func (sh *strictHandler) ListJobs(w http.ResponseWriter, r *http.Request, params
 }
 
 // GetJob operation middleware
-func (sh *strictHandler) GetJob(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (sh *strictHandler) GetJob(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetJobParams) {
 	var request GetJobRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetJob(ctx, request.(GetJobRequestObject))

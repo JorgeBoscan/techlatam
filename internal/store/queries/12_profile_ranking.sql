@@ -1,0 +1,86 @@
+-- Mission v0-04: the profile and its history, and the job reads the scorer ranks.
+-- (File number 12: 10 is taken by two parallel missions, 11 is left free.)
+
+-- GetProfileState reads one user's whole profile row, with the dates the 30-day rule needs.
+-- name: GetProfileState :one
+SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at
+FROM profiles
+WHERE user_id = $1;
+
+-- GetProfileStateForUpdate is the same read inside a transaction that is about to write: it locks the row, so
+-- two saves by one user cannot both pass the 30-day rule.
+-- name: GetProfileStateForUpdate :one
+SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at
+FROM profiles
+WHERE user_id = $1
+FOR UPDATE;
+
+-- UpsertProfile creates or replaces the profile row. The caller decides every date (the pure rule in
+-- internal/profile); this only stores them.
+-- name: UpsertProfile :exec
+INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until,
+                      next_cv_upload_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+ON CONFLICT (user_id) DO UPDATE
+SET cv_json = EXCLUDED.cv_json,
+    prefs_json = EXCLUDED.prefs_json,
+    schema_version = EXCLUDED.schema_version,
+    cv_uploaded_at = EXCLUDED.cv_uploaded_at,
+    correction_until = EXCLUDED.correction_until,
+    next_cv_upload_at = EXCLUDED.next_cv_upload_at,
+    updated_at = now();
+
+-- InsertProfileHistory appends one accepted CV part. Always in the same transaction as the UpsertProfile it
+-- belongs to.
+-- name: InsertProfileHistory :exec
+INSERT INTO profile_history (id, user_id, cv_json, schema_version)
+VALUES ($1, $2, $3, $4);
+
+-- ListRankableJobs returns every open job that has been parsed, with what the scorer reads and the signed-in
+-- user's own state for it. A job with no parse (null rules_version) is left out: nothing to rank. The company is
+-- null for a job-board posting, the title and summary can be null; all three come back as text. has_user_row
+-- says whether the user has ever set a status on the job ("new" = no row).
+-- name: ListRankableJobs :many
+SELECT j.id,
+       COALESCE(j.title, '')::text AS title,
+       COALESCE(j.summary, '')::text AS summary,
+       j.posted_at,
+       j.first_seen_at,
+       COALESCE(c.name, '')::text AS company_name,
+       f.features_json,
+       f.eligibility_json,
+       f.sources_json,
+       uj.status AS user_status,
+       uj.discard_reason,
+       (uj.user_id IS NOT NULL)::bool AS has_user_row
+FROM jobs AS j
+JOIN job_features AS f ON f.job_id = j.id
+LEFT JOIN companies AS c ON c.id = j.company_id
+LEFT JOIN user_jobs AS uj ON uj.job_id = j.id AND uj.user_id = $1
+WHERE j.status = 'open'
+  AND j.skip_reason IS NULL -- a job the settings skip is never shown (v0-09)
+  AND f.rules_version IS NOT NULL;
+
+-- GetRankableJob is the same row for one job id, whatever its status, so the caller can tell a closed job from
+-- an unknown one.
+-- name: GetRankableJob :one
+SELECT j.id,
+       j.status AS job_status,
+       COALESCE(j.title, '')::text AS title,
+       COALESCE(j.summary, '')::text AS summary,
+       j.posted_at,
+       j.first_seen_at,
+       COALESCE(c.name, '')::text AS company_name,
+       f.features_json,
+       f.eligibility_json,
+       f.sources_json,
+       uj.status AS user_status,
+       uj.discard_reason,
+       (uj.user_id IS NOT NULL)::bool AS has_user_row
+FROM jobs AS j
+JOIN job_features AS f ON f.job_id = j.id
+LEFT JOIN companies AS c ON c.id = j.company_id
+LEFT JOIN user_jobs AS uj ON uj.job_id = j.id AND uj.user_id = $1
+WHERE j.id = $2
+  AND j.skip_reason IS NULL -- a skipped job is not found, as if unknown (v0-09)
+  AND f.rules_version IS NOT NULL;
