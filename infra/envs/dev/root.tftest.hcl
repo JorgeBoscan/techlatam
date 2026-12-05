@@ -332,3 +332,26 @@ run "settings_refresh" {
     error_message = "the mcp function must get no SETTINGS_* setting"
   }
 }
+
+# Ingest on AWS: it reads the database address from the same pooled parameter the API reads, and a failed run
+# notifies the cost module's alerts topic.
+run "ingest_runs_on_aws" {
+  command = plan
+
+  assert {
+    condition     = module.ingest.environment_variables["DATABASE_URL_PARAMETER"] == module.data.database_url_parameter_arn
+    error_message = "ingest must read the pooled database address parameter"
+  }
+  assert {
+    condition     = module.ingest.environment_variables["LOG_LEVEL"] == "info" && !contains(keys(module.ingest.environment_variables), "DATABASE_URL")
+    error_message = "ingest gets LOG_LEVEL and the parameter name, never a connection string"
+  }
+  assert {
+    condition     = module.ingest.errors_alarm_name == "${local.name_prefix}-ingest-errors"
+    error_message = "ingest must have its Errors alarm"
+  }
+  assert {
+    condition     = var.ingest_reserved_concurrent_executions == 1
+    error_message = "dev ingest must reserve one execution so its schedule runs"
+  }
+}

@@ -15,11 +15,14 @@ by email. It does nothing else.
   — a forecast crossing US$10 gives the maintainer warning before the
   actual spend does, and AWS Budgets supports both notification types on
   one budget with no extra cost.
-- **One SNS topic** (`aws_sns_topic.alerts`), encrypted with the
-  account's AWS-managed key (`alias/aws/sns`, free) — no customer-managed
-  KMS key is provisioned (C-007).
-- **One topic policy** allowing only the `budgets.amazonaws.com` service
-  principal to publish, scoped to this topic's own ARN — never
+- **One SNS topic** (`aws_sns_topic.alerts`), not encrypted at rest
+  (maintainer, 2026-12-05): the AWS-managed key `alias/aws/sns` cannot be
+  granted to Budgets or CloudWatch, so they could not publish, and a
+  customer-managed KMS key is a paid resource (C-007). The topic carries
+  alert text only, no personal data; `CKV_AWS_26` is skipped with that reason.
+- **One topic policy** allowing only the `budgets.amazonaws.com` and
+  `cloudwatch.amazonaws.com` service principals to publish, scoped to this
+  topic's own ARN (CloudWatch also to this account) — never
   `Principal = "*"`.
 - **One email subscription** on that topic, endpoint from the
   `alert_email` input (never a literal in this folder — C-005; fixtures

@@ -6,10 +6,9 @@
 # these are user-supplied secrets, so a real default belongs here, not
 # in example.tfvars (T040 only lists variables with NO default).
 #
-# Reserved concurrency: api 2 and mcp 1 (research R10). Ingest is 0, so
-# its daily schedule fires but the function never runs: ingest is not set
-# up on AWS yet, and every run would fail. Set it to 1 when ingest is
-# deployed. See docs/DECISIONS.md, 2026-12-04.
+# Reserved concurrency: api 2, mcp 1 and ingest 1 (research R10). Ingest
+# runs on AWS now (docs/DECISIONS.md, 2026-12-05); a second invocation while
+# one is running is throttled.
 
 variable "log_retention_in_days" {
   type        = number
@@ -68,8 +67,8 @@ variable "mcp_reserved_concurrent_executions" {
 
 variable "ingest_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling for the ingest function (research R10: 1 in both dev and prod; 0 in dev until ingest is deployed — see the top of this file)."
-  default     = 0
+  description = "Reserved concurrency ceiling for the ingest function (research R10: 1 in both dev and prod)."
+  default     = 1
 
   validation {
     condition     = var.ingest_reserved_concurrent_executions == -1 || var.ingest_reserved_concurrent_executions >= 0

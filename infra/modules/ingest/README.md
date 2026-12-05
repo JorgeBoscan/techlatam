@@ -9,8 +9,12 @@ ceiling of 1 (FR-005, FR-008, NFR-003).
 `infra/modules/api` runs `cmd/api` and `cmd/mcp` behind the AWS Lambda Web
 Adapter layer, because both are plain `net/http` servers that the adapter
 translates each Lambda invoke into an HTTP request against. **`cmd/ingest`
-is different: it is a plain `main()` with no HTTP listener at all** — it
-runs once per invocation and exits, the way any scheduled batch job does.
+is different: it has no HTTP listener at all** — on Lambda it is a handler
+(`aws-lambda-go`, started through `internal/platform/lambdarun`) that runs one
+ingest per invocation and returns its error, so a failed run ends as a function
+error, never a process exit. Async retries are off (`maximum_retry_attempts = 0`)
+and a CloudWatch Errors alarm notifies the alerts topic from the cost module.
+Locally `make ingest` still runs it once and exits.
 There is nothing for an adapter to front, so this module declares:
 
 - **no `layers` attribute** on the function at all (not even an empty

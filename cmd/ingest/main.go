@@ -25,6 +25,8 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
+	"github.com/JorgeBoscan/techlatam/internal/platform/lambdarun"
+	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
@@ -47,10 +49,12 @@ const (
 // noActiveSet is what the command says when the database holds no settings set (US4): what to run, not a stack.
 const noActiveSet = `ingest: no active settings set: run "admin load-data <dir>" or "admin refresh-config"`
 
-// requiredSettings is everything ingest reads. It takes the database address
-// from DATABASE_URL only and does not use the parameter store, so a
-// DATABASE_URL_PARAMETER alone does not start it.
-var requiredSettings = []string{"DATABASE_URL", "LOG_LEVEL"}
+// requiredSettings is everything ingest reads. The database address comes from DATABASE_URL or, on AWS, from the
+// parameter store named by DATABASE_URL_PARAMETER (exactly one of the two).
+var requiredSettings = []string{config.DatabaseSource, "LOG_LEVEL"}
+
+// parameterReader fetches a decrypted parameter store value; tests pass a fake.
+type parameterReader func(ctx context.Context, name string) (string, error)
 
 // openFunc has db.New's shape.
 type openFunc func(context.Context, *config.Config) (*pgxpool.Pool, func(), error)
@@ -66,10 +70,15 @@ func (e *startupError) Unwrap() error { return e.err }
 func loadConfig() (*config.Config, error) { return config.Load(requiredSettings...) }
 
 func main() {
+	// On AWS one invocation is one ingest; its error ends the invocation as a function error, never the process.
+	if lambdarun.Active() {
+		lambdarun.Start(func(ctx context.Context) error { return run(ctx, secrets.ReadParameter) })
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	err := run(ctx)
+	err := run(ctx, secrets.ReadParameter)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}
@@ -90,12 +99,15 @@ func exitCode(err error) int {
 
 // run reads the configuration, opens the database and runs the whole sequence (execute). Errors here come
 // before any source is touched, so they are startup errors too.
-func run(ctx context.Context) error {
+func run(ctx context.Context, readParameter parameterReader) error {
 	cfg, err := loadConfig()
 	if err != nil {
 		return &startupError{fmt.Errorf("ingest: %w", err)}
 	}
 	slog.SetDefault(newLogger(cfg.LogLevel))
+	if err = resolveDatabaseURL(ctx, cfg, readParameter); err != nil {
+		return &startupError{fmt.Errorf("ingest: %w", err)}
+	}
 
 	pool, closePool, err := openPool(ctx, cfg, db.New)
 	if err != nil {
@@ -104,6 +116,24 @@ func run(ctx context.Context) error {
 	defer closePool()
 
 	return execute(ctx, pool, os.Stdout)
+}
+
+// resolveDatabaseURL fetches the database address from the parameter store when DATABASE_URL_PARAMETER names one.
+// Errors name the parameter, never the address, and the address is never logged.
+// Same shape as cmd/api and cmd/mcp; one shared helper is a tracked follow-up.
+func resolveDatabaseURL(ctx context.Context, cfg *config.Config, readParameter parameterReader) error {
+	if cfg.DatabaseURLParameter == "" {
+		return nil
+	}
+	value, err := readParameter(ctx, cfg.DatabaseURLParameter)
+	if err != nil {
+		return fmt.Errorf("database address: parameter %s: %w", cfg.DatabaseURLParameter, err)
+	}
+	if err = cfg.SetDatabaseURL(value); err != nil {
+		return fmt.Errorf("database address: parameter %s: %w", cfg.DatabaseURLParameter, err)
+	}
+	slog.Info("ingest: database address read", "parameter", cfg.DatabaseURLParameter)
+	return nil
 }
 
 // openPool opens the database. The error says only that the step failed and the error type (stepFailed): the text

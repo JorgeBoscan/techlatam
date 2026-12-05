@@ -83,3 +83,8 @@ variable "environment_variables" {
   description = "ingest function env vars: environment name, SSM parameter paths it reads. Never a secret value (C-006) — it reads the parameter itself at runtime. No module-owned key here (no adapter layer), so nothing a caller sets here can be overridden out from under this module (see main.tf)."
   default     = {}
 }
+
+variable "alarm_topic_arn" {
+  type        = string
+  description = "SNS topic ARN the Errors alarm notifies when an ingest invocation fails (the cost module's alerts topic, reused: no new topic). The topic must let cloudwatch.amazonaws.com publish."
+}

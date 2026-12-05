@@ -28,6 +28,7 @@ variables {
   parameter_arns                 = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
   kms_key_arn                    = null
   environment_variables          = { ENVIRONMENT = "dev" }
+  alarm_topic_arn                = "arn:aws:sns:us-east-2:000000000000:tl-dev-budget-alerts"
 }
 
 # --- Schedule expression (FR-005) ------------------------------------------
@@ -308,5 +309,35 @@ run "ignore_scope_change" {
   assert {
     condition     = aws_lambda_function.ingest.source_code_hash != "0000000000000000000000000000000000000000000000000000000="
     error_message = "source_code_hash MUST be in ignore_changes — a code deploy must never show as drift"
+  }
+}
+
+# --- Failure handling: no async retries, one Errors alarm ------------------
+run "no_retries_and_errors_alarm" {
+  command = plan
+
+  assert {
+    condition     = aws_lambda_function_event_invoke_config.ingest.maximum_retry_attempts == 0
+    error_message = "a failed ingest invocation must never be retried"
+  }
+  assert {
+    condition     = aws_lambda_function_event_invoke_config.ingest.function_name == "tl-dev-ingest"
+    error_message = "the invoke config must belong to the ingest function"
+  }
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.errors.namespace == "AWS/Lambda"
+      && aws_cloudwatch_metric_alarm.errors.metric_name == "Errors"
+      && aws_cloudwatch_metric_alarm.errors.dimensions["FunctionName"] == "tl-dev-ingest"
+      && aws_cloudwatch_metric_alarm.errors.statistic == "Sum"
+      && aws_cloudwatch_metric_alarm.errors.threshold == 1
+      && aws_cloudwatch_metric_alarm.errors.period == 86400
+      && aws_cloudwatch_metric_alarm.errors.treat_missing_data == "notBreaching"
+    )
+    error_message = "the alarm must watch Errors (Sum >= 1 per day) of the ingest function and ignore missing data"
+  }
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.errors.alarm_actions == toset([var.alarm_topic_arn]) || aws_cloudwatch_metric_alarm.errors.alarm_actions == tolist([var.alarm_topic_arn])
+    error_message = "the alarm must notify exactly the topic it is given"
   }
 }
