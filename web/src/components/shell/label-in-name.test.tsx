@@ -53,7 +53,9 @@ function audit(): { checked: string[]; offenders: string[] } {
         const shown = visibleText(el);
         if (shown !== "") {
           checked.push(`${role}: ${name}`);
-          if (!name.startsWith(shown)) {
+          // Case does not count (speech input matches words, not capitals): the lowercase wordmark "techlatam"
+          // is named "TechLatam home" (maintainer, 2026-12-05).
+          if (!name.toLowerCase().startsWith(shown.toLowerCase())) {
             offenders.push(`${role}: name "${name}" does not start with visible "${shown}"`);
           }
         }

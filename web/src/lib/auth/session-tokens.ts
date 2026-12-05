@@ -2,11 +2,11 @@ import { setSessionToken } from "@/lib/api-client";
 
 import { type AuthConfig, readAuthConfig, tokenEndpoint } from "./config";
 import { clearPending } from "./pending";
+import { REFRESH_TOKEN_KEY } from "./stored-session";
 
 // The ID token lives in this module's memory only and is handed to the API client; the API checks the ID token, so the
 // access token is never read. The refresh token is the one thing kept: sessionStorage, this tab only, so a reload stays
 // signed in (maintainer decision, 2026-12-04). Nothing here ever reaches a log, a cookie or a URL.
-const REFRESH_TOKEN_KEY = "techlatam.refresh_token";
 /** The ID token is renewed this long before it expires. */
 const REFRESH_LEAD_MS = 60_000;
 /** A floor, so a very short `expires_in` cannot turn the renewal into a tight loop. */

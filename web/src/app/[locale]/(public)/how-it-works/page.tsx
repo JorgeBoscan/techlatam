@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { SessionLink } from "@/components/public/session-link";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { assertSupportedLocale, localePath } from "@/i18n/locales";
@@ -141,9 +142,14 @@ export default async function HowItWorksPage({
       </div>
       {/* "The same two calls to action as the landing page" (T037 step 3), as the design system's two buttons. */}
       <div className="flex flex-wrap gap-3">
-        <a href={`${root}/sign-in`} className={BUTTON_PRIMARY}>
-          {t(locale, "content", "howItWorks.ctaSignIn")}
-        </a>
+        <SessionLink
+          locale={locale}
+          className={BUTTON_PRIMARY}
+          labels={{
+            signedOut: t(locale, "content", "howItWorks.ctaSignIn"),
+            signedIn: t(locale, "content", "howItWorks.ctaToday"),
+          }}
+        />
         {/* /connect is the Connect your AI page; /connect-ai had no page behind it. */}
         <a href={`${root}/connect`} className={BUTTON_SECONDARY}>
           {t(locale, "content", "howItWorks.ctaConnectAi")}

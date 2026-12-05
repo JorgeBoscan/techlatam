@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/locales";
 
 import { css } from "./hero/hero-css";
 import { HeroStage } from "./hero/hero-stage";
+import { SessionLink } from "./session-link";
 
 /**
  * The landing hero (docs/design/pages/Main.dc.html): a card with the text on one
@@ -32,24 +33,28 @@ export function LandingHero({ locale }: { readonly locale: Locale }): React.Reac
               {t(locale, "landing", "hero.body")}
             </p>
             <div className="flex flex-wrap gap-3">
-              <a
-                href={`/${locale}/sign-in`}
+              <SessionLink
+                locale={locale}
                 className="box-border inline-flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-accent px-[22px] py-[15px] text-base font-semibold text-on-accent no-underline"
-              >
-                <svg
-                  aria-hidden="true"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 12h8" />
-                </svg>
-                {t(locale, "landing", "hero.ctaSignIn")}
-              </a>
+                labels={{
+                  signedOut: t(locale, "landing", "hero.ctaSignIn"),
+                  signedIn: t(locale, "landing", "hero.ctaToday"),
+                }}
+                icon={
+                  <svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 12h8" />
+                  </svg>
+                }
+              />
               <a
                 href="#ai"
                 className="box-border inline-flex min-h-[52px] items-center rounded-[12px] border border-border bg-surface px-[22px] py-[15px] text-base font-semibold text-text no-underline"
