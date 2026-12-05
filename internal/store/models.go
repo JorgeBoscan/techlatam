@@ -158,6 +158,7 @@ type Job struct {
 	Department    pgtype.Text `db:"department" json:"department"`
 	Language      pgtype.Text `db:"language" json:"language"`
 	EmployerID    pgtype.Text `db:"employer_id" json:"employer_id"`
+	LocationText  pgtype.Text `db:"location_text" json:"location_text"`
 }
 
 type JobFeature struct {

@@ -42,9 +42,10 @@ const (
 
 // Limits of schemas/mcp/list_new_jobs.output.json.
 const (
-	maxTitleRunes   = 300
-	maxCompanyRunes = 200
-	maxSummaryRunes = 500
+	maxTitleRunes    = 300
+	maxCompanyRunes  = 200
+	maxSummaryRunes  = 500
+	maxLocationRunes = 200
 )
 
 // ProfileService is what the profile tools call. *profile.Service implements it.
@@ -92,6 +93,7 @@ type jobOut struct {
 	Title    string      `json:"title"`
 	Company  string      `json:"company"`
 	Summary  string      `json:"summary"`
+	Location string      `json:"location,omitempty"`
 	Source   sourceOut   `json:"source"`
 	Analysis analysisOut `json:"analysis"`
 }
@@ -455,7 +457,8 @@ func toJobOut(it jobs.Item) (jobOut, bool) {
 
 	return jobOut{
 		ID: it.ID, Title: truncateRunes(it.Title, maxTitleRunes), Company: truncateRunes(it.Company, maxCompanyRunes),
-		Summary: truncateRunes(it.Summary, maxSummaryRunes), Source: src,
+		Summary: truncateRunes(it.Summary, maxSummaryRunes), Location: truncateRunes(it.Location, maxLocationRunes),
+		Source: src,
 		Analysis: analysisOut{
 			Score:        it.Analysis.Score,
 			Breakdown:    breakdown,

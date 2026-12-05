@@ -134,7 +134,8 @@ function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
     total: matches.length,
     counts,
     updated_at: MOCK_JOBS_UPDATED_AT,
-    country: "AR",
+    // The user's own country, as the API returns it (the profile's); absent when the user has none.
+    ...(state.preferences.country ? { country: state.preferences.country } : {}),
   };
 }
 

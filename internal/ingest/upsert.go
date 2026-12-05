@@ -131,6 +131,9 @@ type fingerprintInput struct {
 	AttributionType   string `json:"attribution_type"`
 	AttributionURL    string `json:"attribution_url"`
 	AttributionCredit string `json:"attribution_credit"`
+	// Location is the stored place text; absent when the source gave none, so such a job keeps its
+	// fingerprint. Adding it rewrote every job with a place once, after deploy.
+	Location string `json:"location,omitempty"`
 	// Facts is left out entirely when no parser is configured, so a run
 	// without one computes the same fingerprint as v0-02 and rewrites nothing.
 	Facts *factsInput `json:"facts,omitempty"`
@@ -143,6 +146,7 @@ type preparedPosting struct {
 	url         string
 	title       string
 	summary     string
+	location    string // jobs.location_text; empty when the source gave no place
 	text        string // the full text; empty when no parser is configured
 	fingerprint string
 	attribution SourceV1
@@ -196,9 +200,11 @@ func preparePosting(
 		text = fullText(raw)
 		facts = newFactsInput(raw.Facts, text)
 	}
-	fp := fingerprint(title, summary, raw.PostedAt, raw.ExternalID, attribution, facts)
+	location := locationText(raw.Facts.Locations)
+	fp := fingerprint(title, summary, location, raw.PostedAt, raw.ExternalID, attribution, facts)
 	return preparedPosting{
-		url: rawURL, title: title, summary: summary, text: text, fingerprint: fp, attribution: attribution,
+		url: rawURL, title: title, summary: summary, location: location, text: text, fingerprint: fp,
+		attribution: attribution,
 	}, Result{}, true, nil
 }
 
@@ -425,16 +431,17 @@ func (w posting) markSeenWithVerdict(ctx context.Context, txq *store.Queries, v 
 // writeJob writes the job row of a new, changed or reopened posting.
 func (w posting) writeJob(ctx context.Context, txq *store.Queries, v verdict) (pgtype.UUID, Outcome, error) {
 	row, err := txq.UpsertJobByURL(ctx, store.UpsertJobByURLParams{
-		ID:          newJobID(),
-		CompanyID:   w.companyID,
-		Source:      w.raw.SourceKey,
-		ExternalID:  optionalText(w.raw.ExternalID),
-		Url:         w.p.url,
-		Title:       optionalText(w.p.title),
-		Summary:     optionalText(w.p.summary),
-		ContentHash: optionalText(w.p.fingerprint),
-		PostedAt:    optionalTimestamp(w.raw.PostedAt),
-		SkipReason:  v.json, SettingsSetID: w.cfg.setID,
+		ID:           newJobID(),
+		CompanyID:    w.companyID,
+		Source:       w.raw.SourceKey,
+		ExternalID:   optionalText(w.raw.ExternalID),
+		Url:          w.p.url,
+		Title:        optionalText(w.p.title),
+		Summary:      optionalText(w.p.summary),
+		LocationText: optionalText(w.p.location),
+		ContentHash:  optionalText(w.p.fingerprint),
+		PostedAt:     optionalTimestamp(w.raw.PostedAt),
+		SkipReason:   v.json, SettingsSetID: w.cfg.setID,
 		Department: optionalText(w.raw.Facts.Department), Language: optionalText(w.raw.Facts.Language),
 		EmployerID: optionalText(w.raw.EmployerID),
 	})
@@ -517,11 +524,12 @@ func logRejection(r Rejection) {
 // SHA-256, returning a hex string stable for identical input (T045 step 2;
 // never hashing a Go map directly, whose key order is not guaranteed).
 func fingerprint(
-	title, summary string, postedAt time.Time, externalID string, attribution SourceV1, facts *factsInput,
+	title, summary, location string, postedAt time.Time, externalID string, attribution SourceV1, facts *factsInput,
 ) string {
 	in := fingerprintInput{
 		Title:             title,
 		Summary:           summary,
+		Location:          location,
 		PostedAt:          formatPostedAt(postedAt),
 		ExternalID:        externalID,
 		AttributionName:   attribution.Name,

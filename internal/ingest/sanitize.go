@@ -23,6 +23,7 @@ const (
 	maxLoggedIDChars   = 128
 	unloggedLink       = "link-not-logged"
 	unloggedID         = "id-not-logged"
+	maxLocationChars   = 200 // the contract's cap on Job.location
 	idChars            = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 )
 
@@ -42,6 +43,22 @@ func cutChars(s string, n int) string {
 		return s
 	}
 	return string([]rune(s)[:n])
+}
+
+// locationText is the places the source gave, cleaned, without empties or
+// duplicates, joined with "; " and capped; empty when there are none.
+func locationText(places []string) string {
+	var kept []string
+	seen := map[string]bool{}
+	for _, p := range places {
+		p = strings.TrimSpace(cleanString(p))
+		if p != "" && !seen[p] {
+			seen[p] = true
+			kept = append(kept, p)
+		}
+	}
+	// A cut can leave a separator or half a place at the end: drop the separator.
+	return strings.TrimRight(cutChars(strings.Join(kept, "; "), maxLocationChars), "; ")
 }
 
 // sanitizeRaw cleans every string of raw that reaches the database. Facts

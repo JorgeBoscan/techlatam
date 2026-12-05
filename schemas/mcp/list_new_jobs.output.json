@@ -28,6 +28,10 @@
           "type": "string",
           "maxLength": 500
         },
+        "location": {
+          "type": "string",
+          "maxLength": 200
+        },
         "source": {
           "$ref": "https://techlatam.dev/schemas/source.v1.json"
         },

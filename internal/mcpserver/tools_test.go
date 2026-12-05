@@ -838,6 +838,7 @@ func TestTools_SameAnswersAsTheHTTPAPI(t *testing.T) {
 	r.seedJob("Senior Backend Engineer", "Go and Postgres on AWS")
 	r.seedJob("Senior Frontend Engineer", "React and Go")
 	r.seedJob("Senior Backend Engineer", "Go")
+	r.exec(`UPDATE jobs SET location_text = 'Santiago, Chile; Remote'`)
 
 	identity := auth.Identity{UserID: user, Method: auth.MethodPersonalToken, Status: auth.StatusActive}
 	api, _ := httpapi.NewHandler(httpapi.NewServer(nil, httpapi.WithProfiles(r.profs), httpapi.WithJobs(r.jobs)),
@@ -872,6 +873,10 @@ func TestTools_SameAnswersAsTheHTTPAPI(t *testing.T) {
 
 	for i, job := range viaTool {
 		want := viaAPI.Jobs[i]
+		if job["location"] != "Santiago, Chile; Remote" || job["location"] != want["location"] {
+			t.Errorf("job %d location: tool %v, API %v", i, job["location"], want["location"])
+		}
+
 		if job["id"] != want["id"] || !reflect.DeepEqual(job["analysis"], want["analysis"]) ||
 			!reflect.DeepEqual(job["source"], want["source"]) {
 			t.Errorf("job %d differs: tool %v, API %v", i, job, want)
@@ -883,7 +888,8 @@ func TestTools_SameAnswersAsTheHTTPAPI(t *testing.T) {
 		}
 
 		got := r.object(ToolGetJob, callTool(t, s, ToolGetJob, map[string]any{"id": job["id"]}))
-		if !reflect.DeepEqual(got["analysis"], one["analysis"]) || got["title"] != one["title"] {
+		if !reflect.DeepEqual(got["analysis"], one["analysis"]) || got["title"] != one["title"] ||
+			got["location"] != one["location"] {
 			t.Errorf("get_job %v differs from GET /v1/jobs/{id}: %v vs %v", job["id"], got, one)
 		}
 	}

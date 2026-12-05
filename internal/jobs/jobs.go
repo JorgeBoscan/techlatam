@@ -95,6 +95,7 @@ type Item struct {
 	Title    string
 	Company  string
 	Summary  string
+	Location string          // the source's own place text, "" when none
 	Source   json.RawMessage // the source.v1 object, as stored
 	Analysis match.Analysis
 	Status   *string // the user's own status for the job, nil when none
@@ -257,10 +258,19 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, lo
 	}
 
 	r, ok := rank(cfg, prof, store.ListRankableJobsRow{
-		ID: row.ID, Title: row.Title, Summary: row.Summary, PostedAt: row.PostedAt, FirstSeenAt: row.FirstSeenAt,
-		CompanyName: row.CompanyName, FeaturesJson: row.FeaturesJson, EligibilityJson: row.EligibilityJson,
-		SourcesJson: row.SourcesJson, UserStatus: row.UserStatus, DiscardReason: row.DiscardReason,
-		HasUserRow: row.HasUserRow,
+		ID:              row.ID,
+		Title:           row.Title,
+		Summary:         row.Summary,
+		Location:        row.Location,
+		PostedAt:        row.PostedAt,
+		FirstSeenAt:     row.FirstSeenAt,
+		CompanyName:     row.CompanyName,
+		FeaturesJson:    row.FeaturesJson,
+		EligibilityJson: row.EligibilityJson,
+		SourcesJson:     row.SourcesJson,
+		UserStatus:      row.UserStatus,
+		DiscardReason:   row.DiscardReason,
+		HasUserRow:      row.HasUserRow,
 	})
 	if !ok {
 		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
@@ -346,7 +356,7 @@ func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) 
 	r := ranked{
 		features: job.Features, hasUserRow: row.HasUserRow, postedAt: row.FirstSeenAt.Time,
 		item: Item{
-			ID: row.ID.Bytes, Title: row.Title, Company: row.CompanyName, Summary: row.Summary,
+			ID: row.ID.Bytes, Title: row.Title, Company: row.CompanyName, Summary: row.Summary, Location: row.Location,
 			Source: row.SourcesJson, Analysis: cfg.Rank(prof, job),
 			Features: job.Features, Eligibility: job.Eligibility.Status,
 		},
