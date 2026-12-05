@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -102,7 +103,20 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 // AdminGuard, so the guard always sees the identity authn set.
 func apiHandler(me httpapi.MeStore, authn httpapi.MiddlewareFunc) http.Handler {
 	handler, _ := httpapi.NewHandler(httpapi.NewServer(me), httpapi.Middlewares(authn)...)
-	return handler
+	return answerPreflight(handler)
+}
+
+// answerPreflight answers every OPTIONS under /v1/ with 204 and no body, before authentication and routing. API
+// Gateway's ANY /v1/{proxy+} route forwards the browser's CORS preflight here, and its cors_configuration adds the
+// CORS headers to our answer; no /v1 operation uses OPTIONS, so nothing else is shadowed.
+func answerPreflight(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions && strings.HasPrefix(r.URL.Path, "/v1/") {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // newAuthn builds the sign-in middleware for the configured mode. It fails at startup, never on a request.
