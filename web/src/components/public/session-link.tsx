@@ -25,7 +25,10 @@ export function SessionLink({
   readonly className: string;
   /** The signed-out and signed-in labels; the header's Sign in and Today when not given. */
   readonly labels?: { readonly signedOut: string; readonly signedIn: string };
-  /** Drawn before the label in both states (the hero's button). */
+  /**
+   * Drawn before the signed-out label only (the hero's sign-in mark belongs to the sign-in action, not to Today; the
+   * icon set has no arrow). It stays in the signed-out cell, so the button keeps its size when signed in.
+   */
   readonly icon?: React.ReactNode;
 }): React.ReactElement {
   const [signedIn, setSignedIn] = useState(false);
@@ -33,17 +36,24 @@ export function SessionLink({
     setSignedIn(hasStoredSession());
   }, []);
   const root = localePath(locale);
-  const label = (text: string, shown: boolean): React.ReactElement => (
-    <span className={cn("[grid-area:1/1]", !shown && "invisible")} aria-hidden={!shown || undefined}>
-      {text}
+  const label = (content: React.ReactNode, shown: boolean): React.ReactElement => (
+    <span
+      className={cn("inline-flex items-center gap-2.5 [grid-area:1/1]", !shown && "invisible")}
+      aria-hidden={!shown || undefined}
+    >
+      {content}
     </span>
   );
   return (
     <a href={signedIn ? `${root}/today` : `${root}/sign-in`} className={className}>
-      {icon}
-      {/* Beside an icon the label starts at the icon, as the signed-out one does; alone it is centered. */}
-      <span className={cn("inline-grid", icon === undefined ? "justify-items-center" : "justify-items-start")}>
-        {label(labels?.signedOut ?? t(locale, "nav", "header.signIn"), !signedIn)}
+      <span className="inline-grid justify-items-center">
+        {label(
+          <>
+            {icon}
+            {labels?.signedOut ?? t(locale, "nav", "header.signIn")}
+          </>,
+          !signedIn,
+        )}
         {label(labels?.signedIn ?? t(locale, "account", "nav.today"), signedIn)}
       </span>
     </a>

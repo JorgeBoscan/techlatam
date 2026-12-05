@@ -60,7 +60,11 @@ describe("SessionLink with the hero's labels", () => {
     unmount();
     window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stored");
     render(hero());
-    expect((await screen.findByRole("link", { name: "Ir para Hoje" })).getAttribute("href")).toBe("/pt/today");
+    const today = await screen.findByRole("link", { name: "Ir para Hoje" });
+    expect(today.getAttribute("href")).toBe("/pt/today");
+    // The sign-in mark goes with the sign-in action: signed in, the only icon is in the hidden signed-out label.
+    expect(today.querySelectorAll("svg")).toHaveLength(1);
+    expect(today.querySelector("svg")?.closest("[aria-hidden='true'].invisible")).not.toBeNull();
     expect(screen.queryByRole("link", { name: "Continuar com o Google" })).toBeNull();
   });
 });
