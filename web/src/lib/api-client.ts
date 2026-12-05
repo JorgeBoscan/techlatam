@@ -26,6 +26,8 @@ export async function getHealth(baseUrl: string): Promise<HealthResponse> {
 // api/openapi.yaml turns this into a compile error after `make generate`.
 export const exampleHealthResponse = {
   status: "ok",
+  version: "0.1.0",
+  commit: "7b86279",
 } satisfies HealthResponse;
 
 // ---------------------------------------------------------------------------

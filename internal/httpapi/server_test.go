@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/JorgeBoscan/techlatam"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -94,13 +96,23 @@ func TestHealth_ReturnsOKWithNoCredentials(t *testing.T) {
 	}
 
 	var body struct {
-		Status string `json:"status"`
+		Status  string `json:"status"`
+		Version string `json:"version"`
+		Commit  string `json:"commit"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decoding /healthz body: %v", err)
 	}
 	if body.Status != "ok" {
 		t.Fatalf("GET /healthz status field = %q, want \"ok\"", body.Status)
+	}
+	if body.Version != techlatam.Version || body.Commit != "unknown" { // a test binary carries no VCS stamp
+		t.Errorf(
+			"GET /healthz version, commit = %q, %q, want %q, \"unknown\"",
+			body.Version,
+			body.Commit,
+			techlatam.Version,
+		)
 	}
 }
 

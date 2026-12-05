@@ -432,10 +432,19 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [status]
+                required: [status, version, commit]
                 properties:
                   status: { type: string, enum: [ok] }
-                  version: { type: string }
+                  version:
+                    type: string
+                    pattern: '^\d+\.\d+\.\d+$'
+                    description: The release, MAJOR.MINOR.PATCH, from the repository's VERSION file.
+                  commit:
+                    type: string
+                    description: >-
+                      Short commit the binary was built from, with "-dirty" when the
+                      checkout had uncommitted changes; "unknown" when the build
+                      carries no VCS stamp.
 
   # ─── 2. account (F1, F21) ─────────────────────────────────────────────────
   /v1/me:

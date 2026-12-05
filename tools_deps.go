@@ -1,6 +1,6 @@
 //go:build toolsdeps
 
-// Package techlatamtoolsdeps pins the runtime modules that WP02 (pgx), WP03
+// This file (built only with the toolsdeps tag) pins the runtime modules that WP02 (pgx), WP03
 // (oapi-codegen/runtime), WP04 (jsonschema/v6) and WP06 (the MCP SDK) depend
 // on, before any of those work packages has imported them for real.
 //
@@ -11,7 +11,7 @@
 // keeps all four present without compiling into any real binary. The build
 // tag is never set, so this file never builds as part of `go build ./...` or
 // any `go run`/`go test` invocation.
-package techlatamtoolsdeps
+package techlatam
 
 import (
 	// pgx is the Postgres driver WP02's internal/platform/db and WP05 use.

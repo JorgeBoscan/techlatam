@@ -665,7 +665,10 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         status: "ok";
-                        version?: string;
+                        /** @description The release, MAJOR.MINOR.PATCH, from the repository's VERSION file. */
+                        version: string;
+                        /** @description Short commit the binary was built from, with "-dirty" when the checkout had uncommitted changes; "unknown" when the build carries no VCS stamp. */
+                        commit: string;
                     };
                 };
             };
