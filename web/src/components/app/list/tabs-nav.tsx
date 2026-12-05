@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from "@/components/ui/tabs";
 import { t } from "@/i18n/dictionaries";
+import { formatNumber } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 
 import type { TodayTab } from "./types";
@@ -53,17 +54,19 @@ export function TabsPanel({ tab, children }: { readonly tab: TodayTab; readonly 
  * The tab strip. Desktop: the round pills (Today.dc.html: active = `ink` fill, `bg` text). Phone: the three-column
  * segmented group (`panel`, radius 12, active = `surface` with a 1 px shadow).
  *
- * The render also shows a count on each tab ("New ([N])"). No endpoint returns one, so none is drawn (a backend gap,
- * in the Today checklist).
+ * The desktop render shows a count on New and Saved ("New ([N])"), from the list response's `counts`; All matches and
+ * the phone's tabs carry none. Without `counts` no number is drawn.
  */
 export function TabsNav({
   locale,
   phone,
   tab,
+  counts,
 }: {
   readonly locale: Locale;
   readonly phone: boolean;
   readonly tab: TodayTab;
+  readonly counts?: { readonly new: number; readonly saved: number } | undefined;
 }): ReactElement {
   return (
     <TabsList
@@ -80,6 +83,10 @@ export function TabsNav({
           className={phone ? "min-h-12! flex-col! px-0.5! py-1! text-xs!" : "font-semibold"}
         >
           {t(locale, "today", phone && value === "all" ? "tabs.allShort" : `tabs.${value}`)}
+          {!phone &&
+            value !== "all" &&
+            counts &&
+            ` (${formatNumber(locale, value === "new" ? counts.new : counts.saved)})`}
         </TabsTrigger>
       ))}
     </TabsList>

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -20,12 +22,16 @@ const (
 	maxTitleRunes   = 300
 	maxCompanyRunes = 200
 	maxSummaryRunes = 500
+
+	maxSeniorityRunes = 200
+	maxStatusBody     = 4 << 10 // a status and a 500-character reason
 )
 
 // JobsService is what the job routes call. *jobs.Service implements it.
 type JobsService interface {
 	List(ctx context.Context, userID uuid.UUID, q jobs.Query) (jobs.Page, error)
 	Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, locale string) (jobs.Item, error)
+	SetStatus(ctx context.Context, userID, jobID uuid.UUID, status string, reason *string) error
 }
 
 // ListJobs returns the user's ranked list. Only the filters the job data supports are applied; the contract's
@@ -47,6 +53,18 @@ func (s *Server) ListJobs(w http.ResponseWriter, r *http.Request, params ListJob
 
 		if page.NextCursor != "" {
 			out.NextCursor = &page.NextCursor
+		}
+
+		out.Total = &page.Total
+		out.Counts = &struct {
+			All   int `json:"all"`
+			New   int `json:"new"`
+			Saved int `json:"saved"`
+		}{All: page.Counts.All, New: page.Counts.New, Saved: page.Counts.Saved}
+		out.UpdatedAt = page.UpdatedAt
+
+		if page.Country != "" {
+			out.Country = &page.Country
 		}
 
 		return out, nil
@@ -134,6 +152,10 @@ func jobsQuery(p ListJobsParams) jobs.Query {
 		q.Status = string(*p.Status)
 	}
 
+	for _, st := range deref2(p.ApplicationStatus) {
+		q.ApplicationStatuses = append(q.ApplicationStatuses, string(st))
+	}
+
 	if p.WorkMode != nil {
 		q.WorkModes = *p.WorkMode
 	}
@@ -153,8 +175,10 @@ func toJob(it jobs.Item) (Job, bool) {
 	}
 
 	breakdown := make(map[string]float32, len(it.Analysis.Components))
+	breakdownMax := make(map[string]int, len(it.Analysis.Components))
+
 	for _, c := range it.Analysis.Components {
-		breakdown[c.Key] = float32(c.Points)
+		breakdown[c.Key], breakdownMax[c.Key] = float32(c.Points), c.Max
 	}
 
 	job := Job{
@@ -163,9 +187,12 @@ func toJob(it jobs.Item) (Job, bool) {
 		Company: truncateRunes(it.Company, maxCompanyRunes),
 		Source:  src,
 		Analysis: &Analysis{
-			Score: it.Analysis.Score, Breakdown: breakdown, Confidence: it.Analysis.Confidence, Why: it.Analysis.Why,
+			Score: it.Analysis.Score, Breakdown: breakdown, BreakdownMax: &breakdownMax,
+			Confidence: it.Analysis.Confidence, Why: it.Analysis.Why,
 		},
 	}
+
+	addFacts(&job, it)
 
 	if it.Summary != "" {
 		summary := truncateRunes(it.Summary, maxSummaryRunes)
@@ -177,13 +204,91 @@ func toJob(it jobs.Item) (Job, bool) {
 		job.Status = &status
 	}
 
+	if it.Reason != "" {
+		job.DiscardReason = &it.Reason
+	}
+
 	return job, true
+}
+
+// addFacts copies the stored parse into the job's facts; each one is left out when unknown.
+func addFacts(job *Job, it jobs.Item) {
+	if m := JobWorkMode(it.Features.WorkMode.Value); slices.Contains([]JobWorkMode{"remote", "hybrid", "onsite"}, m) {
+		job.WorkMode = &m
+	}
+
+	if v := it.Features.Seniority.Value; v != "" && v != "unknown" {
+		v = truncateRunes(v, maxSeniorityRunes)
+		job.Seniority = &v
+	}
+
+	if e := JobEligibility(it.Eligibility); slices.Contains([]JobEligibility{"eligible", "restricted", "unknown"}, e) {
+		job.Eligibility = &e
+	}
+
+	if sal := it.Features.Salary; sal.Min != nil || sal.Max != nil {
+		job.Salary = &struct {
+			Currency string          `json:"currency"`
+			Max      *float32        `json:"max,omitempty"`
+			Min      *float32        `json:"min,omitempty"`
+			Period   JobSalaryPeriod `json:"period"`
+		}{Currency: sal.Currency, Min: f32(sal.Min), Max: f32(sal.Max), Period: JobSalaryPeriod(sal.Period)}
+	}
+}
+
+func f32(v *float64) *float32 {
+	if v == nil {
+		return nil
+	}
+
+	out := float32(*v)
+
+	return &out
+}
+
+// UpdateJobStatus sets the caller's own status for a job. The user id comes from the session or token, never
+// from the request.
+func (s *Server) UpdateJobStatus(w http.ResponseWriter, r *http.Request, jobID openapi_types.UUID) {
+	id, ok := auth.FromContext(r.Context())
+	if !ok {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		writeError(w, http.StatusUnauthorized, "unauthorized", "Sign in to continue.")
+
+		return
+	}
+
+	var body UpdateJobStatusJSONBody
+
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxStatusBody))
+	dec.DisallowUnknownFields()
+
+	if dec.Decode(&body) != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "The request body is not valid.")
+
+		return
+	}
+
+	if err := s.jobs.SetStatus(r.Context(), id.UserID, jobID, string(body.Status), body.Reason); err != nil {
+		if errors.Is(err, jobs.ErrInvalidStatus) {
+			writeError(w, http.StatusBadRequest, "bad_request", "The status is not valid.")
+
+			return
+		}
+
+		writeJobsError(w, r, err)
+
+		return
+	}
+
+	now := time.Now().UTC()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(UpdateJobStatus200JSONResponse{Id: jobID, Status: body.Status, UpdatedAt: &now})
 }
 
 func validApplicationStatus(s string) bool {
 	switch ApplicationStatus(s) {
-	case ApplicationStatusSaved, ApplicationStatusApplied, ApplicationStatusInterview, ApplicationStatusOffer,
-		ApplicationStatusClosed:
+	case ApplicationStatusNew, ApplicationStatusSaved, ApplicationStatusApplied, ApplicationStatusInterview,
+		ApplicationStatusOffer, ApplicationStatusRejected, ApplicationStatusDiscarded:
 		return true
 	}
 
@@ -201,6 +306,14 @@ func truncateRunes(s string, limit int) string {
 func deref(s *string) string {
 	if s == nil {
 		return ""
+	}
+
+	return *s
+}
+
+func deref2[T any](s *[]T) []T {
+	if s == nil {
+		return nil
 	}
 
 	return *s

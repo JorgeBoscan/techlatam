@@ -69,6 +69,8 @@ type (
 		EmploymentTypes []string   `json:"employment_types,omitempty"`
 		MinSalary       *MinSalary `json:"min_salary,omitempty"`
 		ExcludeKeywords []string   `json:"exclude_keywords,omitempty"`
+		// IncludeNoSalary false hides jobs with no published salary; absent means true.
+		IncludeNoSalary *bool `json:"include_no_salary,omitempty"`
 	}
 )
 
@@ -94,6 +96,7 @@ type Preferences struct {
 	Languages          *[]string       `json:"languages,omitempty"`
 	Domains            *[]string       `json:"domains,omitempty"`
 	ExcludedKeywords   *[]string       `json:"excluded_keywords,omitempty"`
+	IncludeNoSalary    *bool           `json:"include_no_salary,omitempty"`
 }
 
 type wireMinSalary struct {
@@ -123,6 +126,10 @@ func (p Prefs) overlay(in Prefs, sent map[string]any) Prefs {
 
 	if has("exclude_keywords") {
 		p.ExcludeKeywords = in.ExcludeKeywords
+	}
+
+	if has("include_no_salary") {
+		p.IncludeNoSalary = in.IncludeNoSalary
 	}
 
 	return p
@@ -203,6 +210,10 @@ func (w Preferences) apply(cv CV, pr Prefs) (CV, Prefs, []string) {
 	var bad []string
 
 	pr.MinSalary, bad = mergeMinSalary(pr.MinSalary, w.MinSalary)
+
+	if w.IncludeNoSalary != nil {
+		pr.IncludeNoSalary = w.IncludeNoSalary
+	}
 
 	return cv, pr, bad
 }
@@ -308,6 +319,8 @@ func (d Document) Wire() Preferences {
 	if len(d.ExcludeKeywords) > 0 {
 		w.ExcludedKeywords = set(d.ExcludeKeywords)
 	}
+
+	w.IncludeNoSalary = d.IncludeNoSalary
 
 	if d.MinSalary != nil {
 		// Marshalling two plain fields cannot fail.

@@ -106,10 +106,12 @@ type sourceOut struct {
 }
 
 type analysisOut struct {
-	Score      int                `json:"score"`
-	Breakdown  map[string]float32 `json:"breakdown"`
-	Confidence string             `json:"confidence"`
-	Why        string             `json:"why"`
+	Score     int                `json:"score"`
+	Breakdown map[string]float32 `json:"breakdown"`
+	// BreakdownMax is each component's maximum points, same keys as breakdown.
+	BreakdownMax map[string]int `json:"breakdown_max"`
+	Confidence   string         `json:"confidence"`
+	Why          string         `json:"why"`
 }
 
 type profileOut struct {
@@ -151,8 +153,8 @@ func RegisterTools(server *mcp.Server, svc *Services) {
 		{ToolGetJob, "mcp/get_job.input", "Return one job with its analysis, the same as the website shows." +
 			untrustedNote, t.getJob, true},
 		{ToolUpdateJobStatus, "mcp/update_job_status.input", "Set the user's status for a job: one of " +
-			strings.Join(jobs.ApplicationStatuses, ", ") + ". A reason discards the job, which removes it from the " +
-			"user's lists. Scores are never changed.", t.updateJobStatus, false},
+			strings.Join(jobs.ApplicationStatuses, ", ") + ". `discarded` removes the job from the user's lists " +
+			"(with an optional reason); `new` clears the status. Scores are never changed.", t.updateJobStatus, false},
 	} {
 		raw, err := advertisedSchema(def.input)
 		if err != nil {
@@ -446,15 +448,20 @@ func toJobOut(it jobs.Item) (jobOut, bool) {
 	}
 
 	breakdown := make(map[string]float32, len(it.Analysis.Components))
+	breakdownMax := make(map[string]int, len(it.Analysis.Components))
 	for _, c := range it.Analysis.Components {
-		breakdown[c.Key] = float32(c.Points)
+		breakdown[c.Key], breakdownMax[c.Key] = float32(c.Points), c.Max
 	}
 
 	return jobOut{
 		ID: it.ID, Title: truncateRunes(it.Title, maxTitleRunes), Company: truncateRunes(it.Company, maxCompanyRunes),
 		Summary: truncateRunes(it.Summary, maxSummaryRunes), Source: src,
 		Analysis: analysisOut{
-			Score: it.Analysis.Score, Breakdown: breakdown, Confidence: it.Analysis.Confidence, Why: it.Analysis.Why,
+			Score:        it.Analysis.Score,
+			Breakdown:    breakdown,
+			BreakdownMax: breakdownMax,
+			Confidence:   it.Analysis.Confidence,
+			Why:          it.Analysis.Why,
 		},
 	}, true
 }

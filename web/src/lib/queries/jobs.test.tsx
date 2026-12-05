@@ -46,7 +46,7 @@ describe("useJobList (T030)", () => {
 
     // 45 fixture jobs at 20/page: three pages, the third partial, then a
     // terminating (null) cursor (T028).
-    expect(result.current.jobs).toHaveLength(jobRecords.length);
+    expect(result.current.jobs).toHaveLength(jobRecords.length - 1); // the seeded discarded job is not in the feed
     expect(result.current.hasNextPage).toBe(false);
   });
 });
@@ -127,7 +127,7 @@ describe("useSetJobStatus — the three-way invalidation (FR-039, T030)", () => 
       // `onMutate` runs synchronously before the (failing) request even
       // starts, so the optimistic write is already in the cache by the
       // time `mutateAsync`'s promise settles — no need to race it.
-      await expect(result.current.mutateAsync({ id: jobId, status: "closed" })).rejects.toThrow();
+      await expect(result.current.mutateAsync({ id: jobId, status: "discarded" })).rejects.toThrow();
 
       // eslint-disable-next-line security/detect-object-injection -- `jobId` is this test's own fixture id, not request input.
       expect(client.getQueryData<Record<string, string>>(keys.me.jobStatuses())?.[jobId]).toBe("saved");

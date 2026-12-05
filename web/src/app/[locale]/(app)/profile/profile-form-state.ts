@@ -52,6 +52,8 @@ export interface ProfileFormState {
   salaryPeriod: string;
   salaryBasis: "gross" | "net";
   excludeKeywords: string[];
+  /** `include_no_salary` (Preferences and profile.v1): absent means on when reading, but always sent when saving. */
+  includeNoSalary: boolean;
 }
 
 export function emptyFormState(): ProfileFormState {
@@ -73,6 +75,7 @@ export function emptyFormState(): ProfileFormState {
     salaryPeriod: "month",
     salaryBasis: "gross",
     excludeKeywords: [],
+    includeNoSalary: true,
   };
 }
 
@@ -131,6 +134,7 @@ export function fromServerData(profile: Profile, preferences: Preferences): Prof
     employmentTypes: orValue(profile.employment_types, undefined, []),
     ...mapSalary(profile, preferences),
     excludeKeywords: orValue(profile.exclude_keywords, preferences.excluded_keywords, []),
+    includeNoSalary: orValue(profile.include_no_salary, preferences.include_no_salary, true),
   };
 }
 
@@ -201,6 +205,7 @@ export function toProfileBody(state: ProfileFormState): Profile {
     employment_types: state.employmentTypes,
     ...minSalaryToApi(state),
     exclude_keywords: state.excludeKeywords,
+    include_no_salary: state.includeNoSalary,
     $defs: PROFILE_DEFS,
   };
 }
@@ -216,6 +221,8 @@ export function toPreferencesBody(state: ProfileFormState): Preferences {
     languages: state.languages.map((language) => language.code),
     domains: state.domains,
     excluded_keywords: state.excludeKeywords,
+    // Always sent: the server merges, so an absent field would keep a stored false.
+    include_no_salary: state.includeNoSalary,
   };
 }
 
@@ -230,6 +237,7 @@ type PreferenceHalf = Pick<
   | "salaryPeriod"
   | "salaryBasis"
   | "excludeKeywords"
+  | "includeNoSalary"
 >;
 
 /**
@@ -243,6 +251,7 @@ export function withPreferenceHalf(profile: Profile, state: PreferenceHalf): Pro
     work_modes: state.workModes,
     employment_types: state.employmentTypes,
     exclude_keywords: state.excludeKeywords,
+    include_no_salary: state.includeNoSalary,
     ...locationToApi(state),
     ...minSalaryToApi(state),
   };
@@ -261,6 +270,7 @@ export function withPreferenceFields(existing: Preferences, state: PreferenceHal
   };
   if (state.country) next.country = state.country;
   else delete next.country;
+  next.include_no_salary = state.includeNoSalary;
   return next;
 }
 

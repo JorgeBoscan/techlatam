@@ -9,6 +9,7 @@ import type { components } from "@/types/api";
 import { JobAnalysisBreakdown } from "./job-analysis-breakdown";
 import { BackLink, DetailCard, Eyebrow, JobSourceTag, OpenPostingLink } from "./job-detail-parts";
 import { AnalysisHeadline, ApplyKitBody, PostingSummary } from "./job-detail-sections";
+import { companyLine, hasFacts, JobFactRows } from "./job-facts";
 import { JobStatusSelect } from "./job-status-select";
 
 type Job = components["schemas"]["Job"];
@@ -31,7 +32,7 @@ export function JobDetailDesktop({ job, locale }: { readonly job: Job; readonly 
           <h1 className="m-0 font-display text-[36px] leading-[1.1] font-bold tracking-[-0.02em] wrap-anywhere text-text">
             {job.title}
           </h1>
-          <p className="m-0 text-base leading-[1.6] wrap-anywhere text-muted">{job.company}</p>
+          <p className="m-0 text-base leading-[1.6] wrap-anywhere text-muted">{companyLine(job, locale)}</p>
           <JobSourceTag source={job.source} locale={locale} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -40,11 +41,12 @@ export function JobDetailDesktop({ job, locale }: { readonly job: Job; readonly 
         </div>
       </div>
       <div className="flex flex-wrap items-start gap-4">
-        {job.summary && (
+        {(job.summary ?? hasFacts(job)) && (
           <DetailCard className="flex-[1_1_460px]">
             <div className="flex flex-col gap-4">
               <Eyebrow>{t(locale, "job", "detail.fromPosting")}</Eyebrow>
-              <PostingSummary summary={job.summary} />
+              <JobFactRows job={job} locale={locale} />
+              {job.summary && <PostingSummary summary={job.summary} />}
             </div>
           </DetailCard>
         )}

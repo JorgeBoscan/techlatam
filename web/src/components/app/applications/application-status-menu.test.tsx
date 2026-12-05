@@ -1,10 +1,11 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { apiClient } from "@/lib/api-client";
 import { at, jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { getMockJobStatuses, resetMockState, setMockLatencyMs } from "@/lib/api-mock/store";
 import type { components } from "@/types/api";
@@ -32,7 +33,7 @@ beforeEach(() => {
 });
 
 describe("ApplicationStatusMenu (T082)", () => {
-  it("lists the four OTHER statuses, never the current one", async () => {
+  it("lists the five OTHER statuses, never the current one", async () => {
     const job = at(jobRecords, 13).job;
     renderMenu(job, "saved");
     const user = userEvent.setup();
@@ -42,7 +43,7 @@ describe("ApplicationStatusMenu (T082)", () => {
     expect(screen.getByRole("menuitem", { name: /move to applied/i })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /move to interview/i })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /move to offer/i })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /move to closed/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /move to discarded/i })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /move to saved/i })).toBeNull();
   });
 
@@ -67,7 +68,7 @@ describe("ApplicationStatusMenu (T082)", () => {
     });
   });
 
-  it("selecting a non-closed status calls the mutation directly", async () => {
+  it("selecting a non-discarded status calls the mutation directly", async () => {
     const job = at(jobRecords, 15).job;
     renderMenu(job, "saved");
     const user = userEvent.setup();
@@ -80,13 +81,13 @@ describe("ApplicationStatusMenu (T082)", () => {
     });
   });
 
-  it("selecting 'closed' opens the discard confirmation instead of moving immediately", async () => {
+  it("selecting 'discarded' opens the discard confirmation instead of moving immediately", async () => {
     const job = at(jobRecords, 16).job;
     renderMenu(job, "saved");
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: /saved/i }));
-    await user.click(screen.getByRole("menuitem", { name: /move to closed/i }));
+    await user.click(screen.getByRole("menuitem", { name: /move to discarded/i }));
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toBeTruthy();
@@ -95,7 +96,7 @@ describe("ApplicationStatusMenu (T082)", () => {
 
     await user.click(screen.getByRole("button", { name: /discard/i }));
     await waitFor(() => {
-      expect(getMockJobStatuses()[job.id]).toBe("closed");
+      expect(getMockJobStatuses()[job.id]).toBe("discarded");
     });
   });
 
@@ -127,5 +128,26 @@ describe("ApplicationStatusMenu (T082)", () => {
     );
 
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /interview/i }));
+  });
+
+  it("sends the discard reason, and the chip reads 'Discarded: [reason]' from job.discard_reason", async () => {
+    const job = at(jobRecords, 16).job;
+    const user = userEvent.setup();
+    renderMenu(job, "saved");
+    await user.click(screen.getByRole("button", { name: /saved/i }));
+    await user.click(screen.getByRole("menuitem", { name: /move to discarded/i }));
+    await user.click(screen.getByRole("radio", { name: "Salary too low" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    await waitFor(() => {
+      expect(getMockJobStatuses()[job.id]).toBe("discarded");
+    });
+    const stored = await apiClient.request("/v1/jobs/{id}", "get", { params: { path: { id: job.id } } });
+    expect(stored.discard_reason).toBe("salary");
+    cleanup();
+    renderMenu(stored, "discarded");
+    expect(screen.getByRole("button", { name: /Discarded: Salary too low/ })).toBeTruthy();
+    cleanup();
+    renderMenu({ ...stored, discard_reason: "free text" }, "discarded");
+    expect(screen.getByRole("button", { name: /^Discarded/ }).textContent).not.toContain(":");
   });
 });

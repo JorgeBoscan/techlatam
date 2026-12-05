@@ -12,6 +12,11 @@ export function formatPercent(locale: Locale, value: number): string {
   return new Intl.NumberFormat(localeToBcp47(locale), { style: "percent" }).format(value);
 }
 
+/** An ISO region code as a country name in the page's language; the code itself when Intl does not know it. */
+export function formatRegion(locale: Locale, code: string): string {
+  return new Intl.DisplayNames(localeToBcp47(locale), { type: "region" }).of(code.toUpperCase()) ?? code;
+}
+
 export function formatDate(locale: Locale, date: Date, options?: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(localeToBcp47(locale), options).format(date);
 }

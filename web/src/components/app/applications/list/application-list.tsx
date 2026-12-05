@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 
 import { ApplicationRow } from "@/components/app/applications/list/application-row";
-import { APPLICATION_STATUS_ORDER } from "@/components/app/applications/status";
+import { APPLICATION_GROUP_ORDER, groupOf } from "@/components/app/applications/status";
 import type { ApplicationEntry } from "@/components/app/applications/types";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
@@ -23,8 +23,8 @@ export function ApplicationList({
 }): ReactElement {
   return (
     <div className="flex flex-col gap-5">
-      {APPLICATION_STATUS_ORDER.map((status) => {
-        const group = applications.filter((entry) => entry.status === status);
+      {APPLICATION_GROUP_ORDER.map((status) => {
+        const group = applications.filter((entry) => groupOf(entry.status) === status);
         if (group.length === 0) return null;
         const headingId = `application-list-group-${status}`;
         return (

@@ -197,8 +197,8 @@ export function JobCardActions({
           event.preventDefault();
           discardRef.current?.focus();
         }}
-        onConfirm={() => {
-          setStatus("closed");
+        onConfirm={(reason) => {
+          setStatus("discarded", reason);
         }}
       />
     </div>

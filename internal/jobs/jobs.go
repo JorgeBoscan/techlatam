@@ -39,7 +39,9 @@ const (
 	StatusNew   = "new"
 	StatusSaved = "saved"
 
-	savedStatus = "saved" // user_jobs.status of a saved job
+	// StatusDiscarded is the user_jobs.status that hides a job from the feed; an application_status filter naming it
+	// lists it.
+	StatusDiscarded = "discarded"
 )
 
 // Paging.
@@ -78,8 +80,10 @@ type Query struct {
 	MinSalary              *int // yearly, in the job's own currency
 	Q                      string
 	Status                 string // new, saved or all ("" = all)
-	OnlyNew                bool   // jobs the user has no user_jobs row for; same as Status new
-	MinScore               int
+	// ApplicationStatuses keeps only jobs whose stored status is listed; listing discarded returns discarded jobs.
+	ApplicationStatuses []string
+	OnlyNew             bool // jobs the user has no user_jobs row for; same as Status new
+	MinScore            int
 	// Locale is the language of analysis.why (en, es, pt; anything else gives en). ProfileLocale picks the
 	// first language of the user's profile that the templates cover other than en.
 	Locale string
@@ -94,13 +98,27 @@ type Item struct {
 	Source   json.RawMessage // the source.v1 object, as stored
 	Analysis match.Analysis
 	Status   *string // the user's own status for the job, nil when none
+	Reason   string  // the user's own discard reason, "" when none
+	// Facts of the stored parse, for the API's job facts.
+	Features    parse.Features
+	Eligibility string // eligible, restricted or unknown
 }
 
 // Page is a page of items and the cursor for the next one ("" at the end).
 type Page struct {
 	Items      []Item
 	NextCursor string
+	// Total is the matches for the query across all pages; Counts are the Today tabs with the query's other
+	// filters applied. UpdatedAt is when the jobs were last refreshed (nil before the first run); Country is the
+	// profile's.
+	Total     int
+	Counts    Counts
+	UpdatedAt *time.Time
+	Country   string
 }
+
+// Counts are the Today tab sizes.
+type Counts struct{ New, Saved, All int }
 
 // Service ranks jobs for a user.
 type Service struct {
@@ -140,9 +158,10 @@ func FixedScoring(cfg *match.Config) ScoringSource {
 	return func(context.Context) (*match.Config, error) { return cfg, nil }
 }
 
-// List returns the user's eligible open jobs, ranked, one page at a time.
+// List returns the user's eligible open jobs, ranked, one page at a time. Total and Counts are taken before
+// paging, with every filter but the Today tab (for Counts) and every filter (for Total).
 func (s *Service) List(ctx context.Context, userID uuid.UUID, qry Query) (Page, error) {
-	prof, cfg, err := s.loadProfileAndConfig(ctx, userID, qry.Locale)
+	prof, cfg, doc, err := s.loadProfileAndConfig(ctx, userID, qry.Locale)
 	if err != nil {
 		return Page{}, err
 	}
@@ -152,22 +171,76 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, qry Query) (Page, 
 		return Page{}, fmt.Errorf("jobs: list: %w", err)
 	}
 
-	var kept []ranked
+	kept, counts := s.tally(rows, cfg, prof, qry, doc.IncludeNoSalary != nil && !*doc.IncludeNoSalary)
 
+	page, err := paginate(kept, qry)
+	if err != nil {
+		return Page{}, err
+	}
+
+	page.Total, page.Counts, page.Country = len(kept), counts, prof.Country
+
+	refreshed, err := s.q.LastJobsRefresh(ctx)
+	if err != nil {
+		return Page{}, fmt.Errorf("jobs: list: %w", err)
+	}
+
+	if refreshed.Valid {
+		page.UpdatedAt = &refreshed.Time
+	}
+
+	return page, nil
+}
+
+// tally ranks the rows, drops the ones the filters remove, counts the Today tabs and keeps the jobs of the
+// requested tab.
+func (s *Service) tally(
+	rows []store.ListRankableJobsRow, cfg *match.Config, prof match.Profile, qry Query, hideNoSalary bool,
+) (kept []ranked, counts Counts) {
 	for _, row := range rows {
 		r, ok := rank(cfg, prof, row)
-		if ok && r.item.Analysis.Excluded == "" && s.keep(r, qry) {
+		if !ok || !s.keep(r, qry) || feedFiltered(r, qry, hideNoSalary) {
+			continue
+		}
+
+		counts.All++
+		counts.New += btoi(!r.hasUserRow)
+		counts.Saved += btoi(isSaved(r))
+
+		if matchesStatus(r, qry) {
 			kept = append(kept, r)
 		}
 	}
 
-	return paginate(kept, qry)
+	return kept, counts
+}
+
+// feedFiltered says whether the feed's own filters remove the job: the scorer's exclusions and the no-salary
+// preference. My applications (an application_status query) skips both, so every job the user has a status on is
+// listed (maintainer, 2026-12-05).
+func feedFiltered(r ranked, q Query, hideNoSalary bool) bool {
+	if len(q.ApplicationStatuses) > 0 {
+		return false
+	}
+
+	return r.item.Analysis.Excluded != "" || (hideNoSalary && !hasSalary(r.features))
+}
+
+// hasSalary says whether the job publishes a minimum or a maximum.
+func hasSalary(f parse.Features) bool { return f.Salary.Min != nil || f.Salary.Max != nil }
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+
+	return 0
 }
 
 // Get returns one job with the same analysis List gives it. A job that is filtered out for this user is
 // still returned, with score 0 and a why that names the filter.
 func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, locale string) (Item, error) {
-	prof, cfg, err := s.loadProfileAndConfig(ctx, userID, locale)
+	prof, cfg, _, err := s.loadProfileAndConfig(ctx, userID, locale)
 	if err != nil {
 		return Item{}, err
 	}
@@ -199,19 +272,19 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, lo
 // loadProfileAndConfig returns the user's profile, with the language of the why line chosen, and the scoring data.
 func (s *Service) loadProfileAndConfig(
 	ctx context.Context, userID uuid.UUID, locale string,
-) (match.Profile, *match.Config, error) {
+) (match.Profile, *match.Config, profile.Document, error) {
 	res, err := s.profiles.Get(ctx, userID)
 	if errors.Is(err, profile.ErrNotFound) {
-		return match.Profile{}, nil, ErrProfileRequired
+		return match.Profile{}, nil, profile.Document{}, ErrProfileRequired
 	}
 
 	if err != nil {
-		return match.Profile{}, nil, fmt.Errorf("jobs: profile: %w", err)
+		return match.Profile{}, nil, profile.Document{}, fmt.Errorf("jobs: profile: %w", err)
 	}
 
 	cfg, err := s.scoring(ctx)
 	if err != nil {
-		return match.Profile{}, nil, fmt.Errorf("%w: %w", ErrScoringUnavailable, err)
+		return match.Profile{}, nil, profile.Document{}, fmt.Errorf("%w: %w", ErrScoringUnavailable, err)
 	}
 
 	prof := toMatchProfile(res.Profile)
@@ -221,7 +294,7 @@ func (s *Service) loadProfileAndConfig(
 		prof.Locale = profileLocale(cfg, res.Profile.Languages)
 	}
 
-	return prof, cfg, nil
+	return prof, cfg, res.Profile, nil
 }
 
 // profileLocale is the first of the profile's languages that the why templates cover other than English.
@@ -262,7 +335,7 @@ func toMatchProfile(d profile.Document) match.Profile {
 func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) (ranked, bool) {
 	job := match.Job{
 		ID: row.ID.Bytes, Title: row.Title, Summary: row.Summary,
-		Discarded: row.DiscardReason.Valid && row.DiscardReason.String != "",
+		Discarded: row.UserStatus.String == StatusDiscarded,
 	}
 
 	if !decode(row.FeaturesJson, &job.Features) || !decode(row.EligibilityJson, &job.Eligibility) ||
@@ -275,6 +348,7 @@ func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) 
 		item: Item{
 			ID: row.ID.Bytes, Title: row.Title, Company: row.CompanyName, Summary: row.Summary,
 			Source: row.SourcesJson, Analysis: cfg.Rank(prof, job),
+			Features: job.Features, Eligibility: job.Eligibility.Status,
 		},
 	}
 
@@ -284,6 +358,7 @@ func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) 
 
 	if row.UserStatus.Valid {
 		r.item.Status = &row.UserStatus.String
+		r.item.Reason = row.DiscardReason.String
 	}
 
 	_, high, ok := cfg.YearlyRange(job.Features.Salary)
@@ -303,7 +378,7 @@ func decode(raw []byte, into any) bool {
 
 // keep applies the query's filters. A job whose value is unknown is kept.
 func (s *Service) keep(r ranked, q Query) bool {
-	if r.item.Analysis.Score < q.MinScore || !matchesStatus(r, q) {
+	if r.item.Analysis.Score < q.MinScore || !hasApplicationStatus(r, q.ApplicationStatuses) {
 		return false
 	}
 
@@ -324,11 +399,17 @@ func matchesStatus(r ranked, q Query) bool {
 	case q.OnlyNew || q.Status == StatusNew:
 		return !r.hasUserRow
 	case q.Status == StatusSaved:
-		return r.item.Status != nil && *r.item.Status == savedStatus
+		return isSaved(r)
 	}
 
 	return true
 }
+
+func hasApplicationStatus(r ranked, wanted []string) bool {
+	return len(wanted) == 0 || (r.item.Status != nil && slices.Contains(wanted, *r.item.Status))
+}
+
+func isSaved(r ranked) bool { return r.item.Status != nil && *r.item.Status == StatusSaved }
 
 // filterValue keeps a job whose value is unknown or one of the wanted values.
 func filterValue(value string, wanted []string) bool {

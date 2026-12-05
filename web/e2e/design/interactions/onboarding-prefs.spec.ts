@@ -41,8 +41,12 @@ test.describe("Onboarding step 2: the fields", () => {
 
   test("nothing is ticked before the user does it, and no consent is asked on this step", async ({ page }) => {
     await open(page);
-    await expect(page.getByRole("checkbox")).toHaveCount(5);
-    for (const box of await page.getByRole("checkbox").all()) await expect(box).not.toBeChecked();
+    await expect(page.getByRole("checkbox")).toHaveCount(6);
+    // "Also show jobs that don't publish a salary" is the one box that starts ticked (absent means on).
+    const noSalary = page.getByRole("checkbox", { name: "Also show jobs that don't publish a salary" });
+    await expect(noSalary).toBeChecked();
+    // The other five (work modes, employment types) start unticked.
+    await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(1);
     await expect(page.getByText(/consent|agree|accept/i)).toHaveCount(0);
   });
 

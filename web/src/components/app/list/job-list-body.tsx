@@ -26,6 +26,7 @@ export interface JobListBodyProps {
   readonly onRetry: () => void;
   readonly tab: TodayTab;
   readonly phone: boolean;
+  readonly country?: string | undefined;
   readonly onSeeAll: () => void;
   readonly hasNextPage: boolean;
   readonly isFetchingNextPage: boolean;
@@ -37,17 +38,18 @@ function PopulatedList({
   locale,
   jobs,
   phone,
+  country,
   hasNextPage,
   isFetchingNextPage,
   sentinelRef,
 }: Pick<
   JobListBodyProps,
-  "locale" | "jobs" | "phone" | "hasNextPage" | "isFetchingNextPage" | "sentinelRef"
+  "locale" | "jobs" | "phone" | "country" | "hasNextPage" | "isFetchingNextPage" | "sentinelRef"
 >): ReactElement {
   return (
     <div className={phone ? "flex flex-col gap-3.5" : "flex flex-col gap-4"}>
       {jobs.map((job) => (
-        <JobCard key={job.id} job={job} locale={locale} phone={phone} />
+        <JobCard key={job.id} job={job} locale={locale} phone={phone} country={country} />
       ))}
       {/* Not focusable (no tabIndex, no interactive role) — WP02's a11y
           check and T074's "classic infinite-scroll accessibility failure"
@@ -103,6 +105,7 @@ export function JobListBody({
   onRetry,
   tab,
   phone,
+  country,
   onSeeAll,
   hasNextPage,
   isFetchingNextPage,
@@ -127,6 +130,7 @@ export function JobListBody({
           locale={locale}
           jobs={jobs}
           phone={phone}
+          country={country}
           hasNextPage={hasNextPage}
           isFetchingNextPage={isFetchingNextPage}
           sentinelRef={sentinelRef}

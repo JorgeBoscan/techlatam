@@ -1,11 +1,13 @@
 import type { ReactElement, ReactNode } from "react";
 
 import type { Locale } from "@/i18n/locales";
+import type { JobListMeta } from "@/lib/queries/jobs";
 
 import { FiltersDesktop } from "./filters/filters-desktop";
 import { FiltersMobile } from "./filters/filters-mobile";
 import { SortSelect } from "./sort-select";
 import { TabsNav, TabsPanel, TodayTabs } from "./tabs-nav";
+import { TodaySummary } from "./today-summary";
 import type { TodayFacetFilters, TodaySort, TodayState, TodayTab } from "./types";
 
 export interface TodayLayoutProps {
@@ -16,6 +18,8 @@ export interface TodayLayoutProps {
   readonly setSort: (sort: TodaySort) => void;
   readonly setFilters: (filters: TodayFacetFilters) => void;
   readonly body: ReactNode;
+  /** From the list response: the tab counts and the summary line (desktop only, as drawn). */
+  readonly meta: JobListMeta;
 }
 
 /**
@@ -55,6 +59,7 @@ export function DesktopLayout({
   setSort,
   setFilters,
   body,
+  meta,
 }: TodayLayoutProps): ReactElement {
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 py-8">
@@ -62,12 +67,15 @@ export function DesktopLayout({
         <FiltersDesktop locale={locale} filters={state.filters} onChange={setFilters} />
         <TodayTabs tab={state.tab} onChange={setTab} className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h1 className="m-0 font-display text-[34px] leading-[1.1] font-bold tracking-[-0.02em] text-text">
-              {heading}
-            </h1>
+            <div className="flex flex-col gap-1.5">
+              <h1 className="m-0 font-display text-[34px] leading-[1.1] font-bold tracking-[-0.02em] text-text">
+                {heading}
+              </h1>
+              <TodaySummary locale={locale} meta={meta} />
+            </div>
             <SortSelect locale={locale} sort={state.sort} onChange={setSort} />
           </div>
-          <TabsNav locale={locale} phone={false} tab={state.tab} />
+          <TabsNav locale={locale} phone={false} tab={state.tab} counts={meta.counts} />
           <TabsPanel tab={state.tab}>{body}</TabsPanel>
         </TodayTabs>
       </div>

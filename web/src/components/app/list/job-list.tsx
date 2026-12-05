@@ -99,6 +99,7 @@ export function JobList({
       onRetry={onRetry}
       tab={state.tab}
       phone={isPhone}
+      country={primary.meta.country}
       onSeeAll={() => {
         setTab("all");
       }}
@@ -110,6 +111,7 @@ export function JobList({
   const layoutProps = {
     locale,
     heading: t(locale, "today", "heading"),
+    meta: primary.meta,
     state,
     setTab,
     setSort,

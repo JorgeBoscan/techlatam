@@ -33,6 +33,7 @@ export {
 // the one unavoidable untyped boundary, and it stays untyped only there.
 
 const JOBS_PAGE_SIZE = 20;
+const MOCK_JOBS_UPDATED_AT = "2026-12-04T09:00:00.000Z";
 
 type ListJobsQuery = NonNullable<operations["listJobs"]["parameters"]["query"]>;
 type ListJobsResponse = operations["listJobs"]["responses"][200]["content"]["application/json"];
@@ -73,10 +74,24 @@ function matchesSalaryAndSearch(record: JobRecord, query: ListJobsQuery | undefi
   return matchesSearch(record, query?.q?.toLowerCase());
 }
 
-function jobMatchesQuery(record: JobRecord, query: ListJobsQuery | undefined, jobStatus: string | undefined): boolean {
-  if (!matchesFacetFilters(record, query)) return false;
-  if (!matchesSalaryAndSearch(record, query)) return false;
-  return matchesStatusTab(query?.status ?? "all", jobStatus);
+/** The feed leaves a discarded job out; asking for it by `application_status` (the applications screens) brings it back. */
+function matchesApplicationStatus(query: ListJobsQuery | undefined, jobStatus: string | undefined): boolean {
+  const wanted = query?.application_status;
+  if (wanted && wanted.length > 0) return jobStatus !== undefined && wanted.some((status) => status === jobStatus);
+  return jobStatus !== "discarded";
+}
+
+/** Everything but the Today tab, so the tab counts come from the same matches. */
+function matchesWithoutTab(
+  record: JobRecord,
+  query: ListJobsQuery | undefined,
+  jobStatus: string | undefined,
+): boolean {
+  return (
+    matchesFacetFilters(record, query) &&
+    matchesSalaryAndSearch(record, query) &&
+    matchesApplicationStatus(query, jobStatus)
+  );
 }
 
 function sortMatches(matches: JobRecord[], sort: ListJobsQuery["sort"] | undefined): JobRecord[] {
@@ -91,8 +106,18 @@ function sortMatches(matches: JobRecord[], sort: ListJobsQuery["sort"] | undefin
 
 function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
   const state = currentUserState();
+  // Preferences.include_no_salary off hides the jobs that publish no salary (DECISIONS 2026-12-05).
+  const hideUnsalaried = state.preferences.include_no_salary === false;
+  const inScope = jobRecords
+    .filter((record) => !hideUnsalaried || record.job.salary !== undefined)
+    .filter((record) => matchesWithoutTab(record, query, state.statuses.get(record.job.id)));
+  const counts = {
+    new: inScope.filter((record) => !state.statuses.has(record.job.id)).length,
+    saved: inScope.filter((record) => state.statuses.get(record.job.id) === "saved").length,
+    all: inScope.length,
+  };
   const matches = sortMatches(
-    jobRecords.filter((record) => jobMatchesQuery(record, query, state.statuses.get(record.job.id))),
+    inScope.filter((record) => matchesStatusTab(query?.status ?? "all", state.statuses.get(record.job.id))),
     query?.sort,
   );
 
@@ -103,7 +128,20 @@ function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
   const nextOffset = offset + limit;
   const nextCursor = nextOffset < matches.length ? String(nextOffset) : null;
 
-  return { jobs: page.map((record) => record.job), next_cursor: nextCursor };
+  return {
+    jobs: page.map((record) => withDiscardReason(record.job, state)),
+    next_cursor: nextCursor,
+    total: matches.length,
+    counts,
+    updated_at: MOCK_JOBS_UPDATED_AT,
+    country: "AR",
+  };
+}
+
+/** The job as this user sees it: `discard_reason` only while the status is discarded. */
+function withDiscardReason(job: JobRecord["job"], state: ReturnType<typeof currentUserState>): JobRecord["job"] {
+  const reason = state.discardReasons.get(job.id);
+  return reason && state.statuses.get(job.id) === "discarded" ? { ...job, discard_reason: reason } : job;
 }
 
 function handleGetJob(id: string): operations["getJob"]["responses"][200]["content"]["application/json"] {
@@ -111,7 +149,7 @@ function handleGetJob(id: string): operations["getJob"]["responses"][200]["conte
   if (!record) {
     throw new ApiError(404, "not_found", "Job not found.");
   }
-  return record.job;
+  return withDiscardReason(record.job, currentUserState());
 }
 
 type UpdateStatusBody = operations["updateJobStatus"]["requestBody"]["content"]["application/json"];
@@ -122,7 +160,11 @@ function handleUpdateJobStatus(id: string, body: UpdateStatusBody): UpdateStatus
     throw new ApiError(404, "not_found", "Job not found.");
   }
   const state = currentUserState();
-  state.statuses.set(id, body.status);
+  // "new" clears the user's status (the real API deletes the row).
+  if (body.status === "new") state.statuses.delete(id);
+  else state.statuses.set(id, body.status);
+  if (body.status === "discarded" && body.reason) state.discardReasons.set(id, body.reason);
+  else state.discardReasons.delete(id);
   // See `store.ts`'s `persistStatuses` comment: every in-app navigation
   // here is a full page load, so this is what makes a status change
   // visible on the next page at all (FR-039).
@@ -243,7 +285,8 @@ function handlePutMyPreferences(
   body: PutPreferencesBody,
 ): operations["putMyPreferences"]["responses"][200]["content"]["application/json"] {
   const state = currentUserState();
-  state.preferences = body;
+  // The real server merges: a field the body leaves out keeps its stored value.
+  state.preferences = { ...state.preferences, ...body };
   state.hasPreferences = true;
   return state.preferences;
 }

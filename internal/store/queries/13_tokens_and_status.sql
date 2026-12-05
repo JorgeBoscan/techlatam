@@ -45,3 +45,10 @@ ON CONFLICT (user_id, job_id) DO UPDATE
 SET status = EXCLUDED.status,
     discard_reason = EXCLUDED.discard_reason,
     updated_at = now();
+
+-- DeleteUserJob clears the user own row for a job: status `new` means "no status" (v0-15). Scoped by user.
+-- It deletes the whole row: safe while user_jobs holds no score (scores are computed on read); revisit if it ever does.
+-- name: DeleteUserJob :exec
+DELETE FROM user_jobs
+WHERE user_id = $1
+  AND job_id = $2;

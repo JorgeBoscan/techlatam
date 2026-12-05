@@ -4,6 +4,7 @@ import type { QueryClient, UseMutationResult, UseQueryResult } from "@tanstack/r
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 
+import type { DiscardReason } from "@/components/app/job/discard-reasons";
 import { isSupportedLocale } from "@/i18n/locales";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { applicationsListPrefix, type JobListFilters, jobsListPrefix, keys } from "@/lib/queries/keys";
@@ -59,8 +60,12 @@ function toJobListQuery(filters: JobListFilters, cursor: string | undefined, loc
   return query;
 }
 
+/** What the first page says about the whole result (total, Today tab counts, freshness, eligibility country). */
+export type JobListMeta = Pick<ListJobsResponse, "total" | "counts" | "updated_at" | "country">;
+
 export interface JobListResult {
   jobs: Job[];
+  meta: JobListMeta;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => Promise<unknown>;
@@ -74,6 +79,15 @@ export interface JobListResult {
  * ends the list — exactly what the mock's three-plus pages exist to
  * prove (T027/T028).
  */
+function listMeta(first: ListJobsResponse | undefined): JobListMeta {
+  return {
+    ...(first?.total === undefined ? {} : { total: first.total }),
+    ...(first?.counts ? { counts: first.counts } : {}),
+    ...(first?.updated_at ? { updated_at: first.updated_at } : {}),
+    ...(first?.country ? { country: first.country } : {}),
+  };
+}
+
 export function useJobList(filters: JobListFilters = {}): JobListResult {
   const locale = useRouteLocale();
   const query = useInfiniteQuery({
@@ -86,8 +100,11 @@ export function useJobList(filters: JobListFilters = {}): JobListResult {
 
   const jobs: Job[] = query.data?.pages.flatMap((page) => page.jobs) ?? [];
 
+  const meta = listMeta(query.data?.pages[0]);
+
   return {
     jobs,
+    meta,
     hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: query.fetchNextPage,
@@ -137,6 +154,8 @@ export function useJob(id: string): UseQueryResult<Job> {
 interface SetJobStatusInput {
   id: string;
   status: ApplicationStatus;
+  /** Only with `discarded`. */
+  reason?: DiscardReason;
 }
 
 interface SetJobStatusContext {
@@ -166,16 +185,21 @@ export function useSetJobStatus(): UseMutationResult<
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, status }: SetJobStatusInput) =>
-      apiClient.request("/v1/jobs/{id}/status", "patch", { params: { path: { id } }, body: { status } }),
+    mutationFn: ({ id, status, reason }: SetJobStatusInput) =>
+      apiClient.request("/v1/jobs/{id}/status", "patch", {
+        params: { path: { id } },
+        body: { status, ...(status === "discarded" && reason ? { reason } : {}) },
+      }),
     onMutate: ({ id, status }): SetJobStatusContext => {
       const version = (pendingStatusVersion.get(id) ?? 0) + 1;
       pendingStatusVersion.set(id, version);
       const previousStatuses = queryClient.getQueryData<Record<string, ApplicationStatus>>(keys.me.jobStatuses());
-      queryClient.setQueryData<Record<string, ApplicationStatus>>(keys.me.jobStatuses(), (old = {}) => ({
-        ...old,
-        [id]: status,
-      }));
+      // "new" clears the user's status (the API deletes the row), so the optimistic map drops the key.
+      queryClient.setQueryData<Record<string, ApplicationStatus>>(keys.me.jobStatuses(), (old = {}) => {
+        const next = { ...old, [id]: status };
+        if (status === "new") Reflect.deleteProperty(next, id);
+        return next;
+      });
       return { previousStatuses, jobId: id, version };
     },
     onError: (_error, _variables, context) => {

@@ -77,7 +77,8 @@
     "basis": {
       "gross": "Bruto",
       "net": "Líquido"
-    }
+    },
+    "includeNoSalary": "Mostrar também vagas que não divulgam salário"
   },
   "list": {
     "heading": "Sua primeira lista está pronta",

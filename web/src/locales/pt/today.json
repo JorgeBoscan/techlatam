@@ -115,5 +115,11 @@
     "openPostingFor": "Abrir a vaga: {title} na {company}",
     "savedFor": "Salva: {title} na {company}",
     "scoreLabel": "Pontuação {score} de 100"
+  },
+  "summary": {
+    "updated": "atualizado {time}",
+    "eligibility": "elegibilidade verificada para {country}",
+    "newJobsOne": "{count} vaga nova para você",
+    "newJobsOther": "{count} vagas novas para você"
   }
 }

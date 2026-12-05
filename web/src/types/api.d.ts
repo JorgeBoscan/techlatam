@@ -177,7 +177,7 @@ export interface paths {
         };
         /**
          * The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
-         * @description v0 applies `work_mode`, `seniority`, `min_salary`, `q`, `status=saved` and `sort`; `status=new` returns jobs the user has not set a status on; `role_family`, `employment_type`, `language` and `application_status` are accepted and not applied yet.
+         * @description v0 applies `work_mode`, `seniority`, `min_salary`, `q`, `status=saved` and `sort`; `status=new` returns jobs the user has not set a status on; `application_status` (only jobs whose stored status is listed; listing `discarded` returns discarded jobs, which the feed otherwise hides); `role_family`, `employment_type` and `language` are accepted and not applied yet.
          */
         get: operations["listJobs"];
         put?: never;
@@ -218,7 +218,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Move a job on the applications board (F9). The status value set is the matching lane's design. */
+        /** Set the user's status for a job (F9), from the website or a personal token. Writes only the caller's own row. */
         patch: operations["updateJobStatus"];
         trace?: never;
     };
@@ -285,6 +285,23 @@ export interface components {
             source: components["schemas"]["source.v1"];
             analysis?: components["schemas"]["analysis.v1"];
             status?: components["schemas"]["ApplicationStatus"];
+            /** @description The user's own discard reason; only with `discarded`, only to its owner. */
+            discard_reason?: string;
+            /** @enum {string} */
+            work_mode?: "remote" | "hybrid" | "onsite";
+            seniority?: string;
+            /** @description Not served yet (DECISIONS 2026-12-05): no source location is stored; a follow-up after v0-13 fills it. */
+            location?: string;
+            /** @enum {string} */
+            eligibility?: "eligible" | "restricted" | "unknown";
+            /** @description Present only when the posting publishes a minimum or a maximum. */
+            salary?: {
+                min?: number | null;
+                max?: number | null;
+                currency: string;
+                /** @enum {string} */
+                period: "year" | "month" | "week" | "day" | "hour" | "unknown";
+            };
         };
         /** @description The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values. */
         Session: {
@@ -348,12 +365,14 @@ export interface components {
             languages?: string[];
             domains?: string[];
             excluded_keywords?: string[];
+            /** @description When false, jobs that publish no salary are hidden from Today, GET /v1/jobs and MCP list_new_jobs (not ranked lower). Absent means true. Decided by the maintainer 2026-12-05. */
+            include_no_salary?: boolean;
         };
         /**
-         * @description The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+         * @description The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
          * @enum {string}
          */
-        ApplicationStatus: "saved" | "applied" | "interview" | "offer" | "closed";
+        ApplicationStatus: "new" | "saved" | "applied" | "interview" | "offer" | "rejected" | "discarded";
         /**
          * error.v1
          * @description The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
@@ -431,6 +450,8 @@ export interface components {
                  */
                 basis?: "gross" | "net";
             };
+            /** @description When false, jobs that publish no salary are hidden (Today, GET /v1/jobs, list_new_jobs). Absent means true. */
+            include_no_salary?: boolean;
             exclude_keywords?: string[];
             $defs: {
                 skill: {
@@ -487,6 +508,10 @@ export interface components {
             score: number;
             /** @description Per-component score contributions; component names come from config (ARCHITECTURE §10), so they are not enumerated here. */
             breakdown: {
+                [key: string]: number;
+            };
+            /** @description Each breakdown component's maximum points, same keys as breakdown, so a bar reads '22 / 25'. Optional for older payloads. */
+            breakdown_max?: {
                 [key: string]: number;
             };
             /** @description Share of the job's fields that are known (ARCHITECTURE §10); the matching mission decides the exact value set, so this schema only bounds the string rather than enumerating it. */
@@ -1001,6 +1026,21 @@ export interface operations {
                         jobs: components["schemas"]["Job"][];
                         /** @description Absent or null at the end of the list. */
                         next_cursor?: string | null;
+                        /** @description Matches for this query across all pages. */
+                        total?: number;
+                        /** @description The Today tab counts, with the query's other filters applied. */
+                        counts?: {
+                            new: number;
+                            saved: number;
+                            all: number;
+                        };
+                        /**
+                         * Format: date-time
+                         * @description When the jobs were last refreshed; null before the first run.
+                         */
+                        updated_at?: string | null;
+                        /** @description The country eligibility was checked for (the user's). */
+                        country?: string;
                     };
                 };
             };
@@ -1052,6 +1092,8 @@ export interface operations {
             content: {
                 "application/json": {
                     status: components["schemas"]["ApplicationStatus"];
+                    /** @description Optional discard reason; kept only with `discarded`. */
+                    reason?: string;
                 };
             };
         };
@@ -1071,8 +1113,9 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuthUnavailable"];
         };
     };

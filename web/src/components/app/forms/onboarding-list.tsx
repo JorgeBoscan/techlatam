@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 
 import { JobCard } from "@/components/app/job/job-card";
 import { t } from "@/i18n/dictionaries";
+import { formatNumber } from "@/i18n/format";
 import { type Locale, localePath, localeToBcp47 } from "@/i18n/locales";
 import { useJobList } from "@/lib/queries/jobs";
 import { usePreferences, useSession } from "@/lib/queries/me";
@@ -23,11 +24,19 @@ interface ListBodyProps {
   isLoading: boolean;
   error: Error | null;
   preview: Job[];
+  country?: string | undefined;
   onAdjustPreferences: () => void;
 }
 
 /** The loading, error, empty and loaded-list states (T067 edge cases), kept apart from the page frame so each is easy to see is actually built, not assumed. */
-function ListBody({ locale, isLoading, error, preview, onAdjustPreferences }: Readonly<ListBodyProps>): ReactElement {
+function ListBody({
+  locale,
+  isLoading,
+  error,
+  preview,
+  country,
+  onAdjustPreferences,
+}: Readonly<ListBodyProps>): ReactElement {
   if (isLoading) {
     return <p data-testid="onboarding-list-loading">{t(locale, "onboarding", "list.loading")}</p>;
   }
@@ -48,7 +57,7 @@ function ListBody({ locale, isLoading, error, preview, onAdjustPreferences }: Re
   return (
     <div className="flex flex-col gap-3" data-testid="onboarding-jobs">
       {preview.map((job) => (
-        <JobCard key={job.id} job={job} locale={locale} />
+        <JobCard key={job.id} job={job} locale={locale} country={country} />
       ))}
     </div>
   );
@@ -80,19 +89,21 @@ function countryName(locale: Locale, code: string | undefined): string | undefin
 /**
  * Step 3 (T067): the first ranked list and "Go to Today", from `OnboardingList.dc.html`. Reads `useJobList` with
  * `sort: "match"` and previews the first `PREVIEW_COUNT` results through Today's job card, so every card carries
- * its source. The contract has no total-count field, so "how many matched" is the number loaded, with a "+" when
- * more pages exist (a gap, reported in the checklist).
+ * its source. "We found [N] jobs" is the response's `total`; an older payload without one falls back to the number
+ * loaded, with a "+" when more pages exist.
  */
 export function OnboardingList({ locale }: Readonly<{ locale: Locale }>): ReactElement {
   const router = useRouter();
   const session = useSession();
   const preferences = usePreferences();
-  const { jobs, isLoading, error, hasNextPage } = useJobList({ sort: "match" });
+  const { jobs, isLoading, error, hasNextPage, meta } = useJobList({ sort: "match" });
   const preview = jobs.slice(0, PREVIEW_COUNT);
   const hasProfile = session.data?.onboarding.has_profile ?? true;
   const country = countryName(locale, preferences.data?.country);
-  // The contract carries no total, so a list with more pages to load is "20+", never a number it cannot back.
-  const count = hasNextPage ? `${String(jobs.length)}+` : String(jobs.length);
+  // The response's `total` is the number of matches; without one, a list with more pages to load is "20+", never a
+  // number it cannot back.
+  const loaded = hasNextPage ? `${String(jobs.length)}+` : String(jobs.length);
+  const count = meta.total === undefined ? loaded : formatNumber(locale, meta.total);
   const shown = preview.length;
 
   function goToPreferences(): void {
@@ -123,6 +134,7 @@ export function OnboardingList({ locale }: Readonly<{ locale: Locale }>): ReactE
         isLoading={isLoading}
         error={error}
         preview={preview}
+        country={meta.country}
         onAdjustPreferences={goToPreferences}
       />
       <AssistantCard locale={locale} />

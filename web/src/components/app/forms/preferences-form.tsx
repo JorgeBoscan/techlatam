@@ -48,6 +48,7 @@ function pick(state: ReturnType<typeof fromServerData>): PreferencesFieldsState 
     salaryPeriod: state.salaryPeriod,
     salaryBasis: state.salaryBasis,
     excludeKeywords: state.excludeKeywords,
+    includeNoSalary: state.includeNoSalary,
   };
 }
 

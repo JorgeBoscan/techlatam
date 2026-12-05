@@ -36,7 +36,7 @@ State (images): `default`, the seeded "user" (a profile and preferences), whose 
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
 | C1 | Score ring, confidence line, Open posting / Save / Discard… buttons | job card | default-390 | default-1440 | default-1440-dark | pass (WP07's card; its tap areas of 44 px are measured here again) |
-| C2 | The card's pills (work mode, location, salary, seniority) | card source | n/a | n/a | n/a | open: backend (job fields not in the contract; see WP07's Today checklist G1) |
+| C2 | The card's pills (work mode, location, salary, seniority) | card source | n/a | n/a | n/a | closed (v0-15): the card's work mode, place, eligibility and salary pills come from `Job`; the render's card has no seniority pill (seniority only appears in the Why line), so none is drawn Known gap (maintainer 2026-12-05): location is not served yet (no stored source location); it is undrawn until the location follow-up after v0-13. |
 | C3 | The source of every job is shown on its card | AGENTS.md guardrail | default-390 | default-1440 | default-1440-dark | pass (each of the three cards carries one source tag: "via Greenhouse · checked 34 d ago", "via Himalayas…", "Added by you, from example.org"; mutation: dropping the tag from the card fails the test) |
 | C4 | Back (secondary) and Go to Today (primary): 48 high, radius 12, 15 / 600; Connect your AI (secondary) | link styles | default-390 | default-1440 | default-1440-dark | closed (WP15): the site line height is now `normal`, re-measured by the design suite: 50.5 px measured against 48; radius, font and padding pass |
 | C5 | Loading, error and empty cards: a card with the message; the empty one offers Adjust my preferences | built (the design draws none) | n/a | n/a | n/a | pass (unit tests; not an image state) |
@@ -74,7 +74,7 @@ State (images): `default`, the seeded "user" (a profile and preferences), whose 
 
 | # | Difference | Reason |
 |---|------------|--------|
-| A1 | The lead says "We found 20 jobs" or "20+ jobs" (when more pages exist): a count of what loaded, not a total | the contract has no total (G1) |
+| A1 | The lead says "We found 20 jobs" or "20+ jobs" (when more pages exist): a count of what loaded, not a total | closed (v0-15): the lead reads `total` from the list response; an older payload without one falls back to the loaded count |
 | A2 | The jobs are the stand-in's, with their long and adversarial titles | placeholder data |
 | A3 | The phone uses the same card as the desktop (the design draws one card layout for this page) | design |
 
@@ -82,8 +82,8 @@ State (images): `default`, the seeded "user" (a profile and preferences), whose 
 
 | # | Element | Missing |
 |---|---------|---------|
-| G1 | "We found [N] jobs you can apply to" | a total count in the jobs list response; the page shows the loaded count, with "+" when there are more pages. Decided 2026-12-05 (maintainer): ships as is, open for a backend follow-up |
-| G2 | The card's pills | job fields for work mode, location, salary and seniority (as in the Today checklist). Decided 2026-12-05 (maintainer): ships undrawn, open for a backend follow-up |
+| G1 | "We found [N] jobs you can apply to" | closed (v0-15): `total` in the jobs list response |
+| G2 | The card's pills | closed (v0-15): job fields for work mode, location, eligibility and salary (as in the Today checklist) Known gap (maintainer 2026-12-05): location is not served yet (no stored source location); it is undrawn until the location follow-up after v0-13. |
 | G3 | Score ring numbers | the rings show 0 where the design draws 82, 79 and 69: the mock's score scale is 0 to 1 and the contract says 0 to 100. Same gap as `Today.md` G4; closed (WP15): the mock's score scale is fixed (0 to 100); the rings read 11, 22 and so on, not the design's sample 82, 79, 69 (the sample data differs) |
 
 ## 11. Evidence notes and accessibility
@@ -93,3 +93,7 @@ State (images): `default`, the seeded "user" (a profile and preferences), whose 
 - Focus rings on the three buttons; 640 / 641 switch pinned through the card padding and the h1 size.
 - Lighthouse accessibility (snapshot, mobile and desktop, light and dark): 1.00; the only audit failure is the old shell's account button.
 - closed (WP15): `TagInput` returns focus to the field after a keyboard remove (`useFocusAfterRemove`, journey spec `focus-and-session`). Removing a tag with the keyboard drops focus to the page body; the tag field is WP03's and is not edited here (WCAG 2.4.3).
+
+## v0-15 screenshot pass
+
+Captures in `docs/design/screenshots/v0-15/<screen>/` (390 and 1440 px, light and dark). Onboarding list: `default` shows "We found 44 jobs ..." from `total` and cards with pills: pass.

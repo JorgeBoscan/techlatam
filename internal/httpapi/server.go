@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"strings"
 
-	openapi_types "github.com/oapi-codegen/runtime/types"
-
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 )
 
@@ -71,10 +69,7 @@ func (s *Server) GetHealth(w http.ResponseWriter, _ *http.Request) {
 	_ = json.NewEncoder(w).Encode(GetHealth200JSONResponse{Status: Ok})
 }
 
-func (s *Server) AdminListUsers(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
-func (s *Server) UpdateJobStatus(w http.ResponseWriter, _ *http.Request, _ openapi_types.UUID) {
-	notImplemented(w)
-}
+func (s *Server) AdminListUsers(w http.ResponseWriter, _ *http.Request)  { notImplemented(w) }
 func (s *Server) DeleteMe(w http.ResponseWriter, _ *http.Request)        { notImplemented(w) }
 func (s *Server) GetMyExport(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
 func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request)         { notImplemented(w) }

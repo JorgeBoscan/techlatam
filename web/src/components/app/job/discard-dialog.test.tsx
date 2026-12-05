@@ -22,7 +22,11 @@ describe("JobDiscardDialog (DiscardDialog.dc.html)", () => {
   it("is a named dialog with the question, a Close button, Cancel and Discard", () => {
     renderDialog();
     expect(screen.getByRole("dialog", { name: "Discard this job" })).toBeTruthy();
-    expect(screen.getByText("Discard Senior Backend Engineer at Company A? It will not come back.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Why are you discarding Senior Backend Engineer at Company A? Your answer tunes your ranking. It will not come back.",
+      ),
+    ).toBeTruthy();
     for (const name of ["Close", "Cancel", "Discard"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy();
     }
@@ -33,6 +37,18 @@ describe("JobDiscardDialog (DiscardDialog.dc.html)", () => {
     const { onConfirm } = renderDialog();
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onConfirm).toHaveBeenCalledWith(undefined);
+  });
+
+  it("offers the eight reasons with none pre-selected, and confirms with the chosen key", async () => {
+    const user = userEvent.setup();
+    const { onConfirm } = renderDialog();
+    const radios = screen.getAllByRole<HTMLInputElement>("radio");
+    expect(radios).toHaveLength(8);
+    expect(radios.some((radio) => radio.checked)).toBe(false);
+    await user.click(screen.getByRole("radio", { name: "Salary too low" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onConfirm).toHaveBeenCalledWith("salary");
   });
 
   it("Cancel, Close and Escape close it without confirming", async () => {

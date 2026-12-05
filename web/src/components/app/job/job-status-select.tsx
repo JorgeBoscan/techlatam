@@ -14,15 +14,16 @@ import { useJobStatus } from "./use-job-status";
 
 type Job = components["schemas"]["Job"];
 
+/** The render's seven options, in its order: New first, then the six the applications screens use. */
+const JOB_STATUS_OPTIONS: readonly ApplicationStatus[] = ["new", ...APPLICATION_STATUS_ORDER];
+
 /**
  * The detail view's Status control (`JobDetail.dc.html` `select#status`): a 13 / 600 label and a native `<select>`,
  * inline, drawn as a fragment so the header's flex row lays it out beside "Open posting". Selecting "closed" routes
  * through the Discard dialog (`DiscardDialog.dc.html`) rather than committing, the one destructive-feeling transition.
  *
- * The render has seven options (New, Saved, Applied, Interview, Offer, Rejected, Discarded). The contract has the five
- * statuses of `ApplicationStatus` and "no status" (shown as "New"): there is no value for "Rejected" apart from
- * "Discarded" (both are `closed`) and none to go back to "New", so "New" is offered only while the job has no status.
- * Reported as a backend gap in the checklist.
+ * The seven options are the seven statuses of `ApplicationStatus` (New, Saved, Applied, Interview, Offer, Rejected,
+ * Discarded). "New" clears the user's status; a discarded job can be moved back from here.
  */
 export function JobStatusSelect({ job, locale }: { readonly job: Job; readonly locale: Locale }): ReactElement {
   const { status, setStatus, isPending, isError } = useJobStatus(job.id);
@@ -32,7 +33,7 @@ export function JobStatusSelect({ job, locale }: { readonly job: Job; readonly l
   function handleChange(event: ChangeEvent<HTMLSelectElement>): void {
     if (isPending) return;
     const next = event.target.value as ApplicationStatus;
-    if (next === "closed") {
+    if (next === "discarded") {
       setDiscardOpen(true);
       return;
     }
@@ -46,11 +47,8 @@ export function JobStatusSelect({ job, locale }: { readonly job: Job; readonly l
       </label>
       {/* aria-disabled, not disabled: a disabled select can't take the focus the Discard dialog hands back while the
           request is still in flight; changes are ignored instead (handleChange). */}
-      <Select id={id} value={status ?? ""} aria-disabled={isPending || undefined} onChange={handleChange}>
-        <option value="" disabled={status !== undefined}>
-          {t(locale, "job", "detail.statusNew")}
-        </option>
-        {APPLICATION_STATUS_ORDER.map((option) => (
+      <Select id={id} value={status ?? "new"} aria-disabled={isPending || undefined} onChange={handleChange}>
+        {JOB_STATUS_OPTIONS.map((option) => (
           <option key={option} value={option}>
             {t(locale, "job", `status.${option}`)}
           </option>
@@ -72,8 +70,8 @@ export function JobStatusSelect({ job, locale }: { readonly job: Job; readonly l
           event.preventDefault();
           document.getElementById(id)?.focus();
         }}
-        onConfirm={() => {
-          setStatus("closed");
+        onConfirm={(reason) => {
+          setStatus("discarded", reason);
         }}
       />
     </>

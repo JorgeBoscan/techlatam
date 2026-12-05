@@ -100,12 +100,15 @@ export const USER_TOKENS: PersonalToken[] = [
   },
 ];
 
+/** The seeded discarded job carries a reason, so its chip reads "Discarded: Salary too low". */
+export const USER_INITIAL_DISCARD_REASONS: [string, string][] = [[at(jobRecords, 8).job.id, "salary"]];
+
 /** Applications in all five statuses, including two closed (T028). */
 export const USER_INITIAL_STATUSES: [string, ApplicationStatus][] = [
   [at(jobRecords, 3).job.id, "saved"],
   [at(jobRecords, 4).job.id, "applied"],
   [at(jobRecords, 5).job.id, "interview"],
   [at(jobRecords, 6).job.id, "offer"],
-  [at(jobRecords, 7).job.id, "closed"],
-  [at(jobRecords, 8).job.id, "closed"],
+  [at(jobRecords, 7).job.id, "rejected"],
+  [at(jobRecords, 8).job.id, "discarded"],
 ];

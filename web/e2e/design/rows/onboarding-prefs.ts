@@ -30,6 +30,13 @@ const row: ScreenRow = {
       },
     },
     {
+      name: "noSalaryOff",
+      prepare: async (page: Page): Promise<void> => {
+        await open(page);
+        await page.getByRole("checkbox", { name: "Also show jobs that don't publish a salary" }).uncheck();
+      },
+    },
+    {
       name: "invalidSalary",
       prepare: async (page: Page): Promise<void> => {
         await open(page);

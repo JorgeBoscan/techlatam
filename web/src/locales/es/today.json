@@ -115,5 +115,11 @@
     "openPostingFor": "Abrir la oferta: {title} en {company}",
     "savedFor": "Guardado: {title} en {company}",
     "scoreLabel": "Puntuación {score} de 100"
+  },
+  "summary": {
+    "updated": "actualizado {time}",
+    "eligibility": "elegibilidad verificada para {country}",
+    "newJobsOne": "{count} oferta nueva para ti",
+    "newJobsOther": "{count} ofertas nuevas para ti"
   }
 }

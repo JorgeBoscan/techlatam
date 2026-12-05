@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 
 import { ApplicationMiniCard } from "@/components/app/applications/board/application-mini-card";
-import { APPLICATION_STATUS_ORDER } from "@/components/app/applications/status";
+import { APPLICATION_GROUP_ORDER, groupOf } from "@/components/app/applications/status";
 import type { ApplicationEntry } from "@/components/app/applications/types";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
@@ -26,8 +26,8 @@ export function ApplicationBoard({
 }): ReactElement {
   return (
     <div className="flex gap-3 overflow-x-auto pb-2">
-      {APPLICATION_STATUS_ORDER.map((status) => {
-        const column = applications.filter((entry) => entry.status === status);
+      {APPLICATION_GROUP_ORDER.map((status) => {
+        const column = applications.filter((entry) => groupOf(entry.status) === status);
         const headingId = `application-board-column-${status}`;
         return (
           <section

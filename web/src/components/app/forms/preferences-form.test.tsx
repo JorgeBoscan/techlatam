@@ -52,6 +52,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
       "On-site",
       "Employee",
       "Contractor",
+      "Also show jobs that don't publish a salary",
     ]);
     expect(screen.getByRole("group", { name: "Work modes" })).not.toBeNull();
     expect(screen.getByRole("group", { name: "Employment types" })).not.toBeNull();
@@ -106,7 +107,30 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
 
   it("opens with nothing ticked: no work mode or employment type is chosen for the user", () => {
     renderForm();
-    for (const box of screen.getAllByRole<HTMLInputElement>("checkbox")) expect(box.checked).toBe(false);
+    for (const box of screen.getAllByRole<HTMLInputElement>("checkbox")) {
+      // "Also show jobs that don't publish a salary" is on while Preferences has no value for it.
+      expect(box.checked).toBe(box.closest("label")?.textContent.startsWith("Also show") === true);
+    }
+  });
+
+  it("saves the no-salary choice off, on and off again against a merging server", async () => {
+    const user = userEvent.setup();
+    const box = "Also show jobs that don't publish a salary";
+    for (const expected of [false, true, false]) {
+      const { unmount } = renderForm();
+      // The form opens on what is stored; the first pass (nothing stored) starts on.
+      await waitFor(() => {
+        expect(screen.getByRole<HTMLInputElement>("checkbox", { name: box }).checked).toBe(!expected);
+      });
+      await user.click(screen.getByRole("checkbox", { name: box }));
+      await user.click(screen.getByTestId("preferences-submit"));
+      await waitFor(() => {
+        expect(pushMock).toHaveBeenCalledTimes(1);
+      });
+      pushMock.mockClear();
+      expect((await apiClient.request("/v1/me/preferences", "get")).include_no_salary).toBe(expected);
+      unmount();
+    }
   });
 
   it("keeps an unreadable amount as typed, so the message points at what the user wrote", async () => {

@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { EMPTY_PREFERENCES, EMPTY_PROFILE, USER_PREFERENCES, USER_PROFILE } from "@/lib/api-mock/fixtures/users";
 
-import { emptyFormState, fromServerData, toPreferencesBody, toProfileBody } from "./profile-form-state";
+import {
+  emptyFormState,
+  fromServerData,
+  toPreferencesBody,
+  toProfileBody,
+  withPreferenceFields,
+  withPreferenceHalf,
+} from "./profile-form-state";
 
 describe("profile-form-state (T093)", () => {
   it("shows the server's existing values rather than opening empty ('a form that opens empty when data exists looks like data loss')", () => {
@@ -45,5 +52,18 @@ describe("profile-form-state (T093)", () => {
     const state = emptyFormState();
     expect(toProfileBody(state).min_salary).toBeUndefined();
     expect(toPreferencesBody(state).min_salary).toBeNull();
+  });
+
+  it("always sends include_no_salary in every builder, so a merging server never keeps a stale false", () => {
+    for (const includeNoSalary of [false, true]) {
+      const state = { ...emptyFormState(), includeNoSalary };
+      expect(toPreferencesBody(state).include_no_salary).toBe(includeNoSalary);
+      expect(toProfileBody(state).include_no_salary).toBe(includeNoSalary);
+      expect(withPreferenceFields({}, state).include_no_salary).toBe(includeNoSalary);
+      expect(withPreferenceHalf(EMPTY_PROFILE, state).include_no_salary).toBe(includeNoSalary);
+    }
+    expect(fromServerData({ ...EMPTY_PROFILE, include_no_salary: false }, EMPTY_PREFERENCES).includeNoSalary).toBe(
+      false,
+    );
   });
 });

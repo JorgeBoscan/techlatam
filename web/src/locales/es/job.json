@@ -33,7 +33,6 @@
     "retry": "Intentar de nuevo",
     "loading": "Cargando oferta…",
     "fromPosting": "De la publicación",
-    "statusNew": "Nueva",
     "source": "Fuente: {name} · {attribution} · obtenida {date}",
     "sourcePhone": "{name} · {attribution} · obtenida {date}",
     "applyKit": "Kit de postulación",
@@ -42,17 +41,65 @@
     "markApplied": "Marcar como postulada"
   },
   "status": {
+    "new": "Nuevo",
     "saved": "Guardado",
     "applied": "Postulado",
     "interview": "Entrevista",
     "offer": "Oferta",
-    "closed": "Cerrado"
+    "rejected": "Rechazado",
+    "discarded": "Descartado",
+    "closed": "Cerrado",
+    "discardedWithReason": "Descartado: {reason}"
   },
   "discardDialog": {
     "title": "Descartar esta oferta",
-    "body": "¿Descartar {title} en {company}? No volverá a aparecer.",
+    "body": "¿Por qué descartas {title} en {company}? Tu respuesta ajusta tu ranking. No volverá a aparecer.",
     "cancel": "Cancelar",
     "confirm": "Descartar",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "reasonLegend": "Motivo"
+  },
+  "facts": {
+    "mode": {
+      "remote": "Remoto",
+      "hybrid": "Híbrido",
+      "onsite": "Presencial"
+    },
+    "eligibility": {
+      "eligible": "Elegible",
+      "restricted": "Restringido"
+    },
+    "rows": {
+      "location": "Ubicación",
+      "workMode": "Modalidad",
+      "salary": "Salario",
+      "seniority": "Nivel"
+    },
+    "salary": {
+      "range": "{currency} {min}–{max}",
+      "from": "{currency} {min}+",
+      "upTo": "Hasta {currency} {max}",
+      "period": {
+        "year": "/año",
+        "month": "/mes",
+        "week": "/sem",
+        "day": "/día",
+        "hour": "/h"
+      }
+    },
+    "eligibilityIn": {
+      "eligible": "Elegible · {country}",
+      "restricted": "Restringido · {country}"
+    }
+  },
+  "discardReason": {
+    "salary": "Salario demasiado bajo",
+    "role": "No es mi rol",
+    "seniority": "Nivel incorrecto",
+    "skills": "Faltan habilidades",
+    "location": "Ubicación o zona horaria",
+    "company": "La empresa no es para mí",
+    "applied_elsewhere": "Ya postulé por otro lado",
+    "other": "Otro"
   }
 }
