@@ -19,7 +19,7 @@ description: TechLatam module map, data flow and where each kind of code lives (
 | `api/`, `schemas/` | OpenAPI and JSON Schemas | Source of truth; `make generate` |
 | `web/` | Next.js static site | See `web/AGENTS.md` |
 | `infra/` | Terraform | See `infra/AGENTS.md` |
-| `data-sample/`, `testdata/` | Sample curated data, fixtures | Full data lives in the private `techlatam-data` repo |
+| `data-sample/`, `testdata/` | Sample curated data, fixtures | Full data lives in the private data repo |
 
 **AI exists only in** the monthly AI run (F12) and CV tailoring (F22), website only.
 

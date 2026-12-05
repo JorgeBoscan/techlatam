@@ -47,6 +47,17 @@ useDefault = true
 # The regex matches the SECRET gitleaks extracted, anchored, not the surrounding
 # line — an unanchored or line-targeted pattern silently matched nothing here and
 # the finding kept firing, which is worth knowing before editing it.
+# Known fake values in tests and docs (v0-14 launch audit, 2026-12-05). Each
+# regex matches one exact literal, anchored, for the same reasons as above:
+#   tok_SECRET_123       internal/settings/{refresh_test.go,github/github_test.go}: fake settings token
+#   tl_0123456789abcdef  internal/auth/cognito/verifier_test.go: fake personal-token shape
+#   dev-admin            kitty-specs/v0-10-sign-in-*/quickstart.md: the local AUTH_MODE=dev bearer
+# EXPIRES 2027-06-05, same rule: re-run gitleaks and delete what no longer fires.
 [allowlist]
-description = "spec-kitty decision slot name mistaken for a generic API key (see the comment above; expires 2027-06-03)"
-regexes = ['''^plan\.i18n\.mechanism$''']
+description = "spec-kitty decision slot name mistaken for a generic API key (see the comment above; expires 2027-06-03) and known fake test values (expires 2027-06-05)"
+regexes = [
+  '''^plan\.i18n\.mechanism$''',
+  '''^tok_SECRET_123$''',
+  '''^tl_0123456789abcdef$''',
+  '''^dev-admin$''',
+]

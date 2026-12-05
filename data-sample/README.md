@@ -2,10 +2,10 @@
 
 Small, invented versions of the curated data files TechLatam loads
 (ARCHITECTURE §19). They exist so tests and a local run work without the
-private data repository, `techlatam-data`.
+private data repository.
 
 The real files are never in this repository. The deploy pipeline checks
-`techlatam-data` out to `./data` (gitignored, so private data reaches the
+the private data repo out to `./data` (gitignored, so private data reaches the
 working tree but never version control) and runs `admin load-data ./data`.
 Local runs and public CI instead set `DATA_DIR=./data-sample` (`.env.example`
 default) and load these files.

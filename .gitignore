@@ -115,5 +115,5 @@ kitty-specs/*/decisions/index.json.lock
 .claude/skills/spk-*/
 # <<< Spec Kitty agent files <<<
 
-# Private curated data (techlatam-data checked out for deploys)
+# Private curated data (the private data repo, checked out for deploys)
 /data/
