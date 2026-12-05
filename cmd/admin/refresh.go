@@ -6,8 +6,6 @@ import (
 	"flag"
 	"io"
 
-	"github.com/JorgeBoscan/techlatam/internal/config"
-	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
@@ -35,15 +33,9 @@ func refreshConfig(ctx context.Context, args []string) int {
 		say(stderr, "usage: admin refresh-config")
 		return exitUsageError
 	}
-	cfg, err := config.Load("DATABASE_URL", "SETTINGS_REPO")
-	if err != nil {
-		say(stderr, "admin: %v", err)
-		return exitFailed
-	}
-	pool, closePool, err := db.New(ctx, cfg)
-	if err != nil {
-		say(stderr, "admin: %v", err)
-		return exitFailed
+	cfg, pool, closePool, code := connect(ctx, "SETTINGS_REPO")
+	if code != exitOK {
+		return code
 	}
 	defer closePool()
 	v, err := schema.New()
