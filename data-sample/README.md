@@ -48,11 +48,15 @@ The ingestion settings live in their own folder, validated by
   separators per language (`words`), the attributes every job site and company
   starts from (`defaults`), the admins' emails (`admin_emails`, lowercase, none
   when absent) and the cap on active users (`max_active_users`, no cap when absent).
-- `settings/sites/<key>.yaml`: one job site per file (greenhouse, lever, ashby,
-  getonbrd): host, kind, rate, attribution (required for a board), and any attribute.
+- `settings/sites/<key>.yaml`: one job site per file (greenhouse, lever, ashby, gem,
+  teamtailor, workday, getonbrd): host, kind, rate, attribution (required for a board),
+  and any attribute. `company_hosts: true` (teamtailor, workday) means each company's
+  `id` names the host its jobs are read from: a career site such as
+  `careers.example.com` for Teamtailor, `<tenant>.wd<N>.myworkdayjobs.com/<site>` for Workday.
 - `settings/companies/*.yaml`: companies, any grouping into files; each file is a list.
-  An entry has a `name`, a non-empty `match` list of `{site, id}`, an optional `note`
-  and any attribute. `X` replaces the lower layers' list; `add_X` appends to it.
+  An entry has a `name`, a non-empty `match` list of `{site, id}`, an optional `note`,
+  an optional `task_timeout` (at most `10m`; replaces `run.task_timeout` for that
+  company, e.g. a big Workday tenant) and any attribute. `X` replaces the lower layers' list; `add_X` appends to it.
   Both in one entry is an error. An empty list `[]` is "present and empty".
 
 The sample is invented: `dev-admin@example.test` and the companies are not real.

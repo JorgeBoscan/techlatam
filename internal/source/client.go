@@ -1,6 +1,7 @@
 package source
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -60,9 +62,10 @@ const backoffUnit = 200 * time.Millisecond
 // makes to a source operator is kept (FR-019, FR-020, FR-021, FR-024).
 type Client struct {
 	limits Limits
-	// allowlist maps a configured, enabled source's key to the one host a
-	// request named with that key may reach.
-	allowlist map[string]string
+	// allowlist maps a configured, enabled source's key to the hosts a
+	// request named with that key may reach: its own host, plus its enabled
+	// companies' hosts for a company_hosts site.
+	allowlist map[string]map[string]bool
 	// limiters holds one token-bucket rate limiter per source key, built
 	// from that source's published rate and drained of its initial burst
 	// (see buildLimiters) so it bounds every window from the first one.
@@ -85,7 +88,23 @@ type attemptResult struct {
 	statusCode int
 	retryAfter time.Duration
 	err        error
+	// challenge marks a bot-challenge page: never retried (see isChallenge).
+	challenge bool
 }
+
+// StatusError is a non-2xx reply's status, wrapped in Get's and JSON's
+// error, so an adapter can tell a posting gone (404) from a failure.
+type StatusError struct{ Code int }
+
+// request is one outbound call: a GET, or with jsonAPI a JSON API call (a
+// POST when body is set, else a GET) sending Accept: application/json.
+type request struct {
+	url     string
+	body    []byte
+	jsonAPI bool
+}
+
+func (e *StatusError) Error() string { return fmt.Sprintf("status %d", e.Code) }
 
 // NewClient builds the one polite client every source task shares,
 // wholly from l: no default timeout, no default attempt count, no
@@ -106,18 +125,31 @@ func NewClient(l Limits) *Client {
 	return c
 }
 
-// buildAllowlist collects each enabled source's host, and nothing else
+// HostConcurrency is how many requests may be in flight to one host at once
+// (run.per_host_concurrency): how many of its own calls an adapter may
+// overlap. Read-only; the gates still hold whatever an adapter does.
+func (c *Client) HostConcurrency() int { return c.limits.Run.PerHostConcurrency }
+
+// buildAllowlist collects each enabled source's hosts, and nothing else
 // (contracts/sources-limits.md's "Loader obligations": a disabled source
 // produces no tasks). A key absent here -- because it is unconfigured or
 // disabled -- can never pass checkAllowed.
-func buildAllowlist(l Limits) map[string]string {
-	out := make(map[string]string)
+func buildAllowlist(l Limits) map[string]map[string]bool {
+	out := make(map[string]map[string]bool)
 	for _, s := range l.Sources() {
 		if s.Enabled {
-			out[s.Key] = s.Host
+			out[s.Key] = make(map[string]bool)
+			for _, h := range s.hosts() {
+				out[s.Key][h] = true
+			}
 		}
 	}
 	return out
+}
+
+// hosts is every host s may call: its own, then its companies'.
+func (s SourceLimit) hosts() []string {
+	return append([]string{s.Host}, s.CompanyHosts...)
 }
 
 // buildLimiters gives every enabled source its own token-bucket limiter,
@@ -141,7 +173,7 @@ func buildLimiters(l Limits) map[string]*rate.Limiter {
 	return out
 }
 
-// buildHostGates gives every enabled source's host a counting semaphore
+// buildHostGates gives every enabled source's hosts a counting semaphore
 // (a buffered channel used as a semaphore: send to acquire, receive to
 // release) sized at the one run-wide per-host cap.
 func buildHostGates(l Limits) map[string]chan struct{} {
@@ -150,7 +182,11 @@ func buildHostGates(l Limits) map[string]chan struct{} {
 		if !s.Enabled {
 			continue
 		}
-		out[s.Host] = make(chan struct{}, l.Run.PerHostConcurrency)
+		for _, h := range s.hosts() {
+			if out[h] == nil {
+				out[h] = make(chan struct{}, l.Run.PerHostConcurrency)
+			}
+		}
 	}
 	return out
 }
@@ -161,6 +197,18 @@ func buildHostGates(l Limits) map[string]chan struct{} {
 // acquired and before any DNS lookup or dial -- and every wait inside
 // respects ctx, so a cancelled run releases every waiter promptly.
 func (c *Client) Get(ctx context.Context, sourceKey, rawURL string) ([]byte, error) {
+	return c.send(ctx, sourceKey, request{url: rawURL})
+}
+
+// JSON calls a JSON API on behalf of sourceKey, behind the same allowlist,
+// gates, rate limit and retries as Get: a POST of body as
+// application/json when body is set, else a GET, accepting JSON either way.
+func (c *Client) JSON(ctx context.Context, sourceKey, rawURL string, body []byte) ([]byte, error) {
+	return c.send(ctx, sourceKey, request{url: rawURL, body: body, jsonAPI: true})
+}
+
+func (c *Client) send(ctx context.Context, sourceKey string, r request) ([]byte, error) {
+	rawURL := r.url
 	host, err := c.checkAllowed(sourceKey, rawURL)
 	if err != nil {
 		return nil, err
@@ -172,10 +220,10 @@ func (c *Client) Get(ctx context.Context, sourceKey, rawURL string) ([]byte, err
 	}
 	defer release()
 
-	return c.doWithRetry(ctx, sourceKey, rawURL)
+	return c.doWithRetry(ctx, sourceKey, r)
 }
 
-// checkAllowed requires rawURL's host to be the configured host for the
+// checkAllowed requires rawURL's host to be a configured host for the
 // caller's own sourceKey -- not merely any configured host, which would
 // let a Greenhouse call reach Lever's host just because Lever is also
 // configured. It runs before any gate, any DNS lookup or any dial.
@@ -188,8 +236,8 @@ func (c *Client) checkAllowed(sourceKey, rawURL string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("source %q: not a configured, enabled source", sourceKey)
 	}
-	if host != want {
-		return "", fmt.Errorf("source %q: host %q is not %q, its configured host", sourceKey, host, want)
+	if !want[host] {
+		return "", fmt.Errorf("source %q: host %q is not one of its configured hosts", sourceKey, host)
 	}
 	return host, nil
 }
@@ -303,7 +351,8 @@ func (c *Client) userAgent() string {
 // the source and still counts against its published rate, so a run that
 // retries through a bad patch of 5xx or 429 must not be allowed to burst
 // past that rate just because the requests are retries.
-func (c *Client) doWithRetry(ctx context.Context, sourceKey, rawURL string) ([]byte, error) {
+func (c *Client) doWithRetry(ctx context.Context, sourceKey string, r request) ([]byte, error) {
+	rawURL := r.url
 	var last attemptResult
 	// attempt is declared outside the loop (rather than in its init
 	// clause) so the real count made -- not Limits.Run.MaxAttempts -- is
@@ -314,11 +363,11 @@ func (c *Client) doWithRetry(ctx context.Context, sourceKey, rawURL string) ([]b
 		if waitErr := c.limiters[sourceKey].Wait(ctx); waitErr != nil {
 			return nil, fmt.Errorf("source %q: %s: rate limiter: %w", sourceKey, rawURL, waitErr)
 		}
-		last = c.attempt(ctx, rawURL)
+		last = c.attempt(ctx, r)
 		if last.err == nil {
 			return last.body, nil
 		}
-		if !retryable(last.statusCode) || attempt == c.limits.Run.MaxAttempts {
+		if last.challenge || !retryable(last.statusCode) || attempt == c.limits.Run.MaxAttempts {
 			break
 		}
 		if waitErr := c.waitBeforeRetry(ctx, attempt, last); waitErr != nil {
@@ -329,18 +378,28 @@ func (c *Client) doWithRetry(ctx context.Context, sourceKey, rawURL string) ([]b
 		sourceKey, rawURL, attempt, last.statusCode, last.err)
 }
 
-// attempt makes one HTTP GET at rawURL, bounded by Limits.Run.RequestTimeout
+// attempt makes one HTTP request (a GET, or a POST of r.body), bounded by Limits.Run.RequestTimeout
 // via a context deadline so a slow source can never hold a run open past
 // that bound (NFR-008).
-func (c *Client) attempt(ctx context.Context, rawURL string) attemptResult {
+func (c *Client) attempt(ctx context.Context, r request) attemptResult {
 	reqCtx, cancel := context.WithTimeout(ctx, c.limits.Run.RequestTimeout)
 	defer cancel()
 
-	req, buildErr := http.NewRequestWithContext(reqCtx, http.MethodGet, rawURL, nil)
+	method, body := http.MethodGet, io.Reader(nil)
+	if r.body != nil {
+		method, body = http.MethodPost, bytes.NewReader(r.body)
+	}
+	req, buildErr := http.NewRequestWithContext(reqCtx, method, r.url, body)
 	if buildErr != nil {
 		return attemptResult{err: fmt.Errorf("build request: %w", buildErr)}
 	}
 	req.Header.Set("User-Agent", c.userAgent())
+	if r.jsonAPI {
+		req.Header.Set("Accept", "application/json")
+	}
+	if r.body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	// rawURL is validated by checkAllowed (scheme, host, source key)
 	// before Get ever reaches doWithRetry, which is the sole caller of
@@ -351,14 +410,14 @@ func (c *Client) attempt(ctx context.Context, rawURL string) attemptResult {
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	return classifyResponse(resp)
+	return classifyResponse(resp, r.jsonAPI)
 }
 
 // classifyResponse reads resp's body, capped at maxResponseBytes, and
 // turns the result into an attemptResult: a 2xx carries the body and no
 // error; anything else carries no body, an error naming the status, and
 // -- for a 429 -- the stated wait, if any.
-func classifyResponse(resp *http.Response) attemptResult {
+func classifyResponse(resp *http.Response, jsonAPI bool) attemptResult {
 	body, readErr := readCapped(resp.Body)
 	if readErr != nil {
 		return attemptResult{statusCode: resp.StatusCode, err: fmt.Errorf("read body: %w", readErr)}
@@ -367,11 +426,29 @@ func classifyResponse(resp *http.Response) attemptResult {
 		return attemptResult{body: body, statusCode: resp.StatusCode}
 	}
 
-	result := attemptResult{statusCode: resp.StatusCode, err: fmt.Errorf("status %d", resp.StatusCode)}
+	if isChallenge(resp, body, jsonAPI) {
+		return attemptResult{
+			statusCode: resp.StatusCode, challenge: true,
+			err: fmt.Errorf("status %d: bot challenge page, not retried", resp.StatusCode),
+		}
+	}
+	result := attemptResult{statusCode: resp.StatusCode, err: &StatusError{Code: resp.StatusCode}}
 	if resp.StatusCode == http.StatusTooManyRequests {
 		result.retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
 	}
 	return result
+}
+
+// isChallenge reports whether an error reply is a bot-challenge page: one
+// asking to enable JavaScript, or an HTML 403 or 429 to a JSON API call (a
+// plain web host may send an HTML 429 that is a real, retryable rate limit).
+// Passing a challenge would need a browser, which no source task uses, and
+// asking again only hammers the site, so it fails the task at once
+// (AGENTS.md: no CAPTCHA bypass).
+func isChallenge(resp *http.Response, body []byte, jsonAPI bool) bool {
+	html := strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html")
+	blocked := resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests
+	return jsonAPI && blocked && html || bytes.Contains(bytes.ToLower(body), []byte("enable javascript"))
 }
 
 // readCapped reads at most maxResponseBytes of r: an over-long body is

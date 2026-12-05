@@ -116,8 +116,11 @@ func TestSettings_BadFilesFail(t *testing.T) {
 			appendTo(t, m, companyRel, "- name: Nobody\n  match: []\n")
 		}, companyRel, []string{": entry 7: match: too few items: want at least 1"}},
 		{"company match names an unsupported site", func(t *testing.T, m fstest.MapFS) {
-			edit(t, m, companyRel, "site: ashby, id: paused-co", "site: workday, id: paused-co")
+			edit(t, m, companyRel, "site: ashby, id: paused-co", "site: breezy, id: paused-co")
 		}, companyRel, []string{": entry 6: match.0.site: value is not one of the schema's allowed options"}},
+		{"company task_timeout over the 10m cap", func(t *testing.T, m fstest.MapFS) {
+			edit(t, m, companyRel, "  enabled: false\n", "  enabled: false\n  task_timeout: 11m\n")
+		}, companyRel, []string{": entry 6: task_timeout: value does not match the required pattern"}},
 		{"admin email in capitals", func(t *testing.T, m fstest.MapFS) {
 			edit(t, m, globalRel, "dev-admin@example.test", "Dev-Admin@example.test")
 		}, globalRel, []string{": admin_emails.0: value does not match the required pattern"}},

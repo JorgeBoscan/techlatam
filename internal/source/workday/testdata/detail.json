@@ -1,0 +1,41 @@
+{
+  "jobPostingInfo": {
+    "id": "0000000000000000000000000000aaaa",
+    "title": "Backend Engineer",
+    "jobDescription": "<p>Build invented things at Arrayan Systems (a made-up company for tests).</p>",
+    "location": "Bogota",
+    "additionalLocations": [
+      "Medellin",
+      "Cali"
+    ],
+    "postedOn": "Posted Yesterday",
+    "startDate": "2026-10-02",
+    "timeType": "Full time",
+    "jobReqId": "R1001",
+    "jobPostingId": "Backend-Engineer_R1001",
+    "jobPostingSiteId": "Careers",
+    "country": {
+      "descriptor": "Colombia",
+      "id": "00000000000000000000000000000c01"
+    },
+    "canApply": true,
+    "posted": true,
+    "includeResumeParsing": true,
+    "jobRequisitionLocation": {
+      "descriptor": "Bogota",
+      "country": {
+        "descriptor": "Colombia",
+        "id": "00000000000000000000000000000c01",
+        "alpha2Code": "CO"
+      }
+    },
+    "externalUrl": "https://arrayan.wd5.myworkdayjobs.com/Careers/job/Bogota/Backend-Engineer_R1001",
+    "questionnaireId": "00000000000000000000000000000q01"
+  },
+  "hiringOrganization": {
+    "name": "Arrayan Systems",
+    "url": ""
+  },
+  "similarJobs": [],
+  "userAuthenticated": false
+}

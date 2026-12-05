@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">
+  <channel>
+    <title>Ceiba Studio</title>
+    <description>Current job openings</description>
+    <link>https://careers.ceiba-studio.example/jobs</link>
+    <item>
+      <title>Backend Engineer</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9001-backend-engineer</link>
+      <remoteStatus>fully</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000001</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Medellín</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Medellín</tt:city>
+          <tt:country>Colombia</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Engineering</tt:department>
+      <tt:role>Backend Engineer</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Data Analyst</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9002-data-analyst</link>
+      <remoteStatus>hybrid</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000002</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Montevideo</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Montevideo</tt:city>
+          <tt:country>Uruguay</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Data</tt:department>
+      <tt:role>Data Analyst</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Backend Engineer</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9001-backend-engineer</link>
+      <remoteStatus>fully</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000001</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Medellín</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Medellín</tt:city>
+          <tt:country>Colombia</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Engineering</tt:department>
+      <tt:role>Backend Engineer</tt:role>
+      <tt:division/>
+    </item>
+  </channel>
+</rss>

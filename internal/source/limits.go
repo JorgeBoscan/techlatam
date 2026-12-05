@@ -32,12 +32,15 @@ type RunLimits struct {
 // SourceLimit is one configured source's limits. Attribution is empty for
 // an ats source; a board source always has one (PRD §8.3).
 type SourceLimit struct {
-	Key         string
-	Kind        string
-	Host        string
-	Rate        Rate
-	Attribution string
-	Enabled     bool
+	Key  string
+	Kind string
+	Host string
+	// CompanyHosts are the hosts of the site's enabled companies, for a site
+	// whose company ids are hosts (company_hosts); nil for any other site.
+	CompanyHosts []string
+	Rate         Rate
+	Attribution  string
+	Enabled      bool
 }
 
 // Limits is the read-only result of LimitsFrom: the run-wide bounds plus one
@@ -147,15 +150,32 @@ func sourcesFrom(set *settings.Set, v *limitsValidator) ([]SourceLimit, map[stri
 		}
 		index[key] = len(sources)
 		sources = append(sources, SourceLimit{
-			Key:         key,
-			Kind:        site.Kind,
-			Host:        site.Host,
-			Rate:        Rate{Requests: site.Rate.Requests, Per: site.Rate.Per},
-			Attribution: site.Attribution,
-			Enabled:     eff.IsEnabled(),
+			Key:          key,
+			Kind:         site.Kind,
+			Host:         site.Host,
+			CompanyHosts: companyHosts(set, key, site.CompanyHosts),
+			Rate:         Rate{Requests: site.Rate.Requests, Per: site.Rate.Per},
+			Attribution:  site.Attribution,
+			Enabled:      eff.IsEnabled(),
 		})
 	}
 	return sources, index
+}
+
+// companyHosts lists the hosts of key's enabled companies when their ids name
+// one: the id up to its first "/" (a Workday id goes on with the site name).
+// The company schema holds that part to a bare hostname, so it is fixed by
+// configuration, never by a request or a reply.
+func companyHosts(set *settings.Set, key string, enabled bool) []string {
+	if !enabled {
+		return nil
+	}
+	var hosts []string
+	for _, t := range set.Targets(key) {
+		host, _, _ := strings.Cut(t.ID, "/")
+		hosts = append(hosts, host)
+	}
+	return hosts
 }
 
 // checkConcurrency rejects a per-host cap above the global one, which

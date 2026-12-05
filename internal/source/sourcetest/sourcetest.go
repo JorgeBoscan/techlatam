@@ -31,6 +31,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -39,6 +40,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -102,6 +104,16 @@ type Case struct {
 	// (T025's five kinds).
 	FixtureDir string
 
+	// DetailFixture, when set, is a file within FixtureDir served to every
+	// request after the first, for a source that reads each posting's detail
+	// after its list: the normal case then expects one list request plus one
+	// detail request per job.
+	DetailFixture string
+
+	// FixtureExt replaces the ".json" ending of those five names, for a
+	// source whose replies are not JSON (".xml" for an RSS feed).
+	FixtureExt string
+
 	// NormalJobCount is how many distinct RawJob values normal.json
 	// should produce. By convention every source's normal.json repeats
 	// exactly one posting once, so this is (raw entries - 1): an adapter
@@ -149,8 +161,16 @@ type Case struct {
 // that holds it, though no caller in this package exercises that
 // concurrency (see the package doc on t.Parallel()).
 type Requests struct {
-	mu   sync.Mutex
-	uris []string
+	mu     sync.Mutex
+	uris   []string
+	bodies []string
+}
+
+// Reply is one canned reply: its status and body, sent after Delay.
+type Reply struct {
+	Status int
+	Body   []byte
+	Delay  time.Duration
 }
 
 // RunContractTests runs every obligation contracts/source-adapter.md
@@ -341,6 +361,9 @@ func AssertWrongLinkRejected(t *testing.T, c Case) {
 func assertSingleDocumentedRequest(t *testing.T, c Case, reqs *Requests) {
 	t.Helper()
 	uris := reqs.URIs()
+	if c.DetailFixture != "" && len(uris) == 1+c.NormalJobCount {
+		uris = uris[:1]
+	}
 	if len(uris) != 1 {
 		t.Fatalf("fixture server received %d request(s), want exactly 1 (FR-003, one request per board): %v",
 			len(uris), uris)
@@ -356,7 +379,7 @@ func assertSingleDocumentedRequest(t *testing.T, c Case, reqs *Requests) {
 // configured host (already proven by the other subtests) keeps working.
 func runOffAllowlist(t *testing.T, c Case) {
 	t.Helper()
-	client, _, cleanup := NewClientForFixture(t, c.SourceKey, filepath.Join(c.FixtureDir, "empty.json"))
+	client, _, cleanup := c.client(t, "empty.json")
 	defer cleanup()
 
 	if _, err := client.Get(
@@ -373,7 +396,7 @@ func runOffAllowlist(t *testing.T, c Case) {
 // *source.Client built from the data-sample limits.
 func list(t *testing.T, c Case, fixture string) ([]source.RawJob, []source.Rejection, *Requests, error) {
 	t.Helper()
-	client, reqs, cleanup := NewClientForFixture(t, c.SourceKey, filepath.Join(c.FixtureDir, fixture))
+	client, reqs, cleanup := c.client(t, fixture)
 	defer cleanup()
 
 	adapter := c.NewAdapter(client)
@@ -381,6 +404,35 @@ func list(t *testing.T, c Case, fixture string) ([]source.RawJob, []source.Rejec
 	defer cancel()
 	jobs, rejections, err := adapter.List(ctx, c.Target)
 	return jobs, rejections, reqs, err
+}
+
+// client serves fixture, then c.DetailFixture (when set) to every later
+// request.
+func (c Case) client(t *testing.T, fixture string) (*source.Client, *Requests, func()) {
+	t.Helper()
+	pages := [][]byte{readFixture(t, c.fixture(fixture))}
+	if c.DetailFixture != "" {
+		pages = append(pages, readFixture(t, filepath.Join(c.FixtureDir, c.DetailFixture)))
+	}
+	return NewClientForPages(t, c.SourceKey, pages...)
+}
+
+func readFixture(t *testing.T, path string) []byte {
+	t.Helper()
+	body, err := os.ReadFile(path) //nolint:gosec // test fixture under this repo
+	if err != nil {
+		t.Fatalf("read fixture %s: %v", path, err)
+	}
+	return body
+}
+
+// fixture is name's path in c.FixtureDir, with its ".json" ending swapped
+// for c.FixtureExt when one is set.
+func (c Case) fixture(name string) string {
+	if base, ok := strings.CutSuffix(name, ".json"); ok && c.FixtureExt != "" {
+		name = base + c.FixtureExt
+	}
+	return filepath.Join(c.FixtureDir, name)
 }
 
 // URIs returns every request-URI (path plus query, as the client sent
@@ -391,10 +443,21 @@ func (r *Requests) URIs() []string {
 	return append([]string(nil), r.uris...)
 }
 
-func (r *Requests) record(uri string) {
+// record adds uri and returns how many requests came before it.
+func (r *Requests) record(uri, body string) int {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.uris = append(r.uris, uri)
-	r.mu.Unlock()
+	r.bodies = append(r.bodies, body)
+	return len(r.uris) - 1
+}
+
+// Bodies returns every request body recorded so far, in arrival order (""
+// for a request with none).
+func (r *Requests) Bodies() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.bodies...)
 }
 
 // NewClientForFixture builds the production-shaped *source.Client (from
@@ -407,17 +470,30 @@ func (r *Requests) record(uri string) {
 // passthrough, Lever's epoch conversion).
 func NewClientForFixture(t *testing.T, sourceKey, fixturePath string) (*source.Client, *Requests, func()) {
 	t.Helper()
-	body, err := os.ReadFile(fixturePath) //nolint:gosec // test fixture under this repo
-	if err != nil {
-		t.Fatalf("read fixture %s: %v", fixturePath, err)
-	}
-	return NewClientForBody(t, sourceKey, body)
+	return NewClientForBody(t, sourceKey, readFixture(t, fixturePath))
 }
 
 // NewClientForBody is NewClientForFixture for a reply held in memory, so a
 // test can state one posting's exact shape inline instead of adding a file
 // per variant.
 func NewClientForBody(t *testing.T, sourceKey string, body []byte) (*source.Client, *Requests, func()) {
+	t.Helper()
+	return NewClientForPages(t, sourceKey, body)
+}
+
+// NewClientForPages is NewClientForBody for a paged source: the n-th request
+// gets pages[n], and every request past the last gets the last page.
+func NewClientForPages(t *testing.T, sourceKey string, pages ...[]byte) (*source.Client, *Requests, func()) {
+	t.Helper()
+	replies := make([]Reply, len(pages))
+	for i, p := range pages {
+		replies[i] = Reply{Status: http.StatusOK, Body: p}
+	}
+	return NewClientForReplies(t, sourceKey, replies...)
+}
+
+// NewClientForReplies is NewClientForPages with each reply's status stated.
+func NewClientForReplies(t *testing.T, sourceKey string, replies ...Reply) (*source.Client, *Requests, func()) {
 	t.Helper()
 	limits := LimitsFor(t, nil)
 	sl, found := limits.Lookup(sourceKey)
@@ -427,11 +503,16 @@ func NewClientForBody(t *testing.T, sourceKey string, body []byte) (*source.Clie
 
 	reqs := &Requests{}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		reqs.record(r.URL.RequestURI())
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(body)
+		body, _ := io.ReadAll(r.Body)
+		n := reqs.record(r.URL.RequestURI(), string(body))
+		reply := replies[min(n, len(replies)-1)]
+		time.Sleep(reply.Delay)
+		w.WriteHeader(reply.Status)
+		_, _ = w.Write(reply.Body)
 	}))
-	registerRoute(sl.Host, srv.Listener.Addr().String())
+	for _, host := range append([]string{sl.Host}, sl.CompanyHosts...) {
+		registerRoute(host, srv.Listener.Addr().String())
+	}
 
 	return source.NewClient(limits), reqs, srv.Close
 }

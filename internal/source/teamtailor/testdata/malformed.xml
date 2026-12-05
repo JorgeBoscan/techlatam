@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">
+  <channel>
+    <title>Ceiba Studio</title>
+    <description>Current job openings</description>
+    <link>https://careers.ceiba-studio.example/jobs</link>
+    <item>
+      <title>Backend Engineer</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for test

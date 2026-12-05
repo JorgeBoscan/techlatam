@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -904,6 +905,97 @@ func TestGet_404IsNotRetried(t *testing.T) {
 	// attempt, and "3 attempt(s)" here would be false.
 	if !strings.Contains(err.Error(), "1 attempt") {
 		t.Errorf("error %q does not report 1 attempt", err.Error())
+	}
+}
+
+// challengeClient serves handler on a JSON-API source with company hosts and
+// returns a client allowed on both of them.
+func challengeClient(t *testing.T, handler http.HandlerFunc) *Client {
+	t.Helper()
+	srv := httptest.NewTLSServer(handler)
+	t.Cleanup(srv.Close)
+	ft := newFakeTransport(map[string]string{
+		"vendor.example.test": realAddrOf(srv), "careers.acme.example.test": realAddrOf(srv),
+	})
+	run := fastRun()
+	run.MaxAttempts = 3
+	c := NewClient(newFixtureLimits(run, SourceLimit{
+		Key: "workday", Kind: "ats", Host: "vendor.example.test", CompanyHosts: []string{"careers.acme.example.test"},
+		Rate: Rate{Requests: 100, Per: time.Millisecond}, Enabled: true,
+	}))
+	c.httpClient.Transport = ft
+	return c
+}
+
+// A bot-challenge page fails at once, never retried: an HTML 429 to a JSON
+// call, or any error page asking to enable JavaScript.
+func TestJSON_ChallengePageIsNotRetried(t *testing.T) {
+	cases := map[string]http.HandlerFunc{
+		"html 429": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+			w.WriteHeader(http.StatusTooManyRequests)
+		},
+		"enable javascript 503": func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("<p>Enable JavaScript and cookies to continue</p>"))
+		},
+	}
+	for name, h := range cases {
+		t.Run(name, func(t *testing.T) {
+			rec := &recorder{}
+			c := challengeClient(t, func(w http.ResponseWriter, r *http.Request) {
+				defer rec.record()()
+				h(w, r)
+			})
+			_, err := c.JSON(context.Background(), "workday", "https://vendor.example.test/jobs", []byte(`{}`))
+			if err == nil || !strings.Contains(err.Error(), "bot challenge") {
+				t.Fatalf("JSON() = %v, want a bot challenge error", err)
+			}
+			if rec.hitCount() != 1 {
+				t.Errorf("hitCount = %d, want 1", rec.hitCount())
+			}
+		})
+	}
+}
+
+// An HTML 429 to a plain GET is a web host's rate limit and is retried.
+func TestGet_HTML429IsStillRetried(t *testing.T) {
+	rec := &recorder{}
+	c := challengeClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		defer rec.record()()
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusTooManyRequests)
+	})
+	if _, err := c.Get(context.Background(), "workday", "https://vendor.example.test/jobs"); err == nil {
+		t.Fatal("Get() = nil error, want the 429")
+	}
+	if rec.hitCount() != 3 {
+		t.Errorf("hitCount = %d, want 3 attempts", rec.hitCount())
+	}
+}
+
+// JSON posts its body with JSON headers, and reaches a configured company host.
+func TestJSON_PostsWithJSONHeadersToACompanyHost(t *testing.T) {
+	var method, accept, contentType, body string
+	c := challengeClient(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		method, accept, contentType, body = r.Method, r.Header.Get("Accept"), r.Header.Get("Content-Type"), string(b)
+		_, _ = w.Write([]byte(`{}`))
+	})
+	if _, err := c.JSON(
+		context.Background(),
+		"workday",
+		"https://careers.acme.example.test/jobs",
+		[]byte(`{"a":1}`),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if method != http.MethodPost || accept != "application/json" || contentType != "application/json" ||
+		body != `{"a":1}` {
+		t.Errorf("got %s Accept=%q Content-Type=%q body=%q", method, accept, contentType, body)
+	}
+	if _, err := c.JSON(context.Background(), "workday", "https://careers.other.example.test/jobs", nil); err == nil {
+		t.Error("JSON(unconfigured company host) = nil error, want the allowlist to refuse it")
 	}
 }
 

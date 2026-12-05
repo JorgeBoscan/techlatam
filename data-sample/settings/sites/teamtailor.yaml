@@ -1,0 +1,7 @@
+# Each Teamtailor company's id is its career-site host (often its own domain);
+# its public jobs.rss feed is read from there. host is Teamtailor's own.
+key: teamtailor
+kind: ats
+host: app.teamtailor.com
+company_hosts: true
+rate: { requests: 2, per: 1s }

@@ -1,0 +1,40 @@
+[
+  {
+    "absolute_url": null,
+    "content": "<p>Build invented things at Tucan Works (a made-up company for tests), posting 3.</p>",
+    "content_plain": "Build invented things at Tucan Works (a made-up company for tests), posting 3.",
+    "created_at": "2026-10-01T12:00:00.000Z",
+    "departments": [
+      {
+        "child_ids": [],
+        "id": "9000001",
+        "name": "Quality",
+        "parent_id": null
+      }
+    ],
+    "employment_type": "full_time",
+    "first_published_at": "2026-10-02T09:30:00.000Z",
+    "id": "aW52ZW50ZWQ3",
+    "internal_job_id": "aW50ZXJuYWw3",
+    "location": {
+      "name": "Lima, Peru"
+    },
+    "location_type": "onsite",
+    "offices": [
+      {
+        "child_ids": [],
+        "child_office_external_ids": [],
+        "id": "9100001",
+        "location": {
+          "name": "Lima, Peru"
+        },
+        "name": "Lima",
+        "parent_id": null,
+        "parent_office_external_id": null
+      }
+    ],
+    "requisition_id": "REQ-3",
+    "title": "QA Engineer",
+    "updated_at": "2026-11-20T10:00:00.000Z"
+  }
+]

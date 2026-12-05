@@ -24,7 +24,8 @@ const MaxTitleChars = 300
 // than to its own configured source (contracts/source-adapter.md).
 type Source interface {
 	// Name is the source key used in jobs.source and source_runs.source:
-	// "greenhouse", "lever", "ashby" or "getonbrd".
+	// "greenhouse", "lever", "ashby", "gem",
+	// "teamtailor", "workday" or "getonbrd".
 	Name() string
 
 	// List returns every posting currently published at target, split

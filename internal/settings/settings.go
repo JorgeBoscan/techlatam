@@ -109,8 +109,10 @@ type Site struct {
 	Host        string `yaml:"host"`
 	Rate        Rate   `yaml:"rate"`
 	Attribution string `yaml:"attribution"`
-	Attrs       Attrs  `yaml:",inline"`
-	File        string `yaml:"-"`
+	// CompanyHosts: each company's id is the host its jobs are fetched from.
+	CompanyHosts bool   `yaml:"company_hosts"`
+	Attrs        Attrs  `yaml:",inline"`
+	File         string `yaml:"-"`
 }
 
 // Match is one place a company is found: the job site and its id there (the
@@ -126,9 +128,13 @@ type Company struct {
 	Name  string  `yaml:"name"`
 	Match []Match `yaml:"match"`
 	Note  string  `yaml:"note"`
-	Attrs Attrs   `yaml:",inline"`
-	File  string  `yaml:"-"`
-	Entry int     `yaml:"-"`
+	// TaskTimeout replaces Run.TaskTimeout for this company's tasks; zero
+	// when absent. The schema caps it at 10m, inside the ingest run's own
+	// 900s.
+	TaskTimeout time.Duration `yaml:"task_timeout"`
+	Attrs       Attrs         `yaml:",inline"`
+	File        string        `yaml:"-"`
+	Entry       int           `yaml:"-"`
 }
 
 // Target is an enabled company and its id on one ATS site.
