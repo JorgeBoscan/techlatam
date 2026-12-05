@@ -54,6 +54,7 @@ var privateFiles = map[string]bool{
 	"parsing/red_flags.yaml": true,
 	"geo/aliases.yaml":       true,
 	"geo/regions.yaml":       true,
+	"taxonomy/skills.yaml":   true,
 }
 
 // schemaFieldNames are the property names the settings schemas declare, read

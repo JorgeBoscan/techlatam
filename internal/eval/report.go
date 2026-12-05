@@ -20,6 +20,7 @@ type Report struct {
 	Jobs         int            `json:"jobs"`
 	Languages    map[string]int `json:"languages"`
 	Features     Features       `json:"features"`
+	Requirements Requirements   `json:"requirements"`
 	// Country accuracy is the share of jobs whose country set equals the label's, after regions are expanded.
 	CountryAccuracy *float64      `json:"country_accuracy"`
 	Restricted      Restricted    `json:"restricted"`
@@ -33,12 +34,26 @@ type EvaluatorInfo struct {
 	Version string `json:"version"`
 }
 
-// Features is accuracy for the four features. Origin is not scored.
+// Features is accuracy for each feature. Origin is not scored. Skills are right when the required set equals the
+// label's, NiceToHave likewise for the nice-to-have set; Languages when every language, level and required flag
+// matches; HiringModel when engagement, employer of record and pay currency all match. The unknown share is the
+// share of jobs where the answer states nothing (no skill, no language, nothing known about hiring).
 type Features struct {
-	WorkMode  FieldStats `json:"work_mode"`
-	Seniority FieldStats `json:"seniority"`
-	Salary    FieldStats `json:"salary"`
-	RedFlags  FieldStats `json:"red_flags"`
+	WorkMode       FieldStats `json:"work_mode"`
+	Seniority      FieldStats `json:"seniority"`
+	Salary         FieldStats `json:"salary"`
+	RedFlags       FieldStats `json:"red_flags"`
+	Skills         FieldStats `json:"skills"`
+	NiceToHave     FieldStats `json:"skills_nice_to_have"`
+	Languages      FieldStats `json:"languages"`
+	HiringModel    FieldStats `json:"hiring_model"`
+	EmploymentType FieldStats `json:"employment_type"`
+}
+
+// Requirements is accuracy for what the eligibility records beyond the countries.
+type Requirements struct {
+	TZWindow      FieldStats `json:"tz_window"`
+	Authorization FieldStats `json:"authorization_required"`
 }
 
 // FieldStats is the share of right answers and the share of unknown answers. Red flags have no unknown share: an
@@ -68,11 +83,13 @@ type RegionStats struct {
 
 // scorer collects one tally per field and per region.
 type scorer struct {
-	workMode, seniority, salary, redFlags, countries tally
-	restricted                                       Restricted
-	languages                                        map[string]int
-	regionCountries                                  map[string][]string // regions in the data, by name
-	regions                                          map[string]*RegionStats
+	workMode, seniority, salary, redFlags, countries  tally
+	skills, niceToHave, langFacts, hiring, employment tally
+	tz, authorization                                 tally
+	restricted                                        Restricted
+	languages                                         map[string]int
+	regionCountries                                   map[string][]string // regions in the data, by name
+	regions                                           map[string]*RegionStats
 }
 
 // outcome is what the real rules say about one job.
@@ -114,7 +131,13 @@ func evaluateJob(p *parse.Parser, g *geo.Gazetteer, ev geo.Evaluator, j job) out
 	for _, f := range feats.RedFlags {
 		ids = append(ids, f.ID)
 	}
-	in := geo.Input{Locations: j.Locations, CountryCodes: j.CountryCodes, WorkMode: feats.WorkMode.Value}
+	in := geo.Input{
+		Locations: j.Locations, CountryCodes: j.CountryCodes, WorkMode: feats.WorkMode.Value,
+		Authorization: feats.Authorization,
+	}
+	if w := feats.TZWindow; w != nil {
+		in.TZWindow = &geo.TZWindow{MinUTCOffset: w.MinUTCOffset, MaxUTCOffset: w.MaxUTCOffset}
+	}
 	return outcome{features: feats, result: geo.Decide(g, ev, in, ids)}
 }
 
@@ -148,7 +171,10 @@ func buildReport(jobs []job, p *parse.Parser, g *geo.Gazetteer, ev geo.Evaluator
 		Features: Features{
 			WorkMode: s.workMode.stats(), Seniority: s.seniority.stats(), Salary: s.salary.stats(),
 			RedFlags: FieldStats{Accuracy: ratio(s.redFlags.correct, s.redFlags.total)},
+			Skills:   s.skills.stats(), NiceToHave: s.niceToHave.stats(), Languages: s.langFacts.stats(),
+			HiringModel: s.hiring.stats(), EmploymentType: s.employment.stats(),
 		},
+		Requirements:    Requirements{TZWindow: s.tz.stats(), Authorization: s.authorization.stats()},
 		CountryAccuracy: ratio(s.countries.correct, s.countries.total),
 		Restricted:      s.restricted, Regions: s.regionStats(),
 	}
@@ -168,6 +194,7 @@ func (s *scorer) score(j job, o outcome) {
 		}
 	}
 	s.scoreCountries(e, o.result)
+	s.scoreFacts(o, e)
 }
 
 // scoreCountries compares the label's country set with the answer's, and counts both for each region.

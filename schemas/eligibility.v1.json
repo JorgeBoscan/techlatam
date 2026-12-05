@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://techlatam.dev/schemas/eligibility.v1.json",
   "title": "eligibility.v1",
-  "description": "Where a job can be done from (stored in job_features.eligibility_json; data-model.md of mission v0-03). `countries` and `regions` are sorted. A restricted or unknown result has empty countries and regions; an eligible one has at least one country. Sizes follow the data schemas: up to 1,000 regions, and up to 20,000 red flags plus 100 other reasons. Reasons are codes: place, region, unresolved_place, no_place, remote_without_place (the places came from that setting), exclusion, missing_region (no suffix), red_flag:<id>, invalid_result.",
+  "description": "Where a job can be done from (stored in job_features.eligibility_json; data-model.md of mission v0-03). `countries` and `regions` are sorted. A restricted or unknown result has empty countries and regions; an eligible one has at least one country. Sizes follow the data schemas: up to 1,000 regions, and up to 20,000 red flags plus 100 other reasons. Reasons are codes: place, region, unresolved_place, no_place, remote_without_place (the places came from that setting), default_country (the country came from that setting), exclusion, missing_region (no suffix), red_flag:<id>, invalid_result. `tz_window` (UTC offsets in hours, -12 to 14, min not above max; the parser checks min <= max) and `authorization_required` (sorted, unique ISO country codes) are requirements the posting states: they are left out when it states none, never change the status, and are kept on restricted and unknown results too.",
   "type": "object",
   "properties": {
     "countries": {
@@ -24,8 +24,24 @@
       "maxItems": 20100,
       "items": {
         "type": "string",
-        "pattern": "^(place|region|unresolved_place|no_place|remote_without_place|exclusion|missing_region|invalid_result|red_flag:[a-z0-9_-]{1,64})$"
+        "pattern": "^(place|region|unresolved_place|no_place|remote_without_place|default_country|exclusion|missing_region|invalid_result|red_flag:[a-z0-9_-]{1,64})$"
       }
+    },
+    "tz_window": {
+      "type": "object",
+      "properties": {
+        "min_utc_offset": { "type": "number", "minimum": -12, "maximum": 14 },
+        "max_utc_offset": { "type": "number", "minimum": -12, "maximum": 14 }
+      },
+      "required": ["min_utc_offset", "max_utc_offset"],
+      "additionalProperties": false
+    },
+    "authorization_required": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 300,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z]{2}$" }
     }
   },
   "required": ["countries", "regions", "work_mode", "status", "reasons"],

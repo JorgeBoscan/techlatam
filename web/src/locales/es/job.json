@@ -73,7 +73,11 @@
       "location": "Ubicación",
       "workMode": "Modalidad",
       "salary": "Salario",
-      "seniority": "Nivel"
+      "seniority": "Nivel",
+      "hiringModel": "Contratación",
+      "languages": "Idiomas",
+      "skills": "Habilidades requeridas",
+      "posted": "Publicada"
     },
     "salary": {
       "range": "{currency} {min}–{max}",
@@ -85,12 +89,27 @@
         "week": "/sem",
         "day": "/día",
         "hour": "/h"
+      },
+      "basis": {
+        "gross": "bruto (según la oferta)",
+        "net": "neto (según la oferta)"
       }
     },
     "eligibilityIn": {
       "eligible": "Elegible · {country}",
       "restricted": "Restringido · {country}"
-    }
+    },
+    "hiring": {
+      "contractor": "contratista",
+      "employee": "empleado",
+      "eor": "a través de un empleador de registro",
+      "paid": "pago en {currency}"
+    },
+    "languages": {
+      "required": "{language} obligatorio",
+      "requiredLevel": "{language} {level} obligatorio"
+    },
+    "seniorityFromTitle": "{value} (por el título)"
   },
   "discardReason": {
     "salary": "Salario demasiado bajo",

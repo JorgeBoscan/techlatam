@@ -102,7 +102,8 @@ type Item struct {
 	Reason   string  // the user's own discard reason, "" when none
 	// Facts of the stored parse, for the API's job facts.
 	Features    parse.Features
-	Eligibility string // eligible, restricted or unknown
+	Eligibility string     // eligible, restricted or unknown
+	PostedAt    *time.Time // jobs.posted_at; nil when the source gave none
 }
 
 // Page is a page of items and the cursor for the next one ("" at the end).
@@ -364,6 +365,7 @@ func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) 
 
 	if row.PostedAt.Valid {
 		r.postedAt = row.PostedAt.Time
+		r.item.PostedAt = &row.PostedAt.Time
 	}
 
 	if row.UserStatus.Valid {

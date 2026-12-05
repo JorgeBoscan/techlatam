@@ -1,8 +1,8 @@
 import type { ReactElement } from "react";
 
 import { t } from "@/i18n/dictionaries";
-import { formatNumber, formatRegion } from "@/i18n/format";
-import type { Locale } from "@/i18n/locales";
+import { formatDate, formatNumber, formatRegion } from "@/i18n/format";
+import { type Locale, localeToBcp47 } from "@/i18n/locales";
 import type { components } from "@/types/api";
 
 type Job = components["schemas"]["Job"];
@@ -85,14 +85,77 @@ export function JobPills({
   );
 }
 
-/** The "From the posting" facts list (JobDetail.dc.html): label 170 px muted, value beside it, a rule under each row. */
-export function JobFactRows({ job, locale }: { readonly job: Job; readonly locale: Locale }): ReactElement | null {
-  const rows = [
+type HiringModel = NonNullable<Job["hiring_model"]>;
+
+function capitalize(text: string, locale: Locale): string {
+  return text.charAt(0).toLocaleUpperCase(localeToBcp47(locale)) + text.slice(1);
+}
+
+/** The salary row: the pill's text plus how the amount is quoted, only when the posting says (gross or net). */
+function salaryRow(job: Job, locale: Locale): string | undefined {
+  const text = salaryLabel(job.salary, locale);
+  const basis = job.salary?.basis;
+  if (!text || (basis !== "gross" && basis !== "net")) return text;
+  const suffix = t(locale, "job", `facts.salary.basis.${basis}`);
+  return `${text} · ${suffix}`;
+}
+
+/** "Contractor through an employer of record · paid in USD": only the parts the posting states, no guessed engagement. */
+function hiringRow(model: HiringModel | undefined, locale: Locale): string | undefined {
+  if (!model) return undefined;
+  const engagement = model.engagement === "unknown" ? "" : t(locale, "job", `facts.hiring.${model.engagement}`);
+  const eor = model.eor ? t(locale, "job", "facts.hiring.eor") : "";
+  const paid =
+    model.pay_currency === "unknown" ? "" : t(locale, "job", "facts.hiring.paid", { currency: model.pay_currency });
+  const head = [engagement, eor].filter(Boolean).join(" ");
+  const text = [head, paid].filter(Boolean).join(" · ");
+  return text ? capitalize(text, locale) : undefined;
+}
+
+/** "English C1 required, Portuguese required": the required languages, named in the page's language. */
+function languagesRow(languages: Job["languages"], locale: Locale): string | undefined {
+  const names = new Intl.DisplayNames(localeToBcp47(locale), { type: "language" });
+  const text = (languages ?? [])
+    .filter((l) => l.required)
+    .map((l) => {
+      const language = capitalize(names.of(l.lang) ?? l.lang, locale);
+      return l.level
+        ? t(locale, "job", "facts.languages.requiredLevel", { language, level: l.level })
+        : t(locale, "job", "facts.languages.required", { language });
+    })
+    .join(", ");
+  return text || undefined;
+}
+
+function seniorityRow(job: Job, locale: Locale): string | undefined {
+  if (!job.seniority || !job.seniority_from_title) return job.seniority;
+  return t(locale, "job", "facts.seniorityFromTitle", { value: job.seniority });
+}
+
+/** The posted date, in the page's locale and the style the source badge uses. */
+function postedRow(job: Job, locale: Locale): string | undefined {
+  return job.posted_at
+    ? formatDate(locale, new Date(job.posted_at), { dateStyle: "medium", timeZone: "UTC" })
+    : undefined;
+}
+
+/** The rows JobDetail.dc.html draws, in its order; a row whose value is unknown is left out. */
+function factRows(job: Job, locale: Locale): { label: string; value: string }[] {
+  return [
     { label: t(locale, "job", "facts.rows.location"), value: job.location },
     { label: t(locale, "job", "facts.rows.workMode"), value: modeLabel(job, locale) },
-    { label: t(locale, "job", "facts.rows.salary"), value: salaryLabel(job.salary, locale) },
-    { label: t(locale, "job", "facts.rows.seniority"), value: job.seniority },
-  ].filter((row) => Boolean(row.value));
+    { label: t(locale, "job", "facts.rows.salary"), value: salaryRow(job, locale) },
+    { label: t(locale, "job", "facts.rows.hiringModel"), value: hiringRow(job.hiring_model, locale) },
+    { label: t(locale, "job", "facts.rows.languages"), value: languagesRow(job.languages, locale) },
+    { label: t(locale, "job", "facts.rows.seniority"), value: seniorityRow(job, locale) },
+    { label: t(locale, "job", "facts.rows.skills"), value: job.skills_required?.join(", ") },
+    { label: t(locale, "job", "facts.rows.posted"), value: postedRow(job, locale) },
+  ].filter((row): row is { label: string; value: string } => Boolean(row.value));
+}
+
+/** The "From the posting" facts list (JobDetail.dc.html): label 170 px muted, value beside it, a rule under each row. */
+export function JobFactRows({ job, locale }: { readonly job: Job; readonly locale: Locale }): ReactElement | null {
+  const rows = factRows(job, locale);
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col">
@@ -107,5 +170,5 @@ export function JobFactRows({ job, locale }: { readonly job: Job; readonly local
 }
 
 export function hasFacts(job: Job): boolean {
-  return Boolean(job.location ?? job.work_mode ?? job.salary ?? job.seniority);
+  return factRows(job, "en").length > 0;
 }

@@ -160,10 +160,7 @@ func TestDecide_UsesTheInputSettings(t *testing.T) {
 // US5 #1 and #2 need new rule logic in the location rules, which are the
 // maintainer's: a place taken from default_country (recorded as coming from the
 // setting), and what a remote job with no place means (remote_without_place).
-// The tests are written and skipped until the maintainer writes the rule.
 func TestSettings_DefaultCountryIsAPlaceFromTheSetting(t *testing.T) {
-	t.Skip("[MAINTAINER] default_country: a job that names no place gets the setting's country, recorded as coming " +
-		"from the setting; new rule logic in the location rules")
 	g := load(t, testAliases, testRegions, rulesWith([]string{"remote"}, nil))
 	in := Input{WorkMode: "onsite", Settings: &Settings{DefaultCountry: "CO"}}
 
@@ -183,6 +180,90 @@ func TestSettings_DefaultCountryIsAPlaceFromTheSetting(t *testing.T) {
 	in.Locations = []string{"Chile"}
 	if got := Decide(g, Evaluate, in, nil); slices.Contains(got.Countries, "CO") {
 		t.Errorf("a job that names a place: countries %v, want the named place only", got.Countries)
+	}
+}
+
+func TestSettings_DefaultCountryComesAfterPlacesCodesAndRemoteWithoutPlace(t *testing.T) {
+	g := load(t, testAliases, testRegions, rulesWith([]string{"remote"}, nil))
+	decide := func(in Input) Result { return Decide(g, Evaluate, in, nil) }
+	set := func(s Settings) *Settings { s.DefaultCountry = "CO"; return &s }
+
+	if got := decide(Input{Locations: []string{"Chile"}, WorkMode: "onsite", Settings: set(Settings{})}); !slices.Equal(
+		got.Countries, []string{"CL"}) || slices.Contains(got.Reasons, "default_country") {
+		t.Errorf("a named place: %v %v, want [CL] without default_country", got.Countries, got.Reasons)
+	}
+	if got := decide(Input{CountryCodes: []string{"AR"}, WorkMode: "onsite", Settings: set(Settings{})}); !slices.Equal(
+		got.Countries, []string{"AR"}) || slices.Contains(got.Reasons, "default_country") {
+		t.Errorf("a usable source code: %v %v, want [AR] without default_country", got.Countries, got.Reasons)
+	}
+	// Remote with the remote_without_place setting: it decides, not default_country.
+	got := decide(Input{Locations: []string{"Remote"}, WorkMode: "remote",
+		Settings: set(Settings{RemoteWithoutPlace: "worldwide"})})
+	if len(got.Countries) < 5 || !slices.Contains(got.Reasons, "remote_without_place") ||
+		slices.Contains(got.Reasons, "default_country") {
+		t.Errorf(
+			"remote_without_place worldwide: %v %v, want every country, no default_country",
+			got.Countries,
+			got.Reasons,
+		)
+	}
+	// "unknown" or unset remote_without_place leaves the remote job to default_country.
+	for _, s := range []Settings{{}, {RemoteWithoutPlace: "unknown"}} {
+		got := decide(Input{Locations: []string{"Remote"}, WorkMode: "remote", Settings: set(s)})
+		if !slices.Equal(got.Countries, []string{"CO"}) || !slices.Equal(got.Reasons, []string{"default_country"}) {
+			t.Errorf("remote, %+v: %v %v, want [CO] with default_country only", s, got.Countries, got.Reasons)
+		}
+	}
+	// A job that names a place nobody knows is not placeless: it stays unknown.
+	if got := decide(
+		Input{Locations: []string{"Atlantis"}, WorkMode: "onsite", Settings: set(Settings{})},
+	); got.Status != StatusUnknown {
+		t.Errorf("unresolved place: status %q, want unknown", got.Status)
+	}
+	// A red flag keeps the job restricted, with no countries.
+	red := Decide(g, Evaluate, Input{WorkMode: "onsite", Settings: set(Settings{})}, []string{"us-only"})
+	if red.Status != StatusRestricted || len(red.Countries) != 0 {
+		t.Errorf("red flag: %q %v, want restricted with no countries", red.Status, red.Countries)
+	}
+}
+
+func TestDecide_RecordsTZWindowAndAuthorizationWhateverTheStatus(t *testing.T) {
+	g := load(t, testAliases, testRegions, rulesWith([]string{"remote"}, nil))
+	tz := &TZWindow{MinUTCOffset: -5, MaxUTCOffset: -1}
+	in := Input{
+		Locations:     []string{"Chile"},
+		WorkMode:      "remote",
+		TZWindow:      tz,
+		Authorization: []string{"US", "CA", "US"},
+	}
+	for name, got := range map[string]Result{
+		"eligible":   Decide(g, Evaluate, in, nil),
+		"restricted": Decide(g, Evaluate, in, []string{"us-only"}),
+		"unknown": Decide(
+			g, Evaluate, Input{WorkMode: "remote", TZWindow: tz, Authorization: []string{"CA"}}, nil),
+		"unknown evaluator": Decide(g, Unknown, in, nil),
+	} {
+		if got.TZWindow == nil || *got.TZWindow != *tz || len(got.AuthorizationRequired) == 0 {
+			t.Errorf("%s: tz %v auth %v, want both recorded", name, got.TZWindow, got.AuthorizationRequired)
+		}
+	}
+	if got := Decide(
+		g,
+		Evaluate,
+		in,
+		nil,
+	); got.Status != StatusEligible ||
+		!slices.Equal(got.AuthorizationRequired, []string{"CA", "US"}) {
+		t.Errorf("eligible: status %q auth %v, want eligible and [CA US]", got.Status, got.AuthorizationRequired)
+	}
+	if red := Decide(g, Evaluate, in, []string{"us-only"}); red.Status != StatusRestricted || len(red.Countries) != 0 {
+		t.Errorf("red flag with facts: %q %v, want restricted with no countries", red.Status, red.Countries)
+	}
+	// Facts that do not fit eligibility.v1 are dropped, not stored.
+	bad := Decide(g, Evaluate, Input{WorkMode: "remote", TZWindow: &TZWindow{MinUTCOffset: 3, MaxUTCOffset: -3},
+		Authorization: []string{"usa"}}, nil)
+	if bad.TZWindow != nil || len(bad.AuthorizationRequired) != 0 {
+		t.Errorf("bad facts kept: %v %v", bad.TZWindow, bad.AuthorizationRequired)
 	}
 }
 

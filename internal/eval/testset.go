@@ -46,6 +46,38 @@ type expectation struct {
 	RedFlags  []string     `yaml:"red_flags"`
 	Countries []string     `yaml:"countries"`
 	Regions   []string     `yaml:"regions"`
+	// What the posting states about its skills, languages, hiring and requirements. A part left out means the
+	// posting states nothing: unknown, or an empty list.
+	Skills         skillsLabel     `yaml:"skills"`
+	Languages      []languageLabel `yaml:"languages"`
+	HiringModel    hiringLabel     `yaml:"hiring_model"`
+	EmploymentType string          `yaml:"employment_type"`
+	TZWindow       *tzLabel        `yaml:"tz_window"`
+	Authorization  []string        `yaml:"authorization"`
+}
+
+type skillsLabel struct {
+	Required   []string `yaml:"required"`
+	NiceToHave []string `yaml:"nice_to_have"`
+}
+
+// languageLabel: a level that is not given is none; required is true unless it says false.
+type languageLabel struct {
+	Lang     string `yaml:"lang"`
+	Level    string `yaml:"level"`
+	Required *bool  `yaml:"required"`
+}
+
+// hiringLabel: a part that is not given is unknown (engagement, pay currency) or false (eor).
+type hiringLabel struct {
+	Engagement  string `yaml:"engagement"`
+	EOR         bool   `yaml:"eor"`
+	PayCurrency string `yaml:"pay_currency"`
+}
+
+type tzLabel struct {
+	Min float64 `yaml:"min_utc_offset"`
+	Max float64 `yaml:"max_utc_offset"`
 }
 
 type salaryLabel struct {

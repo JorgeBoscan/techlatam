@@ -301,7 +301,44 @@ export interface components {
                 currency: string;
                 /** @enum {string} */
                 period: "year" | "month" | "week" | "day" | "hour" | "unknown";
+                /**
+                 * @description Whether the published amount is before or after tax; `unknown` when the source does not say.
+                 * @enum {string}
+                 */
+                basis?: "gross" | "net" | "unknown";
             };
+            /** @description True when `seniority` was read from the job title by a rule (the page adds "(from title)"). */
+            seniority_from_title?: boolean;
+            /**
+             * Format: date-time
+             * @description When the source published the job; absent when it did not say.
+             */
+            posted_at?: string | null;
+            /** @description Canonical skill names the posting requires, in the order found. */
+            skills_required?: string[];
+            /** @description Canonical skill names the posting lists as optional. */
+            skills_nice_to_have?: string[];
+            languages?: components["schemas"]["JobLanguage"][];
+            hiring_model?: components["schemas"]["JobHiringModel"];
+            /** @enum {string} */
+            employment_type?: "full_time" | "part_time" | "contract" | "internship" | "temporary" | "unknown";
+        };
+        JobLanguage: {
+            /** @description ISO 639-1 code */
+            lang: string;
+            /**
+             * @description Left out when the posting states none.
+             * @enum {string}
+             */
+            level?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            required: boolean;
+        };
+        JobHiringModel: {
+            /** @enum {string} */
+            engagement: "employee" | "contractor" | "unknown";
+            /** @description Hired through an employer of record. */
+            eor: boolean;
+            pay_currency: string;
         };
         /** @description The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values. */
         Session: {

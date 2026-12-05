@@ -1,0 +1,214 @@
+package parse
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"slices"
+	"unicode"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/JorgeBoscan/techlatam/internal/datafile"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+)
+
+// aliasEntry is one line of taxonomy/skill_aliases.yaml: a name that stands for a skill.
+type aliasEntry struct {
+	hidden
+	alias, target string
+}
+
+// vocabulary is the skills the parser knows: canonical names (taxonomy/skills.yaml) and their aliases
+// (taxonomy/skill_aliases.yaml), in file order.
+type vocabulary struct {
+	hidden
+	skills  []string
+	aliases []aliasEntry
+}
+
+// skillTerm is one name to look for: a canonical skill or an alias, folded rune by rune as the patterns are.
+type skillTerm struct {
+	hidden
+	runes     []rune
+	canonical string
+	id        string
+}
+
+// skillHit is a skill found in a text.
+type skillHit struct {
+	hidden
+	canonical, id string
+}
+
+// skillIndex finds skills as whole words. Terms are grouped by their first (folded) rune, longest first, so the
+// work is a lookup at each word start and a few comparisons, however large the vocabulary. (A regular expression
+// of 500 alternatives cost far more than the 10 ms the parse is allowed.)
+type skillIndex struct {
+	hidden
+	byFirst map[rune][]skillTerm
+}
+
+// readVocabulary reads both taxonomy files; a file that is not there is an empty list (datafile.Validate is what
+// asks a data folder for its files). An alias whose skill is not in skills.yaml fails the load.
+func readVocabulary(fsys fs.FS, v *schema.Validator) (vocabulary, error) {
+	var voc vocabulary
+	if exists(fsys, skillsFile) {
+		skills, err := readList[string](fsys, skillsFile, skillsSchema, v)
+		if err != nil {
+			return voc, err
+		}
+		voc.skills = skills
+	}
+	if exists(fsys, aliasesFile) {
+		aliases, err := readAliases(fsys, v)
+		if err != nil {
+			return voc, err
+		}
+		voc.aliases = aliases
+	}
+	for i, a := range voc.aliases {
+		if !slices.Contains(voc.skills, a.target) {
+			return voc, fmt.Errorf("%s: entry %d: the skill is not in %s", aliasesFile, i+1, skillsFile)
+		}
+	}
+	return voc, nil
+}
+
+func exists(fsys fs.FS, rel string) bool {
+	_, err := fs.Stat(fsys, rel)
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// readAliases reads the alias file in file order, which a Go map would lose (entry numbers name the problem).
+func readAliases(fsys fs.FS, v *schema.Validator) ([]aliasEntry, error) {
+	if err := datafile.ValidateFile(fsys, aliasesFile, aliasesSchema, v); err != nil {
+		return nil, err
+	}
+	raw, err := fs.ReadFile(fsys, aliasesFile)
+	if err != nil {
+		return nil, fmt.Errorf("%s: read: %w", aliasesFile, err)
+	}
+	var doc yaml.Node
+	if yaml.Unmarshal(raw, &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("%s: invalid YAML", aliasesFile)
+	}
+	pairs := doc.Content[0].Content
+	out := make([]aliasEntry, 0, len(pairs)/2)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		out = append(out, aliasEntry{alias: pairs[i].Value, target: pairs[i+1].Value})
+	}
+	return out, nil
+}
+
+func newSkillIndex(voc vocabulary) skillIndex {
+	x := skillIndex{byFirst: map[rune][]skillTerm{}}
+	seen := map[string]bool{}
+	add := func(term, canonical string) {
+		runes := []rune(term)
+		for i, r := range runes {
+			runes[i] = foldR(r)
+		}
+		if key := string(runes); !seen[key] {
+			seen[key] = true
+			x.byFirst[runes[0]] = append(x.byFirst[runes[0]], skillTerm{
+				runes: runes, canonical: canonical, id: RuleID("skill", "", term, canonical),
+			})
+		}
+	}
+	for _, s := range voc.skills { // canonical names first: an alias that repeats one never replaces it
+		add(s, s)
+	}
+	for _, a := range voc.aliases {
+		add(a.alias, a.target)
+	}
+	for _, terms := range x.byFirst {
+		slices.SortStableFunc(terms, func(a, b skillTerm) int { return len(b.runes) - len(a.runes) })
+	}
+	return x
+}
+
+// find lists the skills in the text, in the order they first appear, each once.
+func (x skillIndex) find(text string) []skillHit {
+	if len(x.byFirst) == 0 {
+		return nil
+	}
+	rs := []rune(text)
+	var hits []skillHit
+	for i := 0; i < len(rs); {
+		t, ok := x.at(rs, i)
+		if !ok {
+			i++
+			continue
+		}
+		if !slices.ContainsFunc(hits, func(h skillHit) bool { return h.canonical == t.canonical }) {
+			hits = append(hits, skillHit{canonical: t.canonical, id: t.id})
+		}
+		i += len(t.runes)
+	}
+	return hits
+}
+
+// at is the longest term that starts at i, between two word edges.
+func (x skillIndex) at(rs []rune, i int) (skillTerm, bool) {
+	if i > 0 && wordRune(rs[i-1]) {
+		return skillTerm{}, false
+	}
+	for _, t := range x.byFirst[foldR(rs[i])] {
+		end := i + len(t.runes)
+		if end > len(rs) || (end < len(rs) && wordRune(rs[end])) {
+			continue
+		}
+		if slices.EqualFunc(rs[i:end], t.runes, func(a, b rune) bool { return foldR(a) == b }) {
+			return t, true
+		}
+	}
+	return skillTerm{}, false
+}
+
+// wordRune is what a term may not touch: a letter, a digit or a mark.
+func wordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
+
+// foldR is fold for one rune.
+func foldR(r rune) rune {
+	switch {
+	case 'a' <= r && r <= 'z':
+		return r - 'a' + 'A'
+	case r < 0x80:
+		return r
+	}
+	return foldRune(r)
+}
+
+// skills reads the skills of a job. The text is cut where its first skills_optional_marker rule matches: the skills
+// of the title and of the text before the cut are required, those after it are nice to have, unless the job
+// already requires them.
+func (p *Parser) skills(doc document) Skills {
+	set := p.ruleSet()
+	cut := len(doc.text.raw)
+	for _, r := range set.kinds[kindMarker] {
+		if r.pat.mayMatch(doc.text) {
+			if loc := r.pat.re.FindStringIndex(doc.text.raw); loc != nil {
+				cut = min(cut, loc[0])
+			}
+		}
+	}
+	required := append(set.skills.find(doc.title.raw), set.skills.find(doc.text.raw[:cut])...)
+	out := Skills{Required: []Field{}, NiceToHave: []Field{}}
+	have := map[string]bool{}
+	for _, h := range required {
+		if !have[h.canonical] {
+			have[h.canonical] = true
+			out.Required = append(out.Required, skillField(h))
+		}
+	}
+	for _, h := range set.skills.find(doc.text.raw[cut:]) {
+		if !have[h.canonical] {
+			have[h.canonical] = true
+			out.NiceToHave = append(out.NiceToHave, skillField(h))
+		}
+	}
+	return out
+}
+
+func skillField(h skillHit) Field { return Field{Value: h.canonical, Origin: "rule:" + h.id} }

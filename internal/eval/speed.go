@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"strings"
@@ -11,13 +12,14 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 )
 
-// The speed check of NFR-002: parsing plus eligibility takes under 10 ms on average for a 20 KB text and 200
-// rules. The rules and phrases are generated and added to the data's own, so a smaller data set is still measured
-// at the stated size.
+// The speed check of NFR-002 and NFR-001 (v0-17): parsing plus eligibility takes under 10 ms on average for a 20 KB
+// text, 200 rules and a vocabulary of 500 extra skills. The rules, phrases and skills are generated and added to
+// the data's own, so a smaller data set is still measured at the stated size.
 const (
 	speedTextBytes = 20 * 1024
 	speedRules     = 200
 	speedPhrases   = 200
+	speedSkills    = 500
 	speedLimitMS   = 10
 )
 
@@ -30,6 +32,7 @@ type Speed struct {
 	TextBytes    int     `json:"text_bytes"`
 	ExtraRules   int     `json:"extra_rules"`
 	ExtraPhrases int     `json:"extra_red_flag_phrases"`
+	ExtraSkills  int     `json:"extra_skills"`
 	AvgMS        float64 `json:"avg_ms_per_job"`
 	LimitMS      int     `json:"limit_ms"`
 }
@@ -56,20 +59,33 @@ func measureSpeed(data fs.FS, jobs int) (Speed, error) {
 		evaluateJob(p, g, ev, j)
 	}
 	return Speed{
-		Jobs: jobs, TextBytes: len(j.Text), ExtraRules: speedRules, ExtraPhrases: speedPhrases,
-		AvgMS: float64(time.Since(start)) / float64(time.Millisecond) / float64(jobs), LimitMS: speedLimitMS,
+		Jobs:         jobs,
+		TextBytes:    len(j.Text),
+		ExtraRules:   speedRules,
+		ExtraPhrases: speedPhrases,
+		ExtraSkills:  speedSkills,
+		AvgMS:        float64(time.Since(start)) / float64(time.Millisecond) / float64(jobs),
+		LimitMS:      speedLimitMS,
 	}, nil
 }
 
-// speedData copies the geo files and the rules and red flags, each with the generated entries added.
+// speedData copies the geo files, the rules and red flags and the skills vocabulary, each with the generated entries
+// added.
 func speedData(from fs.FS) (fstest.MapFS, error) {
 	files := []struct{ rel, extra string }{
 		{"geo/aliases.yaml", ""}, {"geo/regions.yaml", ""},
 		{"parsing/rules.yaml", extraRules()}, {"parsing/red_flags.yaml", extraPhrases()},
+		{"taxonomy/skills.yaml", extraSkills()}, {"taxonomy/skill_aliases.yaml", ""},
 	}
 	out := fstest.MapFS{}
 	for _, f := range files {
 		raw, err := fs.ReadFile(from, f.rel)
+		if errors.Is(err, fs.ErrNotExist) && strings.HasPrefix(f.rel, "taxonomy/") { // the vocabulary is optional
+			if f.extra == "" {
+				continue
+			}
+			raw, err = nil, nil
+		}
 		if err != nil {
 			return nil, fmt.Errorf("speed: read %s: %w", f.rel, err)
 		}
@@ -95,6 +111,15 @@ func extraRules() string {
 	return b.String()
 }
 
+// extraSkills are made-up skill names, added to the vocabulary.
+func extraSkills() string {
+	var b strings.Builder
+	for i := range speedSkills {
+		fmt.Fprintf(&b, "- Skill%d\n", i)
+	}
+	return b.String()
+}
+
 // extraPhrases are shaped like real red flags: several words, a choice, an optional part, in three languages.
 func extraPhrases() string {
 	var b strings.Builder
@@ -116,5 +141,6 @@ func extraPhrases() string {
 // speedText is 20 KB of plain prose with a few words that start the rules, so no pattern is skipped for free.
 func speedText() string {
 	text := strings.Repeat(sentence, speedTextBytes/len(sentence)+1)[:speedTextBytes-100]
-	return text + " must live in the Zeta1 work mode phrase 1 level1 fully remote hybrid "
+	return text + " must live in the Zeta1 work mode phrase 1 level1 fully remote hybrid. " +
+		"We use Go, Skill1 and Skill499. "
 }

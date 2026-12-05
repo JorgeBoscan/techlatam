@@ -1,3 +1,8 @@
-# Sample for local runs and public CI (ARCHITECTURE §19).
+# Sample for local runs and public CI (ARCHITECTURE §19). Alias -> canonical name in skills.yaml.
 golang: Go
 k8s: Kubernetes
+postgres: PostgreSQL
+js: JavaScript
+ts: TypeScript
+nodejs: Node.js
+"reactjs": React

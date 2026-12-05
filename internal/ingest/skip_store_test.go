@@ -122,11 +122,9 @@ func skipParsing(t *testing.T) ingest.Parsing {
 		if in.WorkMode != "" {
 			work = parse.Field{Value: in.WorkMode, Origin: "api"}
 		}
-		return parse.Features{
-			WorkMode: work, Seniority: parse.Field{Value: "unknown"},
-			Salary:   parse.Salary{Currency: "unknown", Period: "unknown", Basis: "unknown"},
-			RedFlags: []parse.RedFlag{},
-		}
+		feats := (*parse.Parser)(nil).Parse(parse.Input{}) // every part unknown, no list nil
+		feats.WorkMode = work
+		return feats
 	}}
 	p.Evaluator = evaluatorFunc("skip-evaluator", func(in geo.Input) geo.Result {
 		if len(in.CountryCodes) == 0 {
@@ -732,9 +730,8 @@ func contains(list []string, want string) bool {
 // see internal/geo/settings_test.go. They are listed here so the scenarios stay
 // together.
 func TestPlaces_DefaultCountryAndRemoteWithoutPlace(t *testing.T) {
-	t.Skip("[MAINTAINER] US5 #1 default_country and #2 remote_without_place: new rule logic in internal/geo/rules.go")
 	greenhouse := "    default_country: CO\n"
-	lever := "    remote_without_place: worldwide\n"
+	lever := "    remote_without_place: worldwide\n    default_country: CO\n"
 	e := newSkipEnv(t, "", skipLimits(greenhouse, lever))
 	e.parsing = realParsing(t)
 	placeless := func(src, mode string) source.RawJob {
@@ -754,8 +751,31 @@ func TestPlaces_DefaultCountryAndRemoteWithoutPlace(t *testing.T) {
 			got.Reasons,
 		)
 	}
-	// US5 #2: a remote job with no place is open worldwide under remote_without_place: worldwide.
-	if got := e.eligibility(placeless("lever", "remote").URL); len(got.Countries) < 2 {
-		t.Errorf("worldwide: countries %v, want every country", got.Countries)
+	// US5 #2: a remote job with no place is open worldwide under remote_without_place: worldwide, even when the
+	// same site also sets default_country (remote_without_place decides for a remote job).
+	if got := e.eligibility(placeless("lever", "remote").URL); len(got.Countries) < 2 ||
+		contains(got.Reasons, "default_country") {
+		t.Errorf("worldwide: countries %v, reasons %v, want every country", got.Countries, got.Reasons)
+	}
+	// A place the job names beats the setting, and so does a usable source country code.
+	named := placeless("greenhouse", "onsite")
+	named.ExternalID, named.URL, named.Facts.Locations = "2", "https://example.test/greenhouse/2", []string{"Chile"}
+	coded := placeless("greenhouse", "onsite")
+	coded.ExternalID, coded.URL, coded.Facts.CountryCodes = "3", "https://example.test/greenhouse/3", []string{"AR"}
+	e.upsert("greenhouse", "co", named)
+	e.upsert("greenhouse", "co", coded)
+	for _, tc := range []struct{ url, want string }{{named.URL, "CL"}, {coded.URL, "AR"}} {
+		if got := e.eligibility(
+			tc.url,
+		); !slices.Equal(got.Countries, []string{tc.want}) ||
+			contains(got.Reasons, "default_country") {
+			t.Errorf(
+				"%s: countries %v, reasons %v, want [%s] without default_country",
+				tc.url,
+				got.Countries,
+				got.Reasons,
+				tc.want,
+			)
+		}
 	}
 }

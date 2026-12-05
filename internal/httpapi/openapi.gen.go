@@ -72,6 +72,57 @@ func (e JobEligibility) Valid() bool {
 	}
 }
 
+// Defines values for JobEmploymentType.
+const (
+	JobEmploymentTypeContract   JobEmploymentType = "contract"
+	JobEmploymentTypeFullTime   JobEmploymentType = "full_time"
+	JobEmploymentTypeInternship JobEmploymentType = "internship"
+	JobEmploymentTypePartTime   JobEmploymentType = "part_time"
+	JobEmploymentTypeTemporary  JobEmploymentType = "temporary"
+	JobEmploymentTypeUnknown    JobEmploymentType = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the JobEmploymentType enum.
+func (e JobEmploymentType) Valid() bool {
+	switch e {
+	case JobEmploymentTypeContract:
+		return true
+	case JobEmploymentTypeFullTime:
+		return true
+	case JobEmploymentTypeInternship:
+		return true
+	case JobEmploymentTypePartTime:
+		return true
+	case JobEmploymentTypeTemporary:
+		return true
+	case JobEmploymentTypeUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobSalaryBasis.
+const (
+	JobSalaryBasisGross   JobSalaryBasis = "gross"
+	JobSalaryBasisNet     JobSalaryBasis = "net"
+	JobSalaryBasisUnknown JobSalaryBasis = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the JobSalaryBasis enum.
+func (e JobSalaryBasis) Valid() bool {
+	switch e {
+	case JobSalaryBasisGross:
+		return true
+	case JobSalaryBasisNet:
+		return true
+	case JobSalaryBasisUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobSalaryPeriod.
 const (
 	JobSalaryPeriodDay     JobSalaryPeriod = "day"
@@ -117,6 +168,57 @@ func (e JobWorkMode) Valid() bool {
 	case Onsite:
 		return true
 	case Remote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobHiringModelEngagement.
+const (
+	JobHiringModelEngagementContractor JobHiringModelEngagement = "contractor"
+	JobHiringModelEngagementEmployee   JobHiringModelEngagement = "employee"
+	JobHiringModelEngagementUnknown    JobHiringModelEngagement = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the JobHiringModelEngagement enum.
+func (e JobHiringModelEngagement) Valid() bool {
+	switch e {
+	case JobHiringModelEngagementContractor:
+		return true
+	case JobHiringModelEngagementEmployee:
+		return true
+	case JobHiringModelEngagementUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobLanguageLevel.
+const (
+	A1 JobLanguageLevel = "A1"
+	A2 JobLanguageLevel = "A2"
+	B1 JobLanguageLevel = "B1"
+	B2 JobLanguageLevel = "B2"
+	C1 JobLanguageLevel = "C1"
+	C2 JobLanguageLevel = "C2"
+)
+
+// Valid indicates whether the value is a known member of the JobLanguageLevel enum.
+func (e JobLanguageLevel) Valid() bool {
+	switch e {
+	case A1:
+		return true
+	case A2:
+		return true
+	case B1:
+		return true
+	case B2:
+		return true
+	case C1:
+		return true
+	case C2:
 		return true
 	default:
 		return false
@@ -387,21 +489,38 @@ type Job struct {
 	Company  string    `json:"company"`
 
 	// DiscardReason The user's own discard reason; only with `discarded`, only to its owner.
-	DiscardReason *string            `json:"discard_reason,omitempty"`
-	Eligibility   *JobEligibility    `json:"eligibility,omitempty"`
-	Id            openapi_types.UUID `json:"id"`
+	DiscardReason  *string            `json:"discard_reason,omitempty"`
+	Eligibility    *JobEligibility    `json:"eligibility,omitempty"`
+	EmploymentType *JobEmploymentType `json:"employment_type,omitempty"`
+	HiringModel    *JobHiringModel    `json:"hiring_model,omitempty"`
+	Id             openapi_types.UUID `json:"id"`
+	Languages      *[]JobLanguage     `json:"languages,omitempty"`
 
 	// Location The source's own place text: third-party data, sanitized and capped; absent when the source gave none.
 	Location *string `json:"location,omitempty"`
 
+	// PostedAt When the source published the job; absent when it did not say.
+	PostedAt *time.Time `json:"posted_at,omitempty"`
+
 	// Salary Present only when the posting publishes a minimum or a maximum.
 	Salary *struct {
+		// Basis Whether the published amount is before or after tax; `unknown` when the source does not say.
+		Basis    *JobSalaryBasis `json:"basis,omitempty"`
 		Currency string          `json:"currency"`
 		Max      *float32        `json:"max,omitempty"`
 		Min      *float32        `json:"min,omitempty"`
 		Period   JobSalaryPeriod `json:"period"`
 	} `json:"salary,omitempty"`
 	Seniority *string `json:"seniority,omitempty"`
+
+	// SeniorityFromTitle True when `seniority` was read from the job title by a rule (the page adds "(from title)").
+	SeniorityFromTitle *bool `json:"seniority_from_title,omitempty"`
+
+	// SkillsNiceToHave Canonical skill names the posting lists as optional.
+	SkillsNiceToHave *[]string `json:"skills_nice_to_have,omitempty"`
+
+	// SkillsRequired Canonical skill names the posting requires, in the order found.
+	SkillsRequired *[]string `json:"skills_required,omitempty"`
 
 	// Source The attribution object required on every job-shaped payload returned anywhere in the system (ARCHITECTURE §11, data-model.md §4, charter: 'always disclose the source'). All five fields are required and additionalProperties is false, so a payload either discloses a complete source or fails validation — there is no partially-attributed job. This object states the publisher's facts only; our own ranking assessment lives in the separate analysis.v1 schema and is never merged in here, which is what makes the attribution guardrail checkable by a validator rather than left to convention (internal/schema/source_contract_test.go).
 	Source Source `json:"source"`
@@ -416,11 +535,42 @@ type Job struct {
 // JobEligibility defines model for Job.Eligibility.
 type JobEligibility string
 
+// JobEmploymentType defines model for Job.EmploymentType.
+type JobEmploymentType string
+
+// JobSalaryBasis Whether the published amount is before or after tax; `unknown` when the source does not say.
+type JobSalaryBasis string
+
 // JobSalaryPeriod defines model for Job.Salary.Period.
 type JobSalaryPeriod string
 
 // JobWorkMode defines model for Job.WorkMode.
 type JobWorkMode string
+
+// JobHiringModel defines model for JobHiringModel.
+type JobHiringModel struct {
+	Engagement JobHiringModelEngagement `json:"engagement"`
+
+	// Eor Hired through an employer of record.
+	Eor         bool   `json:"eor"`
+	PayCurrency string `json:"pay_currency"`
+}
+
+// JobHiringModelEngagement defines model for JobHiringModel.Engagement.
+type JobHiringModelEngagement string
+
+// JobLanguage defines model for JobLanguage.
+type JobLanguage struct {
+	// Lang ISO 639-1 code
+	Lang string `json:"lang"`
+
+	// Level Left out when the posting states none.
+	Level    *JobLanguageLevel `json:"level,omitempty"`
+	Required bool              `json:"required"`
+}
+
+// JobLanguageLevel Left out when the posting states none.
+type JobLanguageLevel string
 
 // PersonalToken The list item for `GET /v1/me/tokens`. Never carries the token value — that exists once and only in the `POST /v1/me/tokens` creation response (`PersonalTokenCreated`), which is a distinct schema and not an `allOf` of this one, so a future field added here cannot leak into the list.
 type PersonalToken struct {

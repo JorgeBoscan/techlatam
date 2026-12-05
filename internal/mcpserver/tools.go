@@ -89,13 +89,14 @@ type toolError struct{ msg string }
 
 // jobOut is one job as list_new_jobs and get_job return it (schemas/mcp/list_new_jobs.output.json).
 type jobOut struct {
-	ID       uuid.UUID   `json:"id"`
-	Title    string      `json:"title"`
-	Company  string      `json:"company"`
-	Summary  string      `json:"summary"`
-	Location string      `json:"location,omitempty"`
-	Source   sourceOut   `json:"source"`
-	Analysis analysisOut `json:"analysis"`
+	ID         uuid.UUID   `json:"id"`
+	Title      string      `json:"title"`
+	Company    string      `json:"company"`
+	Summary    string      `json:"summary"`
+	Location   string      `json:"location,omitempty"`
+	Source     sourceOut   `json:"source"`
+	Analysis   analysisOut `json:"analysis"`
+	jobs.Facts             // posted_at, skills, languages, hiring model, employment type: the HTTP API maps the same
 }
 
 // sourceOut is a source.v1 object. Every field is required, so a job without a complete source is never sent.
@@ -466,6 +467,7 @@ func toJobOut(it jobs.Item) (jobOut, bool) {
 			Confidence:   it.Analysis.Confidence,
 			Why:          it.Analysis.Why,
 		},
+		Facts: it.Facts(),
 	}, true
 }
 

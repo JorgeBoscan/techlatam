@@ -13,6 +13,16 @@
 # neighbor character, so the text after it is exactly the excluded part.
 # `location_remote` and `location_separator` rules are plain words: the code
 # checks their neighbors.
+#
+# Kinds for the job's facts (v0-17); the schema restricts each one's output:
+# - skills_optional_marker (output marker): the first match cuts the text; skills named after it are
+#   nice to have, the rest required.
+# - language (output: ISO 639-1 code; optional level A1-C2; required, default true).
+# - hiring_model (employee or contractor), eor (yes), pay_currency (ISO 4217), employment_type
+#   (full_time, part_time, contract, internship, temporary).
+# - tz_window (output window; min_utc_offset and max_utc_offset in hours): the overlap a job asks for.
+#   When several match, their intersection is kept.
+# - work_authorization (output: the ISO 3166 country the job asks work authorization for).
 - kind: work_mode
   lang: en
   pattern: "(?i)fully remote"
@@ -125,3 +135,163 @@
   lang: en
   pattern: "(?i)or"
   output: or
+- kind: skills_optional_marker
+  lang: en
+  pattern: "(?i)nice to have|bonus points|a plus"
+  output: marker
+- kind: skills_optional_marker
+  lang: es
+  pattern: "(?i)deseable|se valora|plus"
+  output: marker
+- kind: skills_optional_marker
+  lang: pt
+  pattern: "(?i)diferencial|desej[aá]vel"
+  output: marker
+- kind: language
+  lang: en
+  pattern: "(?i)fluent english|english (is )?fluent"
+  output: en
+  level: C1
+- kind: language
+  lang: en
+  pattern: "(?i)\\benglish\\b"
+  output: en
+- kind: language
+  lang: es
+  pattern: "(?i)ingl[eé]s avanzado"
+  output: en
+  level: C1
+- kind: language
+  lang: es
+  pattern: "(?i)ingl[eé]s"
+  output: en
+- kind: language
+  lang: pt
+  pattern: "(?i)ingl[eê]s fluente"
+  output: en
+  level: C1
+- kind: language
+  lang: pt
+  pattern: "(?i)ingl[eê]s"
+  output: en
+- kind: language
+  lang: pt
+  pattern: "(?i)espanhol desej[aá]vel"
+  output: es
+  required: false
+- kind: hiring_model
+  lang: en
+  pattern: "(?i)\\bcontractors?\\b|independent contractor"
+  output: contractor
+- kind: hiring_model
+  lang: en
+  pattern: "(?i)\\bemployees?\\b|permanent contract"
+  output: employee
+- kind: hiring_model
+  lang: es
+  pattern: "(?i)contratista|freelance"
+  output: contractor
+- kind: hiring_model
+  lang: es
+  pattern: "(?i)relaci[oó]n de dependencia"
+  output: employee
+- kind: hiring_model
+  lang: pt
+  pattern: "(?i)pessoa jur[ií]dica|\\bpj\\b"
+  output: contractor
+- kind: hiring_model
+  lang: pt
+  pattern: "(?i)\\bclt\\b"
+  output: employee
+- kind: eor
+  lang: en
+  pattern: "(?i)\\bdeel\\b|\\bremote\\.com\\b|employer of record"
+  output: "yes"
+- kind: eor
+  lang: es
+  pattern: "(?i)empleador de registro"
+  output: "yes"
+- kind: eor
+  lang: pt
+  pattern: "(?i)empregador de registro"
+  output: "yes"
+- kind: pay_currency
+  lang: en
+  pattern: "(?i)paid in (usd|us dollars)"
+  output: USD
+- kind: pay_currency
+  lang: es
+  pattern: "(?i)pago en (usd|d[oó]lares)"
+  output: USD
+- kind: pay_currency
+  lang: pt
+  pattern: "(?i)pago em (usd|d[oó]lares)"
+  output: USD
+- kind: pay_currency
+  lang: pt
+  pattern: "(?i)pagamento em reais"
+  output: BRL
+- kind: employment_type
+  lang: en
+  pattern: "(?i)full[- ]time"
+  output: full_time
+- kind: employment_type
+  lang: en
+  pattern: "(?i)part[- ]time"
+  output: part_time
+- kind: employment_type
+  lang: en
+  pattern: "(?i)internship"
+  output: internship
+- kind: employment_type
+  lang: es
+  pattern: "(?i)tiempo completo"
+  output: full_time
+- kind: employment_type
+  lang: es
+  pattern: "(?i)medio tiempo"
+  output: part_time
+- kind: employment_type
+  lang: pt
+  pattern: "(?i)tempo integral"
+  output: full_time
+- kind: employment_type
+  lang: pt
+  pattern: "(?i)meio per[ií]odo"
+  output: part_time
+- kind: tz_window
+  lang: en
+  pattern: "(?i)utc-3 ?(±|\\+/-) ?2 ?h"
+  output: window
+  min_utc_offset: -5
+  max_utc_offset: -1
+- kind: tz_window
+  lang: en
+  pattern: "(?i)overlap with us eastern"
+  output: window
+  min_utc_offset: -6
+  max_utc_offset: -3
+- kind: tz_window
+  lang: es
+  pattern: "(?i)horario de (la )?costa este"
+  output: window
+  min_utc_offset: -6
+  max_utc_offset: -3
+- kind: tz_window
+  lang: pt
+  pattern: "(?i)hor[aá]rio de bras[ií]lia"
+  output: window
+  min_utc_offset: -4
+  max_utc_offset: -2
+- kind: work_authorization
+  lang: en
+  pattern: "(?i)authorized to work in the (us|united states)"
+  output: US
+- kind: work_authorization
+  lang: es
+  pattern: "(?i)autorizaci[oó]n para trabajar en (ee\\.? ?uu\\.?|estados unidos)"
+  output: US
+- kind: work_authorization
+  lang: pt
+  pattern: "(?i)autoriza[cç][aã]o para trabalhar nos (eua|estados unidos)"
+  output: US

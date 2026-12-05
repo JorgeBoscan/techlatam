@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/taxonomy/skills.json",
+  "title": "taxonomy/skills.yaml",
+  "description": "The skills vocabulary: the canonical skill names the parser outputs (ARCHITECTURE §7; v0-17). Every alias target in taxonomy/skill_aliases.yaml must be one of them (the parser checks this at load). Names match as whole words, ignoring case, so \"Go\" does not match \"good\" and \"Java\" does not match \"JavaScript\".",
+  "type": "array",
+  "maxItems": 100000,
+  "uniqueItems": true,
+  "items": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 100
+  }
+}
