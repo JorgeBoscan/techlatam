@@ -28,7 +28,17 @@ import { absoluteUrl } from "@/lib/seo/site";
 export const dynamic = "force-static";
 
 /** Every public, indexable static page's path suffix (identical across all three locale prefixes — see `lib/seo/alternates.ts`'s `samePathPerLocale`). "" is a locale's own root. */
-const STATIC_PATH_SUFFIXES = ["", "/faq", "/how-it-works", "/privacy", "/terms", "/sources", "/countries", "/sign-in"];
+const STATIC_PATH_SUFFIXES = [
+  "",
+  "/faq",
+  "/how-it-works",
+  "/privacy",
+  "/terms",
+  "/sources",
+  "/coverage",
+  "/countries",
+  "/sign-in",
+];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];

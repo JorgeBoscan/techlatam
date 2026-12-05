@@ -35,6 +35,12 @@ export default async function CountriesIndexPage({
     <PageMain gap="gap-5">
       <h1 className={pageTitleClass(40)}>{t(locale, "landing", "countries.heading")}</h1>
       <p className="m-0 text-[16px] leading-[1.6] text-muted">{t(locale, "countries", "index.intro")}</p>
+      <a
+        href={`${localePath(locale)}/coverage`}
+        className="inline-flex min-h-11 items-center self-start text-[14px] text-accent-text underline"
+      >
+        {t(locale, "coverage", "links.fromCountries")}
+      </a>
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]">
         {countries.map((country) => (
           <a

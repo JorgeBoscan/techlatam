@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/coverage.v1.json",
+  "title": "coverage.v1",
+  "description": "Public coverage aggregate for the Coverage page (PRD F9). Aggregates only: open-job counts per job board and per active company, never job text, ids, URLs or anything about a user (F19), never user-added jobs (F18). additionalProperties is false at every level so no such field can be added without a schema change.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "generated", "total_open_jobs", "boards", "companies"],
+  "properties": {
+    "version": { "const": 1 },
+    "generated": { "type": "string", "format": "date" },
+    "total_open_jobs": { "type": "integer", "minimum": 0 },
+    "boards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "open_jobs"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+          "open_jobs": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "companies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "open_jobs"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "open_jobs": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

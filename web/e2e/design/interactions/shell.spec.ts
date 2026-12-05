@@ -346,7 +346,14 @@ test.describe("public nav and footer", () => {
     await page.goto("/en/countries");
     const footer = page.getByRole("contentinfo");
     await expect(footer).toContainText("TechLatam · Free · No trackers");
-    await expect(footer.getByRole("link")).toHaveText(["Sources", "Privacy", "Terms", "Remove my company", "Support"]);
+    await expect(footer.getByRole("link")).toHaveText([
+      "Sources",
+      "Coverage",
+      "Privacy",
+      "Terms",
+      "Remove my company",
+      "Support",
+    ]);
     await footer.getByRole("link", { name: "Sources" }).click();
     await expect(page).toHaveURL(/\/en\/sources/);
     await page.getByRole("contentinfo").getByRole("link", { name: "Terms" }).click();
@@ -631,7 +638,7 @@ test.describe("every width", () => {
   test("the footer links keep the design's gaps while each is a 44 px target", async ({ page }) => {
     await page.goto(PUBLIC);
     const links = await page.getByRole("contentinfo").getByRole("link").all();
-    expect(links).toHaveLength(5);
+    expect(links).toHaveLength(6);
     const rects: Awaited<ReturnType<typeof textBox>>[] = [];
     for (const link of links) {
       const target = await box(link);

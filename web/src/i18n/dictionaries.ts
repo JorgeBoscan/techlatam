@@ -4,6 +4,7 @@ import enCommon from "@/locales/en/common.json";
 import enConnect from "@/locales/en/connect.json";
 import enContent from "@/locales/en/content.json";
 import enCountries from "@/locales/en/countries.json";
+import enCoverage from "@/locales/en/coverage.json";
 import enHero from "@/locales/en/hero.json";
 import enJob from "@/locales/en/job.json";
 import enLanding from "@/locales/en/landing.json";
@@ -18,6 +19,7 @@ import esCommon from "@/locales/es/common.json";
 import esConnect from "@/locales/es/connect.json";
 import esContent from "@/locales/es/content.json";
 import esCountries from "@/locales/es/countries.json";
+import esCoverage from "@/locales/es/coverage.json";
 import esHero from "@/locales/es/hero.json";
 import esJob from "@/locales/es/job.json";
 import esLanding from "@/locales/es/landing.json";
@@ -32,6 +34,7 @@ import ptCommon from "@/locales/pt/common.json";
 import ptConnect from "@/locales/pt/connect.json";
 import ptContent from "@/locales/pt/content.json";
 import ptCountries from "@/locales/pt/countries.json";
+import ptCoverage from "@/locales/pt/coverage.json";
 import ptHero from "@/locales/pt/hero.json";
 import ptJob from "@/locales/pt/job.json";
 import ptLanding from "@/locales/pt/landing.json";
@@ -67,6 +70,7 @@ const dictionaries = {
     applications: enApplications,
     connect: enConnect,
     content: enContent,
+    coverage: enCoverage,
     countries: enCountries,
     hero: enHero,
     job: enJob,
@@ -83,6 +87,7 @@ const dictionaries = {
     applications: esApplications,
     connect: esConnect,
     content: esContent,
+    coverage: esCoverage,
     countries: esCountries,
     hero: esHero,
     job: esJob,
@@ -99,6 +104,7 @@ const dictionaries = {
     applications: ptApplications,
     connect: ptConnect,
     content: ptContent,
+    coverage: ptCoverage,
     countries: ptCountries,
     hero: ptHero,
     job: ptJob,

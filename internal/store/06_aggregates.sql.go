@@ -11,6 +11,98 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countCoverageByBoard = `-- name: CountCoverageByBoard :many
+SELECT j.source, count(*) AS open_jobs
+FROM jobs j
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND j.source = ANY($1::text[])
+GROUP BY j.source
+ORDER BY open_jobs DESC, j.source
+`
+
+type CountCoverageByBoardRow struct {
+	Source   string `db:"source" json:"source"`
+	OpenJobs int64  `db:"open_jobs" json:"open_jobs"`
+}
+
+// No company-status filter: a board's postings belong to `discovered`
+// board-employer companies (RecordBoardEmployer), so counting is by source.
+func (q *Queries) CountCoverageByBoard(ctx context.Context, boardKeys []string) ([]CountCoverageByBoardRow, error) {
+	rows, err := q.db.Query(ctx, countCoverageByBoard, boardKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCoverageByBoardRow
+	for rows.Next() {
+		var i CountCoverageByBoardRow
+		if err := rows.Scan(&i.Source, &i.OpenJobs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countCoverageByCompany = `-- name: CountCoverageByCompany :many
+
+SELECT c.name, count(*) AS open_jobs
+FROM jobs j
+JOIN companies c ON c.id = j.company_id
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND c.status = 'active'
+GROUP BY c.name
+ORDER BY open_jobs DESC, c.name
+`
+
+type CountCoverageByCompanyRow struct {
+	Name     string `db:"name" json:"name"`
+	OpenJobs int64  `db:"open_jobs" json:"open_jobs"`
+}
+
+// Coverage page (PRD F9). Every query carries the visibility predicate
+// literally (visibility_test.go scans for it) and never reads added_jobs (F18).
+// Active companies only. Two active companies with one name merge into one
+// row: acceptable for a public count of open jobs.
+func (q *Queries) CountCoverageByCompany(ctx context.Context) ([]CountCoverageByCompanyRow, error) {
+	rows, err := q.db.Query(ctx, countCoverageByCompany)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCoverageByCompanyRow
+	for rows.Next() {
+		var i CountCoverageByCompanyRow
+		if err := rows.Scan(&i.Name, &i.OpenJobs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countCoverageTotal = `-- name: CountCoverageTotal :one
+SELECT count(*)
+FROM jobs j
+LEFT JOIN companies c ON c.id = j.company_id
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND (c.status = 'active' OR j.source = ANY($1::text[]))
+`
+
+// Each job once: its company is active, or its source is an enabled board.
+func (q *Queries) CountCoverageTotal(ctx context.Context, boardKeys []string) (int64, error) {
+	row := q.db.QueryRow(ctx, countCoverageTotal, boardKeys)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getCountryStats = `-- name: GetCountryStats :one
 
 SELECT date, country, stats_json

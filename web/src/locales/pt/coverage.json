@@ -1,0 +1,50 @@
+{
+  "title": "Cobertura: países, sites de vagas e empresas que lemos",
+  "description": "Quantas vagas de tecnologia abertas a TechLatam tem hoje, por país, site de vagas e empresa. Apenas números, atualizados diariamente.",
+  "breadcrumb": "Cobertura",
+  "heading": "O que cobrimos",
+  "intro": "Os países, sites de vagas e empresas de onde lemos vagas, com quantas vagas abertas cada um tem hoje.",
+  "updated": "Atualizado diariamente · última atualização {date} · apenas números, sem vagas",
+  "updatedNoDate": "Atualizado diariamente · apenas números, sem vagas",
+  "stats": {
+    "total": {
+      "label": "Vagas abertas",
+      "note": "Contadas uma só vez, entre os sites e empresas abaixo"
+    },
+    "countries": {
+      "label": "Países",
+      "note": "Com pelo menos uma vaga para a qual dá para se candidatar de lá"
+    },
+    "boards": {
+      "label": "Sites de vagas",
+      "note": "Os sites que lemos agora"
+    },
+    "companies": {
+      "label": "Empresas",
+      "note": "Com pelo menos uma vaga aberta"
+    }
+  },
+  "countries": {
+    "heading": "Por país",
+    "jobsCount": "{count} vagas"
+  },
+  "boards": {
+    "heading": "Por site de vagas",
+    "jobsCount": "{count} vagas"
+  },
+  "companies": {
+    "heading": "Por empresa",
+    "jobsCount": "{count} vagas",
+    "scrollLabel": "Empresas com vagas abertas, lista com rolagem",
+    "showAll": "Ver todas ({count})",
+    "showFewer": "Ver menos"
+  },
+  "empty": {
+    "heading": "Ainda sem números",
+    "body": "Ainda estamos reunindo a cobertura. Volte depois da próxima atualização diária."
+  },
+  "links": {
+    "fromSources": "Ver as vagas abertas de cada site e empresa",
+    "fromCountries": "Ver todos os países, sites e empresas que cobrimos"
+  }
+}
