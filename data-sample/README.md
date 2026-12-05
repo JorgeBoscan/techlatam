@@ -69,4 +69,8 @@ The sample is invented: `dev-admin@example.test` and the companies are not real.
 | source name `getonboard` | `getonbrd` |
 
 `prod.tfvars` no longer belongs in the data repository. `companies/seed.yaml` and
-`sources/limits.yaml` stay valid until the loader switches to `settings/`; then they are removed.
+`sources/limits.yaml` are gone: they are no longer read or valid.
+
+Only `.yaml` files are data. The validator and the refresh ignore, without reading them, every
+path with a dot-prefixed folder or file name (`.git`, `.github`, `.claude`, `.editorconfig`) and every
+file that is not `.yaml` (`README.md`, `AGENTS.md`, `LICENSE`, ...). A `.yaml` file with no schema is an error, and so is a `.yml` or `.YAML` file outside a dot-folder (use `.yaml`).

@@ -40,6 +40,8 @@ import (
 	"strings"
 	"testing/fstest"
 	"time"
+
+	"github.com/JorgeBoscan/techlatam/internal/datafile"
 )
 
 const (
@@ -79,11 +81,10 @@ var (
 	errRedirect = errors.New("redirect refused")
 	errHost     = errors.New("host not allowed")
 
-	repoRe  = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
-	refRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)
-	shaRe   = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
-	badRef  = []string{"..", "//", ".lock/", "@{"}
-	skipped = []string{".github", "README.md"} // top-level names that are not settings
+	repoRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+	refRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)
+	shaRe  = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+	badRef = []string{"..", "//", ".lock/", "@{"}
 )
 
 // Fetcher reads one repository ref. Build it with [New]; tests override the
@@ -271,11 +272,12 @@ func (c *client) listFiles(ctx context.Context, repo, sha string) ([]treeEntry, 
 	var files []treeEntry
 	var total int64
 	for _, e := range tree.Tree {
-		if e.Type != "blob" || isSkipped(e.Path) {
-			continue
+		keep, err := keepEntry(e)
+		if err != nil {
+			return nil, err
 		}
-		if !validEntry(e) {
-			return nil, fmt.Errorf("%w: malformed tree entry", ErrUpstream)
+		if !keep {
+			continue
 		}
 		if len(files) >= c.f.MaxFiles || e.Size > c.f.MaxBytes-total {
 			return nil, fmt.Errorf("%w: over %d files or %d bytes", ErrTooLarge, c.f.MaxFiles, c.f.MaxBytes)
@@ -286,17 +288,27 @@ func (c *client) listFiles(ctx context.Context, repo, sha string) ([]treeEntry, 
 	return files, nil
 }
 
-func validEntry(e treeEntry) bool {
-	return fs.ValidPath(e.Path) && e.Path != "." && shaRe.MatchString(e.SHA) && e.Size >= 0
+// keepEntry says whether e is a file to fetch. The path is checked first, then
+// the shared rule drops what is not a data file before its sha or size is looked
+// at: such an entry is never fetched or counted.
+func keepEntry(e treeEntry) (bool, error) {
+	if e.Type != "blob" {
+		return false, nil
+	}
+	if !fs.ValidPath(e.Path) || e.Path == "." {
+		return false, fmt.Errorf("%w: malformed tree entry", ErrUpstream)
+	}
+	if datafile.Ignored(e.Path) {
+		return false, nil
+	}
+	if !validEntry(e) {
+		return false, fmt.Errorf("%w: malformed tree entry", ErrUpstream)
+	}
+	return true, nil
 }
 
-func isSkipped(p string) bool {
-	for _, s := range skipped {
-		if p == s || strings.HasPrefix(p, s+"/") {
-			return true
-		}
-	}
-	return false
+func validEntry(e treeEntry) bool {
+	return shaRe.MatchString(e.SHA) && e.Size >= 0
 }
 
 // getJSON fetches path and decodes at most limit bytes of JSON into out.

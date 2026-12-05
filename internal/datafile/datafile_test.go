@@ -54,11 +54,10 @@ func TestValidate_CommittedSamplesPass(t *testing.T) {
 // path (or a mapping entry that drifts from the real file layout) is caught
 // rather than silently never exercised.
 //
-// "sources/limits.yaml" (v0-02-ingestion's WP02) is in SchemaByPath below
-// but §19's list does not mention it yet; updating that doc is WP11's.
+// The old-layout files companies/seed.yaml and sources/limits.yaml are gone: the
+// companies and the sources live under settings/ (patternRules).
 func TestSchemaByPath_MatchesArchitectureList(t *testing.T) {
 	want := []string{
-		"companies/seed.yaml",
 		"parsing/rules.yaml",
 		"parsing/red_flags.yaml",
 		"geo/aliases.yaml",
@@ -66,7 +65,6 @@ func TestSchemaByPath_MatchesArchitectureList(t *testing.T) {
 		"taxonomy/skill_aliases.yaml",
 		"taxonomy/skill_relations.yaml",
 		"scoring/weights.yaml",
-		"sources/limits.yaml",
 	}
 	sort.Strings(want)
 
@@ -183,27 +181,8 @@ func firstMapValue(t *testing.T, v any) (string, map[string]any) {
 	return "", nil
 }
 
-// firstSourceItem drills into sources/limits.yaml's top-level map and
-// returns the first element of its "sources" list, failing if the shape
-// isn't what the schema requires.
-func firstSourceItem(t *testing.T, v any) map[string]any {
-	t.Helper()
-	root, ok := v.(map[string]any)
-	if !ok {
-		t.Fatalf("value is not a map: %#v", v)
-	}
-	return firstMapItem(t, root["sources"])
-}
-
 func TestValidate_Mutations_RequiredFieldRemoved(t *testing.T) {
 	cases := map[string]mutation{
-		"companies/seed.yaml": {
-			name: "remove board from first company",
-			apply: func(t *testing.T, v any) string {
-				delete(firstMapItem(t, v), "board")
-				return "board"
-			},
-		},
 		"parsing/rules.yaml": {
 			name: "remove pattern from first rule",
 			apply: func(t *testing.T, v any) string {
@@ -230,13 +209,6 @@ func TestValidate_Mutations_RequiredFieldRemoved(t *testing.T) {
 			apply: func(t *testing.T, v any) string {
 				delete(firstMapItem(t, v), "weight")
 				return "weight"
-			},
-		},
-		"sources/limits.yaml": {
-			name: "remove host from first source",
-			apply: func(t *testing.T, v any) string {
-				delete(firstSourceItem(t, v), "host")
-				return "host"
 			},
 		},
 		// geo/aliases.yaml and taxonomy/skill_aliases.yaml are open
@@ -291,13 +263,6 @@ func TestValidate_Mutations_RequiredFieldRemoved(t *testing.T) {
 
 func TestValidate_Mutations_WrongType(t *testing.T) {
 	cases := map[string]mutation{
-		"companies/seed.yaml": {
-			name: "source is a number instead of a string",
-			apply: func(t *testing.T, v any) string {
-				firstMapItem(t, v)["source"] = 42
-				return ""
-			},
-		},
 		"parsing/rules.yaml": {
 			name: "lang is not one of en/es/pt",
 			apply: func(t *testing.T, v any) string {
@@ -362,13 +327,6 @@ func TestValidate_Mutations_WrongType(t *testing.T) {
 				return ""
 			},
 		},
-		"sources/limits.yaml": {
-			name: "kind is not one of ats/board",
-			apply: func(t *testing.T, v any) string {
-				firstSourceItem(t, v)["kind"] = "scraper"
-				return ""
-			},
-		},
 	}
 
 	runMutationTable(t, cases)
@@ -416,7 +374,7 @@ func TestValidate_UnmappedFileFails(t *testing.T) {
 	dir := t.TempDir()
 	copySampleDir(t, dir)
 
-	extra := filepath.Join(dir, "companies", "extra.yaml")
+	extra := filepath.Join(dir, "geo", "extra.yaml")
 	if err := os.WriteFile(extra, []byte("foo: bar\n"), 0o600); err != nil {
 		t.Fatalf("write extra file: %v", err)
 	}
@@ -426,7 +384,7 @@ func TestValidate_UnmappedFileFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("Validate() = nil for a directory with an unmapped file, want an error")
 	}
-	if !strings.Contains(err.Error(), "companies/extra.yaml") {
+	if !strings.Contains(err.Error(), "geo/extra.yaml") {
 		t.Errorf("error %q does not name the unmapped file", err.Error())
 	}
 }
