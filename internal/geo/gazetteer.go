@@ -6,8 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"regexp"
 	"slices"
 	"sort"
@@ -65,6 +64,12 @@ var readKinds = map[string]bool{KindExclusion: true, KindRemote: true, KindSepar
 var wholeWords = map[string]bool{KindRemote: true, KindSeparator: true}
 
 // PlaceKind says what a text turned out to be.
+// knownCodes is the set of current ISO country codes, built on first use.
+var knownCodes = sync.OnceValue(func() map[string]bool {
+	codes, _, _ := countryNames()
+	return codes
+})
+
 type PlaceKind string
 
 // Region is a named set of countries, as stored in the regions table.
@@ -95,10 +100,10 @@ type Gazetteer struct {
 }
 
 // Load reads geo/aliases.yaml, geo/regions.yaml and the location_exclusion, location_remote, location_separator and
-// work_mode rules of parsing/rules.yaml from dir.
+// work_mode rules of parsing/rules.yaml from fsys (a settings set's files, or a folder through os.DirFS).
 // The files are checked against their schemas first; the region check is not run, so data without LATAM or
 // worldwide loads (such a place is then reported as MissingRegion).
-func Load(dir string) (*Gazetteer, error) {
+func Load(fsys fs.FS) (*Gazetteer, error) {
 	v, err := validator()
 	if err != nil {
 		return nil, fmt.Errorf("geo: schemas: %w", err)
@@ -111,7 +116,7 @@ func Load(dir string) (*Gazetteer, error) {
 		out any
 	}{{aliasesFile, &aliases}, {regionsFile, &regions}, {rulesFile, &rules}}
 	for _, f := range files {
-		if err := readFile(dir, f.rel, v, f.out); err != nil {
+		if err := readFile(fsys, f.rel, v, f.out); err != nil {
 			return nil, err
 		}
 	}
@@ -119,12 +124,11 @@ func Load(dir string) (*Gazetteer, error) {
 }
 
 // readFile validates one file and decodes its first YAML document into out. Errors never show contents.
-func readFile(dir, rel string, v *schema.Validator, out any) error {
-	path := filepath.Join(dir, filepath.FromSlash(rel))
-	if err := datafile.ValidateFile(path, rel, datafile.SchemaByPath[rel], v); err != nil {
+func readFile(fsys fs.FS, rel string, v *schema.Validator, out any) error {
+	if err := datafile.ValidateFile(fsys, rel, datafile.SchemaByPath[rel], v); err != nil {
 		return err
 	}
-	raw, err := os.ReadFile(path) //nolint:gosec // dir is the configured data folder, rel is one of three constants
+	raw, err := fs.ReadFile(fsys, rel)
 	if err != nil {
 		return fmt.Errorf("%s: read failed", rel)
 	}
@@ -343,6 +347,10 @@ func (g *Gazetteer) known(key string) Place {
 	}
 	return Place{Kind: Unresolved}
 }
+
+// KnownCountry says whether code is a current ISO 3166 country, by the same test the gazetteer uses for its
+// country names: upper case, two letters, not a withdrawn, merged or reserved code.
+func KnownCountry(code string) bool { return knownCodes()[code] }
 
 // countryNames lists the current ISO countries, as codes and as names in English, Spanish and Portuguese.
 // A code counts only if x/text calls it a country, it is its own canonical form (so not a withdrawn or merged

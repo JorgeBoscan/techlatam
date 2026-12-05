@@ -36,6 +36,7 @@ type AdminAudit struct {
 	Reason      string             `db:"reason" json:"reason"`
 	DetailsJson []byte             `db:"details_json" json:"details_json"`
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	Actor       string             `db:"actor" json:"actor"`
 }
 
 type AiRanking struct {
@@ -151,6 +152,12 @@ type Job struct {
 	LastSeenAt  pgtype.Timestamptz `db:"last_seen_at" json:"last_seen_at"`
 	MissedRuns  int32              `db:"missed_runs" json:"missed_runs"`
 	ClosedAt    pgtype.Timestamptz `db:"closed_at" json:"closed_at"`
+	// Null = not skipped. Otherwise {setting, layer, value, settings_set_id}: the first rule of the active settings set that skips this job.
+	SkipReason    []byte      `db:"skip_reason" json:"skip_reason"`
+	SettingsSetID pgtype.UUID `db:"settings_set_id" json:"settings_set_id"`
+	Department    pgtype.Text `db:"department" json:"department"`
+	Language      pgtype.Text `db:"language" json:"language"`
+	EmployerID    pgtype.Text `db:"employer_id" json:"employer_id"`
 }
 
 type JobFeature struct {
@@ -234,6 +241,17 @@ type ServiceReview struct {
 	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
+// Validated settings sets (v0-09). Earlier sets are kept for audit; the partial unique index settings_sets_one_active allows exactly one active.
+type SettingsSet struct {
+	ID          pgtype.UUID        `db:"id" json:"id"`
+	Origin      string             `db:"origin" json:"origin"`
+	Files       []byte             `db:"files" json:"files"`
+	LoadedBy    string             `db:"loaded_by" json:"loaded_by"`
+	LoadedAt    pgtype.Timestamptz `db:"loaded_at" json:"loaded_at"`
+	Active      bool               `db:"active" json:"active"`
+	ContentHash string             `db:"content_hash" json:"content_hash"`
+}
+
 type SkillRelation struct {
 	A      string         `db:"a" json:"a"`
 	B      string         `db:"b" json:"b"`
@@ -289,7 +307,7 @@ type UnknownTerm struct {
 	LastSeenAt pgtype.Timestamptz `db:"last_seen_at" json:"last_seen_at"`
 }
 
-// One row per account. No role/is_admin column: the Cognito "admin" group (cognito:groups claim) is the only source of truth for authorization (ARCHITECTURE §16). Adding a role column here would create a second, drifting authority — do not add one.
+// One row per account. No role/is_admin column: admins are the verified emails in the data repo's global settings (admin_emails), decided once per request by the auth middleware behind one seam (ARCHITECTURE §16). Adding a role column here would create a second, drifting authority — do not add one.
 type User struct {
 	ID         pgtype.UUID        `db:"id" json:"id"`
 	CognitoSub pgtype.Text        `db:"cognito_sub" json:"cognito_sub"`

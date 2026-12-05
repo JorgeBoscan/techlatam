@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -42,28 +43,38 @@ func TestOpenPool_NeverCarriesConnectionText(t *testing.T) {
 	}
 }
 
-// A broken source-limits file is a startup error that names the step and never the file's contents: an unknown
-// field, a duplicate key and a bad anchor each quote what they found.
-func TestExecute_LimitsFileNeverReachesTheError(t *testing.T) {
-	cases := map[string]string{
-		"unknown field":  "run:\n  " + quotedText + ": 1\n",
-		"duplicate key":  quotedText + ": 1\n" + quotedText + ": 2\nrun:\n",
-		"anchor not set": "run:\n  request_timeout: *" + quotedText + "\n",
+// A set whose limits break a rule is a startup error that names the step and never the set's contents. Such a set
+// cannot be activated, so it is stored directly, as a set stored before the rule existed would be.
+func TestExecute_BrokenLimitsNeverReachTheError(t *testing.T) {
+	cases := map[string]struct{ old, replacement string }{
+		"per-host above global":    {"per_host_concurrency: 5", "per_host_concurrency: 25"},
+		"request above task limit": {"request_timeout: 30s", "request_timeout: 3m"},
 	}
-	for name, replacement := range cases {
+	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			dir := dataCopy(t, "sources/limits.yaml", "run:\n", replacement)
+			pool := freshPool(t)
+			requests := countingSources(t)
+			m := sampleWith(t, "settings/global.yaml", c.old, c.replacement)
+			m["settings/global.yaml"] = &fstest.MapFile{
+				Data: []byte(
+					strings.Replace(string(m["settings/global.yaml"].Data), "hola@techlatam.dev", quotedText, 1),
+				),
+			}
+			storeActive(t, pool, m)
 
-			err := execute(context.Background(), &config.Config{DataDir: dir}, nil, &bytes.Buffer{})
+			err := execute(context.Background(), pool, &bytes.Buffer{})
 
 			if err == nil || exitCode(err) != exitStartupFailed {
 				t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
 			}
 			if strings.Contains(err.Error(), quotedText) {
-				t.Errorf("the limits file's contents reached the error: %q", err)
+				t.Errorf("the set's contents reached the error: %q", err)
 			}
 			if !strings.Contains(err.Error(), "source limits") || !strings.Contains(err.Error(), "error type") {
 				t.Errorf("the step or the error type is missing: %q", err)
+			}
+			if requests.Load() != 0 {
+				t.Error("requests were made before the limits were checked")
 			}
 		})
 	}

@@ -51,9 +51,12 @@ var (
 			"exclusion",
 		) + rule(geo.KindExclusion, "es", edged("sin"), "exclusion") +
 		rule(geo.KindExclusion, "es", edged("menos"), "exclusion")
-	barring    = rule(geo.KindExclusion, "en", "(?i)barring", "exclusion")
-	remoteWord = rule(geo.KindRemote, "es", "(?i)remot[oa]", "remote")
-	orWords    = rule(geo.KindSeparator, "es", "(?i)o", "or") + rule(geo.KindSeparator, "pt", "(?i)ou", "or")
+	barring = rule(geo.KindExclusion, "en", "(?i)barring", "exclusion")
+	// The English words are data too (FR-008): no word list stays in the rules.
+	remoteEn   = rule(geo.KindRemote, "en", "(?i)remote", "remote")
+	orEn       = rule(geo.KindSeparator, "en", "(?i)or", "or")
+	remoteWord = remoteEn + rule(geo.KindRemote, "es", "(?i)remot[oa]", "remote")
+	orWords    = orEn + rule(geo.KindSeparator, "es", "(?i)o", "or") + rule(geo.KindSeparator, "pt", "(?i)ou", "or")
 	// workModes are the work_mode entries the parser reads too; the rules skip them as no place ("Chile (Hybrid)").
 	workModes = rule(geo.KindWorkMode, "en", "(?i)\\\\bhybrid\\\\b", "hybrid") +
 		rule(geo.KindWorkMode, "en", "(?i)on-?site|in[- ]office", "onsite") +
@@ -67,10 +70,11 @@ var datasets = map[string][3]string{
 	noLatam:   {aliases, worldRegion, exclusions + remoteWord + orWords + workModes},
 	noWorld:   {aliases, latamRegion, exclusions + remoteWord + orWords + workModes},
 	noAliases: {"Home: Chile\n", latamRegion + worldRegion, exclusions + remoteWord + orWords + workModes},
-	custom:    {aliases, latamRegion + worldRegion, barring + workModes},
-	noRemote:  {aliases, latamRegion + worldRegion, exclusions + orWords + workModes},
-	// The data has no separator words, so "o" and "ou" split nothing (only the English "or" in code does).
-	noSeps: {aliases, latamRegion + worldRegion, exclusions + remoteWord + workModes},
+	custom:    {aliases, latamRegion + worldRegion, barring + remoteEn + orEn + workModes},
+	noRemote:  {aliases, latamRegion + worldRegion, exclusions + remoteEn + orWords + workModes},
+	// The data has no Spanish or Portuguese separator words, so "o" and "ou" split nothing
+	// (only the English "or" does).
+	noSeps: {aliases, latamRegion + worldRegion, exclusions + remoteWord + orEn + workModes},
 	orAlias: {
 		aliases + "Uno o Dos: Chile\n", latamRegion + worldRegion, exclusions + remoteWord + orWords + workModes,
 	},
@@ -149,7 +153,7 @@ func dataset(name string) (*geo.Gazetteer, error) {
 			return nil, err
 		}
 	}
-	return geo.Load(dir)
+	return geo.Load(os.DirFS(dir))
 }
 
 // Check runs the suite against an evaluator and returns every failure; nil means it passed.

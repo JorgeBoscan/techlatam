@@ -1,0 +1,18 @@
+# Invented companies only; never a real company's name or details.
+- name: Northwind Software
+  match: [{ site: greenhouse, id: northwind-software }]
+  note: Sample company on Greenhouse for local testing.
+- name: Quetzal Labs
+  match: [{ site: lever, id: quetzal-labs }]
+- name: Jacaranda Systems
+  match: [{ site: ashby, id: jacaranda-systems }]
+- name: Example Labs
+  match: [{ site: lever, id: examplelabs }, { site: getonbrd, id: "1234" }]
+  allowed_work_modes: [remote, hybrid]
+  add_exclude_title_keywords: [manager]
+- name: Cedro Data
+  match: [{ site: greenhouse, id: cedro-data }]
+  exclude_title_keywords: [sales] # replaces the layers below it
+- name: Paused Co
+  match: [{ site: ashby, id: paused-co }]
+  enabled: false

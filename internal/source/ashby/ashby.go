@@ -74,6 +74,7 @@ type job struct {
 	Address            json.RawMessage `json:"address"`
 	WorkplaceType      json.RawMessage `json:"workplaceType"`
 	Compensation       json.RawMessage `json:"compensation"`
+	Department         json.RawMessage `json:"department"`
 }
 
 // New builds Ashby's source.Source from the one client every source task
@@ -166,7 +167,9 @@ func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejecti
 // facts passes on what Ashby sends beyond the description, as sent. Every
 // place is a name, including address.postalAddress.addressCountry, which
 // Ashby sends as a country name and not a code, so no country code is
-// produced. The work mode is workplaceType; isRemote is not read.
+// produced. The work mode is workplaceType; isRemote is not read. The
+// department is the posting's department; its team and any language are not
+// read (Ashby sends no language).
 func facts(j job) source.Facts {
 	var places source.Places
 	places.Location(j.Location)
@@ -185,6 +188,7 @@ func facts(j job) source.Facts {
 		CountryCodes: codes,
 		WorkMode:     source.WorkMode(j.WorkplaceType),
 		Salary:       salary(j.Compensation),
+		Department:   source.Department(j.Department),
 	}
 }
 

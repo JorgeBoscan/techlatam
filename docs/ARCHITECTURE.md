@@ -108,11 +108,14 @@ Everything runs locally (Docker Compose) until the AWS deploy step. Infrastructu
 | `BlobStore` (backups, exports) | Local folder | S3 |
 | `Mailer` | Mailpit (local inbox UI) | SES |
 | `Secrets` | `.env` (never committed) | SSM Parameter Store (the API reads the database address from it once, at startup) |
+| Settings fetch (the private data repo) | `admin load-data ./data-sample` reads a folder; no network | `internal/settings/github` reads the one configured private data repo from `api.github.com` at an admin's request (`admin refresh-config` or `POST /v1/admin/settings/refresh`): read-only, token from Parameter Store, no redirects, size and time limits (§16, §19) |
 | `Tracer` | No-op implementation (spans created and discarded) | Same seam, with an exporter once tracing ships (§17) |
 | `Auth` | Dev login (bearer `dev-admin` / `dev-user`, two built-in fake people); personal tokens from v0-05 | Cognito + Google; MCP OAuth (not built yet: until it is, MCP on AWS answers 401 to every request) |
 | HTTP API and MCP server | Go HTTP servers on `localhost` | Same handlers in Lambda behind API Gateway |
 | Website | Next.js dev server | Static export on S3 + CloudFront |
 | Cost guards | AI caps (F12) | Throttling, reserved concurrency, budgets, kill switch (§16) |
+
+The settings fetch sits next to the source client as the only other outbound call besides sign-in: the base address is a constant, the repository and ref come from configuration, and a request or a token can never change them. No other package builds an HTTP client (a test over the source tree enforces the allowlist).
 
 Claude Code can connect to an HTTP MCP server on `localhost`, so MCP can be tested end to end before AWS.
 
@@ -379,7 +382,7 @@ Source policy and per-source conditions: PRD §8.
 - `profile_history(id, user_id, cv_json, schema_version, created_at)`
 - `user_prefs(user_id, weights_json, digest_enabled, threshold, updated_at)`
 - `api_tokens(id, user_id, hash, created_at, last_used_at, revoked_at)`
-- `companies(id, name, source, board, status[discovered|active|disabled], discovered_via, note, last_ok_at)` — loaded from `companies/seed.yaml`; snapshot fields in the seed (e.g., `latam_jobs`) are informational and ignored by the loader
+- `companies(id, name, source, board, status[discovered|active|disabled], discovered_via, note, last_ok_at)` — the company entries of the active settings set (`settings/companies/*.yaml`); fields of an entry that no attribute names are refused at load time
 - `jobs(id, company_id, source, external_id, url UNIQUE, title, summary, content_hash, status[open|closed], posted_at, first_seen_at, last_seen_at, missed_runs, closed_at)`
 - `job_features(job_id, features_json, eligibility_json, sources_json, rules_version, parsed_at)` — `features_json` and `eligibility_json` are written with the job's source object in one transaction; `rules_version` is a hash of the parser, gazetteer and evaluator versions, and null for a job whose parsing crashed (it is retried); only the job's first source writes the row
 - `user_jobs(user_id, job_id, score, breakdown_json, confidence, why, status, discard_reason, updated_at)`
@@ -406,7 +409,7 @@ Source policy and per-source conditions: PRD §8.
 - **Auth on every path that costs money.** Public surface: static site + health check. Every API route needs a Cognito ID token or a personal token (personal tokens arrive with mission v0-05; until then a bearer that is not a JWT gets 401). Tokens are stored hashed. The API checks ID tokens, not access tokens, locally against the pool's signing keys, which are cached and refreshed at most once a minute; if the keys cannot be fetched, the request is refused.
 - **Roles:** `user` and `admin`. Admins are the verified emails listed in the data repo's global settings (`admin_emails`), read through the active settings (mission v0-09; §19). The API decides the role once per request: the ID token's `email` must match the list and `email_verified` must be true. The check sits behind one seam (`AdminSource`); if anyone besides the maintainer ever gets write access to the data repo, admins move to a Cognito group (`admin`, from the `cognito:groups` claim) by swapping that seam. Admin changes reach the audit trail through the data repo's history and the settings refresh. MFA for admins sits on each admin's Google account (2-Step Verification), not on the Cognito pool: pool-wide MFA is inert for Google-federated sign-in, so the service's own TOTP, enforced on every admin session, arrives later with the admin area (PRD §12.2; `infra/modules/auth/README.md`). Admin endpoints live under `/v1/admin/*`, guarded by middleware that requires a signed-in session with the admin role; **personal access tokens are rejected on every admin route**, so MCP never has admin access. Locally, dev login accepts the bearer `dev-admin` or `dev-user` (fake people at `example.test` addresses); it is refused on AWS.
 - **Admin exemptions:** a single `limits.For(user)` policy returns the per-user limits (CV cooldown and correction window, monthly AI ranking, added jobs, per-user and per-token rate limits); for admins it returns no limits. Global guards (F12 monthly AI budget, kill switch, API Gateway throttling) never consult the role. Tests cover both roles.
-- **Admin audit:** every admin action writes `admin_audit` in the same transaction; the table is insert-only for the application role.
+- **Admin audit:** every admin action writes `admin_audit` in the same transaction; the table is insert-only for the application role. A command-line run has no user id: its rows carry `actor` = `cli:<operating-system user>`; the settings refresh endpoint writes `actor` = `user:<admin id>`. The settings refresh and load write a row for every attempt, including a failed or unchanged one, never with the token or a value from a file.
 - **Throttling:** API Gateway stage/route throttling (start ~10 req/s, small burst); reserved concurrency on every Lambda (dev's ingest is 0, never running, until ingest is deployed on AWS; prod must not be applied before the account limit is at least 120); per-user and per-token limits.
 - **Paid resources:** SES at most one email per user per day; Neon free plan (stops at limits); AI only in F12 with caps.
 - **Added jobs (F18):** per-user daily and total limits (config); every query on `added_jobs` is scoped by `user_id`; a test asserts no endpoint or tool returns another user's added jobs.
@@ -470,8 +473,9 @@ The engine is code; what makes it accurate is the curated data it reads.
 
 **Data repo (`techlatam-data`)** — always private:
 ```
-companies/seed.yaml            companies to fetch and their ATS/board
-sources/limits.yaml            per-source rate, concurrency, timeouts and excerpt cap (D-5)
+settings/global.yaml           run limits, admin emails, user cap, words, global attribute defaults
+settings/sites/<site>.yaml     one job site per file (host, rate, attribution, its attributes)
+settings/companies/*.yaml      company entries: which board to fetch and its attributes
 parsing/rules.yaml             patterns that turn posting text into fields
 parsing/red_flags.yaml         phrases that make a job ineligible
 geo/aliases.yaml               alternative names for countries/cities
@@ -480,11 +484,12 @@ taxonomy/skill_aliases.yaml    golang → Go, k8s → Kubernetes
 taxonomy/skill_relations.yaml  related-skill weights
 scoring/weights.yaml           scoring weights per role family
 ```
-- Same formats as `/data-sample`, validated by the same schemas.
-- Never contains user data, job postings or secrets, with one exception: the maintainer-kept list of admin emails in the global settings.
-- `admin load-data <path>` validates and upserts the files into the database; the deploy pipeline loads the private repo, local runs and public CI load `/data-sample`.
+- Same formats as `/data-sample`, validated by the same schemas. Settings layer: global defaults, then the job site, then the company; the most specific layer wins.
+- Never contains user data, job postings, secrets or Terraform values (no `prod.tfvars`): real Terraform values live in GitHub environment variables or Parameter Store. The one exception is the maintainer-kept list of admin emails in the global settings.
+- A settings set is stored as one row in Postgres (`settings_sets`); exactly one is active. Ingestion and the API read the active set, not a folder. Activation validates every file first, then switches in one transaction, then re-checks the open jobs against the new set; a bad set changes nothing.
+- `admin load-data <path>` validates a local folder and activates it (local runs and public CI use `/data-sample`). `admin refresh-config` and `POST /v1/admin/settings/refresh` fetch the private data repo from GitHub and activate it. The deploy pipeline runs the refresh instead of loading a checkout, and the data repo is never checked out into this one.
+- The outbound exception for that fetch, in the maintainer-approved words of AGENTS.md: "Never fetch user-provided URLs. Outbound HTTP only in source adapters, to configured source hosts, with two exceptions, each fixed by configuration and never by a request or a token: (1) **settings refresh**: reading the one configured private data repo from `api.github.com`, read-only, with a token from AWS Parameter Store, following no redirects, with size and time limits; (2) **sign-in**: fetching Cognito's public signing keys from the one configured address; the keys are cached and size-limited, and a fetch failure refuses the request instead of letting it through."
 - Runtime findings (discovered companies, unknown terms, unresolved locations) stay in the database until promoted with `admin export-data` and reviewed by the maintainer.
-- The deploy pipeline checks out `techlatam-data` to `./data` and runs `admin load-data ./data`; `/data/` is gitignored, so a local checkout of the private repo can never be committed here. Local runs and public CI keep `DATA_DIR=./data-sample`.
 - Before making the code repo public: check the git history for secrets and private data (`gitleaks`, history review), confirm `LICENSE.md` is present.
 
 **Design records.** `docs/DECISIONS.md` is the running log: one line per decision, written in the pull request that makes it. A decision that needs more than a line — because it had real alternatives and lasting consequences — also gets a record in **`docs/adr/`**, numbered and never renumbered (`0001-serverless-over-containers.md`), one page holding context, the options considered, the decision and its consequences. A superseded record is marked superseded and kept, never deleted or edited into agreement with what replaced it. The log is for every decision; `docs/adr/` is for the few worth a page.
@@ -493,7 +498,7 @@ scoring/weights.yaml           scoring weights per role family
 
 ### 20.1 Terraform
 - **Public:** all modules and environment definitions, variable definitions with descriptions, an `example.tfvars` with fake values, CI checks (`tflint`, `checkov` or `tfsec`).
-- **Private:** Terraform state (encrypted, versioned S3 bucket; never committed); real values (AWS account ID, alert emails, Neon project, domain IDs) in `prod.tfvars` in the data repo or as GitHub environment variables; secrets in Parameter Store.
+- **Private:** Terraform state (encrypted, versioned S3 bucket; never committed); real values (AWS account ID, alert emails, Neon project, domain IDs) as GitHub environment variables or in Parameter Store (never in the data repo, §19); secrets in Parameter Store.
 - **Providers:** `hashicorp/aws`; official Neon provider `neondatabase/neon` (pin the version; beta as of Nov 2026).
 
 ### 20.2 CI safety on a public repo

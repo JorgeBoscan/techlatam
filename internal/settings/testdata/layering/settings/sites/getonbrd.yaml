@@ -1,0 +1,5 @@
+key: getonbrd
+kind: board
+host: www.getonbrd.com
+rate: { requests: 20, per: 5s }
+attribution: Test Board

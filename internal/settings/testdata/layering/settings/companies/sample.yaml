@@ -1,0 +1,15 @@
+- name: Example Labs
+  match: [{ site: lever, id: examplelabs }, { site: getonbrd, id: "1234" }]
+  allowed_work_modes: [remote, hybrid]
+  add_exclude_title_keywords: [manager]
+- name: Cedro Data
+  match: [{ site: lever, id: cedro-data }]
+  exclude_title_keywords: [sales]
+- name: Empty Co
+  match: [{ site: lever, id: empty-co }]
+  exclude_title_keywords: []
+- name: Paused Co
+  match: [{ site: lever, id: paused-co }]
+  enabled: false
+- name: Northwind
+  match: [{ site: greenhouse, id: northwind }]

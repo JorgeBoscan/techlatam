@@ -5,8 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -107,21 +106,22 @@ func shortHash(parts ...string) string {
 	return hex.EncodeToString(sum[:])[:idLength]
 }
 
-// Load reads parsing/rules.yaml and parsing/red_flags.yaml under dir, checks
+// Load reads parsing/rules.yaml and parsing/red_flags.yaml from fsys (a settings set's files, or a folder through
+// os.DirFS), checks
 // them against their schemas, and compiles every rule. Any problem fails the
 // load, naming the file and the entry number and never the content. Rules of
 // an unknown kind are ignored. A red-flag phrase that does not compile as a
 // pattern is matched as plain text, ignoring case.
-func Load(dir string) (*Parser, error) {
+func Load(fsys fs.FS) (*Parser, error) {
 	v, err := schema.New()
 	if err != nil {
 		return nil, fmt.Errorf("load schemas: %w", err)
 	}
-	rules, err := readList[ruleEntry](dir, rulesFile, rulesSchema, v)
+	rules, err := readList[ruleEntry](fsys, rulesFile, rulesSchema, v)
 	if err != nil {
 		return nil, err
 	}
-	flags, err := readList[flagEntry](dir, redFlagsFile, flagsSchema, v)
+	flags, err := readList[flagEntry](fsys, redFlagsFile, flagsSchema, v)
 	if err != nil {
 		return nil, err
 	}
@@ -136,12 +136,11 @@ func Load(dir string) (*Parser, error) {
 }
 
 // readList validates one data file, then reads its first YAML document.
-func readList[T any](dir, rel, schemaName string, v *schema.Validator) ([]T, error) {
-	path := filepath.Join(dir, filepath.FromSlash(rel))
-	if err := datafile.ValidateFile(path, rel, schemaName, v); err != nil {
+func readList[T any](fsys fs.FS, rel, schemaName string, v *schema.Validator) ([]T, error) {
+	if err := datafile.ValidateFile(fsys, rel, schemaName, v); err != nil {
 		return nil, err
 	}
-	raw, err := os.ReadFile(path) //nolint:gosec // path is under the caller's data directory, not user input
+	raw, err := fs.ReadFile(fsys, rel)
 	if err != nil {
 		return nil, fmt.Errorf("%s: read: %w", rel, err)
 	}

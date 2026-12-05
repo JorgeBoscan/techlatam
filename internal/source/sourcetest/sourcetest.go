@@ -31,6 +31,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -40,8 +41,11 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 )
 
@@ -53,8 +57,16 @@ import (
 // the one place a source's own places, work mode, salary and extra text go,
 // as sent.
 var allowedRawJobFields = map[string]bool{
-	"SourceKey": true, "ExternalID": true, "URL": true, "Title": true,
-	"RawDescription": true, "PostedAt": true, "EmployerName": true, "Attribution": true, "Facts": true,
+	"SourceKey":      true,
+	"ExternalID":     true,
+	"URL":            true,
+	"Title":          true,
+	"RawDescription": true,
+	"PostedAt":       true,
+	"EmployerName":   true,
+	"EmployerID":     true,
+	"Attribution":    true,
+	"Facts":          true,
 }
 
 // routes maps a real source hostname (e.g. "boards-api.greenhouse.io") to
@@ -407,10 +419,7 @@ func NewClientForFixture(t *testing.T, sourceKey, fixturePath string) (*source.C
 // per variant.
 func NewClientForBody(t *testing.T, sourceKey string, body []byte) (*source.Client, *Requests, func()) {
 	t.Helper()
-	limits, err := source.LoadLimits(dataSampleDir())
-	if err != nil {
-		t.Fatalf("LoadLimits(data-sample): %v", err)
-	}
+	limits := LimitsFor(t, nil)
 	sl, found := limits.Lookup(sourceKey)
 	if !found {
 		t.Fatalf("data-sample limits has no source %q", sourceKey)
@@ -425,6 +434,41 @@ func NewClientForBody(t *testing.T, sourceKey string, body []byte) (*source.Clie
 	registerRoute(sl.Host, srv.Listener.Addr().String())
 
 	return source.NewClient(limits), reqs, srv.Close
+}
+
+// LimitsFor returns the limits of the data-sample settings set after edit changed its files in memory (nil edit
+// changes nothing), the way production builds them: settings.Load, then source.LimitsFrom.
+func LimitsFor(t *testing.T, edit func(files fstest.MapFS)) source.Limits {
+	t.Helper()
+	sample := os.DirFS(dataSampleDir())
+	files := fstest.MapFS{}
+	err := fs.WalkDir(sample, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, readErr := fs.ReadFile(sample, p)
+		files[p] = &fstest.MapFile{Data: raw}
+		return readErr
+	})
+	if err != nil {
+		t.Fatalf("read data-sample: %v", err)
+	}
+	if edit != nil {
+		edit(files)
+	}
+	validator, err := schema.New()
+	if err != nil {
+		t.Fatalf("schemas: %v", err)
+	}
+	set, err := settings.Load(files, validator)
+	if err != nil {
+		t.Fatalf("settings.Load(data-sample): %v", err)
+	}
+	limits, err := source.LimitsFrom(set)
+	if err != nil {
+		t.Fatalf("LimitsFrom(data-sample): %v", err)
+	}
+	return limits
 }
 
 // registerRoute installs the global dial interceptor (once per test

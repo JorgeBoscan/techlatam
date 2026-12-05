@@ -1,6 +1,6 @@
 # data-sample
 
-Small, invented versions of the eight curated data files TechLatam loads
+Small, invented versions of the curated data files TechLatam loads
 (ARCHITECTURE §19). They exist so tests and a local run work without the
 private data repository, `techlatam-data`.
 
@@ -38,3 +38,35 @@ name the file and the entry number or YAML line, never the file's contents.
 
 `geo/aliases.yaml` maps `Anywhere` to `worldwide`; no alias may turn a US
 state code (in any letter case) into a country.
+
+## Settings (`settings/`)
+
+The ingestion settings live in their own folder, validated by
+`schemas/data/settings/*.json` (one shared list of attributes, every one optional):
+
+- `settings/global.yaml`: the run limits (`run`), the remote words and
+  separators per language (`words`), the attributes every job site and company
+  starts from (`defaults`), the admins' emails (`admin_emails`, lowercase, none
+  when absent) and the cap on active users (`max_active_users`, no cap when absent).
+- `settings/sites/<key>.yaml`: one job site per file (greenhouse, lever, ashby,
+  getonbrd): host, kind, rate, attribution (required for a board), and any attribute.
+- `settings/companies/*.yaml`: companies, any grouping into files; each file is a list.
+  An entry has a `name`, a non-empty `match` list of `{site, id}`, an optional `note`
+  and any attribute. `X` replaces the lower layers' list; `add_X` appends to it.
+  Both in one entry is an error. An empty list `[]` is "present and empty".
+
+The sample is invented: `dev-admin@example.test` and the companies are not real.
+
+### Moving from the old layout
+
+| Old | New |
+|---|---|
+| `sources/limits.yaml` `run` block | `settings/global.yaml` `run`, same fields and bounds |
+| `sources/limits.yaml` `sources[]` entry (key, kind, host, rate, attribution) | `settings/sites/<key>.yaml`, one file per entry |
+| `sources/limits.yaml` `sources[].enabled` | the `enabled` attribute in the site file (absent means on) |
+| `companies/seed.yaml` entry `source` + `board` | `match: [{site: <source>, id: <board>}]` in a `settings/companies/*.yaml` entry |
+| `companies/seed.yaml` `note` | `note` (`discovered_via` and `latam_jobs` are dropped) |
+| source name `getonboard` | `getonbrd` |
+
+`prod.tfvars` no longer belongs in the data repository. `companies/seed.yaml` and
+`sources/limits.yaml` stay valid until the loader switches to `settings/`; then they are removed.

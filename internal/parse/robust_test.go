@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"strings"
 	"testing"
 
@@ -72,7 +73,7 @@ func TestParseNeverPanicsOnALoadedFile(t *testing.T) {
 				yamlString(junk(r, pieces)),
 			)
 		}
-		p, err := parse.Load(writeData(t, rules.String(), flags.String()))
+		p, err := parse.Load(os.DirFS(writeData(t, rules.String(), flags.String())))
 		if err != nil {
 			refused++
 			if !strings.Contains(err.Error(), "parsing/") || !strings.Contains(err.Error(), "entry") {

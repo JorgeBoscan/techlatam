@@ -502,7 +502,7 @@ func TestParsedRun_ATargetNeverLosesAJobItCouldNotSaveAsMissing(t *testing.T) {
 			t.Fatalf("CloseMissed: %v", err)
 		}
 		r := e.row(url)
-		if r.Status != "open" || r.MissedRuns != 0 || !ingest.Visible(r.Status, r.MissedRuns) {
+		if r.Status != "open" || r.MissedRuns != 0 || !ingest.Visible(r.Status, r.MissedRuns, false) {
 			t.Errorf(
 				"day %d: the unsaved job is %q with %d missed run(s), want open, visible, 0",
 				dayNo,

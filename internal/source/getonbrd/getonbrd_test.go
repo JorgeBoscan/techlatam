@@ -2,11 +2,9 @@ package getonbrd_test
 
 import (
 	"net/http"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/source"
@@ -57,7 +55,7 @@ func TestGetOnBrd_ContractTests(t *testing.T) {
 		LinkShape:        isOwnPage,
 		WrongLinkFixture: "wrong_host.json",
 		ExpectedRequestURI: "/api/v0/search/jobs?query=&page=1&per_page=50" +
-			"&expand=%5B%22location_tenants%22%2C%22location_regions%22%5D",
+			"&expand=%5B%22location_tenants%22%2C%22location_regions%22%2C%22location_cities%22%5D",
 	})
 }
 
@@ -69,6 +67,21 @@ func TestGetOnBrd_EmployerNameFromFixture(t *testing.T) {
 		if j.EmployerName != "Meridian Freight Collective" {
 			t.Errorf("EmployerName = %q, want %q (the employer, never the board)",
 				j.EmployerName, "Meridian Freight Collective")
+		}
+	}
+}
+
+// TestGetOnBrd_EmployerIDFromFixture: the employer's id is attributes.company.data.id
+// (testdata/normal.json:8 and :21, id 1001), kept as the opaque string a company entry
+// matches (`getonbrd: 1001`), never derived from the name.
+func TestGetOnBrd_EmployerIDFromFixture(t *testing.T) {
+	jobs := mustListNormal(t)
+	if len(jobs) == 0 {
+		t.Fatal("the fixture gave no job")
+	}
+	for _, j := range jobs {
+		if j.EmployerID != "1001" {
+			t.Errorf("EmployerID = %q, want %q", j.EmployerID, "1001")
 		}
 	}
 }
@@ -281,10 +294,7 @@ func TestGetOnBrd_EmptyReplyStillHasNoNextPage(t *testing.T) {
 // wording the adapter could not have produced any other way than by
 // reading a.credit, so a hardcoded literal fails it.
 func TestGetOnBrd_LinkAndCreditFromConfig(t *testing.T) {
-	limits, err := source.LoadLimits(dataSampleDir(t))
-	if err != nil {
-		t.Fatalf("LoadLimits(data-sample): %v", err)
-	}
+	limits := sourcetest.LimitsFor(t, nil)
 	sl, ok := limits.Lookup("getonbrd")
 	if !ok {
 		t.Fatal(`data-sample limits has no source "getonbrd"`)
@@ -332,8 +342,8 @@ func TestGetOnBrd_LinkAndCreditFromConfig(t *testing.T) {
 	}
 }
 
-// sentinelConfigClient builds a *source.Client from a temporary limits
-// file configuring "getonbrd" with a sentinel attribution wording --
+// sentinelConfigClient builds a *source.Client from a settings set whose
+// getonbrd entry carries a sentinel attribution wording --
 // deliberately not "Get on Board", the data-sample wording and this
 // adapter's own publisherName constant -- so a test asserting
 // Attribution.Credit equals it can only pass by reading a.credit, never
@@ -343,36 +353,13 @@ func TestGetOnBrd_LinkAndCreditFromConfig(t *testing.T) {
 func sentinelConfigClient(t *testing.T) (*source.Client, string) {
 	t.Helper()
 	const sentinelAttribution = "Get on Board (config sentinel)"
-	dir := t.TempDir()
-	const yamlBody = `
-run:
-  global_concurrency: 5
-  per_host_concurrency: 5
-  request_timeout: 5s
-  task_timeout: 10s
-  max_attempts: 1
-  excerpt_max_chars: 200
-  user_agent_contact: test@example.test
-sources:
-  - key: getonbrd
-    kind: board
-    host: www.getonbrd.com
-    rate: { requests: 5, per: 10ms }
-    attribution: Get on Board (config sentinel)
-    enabled: true
-`
-	sourcesDir := filepath.Join(dir, "sources")
-	if err := os.MkdirAll(sourcesDir, 0o750); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(sourcesDir, "limits.yaml"), []byte(yamlBody), 0o600); err != nil {
-		t.Fatalf("write limits.yaml: %v", err)
-	}
-
-	limits, err := source.LoadLimits(dir)
-	if err != nil {
-		t.Fatalf("LoadLimits(sentinel fixture): %v", err)
-	}
+	limits := sourcetest.LimitsFor(t, func(files fstest.MapFS) {
+		const site = "settings/sites/getonbrd.yaml"
+		text := string(files[site].Data)
+		text = strings.Replace(text, "attribution: Get on Board", "attribution: "+sentinelAttribution, 1)
+		text = strings.Replace(text, "rate: { requests: 20, per: 5s }", "rate: { requests: 5, per: 10ms }", 1)
+		files[site] = &fstest.MapFile{Data: []byte(text)}
+	})
 	sl, ok := limits.Lookup("getonbrd")
 	if !ok {
 		t.Fatal(`sentinel fixture limits has no source "getonbrd"`)
@@ -601,47 +588,27 @@ func assertPaced(t *testing.T, from, to time.Time) {
 	}
 }
 
-// fastRateClient builds a *source.Client from a temporary limits file
-// configuring "getonbrd" with a small, fast rate (T031: "using a small
-// fixture rate so the test is fast") instead of the data-sample's real
-// published rate, which would make this test correct but slow. It
+// fastRateClient builds a *source.Client from the data-sample settings with
+// "getonbrd" given a small, fast rate (T031: "using a small fixture rate so the
+// test is fast") instead of the data-sample's real published rate, which would
+// make this test correct but slow, and a single attempt per request. It
 // shares the data-sample's host and relies on a prior call in this test
 // binary (fastRateClient's caller) having already installed
 // sourcetest's dial interceptor and routed that host to a fixture
 // server.
 func fastRateClient(t *testing.T) *source.Client {
 	t.Helper()
-	dir := t.TempDir()
-	const yamlBody = `
-run:
-  global_concurrency: 5
-  per_host_concurrency: 5
-  request_timeout: 5s
-  task_timeout: 10s
-  max_attempts: 1
-  excerpt_max_chars: 200
-  user_agent_contact: test@example.test
-sources:
-  - key: getonbrd
-    kind: board
-    host: www.getonbrd.com
-    rate: { requests: 1, per: 150ms }
-    attribution: Get on Board
-    enabled: true
-`
-	sourcesDir := filepath.Join(dir, "sources")
-	if err := os.MkdirAll(sourcesDir, 0o750); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(sourcesDir, "limits.yaml"), []byte(yamlBody), 0o600); err != nil {
-		t.Fatalf("write limits.yaml: %v", err)
-	}
-
-	limits, err := source.LoadLimits(dir)
-	if err != nil {
-		t.Fatalf("LoadLimits(fast-rate fixture): %v", err)
-	}
-	return source.NewClient(limits)
+	return source.NewClient(sourcetest.LimitsFor(t, func(files fstest.MapFS) {
+		edit := func(path, old, replacement string) {
+			text := string(files[path].Data)
+			if !strings.Contains(text, old) {
+				t.Fatalf("%s has no %q to change", path, old)
+			}
+			files[path] = &fstest.MapFile{Data: []byte(strings.Replace(text, old, replacement, 1))}
+		}
+		edit("settings/sites/getonbrd.yaml", "rate: { requests: 20, per: 5s }", "rate: { requests: 1, per: 150ms }")
+		edit("settings/global.yaml", "max_attempts: 3", "max_attempts: 1")
+	}))
 }
 
 // mustListNormal is the normal fixture's fresh, direct Client call every
@@ -702,17 +669,4 @@ func TestGetOnBrd_CompanyFetch_SharedAcrossPostings_OneRequest(t *testing.T) {
 	if uris[1] != "/api/v0/companies/2002" {
 		t.Errorf("second request URI = %q, want %q", uris[1], "/api/v0/companies/2002")
 	}
-}
-
-// dataSampleDir locates the repository's committed data-sample directory
-// relative to this test file, not to the calling test's working
-// directory, mirroring sourcetest's own dataSampleDir (unexported, so
-// duplicated here rather than imported).
-func dataSampleDir(t *testing.T) string {
-	t.Helper()
-	_, thisFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller failed")
-	}
-	return filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "data-sample")
 }

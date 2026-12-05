@@ -4,21 +4,26 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"gopkg.in/yaml.v3"
 
-	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 const sampleData = "../../data-sample"
@@ -106,27 +111,91 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// dataCopy copies the sample data to a temporary folder and applies one change to one file.
-func dataCopy(t *testing.T, rel, old, replacement string) string {
+// sampleFS reads the sample data into memory, so that a test can change a file before it becomes the active set.
+func sampleFS(t *testing.T) fstest.MapFS {
 	t.Helper()
-	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS(sampleData)); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, filepath.FromSlash(rel))
-	raw, err := os.ReadFile(path) //nolint:gosec // a temporary copy of the sample data
+	m := fstest.MapFS{}
+	sample := os.DirFS(sampleData)
+	err := fs.WalkDir(sample, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, readErr := fs.ReadFile(sample, p)
+		m[p] = &fstest.MapFile{Data: raw}
+		return readErr
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(string(raw), old) != 1 {
+	return m
+}
+
+// sampleWith is the sample data with one change to one file.
+func sampleWith(t *testing.T, rel, old, replacement string) fstest.MapFS {
+	t.Helper()
+	m := sampleFS(t)
+	if strings.Count(string(m[rel].Data), old) != 1 {
 		t.Fatalf("%s: the text to change is not there exactly once", rel)
 	}
-	edited := []byte(strings.Replace(string(raw), old, replacement, 1))
-	//nolint:gosec // a temporary copy of the sample data
-	if err := os.WriteFile(path, edited, 0o600); err != nil {
+	m[rel] = &fstest.MapFile{Data: []byte(strings.Replace(string(m[rel].Data), old, replacement, 1))}
+	return m
+}
+
+// activate makes files the active settings set the way "admin load-data" does, so they must be valid.
+func activate(t *testing.T, pool *pgxpool.Pool, files fs.FS) {
+	t.Helper()
+	v, err := schema.New()
+	if err != nil {
 		t.Fatal(err)
 	}
-	return dir
+	res, err := settings.NewStore(pool, v).
+		Activate(context.Background(), files, "local:test", "cli:test", "settings.load")
+	if err != nil || res.Outcome != settings.OutcomeActivated {
+		t.Fatalf("activating the set: %+v, %v", res, err)
+	}
+}
+
+// storeActive makes files the active set without validating them: a set stored before a rule
+// changed, which the command's own loaders must still refuse (nothing can be activated that Activate refuses).
+func storeActive(t *testing.T, pool *pgxpool.Pool, files fs.FS) {
+	t.Helper()
+	stored := map[string]json.RawMessage{}
+	err := fs.WalkDir(files, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".yaml") {
+			return err
+		}
+		raw, readErr := fs.ReadFile(files, p)
+		if readErr != nil {
+			return readErr
+		}
+		var v any
+		if yamlErr := yaml.Unmarshal(raw, &v); yamlErr != nil {
+			return yamlErr
+		}
+		stored[p], err = json.Marshal(v)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	q := store.New(pool)
+	id, err := q.InsertSettingsSet(ctx, store.InsertSettingsSetParams{
+		Origin: "local:test", Files: raw, LoadedBy: "cli:test", ContentHash: fmt.Sprintf("test-%d", len(raw)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := q.DeactivateSettingsSets(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.ActivateSettingsSet(ctx, id); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Bad rules, bad places or a broken file stop the command with exit code 2 before any request, and the error never
@@ -156,12 +225,9 @@ func TestExecute_BadDataMakesNoRequest(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			pool := freshPool(t)
 			requests := countingSources(t)
-			err := execute(
-				context.Background(),
-				&config.Config{DataDir: dataCopy(t, c.rel, c.old, c.replacement)},
-				pool,
-				&bytes.Buffer{},
-			)
+			storeActive(t, pool, sampleWith(t, c.rel, c.old, c.replacement))
+
+			err := execute(context.Background(), pool, &bytes.Buffer{})
 
 			if err == nil || exitCode(err) != exitStartupFailed {
 				t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
@@ -180,9 +246,9 @@ func TestExecute_BadDataMakesNoRequest(t *testing.T) {
 func TestExecute_MissingLatamStillStarts(t *testing.T) {
 	pool := freshPool(t)
 	requests := countingSources(t)
-	dir := dataCopy(t, "geo/regions.yaml", "- name: LATAM\n  countries: [MX, CO, AR, BR, CL]\n", "")
+	storeActive(t, pool, sampleWith(t, "geo/regions.yaml", "- name: LATAM\n  countries: [MX, CO, AR, BR, CL]\n", ""))
 
-	err := execute(context.Background(), &config.Config{DataDir: dir}, pool, &bytes.Buffer{})
+	err := execute(context.Background(), pool, &bytes.Buffer{})
 
 	var start *startupError
 	if errors.As(err, &start) {
@@ -208,9 +274,9 @@ func TestExecute_DatabaseTextNeverReachesTheError(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	dir := dataCopy(t, "companies/seed.yaml", "name: Northwind Software", "name: "+quoted)
+	activate(t, pool, sampleWith(t, "settings/companies/sample.yaml", "name: Northwind Software", "name: "+quoted))
 
-	err := execute(context.Background(), &config.Config{DataDir: dir}, pool, &bytes.Buffer{})
+	err := execute(context.Background(), pool, &bytes.Buffer{})
 
 	if err == nil || exitCode(err) != exitStartupFailed {
 		t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
@@ -223,17 +289,18 @@ func TestExecute_DatabaseTextNeverReachesTheError(t *testing.T) {
 	}
 }
 
-// A bad company file is a startup error that names the step and never an entry: a duplicate entry's own message
-// quotes the company's name.
+// A set that lists one company twice is a startup error that names the step and never an entry: a duplicate
+// entry's own message quotes the company's board. Such a set cannot be activated, so it is stored directly, as a
+// set stored before the rule existed would be.
 func TestExecute_CompanyNameNeverReachesTheError(t *testing.T) {
 	const quoted = "QUOTED-COMPANY-NAME-MARKER"
 	pool := freshPool(t)
 	requests := countingSources(t)
-	dir := dataCopy(t, "companies/seed.yaml",
-		"name: Quetzal Labs\n  source: lever\n  board: quetzal-labs",
-		"name: "+quoted+"\n  source: greenhouse\n  board: northwind-software")
+	storeActive(t, pool, sampleWith(t, "settings/companies/sample.yaml",
+		"name: Quetzal Labs\n  match: [{ site: lever, id: quetzal-labs }]",
+		"name: "+quoted+"\n  match: [{ site: greenhouse, id: northwind-software }]"))
 
-	err := execute(context.Background(), &config.Config{DataDir: dir}, pool, &bytes.Buffer{})
+	err := execute(context.Background(), pool, &bytes.Buffer{})
 
 	if err == nil || exitCode(err) != exitStartupFailed {
 		t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
@@ -241,7 +308,93 @@ func TestExecute_CompanyNameNeverReachesTheError(t *testing.T) {
 	if strings.Contains(err.Error(), quoted) {
 		t.Errorf("the company's name reached the error: %q", err)
 	}
-	if !strings.Contains(err.Error(), "loading the companies") || requests.Load() != 0 {
+	if !strings.Contains(err.Error(), "building the tasks") || requests.Load() != 0 {
 		t.Errorf("error %q, requests %d", err, requests.Load())
+	}
+}
+
+// With no active set the command stops with the startup code and the words that say what to run, before it
+// creates the HTTP client: not one request reaches a source (US4).
+func TestExecute_NoActiveSetStopsBeforeAnyRequest(t *testing.T) {
+	pool := freshPool(t)
+	requests := countingSources(t)
+
+	err := execute(context.Background(), pool, &bytes.Buffer{})
+
+	if err == nil || exitCode(err) != exitStartupFailed {
+		t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
+	}
+	const want = `no active settings set: run "admin load-data <dir>" or "admin refresh-config"`
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("error %q lacks %q", err, want)
+	}
+	if n := requests.Load(); n != 0 {
+		t.Errorf("%d requests were made with no active set", n)
+	}
+}
+
+// SC-005: with an active set and no data folder setting at all (the command reads none), it collects from the
+// set. The control of the test above: the same server does receive requests here, so zero there is not a broken
+// server.
+func TestExecute_RunsFromTheActiveSetWithNoDataDir(t *testing.T) {
+	pool := freshPool(t)
+	requests := countingSources(t)
+	activate(t, pool, sampleFS(t))
+
+	err := execute(context.Background(), pool, &bytes.Buffer{})
+
+	if err != nil {
+		t.Fatalf("execute() = %v, want nil", err)
+	}
+	if requests.Load() == 0 {
+		t.Error("the run made no request: it did not collect from the set")
+	}
+}
+
+// The whole run uses the one set read at start (US4 #3): the Deps carry it and its id, and a set activated
+// afterwards changes nothing in them.
+func TestLoadDeps_CarriesTheSetAndItsID(t *testing.T) {
+	pool := freshPool(t)
+	activate(t, pool, sampleFS(t))
+	set, id, err := activeSet(context.Background(), pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	deps, _, err := loadDeps(set, id, pool)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deps.Settings != set || deps.SettingsSetID != id || !id.Valid {
+		t.Errorf(
+			"Deps.Settings, Deps.SettingsSetID = %p, %v; want the set read at start and its id %v",
+			deps.Settings,
+			deps.SettingsSetID,
+			id,
+		)
+	}
+}
+
+// A set with nothing to collect (no enabled job site) is refused at start, not run as "nothing to do".
+func TestExecute_NothingToCollectIsAStartupError(t *testing.T) {
+	pool := freshPool(t)
+	requests := countingSources(t)
+	m := sampleFS(t)
+	for _, site := range []string{"ashby", "getonbrd", "greenhouse", "lever"} {
+		m["settings/sites/"+site+".yaml"] = &fstest.MapFile{
+			Data: append(m["settings/sites/"+site+".yaml"].Data, []byte("enabled: false\n")...),
+		}
+	}
+	m["settings/companies/sample.yaml"] = &fstest.MapFile{Data: []byte("[]\n")}
+	storeActive(t, pool, m)
+
+	err := execute(context.Background(), pool, &bytes.Buffer{})
+
+	if err == nil || exitCode(err) != exitStartupFailed || !strings.Contains(err.Error(), "nothing to collect") {
+		t.Fatalf("exit code %d for %v, want %d and \"nothing to collect\"", exitCode(err), err, exitStartupFailed)
+	}
+	if requests.Load() != 0 {
+		t.Error("requests were made")
 	}
 }

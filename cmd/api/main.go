@@ -24,6 +24,8 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -35,8 +37,6 @@ const (
 	writeTimeout      = 10 * time.Second
 	idleTimeout       = 60 * time.Second
 	shutdownTimeout   = 10 * time.Second
-	// jwksTimeout bounds the Cognito signing-key fetch (the verifier also applies its own limit).
-	jwksTimeout = 5 * time.Second
 )
 
 // requiredSettings is everything the API reads: its log level, its port, a
@@ -85,7 +85,11 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
-	handler := apiHandler(store.New(pool), authn)
+	opts, err := settingsOptions(cfg, pool, readParameter)
+	if err != nil {
+		return fmt.Errorf("api: %w", err)
+	}
+	handler := apiHandler(store.New(pool), authn, opts...)
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.APIPort),
@@ -101,8 +105,8 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 
 // apiHandler is the one place the middleware order is chosen: httpapi.Middlewares puts authn outside
 // AdminGuard, so the guard always sees the identity authn set.
-func apiHandler(me httpapi.MeStore, authn httpapi.MiddlewareFunc) http.Handler {
-	handler, _ := httpapi.NewHandler(httpapi.NewServer(me), httpapi.Middlewares(authn)...)
+func apiHandler(me httpapi.MeStore, authn httpapi.MiddlewareFunc, opts ...httpapi.ServerOption) http.Handler {
+	handler, _ := httpapi.NewHandler(httpapi.NewServer(me, opts...), httpapi.Middlewares(authn)...)
 	return answerPreflight(handler)
 }
 
@@ -119,14 +123,36 @@ func answerPreflight(next http.Handler) http.Handler {
 	})
 }
 
+// settingsOptions turns on the admin settings refresh when SETTINGS_REPO is set. The refresher reads the
+// token parameter on every run, so a rotated token needs no restart; the fetch is settings/github's.
+func settingsOptions(
+	cfg *config.Config,
+	pool *pgxpool.Pool,
+	readParameter parameterReader,
+) ([]httpapi.ServerOption, error) {
+	if cfg.SettingsRepo == "" {
+		return nil, nil
+	}
+	v, err := schema.New()
+	if err != nil {
+		return nil, errors.New("the settings schemas cannot be loaded")
+	}
+	r := &settings.Refresher{
+		Store: settings.NewStore(pool, v), Pool: pool, Repo: cfg.SettingsRepo, Ref: cfg.SettingsRef,
+		Token: cfg.SettingsToken, TokenParam: cfg.SettingsTokenParam, ReadParam: readParameter,
+	}
+	return []httpapi.ServerOption{httpapi.WithSettingsRefresh(r)}, nil
+}
+
 // newAuthn builds the sign-in middleware for the configured mode. It fails at startup, never on a request.
 func newAuthn(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) (httpapi.MiddlewareFunc, error) {
-	verifier, admins, userCap, err := authFor(cfg)
+	v, err := schema.New()
+	if err != nil {
+		return nil, errors.New("the settings schemas cannot be loaded")
+	}
+	verifier, admins, userCap, err := authFor(cfg, settings.NewAuthSource(settings.NewStore(pool, v)))
 	if err != nil {
 		return nil, err
-	}
-	if cfg.AuthMode == config.AuthModeAWS {
-		logger.Warn("auth: nobody is an admin and sign-ups are uncapped until the settings store is wired")
 	}
 	return auth.Middleware(auth.Config{
 		Verifier: verifier,
@@ -139,7 +165,8 @@ func newAuthn(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) (http
 
 // authFor picks the verifier, admin source and user cap for AUTH_MODE. Dev login is built only under dev;
 // config.Load already refuses dev on AWS, and any other mode is refused here too.
-func authFor(cfg *config.Config) (auth.Verifier, auth.AdminSource, auth.UserCap, error) {
+// On AWS the admins and the user cap come from the active settings set (src), read on every call.
+func authFor(cfg *config.Config, src *settings.AuthSource) (auth.Verifier, auth.AdminSource, auth.UserCap, error) {
 	switch cfg.AuthMode {
 	case config.AuthModeDev:
 		return auth.DevVerifier{}, auth.NewEmailAdmins(auth.DevAdminEmail), auth.Uncapped{}, nil
@@ -148,11 +175,8 @@ func authFor(cfg *config.Config) (auth.Verifier, auth.AdminSource, auth.UserCap,
 			Region:      cfg.CognitoRegion(),
 			UserPoolID:  cfg.CognitoUserPoolID,
 			AppClientID: cfg.CognitoAppClientID,
-			HTTPClient:  &http.Client{Timeout: jwksTimeout},
 		})
-		// WP08 swaps DenyAll and Uncapped for v0-09's settings adapters. Until then nobody is an admin
-		// (fail closed) and sign-ups are uncapped.
-		return verifier, auth.DenyAll{}, auth.Uncapped{}, nil
+		return verifier, src, src, nil
 	default:
 		return nil, nil, nil, errors.New("unknown AUTH_MODE")
 	}

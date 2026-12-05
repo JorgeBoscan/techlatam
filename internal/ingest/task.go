@@ -28,8 +28,8 @@ const firstBoardPage = "1"
 // task, and for run.go to derive the company id Upsert needs without a
 // second lookup.
 type Task struct {
-	// Source is the adapter's key (source.Source.Name()) and the key in
-	// sources/limits.yaml this task's target belongs to.
+	// Source is the adapter's key (source.Source.Name()) and the key of the
+	// job-site entry of the settings set this task's target belongs to.
 	Source string
 
 	// Target is what List or ListPage is called with: a curated company's
@@ -85,18 +85,18 @@ func (e *taskErrors) add(format string, args ...any) {
 	e.errs = append(e.errs, fmt.Sprintf(format, args...))
 }
 
-// BuildTasks converts companies (already loaded and deduplicated by
-// Load) and lim into the day's full candidate task list: one task per
+// BuildTasks converts companies (already built by
+// CompaniesFrom) and lim into the day's full candidate task list: one task per
 // company in companies, plus one task per enabled "board" kind source in
-// lim, in lim's own file order. It makes no request and opens no
+// lim, in lim's own (key) order. It makes no request and opens no
 // connection -- resume (run.go) decides, per source, which of these tasks
 // actually run.
 //
 // companies is defensively re-checked for a duplicate source+board pair
-// here too (T051 step 4): Load already refuses a duplicate curated entry
-// outright, but BuildTasks is also called directly by this package's own
+// here too (T051 step 4): a valid settings set never repeats a site and id,
+// but BuildTasks is also called directly by this package's own
 // tests against a hand-built list, so the guard belongs here as well,
-// not only in Load.
+// not only in the set.
 func BuildTasks(companies []Company, lim source.Limits) ([]Task, error) {
 	e := &taskErrors{}
 	tasks := buildCompanyTasks(companies, e)

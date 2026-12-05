@@ -54,7 +54,7 @@ func writeData(t testing.TB, rules, flags string) string {
 
 func load(t *testing.T, rules, flags string) *parse.Parser {
 	t.Helper()
-	p, err := parse.Load(writeData(t, rules, flags))
+	p, err := parse.Load(os.DirFS(writeData(t, rules, flags)))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

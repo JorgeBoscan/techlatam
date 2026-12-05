@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,7 +28,7 @@ const (
 
 var (
 	apiSettings    = []string{"LOG_LEVEL", "API_PORT", DatabaseSource}
-	ingestSettings = []string{"DATABASE_URL", "DATA_DIR", "LOG_LEVEL"}
+	ingestSettings = []string{"DATABASE_URL", "LOG_LEVEL"}
 	mcpSettings    = []string{"MCP_PORT", "MCP_URL", "AUTH_MODE"}
 	// authSettings is what the API names: AUTH_MODE plus the aws-only Cognito pair.
 	authSettings = []string{"AUTH_MODE", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID"}
@@ -51,7 +52,6 @@ func validEnv() map[string]string {
 		"AUTH_MODE":             "dev",
 		"AI_PROVIDER_API_KEY":   "",
 		"AI_MONTHLY_BUDGET_USD": "3",
-		"DATA_DIR":              "./data-sample",
 		"BLOBSTORE_DIR":         "./.local/blobstore",
 		"LOG_LEVEL":             "info",
 	}
@@ -86,14 +86,14 @@ func TestLoad_ReportsEveryMissingKeyAtOnce(t *testing.T) {
 	// five restarts.
 	m := validEnv()
 	delete(m, "SMTP_HOST")
-	delete(m, "DATA_DIR")
+	delete(m, "BLOBSTORE_DIR")
 	delete(m, "AUTH_MODE")
 
 	_, err := load(getenvFrom(m), alwaysExists)
 	if err == nil {
 		t.Fatal("load() = nil error, want one naming the missing keys")
 	}
-	for _, key := range []string{"SMTP_HOST", "DATA_DIR", "AUTH_MODE"} {
+	for _, key := range []string{"SMTP_HOST", "BLOBSTORE_DIR", "AUTH_MODE"} {
 		if !strings.Contains(err.Error(), key) {
 			t.Errorf("error does not name missing key %s: %v", key, err)
 		}
@@ -245,7 +245,7 @@ func TestLoad_TestDatabaseURLIsOptional(t *testing.T) {
 
 func TestLoad_MissingDotEnvFileIsNamedExplicitly(t *testing.T) {
 	m := validEnv()
-	delete(m, "DATA_DIR")
+	delete(m, "BLOBSTORE_DIR")
 
 	_, err := load(getenvFrom(m), neverExists)
 	if err == nil {
@@ -509,7 +509,7 @@ func TestLoad_NoNamesRequiresWhatItAlwaysDid(t *testing.T) {
 	if err == nil {
 		t.Fatal("load() = nil error for an empty environment")
 	}
-	defaults := []string{"DATABASE_URL", "SMTP_HOST", "API_PORT", "MCP_PORT", "AUTH_MODE", "LOG_LEVEL", "DATA_DIR"}
+	defaults := []string{"DATABASE_URL", "SMTP_HOST", "API_PORT", "MCP_PORT", "AUTH_MODE", "LOG_LEVEL", "BLOBSTORE_DIR"}
 	for _, k := range defaults {
 		if !strings.Contains(err.Error(), k) {
 			t.Errorf("error does not name %s: %v", k, err)
@@ -564,7 +564,7 @@ func TestLoad_DatabaseSourceNeedsExactlyOne(t *testing.T) {
 }
 
 func TestLoad_NamingDatabaseURLMeansThatSettingOnly(t *testing.T) {
-	m := only("LOG_LEVEL", "DATA_DIR")
+	m := only("LOG_LEVEL")
 	m["DATABASE_URL_PARAMETER"] = "/techlatam/dev/database-url"
 	_, err := load(getenvFrom(m), alwaysExists, ingestSettings...)
 	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL is required") {
@@ -806,6 +806,108 @@ func TestLoad_DatabaseURLParameterRefusesAnythingElseWithoutEchoingIt(t *testing
 				}
 			}
 		})
+	}
+}
+
+// --- settings repository (v0-09) ---
+
+func TestLoad_SettingsDefaults(t *testing.T) {
+	cfg, err := load(getenvFrom(validEnv()), alwaysExists)
+	if err != nil {
+		t.Fatalf("load() = %v, want nil with no SETTINGS_* set", err)
+	}
+	if cfg.SettingsRef != "main" {
+		t.Errorf("SettingsRef = %q, want main", cfg.SettingsRef)
+	}
+	if cfg.SettingsRepo != "" || cfg.SettingsTokenParam != "" || cfg.SettingsToken != "" {
+		t.Errorf("optional settings are not empty: %s", cfg)
+	}
+}
+
+func TestLoad_SettingsValid(t *testing.T) {
+	m := validEnv()
+	m["SETTINGS_REPO"], m["SETTINGS_REF"] = "example-org/example-data", "release/v1.2"
+	m["SETTINGS_TOKEN_PARAM"] = "/techlatam/dev/settings-token"
+	cfg, err := load(getenvFrom(m), alwaysExists)
+	if err != nil {
+		t.Fatalf("load() = %v, want nil", err)
+	}
+	if cfg.SettingsRepo != "example-org/example-data" || cfg.SettingsRef != "release/v1.2" ||
+		cfg.SettingsTokenParam != "/techlatam/dev/settings-token" {
+		t.Errorf("settings were changed or dropped: %s", cfg)
+	}
+}
+
+func TestLoad_SettingsInvalidNamesTheKeyNotTheValue(t *testing.T) {
+	const marker = "MARKER VALUE"
+	for key, bad := range map[string]string{
+		"SETTINGS_REPO":        "no-slash-" + marker,
+		"SETTINGS_REF":         "bad ref " + marker,
+		"SETTINGS_TOKEN_PARAM": "has spaces " + marker,
+	} {
+		t.Run(key, func(t *testing.T) {
+			m := validEnv()
+			m[key] = bad
+			_, err := load(getenvFrom(m), alwaysExists)
+			if err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("load() = %v, want an error naming %s", err, key)
+			}
+			if strings.Contains(err.Error(), "MARKER") {
+				t.Errorf("error quotes the value: %v", err)
+			}
+		})
+	}
+}
+
+func TestLoad_SettingsRepoPattern(t *testing.T) {
+	for repo, ok := range map[string]bool{
+		"a/b": true, "Org-1/repo_name.v2": true, "": true,
+		"a": false, "a/b/c": false, "/b": false, "a/": false, "a b/c": false, "https://x/y": false,
+	} {
+		m := validEnv()
+		m["SETTINGS_REPO"] = repo
+		_, err := load(getenvFrom(m), alwaysExists)
+		if (err == nil) != ok {
+			t.Errorf("SETTINGS_REPO=%q: err = %v, want ok=%v", repo, err, ok)
+		}
+	}
+}
+
+// The parameter wins over the local token: with both set, the token is dropped,
+// so a value left in a developer's .env can never override the stored one.
+func TestLoad_SettingsTokenParamWinsOverToken(t *testing.T) {
+	m := validEnv()
+	m["SETTINGS_TOKEN"], m["SETTINGS_TOKEN_PARAM"] = "fake-local-token", "/techlatam/dev/settings-token"
+	cfg, err := load(getenvFrom(m), alwaysExists)
+	if err != nil {
+		t.Fatalf("load() = %v, want nil", err)
+	}
+	if cfg.SettingsToken != "" || cfg.SettingsTokenParam == "" {
+		t.Errorf(
+			"SettingsToken = %q, SettingsTokenParam = %q, want the parameter only",
+			cfg.SettingsToken,
+			cfg.SettingsTokenParam,
+		)
+	}
+	m["SETTINGS_TOKEN_PARAM"] = ""
+	cfg, _ = load(getenvFrom(m), alwaysExists)
+	if cfg.SettingsToken != "fake-local-token" {
+		t.Errorf("SettingsToken = %q, want the local token when there is no parameter", cfg.SettingsToken)
+	}
+}
+
+func TestConfigString_NeverPrintsTheSettingsToken(t *testing.T) {
+	m := validEnv()
+	m["SETTINGS_TOKEN"] = "fake-local-token-MARKER"
+	m["SETTINGS_REPO"] = "example-org/example-data"
+	cfg, err := load(getenvFrom(m), alwaysExists)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []string{cfg.String(), fmt.Sprintf("%v %+v", cfg, cfg)} {
+		if strings.Contains(out, "MARKER") {
+			t.Errorf("config prints the settings token: %s", out)
+		}
 	}
 }
 

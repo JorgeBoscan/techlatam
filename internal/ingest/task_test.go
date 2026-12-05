@@ -28,16 +28,6 @@ import (
 // use of it.
 var _ = pgtype.UUID{}
 
-// taskLimitsYAML configures all four sources, every one enabled, for
-// BuildTasks' own unit tests (which never load it through
-// source.LoadLimits -- the YAML text is unused structurally, this
-// package's inline source.Limits literals are built by hand below --
-// kept only as documentation of what a matching real file looks like).
-//
-// TestBuildTasks_OneTaskPerEnabledCompanyNoneForDisabled builds its
-// source.Limits directly via runWriteFixture instead, since Limits has
-// no public constructor other than LoadLimits.
-
 // runLimitsWithDisabledLever writes a fixture with greenhouse and
 // getonbrd enabled, lever disabled, and returns the loaded Limits --
 // BuildTasks' own disabled-source validation bullet needs a real,
@@ -77,17 +67,12 @@ sources:
     attribution: Get on Board
     enabled: true
 `
-	dir := t.TempDir()
-	writeFile(t, dir, "sources/limits.yaml", limitsYAML)
-	lim, err := source.LoadLimits(dir)
-	if err != nil {
-		t.Fatalf("LoadLimits: %v", err)
-	}
+	_, lim := runFixtureSet(t, "", limitsYAML)
 	return lim
 }
 
 // runCompany builds the one curated greenhouse company every test in
-// this file needs, the same way ingest.Load would, using the same
+// this file needs, the same way ingest.CompaniesFrom would, using the same
 // deterministic id (ingest.CompanyID) Load and BuildTasks' real caller
 // both rely on. BuildTasks itself is source- and board-agnostic, so a
 // second source or board here would prove nothing new; it takes no
@@ -201,11 +186,10 @@ func TestBuildTasks_NoNetworkActivityDuringBuild(t *testing.T) {
 	}
 }
 
-// TestRunPipeline_MissingCompaniesFileFailsBeforeAnyRequest is T057
-// step 1: a DATA_DIR with no companies/seed.yaml fails Load immediately,
-// naming the file, before BuildTasks or RunIngestion ever runs -- so no
-// request is made and no run-record row is written.
-func TestRunPipeline_MissingCompaniesFileFailsBeforeAnyRequest(t *testing.T) {
+// TestRunPipeline_NoSettingsSetFailsBeforeAnyRequest is T057 step 1, now for the
+// settings set: with no set at all CompaniesFrom fails at once, so BuildTasks and
+// RunIngestion never run -- no request is made and no run-record row is written.
+func TestRunPipeline_NoSettingsSetFailsBeforeAnyRequest(t *testing.T) {
 	ctx := context.Background()
 	pool := runFreshSchema(ctx, t)
 
@@ -213,24 +197,14 @@ func TestRunPipeline_MissingCompaniesFileFailsBeforeAnyRequest(t *testing.T) {
 	ghSrv := runServer(t, runGreenhouseHandler(0, counter, nil))
 	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": ghSrv.Listener.Addr().String()})
 
-	dir := t.TempDir()
-	writeFile(t, dir, "sources/limits.yaml", runGreenhouseOnlyLimitsYAML)
-	lim, err := source.LoadLimits(dir)
-	if err != nil {
-		t.Fatalf("LoadLimits: %v", err)
-	}
-
+	_, lim := runFixtureSet(t, "", runGreenhouseOnlyLimitsYAML)
 	q := store.New(pool)
-	_, loadErr := ingest.Load(ctx, q, dir, lim)
-	if loadErr == nil {
-		t.Fatal("Load() = nil error for a missing companies/seed.yaml, want an error naming the file")
-	}
-	if !strings.Contains(loadErr.Error(), "seed.yaml") {
-		t.Errorf("Load() error = %q, want it to name companies/seed.yaml", loadErr)
+	if _, err := ingest.CompaniesFrom(ctx, q, nil, lim); err == nil {
+		t.Fatal("CompaniesFrom(nil set) = nil error, want an error")
 	}
 
 	if got := counter.total.Load(); got != 0 {
-		t.Errorf("request count = %d, want 0 -- a missing file must fail before any request", got)
+		t.Errorf("request count = %d, want 0 -- a missing set must fail before any request", got)
 	}
 	if _, err := q.GetSourceRun(ctx, "greenhouse"); err == nil {
 		t.Error("source_runs has a row for greenhouse, want none: a run that never started collecting must not " +
@@ -238,37 +212,36 @@ func TestRunPipeline_MissingCompaniesFileFailsBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// TestRunPipeline_EmptyCompaniesListFailsBeforeAnyRequest is T057 step 2
-// (companies half): an empty companies/seed.yaml is refused the same way
-// a missing one is.
-func TestRunPipeline_EmptyCompaniesListFailsBeforeAnyRequest(t *testing.T) {
+// TestRunPipeline_NoCompanyEntriesBuildsNoCompanyTasks: a set with no company
+// entries is valid (a board still discovers its own employers), so CompaniesFrom
+// returns none and no error, and BuildTasks makes only the board task. A set
+// with nothing at all to collect is refused by cmd/ingest before any request.
+func TestRunPipeline_NoCompanyEntriesBuildsNoCompanyTasks(t *testing.T) {
 	ctx := context.Background()
 	pool := runFreshSchema(ctx, t)
 
-	counter := &runCounter{}
-	ghSrv := runServer(t, runGreenhouseHandler(0, counter, nil))
-	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": ghSrv.Listener.Addr().String()})
-
-	dir, lim := runWriteFixture(t, "[]", runGreenhouseOnlyLimitsYAML)
-	q := store.New(pool)
-	_, loadErr := ingest.Load(ctx, q, dir, lim)
-	if loadErr == nil {
-		t.Fatal("Load() = nil error for an empty companies list, want an error")
+	set, lim := runFixtureSet(t, "[]", runGreenhouseAndBoardLimitsYAML)
+	got, err := ingest.CompaniesFrom(ctx, store.New(pool), set, lim)
+	if err != nil {
+		t.Fatalf("CompaniesFrom() = %v, want nil for a set with no company entries", err)
 	}
-
-	if got := counter.total.Load(); got != 0 {
-		t.Errorf("request count = %d, want 0 -- an empty curated list must fail before any request", got)
+	if len(got) != 0 {
+		t.Fatalf("CompaniesFrom() returned %d companies, want 0", len(got))
+	}
+	tasks, err := ingest.BuildTasks(got, lim)
+	if err != nil {
+		t.Fatalf("BuildTasks() = %v, want nil", err)
+	}
+	if len(tasks) != 1 || tasks[0].Source != "getonbrd" {
+		t.Errorf("BuildTasks() = %+v, want only the getonbrd board task", tasks)
 	}
 }
 
-// TestRunPipeline_EmptySourcesListFailsBeforeAnyRequest is T057 step 2
-// (limits half): sources/limits.yaml with an empty sources list fails
-// LoadLimits itself (schemas/data/sources/limits.json's minItems: 1),
-// before this package is even reached.
+// TestRunPipeline_EmptySourcesListFailsBeforeAnyRequest is T057 step 2 (limits
+// half): a set with no job-site entry is refused by settings.Load itself, before
+// this package is reached.
 func TestRunPipeline_EmptySourcesListFailsBeforeAnyRequest(t *testing.T) {
-	dir := t.TempDir()
-	writeFile(t, dir, "companies/seed.yaml", "- name: Acme\n  source: greenhouse\n  board: acme-gh\n")
-	writeFile(t, dir, "sources/limits.yaml", `
+	const noSites = `
 run:
   global_concurrency: 4
   per_host_concurrency: 2
@@ -278,11 +251,9 @@ run:
   excerpt_max_chars: 1200
   user_agent_contact: hola@techlatam.dev
 sources: []
-`)
-
-	_, err := source.LoadLimits(dir)
-	if err == nil {
-		t.Fatal("LoadLimits() = nil error for an empty sources list, want an error")
+`
+	if _, err := runFixtureSetErr(t, "- name: Acme\n  source: greenhouse\n  board: acme-gh\n", noSites); err == nil {
+		t.Fatal("settings.Load() = nil error for a set with no job sites, want an error")
 	}
 }
 
@@ -299,11 +270,11 @@ func TestRunPipeline_ValidMinimalListRunsAndStores(t *testing.T) {
 	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": ghSrv.Listener.Addr().String()})
 
 	const companiesYAML = "- name: Acme\n  source: greenhouse\n  board: acme-gh\n"
-	dir, lim := runWriteFixture(t, companiesYAML, runGreenhouseOnlyLimitsYAML)
+	set, lim := runFixtureSet(t, companiesYAML, runGreenhouseOnlyLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {

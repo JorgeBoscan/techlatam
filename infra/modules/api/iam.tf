@@ -49,6 +49,14 @@ resource "aws_iam_role_policy" "api" {
           Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
           Resource = "${aws_cloudwatch_log_group.api.arn}:*"
         },
+        {
+          # The settings refresh's token: this one parameter and nothing else
+          # (v0-09, T054). The mcp and ingest roles get no such statement.
+          Sid      = "ReadSettingsToken"
+          Effect   = "Allow"
+          Action   = ["ssm:GetParameter"]
+          Resource = local.settings_token_parameter_arn
+        },
       ],
       # An IAM statement with an empty Resource is invalid, so a role that
       # reads no parameter carries no parameter statement at all.

@@ -7,7 +7,11 @@
       "content": "<p>Build invented things at Nebula Labs (a made-up company for tests).</p>",
       "first_published": "2026-10-01T09:00:00-05:00",
       "updated_at": "2026-11-01T09:00:00-05:00",
-      "location": { "name": "Remote - LATAM" }
+      "location": { "name": "Remote - LATAM" },
+      "departments": [
+        { "id": 7001, "name": "Platform Engineering", "child_ids": [], "parent_id": null },
+        { "id": 7002, "name": "Infrastructure", "child_ids": [], "parent_id": null }
+      ]
     },
     {
       "id": 1002,

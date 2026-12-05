@@ -173,7 +173,7 @@ func description(p posting) string {
 
 // facts passes on what Lever sends beyond the description, as sent: the
 // places and the two-letter country, the work mode, the salary range and the
-// text kept outside the description.
+// text kept outside the description, and the department.
 func facts(p posting) source.Facts {
 	var places source.Places
 	places.Location(p.Categories, "location")
@@ -188,8 +188,18 @@ func facts(p posting) source.Facts {
 		Salary: source.NewSalary(
 			source.Field(p.SalaryRange, "min"), source.Field(p.SalaryRange, "max"),
 			source.Field(p.SalaryRange, "currency"), source.Field(p.SalaryRange, "interval")),
-		ExtraText: source.ExtraText(extraText(p)),
+		ExtraText:  source.ExtraText(extraText(p)),
+		Department: department(p),
 	}
+}
+
+// department is categories.department, or categories.team when Lever sent no
+// department (a posting may carry either). Lever sends no language.
+func department(p posting) string {
+	if d := source.Department(source.Field(p.Categories, "department")); d != "" {
+		return d
+	}
+	return source.Department(source.Field(p.Categories, "team"))
 }
 
 // extraText lists the text outside the description in the order Lever sends

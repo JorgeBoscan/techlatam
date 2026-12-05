@@ -316,7 +316,8 @@ func listRealOne(t *testing.T, row realRow, n int) source.RawJob {
 		)
 	}
 	f := jobs[0].Facts
-	if jobs[0].RawDescription != "" || len(f.ExtraText) != 0 || len(f.Locations)+len(f.CountryCodes) == 0 {
+	if jobs[0].RawDescription != "" || len(f.ExtraText) != 0 ||
+		len(f.Locations)+len(f.CountryCodes)+len(f.WorkMode) == 0 {
 		t.Fatalf("%s: the adapter returned text, or no place at all", row.ID)
 	}
 	return jobs[0]
@@ -356,11 +357,11 @@ func interpretRealJobs(t *testing.T, ev geo.Evaluator) []realResult {
 // interpretRealOne gives one job to ingestion's own interpret and reads back the eligibility it would store.
 func interpretRealOne(t *testing.T, ev geo.Evaluator, l realLoaded) realResult {
 	t.Helper()
-	p, err := parse.Load(realDataDir)
+	p, err := parse.Load(os.DirFS(realDataDir))
 	if err != nil {
 		t.Fatalf("parse.Load: %v", err)
 	}
-	g, err := geo.Load(realDataDir)
+	g, err := geo.Load(os.DirFS(realDataDir))
 	if err != nil {
 		t.Fatalf("geo.Load: %v", err)
 	}
@@ -446,7 +447,7 @@ func TestRealJobsReachTheRules(t *testing.T) {
 		{"lv-01", []string{"Canada, Central America, South America", "Canada, Central America, South America"},
 			[]string{"CA"}},
 		{"ab-02", []string{"San Francisco", "New York City", "Mountain View", "United States"}, nil},
-		{"gb-02", []string{"Remote", "Costa Rica"}, nil},
+		{"gb-02", []string{"Costa Rica"}, nil},
 	}
 	for _, c := range checks {
 		got := byID[c.id]

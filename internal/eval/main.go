@@ -2,7 +2,8 @@
 // share, per-region precision and recall, country accuracy and the time to read one job. It writes JSON that holds
 // no job text. The numbers show regressions between rule versions, not real-world accuracy (spec FR-018).
 //
-// Usage: go run ./internal/eval -data ./data-sample -out .eval/latest.json
+// Usage: go run ./internal/eval -data ./data-sample -out .eval/latest.json (the data folder is read as an fs.FS; the
+// same code reads a settings set's files in memory)
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 
 	"github.com/JorgeBoscan/techlatam/internal/geo"
@@ -30,18 +32,18 @@ const (
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	data := fs.String("data", "", "folder with the data files (required)")
-	out := fs.String("out", "", "file for the JSON report (required)")
-	if err := fs.Parse(args); err != nil {
+	flags := flag.NewFlagSet("eval", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	data := flags.String("data", "", "folder with the data files (required)")
+	out := flags.String("out", "", "file for the JSON report (required)")
+	if err := flags.Parse(args); err != nil {
 		return exitBadStart
 	}
 	if *data == "" || *out == "" {
 		_, _ = fmt.Fprintln(stderr, "eval: -data and -out are required")
 		return exitBadStart
 	}
-	rep, err := measure(*data)
+	rep, err := measure(os.DirFS(*data))
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "eval:", err)
 		return exitBadStart
@@ -60,12 +62,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 // measure loads the data and the test set and builds the whole report, speed included. Errors come from the
 // loaders, which name a file and an entry number and never its contents.
-func measure(dataDir string) (Report, error) {
-	p, err := parse.Load(dataDir)
+func measure(data fs.FS) (Report, error) {
+	p, err := parse.Load(data)
 	if err != nil {
 		return Report{}, err
 	}
-	g, err := geo.Load(dataDir)
+	g, err := geo.Load(data)
 	if err != nil {
 		return Report{}, err
 	}
@@ -74,7 +76,7 @@ func measure(dataDir string) (Report, error) {
 		return Report{}, err
 	}
 	rep := buildReport(jobs, p, g, geo.Current(), evaluatorName)
-	speed, err := measureSpeed(dataDir, speedJobs)
+	speed, err := measureSpeed(data, speedJobs)
 	if err != nil {
 		return Report{}, err
 	}

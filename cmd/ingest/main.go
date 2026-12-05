@@ -4,7 +4,7 @@
 // internal/ingest's RunIngestion and CloseMissed (T063): configure, open
 // the store, load the curated data, run, close the miss ladder, report.
 // No decision belongs here -- every rule this command exercises lives in
-// internal/ingest, internal/source or sources/limits.yaml.
+// internal/ingest, internal/source or the settings set.
 package main
 
 import (
@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/config"
@@ -25,6 +26,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -42,10 +44,13 @@ const (
 	exitStartupFailed = 2
 )
 
+// noActiveSet is what the command says when the database holds no settings set (US4): what to run, not a stack.
+const noActiveSet = `ingest: no active settings set: run "admin load-data <dir>" or "admin refresh-config"`
+
 // requiredSettings is everything ingest reads. It takes the database address
 // from DATABASE_URL only and does not use the parameter store, so a
 // DATABASE_URL_PARAMETER alone does not start it.
-var requiredSettings = []string{"DATABASE_URL", "DATA_DIR", "LOG_LEVEL"}
+var requiredSettings = []string{"DATABASE_URL", "LOG_LEVEL"}
 
 // openFunc has db.New's shape.
 type openFunc func(context.Context, *config.Config) (*pgxpool.Pool, func(), error)
@@ -98,7 +103,7 @@ func run(ctx context.Context) error {
 	}
 	defer closePool()
 
-	return execute(ctx, cfg, pool, os.Stdout)
+	return execute(ctx, pool, os.Stdout)
 }
 
 // openPool opens the database. The error says only that the step failed and the error type (stepFailed): the text
@@ -111,15 +116,20 @@ func openPool(ctx context.Context, cfg *config.Config, open openFunc) (*pgxpool.
 	return pool, closePool, nil
 }
 
-// execute performs the sequence: load the curated data (limits, then the rules and places, then companies), run,
-// close the miss ladder, report. Every error before RunIngestion is a *startupError (T063 step 3). It names the step
-// that failed and the error type, never the error's own text, which can quote a file or a database value (stepFailed).
-func execute(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, stdout io.Writer) error {
-	deps, q, err := loadDeps(cfg, pool)
+// execute performs the sequence: read the active settings set once, load the limits, the rules and places and the
+// companies from it, run, close the miss ladder, report. Every error before RunIngestion is a *startupError (T063
+// step 3). It names the step that failed and the error type, never the error's own text, which can quote a file or a
+// database value (stepFailed).
+func execute(ctx context.Context, pool *pgxpool.Pool, stdout io.Writer) error {
+	set, setID, err := activeSet(ctx, pool)
 	if err != nil {
 		return &startupError{err}
 	}
-	tasks, err := loadTasks(ctx, cfg, q, deps.Limits)
+	deps, q, err := loadDeps(set, setID, pool)
+	if err != nil {
+		return &startupError{err}
+	}
+	tasks, err := loadTasks(ctx, q, set, deps.Limits)
 	if err != nil {
 		return &startupError{err}
 	}
@@ -141,13 +151,29 @@ func execute(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, stdout
 	return errors.Join(runErr, closeErr)
 }
 
-// loadDeps reads sources/limits.yaml and compiles the schema validator,
-// returning RunIngestion's dependencies (wired to pool) and a
-// *store.Queries sharing the same connection -- every later step needs
-// both. now is read once here, not inline later, so the whole run shares
-// one clock reading (Deps.Now's own contract).
-func loadDeps(cfg *config.Config, pool *pgxpool.Pool) (ingest.Deps, *store.Queries, error) {
-	lim, err := source.LoadLimits(cfg.DataDir)
+// activeSet reads the active settings set and its id, once: the whole run uses this one value (US4). With none, it
+// stops with the words that say what to run -- before the HTTP client exists, so no request is possible.
+func activeSet(ctx context.Context, pool *pgxpool.Pool) (*settings.Set, pgtype.UUID, error) {
+	validator, err := schema.New()
+	if err != nil {
+		return nil, pgtype.UUID{}, fmt.Errorf("ingest: %w", err)
+	}
+	set, id, err := settings.NewStore(pool, validator).Active(ctx)
+	if errors.Is(err, settings.ErrNoActiveSet) {
+		return nil, pgtype.UUID{}, errors.New(noActiveSet)
+	}
+	if err != nil {
+		return nil, pgtype.UUID{}, stepFailed("reading the active settings set", err)
+	}
+	return set, id, nil
+}
+
+// loadDeps builds the limits and the rules from set and compiles the schema validator, returning RunIngestion's
+// dependencies (wired to pool and carrying the set and its id) and a *store.Queries sharing the same connection --
+// every later step needs both. now is read once here, not inline later, so the whole run shares one clock reading
+// (Deps.Now's own contract).
+func loadDeps(set *settings.Set, setID pgtype.UUID, pool *pgxpool.Pool) (ingest.Deps, *store.Queries, error) {
+	lim, err := source.LimitsFrom(set)
 	if err != nil {
 		return ingest.Deps{}, nil, stepFailed("loading the source limits", err)
 	}
@@ -157,35 +183,43 @@ func loadDeps(cfg *config.Config, pool *pgxpool.Pool) (ingest.Deps, *store.Queri
 	}
 	// The rules and places are read before the client exists, so bad data
 	// stops the run with no request made.
-	parser, gazetteer, err := loadParsing(cfg.DataDir)
+	parser, gazetteer, err := loadParsing(set.FS())
 	if err != nil {
 		return ingest.Deps{}, nil, err
 	}
 	now := time.Now().UTC()
 	deps := ingest.Deps{
-		Client:    source.NewClient(lim),
-		DB:        pool,
-		Validator: validator,
-		Limits:    lim,
-		Now:       func() time.Time { return now },
-		Parser:    parser,
-		Gazetteer: gazetteer,
-		Evaluator: geo.Current(),
+		Client:        source.NewClient(lim),
+		DB:            pool,
+		Validator:     validator,
+		Limits:        lim,
+		Now:           func() time.Time { return now },
+		Parser:        parser,
+		Gazetteer:     gazetteer,
+		Evaluator:     geo.Current(),
+		Settings:      set,
+		SettingsSetID: setID,
 	}
 	return deps, store.New(pool), nil
 }
 
-// loadTasks reads companies/seed.yaml (WP07's Load, which also upserts
-// each curated company) and turns it, together with lim, into today's
-// full candidate task list (WP09's BuildTasks). Neither call makes a
-// network request -- a configuration or curated-data mistake fails here,
-// before any source is touched (T063 step 3).
-func loadTasks(ctx context.Context, cfg *config.Config, q *store.Queries, lim source.Limits) ([]ingest.Task, error) {
-	companies, err := ingest.Load(ctx, q, cfg.DataDir, lim)
+// loadTasks turns the set's company entries (CompaniesFrom, which also upserts each curated company) and lim into
+// today's full candidate task list (BuildTasks). Neither call makes a network request -- a settings mistake fails
+// here, before any source is touched (T063 step 3). A set with nothing to collect at all (no enabled job site and no
+// company to fetch) is a startup error, never a run that quietly does nothing.
+func loadTasks(ctx context.Context, q *store.Queries, set *settings.Set, lim source.Limits) ([]ingest.Task, error) {
+	companies, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
 		return nil, stepFailed("loading the companies", err)
 	}
-	return buildTasks(companies, lim)
+	tasks, err := buildTasks(companies, lim)
+	if err != nil {
+		return nil, err
+	}
+	if len(tasks) == 0 {
+		return nil, errors.New("ingest: nothing to collect: the active settings set has no enabled job site or company")
+	}
+	return tasks, nil
 }
 
 // buildTasks turns the curated companies and the limits into tasks. The error says only that the step failed and

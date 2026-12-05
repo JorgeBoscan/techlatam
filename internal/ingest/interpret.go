@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -30,6 +31,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 )
 
@@ -64,6 +66,7 @@ type interpreted struct {
 	version               pgtype.Text
 	unresolved            []string
 	crashed               bool
+	facts                 eligibilityFacts // what the skip rules read of the eligibility
 }
 
 // factsInput is what the fingerprint adds when a parser is configured: every
@@ -76,6 +79,10 @@ type factsInput struct {
 	WorkMode     string       `json:"work_mode"`
 	Salary       *salaryInput `json:"salary"`
 	TextHash     string       `json:"text_hash"`
+	// Department and Language are what the skip rules read; they are left out
+	// when the source sent none, so a job without them keeps its fingerprint.
+	Department string `json:"department,omitempty"`
+	Language   string `json:"language,omitempty"`
 }
 
 type salaryInput struct {
@@ -83,6 +90,13 @@ type salaryInput struct {
 	Max      *string `json:"max"`
 	Currency string  `json:"currency"`
 	Interval string  `json:"interval"`
+}
+
+// jobSettings are one job's site and company choices, as the parser and the
+// eligibility rules take them.
+type jobSettings struct {
+	parse *parse.Settings
+	geo   *geo.Settings
 }
 
 func (p Parsing) active() bool { return p.Parser != nil }
@@ -102,13 +116,23 @@ func (p Parsing) evaluator() geo.Evaluator {
 	return p.Evaluator
 }
 
-// version is the rule set version: a hash over the parser's, the
-// gazetteer's and the evaluator's versions, so a change in any of them
-// re-parses unchanged jobs. Each part is length-prefixed, so two different
+// version is the rule set version of a run with no settings: a hash over the
+// parser's, the gazetteer's and the evaluator's versions, so a change in any of
+// them re-parses unchanged jobs. Each part is length-prefixed, so two different
 // sets of parts cannot give the same input to the hash.
-func (p Parsing) version() string {
+func (p Parsing) version() string { return p.versionFor(pgtype.UUID{}) }
+
+// versionFor is version for a run that judges by the settings set setID: the
+// id is one more part, so a new set marks every stored job out of date and the
+// next run reads each of them again (mission v0-09, FR-022). An invalid id
+// adds nothing, and gives the version of a run with no settings.
+func (p Parsing) versionFor(setID pgtype.UUID) string {
 	h := sha256.New()
-	for _, part := range []string{p.Parser.Version(), p.Gazetteer.Version(), p.evaluator().Version} {
+	parts := []string{p.Parser.Version(), p.Gazetteer.Version(), p.evaluator().Version}
+	if setID.Valid {
+		parts = append(parts, setID.String())
+	}
+	for _, part := range parts {
 		_, _ = fmt.Fprintf(h, "%d:%s;", len(part), part)
 	}
 	return hex.EncodeToString(h.Sum(nil))
@@ -130,8 +154,16 @@ func fullText(raw source.RawJob) string {
 
 // interpret parses the job and decides its eligibility. Anything that goes
 // wrong gives fallback.
-func (p Parsing) interpret(v *schema.Validator, title, text string, facts source.Facts) interpreted {
-	feats, ok := p.safeParse(title, text, facts)
+//
+// js is the job's site and company settings, when the run has them: none or one.
+func (p Parsing) interpret(
+	v *schema.Validator, title, text string, facts source.Facts, js ...jobSettings,
+) interpreted {
+	var with jobSettings
+	if len(js) > 0 {
+		with = js[0]
+	}
+	feats, ok := p.safeParse(title, text, facts, with.parse)
 	var flagIDs []string
 	if ok {
 		for _, flag := range feats.RedFlags {
@@ -142,7 +174,12 @@ func (p Parsing) interpret(v *schema.Validator, title, text string, facts source
 	if !ok {
 		return p.fallback(v, flagIDs)
 	}
-	in := geo.Input{Locations: facts.Locations, CountryCodes: facts.CountryCodes, WorkMode: feats.WorkMode.Value}
+	in := geo.Input{
+		Locations:    facts.Locations,
+		CountryCodes: facts.CountryCodes,
+		WorkMode:     feats.WorkMode.Value,
+		Settings:     with.geo,
+	}
 	res, ok := safeDecide(p.Gazetteer, p.evaluator(), in, flagIDs)
 	eligibilityJSON, ok := encode(v, eligibilitySchemaName, res.Eligibility, ok)
 	if !ok {
@@ -152,12 +189,15 @@ func (p Parsing) interpret(v *schema.Validator, title, text string, facts source
 		features: featuresJSON, eligibility: eligibilityJSON,
 		version:    pgtype.Text{String: p.version(), Valid: true},
 		unresolved: cleanPlaces(res.Unresolved),
+		facts:      factsFrom(res.WorkMode, res.Countries),
 	}
 }
 
 // safeParse calls the parser. The Input is built inside the call and goes
 // nowhere else. A panic is recovered and its value is never read.
-func (p Parsing) safeParse(title, text string, facts source.Facts) (feats parse.Features, ok bool) {
+func (p Parsing) safeParse(
+	title, text string, facts source.Facts, with *parse.Settings,
+) (feats parse.Features, ok bool) {
 	defer func() {
 		if recover() != nil {
 			feats, ok = parse.Features{}, false
@@ -170,6 +210,7 @@ func (p Parsing) safeParse(title, text string, facts source.Facts) (feats parse.
 	}
 	return p.Parser.Parse(parse.Input{
 		Title: title, Text: text, Locations: facts.Locations, WorkMode: facts.WorkMode, Salary: salary,
+		Settings: with,
 	}), true
 }
 
@@ -241,6 +282,8 @@ func newFactsInput(f source.Facts, text string) *factsInput {
 		CountryCodes: append([]string{}, f.CountryCodes...),
 		WorkMode:     f.WorkMode,
 		TextHash:     hex.EncodeToString(sum[:]),
+		Department:   f.Department,
+		Language:     f.Language,
 	}
 	if f.Salary != nil {
 		in.Salary = &salaryInput{
@@ -257,4 +300,59 @@ func formatAmount(v *float64) *string {
 	}
 	s := strconv.FormatFloat(*v, 'g', -1, 64)
 	return &s
+}
+
+// settingsFor builds them from the job's effective settings: none when the run
+// has no settings. Words are every language together, sorted, so the same
+// settings always give the same value.
+func settingsFor(eff *settings.Effective) []jobSettings {
+	if eff == nil {
+		return nil
+	}
+	js := jobSettings{
+		parse: &parse.Settings{
+			WorkModeMap:     itemValues(eff.WorkModeMap.Items),
+			DefaultWorkMode: eff.DefaultWorkMode.Value,
+		},
+		geo: &geo.Settings{
+			RemoteWords:              allWords(eff.Words.Remote),
+			SeparatorWords:           allWords(eff.Words.Separators),
+			Aliases:                  itemValues(eff.Aliases.Items),
+			ExclusionWords:           listValues(eff.ExclusionWords),
+			IgnoreSourceCountryCodes: eff.UseSourceCountryCodes.Set && !eff.UseSourceCountryCodes.Value,
+			DefaultCountry:           eff.DefaultCountry.Value,
+			RemoteWithoutPlace:       eff.RemoteWithoutPlace.Value,
+			RemoteRegion:             eff.RemoteRegion.Value,
+		},
+	}
+	if len(eff.Regions.Items) > 0 {
+		js.geo.Regions = itemValues(eff.Regions.Items)
+	}
+	return []jobSettings{js}
+}
+
+func itemValues[V any](items map[string]settings.Item[V]) map[string]V {
+	out := make(map[string]V, len(items))
+	for k, it := range items {
+		out[k] = it.Value
+	}
+	return out
+}
+
+func listValues(l settings.List[string]) []string {
+	out := make([]string, len(l.Items))
+	for i, it := range l.Items {
+		out[i] = it.Value
+	}
+	return out
+}
+
+// allWords is the words of every language, sorted and without repeats.
+func allWords(byLang map[string][]string) []string {
+	var all []string
+	for _, words := range byLang {
+		all = append(all, words...)
+	}
+	slices.Sort(all)
+	return slices.Compact(all)
 }

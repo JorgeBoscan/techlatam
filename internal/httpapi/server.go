@@ -18,7 +18,8 @@ const adminPrefix = "/v1/admin/"
 // mission that builds a route deletes its one-line call here rather than
 // editing a response body.
 type Server struct {
-	me MeStore
+	me      MeStore
+	refresh SettingsRefresher
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -37,8 +38,14 @@ type routeRecordingMux struct {
 }
 
 // NewServer builds a Server. me answers GET /v1/me; *store.Queries fits.
-func NewServer(me MeStore) *Server {
-	return &Server{me: me}
+// Options add what the other routes need (WithSettingsRefresh).
+func NewServer(me MeStore, opts ...ServerOption) *Server {
+	s := &Server{me: me}
+	for _, o := range opts {
+		o(s)
+	}
+
+	return s
 }
 
 // GetHealth is the one operation this mission actually implements

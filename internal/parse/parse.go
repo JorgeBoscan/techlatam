@@ -39,6 +39,18 @@ type Input struct {
 	WorkMode  string
 	Locations []string
 	Salary    *SalaryFact
+	// Settings are the choices of the job's site or company; nil means none.
+	Settings *Settings
+}
+
+// Settings are the work-type choices of one job site or company (FR-006). The
+// values are modes (remote, hybrid, onsite); the code only looks them up.
+type Settings struct {
+	// WorkModeMap maps a value the source sends to a mode. A key matches the
+	// source's value exactly after both are trimmed and case-folded.
+	WorkModeMap map[string]string
+	// DefaultWorkMode is the mode of a value the source sent that no map names.
+	DefaultWorkMode string
 }
 
 // SalaryFact is the salary a source sent, unchanged. It has the same fields as
@@ -111,14 +123,35 @@ func (d document) matchesAny(p pattern) bool {
 // location ("Chile (Hybrid)"); then the text rules. In each step two different
 // outputs are a conflict, so unknown.
 func (p *Parser) workMode(in Input, doc document) Field {
-	if mode, ok := sourceWorkModes[strings.ToLower(strings.TrimSpace(in.WorkMode))]; ok {
+	sent := strings.ToLower(strings.TrimSpace(in.WorkMode))
+	if mode, ok := in.Settings.modeFor(sent); ok {
 		return Field{Value: mode, Origin: originAPI}
+	}
+	if mode, ok := sourceWorkModes[sent]; ok {
+		return Field{Value: mode, Origin: originAPI}
+	}
+	if sent != "" && in.Settings != nil && in.Settings.DefaultWorkMode != "" {
+		return Field{Value: in.Settings.DefaultWorkMode, Origin: "rule:default_work_mode"}
 	}
 	if f, found := p.modeFrom(bracketTexts(in.Locations)...); found {
 		return f
 	}
 	f, _ := p.modeFrom(doc.title, doc.text)
 	return f
+}
+
+// modeFor looks the folded value the source sent up in the site's own map. A
+// nil Settings has none.
+func (s *Settings) modeFor(sent string) (string, bool) {
+	if s == nil || sent == "" {
+		return "", false
+	}
+	for key, mode := range s.WorkModeMap {
+		if strings.ToLower(strings.TrimSpace(key)) == sent {
+			return mode, true
+		}
+	}
+	return "", false
 }
 
 // modeFrom applies the work-mode rules to the texts. found is false when no rule

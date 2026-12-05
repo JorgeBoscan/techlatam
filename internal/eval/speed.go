@@ -2,9 +2,9 @@ package main
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"strings"
+	"testing/fstest"
 	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/geo"
@@ -34,22 +34,18 @@ type Speed struct {
 	LimitMS      int     `json:"limit_ms"`
 }
 
-// measureSpeed reads the same invented 20 KB job `jobs` times and returns the average. It builds a data directory
-// of its own in a temporary folder: the data's geo files, and its rules and red flags plus the generated ones.
-func measureSpeed(dataDir string, jobs int) (Speed, error) {
-	dir, err := os.MkdirTemp("", "eval-speed-")
+// measureSpeed reads the same invented 20 KB job `jobs` times and returns the average. It builds an in-memory data
+// set of its own: the data's geo files, and its rules and red flags plus the generated ones.
+func measureSpeed(data fs.FS, jobs int) (Speed, error) {
+	files, err := speedData(data)
 	if err != nil {
-		return Speed{}, fmt.Errorf("speed: temporary folder: %w", err)
+		return Speed{}, err
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	if werr := writeSpeedData(dataDir, dir); werr != nil {
-		return Speed{}, werr
-	}
-	p, err := parse.Load(dir)
+	p, err := parse.Load(files)
 	if err != nil {
 		return Speed{}, fmt.Errorf("speed: %w", err)
 	}
-	g, err := geo.Load(dir)
+	g, err := geo.Load(files)
 	if err != nil {
 		return Speed{}, fmt.Errorf("speed: %w", err)
 	}
@@ -65,31 +61,25 @@ func measureSpeed(dataDir string, jobs int) (Speed, error) {
 	}, nil
 }
 
-// writeSpeedData copies the geo files and writes the rules and red flags, each with the generated entries added.
-func writeSpeedData(from, to string) error {
+// speedData copies the geo files and the rules and red flags, each with the generated entries added.
+func speedData(from fs.FS) (fstest.MapFS, error) {
 	files := []struct{ rel, extra string }{
 		{"geo/aliases.yaml", ""}, {"geo/regions.yaml", ""},
 		{"parsing/rules.yaml", extraRules()}, {"parsing/red_flags.yaml", extraPhrases()},
 	}
+	out := fstest.MapFS{}
 	for _, f := range files {
-		raw, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(f.rel))) //nolint:gosec // the -data folder
+		raw, err := fs.ReadFile(from, f.rel)
 		if err != nil {
-			return fmt.Errorf("speed: read %s: %w", f.rel, err)
+			return nil, fmt.Errorf("speed: read %s: %w", f.rel, err)
 		}
 		body := string(raw)
 		if !strings.HasSuffix(body, "\n") {
 			body += "\n"
 		}
-		path := filepath.Join(to, filepath.FromSlash(f.rel))
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			return fmt.Errorf("speed: %w", err)
-		}
-		//nolint:gosec // path is inside our own temporary folder
-		if err := os.WriteFile(path, []byte(body+f.extra), 0o600); err != nil {
-			return fmt.Errorf("speed: %w", err)
-		}
+		out[f.rel] = &fstest.MapFile{Data: []byte(body + f.extra)}
 	}
-	return nil
+	return out, nil
 }
 
 func extraRules() string {

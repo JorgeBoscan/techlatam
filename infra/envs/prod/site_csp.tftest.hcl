@@ -20,6 +20,7 @@ variables {
   neon_branch_id    = "example-branch-00000000"
   neon_endpoint_id  = "example-endpoint-00000000"
   github_repository = "example-owner/example-repo"
+  settings_repo     = "example-owner/example-settings"
 }
 
 override_resource {

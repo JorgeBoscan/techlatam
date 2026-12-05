@@ -35,6 +35,7 @@ variables {
   neon_branch_id    = "example-branch-00000000"
   neon_endpoint_id  = "example-endpoint-00000000"
   github_repository = "example-owner/example-repo"
+  settings_repo     = "example-owner/example-settings"
 }
 
 override_resource {
@@ -118,6 +119,16 @@ override_resource {
   override_during = plan
   values          = { arn = "arn:aws:logs:us-east-2:111111111111:log-group:/aws/lambda/tl-prod-mcp" }
 }
+# The api module's own account and region, so the settings token's ARN (built from
+# its name) is known at plan and the api role's policy text can be read.
+override_data {
+  target = module.api.data.aws_caller_identity.current
+  values = { account_id = "111111111111" }
+}
+override_data {
+  target = module.api.data.aws_region.current
+  values = { region = "us-east-2" }
+}
 
 # Fake Cognito ids, known at plan time, so the api settings can be compared
 # against the auth module's outputs (never a real pool or client id).
@@ -152,13 +163,13 @@ run "settings" {
   }
 
   assert {
-    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))
-    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))))}"
+    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"]))
+    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"]))))}"
   }
 
   assert {
-    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
-    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
+    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"])) : trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
+    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
   }
 
   assert {
@@ -264,13 +275,19 @@ run "settings" {
         Resource = "arn:aws:logs:us-east-2:111111111111:log-group:/aws/lambda/tl-prod-api:*"
       },
       {
+        Sid      = "ReadSettingsToken"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:us-east-2:111111111111:parameter/techlatam/prod/settings/github_token"
+      },
+      {
         Sid      = "ReadOwnParameters"
         Effect   = "Allow"
         Action   = ["ssm:GetParameter", "ssm:GetParameters"]
         Resource = ["arn:aws:ssm:us-east-2:111111111111:parameter/techlatam/prod/database_url"]
       },
     ])
-    error_message = "the api role must hold exactly: its own log group, and read of the pooled address parameter /techlatam/prod/database_url; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
+    error_message = "the api role must hold exactly: its own log group, the one settings token parameter, and read of the pooled address parameter /techlatam/prod/database_url; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
   }
 
   assert {
@@ -288,5 +305,33 @@ run "settings" {
   assert {
     condition     = flatten([for st in jsondecode(module.api.api_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == [lookup(module.api.api_environment_variables, "DATABASE_URL_PARAMETER", "")]
     error_message = "the api role's ssm:GetParameter resource must be the same ARN as DATABASE_URL_PARAMETER"
+  }
+}
+
+# The settings refresh (v0-09): this environment's API gets the repo, ref and the
+# name of the token parameter, and its role reads exactly that parameter's ARN.
+# The ingest function is given none of it (it takes only its own variables).
+run "settings_refresh" {
+  command = plan
+
+  assert {
+    condition = (
+      module.api.api_environment_variables["SETTINGS_REPO"] == var.settings_repo
+      && module.api.api_environment_variables["SETTINGS_REF"] == var.settings_ref
+      && module.api.api_environment_variables["SETTINGS_TOKEN_PARAM"] == "/techlatam/prod/settings/github_token"
+    )
+    error_message = "the api function must get SETTINGS_REPO, SETTINGS_REF and the prod token parameter's name"
+  }
+  assert {
+    condition     = !contains(keys(module.api.api_environment_variables), "SETTINGS_TOKEN")
+    error_message = "the token itself must never be a function setting"
+  }
+  assert {
+    condition     = length([for st in jsondecode(module.api.api_policy).Statement : st if st.Sid == "ReadSettingsToken" && st.Resource == "arn:aws:ssm:us-east-2:111111111111:parameter/techlatam/prod/settings/github_token"]) == 1
+    error_message = "the api role must read the settings token through one statement on that one parameter's ARN"
+  }
+  assert {
+    condition     = length([for k in keys(module.api.mcp_environment_variables) : k if startswith(k, "SETTINGS_")]) == 0
+    error_message = "the mcp function must get no SETTINGS_* setting"
   }
 }

@@ -117,3 +117,11 @@
   lang: pt
   pattern: "(?i)ou"
   output: or
+- kind: location_remote
+  lang: en
+  pattern: "(?i)remote"
+  output: remote
+- kind: location_separator
+  lang: en
+  pattern: "(?i)or"
+  output: or

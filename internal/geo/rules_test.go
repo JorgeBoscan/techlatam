@@ -20,7 +20,7 @@ func TestEligibilityRules(t *testing.T) {
 			t.Errorf("no rules.go, but geo.Current is %q, want %q", got.Version, geo.Unknown.Version)
 		}
 		// A real gazetteer where Chile resolves, so that an evaluator that only borrows Unknown's version fails.
-		g, loadErr := geo.Load("../../data-sample")
+		g, loadErr := geo.Load(os.DirFS("../../data-sample"))
 		if loadErr != nil {
 			t.Fatalf("Load(data-sample): %v", loadErr)
 		}

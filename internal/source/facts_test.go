@@ -287,3 +287,64 @@ func TestFacts_KeptAsSentWithoutTrimming(t *testing.T) {
 		t.Errorf("Text() = %q, want as sent", got)
 	}
 }
+
+func TestDepartment_TrimmedAndCappedAtTheRune(t *testing.T) {
+	const max = source.MaxDepartmentChars
+	if max != 200 {
+		t.Fatalf("MaxDepartmentChars = %d, want 200", max)
+	}
+	for _, c := range []struct {
+		name string
+		in   json.RawMessage
+		want string
+	}{
+		{"as sent", raw(`"Engineering"`), "Engineering"},
+		{"trimmed", raw(`"  Customer Support \t"`), "Customer Support"},
+		{"missing", nil, ""},
+		{"null", raw(`null`), ""},
+		{"blank", raw(`"   "`), ""},
+		{"a number", raw(`56`), ""},
+		{"a list", raw(`["Sales"]`), ""},
+		{"an object", raw(`{"name": "Sales"}`), ""},
+		{"exactly the cap", jsonString(strings.Repeat("d", max)), strings.Repeat("d", max)},
+		{"past the cap is cut", jsonString(strings.Repeat("d", max+50)), strings.Repeat("d", max)},
+		{"cut on a character, not a byte", jsonString(strings.Repeat("é", max+1)), strings.Repeat("é", max)},
+		{"trimmed before it is cut", jsonString("  " + strings.Repeat("d", max)), strings.Repeat("d", max)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := source.Department(c.in); got != c.want {
+				t.Errorf("Department(%s) = %q, want %q", c.in, got, c.want)
+			}
+		})
+	}
+}
+
+func TestLanguage_OnlyATwoLetterCode(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		in   json.RawMessage
+		want string
+	}{
+		{"es", raw(`"es"`), "es"},
+		{"upper case is lowered", raw(`"EN"`), "en"},
+		{"mixed case", raw(`"Pt"`), "pt"},
+		{"trimmed", raw(`" en "`), "en"},
+		{"a regional tag is not a code", raw(`"EN-us"`), ""},
+		{"a name is not a code", raw(`"english"`), ""},
+		{"the source's own unknown marker", raw(`"lang_not_specified"`), ""},
+		{"one letter", raw(`"e"`), ""},
+		{"two digits", raw(`"12"`), ""},
+		{"two non-ASCII letters", raw(`"éé"`), ""},
+		{"empty", raw(`""`), ""},
+		{"missing", nil, ""},
+		{"null", raw(`null`), ""},
+		{"a number", raw(`56`), ""},
+		{"a list", raw(`["es"]`), ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := source.Language(c.in); got != c.want {
+				t.Errorf("Language(%s) = %q, want %q", c.in, got, c.want)
+			}
+		})
+	}
+}

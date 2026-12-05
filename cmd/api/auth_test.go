@@ -16,6 +16,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
 
 const (
@@ -26,7 +27,7 @@ const (
 
 // authFor, tier FULL: the aws branch must never build the dev verifier.
 func TestAuthFor_BuildsTheRightPartsForEachMode(t *testing.T) {
-	v, admins, userCap, err := authFor(&config.Config{AuthMode: config.AuthModeDev})
+	v, admins, userCap, err := authFor(&config.Config{AuthMode: config.AuthModeDev}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,9 +41,10 @@ func TestAuthFor_BuildsTheRightPartsForEachMode(t *testing.T) {
 		t.Errorf("dev cap = %T, want auth.Uncapped", userCap)
 	}
 
+	src := settings.NewAuthSource(nil) // never called here
 	v, admins, userCap, err = authFor(&config.Config{
 		AuthMode: config.AuthModeAWS, CognitoUserPoolID: testPoolID, CognitoAppClientID: testClientID,
-	})
+	}, src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,17 +54,17 @@ func TestAuthFor_BuildsTheRightPartsForEachMode(t *testing.T) {
 	if _, ok := v.(auth.DevVerifier); ok {
 		t.Error("the aws branch built the dev verifier")
 	}
-	if _, ok := admins.(auth.DenyAll); !ok {
-		t.Errorf("aws admins = %T, want auth.DenyAll (fail closed)", admins)
+	if admins != auth.AdminSource(src) {
+		t.Errorf("aws admins = %T, want the settings source (admin_emails of the active set)", admins)
 	}
-	if _, ok := userCap.(auth.Uncapped); !ok {
-		t.Errorf("aws cap = %T, want auth.Uncapped", userCap)
+	if userCap != auth.UserCap(src) {
+		t.Errorf("aws cap = %T, want the settings source (max_active_users of the active set)", userCap)
 	}
 }
 
 func TestAuthFor_RefusesAnUnknownMode(t *testing.T) {
 	for _, mode := range []string{"", "prod", "DEV"} {
-		if v, _, _, err := authFor(&config.Config{AuthMode: mode}); err == nil || v != nil {
+		if v, _, _, err := authFor(&config.Config{AuthMode: mode}, nil); err == nil || v != nil {
 			t.Errorf("authFor(%q) = %v, %v; want an error and no verifier", mode, v, err)
 		}
 	}
@@ -205,7 +207,8 @@ func TestRun_DevModeSignsInTheDevBearers(t *testing.T) {
 	}
 }
 
-// Under aws the dev bearers are plain garbage: no sign-in, no admin, and a startup warning about the placeholders.
+// Under aws the dev bearers are plain garbage: no sign-in, no admin. The admins come from the active settings, so
+// there is no placeholder to warn about any more.
 func TestRun_AWSModeRefusesTheDevBearers(t *testing.T) {
 	port, logs, stop := startForAuth(t, map[string]string{
 		"AUTH_MODE": "aws", "COGNITO_USER_POOL_ID": testPoolID, "COGNITO_APP_CLIENT_ID": testClientID,
@@ -220,8 +223,8 @@ func TestRun_AWSModeRefusesTheDevBearers(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(logs.String(), "nobody is an admin") {
-		t.Errorf("no startup warning about the placeholder admin source and cap: %s", logs.String())
+	if strings.Contains(logs.String(), "nobody is an admin") {
+		t.Errorf("a startup warning about a placeholder admin source that is gone: %s", logs.String())
 	}
 	if err := stop(); err != nil {
 		t.Fatalf("run() = %v after a clean stop", err)

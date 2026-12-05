@@ -28,6 +28,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -110,7 +111,7 @@ type parsingEnv struct {
 	pool  *pgxpool.Pool
 	db    ingest.DB // what the run writes through; the pool unless a test injects faults
 	lim   source.Limits
-	dir   string
+	set   *settings.Set
 	clock *runClock
 
 	mu        sync.Mutex
@@ -175,7 +176,7 @@ func newParsingEnvWith(t *testing.T, companiesYAML, limitsYAML string) *parsingE
 		"greenhouse/acme": `{"jobs":[],"meta":{"total":0}}`, "lever/acme": `[]`, "ashby/acme": `{"jobs":[]}`,
 	}, failing: map[string]string{}}
 	e.db = e.pool
-	e.dir, e.lim = runWriteFixture(t, companiesYAML, limitsYAML)
+	e.set, e.lim = runFixtureSet(t, companiesYAML, limitsYAML)
 	e.clock = newRunClock(time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC))
 	srv := runServer(t, e.handle)
 	addr := srv.Listener.Addr().String()
@@ -241,9 +242,9 @@ func (e *parsingEnv) nextDay() { e.clock.Advance(24 * time.Hour) }
 // run is one daily run with the given parsing.
 func (e *parsingEnv) run(parsing ingest.Parsing) (ingest.RunResult, error) {
 	e.t.Helper()
-	curated, err := ingest.Load(e.ctx, store.New(e.pool), e.dir, e.lim)
+	curated, err := ingest.CompaniesFrom(e.ctx, store.New(e.pool), e.set, e.lim)
 	if err != nil {
-		e.t.Fatalf("Load: %v", err)
+		e.t.Fatalf("CompaniesFrom: %v", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, e.lim)
 	if err != nil {
@@ -408,11 +409,11 @@ func parsingData(t *testing.T, edits map[string]string) string {
 // the zero one (geo.Unknown) unless given.
 func parsingFrom(t *testing.T, dir string, evaluator geo.Evaluator) ingest.Parsing {
 	t.Helper()
-	p, err := parse.Load(dir)
+	p, err := parse.Load(os.DirFS(dir))
 	if err != nil {
 		t.Fatalf("parse.Load: %v", err)
 	}
-	g, err := geo.Load(dir)
+	g, err := geo.Load(os.DirFS(dir))
 	if err != nil {
 		t.Fatalf("geo.Load: %v", err)
 	}

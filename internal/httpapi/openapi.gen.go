@@ -123,6 +123,24 @@ func (e SessionTheme) Valid() bool {
 	}
 }
 
+// Defines values for SettingsRefreshResultOutcome.
+const (
+	Activated SettingsRefreshResultOutcome = "activated"
+	Unchanged SettingsRefreshResultOutcome = "unchanged"
+)
+
+// Valid indicates whether the value is a known member of the SettingsRefreshResultOutcome enum.
+func (e SettingsRefreshResultOutcome) Valid() bool {
+	switch e {
+	case Activated:
+		return true
+	case Unchanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SourceType.
 const (
 	Ats       SourceType = "ats"
@@ -263,7 +281,14 @@ type ApplicationStatus string
 type Error struct {
 	// Error code is a short machine-readable identifier (e.g. "not_implemented"); message is for humans and must never contain a value from the request (no echoed CV text, contact details or other personal data).
 	Error struct {
-		Code    string `json:"code"`
+		Code string `json:"code"`
+
+		// Details Optional. One entry per problem a validation failure found (the settings refresh): the file, the path inside it and the rule broken. Never a value from the request or from the file.
+		Details *[]struct {
+			File string `json:"file"`
+			Path string `json:"path"`
+			Rule string `json:"rule"`
+		} `json:"details,omitempty"`
 		Message string `json:"message"`
 	} `json:"error"`
 }
@@ -357,6 +382,23 @@ type SessionStatus string
 
 // SessionTheme defines model for Session.Theme.
 type SessionTheme string
+
+// SettingsRefreshResult defines model for SettingsRefreshResult.
+type SettingsRefreshResult struct {
+	Files         int `json:"files"`
+	JobsSkipped   int `json:"jobs_skipped"`
+	JobsUnskipped int `json:"jobs_unskipped"`
+
+	// Origin github:<commit sha>
+	Origin  string                       `json:"origin"`
+	Outcome SettingsRefreshResultOutcome `json:"outcome"`
+
+	// UnusedJobIds exclude_job_ids that match no stored job, as site:id.
+	UnusedJobIds []string `json:"unused_job_ids"`
+}
+
+// SettingsRefreshResultOutcome defines model for SettingsRefreshResult.Outcome.
+type SettingsRefreshResultOutcome string
 
 // Source The attribution object required on every job-shaped payload returned anywhere in the system (ARCHITECTURE §11, data-model.md §4, charter: 'always disclose the source'). All five fields are required and additionalProperties is false, so a payload either discloses a complete source or fails validation — there is no partially-attributed job. This object states the publisher's facts only; our own ranking assessment lives in the separate analysis.v1 schema and is never merged in here, which is what makes the attribution guardrail checkable by a validator rather than left to convention (internal/schema/source_contract_test.go).
 type Source struct {
@@ -475,6 +517,9 @@ type ServerInterface interface {
 	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
+	// (POST /v1/admin/settings/refresh)
+	RefreshSettings(w http.ResponseWriter, r *http.Request)
 	// AdminListUsers Email, status and activity counts only — never profiles (F11). The one v0 admin route: it exists so the admin scheme has something to apply to and the "personal tokens never reach admin" test has a target.
 	// (GET /v1/admin/users)
 	AdminListUsers(w http.ResponseWriter, r *http.Request)
@@ -542,6 +587,20 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshSettings operation middleware
+func (siw *ServerInterfaceWrapper) RefreshSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1125,6 +1184,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs/{id}", wrapper.GetJob)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/jobs/{id}/status", wrapper.UpdateJobStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
 
 	return m
 }
@@ -1166,6 +1226,134 @@ func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshSettingsRequestObject struct {
+}
+
+type RefreshSettingsResponseObject interface {
+	VisitRefreshSettingsResponse(w http.ResponseWriter) error
+}
+
+type RefreshSettings200JSONResponse SettingsRefreshResult
+
+func (response RefreshSettings200JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RefreshSettings401JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RefreshSettings403JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshSettings422JSONResponse Error
+
+func (response RefreshSettings422JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshSettings500JSONResponse Error
+
+func (response RefreshSettings500JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshSettings502JSONResponse Error
+
+func (response RefreshSettings502JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshSettings503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response RefreshSettings503JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshSettings504JSONResponse Error
+
+func (response RefreshSettings504JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(504)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2411,6 +2599,9 @@ type StrictServerInterface interface {
 	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
+	// (POST /v1/admin/settings/refresh)
+	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
 	// AdminListUsers Email, status and activity counts only — never profiles (F11). The one v0 admin route: it exists so the admin scheme has something to apply to and the "personal tokens never reach admin" test has a target.
 	// (GET /v1/admin/users)
 	AdminListUsers(ctx context.Context, request AdminListUsersRequestObject) (AdminListUsersResponseObject, error)
@@ -2523,6 +2714,30 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RefreshSettings operation middleware
+func (sh *strictHandler) RefreshSettings(w http.ResponseWriter, r *http.Request) {
+	var request RefreshSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RefreshSettings(ctx, request.(RefreshSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshSettingsResponseObject); ok {
+		if err := validResponse.VisitRefreshSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

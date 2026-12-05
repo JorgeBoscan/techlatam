@@ -18,6 +18,21 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 500
+        },
+        "details": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Optional. One entry per problem a validation failure found (the settings refresh): the file, the path inside it and the rule broken. Never a value from the request or from the file.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": { "type": "string", "maxLength": 300 },
+              "path": { "type": "string", "maxLength": 300 },
+              "rule": { "type": "string", "maxLength": 500 }
+            },
+            "required": ["file", "path", "rule"],
+            "additionalProperties": false
+          }
         }
       },
       "required": ["code", "message"],

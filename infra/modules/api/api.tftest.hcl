@@ -51,6 +51,9 @@ variables {
   cors_allowed_headers               = ["authorization", "content-type"]
   api_domain_name                    = "api.dev.techlatam.example"
   mcp_domain_name                    = "mcp.dev.techlatam.example"
+  settings_repo                      = "example-owner/example-settings"
+  settings_ref                       = "main"
+  settings_token_parameter_name      = "/techlatam/dev/settings/github_token"
 }
 
 # --- Throttling (FR-003, NFR-003) -----------------------------------------
@@ -339,6 +342,14 @@ run "empty_parameter_lists_drop_the_statement" {
     mcp_parameter_arns = []
   }
 
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
   override_resource {
     target          = aws_cloudwatch_log_group.api
     override_during = plan
@@ -358,8 +369,14 @@ run "empty_parameter_lists_drop_the_statement" {
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api:*"
       },
+      {
+        Sid      = "ReadSettingsToken"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
+      },
     ])
-    error_message = "with an empty api_parameter_arns the api role must hold only its own log group (no empty-Resource statement); got ${jsonencode(jsondecode(output.api_policy).Statement)}"
+    error_message = "with an empty api_parameter_arns the api role must hold only its own log group and the settings token read (no empty-Resource statement); got ${jsonencode(jsondecode(output.api_policy).Statement)}"
   }
   assert {
     condition = jsonencode(jsondecode(output.mcp_policy).Statement) == jsonencode([
@@ -381,6 +398,14 @@ run "api_list_only_keeps_its_statement_and_mcp_drops_it" {
     mcp_parameter_arns = []
   }
 
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
   override_resource {
     target          = aws_cloudwatch_log_group.api
     override_during = plan
@@ -401,13 +426,19 @@ run "api_list_only_keeps_its_statement_and_mcp_drops_it" {
         Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api:*"
       },
       {
+        Sid      = "ReadSettingsToken"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
+      },
+      {
         Sid      = "ReadOwnParameters"
         Effect   = "Allow"
         Action   = ["ssm:GetParameter", "ssm:GetParameters"]
         Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
       },
     ])
-    error_message = "a non-empty api_parameter_arns must give the api role exactly: its log group, and read of that one ARN; got ${jsonencode(jsondecode(output.api_policy).Statement)}"
+    error_message = "a non-empty api_parameter_arns must give the api role exactly: its log group, the settings token read, and read of that one ARN; got ${jsonencode(jsondecode(output.api_policy).Statement)}"
   }
   assert {
     condition = jsonencode(jsondecode(output.mcp_policy).Statement) == jsonencode([
@@ -425,6 +456,14 @@ run "api_list_only_keeps_its_statement_and_mcp_drops_it" {
 run "both_lists_set_keep_both_statements" {
   command = plan
 
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
   override_resource {
     target          = aws_cloudwatch_log_group.api
     override_during = plan
@@ -445,13 +484,19 @@ run "both_lists_set_keep_both_statements" {
         Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api:*"
       },
       {
+        Sid      = "ReadSettingsToken"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
+      },
+      {
         Sid      = "ReadOwnParameters"
         Effect   = "Allow"
         Action   = ["ssm:GetParameter", "ssm:GetParameters"]
         Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
       },
     ])
-    error_message = "control: with the base fixture, the api role must hold exactly its log group and the read of its ARN; got ${jsonencode(jsondecode(output.api_policy).Statement)}"
+    error_message = "control: with the base fixture, the api role must hold exactly its log group, the settings token read and the read of its ARN; got ${jsonencode(jsondecode(output.api_policy).Statement)}"
   }
   assert {
     condition = jsonencode(jsondecode(output.mcp_policy).Statement) == jsonencode([
@@ -468,7 +513,7 @@ run "both_lists_set_keep_both_statements" {
         Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
       },
     ])
-    error_message = "control: with the base fixture, the mcp role must hold exactly its log group and the read of its ARN; got ${jsonencode(jsondecode(output.mcp_policy).Statement)}"
+    error_message = "control: with the base fixture, the mcp role must hold exactly its log group, the settings token read and the read of its ARN; got ${jsonencode(jsondecode(output.mcp_policy).Statement)}"
   }
 }
 
@@ -482,6 +527,14 @@ run "kms_keys_add_a_scoped_decrypt_statement" {
     mcp_kms_key_arn = "arn:aws:kms:us-east-2:000000000000:key/00000000-0000-0000-0000-00000000000e"
   }
 
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
   override_resource {
     target          = aws_cloudwatch_log_group.api
     override_during = plan
@@ -500,6 +553,12 @@ run "kms_keys_add_a_scoped_decrypt_statement" {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api:*"
+      },
+      {
+        Sid      = "ReadSettingsToken"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
       },
       {
         Sid      = "ReadOwnParameters"
@@ -603,6 +662,95 @@ run "layer_publisher_rejects_wrong_account" {
 #     never the fake override (ignored — a code deploy is not drift).
 # One assertion without the other is vacuous (`ignore_changes = all`
 # passes the second half trivially); this run requires both to pass.
+
+# --- The settings token (v0-09, T053-T055; written, never applied) ---------
+# The token is a SecureString the maintainer creates by hand; Terraform creates
+# no parameter (a resource would hold the value in state). The api role reads it
+# through one statement naming that one parameter's ARN (built from its name),
+# and the api function's settings carry the name, never the token. The mcp role
+# and function get none of it. The account and region are mocked, so each run
+# overrides them with fake ones.
+
+run "settings_token_read_is_one_statement_on_that_one_arn" {
+  command = plan
+
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.api
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition = jsonencode([for st in jsondecode(output.api_policy).Statement : st if st.Sid == "ReadSettingsToken"]) == jsonencode([
+      {
+        Sid      = "ReadSettingsToken"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter"]
+        Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
+      },
+    ])
+    error_message = "the api role must have exactly one ReadSettingsToken statement: ssm:GetParameter on the single parameter ARN (a string, not a list or a wildcard); got ${output.api_policy}"
+  }
+  assert {
+    condition     = !strcontains(output.api_policy, "\"*\"") && !strcontains(output.api_policy, ":parameter/*") && !strcontains(output.api_policy, "parameter/techlatam/dev/*")
+    error_message = "no api policy statement may use a wildcard resource"
+  }
+  assert {
+    condition     = !strcontains(output.mcp_policy, "settings/github_token") && !strcontains(output.mcp_policy, "ReadSettingsToken")
+    error_message = "the mcp role must not be able to read the settings token"
+  }
+}
+
+run "settings_values_reach_the_api_function_only_and_never_carry_the_token" {
+  command = plan
+
+  variables {
+    settings_repo = "example-owner/example-settings"
+    settings_ref  = "release"
+  }
+
+  assert {
+    condition = (
+      aws_lambda_function.api.environment[0].variables["SETTINGS_REPO"] == "example-owner/example-settings"
+      && aws_lambda_function.api.environment[0].variables["SETTINGS_REF"] == "release"
+      && aws_lambda_function.api.environment[0].variables["SETTINGS_TOKEN_PARAM"] == var.settings_token_parameter_name
+    )
+    error_message = "the api function must get SETTINGS_REPO, SETTINGS_REF and SETTINGS_TOKEN_PARAM from the module's inputs"
+  }
+  assert {
+    condition     = !contains(keys(aws_lambda_function.api.environment[0].variables), "SETTINGS_TOKEN")
+    error_message = "the token itself must never be a function setting: only its parameter's name"
+  }
+  assert {
+    condition     = length([for k in keys(aws_lambda_function.mcp.environment[0].variables) : k if startswith(k, "SETTINGS_")]) == 0
+    error_message = "the mcp function must get no SETTINGS_* setting"
+  }
+}
+
+run "settings_repo_has_no_default_and_must_be_owner_slash_name" {
+  command = plan
+
+  variables {
+    settings_repo = "not a repo"
+  }
+
+  expect_failures = [
+    var.settings_repo,
+  ]
+}
 
 # --- Apply blocks on certificate validation (review round 1, blocking) ----
 # aws_acm_certificate_validation.gateway, not the certificate resource

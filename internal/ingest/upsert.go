@@ -42,6 +42,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -102,6 +103,11 @@ type Result struct {
 	// its parse crashed or gave a result that does not fit its schema. It is
 	// stored with no rule set version, so the next run tries it again.
 	Crashed bool
+	// Skipped is true when a setting removed the job: it is stored with its
+	// reason, hidden from users, and still counted by Outcome (stored,
+	// updated, unchanged) and seen for closure. SkipReason is that reason.
+	Skipped    bool
+	SkipReason *settings.Reason
 }
 
 // fingerprintInput is the canonical, deterministic payload content_hash is
@@ -151,6 +157,8 @@ type posting struct {
 	writeFeatures bool        // false for a second source: UpsertJobByURL keeps the first jobs.source
 	versionOnly   bool        // the fingerprint is unchanged: write the features row and mark the job seen
 	existingID    pgtype.UUID // set with versionOnly
+	knownID       pgtype.UUID // the job's id when it is already stored, for any outcome
+	cfg           upsertConfig
 }
 
 // preparePosting validates raw's URL, builds its attribution and computes
@@ -227,10 +235,14 @@ func isUnchanged(existing store.Job, exists bool, fp string) bool {
 // behaviour). Otherwise the job's features and eligibility are written with
 // it, and an unchanged job whose stored rule set version is out of date is
 // written again, for its features only.
+//
+// opts carry the run's settings (WithSettings): with them every job is judged
+// against the skip settings and stored with its verdict.
 func Upsert(
 	ctx context.Context, db DB, v *schema.Validator, companyID pgtype.UUID, raw source.RawJob, lim source.Limits,
-	parsing Parsing,
+	parsing Parsing, opts ...UpsertOption,
 ) (Result, error) {
+	cfg := newUpsertConfig(opts)
 	if err := parsing.check(); err != nil {
 		return Result{}, err
 	}
@@ -249,16 +261,40 @@ func Upsert(
 		return Result{}, err
 	}
 
-	// Only a job's first source writes its features (T046 step 2b).
-	firstSource := !exists || existing.Source == raw.SourceKey
-	w := posting{companyID: companyID, raw: raw, p: p, writeFeatures: firstSource}
+	w, firstSource := newPosting(companyID, raw, p, existing, exists, cfg)
 	if isUnchanged(existing, exists, p.fingerprint) {
-		if !firstSource || !parsing.active() || !versionStale(ctx, q, existing.ID, parsing.version()) {
-			return markSeen(ctx, q, p.url, existing.ID)
+		if !firstSource || !parsing.active() || !versionStale(ctx, q, existing.ID, parsing.versionFor(cfg.setID)) {
+			return markUnchanged(ctx, q, cfg, existing, raw, p)
 		}
 		w.versionOnly, w.existingID = true, existing.ID
 	}
 	return w.write(ctx, db, v, parsing)
+}
+
+// newPosting is the write plan for one posting. Only a job's first source writes
+// its features (T046 step 2b); firstSource says whether this is it.
+func newPosting(
+	companyID pgtype.UUID, raw source.RawJob, p preparedPosting, existing store.Job, exists bool, cfg upsertConfig,
+) (w posting, firstSource bool) {
+	firstSource = !exists || existing.Source == raw.SourceKey
+	w = posting{companyID: companyID, raw: raw, p: p, writeFeatures: firstSource, cfg: cfg}
+	if exists {
+		w.knownID = existing.ID
+	}
+
+	return w, firstSource
+}
+
+// markUnchanged is the unchanged-posting path: MarkJobSeen, and, only when the
+// run has settings and the verdict may have moved, a rewrite of the verdict.
+func markUnchanged(
+	ctx context.Context, q *store.Queries, cfg upsertConfig, existing store.Job, raw source.RawJob, p preparedPosting,
+) (Result, error) {
+	res, err := markSeen(ctx, q, p.url, existing.ID)
+	if err != nil || !cfg.active() || !cfg.needsRejudge(existing) {
+		return res, err
+	}
+	return cfg.rejudgeUnchanged(ctx, q, existing, raw, p.title)
 }
 
 // markSeen is the unchanged-posting path: MarkJobSeen and nothing else.
@@ -277,17 +313,53 @@ func versionStale(ctx context.Context, q *store.Queries, jobID pgtype.UUID, curr
 	return err != nil || !stored.Valid || stored.String != current
 }
 
+// effective resolves the posting's settings, or nil when the run has none.
+func (w posting) effective(ctx context.Context, db DB) (*settings.Effective, error) {
+	if !w.cfg.active() {
+		return nil, nil //nolint:nilnil // nil means the run has no settings
+	}
+	e, err := w.cfg.effective(ctx, store.New(db), w.companyID, w.raw)
+	if err != nil {
+		return nil, fmt.Errorf("ingest: upsert %s: %w", w.p.url, err)
+	}
+
+	return &e, nil
+}
+
+// interpretPosting reads the posting with the job's settings and stamps the
+// version that includes the settings set.
+func (w posting) interpretPosting(v *schema.Validator, parsing Parsing, eff *settings.Effective) *interpreted {
+	r := parsing.interpret(v, w.p.title, w.p.text, w.raw.Facts, settingsFor(eff)...)
+	if r.version.Valid { // a crashed parse has none, so the next run tries it again
+		r.version.String = parsing.versionFor(w.cfg.setID)
+	}
+
+	return &r
+}
+
 // write performs the write in one transaction, so a failure between the job
 // row and its features row leaves no posting without attribution (T046 step
 // 3; C-007), and the features and the places counted with them are never
 // stored apart. The job is read before the transaction opens.
 func (w posting) write(ctx context.Context, db DB, v *schema.Validator, parsing Parsing) (Result, error) {
+	eff, err := w.effective(ctx, db)
+	if err != nil {
+		return Result{}, err
+	}
 	var read *interpreted
 	if w.writeFeatures && parsing.active() {
-		r := parsing.interpret(v, w.p.title, w.p.text, w.raw.Facts)
-		read = &r
+		read = w.interpretPosting(v, parsing, eff)
+	}
+	vd, err := w.judge(ctx, db, eff, read)
+	if err != nil {
+		return Result{}, err
 	}
 
+	return w.commit(ctx, db, vd, read)
+}
+
+// commit writes the job, and its features row when this source owns it, in one transaction.
+func (w posting) commit(ctx context.Context, db DB, vd verdict, read *interpreted) (Result, error) {
 	tx, err := db.Begin(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("ingest: upsert %s: begin: %w", w.p.url, err)
@@ -297,9 +369,9 @@ func (w posting) write(ctx context.Context, db DB, v *schema.Validator, parsing 
 	txq := store.New(tx) // tx itself satisfies store.DBTX; no pool-wrapping needed
 	jobID, outcome := w.existingID, OutcomeUnchanged
 	if w.versionOnly {
-		err = txq.MarkJobSeen(ctx, w.p.url)
+		err = w.markSeenWithVerdict(ctx, txq, vd)
 	} else {
-		jobID, outcome, err = w.writeJob(ctx, txq)
+		jobID, outcome, err = w.writeJob(ctx, txq, vd)
 	}
 	if err != nil {
 		return Result{}, fmt.Errorf("ingest: upsert %s: write job: %w", w.p.url, err)
@@ -312,11 +384,46 @@ func (w posting) write(ctx context.Context, db DB, v *schema.Validator, parsing 
 	if err := tx.Commit(ctx); err != nil {
 		return Result{}, fmt.Errorf("ingest: upsert %s: commit: %w", w.p.url, err)
 	}
-	return Result{URL: w.p.url, JobID: jobID, Outcome: outcome, Crashed: read != nil && read.crashed}, nil
+	return Result{
+		URL: w.p.url, JobID: jobID, Outcome: outcome, Crashed: read != nil && read.crashed,
+		Skipped: vd.reason != nil, SkipReason: vd.reason,
+	}, nil
+}
+
+// judge decides whether the settings skip this job. With no settings nothing is
+// skipped. The eligibility is the one just read, or, when this write reads none
+// (a second source, or no parser), the one already stored for the job.
+func (w posting) judge(ctx context.Context, db DB, eff *settings.Effective, read *interpreted) (verdict, error) {
+	if eff == nil {
+		return verdict{}, nil
+	}
+	if read != nil {
+		return w.cfg.judge(*eff, w.raw, w.p.title, read.facts)
+	}
+	var el eligibilityFacts
+	if w.knownID.Valid {
+		var err error
+		if el, err = storedEligibility(ctx, store.New(db), w.knownID); err != nil {
+			return verdict{}, err
+		}
+	}
+	return w.cfg.judge(*eff, w.raw, w.p.title, el)
+}
+
+// markSeenWithVerdict is the versionOnly write: the job is marked seen, and its
+// verdict is rewritten when the run has settings.
+func (w posting) markSeenWithVerdict(ctx context.Context, txq *store.Queries, v verdict) error {
+	if err := txq.MarkJobSeen(ctx, w.p.url); err != nil {
+		return err
+	}
+	if !w.cfg.active() {
+		return nil
+	}
+	return txq.SetJobSkip(ctx, store.SetJobSkipParams{ID: w.existingID, SettingsSetID: w.cfg.setID, SkipReason: v.json})
 }
 
 // writeJob writes the job row of a new, changed or reopened posting.
-func (w posting) writeJob(ctx context.Context, txq *store.Queries) (pgtype.UUID, Outcome, error) {
+func (w posting) writeJob(ctx context.Context, txq *store.Queries, v verdict) (pgtype.UUID, Outcome, error) {
 	row, err := txq.UpsertJobByURL(ctx, store.UpsertJobByURLParams{
 		ID:          newJobID(),
 		CompanyID:   w.companyID,
@@ -327,6 +434,9 @@ func (w posting) writeJob(ctx context.Context, txq *store.Queries) (pgtype.UUID,
 		Summary:     optionalText(w.p.summary),
 		ContentHash: optionalText(w.p.fingerprint),
 		PostedAt:    optionalTimestamp(w.raw.PostedAt),
+		SkipReason:  v.json, SettingsSetID: w.cfg.setID,
+		Department: optionalText(w.raw.Facts.Department), Language: optionalText(w.raw.Facts.Language),
+		EmployerID: optionalText(w.raw.EmployerID),
 	})
 	return row.ID, writeOutcome(row), err
 }

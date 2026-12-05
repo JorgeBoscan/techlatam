@@ -91,6 +91,12 @@ module "api" {
     MCP_URL   = "https://${local.mcp_domain_name}/mcp"
   }
 
+  # The admin settings refresh (v0-09): the API gets the repo, ref and the token
+  # parameter's name; the token itself lives only in that parameter.
+  settings_repo                 = var.settings_repo
+  settings_ref                  = var.settings_ref
+  settings_token_parameter_name = "/techlatam/${var.environment}/settings/github_token"
+
   access_log_retention_in_days = var.log_retention_in_days
   cors_allowed_origins         = ["https://${var.public_hostname}"]
 

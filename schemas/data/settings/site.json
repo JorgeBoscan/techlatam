@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/settings/site.json",
+  "title": "settings/sites/<key>.yaml",
+  "description": "One job site: where to call, at what rate, and its attributes.",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "enum": [
+        "greenhouse",
+        "lever",
+        "ashby",
+        "getonbrd"
+      ],
+      "description": "Which source this entry configures (C-001: no fifth source can be configured into existence)."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "ats",
+        "board"
+      ],
+      "description": "Decides task shape (one call per company vs paginated pages) and link target (FR-007)."
+    },
+    "host": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$",
+      "description": "A bare hostname, never a scheme, path or query; this is the allowlist entry a run is permitted to call."
+    },
+    "rate": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Requests allowed per interval; a zero or missing rate would mean unlimited."
+        },
+        "per": {
+          "type": "string",
+          "pattern": "^(0*[1-9][0-9]*)(ms|s|m)$",
+          "description": "The interval `requests` applies to; must be positive -- zero would mean unlimited."
+        }
+      },
+      "required": [
+        "requests",
+        "per"
+      ],
+      "additionalProperties": false
+    },
+    "attribution": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The credit wording a board source's terms require (PRD §8.3)."
+    },
+    "enabled": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/enabled"
+    },
+    "supported_countries": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/supported_countries"
+    },
+    "excluded_countries": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/excluded_countries"
+    },
+    "default_country": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/default_country"
+    },
+    "remote_without_place": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/remote_without_place"
+    },
+    "remote_region": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/remote_region"
+    },
+    "use_source_country_codes": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/use_source_country_codes"
+    },
+    "aliases": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/aliases"
+    },
+    "regions": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/regions"
+    },
+    "exclusion_words": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/exclusion_words"
+    },
+    "work_mode_map": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/work_mode_map"
+    },
+    "default_work_mode": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/default_work_mode"
+    },
+    "allowed_work_modes": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/allowed_work_modes"
+    },
+    "include_title_keywords": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/include_title_keywords"
+    },
+    "exclude_title_keywords": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/exclude_title_keywords"
+    },
+    "exclude_description_keywords": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/exclude_description_keywords"
+    },
+    "exclude_job_ids": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/exclude_job_ids"
+    },
+    "exclude_departments": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/exclude_departments"
+    },
+    "languages": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/languages"
+    },
+    "max_age_days": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/max_age_days"
+    },
+    "add_red_flags": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_red_flags"
+    },
+    "add_supported_countries": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_supported_countries"
+    },
+    "add_excluded_countries": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_excluded_countries"
+    },
+    "add_aliases": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_aliases"
+    },
+    "add_regions": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_regions"
+    },
+    "add_exclusion_words": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_exclusion_words"
+    },
+    "add_include_title_keywords": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_include_title_keywords"
+    },
+    "add_exclude_title_keywords": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_exclude_title_keywords"
+    },
+    "add_exclude_description_keywords": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_exclude_description_keywords"
+    },
+    "add_exclude_job_ids": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_exclude_job_ids"
+    },
+    "add_exclude_departments": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_exclude_departments"
+    },
+    "add_work_mode_map": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_work_mode_map"
+    },
+    "add_allowed_work_modes": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_allowed_work_modes"
+    },
+    "add_languages": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/add_languages"
+    }
+  },
+  "required": [
+    "key",
+    "kind",
+    "host",
+    "rate"
+  ],
+  "if": {
+    "properties": {
+      "kind": {
+        "const": "board"
+      }
+    },
+    "required": [
+      "kind"
+    ]
+  },
+  "then": {
+    "required": [
+      "attribution"
+    ]
+  },
+  "additionalProperties": false
+}

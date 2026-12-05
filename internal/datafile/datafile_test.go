@@ -3,6 +3,7 @@ package datafile_test
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -43,7 +44,7 @@ func newValidator(t *testing.T) *schema.Validator {
 // pass this test, which is exactly why TestValidate_Mutations below exists.
 func TestValidate_CommittedSamplesPass(t *testing.T) {
 	v := newValidator(t)
-	if err := datafile.Validate(sampleDir, v); err != nil {
+	if err := datafile.Validate(os.DirFS(sampleDir), v); err != nil {
 		t.Fatalf("Validate(%s) = %v, want nil", sampleDir, err)
 	}
 }
@@ -130,9 +131,19 @@ func writeYAML(t *testing.T, path string, v any) {
 // every other file in the directory stays valid.
 func copySampleDir(t *testing.T, dst string) {
 	t.Helper()
-	for rel := range datafile.SchemaByPath {
-		v := decodeYAML(t, filepath.Join(sampleDir, rel))
-		writeYAML(t, filepath.Join(dst, rel), v)
+	err := filepath.WalkDir(sampleDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(p) != ".yaml" {
+			return err
+		}
+		rel, relErr := filepath.Rel(sampleDir, p)
+		if relErr != nil {
+			return relErr
+		}
+		writeYAML(t, filepath.Join(dst, rel), decodeYAML(t, p))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("copy %s: %v", sampleDir, err)
 	}
 }
 
@@ -384,7 +395,7 @@ func runMutationTable(t *testing.T, cases map[string]mutation) {
 			writeYAML(t, target, v)
 
 			validator := newValidator(t)
-			err := datafile.Validate(dir, validator)
+			err := datafile.Validate(os.DirFS(dir), validator)
 			if err == nil {
 				t.Fatalf("Validate() = nil for mutated %s, want an error", rel)
 			}
@@ -411,7 +422,7 @@ func TestValidate_UnmappedFileFails(t *testing.T) {
 	}
 
 	v := newValidator(t)
-	err := datafile.Validate(dir, v)
+	err := datafile.Validate(os.DirFS(dir), v)
 	if err == nil {
 		t.Fatal("Validate() = nil for a directory with an unmapped file, want an error")
 	}
@@ -432,7 +443,7 @@ func TestValidate_MissingFileFails(t *testing.T) {
 	}
 
 	v := newValidator(t)
-	err := datafile.Validate(dir, v)
+	err := datafile.Validate(os.DirFS(dir), v)
 	if err == nil {
 		t.Fatal("Validate() = nil for a directory missing an expected file, want an error")
 	}
@@ -472,7 +483,7 @@ func TestValidate_YAMLToJSONRoundTrip(t *testing.T) {
 // a missing DATA_DIR) instead of silently reporting success.
 func TestValidate_WalkError(t *testing.T) {
 	v := newValidator(t)
-	err := datafile.Validate(filepath.Join(t.TempDir(), "does-not-exist"), v)
+	err := datafile.Validate(os.DirFS(filepath.Join(t.TempDir(), "does-not-exist")), v)
 	if err == nil {
 		t.Fatal("Validate() = nil for a nonexistent directory, want an error")
 	}

@@ -25,7 +25,6 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -202,23 +201,11 @@ func upsertValidator(t *testing.T) *schema.Validator {
 	return v
 }
 
-// upsertLoadLimits writes upsertLimitsYAML as a temporary sources/limits.yaml
-// and loads it, so tests get a real source.Limits without depending on
-// data-sample.
+// upsertLoadLimits builds the limits of upsertLimitsYAML through a settings set,
+// so tests get a real source.Limits without depending on data-sample's limits.
 func upsertLoadLimits(t *testing.T) source.Limits {
 	t.Helper()
-	dir := t.TempDir()
-	sourcesDir := filepath.Join(dir, "sources")
-	if err := os.MkdirAll(sourcesDir, 0o750); err != nil {
-		t.Fatalf("mkdir sources: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(sourcesDir, "limits.yaml"), []byte(upsertLimitsYAML), 0o600); err != nil {
-		t.Fatalf("write sources/limits.yaml: %v", err)
-	}
-	lim, err := source.LoadLimits(dir)
-	if err != nil {
-		t.Fatalf("LoadLimits: %v", err)
-	}
+	_, lim := runFixtureSet(t, "", upsertLimitsYAML)
 	return lim
 }
 

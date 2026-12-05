@@ -1,0 +1,14 @@
+{
+  "sha": "2222222222222222222222222222222222222222",
+  "truncated": false,
+  "tree": [
+    {"path": ".github", "mode": "040000", "type": "tree", "sha": "3333333333333333333333333333333333333333"},
+    {"path": ".github/workflows/ci.yml", "mode": "100644", "type": "blob", "sha": "dddddddddddddddddddddddddddddddddddddddd", "size": 20},
+    {"path": "README.md", "mode": "100644", "type": "blob", "sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "size": 20},
+    {"path": "docs", "mode": "040000", "type": "tree", "sha": "4444444444444444444444444444444444444444"},
+    {"path": "docs/README.md", "mode": "100644", "type": "blob", "sha": "cccccccccccccccccccccccccccccccccccccccc", "size": 15},
+    {"path": "settings", "mode": "040000", "type": "tree", "sha": "5555555555555555555555555555555555555555"},
+    {"path": "settings/global.yaml", "mode": "100644", "type": "blob", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 3145728},
+    {"path": "settings/sites/acme.yaml", "mode": "100644", "type": "blob", "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "size": 3145728}
+  ]
+}

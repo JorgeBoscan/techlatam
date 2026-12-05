@@ -51,10 +51,19 @@ const (
 // GetParameter accepts in its Name field. Either is passed on unchanged.
 const maxParameterNameLen = 1011
 
+// defaultSettingsRef is SETTINGS_REF when it is unset.
+const defaultSettingsRef = "main"
+
 var (
 	ssmParameterName = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)
 	ssmParameterARN  = regexp.MustCompile(
 		`^arn:aws(?:-[a-z]+)*:ssm:[a-z0-9-]+:[0-9]{12}:parameter/([A-Za-z0-9_.-][A-Za-z0-9_./-]*)$`)
+)
+
+// settingsRepo is owner/name on GitHub; settingsRefName is a branch, tag or commit name.
+var (
+	settingsRepo    = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+	settingsRefName = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)
 )
 
 // Cognito settings. The pool id carries the region ("us-east-2_AbC123"), so there is no region setting: Lambda
@@ -106,7 +115,22 @@ var settings = []setting{
 		true,
 		func(v *validator, c *Config, k string) { c.AIMonthlyBudgetUSD = v.nonNegativeFloat(k) },
 	},
-	{"DATA_DIR", true, func(v *validator, c *Config, k string) { c.DataDir = v.value(k) }},
+	// The settings repository (v0-09). None is required: collection reads the active set from the database; these
+	// only tell the admin refresh where to fetch a new one. Their values are never printed or put in an error.
+	{"SETTINGS_REPO", false, func(v *validator, c *Config, k string) { c.SettingsRepo = v.pattern(k, settingsRepo) }},
+	{"SETTINGS_REF", false, func(v *validator, c *Config, k string) { c.SettingsRef = v.settingsRef(k) }},
+	{
+		"SETTINGS_TOKEN_PARAM",
+		false,
+		func(v *validator, c *Config, k string) { c.SettingsTokenParam = v.parameterName(k) },
+	},
+	// Local use only. The parameter wins: with both set, the token is dropped (it must come after the parameter).
+	{"SETTINGS_TOKEN", false, func(v *validator, c *Config, k string) {
+		c.SettingsToken = strings.TrimSpace(v.getenv(k))
+		if c.SettingsTokenParam != "" {
+			c.SettingsToken = ""
+		}
+	}},
 	{"BLOBSTORE_DIR", true, func(v *validator, c *Config, k string) { c.BlobstoreDir = v.value(k) }},
 	{"LOG_LEVEL", true, func(v *validator, c *Config, k string) { c.LogLevel = v.enum(k, validLogLevels) }},
 }
@@ -132,9 +156,14 @@ type Config struct {
 	CognitoAppClientID   string
 	AIProviderAPIKey     string
 	AIMonthlyBudgetUSD   float64
-	DataDir              string
 	BlobstoreDir         string
 	LogLevel             string
+
+	// The settings repository the admin refresh reads (v0-09). SettingsRef defaults to main.
+	SettingsRepo       string
+	SettingsRef        string
+	SettingsTokenParam string
+	SettingsToken      string
 }
 
 // setting is one environment key. byDefault marks the keys Load() requires
@@ -328,12 +357,14 @@ func (c *Config) String() string {
 		"Config{DatabaseURL:%s DatabaseURLParameter:%s TestDatabaseURL:%s SMTPHost:%s SMTPPort:%d MailFrom:%s "+
 			"SiteURL:%s APIURL:%s MCPURL:%s APIPort:%d MCPPort:%d AuthMode:%s "+
 			"CognitoUserPoolID:%s CognitoAppClientID:%s "+
-			"AIProviderAPIKey:%s AIMonthlyBudgetUSD:%g DataDir:%s BlobstoreDir:%s LogLevel:%s}",
+			"AIProviderAPIKey:%s AIMonthlyBudgetUSD:%g BlobstoreDir:%s LogLevel:%s "+
+			"SettingsRepo:%s SettingsRef:%s SettingsTokenParameter:%s SettingsToken:%s}",
 		redactSecret(c.DatabaseURL), redactSecret(c.DatabaseURLParameter), redactSecret(c.TestDatabaseURL),
 		c.SMTPHost, c.SMTPPort, c.MailFrom,
 		c.SiteURL, c.APIURL, c.MCPURL, c.APIPort, c.MCPPort, c.AuthMode,
 		c.CognitoUserPoolID, c.CognitoAppClientID,
-		redactSecret(c.AIProviderAPIKey), c.AIMonthlyBudgetUSD, c.DataDir, c.BlobstoreDir, c.LogLevel,
+		redactSecret(c.AIProviderAPIKey), c.AIMonthlyBudgetUSD, c.BlobstoreDir, c.LogLevel,
+		c.SettingsRepo, c.SettingsRef, redactSecret(c.SettingsTokenParam), redactSecret(c.SettingsToken),
 	)
 }
 
@@ -405,6 +436,14 @@ func (v *validator) enum(key string, allowed []string) string {
 	}
 	v.errs = append(v.errs, fmt.Sprintf("%s must be one of %s, got %q", key, strings.Join(allowed, ", "), raw))
 	return raw
+}
+
+// settingsRef is SETTINGS_REF, "main" when unset.
+func (v *validator) settingsRef(key string) string {
+	if ref := v.pattern(key, settingsRefName); ref != "" {
+		return ref
+	}
+	return defaultSettingsRef
 }
 
 func (v *validator) parameterName(key string) string {

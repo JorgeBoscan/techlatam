@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/JorgeBoscan/techlatam/internal/datafile"
 )
@@ -67,7 +68,7 @@ func validateRaw(t *testing.T, rel, text string) error {
 	if err := os.WriteFile(filepath.Join(dir, rel), []byte(text), 0o600); err != nil {
 		t.Fatalf("write %s: %v", rel, err)
 	}
-	return datafile.Validate(dir, newValidator(t))
+	return datafile.Validate(os.DirFS(dir), newValidator(t))
 }
 
 func mustFail(t *testing.T, err error, rel string) string {
@@ -179,19 +180,16 @@ func TestRulesCheck_AllProblemsReported(t *testing.T) {
 
 func TestValidateFile_OneFile(t *testing.T) {
 	v := newValidator(t)
-	path := filepath.Join(sampleDir, rulesRel)
-	if err := datafile.ValidateFile(path, rulesRel, datafile.SchemaByPath[rulesRel], v); err != nil {
+	if err := datafile.ValidateFile(os.DirFS(sampleDir), rulesRel, datafile.SchemaByPath[rulesRel], v); err != nil {
 		t.Fatalf("ValidateFile(sample rules) = %v, want nil", err)
 	}
-	bad := filepath.Join(t.TempDir(), "rules.yaml")
-	if err := os.WriteFile(
-		bad,
-		[]byte("- {kind: work_mode, lang: en, pattern: \"(\", output: remote}\n"),
-		0o600,
-	); err != nil {
-		t.Fatal(err)
-	}
-	if err := datafile.ValidateFile(bad, rulesRel, datafile.SchemaByPath[rulesRel], v); err == nil {
+	badRules := []byte("- {kind: work_mode, lang: en, pattern: \"(\", output: remote}\n")
+	if err := datafile.ValidateFile(
+		fstest.MapFS{rulesRel: {Data: badRules}},
+		rulesRel,
+		datafile.SchemaByPath[rulesRel],
+		v,
+	); err == nil {
 		t.Fatal("ValidateFile(bad rules) = nil, want an error")
 	}
 }
@@ -414,13 +412,8 @@ func TestFileHoldingOnlyNaNIsRefused(t *testing.T) {
 	}
 }
 
-func writeTemp(t *testing.T, text string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "file.yaml")
-	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return path
+func regionsFS(text string) fstest.MapFS {
+	return fstest.MapFS{regionsRel: {Data: []byte(text)}}
 }
 
 // TestRegionCheck_OnlyValidateRunsIt: a loader reads regions that lack LATAM
@@ -436,8 +429,12 @@ func TestRegionCheck_OnlyValidateRunsIt(t *testing.T) {
 	}
 	for name, text := range cases {
 		t.Run(name, func(t *testing.T) {
-			path := writeTemp(t, text)
-			if err := datafile.ValidateFile(path, regionsRel, datafile.SchemaByPath[regionsRel], v); err != nil {
+			if err := datafile.ValidateFile(
+				regionsFS(text),
+				regionsRel,
+				datafile.SchemaByPath[regionsRel],
+				v,
+			); err != nil {
 				t.Errorf("ValidateFile() = %v, want nil", err)
 			}
 			if err := validateRaw(t, regionsRel, text); err == nil {
@@ -451,8 +448,7 @@ func TestRegionCheck_OnlyValidateRunsIt(t *testing.T) {
 // not skip the schema, and the message is the same one Validate gives.
 func TestValidateFile_RefusesWhatBreaksTheSchema(t *testing.T) {
 	v := newValidator(t)
-	path := writeTemp(t, "- {name: LATAM}\n")
-	err := datafile.ValidateFile(path, regionsRel, datafile.SchemaByPath[regionsRel], v)
+	err := datafile.ValidateFile(regionsFS("- {name: LATAM}\n"), regionsRel, datafile.SchemaByPath[regionsRel], v)
 	want := regionsRel + ": entry 1: missing required field(s): countries"
 	if err == nil || err.Error() != want {
 		t.Errorf("ValidateFile() = %v, want %q", err, want)

@@ -35,7 +35,10 @@ const openAPIPath = "../../api/openapi.yaml"
 //     PATCH /v1/me/settings; consumed by web/src/i18n/locale-env.ts and
 //     web/src/i18n/theme.ts). Reasons recorded in docs/DECISIONS.md rows
 //     dated 2026-11-30.
-const approvedV0Operations = 18
+//   - 19 — POST /v1/admin/settings/refresh, the settings refresh the v0-09
+//     mission specifies (FR-017) and the maintainer approved with its spec;
+//     see docs/DECISIONS.md.
+const approvedV0Operations = 19
 
 // pathParamPattern matches an OpenAPI path-template segment such as "{id}".
 var pathParamPattern = regexp.MustCompile(`\{[^}]+\}`)
