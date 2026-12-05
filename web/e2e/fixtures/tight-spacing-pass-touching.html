@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Positive: three 29px links touching edge to edge (the Legal index shape); each is short only vertically and touches an interactive neighbour. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tight-spacing-pass-touching fixture</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      a {
+        display: block;
+        box-sizing: border-box;
+        width: 240px;
+        height: 29px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="#1">link 1</a>
+      <a href="#2">link 2</a>
+      <a href="#3">link 3</a>
+    </nav>
+  </body>
+</html>

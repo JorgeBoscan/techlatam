@@ -13,6 +13,7 @@
     "visualLabel": "Ilustração de vagas classificadas de acordo com seu perfil"
   },
   "sources": {
+    "ariaLabel": "De onde vêm as vagas",
     "label": "Fontes que usamos:",
     "credit": "Como as creditamos"
   },
@@ -43,7 +44,12 @@
     "body": "Conecte o TechLatam ao Claude, ChatGPT, Codex, Cursor ou qualquer assistente que suporte MCP com um link. Seu assistente lê o seu CV do seu lado e envia apenas o seu perfil.",
     "cta": "Conecte sua IA",
     "demoPrompt": "O que há de novo para mim no TechLatam hoje?",
-    "demoReply": "Novas correspondências são classificadas para você todos os dias, cada uma com sua fonte e uma pontuação que você pode conferir.",
+    "demoLead": "Duas vagas novas combinam com o seu perfil:",
+    "demoJob1Title": "1. Vaga de backend",
+    "demoJob1Detail": ", Empresa A · pontuação 82 · remoto, elegível do Chile",
+    "demoJob2Title": "2. Vaga de dados",
+    "demoJob2Detail": ", Empresa H · pontuação 79 · falta: Kubernetes",
+    "demoSource": "fonte: Greenhouse · obtido hoje",
     "demoCommand": "claude mcp add --transport http techlatam {mcpUrl}"
   },
   "why": {
@@ -59,8 +65,10 @@
       "card2": {
         "title": "Cada fonte à vista",
         "body": "Cada vaga diz de onde veio e tem um link direto para ela.",
-        "exampleTag": "Publicação de exemplo",
-        "exampleSource": "via uma fonte que creditamos"
+        "jobTitle": "Vaga de backend",
+        "jobMeta": "Empresa A · Remoto · LATAM",
+        "via": "via Greenhouse",
+        "view": "Ver publicação"
       },
       "card3": {
         "title": "Privado por design",
@@ -82,7 +90,7 @@
   "countries": {
     "heading": "Vagas de tech por país",
     "allLink": "Todos os países",
-    "seeJobs": "Ver vagas abertas"
+    "jobs": "{count} vagas →"
   },
   "faq": {
     "heading": "Perguntas",

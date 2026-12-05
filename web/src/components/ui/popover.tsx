@@ -26,7 +26,10 @@ export function PopoverContent({
       <PopoverPrimitive.Content
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
-        className={cn("z-50 w-72 rounded-[12px] border border-border bg-surface p-4", className)}
+        className={cn(
+          "z-50 box-border w-72 rounded-[14px] border border-border bg-surface p-4 text-text shadow-menu",
+          className,
+        )}
         {...props}
       />
     </PopoverPrimitive.Portal>

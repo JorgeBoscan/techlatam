@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useState } from "react";
 
-/** Tailwind's own `md` breakpoint (`filters-desktop.tsx`'s `md:block`) — one definition, so "desktop" means the same width everywhere this mission draws the line. */
-const DESKTOP_QUERY = "(min-width: 768px)";
+/** The design's one switch (Applications.dc.html `tl-only-d`/`tl-only-p`: desktop from 641 px up, phone at 640 px and below). */
+const DESKTOP_QUERY = "(min-width: 641px)";
 
 /**
  * JS-computed viewport check, not a CSS one (T082/T083's switch). The

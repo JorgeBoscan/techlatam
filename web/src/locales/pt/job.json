@@ -32,7 +32,14 @@
     "errorBody": "Algo deu errado. Tente novamente.",
     "retry": "Tentar novamente",
     "loading": "Carregando vaga…",
-    "fromPosting": "Da publicação"
+    "fromPosting": "Da publicação",
+    "statusNew": "Nova",
+    "source": "Fonte: {name} · {attribution} · obtida {date}",
+    "sourcePhone": "{name} · {attribution} · obtida {date}",
+    "applyKit": "Kit de candidatura",
+    "applyKitIntro": "Prepare-se aqui e depois candidate-se na publicação oficial. A TechLatam nunca envia candidaturas.",
+    "openOfficialPosting": "Abrir a publicação oficial",
+    "markApplied": "Marcar como candidatada"
   },
   "status": {
     "saved": "Salva",
@@ -45,6 +52,7 @@
     "title": "Descartar esta vaga",
     "body": "Descartar {title} na {company}? Ela não voltará.",
     "cancel": "Cancelar",
-    "confirm": "Descartar"
+    "confirm": "Descartar",
+    "close": "Fechar"
   }
 }

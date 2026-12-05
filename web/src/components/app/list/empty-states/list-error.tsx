@@ -4,6 +4,7 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
 import type { ListErrorKind } from "../derive-list-state";
+import { actionClass, EmptyCard } from "./empty-card";
 
 const PREFIX_BY_KIND: Record<ListErrorKind, "error.paused" | "error.notImplemented" | "error.generic"> = {
   paused: "error.paused",
@@ -12,12 +13,9 @@ const PREFIX_BY_KIND: Record<ListErrorKind, "error.paused" | "error.notImplement
 };
 
 /**
- * Review Guidance #2: an induced error must never render as an empty
- * state. This is the only branch that can follow a failed `/v1/jobs`
- * request, and it tells apart the kill switch (`503`, honest: "paused,
- * try again shortly") from a route not built yet in this environment
- * (`501`) from any other failure (retry) — T070: "the error state must
- * be honest about a 503 versus a 501 versus a generic failure."
+ * An induced error must never render as an empty state. This is the only branch that can follow a failed
+ * `/v1/jobs` request, and it tells the kill switch (`503`, "paused, try again shortly") from a route not built yet
+ * (`501`) from any other failure (retry). No render draws it, so it is the same card as the designed states.
  */
 export function ListError({
   locale,
@@ -32,18 +30,17 @@ export function ListError({
   const prefix = PREFIX_BY_KIND[kind];
 
   return (
-    <div role="alert" className="flex flex-col items-start gap-2 rounded-[18px] border border-border bg-surface p-6">
-      <h2 className="font-display text-lg font-semibold text-text">{t(locale, "today", `${prefix}.heading`)}</h2>
-      <p className="text-sm text-muted">{t(locale, "today", `${prefix}.body`)}</p>
-      {kind === "generic" && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="min-h-11 rounded-[8px] border border-border px-4 text-sm font-medium text-text"
-        >
-          {t(locale, "today", "error.generic.retry")}
-        </button>
-      )}
-    </div>
+    <EmptyCard
+      role="alert"
+      title={t(locale, "today", `${prefix}.heading`)}
+      body={t(locale, "today", `${prefix}.body`)}
+      actions={
+        kind === "generic" ? (
+          <button type="button" onClick={onRetry} className={actionClass(false)}>
+            {t(locale, "today", "error.generic.retry")}
+          </button>
+        ) : undefined
+      }
+    />
   );
 }

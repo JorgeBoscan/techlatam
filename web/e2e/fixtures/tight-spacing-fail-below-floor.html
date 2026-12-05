@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Negative b: 23px links touching each other; below the 24px floor, so they fail. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tight-spacing-fail-below-floor fixture</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      a {
+        display: block;
+        box-sizing: border-box;
+        width: 240px;
+        height: 23px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="#1">link 1</a>
+      <a href="#2">link 2</a>
+      <a href="#3">link 3</a>
+    </nav>
+  </body>
+</html>

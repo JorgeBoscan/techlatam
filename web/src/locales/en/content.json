@@ -89,7 +89,7 @@
     "title": "Sources",
     "description": "The job boards and company job boards TechLatam reads, how each one is credited, and what we deliberately do not use.",
     "heading": "Where our jobs come from",
-    "intro": "We only use sources whose published terms allow it. Every job we show says which source it came from and links to that source's own page, and we never republish a full job description.",
+    "intro": "We only use sources whose terms allow it. Every job links to the page it came from, and we never republish full descriptions.",
     "table": {
       "caption": "Sources TechLatam reads",
       "source": "Source",
@@ -98,54 +98,61 @@
     },
     "kinds": {
       "ats": {
-        "label": "Company job board",
-        "credit": "We link to the employer's own posting."
+        "label": "Company job boards",
+        "credit": "Links to the employer's posting"
       },
       "board": {
-        "label": "Job board",
-        "credit": "We credit the board and send you to its own apply link."
+        "label": "Job board"
       }
-    },
-    "rules": {
-      "heading": "The rules we apply to every job",
-      "disclose": "The source is always shown: on the website, in the MCP tools and in email.",
-      "link": "Every job links to the page it came from — the employer's posting for a company job board, the board's own page otherwise.",
-      "asPublished": "Title, company, salary and conditions are shown as published, with our own analysis kept visibly separate.",
-      "noFullText": "A full job description is never republished: a short summary, the parsed fields and the link.",
-      "refresh": "Jobs are checked at least every 24 hours, and a closed job is removed within a day.",
-      "dedup": "When the same job appears on a company job board and on a job board, it is shown once, preferring the employer's own posting."
     },
     "notUsed": {
       "heading": "What we do not use",
-      "body": "No scraping, no sites behind a login, and no board whose terms forbid reproducing its content or competing with it. A few sources are on hold until their terms are confirmed; until then they are not used at all."
+      "body": "No scraping, no LinkedIn, no sites behind a login, and no job boards whose terms forbid it."
     },
     "removal": {
       "heading": "Remove my company",
-      "body": "If you publish the jobs and would rather not appear here, write to us and we will remove them right away.",
+      "body": "Employers can ask us to remove their jobs; we do it right away.",
       "cta": "Request removal"
+    },
+    "credits": {
+      "getonboard": "\"via Get on Board\", apply there",
+      "himalayas": "\"via Himalayas\", its apply link",
+      "remoteok": "Link back to Remote OK",
+      "jobicy": "Credit and link kept",
+      "arbeitnow": "Link back to Arbeitnow"
+    },
+    "refresh": {
+      "heading": "Refreshed daily",
+      "body": "Jobs are checked at least every 24 hours. Closed jobs disappear within a day."
     }
   },
   "legal": {
     "documentsLabel": "Legal documents",
     "sectionsLabel": "Sections in this document",
     "privacyDescription": "How TechLatam collects, uses and protects your data, and the privacy rights available to you.",
-    "termsDescription": "The terms of service for using TechLatam: what the service does, and what it never does."
+    "termsDescription": "The terms of service for using TechLatam: what the service does, and what it never does.",
+    "tabs": {
+      "privacy": "Privacy policy",
+      "terms": "Terms of use",
+      "removal": "Remove my company",
+      "support": "Support"
+    }
   },
   "notFound": {
     "title": "Page not found",
     "description": "This page does not exist.",
     "eyebrow": "Error 404",
     "heading": "This page does not exist",
-    "body": "The link may be old, or the page may have moved. Here is the way back.",
+    "body": "The link may be old, or the job may have closed.",
     "home": "Go home",
-    "linksLabel": "Where to go instead"
+    "countries": "Jobs by country"
   },
   "maintenance": {
     "title": "We will be back soon",
     "description": "TechLatam is paused for a while.",
     "heading": "We will be back soon",
-    "body": "TechLatam is paused for a while. Your data is safe and nothing is lost.",
-    "rights": "Your rights do not pause. You can still sign in, open your settings, download a copy of your data and delete your account.",
+    "body": "TechLatam is paused for a while. Your data is safe, and nothing is lost.",
+    "rights": "You can still manage your account from your account menu: settings, downloading your data or deleting your account.",
     "contact": "Questions:",
     "headerLabel": "While we are paused",
     "settings": "Settings and your data"

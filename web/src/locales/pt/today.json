@@ -4,7 +4,8 @@
     "label": "Visões de Hoje",
     "new": "Novas",
     "saved": "Salvas",
-    "all": "Todas as correspondências"
+    "all": "Todas as correspondências",
+    "allShort": "Todas"
   },
   "sort": {
     "label": "Ordenar",
@@ -17,7 +18,6 @@
     "button": "Filtros",
     "buttonWithCount": "Filtros ({count})",
     "dialogLabel": "Filtros",
-    "clearAll": "Limpar filtros",
     "apply": "Mostrar resultados",
     "workMode": {
       "legend": "Modalidade",
@@ -28,16 +28,16 @@
     "roleFamily": {
       "legend": "Área",
       "engineering": "Engenharia",
-      "design": "Design",
       "data": "Dados",
-      "product": "Produto"
+      "product": "Produto",
+      "design": "Design",
+      "devops_sre": "DevOps / SRE"
     },
     "seniority": {
       "legend": "Nível",
-      "junior": "Júnior",
       "mid": "Pleno",
       "senior": "Sênior",
-      "staff": "Staff"
+      "staff": "Lead / Staff"
     },
     "employmentType": {
       "legend": "Tipo de contratação",
@@ -45,20 +45,21 @@
       "contractor": "Contratante"
     },
     "language": {
-      "legend": "Idiomas",
-      "en": "Inglês",
-      "es": "Espanhol",
-      "pt": "Português"
+      "legend": "Idiomas exigidos",
+      "mine": "Só vagas cujos idiomas eu tenho"
     },
     "salary": {
       "legend": "Salário",
       "onlySalaried": "Somente vagas que publicam salário",
       "minimumLabel": "Mínimo (USD / mês)"
-    }
+    },
+    "reset": "Redefinir filtros",
+    "closeLabel": "Fechar filtros"
   },
   "list": {
     "loadingMore": "Carregando mais vagas…",
-    "endOfList": "Isso é tudo por agora."
+    "endOfList": "Isso é tudo por agora.",
+    "loadingLabel": "Carregando vagas"
   },
   "empty": {
     "noJobsAtAll": {
@@ -74,6 +75,21 @@
     "noSaved": {
       "heading": "Você ainda não salvou nada",
       "body": "Salve uma vaga em Novas ou Todas as correspondências para encontrá-la aqui."
+    },
+    "noProfile": {
+      "heading": "Configure seu perfil para ver vagas",
+      "body": "Classificamos as vagas de acordo com seu perfil. Leva cerca de 3 minutos, ou seu assistente de IA pode fazer isso.",
+      "setUp": "Configurar perfil",
+      "connectAi": "Conecte sua IA"
+    },
+    "noNew": {
+      "heading": "Nada novo para você hoje",
+      "body": "Verificamos vagas todos os dias. Enquanto isso, você pode ampliar seus filtros:",
+      "hintCity": "Incluir vagas híbridas na sua cidade",
+      "hintContractor": "Permitir vagas de contratado",
+      "hintSalary": "Reduzir o salário mínimo ou incluir vagas sem salário publicado",
+      "editPreferences": "Editar preferências",
+      "seeAll": "Ver todas as correspondências"
     }
   },
   "error": {
@@ -90,5 +106,14 @@
       "body": "Algo deu errado. Por favor, tente novamente.",
       "retry": "Tentar novamente"
     }
+  },
+  "card": {
+    "checkedMinutes": "verificado há {count} min",
+    "checkedHours": "verificado há {count} h",
+    "checkedDays": "verificado há {count} d",
+    "userAdded": "{attribution}, de {name}",
+    "openPostingFor": "Abrir a vaga: {title} na {company}",
+    "savedFor": "Salva: {title} na {company}",
+    "scoreLabel": "Pontuação {score} de 100"
   }
 }

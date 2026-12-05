@@ -49,15 +49,53 @@ describe("DeleteAccount (T096)", () => {
     await user.click(screen.getByRole("button", { name: /delete my account/i }));
     const dialog = await screen.findByRole("dialog");
     const confirmButton = within(dialog).getByRole("button", { name: /delete my account/i });
-    expect((confirmButton as HTMLButtonElement).disabled).toBe(true);
+    expect(confirmButton.getAttribute("aria-disabled")).toBe("true");
 
     const input = within(dialog).getByLabelText(/type delete to confirm/i);
     await user.type(input, "delete");
-    expect((confirmButton as HTMLButtonElement).disabled).toBe(true);
+    expect(confirmButton.getAttribute("aria-disabled")).toBe("true");
+    // Clicking it while not ready sends nothing: the dialog stays and the account is untouched.
+    await user.click(confirmButton);
+    expect(window.location.href).not.toContain("/account-deleted");
 
     await user.clear(input);
     await user.type(input, "DELETE");
-    expect((confirmButton as HTMLButtonElement).disabled).toBe(false);
+    expect(confirmButton.getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("opens with the confirmation field focused and a 44 px close button in the header", async () => {
+    const user = userEvent.setup();
+    renderDelete(new QueryClient());
+
+    await user.click(screen.getByRole("button", { name: /delete my account/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(document.activeElement).toBe(within(dialog).getByLabelText(/type delete to confirm/i));
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeTruthy();
+  });
+
+  it("while the request is in flight, Escape and Cancel do nothing and the confirm button keeps focus", async () => {
+    const user = userEvent.setup();
+    setMockLatencyMs(300);
+    const client = new QueryClient();
+    renderDelete(client);
+
+    await user.click(screen.getByRole("button", { name: /delete my account/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/type delete to confirm/i), "DELETE");
+    const confirm = within(dialog).getByRole("button", { name: /delete my account/i });
+    await user.click(confirm);
+
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    expect((confirm as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(confirm);
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: /cancel/i }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    // The navigation still happens: closing did not reset the request.
+    await waitFor(() => {
+      expect(window.location.href).toContain("/en/account-deleted");
+    });
   });
 
   it("cancelling deletes nothing, leaves the account signed in, and restores focus to the trigger", async () => {

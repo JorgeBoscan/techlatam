@@ -3,7 +3,7 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADVERSARIAL_TEXT_JOB_ID, jobById } from "@/lib/api-mock/fixtures/jobs";
 import { resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock/store";
@@ -13,6 +13,16 @@ import { JobDetailView } from "./job-detail-view";
 
 const ADVERSARIAL_JOB = jobById(ADVERSARIAL_TEXT_JOB_ID)?.job;
 if (!ADVERSARIAL_JOB) throw new Error("adversarial fixture missing");
+
+/** `vitest.setup.ts` installs no global `matchMedia` (a global mock hides real breakage), so each test stubs its width. */
+function stubViewport(phone: boolean): void {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: phone,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
 
 function renderView(jobId: string | undefined) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -26,6 +36,11 @@ function renderView(jobId: string | undefined) {
 beforeEach(() => {
   resetMockState();
   setMockLatencyMs(0);
+  stubViewport(false);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("JobDetailView (T078)", () => {
@@ -82,13 +97,12 @@ describe("JobDetailView (T078)", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: ADVERSARIAL_JOB.title, level: 1 })).toBeTruthy();
     });
-    expect(screen.getByText("Today")).toBeTruthy();
-    expect(
-      screen.getByRole("link", {
-        // eslint-disable-next-line security/detect-non-literal-regexp -- fixture data in a test file, never external input.
-        name: new RegExp(`View on ${ADVERSARIAL_JOB.source.name}`, "i"),
-      }),
-    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Today" })).toBeTruthy();
+    // The source is always disclosed (name, attribution, retrieval date) in the mono tag.
+    const tag = screen.getByTestId("source-tag");
+    expect(tag.textContent).toContain(ADVERSARIAL_JOB.source.name);
+    expect(tag.textContent).toContain(ADVERSARIAL_JOB.source.attribution);
+    expect(tag.textContent).toContain("retrieved");
     expect(screen.getByText("Our analysis")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open posting" })).toBeTruthy();

@@ -10,14 +10,15 @@
     "closeMenu": "Close menu",
     "menuLabel": "Menu",
     "mainLabel": "Main",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "themeToggle": "Switch light or dark theme"
   },
   "footer": {
     "navLabel": "Footer",
-    "tagline": "Free · No trackers",
+    "tagline": "TechLatam · Free · No trackers",
     "sources": "Sources",
-    "countries": "Countries",
     "privacy": "Privacy policy",
+    "privacyShort": "Privacy",
     "terms": "Terms",
     "removal": "Remove my company",
     "support": "Support"
@@ -25,5 +26,10 @@
   "breadcrumbs": {
     "root": "Home",
     "label": "Breadcrumb"
+  },
+  "account": {
+    "menuLabel": "Account menu",
+    "accountLabel": "Account",
+    "privacyCenter": "Privacy center"
   }
 }

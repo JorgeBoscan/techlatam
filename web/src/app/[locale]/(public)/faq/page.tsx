@@ -5,10 +5,11 @@ import type { Locale } from "@/i18n/locales";
 import { assertSupportedLocale, localePath } from "@/i18n/locales";
 import { pageMetadata } from "@/lib/seo/metadata";
 
-import { ContentPageHeader } from "../content-page";
+import { PageMain, PageTitleBlock } from "../content-page";
 
 /**
- * FAQ (T038, FR-010). No design file; follows the landing page's
+ * FAQ (T038, FR-010). No design file (FR-011): it uses the shared page frame, title block and card styles
+ * (`../content-page.tsx`, the same as Sources and Country) and follows the landing page's
  * disclosure pattern (`components/public/landing-faq.tsx`) — `details`/
  * `summary`, the native element that needs no script to be reachable
  * with JavaScript disabled (NFR-010) and announces its own expanded
@@ -75,16 +76,18 @@ function FaqItem({ locale, itemKey }: { readonly locale: Locale; readonly itemKe
   // eslint-disable-next-line security/detect-object-injection -- itemKey: ItemKey is a closed eight-member union, never external input.
   const item = ITEMS[itemKey];
   return (
-    <details className="rounded-[14px] border border-border bg-surface px-5 py-4">
+    <details className="box-border rounded-[18px] border border-border bg-surface px-4 min-[641px]:px-6">
       {/* min-h-11: WP23's tail sweep measured this at 28px tall (below
           NFR-003's 44px floor) — min-h-7 was the pre-existing class;
-          same finding and fix as landing-faq.tsx's own FaqItem. No
-          `flex` here on purpose: `<summary>`'s native disclosure marker
-          relies on its default `display: list-item`. */}
-      <summary className="min-h-11 cursor-pointer text-[17px] font-semibold text-text">
+          same finding and fix as landing-faq.tsx's own FaqItem.
+          The native marker is hidden as every design file does
+          (`details summary{list-style:none}`; `list-none` plus the WebKit
+          pseudo-element for Safari); the summary stays a focusable,
+          keyboard-toggled element, so it gets a visible focus ring. */}
+      <summary className="min-h-11 cursor-pointer list-none py-[13px] text-[17px] font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text [&::-webkit-details-marker]:hidden">
         {t(locale, "content", item.question)}
       </summary>
-      <p className="mt-2.5 text-[15px] leading-relaxed text-muted">
+      <p className="m-0 pb-4 text-[15px] leading-[1.6] text-muted">
         {t(locale, "content", item.answer)}
         {itemKey === "delete" && (
           <>
@@ -104,18 +107,13 @@ export default async function FaqPage({
 }: Readonly<{ params: Promise<{ locale: string }> }>): Promise<React.ReactElement> {
   const locale = assertSupportedLocale((await params).locale);
   return (
-    <>
-      <ContentPageHeader
-        locale={locale}
-        trailLabel={t(locale, "nav", "header.faq")}
-        heading={t(locale, "content", "faq.heading")}
-        intro={t(locale, "content", "faq.intro")}
-      />
-      <div className="mx-auto flex max-w-[820px] flex-col gap-3 px-5 pb-14 sm:px-6 min-[820px]:pb-[88px]">
+    <PageMain>
+      <PageTitleBlock heading={t(locale, "content", "faq.heading")} intro={t(locale, "content", "faq.intro")} />
+      <div className="flex max-w-[820px] flex-col gap-3">
         {ITEM_KEYS.map((key) => (
           <FaqItem key={key} locale={locale} itemKey={key} />
         ))}
       </div>
-    </>
+    </PageMain>
   );
 }

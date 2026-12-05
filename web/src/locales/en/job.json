@@ -32,7 +32,14 @@
     "errorBody": "Something went wrong. Please try again.",
     "retry": "Try again",
     "loading": "Loading job…",
-    "fromPosting": "From the posting"
+    "fromPosting": "From the posting",
+    "statusNew": "New",
+    "source": "Source: {name} · {attribution} · retrieved {date}",
+    "sourcePhone": "{name} · {attribution} · retrieved {date}",
+    "applyKit": "Apply kit",
+    "applyKitIntro": "Prepare here, then apply on the official posting. TechLatam never submits applications.",
+    "openOfficialPosting": "Open official posting",
+    "markApplied": "Mark as applied"
   },
   "status": {
     "saved": "Saved",
@@ -45,6 +52,7 @@
     "title": "Discard this job",
     "body": "Discard {title} at {company}? It will not come back.",
     "cancel": "Cancel",
-    "confirm": "Discard"
+    "confirm": "Discard",
+    "close": "Close"
   }
 }

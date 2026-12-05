@@ -3,24 +3,16 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
 
-import {
-  EmploymentTypeFields,
-  LeadershipFields,
-  LocationFields,
-  MinSalaryFields,
-  WorkModesFields,
-} from "@/components/app/account/profile-preferences-fields";
-import { LanguagesEditor, SkillsEditor } from "@/components/app/account/profile-skills-languages";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { TagInput } from "@/components/ui/tag-input";
+import { FormCard, PAGE_TITLE_CLASSES, PrimaryButton, SecondaryButton } from "@/components/app/forms/form-kit";
+import { PreferencesFields } from "@/components/app/forms/preferences-fields";
+import type { Profile } from "@/components/app/forms/profile-document";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { usePreferences, useProfile, useUpdatePreferences, useUpdateProfile } from "@/lib/queries/me";
 
+import { CARD_HEADING, CvCard, TITLES_ID } from "./profile-cv-card";
 import {
-  clearDraft,
+  clearProfileDraft,
   emptyFormState,
   fromServerData,
   type ProfileFormState,
@@ -29,142 +21,7 @@ import {
   toProfileBody,
   writeDraft,
 } from "./profile-form-state";
-
-const SENIORITY_OPTIONS = ["junior", "mid", "senior", "lead", "staff", "principal"] as const;
-
-function tagInputMessages(locale: Locale, field: "targetTitles" | "domains" | "excludeKeywords") {
-  return {
-    removeLabel: (value: string) => t(locale, "settings", `profile.fields.${field}.remove`, { value }),
-    duplicateMessage: (value: string) => t(locale, "settings", `profile.fields.${field}.duplicate`, { value }),
-    capMessage: (max: number) => t(locale, "settings", `profile.fields.${field}.cap`, { max }),
-    lengthMessage: (max: number) => t(locale, "settings", `profile.fields.${field}.length`, { max }),
-  };
-}
-
-/** Target titles, seniority, years of experience, skills, languages, domains, leadership — the `profile.v1`-backed half (T093). */
-function ProfileSection({
-  locale,
-  state,
-  onChange,
-}: {
-  readonly locale: Locale;
-  readonly state: ProfileFormState;
-  readonly onChange: (patch: Partial<ProfileFormState>) => void;
-}): ReactElement {
-  return (
-    <section className="flex flex-col gap-5 rounded-[18px] border border-border bg-surface p-6">
-      <h2 className="font-display text-xl font-bold text-text">
-        {t(locale, "settings", "profile.sections.profile.heading")}
-      </h2>
-      <TagInput
-        label={t(locale, "settings", "profile.fields.targetTitles.label")}
-        description={t(locale, "settings", "profile.fields.targetTitles.description")}
-        value={state.targetTitles}
-        onChange={(next) => {
-          onChange({ targetTitles: next });
-        }}
-        {...tagInputMessages(locale, "targetTitles")}
-      />
-      <div className="flex flex-wrap gap-4">
-        <Field label={t(locale, "settings", "profile.fields.seniority.label")} className="min-w-[160px]">
-          <Select
-            value={state.seniority}
-            onChange={(event) => {
-              onChange({ seniority: event.target.value });
-            }}
-          >
-            <option value="" />
-            {SENIORITY_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {t(locale, "settings", `profile.fields.seniority.options.${option}`)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t(locale, "settings", "profile.fields.yearsExperience.label")} className="w-32">
-          <Input
-            type="number"
-            min={0}
-            value={state.yearsExperience ?? ""}
-            onChange={(event) => {
-              onChange({ yearsExperience: event.target.value === "" ? undefined : Number(event.target.value) });
-            }}
-          />
-        </Field>
-      </div>
-      <SkillsEditor
-        locale={locale}
-        value={state.skills}
-        onChange={(skills) => {
-          onChange({ skills });
-        }}
-      />
-      <LanguagesEditor
-        locale={locale}
-        value={state.languages}
-        onChange={(languages) => {
-          onChange({ languages });
-        }}
-      />
-      <TagInput
-        label={t(locale, "settings", "profile.fields.domains.label")}
-        description={t(locale, "settings", "profile.fields.domains.description")}
-        value={state.domains}
-        onChange={(next) => {
-          onChange({ domains: next });
-        }}
-        {...tagInputMessages(locale, "domains")}
-      />
-      <LeadershipFields locale={locale} state={state} onChange={onChange} />
-      {/*
-       * A future cooldown message (PRD F2: the CV part is editable only
-       * once every 30 days, with a 24-hour correction window) has no
-       * data to show yet — this mission builds no CV upload, so there is
-       * no CV part of the profile to be on cooldown. This comment marks
-       * where that message renders once the CV part exists; nothing
-       * above disables editing, and nothing should until that part is
-       * built.
-       */}
-    </section>
-  );
-}
-
-/** Country, work modes, employment types, minimum salary, excluded keywords — always editable, never blocked (PRD F2). */
-function PreferencesSection({
-  locale,
-  state,
-  onChange,
-  salaryAmountError,
-}: {
-  readonly locale: Locale;
-  readonly state: ProfileFormState;
-  readonly onChange: (patch: Partial<ProfileFormState>) => void;
-  readonly salaryAmountError: string | undefined;
-}): ReactElement {
-  return (
-    <section className="flex flex-col gap-5 rounded-[18px] border border-border bg-surface p-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-display text-xl font-bold text-text">
-          {t(locale, "settings", "profile.sections.preferences.heading")}
-        </h2>
-        <p className="text-sm text-muted">{t(locale, "settings", "profile.sections.preferences.hint")}</p>
-      </div>
-      <LocationFields locale={locale} state={state} onChange={onChange} />
-      <WorkModesFields locale={locale} state={state} onChange={onChange} />
-      <EmploymentTypeFields locale={locale} state={state} onChange={onChange} />
-      <MinSalaryFields locale={locale} state={state} onChange={onChange} amountError={salaryAmountError} />
-      <TagInput
-        label={t(locale, "settings", "profile.fields.excludeKeywords.label")}
-        description={t(locale, "settings", "profile.fields.excludeKeywords.description")}
-        value={state.excludeKeywords}
-        onChange={(next) => {
-          onChange({ excludeKeywords: next });
-        }}
-        {...tagInputMessages(locale, "excludeKeywords")}
-      />
-    </section>
-  );
-}
+import { PasteCard, ProfileSources } from "./profile-sources";
 
 function validate(locale: Locale, state: ProfileFormState): string | undefined {
   if (state.salaryAmount !== undefined && (!Number.isFinite(state.salaryAmount) || state.salaryAmount < 0)) {
@@ -224,7 +81,7 @@ function useProfileForm(locale: Locale): ProfileFormController {
       setState(fromServerData(profileQuery.data, preferencesQuery.data));
     }
     setShowingDraft(false);
-    clearDraft();
+    clearProfileDraft();
   }
 
   const salaryAmountError = validate(locale, state);
@@ -237,7 +94,7 @@ function useProfileForm(locale: Locale): ProfileFormController {
       updatePreferences.mutateAsync(toPreferencesBody(state)),
     ])
       .then(() => {
-        clearDraft();
+        clearProfileDraft();
         setShowingDraft(false);
         setSaved(true);
       })
@@ -275,78 +132,113 @@ function isFormEmpty(state: ProfileFormState): boolean {
   );
 }
 
-/** Draft banner, save/validation notices, and the Save/Cancel buttons — T093. */
-function ProfileFormFooter({
+function statusMessage(locale: Locale, form: ProfileFormController): string | undefined {
+  if (form.saved) return t(locale, "settings", "profile.savedNotice");
+  if (form.showingDraft) return t(locale, "settings", "profile.draftNotice");
+  if (isFormEmpty(form.state)) return t(locale, "settings", "profile.emptyHint");
+  return undefined;
+}
+
+/**
+ * The status banner (`role="status"`, `accent` border, radius 10, 14 px): what the page has to say about the
+ * profile right now, an unsaved draft, a save, or that nothing is saved yet. The design's own text, the CV
+ * correction window "until [date]", needs a date the API does not carry, so it is not drawn. The live region stays
+ * in the page when it is empty, so a message that appears is announced.
+ */
+function StatusBanner({
   locale,
   form,
 }: {
   readonly locale: Locale;
   readonly form: ProfileFormController;
 }): ReactElement {
+  const message = statusMessage(locale, form);
   return (
-    <>
-      {form.showingDraft && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-[8px] border border-border bg-panel p-3 text-sm text-text"
-        >
-          <span>{t(locale, "settings", "profile.draftNotice")}</span>
-          <button type="button" onClick={form.discardDraft} className="font-medium text-accent-text">
-            {t(locale, "settings", "profile.discardDraft")}
-          </button>
-        </div>
-      )}
-      {form.saveError && (
-        <p role="alert" className="text-sm text-danger">
-          {t(locale, "settings", "profile.errorNotice")}
-        </p>
-      )}
-      {form.saved && (
-        <p role="status" className="text-sm text-accent-text">
-          {t(locale, "settings", "profile.savedNotice")}
-        </p>
-      )}
-      <div className="flex gap-3">
+    <div
+      role="status"
+      data-testid="profile-status"
+      className={
+        message === undefined
+          ? "sr-only"
+          : "flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-accent px-4 py-3.5 text-sm text-text"
+      }
+    >
+      {message !== undefined && <span>{message}</span>}
+      {message !== undefined && form.showingDraft && !form.saved && (
         <button
           type="button"
-          disabled={form.saving}
-          onClick={form.handleSave}
-          className="inline-flex min-h-11 items-center justify-center rounded-[8px] bg-accent px-5 text-sm font-semibold text-on-accent disabled:opacity-60"
-        >
-          {t(locale, "settings", "profile.saveButton")}
-        </button>
-        <button
-          type="button"
-          disabled={form.saving}
           onClick={form.discardDraft}
-          className="inline-flex min-h-11 items-center justify-center rounded-[8px] border border-border px-5 text-sm font-semibold text-text"
+          className="min-h-11 font-medium text-accent-text underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
         >
-          {t(locale, "settings", "profile.cancelButton")}
+          {t(locale, "settings", "profile.discardDraft")}
         </button>
-      </div>
-    </>
+      )}
+    </div>
   );
 }
 
 export function ProfileView({ locale }: { readonly locale: Locale }): ReactElement {
   const form = useProfileForm(locale);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const preferences = usePreferences();
 
   if (!form.loadedFromServer) {
-    return <h1 className="font-display text-3xl font-bold text-text">{t(locale, "settings", "profile.title")}</h1>;
+    return <h1 className={PAGE_TITLE_CLASSES}>{t(locale, "onboarding", "profilePage.title")}</h1>;
+  }
+
+  function loadPasted(profile: Profile): void {
+    form.handleChange(fromServerData(profile, preferences.data ?? {}));
+    setPasteOpen(false);
   }
 
   return (
     <>
-      <h1 className="font-display text-3xl font-bold text-text">{t(locale, "settings", "profile.title")}</h1>
-      {isFormEmpty(form.state) && <p className="text-sm text-muted">{t(locale, "settings", "profile.emptyHint")}</p>}
-      <ProfileSection locale={locale} state={form.state} onChange={form.handleChange} />
-      <PreferencesSection
+      <h1 className={PAGE_TITLE_CLASSES}>{t(locale, "onboarding", "profilePage.title")}</h1>
+      <StatusBanner locale={locale} form={form} />
+      <ProfileSources
         locale={locale}
-        state={form.state}
-        onChange={form.handleChange}
-        salaryAmountError={form.salaryAmountError}
+        onEditBelow={() => {
+          document.getElementById(TITLES_ID)?.focus();
+        }}
+        pasteOpen={pasteOpen}
+        onTogglePaste={() => {
+          setPasteOpen((open) => !open);
+        }}
       />
-      <ProfileFormFooter locale={locale} form={form} />
+      {pasteOpen && (
+        <PasteCard
+          locale={locale}
+          onApply={loadPasted}
+          onClose={() => {
+            setPasteOpen(false);
+          }}
+        />
+      )}
+      <CvCard locale={locale} state={form.state} onChange={form.handleChange} />
+      <FormCard className="flex flex-col gap-4">
+        <h2 className={CARD_HEADING}>{t(locale, "onboarding", "profilePage.prefsHeading")}</h2>
+        <p className="m-0 text-[13px] leading-[1.6] text-muted">{t(locale, "onboarding", "profilePage.prefsHint")}</p>
+        <PreferencesFields
+          locale={locale}
+          variant="profile"
+          state={form.state}
+          onChange={form.handleChange}
+          salaryError={form.salaryAmountError}
+        />
+      </FormCard>
+      {form.saveError && (
+        <p role="alert" className="m-0 text-sm text-danger">
+          {t(locale, "settings", "profile.errorNotice")}
+        </p>
+      )}
+      <div className="flex gap-3">
+        <PrimaryButton type="button" disabled={form.saving} onClick={form.handleSave}>
+          {t(locale, "onboarding", "profilePage.save")}
+        </PrimaryButton>
+        <SecondaryButton type="button" disabled={form.saving} onClick={form.discardDraft}>
+          {t(locale, "onboarding", "profilePage.cancel")}
+        </SecondaryButton>
+      </div>
     </>
   );
 }

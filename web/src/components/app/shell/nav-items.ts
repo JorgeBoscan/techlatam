@@ -30,6 +30,17 @@ export function navItems(locale: Locale): NavItem[] {
   ];
 }
 
+/**
+ * Whether an item is the current one. The job page and the onboarding steps are part of Today: JobDetail.dc.html and
+ * the three Onboarding*.dc.html draw Today as the current item (2 px accent underline in the header, accent tab on a
+ * phone) on those pages.
+ */
+export function isNavActive(pathname: string, locale: Locale, item: { key: string; href: string }): boolean {
+  const under = (href: string): boolean => pathname === href || pathname.startsWith(`${href}/`);
+  const root = localePath(locale);
+  return under(item.href) || (item.key === "today" && (under(`${root}/jobs`) || under(`${root}/onboarding`)));
+}
+
 export interface TabBarItem extends Partial<NavItem> {
   key: string;
   label: string;
@@ -66,21 +77,21 @@ export interface AccountMenuItem {
 }
 
 /**
- * Settings and Privacy centre (F9's account menu, minus Sign out, which
- * is an action rather than a link — see account-menu.tsx). Privacy
- * centre has no page of its own in this mission (only download and
- * delete ship, inside Settings, built by WP18): rather than omit the
- * item or link it to a page that doesn't exist, it points at Settings'
- * data-rights section — documented divergence, this WP's handover note.
+ * The account menu's links, in the design's order (Today.dc.html): Settings,
+ * Privacy center, FAQ. Sign out is an action, not a link (account-menu.tsx).
+ * Privacy center has no page of its own in this mission (only download and
+ * delete ship, inside Settings): rather than omit the item or link a page that
+ * doesn't exist, it points at Settings' data-rights section (documented
+ * divergence). "Add a job" and "Admin (admins only)" are in the design too but
+ * have no route yet, and the item set must not depend on the role
+ * (nav-items.test.ts), so they are left out and listed as open in
+ * docs/design/checklists/Shell.md.
  */
 export function accountMenuLinks(locale: Locale): AccountMenuItem[] {
   const root = localePath(locale);
   return [
     { key: "settings", href: `${root}/settings`, label: t(locale, "account", "accountMenu.settings") },
-    {
-      key: "privacyCentre",
-      href: `${root}/settings#data-rights`,
-      label: t(locale, "account", "accountMenu.privacyCentre"),
-    },
+    { key: "privacyCenter", href: `${root}/settings#data-rights`, label: t(locale, "nav", "account.privacyCenter") },
+    { key: "faq", href: `${root}#faq`, label: t(locale, "nav", "header.faq") },
   ];
 }

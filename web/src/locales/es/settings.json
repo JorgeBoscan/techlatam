@@ -16,6 +16,11 @@
       "savedNotice": "Guardado.",
       "errorNotice": "No pudimos guardar eso. Nada cambió — inténtalo de nuevo."
     },
+    "privacy": {
+      "heading": "Privacidad",
+      "body": "Descarga tus datos o elimina tu cuenta.",
+      "link": "Abrir el centro de privacidad"
+    },
     "tokens": {
       "heading": "Tokens del asistente de IA",
       "body": "Crea y revoca tokens para MCP.",

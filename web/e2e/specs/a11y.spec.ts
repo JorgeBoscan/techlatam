@@ -34,6 +34,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+import { skipWhen } from "../design/lib/skip";
 import { expectNoAccessibilityViolations } from "../helpers";
 import { type Locale, type Route, ROUTES } from "../routes";
 
@@ -134,22 +135,21 @@ test.describe("interactive states (open dialogs and menus)", () => {
     await expectNoAccessibilityViolations(page);
   });
 
-  test("language menu open on a public page", async ({ page }) => {
+  test("language list open on a public page", async ({ page }, testInfo) => {
+    // WP02 (design fidelity): the language control is the design's listbox
+    // button on desktop; on a phone it is the drawer's select (next test).
+    skipWhen(testInfo.project.name !== "desktop", "the language button is desktop only");
     await page.goto(`/en`);
-    // `aria-label` ("Language", src/locales/en/common.json) overrides the
-    // trigger's own text content ("English") as its accessible name.
     await page.getByRole("button", { name: "Language" }).click();
-    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("listbox")).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 
-  test("theme menu open on a public page", async ({ page }) => {
-    await page.goto(`/en`);
-    // `aria-label` ("Theme") overrides the trigger's own text content
-    // ("System"/"Light"/"Dark") as its accessible name — same reason as
-    // the language menu above.
-    await page.getByRole("button", { name: "Theme" }).click();
-    await expect(page.getByRole("menu")).toBeVisible();
+  test("menu drawer open on a public page", async ({ page }, testInfo) => {
+    skipWhen(testInfo.project.name !== "phone", "the drawer is phone only");
+    await page.goto(`/en/sources`);
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 
@@ -206,7 +206,9 @@ test.describe("keyboard-only traversal of the three most complex screens", () =>
     // visited page's focus on `<body>`), not a site defect. Clicking a
     // plain heading (never an interactive element itself) removes that
     // artifact without biasing which control gets focus first.
-    await page.locator("h1").click();
+    // The filters aside comes first in the page (the design puts it left of the list), so the heading to click is
+    // the aside's own: tabbing forward from the page title would cross every card before reaching the filters.
+    await page.getByRole("complementary", { name: "Filters" }).getByRole("heading").click();
     // Today has no search field (that is applications.spec.ts's screen);
     // the desktop filters panel (FiltersDesktop, always visible at this
     // width) is reached by tabbing forward from here. The salary

@@ -20,15 +20,18 @@ export function SortSelect({
   locale,
   sort,
   onChange,
+  hideLabel = false,
 }: {
   readonly locale: Locale;
   readonly sort: TodaySort;
   readonly onChange: (sort: TodaySort) => void;
+  /** Phone: the label is there for assistive technology only (Today.dc.html `label[for=sort-m]` is off screen). */
+  readonly hideLabel?: boolean;
 }): ReactElement {
   const id = useId();
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-sm font-medium text-text">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-[13px] font-semibold text-text"}>
         {t(locale, "today", "sort.label")}
       </label>
       <Select

@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { Fragment } from "react";
+
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { localePath } from "@/i18n/locales";
+import { localeNativeName, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
 
+import { PageMain, pageTitleClass } from "../content-page";
 import type { Block, Inline, MarkdownDocument, Row } from "./markdown";
 import { parseMarkdownDocument } from "./markdown";
 
@@ -20,12 +22,14 @@ import { parseMarkdownDocument } from "./markdown";
  * switcher's labels (reused from the `nav` namespace, which the footer
  * already links with) and the section nav's label.
  *
- * Layout follows docs/design/pages/Legal.dc.html: a document switcher,
- * a sticky in-page section nav built from the document's own level-2
- * headings, and a readable measure for the prose. The design draws the
- * switcher as a `role="tablist"`; here they are plain links to the two
- * real routes, which is both more honest (they are separate pages, not
- * panels) and the only version that works with JavaScript disabled
+ * Layout follows docs/design/pages/Legal.dc.html: a pill row of the four
+ * legal destinations, a section index built from the document's own
+ * level-2 headings beside a text column of at most 760 px (the index stacks
+ * above the text on a phone), and the document grouped into sections.
+ * The design draws the pills as a `role="tablist"`; here they are plain
+ * links (Privacy and Terms are separate pages, not panels; "Remove my
+ * company" and "Support" have no page of their own, so they are the same
+ * mailto links the footer has), which works with JavaScript disabled
  * (NFR-010).
  */
 export type LegalKind = "privacy" | "terms";
@@ -65,11 +69,11 @@ function InlineRun({ run }: { readonly run: Inline }): React.ReactElement {
 }
 
 const HEADING_CLASS = {
-  // scroll-mt clears the sticky header so an in-page anchor does not
-  // land under it (T040: "anchors must survive the sticky header").
-  1: "scroll-mt-24 font-display text-[clamp(28px,5vw,38px)] leading-[1.15] font-bold tracking-tight text-text",
-  2: "scroll-mt-24 mt-10 font-display text-[22px] font-bold text-text",
-  3: "scroll-mt-24 mt-6 text-[17px] font-semibold text-text",
+  // scroll-mt-[84px]: the design's `[id]{scroll-margin-top:84px}`, so an in-page anchor does not land under the sticky
+  // header (T040: "anchors must survive the sticky header").
+  1: pageTitleClass(36),
+  2: "m-0 scroll-mt-[84px] font-display text-[20px] leading-[1.2] font-bold tracking-[-0.01em] text-text",
+  3: "m-0 mt-2 scroll-mt-[84px] text-[17px] font-semibold text-text",
 } as const;
 
 function HeadingBlock({ block }: { readonly block: HeadingBlockType }): React.ReactElement {
@@ -120,19 +124,28 @@ function TableCells({ row, head }: { readonly row: Row; readonly head: boolean }
   );
 }
 
-function BlockView({ block }: { readonly block: Block }): React.ReactElement {
+function BlockView({
+  block,
+  small = false,
+  trailing,
+}: {
+  readonly block: Block;
+  readonly small?: boolean;
+  readonly trailing?: React.ReactNode;
+}): React.ReactElement {
   switch (block.kind) {
     case "heading":
       return <HeadingBlock block={block} />;
     case "paragraph":
       return (
-        <p className="mt-4 text-[15px] leading-relaxed text-muted">
+        <p className={`m-0 leading-[1.6] text-muted ${small ? "text-[13px]" : "text-[15px]"}`}>
           <InlineRuns runs={block.text} />
+          {trailing}
         </p>
       );
     case "list":
       return (
-        <ul className="mt-4 flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed text-muted">
+        <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-[15px] leading-[1.6] text-muted">
           {block.items.map((item, index) => (
             <li key={index}>
               <InlineRuns runs={item} />
@@ -144,8 +157,8 @@ function BlockView({ block }: { readonly block: Block }): React.ReactElement {
       // Tables scroll inside their own box rather than widening the
       // page: web/AGENTS.md forbids horizontal page scroll at 360 px.
       return (
-        <div className="mt-5 overflow-x-auto rounded-[14px] border border-border bg-surface">
-          <table className="w-full min-w-[520px] border-collapse text-sm text-muted">
+        <div className="overflow-x-auto rounded-[12px] border border-border bg-surface">
+          <table className="w-full min-w-[520px] border-collapse text-[14px] text-muted">
             <thead>
               <TableCells row={block.head} head />
             </thead>
@@ -160,27 +173,33 @@ function BlockView({ block }: { readonly block: Block }): React.ReactElement {
   }
 }
 
-function DocumentSwitcher({ locale, kind }: { readonly locale: Locale; readonly kind: LegalKind }) {
+type HeadingBlockType = Extract<Block, { kind: "heading" }>;
+
+const CONTACT_EMAIL = "hola@techlatam.dev";
+
+// Legal.dc.html `role=tablist` pills: radius 999, padding 8/14, 16 px (`font: inherit`), min height 40 (built at 44:
+// buttons are at least 44 px, maintainer 2026-12-04). Active = `ink` fill with `bg` text.
+const TAB_CLASS =
+  "box-border inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-[16px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text";
+const TAB_ACTIVE = `${TAB_CLASS} border-text bg-text text-bg`;
+const TAB_IDLE = `${TAB_CLASS} border-border bg-surface text-text`;
+
+function LegalTabs({ locale, kind }: { readonly locale: Locale; readonly kind: LegalKind }) {
   const root = localePath(locale);
   const links = [
-    { href: `${root}/privacy`, label: t(locale, "nav", "footer.privacy"), current: kind === "privacy" },
-    { href: `${root}/terms`, label: t(locale, "nav", "footer.terms"), current: kind === "terms" },
+    { href: `${root}/privacy`, label: t(locale, "content", "legal.tabs.privacy"), current: kind === "privacy" },
+    { href: `${root}/terms`, label: t(locale, "content", "legal.tabs.terms"), current: kind === "terms" },
+    { href: `mailto:${CONTACT_EMAIL}`, label: t(locale, "content", "legal.tabs.removal"), current: false },
+    { href: `mailto:${CONTACT_EMAIL}`, label: t(locale, "content", "legal.tabs.support"), current: false },
   ];
   return (
     <nav aria-label={t(locale, "content", "legal.documentsLabel")} className="flex flex-wrap gap-2">
       {links.map((link) => (
         <a
-          key={link.href}
+          key={link.label}
           href={link.href}
           aria-current={link.current ? "page" : undefined}
-          // inline-flex min-h-11 items-center: WP23's tail sweep
-          // measured these pills at ~36px tall (below NFR-003's 44px
-          // floor) — px-4 py-2 alone wasn't enough.
-          className={
-            link.current
-              ? "inline-flex min-h-11 items-center rounded-full bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-text"
-              : "inline-flex min-h-11 items-center rounded-full border border-border px-4 py-2 text-sm font-semibold text-muted hover:text-text"
-          }
+          className={link.current ? TAB_ACTIVE : TAB_IDLE}
         >
           {link.label}
         </a>
@@ -189,7 +208,28 @@ function DocumentSwitcher({ locale, kind }: { readonly locale: Locale; readonly 
   );
 }
 
-type HeadingBlockType = Extract<Block, { kind: "heading" }>;
+// Legal.dc.html: "Last updated: [date] · English | Español | Português", the three languages of this same document as
+// plain links in the page's default link style (accent text, underlined), the current one marked.
+function LanguageLinks({ locale, kind }: { readonly locale: Locale; readonly kind: LegalKind }): React.ReactElement {
+  return (
+    <>
+      {" · "}
+      {SUPPORTED_LOCALES.map((code, index) => (
+        <Fragment key={code}>
+          {index > 0 && " | "}
+          <a
+            href={`${localePath(code)}/${kind}`}
+            hrefLang={code}
+            aria-current={code === locale ? "page" : undefined}
+            className="text-accent-text underline"
+          >
+            {localeNativeName(code)}
+          </a>
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 function isSection(block: Block): block is HeadingBlockType {
   return block.kind === "heading" && block.level === 2;
@@ -199,27 +239,56 @@ function plainText(runs: readonly Inline[]): string {
   return runs.map((run) => run.value).join("");
 }
 
+// Legal.dc.html `nav aria-label="Sections"`: `flex: 1 1 200px; max-width: 240px`, links `display:block`, 14 px `muted`,
+// padding 6/10, drawn about 29 px tall and edge to edge (a two-line label is taller). The link is its own drawn box and
+// nothing more: the links touch, so no tap area can grow past the drawn box without covering a neighbour's drawn area
+// (taps on a link's bottom rows would open the next section). That 29 px box is "as large as fits" (standing rule
+// 2026-12-04, Legal.md A3). `leading-[normal]` is the design's line height (the source sets none).
 function SectionNav({ locale, doc }: { readonly locale: Locale; readonly doc: MarkdownDocument }) {
   const sections = doc.blocks.filter(isSection);
   return (
     <nav
       aria-label={t(locale, "content", "legal.sectionsLabel")}
-      className="flex h-max flex-col gap-1.5 text-sm text-muted min-[900px]:sticky min-[900px]:top-24"
+      className="flex max-w-[240px] flex-[1_1_200px] flex-col"
     >
       {sections.map((section) => (
-        // inline-flex min-h-11 items-center: WP23's tail sweep measured
-        // each of these 12 section links at ~20px tall (below NFR-003's
-        // 44px floor).
         <a
           key={section.id}
           href={`#${section.id}`}
-          className="inline-flex min-h-11 items-center hover:text-text hover:underline"
+          className="block px-2.5 py-1.5 text-[14px] leading-[normal] text-muted"
         >
           {plainText(section.text)}
         </a>
       ))}
     </nav>
   );
+}
+
+interface Section {
+  readonly heading: HeadingBlockType;
+  readonly blocks: Block[];
+}
+
+/** The blocks before the first level-2 heading, then one group per level-2 heading with everything up to the next. */
+function groupBlocks(blocks: readonly Block[]): { lead: Block[]; sections: Section[] } {
+  const lead: Block[] = [];
+  const sections: Section[] = [];
+  for (const block of blocks) {
+    const current = sections[sections.length - 1];
+    if (block.kind === "heading" && block.level === 1) {
+      // The page's h1 is the document title (Legal.dc.html: "Privacy policy"), drawn above; the file's own `# ...`
+      // heading ("TechLatam privacy policy") is not repeated.
+      continue;
+    }
+    if (isSection(block)) {
+      sections.push({ heading: block, blocks: [] });
+    } else if (current === undefined) {
+      lead.push(block);
+    } else {
+      current.blocks.push(block);
+    }
+  }
+  return { lead, sections };
 }
 
 export function LegalPage({
@@ -231,32 +300,33 @@ export function LegalPage({
   readonly kind: LegalKind;
   readonly doc: MarkdownDocument;
 }): React.ReactElement {
+  const { lead, sections } = groupBlocks(doc.blocks);
   return (
-    <>
-      <Breadcrumbs
-        locale={locale}
-        trail={[{ label: t(locale, "nav", "breadcrumbs.root"), href: localePath(locale) }, { label: doc.title }]}
-      />
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 pb-14 sm:px-6 min-[820px]:pb-[88px]">
-        <DocumentSwitcher locale={locale} kind={kind} />
-        {/* grid-cols-1: WP23's tail sweep measured a 542px-wide
-            SectionNav overflowing the page below 900px (NFR-002) — an
-            unconstrained single-column grid sizes its implicit column
-            to its content's max-content width ("auto" track sizing)
-            rather than the container's width, so the section nav's
-            longest unwrapped line pushed the whole page wide. An
-            explicit `grid-cols-1` (`minmax(0, 1fr)`, not `auto`) caps
-            it at the container's width below 900px; `min-[900px]:` then
-            overrides it back to the two-column layout as before. */}
-        <div className="grid grid-cols-1 gap-9 min-[900px]:grid-cols-[220px_1fr]">
-          <SectionNav locale={locale} doc={doc} />
-          <article className="max-w-[72ch]">
-            {doc.blocks.map((block, index) => (
-              <BlockView key={index} block={block} />
-            ))}
-          </article>
-        </div>
+    <PageMain gap="gap-5">
+      <LegalTabs locale={locale} kind={kind} />
+      <div className="flex flex-wrap items-start gap-8">
+        <SectionNav locale={locale} doc={doc} />
+        <article className="flex max-w-[760px] min-w-0 flex-[999_1_560px] flex-col gap-5">
+          <h1 className={HEADING_CLASS[1]}>{doc.title}</h1>
+          {lead.map((block, index) => (
+            // The line under the title ("Last updated: ...") is drawn small.
+            <BlockView
+              key={index}
+              block={block}
+              small={index === 0}
+              trailing={index === 0 ? <LanguageLinks locale={locale} kind={kind} /> : undefined}
+            />
+          ))}
+          {sections.map((section) => (
+            <section key={section.heading.id} className="flex flex-col gap-2">
+              <HeadingBlock block={section.heading} />
+              {section.blocks.map((block, index) => (
+                <BlockView key={index} block={block} />
+              ))}
+            </section>
+          ))}
+        </article>
       </div>
-    </>
+    </PageMain>
   );
 }

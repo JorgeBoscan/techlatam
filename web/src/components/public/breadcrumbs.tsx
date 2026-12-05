@@ -25,34 +25,31 @@ export function Breadcrumbs({
     return null;
   }
 
+  // Country.dc.html: `nav` 14 px `muted`, links in the accent-text link colour and underlined (the source's default
+  // anchor style), " / " between, the current page a plain `span`. The source draws it as one inline run of text, so
+  // it is built the same way (inline items, each link followed by its own " / "): the text sits exactly where the design
+  // draws it, and each link is an inline link in a sentence (WCAG 2.2 SC 2.5.8 "Inline"). On top of that the tap area is
+  // a separate 44 px high box centred on the text (`after:` pseudo-element, hit-tested as the link), at least 44 px wide,
+  // from the text's left edge to the right; it covers the slash and its spaces, never the next link (maintainer
+  // standing rule, 2026-12-04; the same technique as the footer links in docs/design/checklists/Shell.md A3).
   return (
-    <nav aria-label={t(locale, "nav", "breadcrumbs.label")} className="mx-auto max-w-[1200px] px-5 py-3 sm:px-6">
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+    <nav aria-label={t(locale, "nav", "breadcrumbs.label")} className="text-[14px] text-muted">
+      <ol className="m-0 list-none p-0">
         {trail.map((item, index) => {
           const isLast = index === trail.length - 1;
           return (
-            <li key={`${item.label}-${String(index)}`} className="flex items-center gap-2">
-              {index > 0 && (
-                <span aria-hidden="true" className="text-border">
-                  /
-                </span>
-              )}
+            <li key={`${item.label}-${String(index)}`} className="inline">
               {isLast || item.href === undefined ? (
-                <span aria-current="page" className="font-medium text-text">
-                  {item.label}
-                </span>
+                <span aria-current="page">{item.label}</span>
               ) : (
-                // min-h-11 min-w-11: WP23's tail sweep measured this at
-                // 17-20px tall (below NFR-003's 44px floor) — every
-                // breadcrumb trail on a public page goes through this
-                // one link.
                 <a
                   href={item.href}
-                  className="inline-flex min-h-11 min-w-11 items-center hover:text-text hover:underline"
+                  className="relative text-accent-text underline after:absolute after:top-1/2 after:left-0 after:h-11 after:w-full after:min-w-11 after:-translate-y-1/2 after:content-['']"
                 >
                   {item.label}
                 </a>
               )}
+              {!isLast && <span aria-hidden="true"> / </span>}
             </li>
           );
         })}

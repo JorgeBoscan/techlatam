@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 
-import { accountMenuLinks, navItems, tabBarItems } from "./nav-items";
+import { accountMenuLinks, isNavActive, navItems, tabBarItems } from "./nav-items";
 
 /**
  * T063 — FR-053/C-010's non-vacuous assertion. A test that only checks
@@ -57,5 +57,31 @@ describe("nav-items (T063, FR-053, C-010)", () => {
         expect(item.href).not.toMatch(/\/admin(\/|$)/);
       }
     }
+  });
+});
+
+describe("isNavActive (JobDetail.dc.html: Today is current on the job page)", () => {
+  const [today, applications] = navItems("en");
+  if (today === undefined || applications === undefined) throw new Error("navItems returned fewer than two items");
+
+  it("Today is current on /en/today and on a job page; Applications is not", () => {
+    expect(isNavActive("/en/today", "en", today)).toBe(true);
+    expect(isNavActive("/en/jobs/abc", "en", today)).toBe(true);
+    expect(isNavActive("/en/jobs/abc", "en", applications)).toBe(false);
+  });
+
+  it("Today is current on every onboarding step; Profile is not", () => {
+    for (const path of ["/en/onboarding", "/en/onboarding/preferences", "/en/onboarding/list"]) {
+      expect(isNavActive(path, "en", today)).toBe(true);
+    }
+    const profile = navItems("en").find((item) => item.key === "profile");
+    if (profile === undefined) throw new Error("no profile item");
+    expect(isNavActive("/en/onboarding/list", "en", profile)).toBe(false);
+    expect(isNavActive("/en/onboardingx", "en", today)).toBe(false);
+  });
+
+  it("only Today claims the job page, and only in its own locale", () => {
+    expect(isNavActive("/en/applications", "en", today)).toBe(false);
+    expect(isNavActive("/es/jobs/abc", "en", today)).toBe(false);
   });
 });

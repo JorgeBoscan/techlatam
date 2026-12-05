@@ -1,26 +1,24 @@
 {
   "heading": "Mis solicitudes",
+  "subtitle": "Los puestos que guardaste o a los que te postulaste, por estado. Arrastra un puesto a otra columna, o cambia su estado en el puesto. Los puestos descartados no vuelven.",
   "toolbar": {
-    "searchLabel": "Buscar",
-    "searchPlaceholder": "Buscar por puesto o empresa",
+    "searchLabel": "Buscar por empresa o puesto",
     "searchScopeNote": "Busca solo entre las solicitudes ya cargadas en esta página.",
     "showClosed": "Mostrar cerradas"
   },
   "view": {
-    "label": "Vista",
+    "label": "Diseño",
     "board": "Tablero",
     "list": "Lista"
   },
   "board": {
-    "columnCount": "{count} solicitudes",
-    "empty": "Nada en este estado"
-  },
-  "list": {
-    "groupCount": "{count} solicitudes"
+    "empty": "Arrastra un puesto aquí"
   },
   "card": {
-    "statusMenuLabel": "Estado: {status}. Mover {title} en {company}",
-    "moveTo": "Mover a {status}"
+    "statusMenuLabel": "{status}. Mover {title} en {company}",
+    "moveTo": "Mover a {status}",
+    "score": "Puntaje {score}",
+    "meta": "{company} · puntaje {score}"
   },
   "empty": {
     "none": {

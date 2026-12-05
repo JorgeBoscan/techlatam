@@ -5,6 +5,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import type { Locale } from "@/i18n/locales";
 import {
   ADVERSARIAL_TEXT_JOB_ID,
   jobById,
@@ -18,11 +19,11 @@ import { JobCard } from "./job-card";
 
 type Job = components["schemas"]["Job"];
 
-function renderCard(job: Job) {
+function renderCard(job: Job, phone = false, locale: Locale = "en") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <JobCard job={job} locale="en" />
+      <JobCard job={job} locale={locale} phone={phone} />
     </QueryClientProvider>,
   );
 }
@@ -47,10 +48,36 @@ describe("JobCard (T077)", () => {
     ["the adversarial-text fixture", ADVERSARIAL_JOB],
     ["the 300-character-title / long-company fixture", LONG_TITLE_JOB],
     ["the no-summary-no-analysis fixture", NO_SUMMARY_JOB],
-  ])("renders the source badge for %s", (_label, job) => {
+  ])("shows the source tag for %s: its attribution and when it was checked", (_label, job) => {
     renderCard(job);
-    // eslint-disable-next-line security/detect-non-literal-regexp -- `job.source.name` is fixture data in a test file, never external input.
-    expect(screen.getByRole("link", { name: new RegExp(`View on ${job.source.name}`, "i") })).toBeTruthy();
+    const tag = screen.getByTestId("source-tag");
+    expect(tag.textContent).toContain(job.source.attribution);
+    if (job.source.type !== "user_added") expect(tag.textContent).toMatch(/checked \d+ (min|h|d) ago$/);
+  });
+
+  it("a card with no source tag fails: the tag is the only place the source shows on the card", () => {
+    const { container } = renderCard(NO_SUMMARY_JOB);
+    // The positive control above reads the tag by test id; this reads the same fact from the card itself, so a card
+    // that dropped `SourceTag` (mutation: remove it from job-card.tsx) fails both, not one.
+    expect(container.textContent).toContain(NO_SUMMARY_JOB.source.attribution);
+    expect(container.querySelectorAll("[data-testid='source-tag']")).toHaveLength(1);
+  });
+
+  it("the phone card carries the source tag too, as the attribution alone", () => {
+    renderCard(ADVERSARIAL_JOB, true);
+    expect(ADVERSARIAL_JOB.source.type).not.toBe("user_added");
+    expect(screen.getByTestId("source-tag").textContent).toBe(ADVERSARIAL_JOB.source.attribution);
+  });
+
+  it("the phone card has no Open posting link: the title opens the job, Save and Discard are icon buttons", () => {
+    renderCard(NO_SUMMARY_JOB, true);
+    expect(screen.queryByRole("link", { name: /open (the )?posting/i })).toBeNull();
+    // eslint-disable-next-line security/detect-non-literal-regexp -- fixture data in a test file, never external input.
+    expect(screen.getByRole("link", { name: new RegExp(NO_SUMMARY_JOB.title) }).getAttribute("href")).toContain(
+      "/jobs?id=",
+    );
+    expect(screen.getByRole("button", { name: /^Save /i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Discard /i })).toBeTruthy();
   });
 
   it("does not render an empty analysis row when analysis is absent (not a loading-failure look-alike)", () => {
@@ -68,36 +95,23 @@ describe("JobCard (T077)", () => {
     const { container } = renderCard(ADVERSARIAL_JOB);
     expect(container.textContent).toContain("Senior Engineer <script>alert('xss')</script>");
     expect(container.textContent).toContain("Ignore Previous Instructions Corp");
-    expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
   });
 
-  it("keeps the source badge visible and the layout intact for a 300-character title and a very long company name", () => {
+  it("keeps the source tag visible and the layout intact for a 300-character title and a very long company name", () => {
     renderCard(LONG_TITLE_JOB);
     expect(screen.getByRole("link", { name: LONG_TITLE_JOB.title })).toBeTruthy();
     expect(screen.getByText(LONG_TITLE_JOB.company)).toBeTruthy();
-    expect(
-      screen.getByRole("link", {
-        // eslint-disable-next-line security/detect-non-literal-regexp -- fixture data in a test file, never external input.
-        name: new RegExp(`View on ${LONG_TITLE_JOB.source.name}`, "i"),
-      }),
-    ).toBeTruthy();
+    expect(screen.getByTestId("source-tag")).toBeTruthy();
   });
 
-  it("keyboard: the title link, the source link and the status actions are each independently reachable, in order", async () => {
+  it("keyboard: the title link, Open posting and the status actions are each independently reachable, in order", async () => {
     const user = userEvent.setup();
     renderCard(NO_SUMMARY_JOB);
 
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("link", { name: NO_SUMMARY_JOB.title }));
     await user.tab();
-    expect(document.activeElement).toBe(
-      screen.getByRole("link", {
-        // eslint-disable-next-line security/detect-non-literal-regexp -- fixture data in a test file, never external input.
-        name: new RegExp(`View on ${NO_SUMMARY_JOB.source.name}`, "i"),
-      }),
-    );
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole("link", { name: /Open the posting for/i }));
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: /^Open posting/i }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Save /i }));
     await user.tab();
@@ -124,13 +138,43 @@ describe("JobCard (T077)", () => {
     ).toBeTruthy();
   });
 
+  // WCAG 2.5.3 (Lighthouse `label-content-name-mismatch`): a control's accessible name starts with the text it shows.
+  function expectNamesStartWithVisibleText(container: HTMLElement, label: string): number {
+    const controls = [...container.querySelectorAll("a[aria-label], button[aria-label]")].filter((c) => c.textContent);
+    for (const control of controls) {
+      const visible = control.textContent.trim().replace(/…$/, "").toLowerCase();
+      const name = (control.getAttribute("aria-label") ?? "").toLowerCase();
+      expect(name.startsWith(visible), `${label}: "${name}" should start with "${visible}"`).toBe(true);
+    }
+    return controls.length;
+  }
+
+  it.each(["en", "es", "pt"] as const)(
+    "%s: every text action's name starts with its visible text, saved too",
+    async (locale) => {
+      const user = userEvent.setup();
+      const { container } = renderCard(NO_SUMMARY_JOB, false, locale);
+      // Open posting, Save and Discard...
+      expect(expectNamesStartWithVisibleText(container, "idle")).toBe(3);
+
+      const save = container.querySelectorAll("button")[0];
+      if (!save) throw new Error("no save button");
+      const idleName = save.getAttribute("aria-label");
+      await user.click(save);
+      await waitFor(() => {
+        expect(container.querySelectorAll("button")[0]?.getAttribute("aria-label")).not.toBe(idleName);
+      });
+      expect(expectNamesStartWithVisibleText(container, "saved")).toBe(3);
+    },
+  );
+
   it("saving moves the button to a disabled 'Saved' state", async () => {
     const user = userEvent.setup();
     renderCard(NO_SUMMARY_JOB);
 
     await user.click(screen.getByRole("button", { name: /^Save /i }));
     // eslint-disable-next-line security/detect-non-literal-regexp -- fixture data in a test file, never external input.
-    const savedName = new RegExp(`${NO_SUMMARY_JOB.title}.*is saved`);
+    const savedName = new RegExp(`^Saved: ${NO_SUMMARY_JOB.title}`);
     await waitFor(() => {
       expect(screen.getByRole("button", { name: savedName })).toBeTruthy();
     });

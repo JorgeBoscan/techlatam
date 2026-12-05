@@ -25,11 +25,11 @@ export function SwitchRow({ label, description, id, ...switchProps }: Readonly<S
   const descriptionId = description ? `${switchId}-description` : undefined;
 
   return (
-    <label htmlFor={switchId} className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-2">
-      <span className="flex flex-col gap-0.5">
-        <span className="text-sm font-medium text-text">{label}</span>
+    <label htmlFor={switchId} className="flex min-h-11 cursor-pointer items-start justify-between gap-4 py-4">
+      <span className="flex flex-col gap-1">
+        <span className="text-[15px] font-semibold text-text">{label}</span>
         {description && (
-          <span id={descriptionId} className="text-sm text-muted">
+          <span id={descriptionId} className="text-[13px] leading-[1.6] text-muted">
             {description}
           </span>
         )}

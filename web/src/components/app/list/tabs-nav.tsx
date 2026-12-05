@@ -1,42 +1,87 @@
 "use client";
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
-import { TabsList, TabsRoot, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent, TabsList, TabsRoot, TabsTrigger } from "@/components/ui/tabs";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
 import type { TodayTab } from "./types";
 
+const TABS: readonly TodayTab[] = ["new", "saved", "all"];
+
 /**
- * F9's three tabs (FR-032), on WP05's `Tabs` primitive so arrow-key
- * navigation and the announced selection come for free (T071). Only the
- * trigger strip is rendered here — there is one list underneath, driven
- * by whichever tab is active, not three parallel `TabsContent` panels —
- * so switching tabs changes `JobList`'s query filters (and so its
- * `keys.jobs.list` key) rather than mounting/unmounting three lists.
+ * F9's three tabs (FR-032) on WP03's `Tabs`, so arrow keys and the announced selection come with it. The root wraps
+ * both the tab strip (`TabsNav`) and the list's panel (`TabsPanel`), so the active tab's `aria-controls` names the
+ * real `role="tabpanel"`; the inactive tabs carry none, as no panel is mounted for them. One list sits in the panel, driven by the active tab: a tab switch changes the query filters
+ * rather than mounting three panels.
  */
-export function TabsNav({
-  locale,
+export function TodayTabs({
   tab,
   onChange,
+  className,
+  children,
 }: {
-  readonly locale: Locale;
   readonly tab: TodayTab;
   readonly onChange: (tab: TodayTab) => void;
+  readonly className?: string;
+  readonly children: ReactNode;
 }): ReactElement {
   return (
     <TabsRoot
       value={tab}
+      className={className}
       onValueChange={(value) => {
         onChange(value as TodayTab);
       }}
     >
-      <TabsList aria-label={t(locale, "today", "tabs.label")}>
-        <TabsTrigger value="new">{t(locale, "today", "tabs.new")}</TabsTrigger>
-        <TabsTrigger value="saved">{t(locale, "today", "tabs.saved")}</TabsTrigger>
-        <TabsTrigger value="all">{t(locale, "today", "tabs.all")}</TabsTrigger>
-      </TabsList>
+      {children}
     </TabsRoot>
+  );
+}
+
+/** The panel the active tab controls. `pt-0!`: the design has no gap between the list and what is above it. */
+export function TabsPanel({ tab, children }: { readonly tab: TodayTab; readonly children: ReactNode }): ReactElement {
+  return (
+    <TabsContent value={tab} className="pt-0!">
+      {children}
+    </TabsContent>
+  );
+}
+
+/**
+ * The tab strip. Desktop: the round pills (Today.dc.html: active = `ink` fill, `bg` text). Phone: the three-column
+ * segmented group (`panel`, radius 12, active = `surface` with a 1 px shadow).
+ *
+ * The render also shows a count on each tab ("New ([N])"). No endpoint returns one, so none is drawn (a backend gap,
+ * in the Today checklist).
+ */
+export function TabsNav({
+  locale,
+  phone,
+  tab,
+}: {
+  readonly locale: Locale;
+  readonly phone: boolean;
+  readonly tab: TodayTab;
+}): ReactElement {
+  return (
+    <TabsList
+      aria-label={t(locale, "today", "tabs.label")}
+      variant={phone ? "segmentedFill" : "pills"}
+      className={phone ? "grid! grid-cols-3" : undefined}
+    >
+      {TABS.map((value) => (
+        <TabsTrigger
+          key={value}
+          value={value}
+          // Only the active panel is mounted, so an inactive tab must not point at one (undefined overrides Radix's).
+          {...(value === tab ? {} : { "aria-controls": undefined })}
+          className={phone ? "min-h-12! flex-col! px-0.5! py-1! text-xs!" : "font-semibold"}
+        >
+          {t(locale, "today", phone && value === "all" ? "tabs.allShort" : `tabs.${value}`)}
+        </TabsTrigger>
+      ))}
+    </TabsList>
   );
 }

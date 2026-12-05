@@ -1,7 +1,6 @@
 {
   "index": {
     "intro": "Empleos de tecnología remotos y locales a los que puedes aplicar en cada país. Las cifras se actualizan a diario.",
-    "updated": "Actualizado el {date}",
     "jobsCount": "{count} empleos disponibles",
     "publishSalary": "{percent} publica salario",
     "title": "Empleos de tecnología por país — TechLatam"
@@ -10,7 +9,8 @@
     "heading": "Empleos de tecnología remotos desde {country}",
     "updated": "Actualizado a diario · última actualización {date} · solo cifras, sin listados de empleos",
     "introPlaceholderNote": "Introducción provisional — pronto habrá una escrita a mano.",
-    "description": "Empleos de tecnología abiertos a los que puedes aplicar desde {country}, actualizados a diario: por modalidad y rol, rangos salariales y las empresas que más contratan. Solo cifras agregadas — sin listados de empleos."
+    "description": "Empleos de tecnología abiertos a los que puedes aplicar desde {country}, actualizados a diario: por modalidad y rol, rangos salariales y las empresas que más contratan. Solo cifras agregadas — sin listados de empleos.",
+    "others": "Otros países"
   },
   "stats": {
     "eligibleJobs": {

@@ -46,16 +46,55 @@ describe("validateProfileDocument — the shape profile.v1 accepts", () => {
   // asserted — proving one does not prove the other, and a regression
   // that moved a field from one list to the other would pass only one
   // of them.
-  it.each(["email", "phone", "age", "gender", "nationality", "marital_status", "cv_text", "contact"])(
-    "refuses a profile carrying the forbidden field %s, distinctly from an unknown field",
-    (field) => {
-      const result = validateProfileDocument({ schema: "profile.v1", [field]: "x" });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.issues).toContainEqual({ code: "forbiddenField", field });
-      }
-    },
-  );
+  it.each([
+    "about",
+    "address",
+    "age",
+    "avatar",
+    "birth_date",
+    "birthdate",
+    "citizenship",
+    "contact",
+    "cv",
+    "cv_file",
+    "cv_text",
+    "date_of_birth",
+    "disability",
+    "email",
+    "ethnicity",
+    "first_name",
+    "full_name",
+    "gender",
+    "github",
+    "health",
+    "last_name",
+    "linkedin",
+    "marital_status",
+    "mobile",
+    "name",
+    "nationality",
+    "notes",
+    "phone",
+    "phone_number",
+    "photo",
+    "picture",
+    "political_affiliation",
+    "postal_code",
+    "race",
+    "religion",
+    "resume",
+    "resume_text",
+    "sex",
+    "summary",
+    "website",
+    "whatsapp",
+  ])("refuses a profile carrying the forbidden field %s, distinctly from an unknown field", (field) => {
+    const result = validateProfileDocument({ schema: "profile.v1", [field]: "x" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toContainEqual({ code: "forbiddenField", field });
+    }
+  });
 
   it("reports an unrecognised field as unknown, not forbidden — the two are different problems", () => {
     const result = validateProfileDocument({ schema: "profile.v1", not_a_real_field: "x" });

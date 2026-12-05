@@ -36,18 +36,12 @@ describe("ApplicationBoard (T082)", () => {
   it("renders all five status columns as real headings, in the shared order", () => {
     renderBoard([]);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual([
-      "Saved0 applications",
-      "Applied0 applications",
-      "Interview0 applications",
-      "Offer0 applications",
-      "Closed0 applications",
-    ]);
+    expect(headings).toEqual(["Saved0", "Applied0", "Interview0", "Offer0", "Closed0"]);
   });
 
-  it("shows an empty column with its name and an empty indication, not a collapsed column", () => {
+  it("shows an empty column with its name and the design's 'Drag a job here' tile, not a collapsed column", () => {
     renderBoard([]);
-    expect(screen.getAllByText("Nothing in this status")).toHaveLength(5);
+    expect(screen.getAllByText("Drag a job here")).toHaveLength(5);
   });
 
   it("puts each application under its own status column, with a count matching the rendered cards", () => {
@@ -57,8 +51,14 @@ describe("ApplicationBoard (T082)", () => {
     for (const entry of applications) {
       expect(screen.getByRole("link", { name: entry.job.title })).toBeTruthy();
     }
-    // 1 application per column: "1 applications" (no pluralisation — see `i18n/dictionaries.ts`'s own comment).
-    expect(screen.getAllByText("1 applications")).toHaveLength(5);
+    // 1 application per column.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent.replace(/^\D+/, ""))).toEqual([
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+    ]);
   });
 
   it("has no drag handler or drag affordance anywhere on the board", () => {
@@ -70,7 +70,7 @@ describe("ApplicationBoard (T082)", () => {
     const [first] = entries(1);
     if (!first) throw new Error("expected at least one entry");
     const { rerender } = renderBoard([first]);
-    expect(screen.getByText("1 applications")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Saved/ }).textContent).toBe("Saved1");
 
     const client = new QueryClient();
     rerender(
@@ -80,8 +80,29 @@ describe("ApplicationBoard (T082)", () => {
     );
 
     const savedColumn = screen.getByRole("heading", { name: /^Saved/ }).closest("section");
-    expect(savedColumn?.textContent).toContain("0 applications");
+    expect(savedColumn?.querySelector("h2")?.textContent).toBe("Saved0");
     const interviewColumn = screen.getByRole("heading", { name: /^Interview/ }).closest("section");
-    expect(interviewColumn?.textContent).toContain("1 applications");
+    expect(interviewColumn?.querySelector("h2")?.textContent).toBe("Interview1");
+  });
+
+  it("discloses the source of every card (AGENTS.md: always disclose the source)", () => {
+    const apps = entries(5);
+    renderBoard(apps);
+    // WP07's SourceTag (a name, not a link: the card's title already opens the job), one per card.
+    const tags = screen.getAllByTestId("source-tag").map((tag) => tag.textContent);
+    expect(tags).toHaveLength(apps.length);
+    for (const entry of apps) {
+      expect(tags.some((tag) => tag.includes(entry.job.source.attribution))).toBe(true);
+    }
+  });
+
+  it("draws the design's mini card: title link, company, a 'Score N' chip and the status menu", () => {
+    const [first] = entries(1);
+    if (!first) throw new Error("expected at least one entry");
+    renderBoard([first]);
+    const card = screen.getByRole("article");
+    expect(card.textContent).toContain(first.job.company);
+    expect(card.textContent).toContain(`Score ${String(first.job.analysis?.score)}`);
+    expect(screen.getByRole("button", { name: /^Saved\./ })).toBeTruthy();
   });
 });

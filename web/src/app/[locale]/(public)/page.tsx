@@ -12,7 +12,10 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { webApplicationJsonLd } from "@/components/seo/structured-data";
 import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale } from "@/i18n/locales";
+import { publishedCountries } from "@/lib/country-stats";
 import { pageMetadata } from "@/lib/seo/metadata";
+
+import { sortCountriesForIndex } from "./countries/sort-countries";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = assertSupportedLocale((await params).locale);
@@ -55,7 +58,7 @@ export default async function LandingPage({
       <LandingHowItWorks locale={locale} />
       <LandingConnectAi locale={locale} />
       <LandingWhy locale={locale} />
-      <LandingCountriesTeaser locale={locale} />
+      <LandingCountriesTeaser locale={locale} countries={sortCountriesForIndex(locale, publishedCountries())} />
       <LandingFaq locale={locale} />
       <LandingFinalCta locale={locale} />
     </>

@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Negative d: a 29px link whose touching neighbours are plain text blocks, not interactive; it fails. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tight-spacing-fail-non-interactive fixture</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      div,
+      a {
+        display: block;
+        box-sizing: border-box;
+        width: 240px;
+        height: 29px;
+      }
+    </style>
+  </head>
+  <body>
+    <div>plain text above</div>
+    <a href="#1">link</a>
+    <div>plain text below</div>
+  </body>
+</html>

@@ -4,7 +4,8 @@
     "label": "Vistas de Hoy",
     "new": "Nuevas",
     "saved": "Guardadas",
-    "all": "Todas las coincidencias"
+    "all": "Todas las coincidencias",
+    "allShort": "Todas"
   },
   "sort": {
     "label": "Ordenar",
@@ -17,7 +18,6 @@
     "button": "Filtros",
     "buttonWithCount": "Filtros ({count})",
     "dialogLabel": "Filtros",
-    "clearAll": "Quitar filtros",
     "apply": "Mostrar resultados",
     "workMode": {
       "legend": "Modalidad",
@@ -28,16 +28,16 @@
     "roleFamily": {
       "legend": "Área",
       "engineering": "Ingeniería",
-      "design": "Diseño",
       "data": "Datos",
-      "product": "Producto"
+      "product": "Producto",
+      "design": "Diseño",
+      "devops_sre": "DevOps / SRE"
     },
     "seniority": {
       "legend": "Nivel",
-      "junior": "Junior",
       "mid": "Intermedio",
       "senior": "Senior",
-      "staff": "Staff"
+      "staff": "Lead / Staff"
     },
     "employmentType": {
       "legend": "Tipo de contratación",
@@ -45,20 +45,21 @@
       "contractor": "Contratista"
     },
     "language": {
-      "legend": "Idiomas",
-      "en": "Inglés",
-      "es": "Español",
-      "pt": "Portugués"
+      "legend": "Idiomas requeridos",
+      "mine": "Solo empleos cuyos idiomas hablo"
     },
     "salary": {
       "legend": "Salario",
       "onlySalaried": "Solo empleos que publican salario",
       "minimumLabel": "Mínimo (USD / mes)"
-    }
+    },
+    "reset": "Restablecer filtros",
+    "closeLabel": "Cerrar filtros"
   },
   "list": {
     "loadingMore": "Cargando más empleos…",
-    "endOfList": "Eso es todo por ahora."
+    "endOfList": "Eso es todo por ahora.",
+    "loadingLabel": "Cargando empleos"
   },
   "empty": {
     "noJobsAtAll": {
@@ -74,6 +75,21 @@
     "noSaved": {
       "heading": "Todavía no guardaste nada",
       "body": "Guarda un empleo desde Nuevas o Todas las coincidencias para encontrarlo aquí."
+    },
+    "noProfile": {
+      "heading": "Configura tu perfil para ver empleos",
+      "body": "Ordenamos los empleos según tu perfil. Toma unos 3 minutos, o tu asistente de IA puede hacerlo.",
+      "setUp": "Configurar perfil",
+      "connectAi": "Conecta tu IA"
+    },
+    "noNew": {
+      "heading": "Nada nuevo para ti hoy",
+      "body": "Revisamos empleos todos los días. Mientras tanto, podrías ampliar tus filtros:",
+      "hintCity": "Incluir empleos híbridos en tu ciudad",
+      "hintContractor": "Permitir roles de contratista",
+      "hintSalary": "Bajar el salario mínimo o incluir empleos sin salario publicado",
+      "editPreferences": "Editar preferencias",
+      "seeAll": "Ver todas las coincidencias"
     }
   },
   "error": {
@@ -90,5 +106,14 @@
       "body": "Algo salió mal. Por favor, intenta de nuevo.",
       "retry": "Intentar de nuevo"
     }
+  },
+  "card": {
+    "checkedMinutes": "revisado hace {count} min",
+    "checkedHours": "revisado hace {count} h",
+    "checkedDays": "revisado hace {count} d",
+    "userAdded": "{attribution}, desde {name}",
+    "openPostingFor": "Abrir la oferta: {title} en {company}",
+    "savedFor": "Guardado: {title} en {company}",
+    "scoreLabel": "Puntuación {score} de 100"
   }
 }

@@ -5,29 +5,14 @@ import { useEffect, useState } from "react";
 
 import { useAppSession } from "@/components/providers/session-provider";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { PublicFooter } from "@/components/public/footer";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
-import { readStoredTheme, resolveThemePreference, type ThemePreference } from "@/i18n/theme";
 
 import { AppHeader } from "./app-header";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { DevRoleSwitch } from "./dev-role-switch";
 import { MobileMenuPanel } from "./mobile-menu-panel";
-
-/**
- * Same local pattern as `public/header.tsx`'s `useThemePreference`
- * (duplicated rather than shared: `header.tsx` is WP21's file right
- * now, not editable from here — see this WP's handover note on the
- * "signed-in user on a public page" question).
- */
-function useThemePreference(): [ThemePreference, (next: ThemePreference) => void] {
-  const [preference, setPreference] = useState<ThemePreference>("system");
-  useEffect(() => {
-    const storedTheme = readStoredTheme();
-    setPreference(resolveThemePreference({ ...(storedTheme !== undefined && { storedTheme }) }));
-  }, []);
-  return [preference, setPreference];
-}
 
 /**
  * The signed-in route guard (T062). **This is a user-experience
@@ -91,13 +76,20 @@ function SignedInGate({
   return <>{children}</>;
 }
 
+// The design shows the footer under the page on a phone everywhere except Today
+// and the job page (Today.dc.html and JobDetail.dc.html put it in their desktop
+// block only), so on a phone those two routes have none.
+function hasPhoneFooter(pathname: string, locale: Locale): boolean {
+  const root = localePath(locale);
+  return pathname !== `${root}/today` && !pathname.startsWith(`${root}/jobs`);
+}
+
 /**
- * The signed-in shell (T060/T061): desktop header or phone tab bar
- * (never both — one shared `md` breakpoint), the account menu / menu
- * panel, and a breadcrumb slot (FR-041) immediately under the header.
- * Nested pages (WP13 onward) render their own trail into `Breadcrumbs`
- * from wherever they need it; an empty trail here renders nothing
- * (`breadcrumbs.tsx`: "a one-item trail is not a trail").
+ * The signed-in shell (docs/design: the header, the page, the footer, and on a
+ * phone the bottom tab bar): desktop header or phone bar and tab bar (never
+ * both: one 640 px breakpoint), the account menu / drawer, and a breadcrumb
+ * slot (FR-041) immediately under the header. Nested pages render their own
+ * trail into `Breadcrumbs`; an empty trail renders nothing.
  */
 export function AppShell({
   locale,
@@ -106,21 +98,26 @@ export function AppShell({
   readonly locale: Locale;
   readonly children: React.ReactNode;
 }): React.ReactElement {
-  const [themePreference, setThemePreference] = useThemePreference();
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <SignedInGate locale={locale}>
       <div className="flex min-h-screen flex-col bg-bg text-text">
-        <AppHeader locale={locale} themePreference={themePreference} onThemeChange={setThemePreference} />
+        <AppHeader
+          locale={locale}
+          menuOpen={menuOpen}
+          onToggleMenu={() => {
+            setMenuOpen((open) => !open);
+          }}
+        />
         <Breadcrumbs locale={locale} trail={[]} />
-        {/* Bottom padding on the scroll container, not a per-page margin
-            (T061 edge case): the tab bar is `min-h-14` (56px) plus the
-            safe-area inset, so content never ends up hidden behind it,
-            including at the end of a long scroll. */}
-        <main id="main-content" className="flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <main id="main-content" className="flex-1">
           {children}
         </main>
+        <div className={hasPhoneFooter(pathname, locale) ? "mt-auto" : "mt-auto hidden min-[641px]:block"}>
+          <PublicFooter locale={locale} />
+        </div>
         <BottomTabBar
           locale={locale}
           menuOpen={menuOpen}
@@ -128,13 +125,7 @@ export function AppShell({
             setMenuOpen(true);
           }}
         />
-        <MobileMenuPanel
-          locale={locale}
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          themePreference={themePreference}
-          onThemeChange={setThemePreference}
-        />
+        <MobileMenuPanel locale={locale} open={menuOpen} onOpenChange={setMenuOpen} />
         <DevRoleSwitch locale={locale} />
       </div>
     </SignedInGate>

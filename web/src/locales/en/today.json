@@ -4,7 +4,8 @@
     "label": "Today views",
     "new": "New",
     "saved": "Saved",
-    "all": "All matches"
+    "all": "All matches",
+    "allShort": "All"
   },
   "sort": {
     "label": "Sort",
@@ -17,7 +18,6 @@
     "button": "Filters",
     "buttonWithCount": "Filters ({count})",
     "dialogLabel": "Filters",
-    "clearAll": "Clear filters",
     "apply": "Show results",
     "workMode": {
       "legend": "Work mode",
@@ -28,16 +28,16 @@
     "roleFamily": {
       "legend": "Role family",
       "engineering": "Engineering",
-      "design": "Design",
       "data": "Data",
-      "product": "Product"
+      "product": "Product",
+      "design": "Design",
+      "devops_sre": "DevOps / SRE"
     },
     "seniority": {
       "legend": "Seniority",
-      "junior": "Junior",
       "mid": "Mid",
       "senior": "Senior",
-      "staff": "Staff"
+      "staff": "Lead / Staff"
     },
     "employmentType": {
       "legend": "Employment type",
@@ -45,20 +45,21 @@
       "contractor": "Contractor"
     },
     "language": {
-      "legend": "Languages",
-      "en": "English",
-      "es": "Spanish",
-      "pt": "Portuguese"
+      "legend": "Languages required",
+      "mine": "Only jobs whose languages I have"
     },
     "salary": {
       "legend": "Salary",
       "onlySalaried": "Only jobs that publish a salary",
       "minimumLabel": "Minimum (USD / month)"
-    }
+    },
+    "reset": "Reset filters",
+    "closeLabel": "Close filters"
   },
   "list": {
     "loadingMore": "Loading more jobs…",
-    "endOfList": "That's everything for now."
+    "endOfList": "That's everything for now.",
+    "loadingLabel": "Loading jobs"
   },
   "empty": {
     "noJobsAtAll": {
@@ -74,6 +75,21 @@
     "noSaved": {
       "heading": "Nothing saved yet",
       "body": "Save a job from New or All matches to find it here."
+    },
+    "noProfile": {
+      "heading": "Set up your profile to see jobs",
+      "body": "We rank jobs against your profile. It takes about 3 minutes, or your AI assistant can do it.",
+      "setUp": "Set up profile",
+      "connectAi": "Connect your AI"
+    },
+    "noNew": {
+      "heading": "Nothing new for you today",
+      "body": "We check jobs every day. Meanwhile you could widen your filters:",
+      "hintCity": "Include hybrid jobs in your city",
+      "hintContractor": "Allow contractor roles",
+      "hintSalary": "Lower the minimum salary or include jobs without a published salary",
+      "editPreferences": "Edit preferences",
+      "seeAll": "See all matches"
     }
   },
   "error": {
@@ -90,5 +106,14 @@
       "body": "Something went wrong. Please try again.",
       "retry": "Try again"
     }
+  },
+  "card": {
+    "checkedMinutes": "checked {count} min ago",
+    "checkedHours": "checked {count} h ago",
+    "checkedDays": "checked {count} d ago",
+    "userAdded": "{attribution}, from {name}",
+    "openPostingFor": "Open posting: {title} at {company}",
+    "savedFor": "Saved: {title} at {company}",
+    "scoreLabel": "Score {score} of 100"
   }
 }

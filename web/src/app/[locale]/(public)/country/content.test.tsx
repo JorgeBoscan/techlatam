@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { findBySlug } from "@/lib/country-stats";
@@ -57,5 +57,36 @@ describe("CountryPageContent", () => {
     expect(screen.getByText("21")).toBeTruthy();
     expect(screen.getByText(/Not enough salaried postings yet/)).toBeTruthy();
     expect(screen.queryByText(/Typical range/)).toBeNull();
+  });
+
+  it("sizes each breakdown bar by the row's share of its card (Country.dc.html: accent on panel)", () => {
+    render(<CountryPageContent locale="en" country={mx} />);
+    const total = Object.values(mx.by_work_mode).reduce((sum, n) => sum + n, 0);
+    const remote = (mx.by_work_mode.remote ?? 0) / total;
+    const fills = [...document.querySelectorAll<HTMLElement>("div.bg-accent")];
+    expect(fills.length).toBeGreaterThan(0);
+    expect(fills.some((fill) => Math.abs(parseFloat(fill.style.width) - remote * 100) < 0.1)).toBe(true);
+  });
+
+  it("links to the other published countries as chips, never to the page's own country", () => {
+    render(<CountryPageContent locale="es" country={mx} />);
+    const chips = within(screen.getByRole("navigation", { name: "Otros países" })).getAllByRole("link");
+    expect(chips.length).toBeGreaterThan(0);
+    expect(chips.length).toBeLessThanOrEqual(7);
+    expect(chips.every((chip) => (chip.getAttribute("href") ?? "").startsWith("/es/empleos-tecnologia/"))).toBe(true);
+    expect(chips.some((chip) => chip.textContent === "México")).toBe(false);
+  });
+
+  it("points the CTA at the Connect your AI page that exists, /connect", () => {
+    render(<CountryPageContent locale="en" country={mx} />);
+    expect(screen.getByRole("link", { name: "Connect your AI" }).getAttribute("href")).toBe("/en/connect");
+  });
+
+  it("shows aggregates only (C-003): the page has no job link and no heading but the page's own", () => {
+    render(<CountryPageContent locale="en" country={mx} />);
+    const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs.every((href) => href.startsWith("/en"))).toBe(true);
+    expect(hrefs.some((href) => /\/(jobs|today)\b/.test(href))).toBe(false);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 });

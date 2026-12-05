@@ -1,33 +1,155 @@
 "use client";
 
 import type { ReactElement } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import type { LanguageRow, SkillRow } from "@/app/[locale]/(app)/profile/profile-form-state";
+import type { SkillRow } from "@/app/[locale]/(app)/profile/profile-form-state";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
 const SKILL_LEVELS = ["beginner", "intermediate", "advanced", "expert"] as const;
-const LANGUAGE_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2", "native"] as const;
 
-function removeButton(onClick: () => void, label: string): ReactElement {
+/** The translated word for a skill level; a level the form does not know is shown as stored. */
+function levelLabel(locale: Locale, level: string): string {
+  switch (level) {
+    case "beginner":
+      return t(locale, "settings", "profile.fields.skills.levels.beginner");
+    case "intermediate":
+      return t(locale, "settings", "profile.fields.skills.levels.intermediate");
+    case "advanced":
+      return t(locale, "settings", "profile.fields.skills.levels.advanced");
+    case "expert":
+      return t(locale, "settings", "profile.fields.skills.levels.expert");
+    default:
+      return level;
+  }
+}
+const SMALL_BUTTON =
+  "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[8px] border border-border " +
+  "bg-surface px-3.5 py-[9px] text-sm font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 " +
+  "focus-visible:outline-accent-text";
+
+/**
+ * One skill as `Profile.dc.html` draws it: name, "[N] years", a level chip and "Remove", in the grid
+ * `minmax(0, 1fr) 88px 104px 76px` with a `line` rule under it.
+ */
+function SkillLine({
+  locale,
+  row,
+  onRemove,
+}: {
+  readonly locale: Locale;
+  readonly row: SkillRow;
+  readonly onRemove: () => void;
+}): ReactElement {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center text-muted hover:text-danger"
+    <div
+      data-testid="profile-skill-row"
+      className="grid grid-cols-[minmax(0,1fr)_88px_104px_76px] items-center gap-2 border-b border-border py-2.5"
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="size-4">
-        <path d="M6 6 18 18M18 6 6 18" strokeLinecap="round" />
-      </svg>
-    </button>
+      <span className="min-w-0 overflow-hidden text-ellipsis font-medium text-text">{row.name}</span>
+      <span className="text-[13px] text-muted">
+        {row.years === undefined ? "" : t(locale, "onboarding", "profilePage.skillYears", { years: row.years })}
+      </span>
+      <span className="justify-self-center">
+        {row.level !== "" && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-chip px-2.5 py-1 text-xs font-medium text-muted">
+            {levelLabel(locale, row.level)}
+          </span>
+        )}
+      </span>
+      <button
+        type="button"
+        data-skill-remove=""
+        onClick={onRemove}
+        aria-label={t(locale, "onboarding", "profilePage.skillRemoveLabel", { name: row.name })}
+        className="min-h-11 min-w-11 justify-self-end border-none bg-transparent p-0 text-sm text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+      >
+        {t(locale, "onboarding", "profilePage.skillRemove")}
+      </button>
+    </div>
   );
 }
 
-/** One `skills` row editor (T093): name, years, level, and a remove control. */
-export function SkillsEditor({
+/**
+ * The row "+ Add skill" opens. The design shows only the button, so this is built from the design system's own
+ * controls (FR-015); it wraps, because the design's grid leaves a phone's name column about 30 px wide.
+ */
+function AddSkillRow({
+  locale,
+  onAdd,
+  onCancel,
+}: {
+  readonly locale: Locale;
+  readonly onAdd: (row: SkillRow) => void;
+  readonly onCancel: () => void;
+}): ReactElement {
+  const [name, setName] = useState("");
+  const [years, setYears] = useState("");
+  const [level, setLevel] = useState("");
+  function add(): void {
+    if (name.trim() === "") return;
+    onAdd({ name: name.trim(), years: years === "" ? undefined : Number(years), level });
+  }
+  return (
+    <div data-skill-add-row="" className="flex flex-wrap items-center gap-2 pt-2">
+      <Input
+        aria-label={t(locale, "onboarding", "profilePage.skillName")}
+        placeholder={t(locale, "onboarding", "profilePage.skillName")}
+        value={name}
+        maxLength={100}
+        onChange={(event) => {
+          setName(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            add();
+          }
+        }}
+        className="min-w-[140px] flex-1"
+      />
+      <Input
+        type="number"
+        min={0}
+        max={60}
+        aria-label={t(locale, "onboarding", "profilePage.skillYearsLabel")}
+        placeholder={t(locale, "onboarding", "profilePage.skillYearsLabel")}
+        value={years}
+        onChange={(event) => {
+          setYears(event.target.value);
+        }}
+        className="w-24"
+      />
+      <Select
+        aria-label={t(locale, "onboarding", "profilePage.skillLevel")}
+        value={level}
+        onChange={(event) => {
+          setLevel(event.target.value);
+        }}
+        className="w-40"
+      >
+        <option value="">{t(locale, "onboarding", "profilePage.skillNoLevel")}</option>
+        {SKILL_LEVELS.map((option) => (
+          <option key={option} value={option}>
+            {levelLabel(locale, option)}
+          </option>
+        ))}
+      </Select>
+      <button type="button" onClick={add} className={SMALL_BUTTON}>
+        {t(locale, "onboarding", "profilePage.skillCommit")}
+      </button>
+      <button type="button" onClick={onCancel} className={SMALL_BUTTON}>
+        {t(locale, "onboarding", "profilePage.pasteCancel")}
+      </button>
+    </div>
+  );
+}
+
+/** The skills grid of the Profile page: a "Skills" title, the rows, and "+ Add skill". */
+export function SkillsGrid({
   locale,
   value,
   onChange,
@@ -36,133 +158,57 @@ export function SkillsEditor({
   readonly value: readonly SkillRow[];
   readonly onChange: (next: SkillRow[]) => void;
 }): ReactElement {
-  function updateAt(index: number, patch: Partial<SkillRow>): void {
-    onChange(value.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  }
-
+  const [adding, setAdding] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  // The row that held the keyboard is gone, so focus moves on (WCAG 2.4.3): to the Remove of the row that took its
+  // place, or, when it was the last, to "+ Add skill" (or the open add row's first field).
+  const removedAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const index = removedAt.current;
+    if (index === undefined) return;
+    removedAt.current = undefined;
+    const next = container.current?.querySelectorAll<HTMLElement>("[data-skill-remove]").item(index);
+    (next ?? container.current?.querySelector<HTMLElement>("[data-skill-add], [data-skill-add-row] input"))?.focus();
+  }, [value]);
   return (
-    <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-text">{t(locale, "settings", "profile.fields.skills.heading")}</span>
+    <div ref={container} className="flex flex-col gap-1">
+      <strong className="text-sm text-text">{t(locale, "onboarding", "profilePage.skillsHeading")}</strong>
       {value.map((row, index) => (
-        <div key={index} className="flex flex-wrap items-end gap-2">
-          <Input
-            aria-label={t(locale, "settings", "profile.fields.skills.nameLabel")}
-            value={row.name}
-            onChange={(event) => {
-              updateAt(index, { name: event.target.value });
-            }}
-            className="min-w-[140px] flex-1"
-          />
-          <Input
-            type="number"
-            min={0}
-            aria-label={t(locale, "settings", "profile.fields.skills.yearsLabel")}
-            value={row.years ?? ""}
-            onChange={(event) => {
-              updateAt(index, { years: event.target.value === "" ? undefined : Number(event.target.value) });
-            }}
-            className="w-24"
-          />
-          <Select
-            aria-label={t(locale, "settings", "profile.fields.skills.levelLabel")}
-            value={row.level}
-            onChange={(event) => {
-              updateAt(index, { level: event.target.value });
-            }}
-            className="w-40"
-          >
-            <option value="" />
-            {SKILL_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {t(locale, "settings", `profile.fields.skills.levels.${level}`)}
-              </option>
-            ))}
-          </Select>
-          {removeButton(
-            () => {
-              onChange(value.filter((_, i) => i !== index));
-            },
-            t(locale, "settings", "profile.fields.skills.remove", { value: row.name || String(index + 1) }),
-          )}
-        </div>
-      ))}
-      <div>
-        <button
-          type="button"
-          onClick={() => {
-            onChange([...value, { name: "", years: undefined, level: "" }]);
+        <SkillLine
+          key={`${row.name}-${String(index)}`}
+          locale={locale}
+          row={row}
+          onRemove={() => {
+            removedAt.current = index;
+            onChange(value.filter((_, i) => i !== index));
           }}
-          className="min-h-11 rounded-[8px] border border-border px-3 text-sm font-medium text-text"
-        >
-          {t(locale, "settings", "profile.fields.skills.add")}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** One `languages` row editor (T093): ISO 639-1 code, CEFR level, and a remove control. */
-export function LanguagesEditor({
-  locale,
-  value,
-  onChange,
-}: {
-  readonly locale: Locale;
-  readonly value: readonly LanguageRow[];
-  readonly onChange: (next: LanguageRow[]) => void;
-}): ReactElement {
-  function updateAt(index: number, patch: Partial<LanguageRow>): void {
-    onChange(value.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-text">{t(locale, "settings", "profile.fields.languages.heading")}</span>
-      <p className="text-sm text-muted">{t(locale, "settings", "profile.fields.languages.codeHint")}</p>
-      {value.map((row, index) => (
-        <div key={index} className="flex flex-wrap items-end gap-2">
-          <Input
-            aria-label={t(locale, "settings", "profile.fields.languages.codeLabel")}
-            value={row.code}
-            maxLength={2}
-            onChange={(event) => {
-              updateAt(index, { code: event.target.value.toLowerCase() });
-            }}
-            className="w-20"
-          />
-          <Select
-            aria-label={t(locale, "settings", "profile.fields.languages.levelLabel")}
-            value={row.level}
-            onChange={(event) => {
-              updateAt(index, { level: event.target.value as LanguageRow["level"] });
-            }}
-            className="w-40"
-          >
-            {LANGUAGE_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {t(locale, "settings", `profile.fields.languages.levels.${level}`)}
-              </option>
-            ))}
-          </Select>
-          {removeButton(
-            () => {
-              onChange(value.filter((_, i) => i !== index));
-            },
-            t(locale, "settings", "profile.fields.languages.remove", { value: row.code || String(index + 1) }),
-          )}
-        </div>
+        />
       ))}
-      <div>
-        <button
-          type="button"
-          onClick={() => {
-            onChange([...value, { code: "", level: "A1" }]);
+      {adding ? (
+        <AddSkillRow
+          locale={locale}
+          onAdd={(row) => {
+            onChange([...value, row]);
+            setAdding(false);
           }}
-          className="min-h-11 rounded-[8px] border border-border px-3 text-sm font-medium text-text"
-        >
-          {t(locale, "settings", "profile.fields.languages.add")}
-        </button>
-      </div>
+          onCancel={() => {
+            setAdding(false);
+          }}
+        />
+      ) : (
+        <div className="pt-2">
+          <button
+            type="button"
+            data-skill-add=""
+            onClick={() => {
+              setAdding(true);
+            }}
+            className={SMALL_BUTTON}
+          >
+            {t(locale, "onboarding", "profilePage.skillAdd")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

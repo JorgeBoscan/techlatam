@@ -56,4 +56,11 @@
 body {
   background-color: var(--color-bg);
   color: var(--color-text);
+
+  /*
+   * The design's base line height is the browser's own (`normal`): every *.dc.html sets none on the page and names
+   * one only where the design wants it (body copy 1.6, headings 1.1 or 1.2). Tailwind's preflight sets 1.5 on <html>,
+   * which makes headings, labels and inputs taller than the render; this overrides it for everything that inherits.
+   */
+  line-height: normal;
 }

@@ -1,116 +1,52 @@
 "use client";
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { DeleteAccount } from "@/components/app/account/delete-account";
 import { ExportMyData } from "@/components/app/account/export";
-import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
 import { t } from "@/i18n/dictionaries";
-import { type Locale, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
-import { applyTheme, type ThemePreference } from "@/i18n/theme";
-import { useSession, useUpdateSettings } from "@/lib/queries/me";
-import type { components } from "@/types/api";
+import { type Locale, localePath } from "@/i18n/locales";
+import { useSession } from "@/lib/queries/me";
 
-type Session = components["schemas"]["Session"];
+import { AccountCard, CARD, H2, LanguageThemeCard, LinkCard } from "./settings-cards";
 
-const THEME_OPTIONS: readonly ThemePreference[] = ["system", "light", "dark"];
+/** Settings.dc.html `h1.tl-h1`: Space Grotesk 700, 34 px (30 on a phone), line height 1.1, -0.02em. */
+const H1 = "m-0 font-display text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-text min-[641px]:text-[34px]";
 
 /**
- * Language and theme (T094, §12): both are the signed-in **account**
- * value here, saved through `useUpdateSettings` (`PATCH
- * /v1/me/settings`) — allowlisted under the kill switch (T097) — so this
- * card never blocks on anything a paused service would reject. Changing
- * the language navigates to the same page under the new locale prefix
- * (this static site has no other way to re-render a page in a different
- * language); changing the theme also applies it immediately via
- * `theme.ts`'s existing `applyTheme`, for visual feedback while the
- * change is in flight. Neither reaches into `locale-env.ts`/`theme.ts`'s
- * `readAccountLocale`/`readAccountTheme` seams or the two menu
- * components in `components/shell/` — those are WP22's, per this WP's
- * instructions.
+ * The page column (Settings.dc.html `main.tl-main` and its 20 px column): 1200 px wide, padding 32 / 24
+ * (24 / 16 on a phone). The app shell's `<main>` has no container of its own.
  */
-function LanguageThemeCard({ locale, session }: { readonly locale: Locale; readonly session: Session }): ReactElement {
-  const mutation = useUpdateSettings();
-
-  function handleLocaleChange(next: Locale): void {
-    mutation.mutate(
-      { locale: next },
-      {
-        onSuccess: () => {
-          window.location.href = `${localePath(next)}/settings`;
-        },
-      },
-    );
-  }
-
-  function handleThemeChange(next: ThemePreference): void {
-    applyTheme(next);
-    mutation.mutate({ theme: next });
-  }
-
+function Page({ children }: { readonly children: ReactNode }): ReactElement {
   return (
-    <section className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface p-6">
-      <h2 className="font-display text-xl font-bold text-text">
-        {t(locale, "settings", "settings.languageTheme.heading")}
-      </h2>
-      <div className="flex flex-wrap gap-6">
-        <Field label={t(locale, "settings", "settings.languageTheme.languageLabel")} className="min-w-[160px]">
-          <Select
-            value={session.locale}
-            disabled={mutation.isPending}
-            onChange={(event) => {
-              handleLocaleChange(event.target.value as Locale);
-            }}
-          >
-            {SUPPORTED_LOCALES.map((option) => (
-              <option key={option} value={option}>
-                {t(locale, "settings", `settings.languageTheme.languageOptions.${option}`)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t(locale, "settings", "settings.languageTheme.themeLabel")} className="min-w-[160px]">
-          <Select
-            value={session.theme}
-            disabled={mutation.isPending}
-            onChange={(event) => {
-              handleThemeChange(event.target.value as ThemePreference);
-            }}
-          >
-            {THEME_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {t(locale, "settings", `settings.languageTheme.themeOptions.${option}`)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-      <p className="text-sm text-muted">{t(locale, "settings", "settings.languageTheme.hint")}</p>
-      {mutation.isError && (
-        <p role="alert" className="text-sm text-danger">
-          {t(locale, "settings", "settings.languageTheme.errorNotice")}
-        </p>
-      )}
-    </section>
+    <div className="mx-auto box-border w-full max-w-[1200px] px-4 py-6 min-[641px]:px-6 min-[641px]:py-8">
+      <div className="flex flex-col gap-5">{children}</div>
+    </div>
   );
 }
 
-/** Tokens (T094): a route to WP17's Connect-your-AI page, never a second token UI. */
-function TokensCard({ locale }: { readonly locale: Locale }): ReactElement {
+/** One right with its sentence on the left and its control on the right (the Email card's row layout). */
+function RightRow({
+  title,
+  body,
+  last = false,
+  children,
+}: {
+  readonly title: string;
+  readonly body: string;
+  readonly last?: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
   return (
-    <section className="flex flex-col gap-2 rounded-[18px] border border-border bg-surface p-6">
-      <h2 className="font-display text-lg font-bold text-text">{t(locale, "settings", "settings.tokens.heading")}</h2>
-      <p className="text-sm text-muted">{t(locale, "settings", "settings.tokens.body")}</p>
-      {/* inline-flex min-h-11 items-center: WP23's tail sweep measured
-          this at ~20px tall (below NFR-003's 44px floor). */}
-      <a
-        href={`${localePath(locale)}/connect`}
-        className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text"
-      >
-        {t(locale, "settings", "settings.tokens.link")}
-      </a>
-    </section>
+    <div
+      className={`flex flex-wrap items-start justify-between gap-4 pt-4 ${last ? "" : "border-b border-border pb-4"}`}
+    >
+      <div className="flex min-w-[220px] flex-1 flex-col gap-1">
+        <h3 className="m-0 text-[15px] font-semibold text-text">{title}</h3>
+        <p className="m-0 text-[13px] leading-[1.6] text-muted">{body}</p>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -120,29 +56,30 @@ function TokensCard({ locale }: { readonly locale: Locale }): ReactElement {
  * or consent history: all four are in `Privacy.dc.html` but out of scope
  * for v0 (PRD §12.1) — each would be a promise this release cannot keep,
  * since the data behind a consent doesn't exist yet. `id="data-rights"`
- * is WP12's account menu's anchor target (`nav-items.ts`'s
- * `accountMenuLinks` comment) — load-bearing, do not rename.
+ * is the account menu's "Privacy center" anchor and the Privacy card's target
+ * (`nav-items.ts`'s `accountMenuLinks` comment) — load-bearing, do not rename.
  */
 function DataRightsSection({ locale }: { readonly locale: Locale }): ReactElement {
   return (
-    <section id="data-rights" className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface p-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-display text-xl font-bold text-text">
-          {t(locale, "settings", "settings.dataRights.heading")}
-        </h2>
-        <p className="text-sm text-muted">{t(locale, "settings", "settings.dataRights.intro")}</p>
-      </div>
-      <ExportMyData locale={locale} />
-      <div className="border-t border-border pt-4">
-        <div className="flex flex-col gap-2">
-          <h3 className="font-display text-lg font-semibold text-text">
-            {t(locale, "settings", "settings.delete.heading")}
-          </h3>
-          <p className="text-sm text-muted">{t(locale, "settings", "settings.delete.body")}</p>
-          <div>
-            <DeleteAccount locale={locale} />
-          </div>
-        </div>
+    <section id="data-rights" className={`${CARD} scroll-mt-[84px]`}>
+      <div className="flex flex-col">
+        <h2 className={`${H2} text-[20px]`}>{t(locale, "settings", "settings.dataRights.heading")}</h2>
+        <p className="m-0 pt-2 text-sm leading-[1.6] text-muted">
+          {t(locale, "settings", "settings.dataRights.intro")}
+        </p>
+        <RightRow
+          title={t(locale, "settings", "settings.export.heading")}
+          body={t(locale, "settings", "settings.export.body")}
+        >
+          <ExportMyData locale={locale} />
+        </RightRow>
+        <RightRow
+          title={t(locale, "settings", "settings.delete.heading")}
+          body={t(locale, "settings", "settings.delete.body")}
+          last
+        >
+          <DeleteAccount locale={locale} />
+        </RightRow>
       </div>
     </section>
   );
@@ -157,20 +94,36 @@ function DataRightsSection({ locale }: { readonly locale: Locale }): ReactElemen
  * `AppShell`'s `SignedInGate` already blanks the whole shell for that
  * window), this renders only the heading rather than inventing a second
  * loading UI.
+ *
+ * The design's "Email" card (daily digest and its minimum score) is not built: the API has no field for either
+ * (`PATCH /v1/me/settings` takes only locale and theme) and the digest is F10, outside v0.
  */
 export function SettingsView({ locale }: { readonly locale: Locale }): ReactElement {
   const session = useSession();
+  const title = <h1 className={H1}>{t(locale, "settings", "settings.title")}</h1>;
 
-  if (!session.data) {
-    return <h1 className="font-display text-3xl font-bold text-text">{t(locale, "settings", "settings.title")}</h1>;
-  }
+  if (!session.data) return <Page>{title}</Page>;
 
   return (
-    <>
-      <h1 className="font-display text-3xl font-bold text-text">{t(locale, "settings", "settings.title")}</h1>
+    <Page>
+      {title}
+      <AccountCard locale={locale} session={session.data} />
       <LanguageThemeCard locale={locale} session={session.data} />
-      <TokensCard locale={locale} />
+      <div className="flex flex-wrap gap-4">
+        <LinkCard
+          heading={t(locale, "settings", "settings.privacy.heading")}
+          body={t(locale, "settings", "settings.privacy.body")}
+          href={`${localePath(locale)}/settings#data-rights`}
+          link={t(locale, "settings", "settings.privacy.link")}
+        />
+        <LinkCard
+          heading={t(locale, "settings", "settings.tokens.heading")}
+          body={t(locale, "settings", "settings.tokens.body")}
+          href={`${localePath(locale)}/connect`}
+          link={t(locale, "settings", "settings.tokens.link")}
+        />
+      </div>
       <DataRightsSection locale={locale} />
-    </>
+    </Page>
   );
 }

@@ -4,6 +4,7 @@ import type { UseMutationResult } from "@tanstack/react-query";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 
+import { DIALOG_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { apiClient } from "@/lib/api-client";
@@ -59,6 +60,12 @@ function triggerDownload(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * The download button and its progress and error notes. It renders into the data-rights row's flex-wrap box (the
+ * heading and sentence are the row's, in `settings-view.tsx`), so the notes take a whole line (`basis-full`).
+ * While the request runs the button is `aria-disabled`, not `disabled`, so it keeps keyboard focus; a second
+ * click is ignored.
+ */
 export function ExportMyData({ locale }: { readonly locale: Locale }): ReactElement {
   const mutation: UseMutationResult<Blob, Error, void> = useMutation({
     mutationFn: async () => {
@@ -71,40 +78,36 @@ export function ExportMyData({ locale }: { readonly locale: Locale }): ReactElem
   });
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h3 className="font-display text-lg font-semibold text-text">
-          {t(locale, "settings", "settings.export.heading")}
-        </h3>
-        <p className="text-sm text-muted">{t(locale, "settings", "settings.export.body")}</p>
-      </div>
-      <div>
-        <button
-          type="button"
-          data-testid="export-download-button"
-          disabled={mutation.isPending}
-          onClick={() => {
-            mutation.reset();
-            mutation.mutate();
-          }}
-          className="inline-flex min-h-11 items-center justify-center rounded-[8px] border border-border bg-surface px-4 text-sm font-semibold text-text disabled:opacity-60"
-        >
-          {mutation.isPending
-            ? t(locale, "settings", "settings.export.loading")
-            : t(locale, "settings", "settings.export.button")}
-        </button>
-      </div>
+    <>
+      <button
+        type="button"
+        data-testid="export-download-button"
+        aria-disabled={mutation.isPending || undefined}
+        onClick={() => {
+          if (mutation.isPending) return;
+          mutation.reset();
+          mutation.mutate();
+        }}
+        className={DIALOG_SECONDARY_BUTTON}
+      >
+        {mutation.isPending
+          ? t(locale, "settings", "settings.export.loading")
+          : t(locale, "settings", "settings.export.button")}
+      </button>
       {mutation.isPending && (
-        <p role="status" aria-live="polite" className="text-sm text-muted">
+        <p role="status" aria-live="polite" className="m-0 basis-full text-sm text-muted">
           {t(locale, "settings", "settings.export.loading")}
         </p>
       )}
       {mutation.isError && (
-        <div role="alert" className="rounded-[8px] border border-danger bg-danger-soft p-3 text-sm text-danger">
-          <p className="font-semibold">{t(locale, "settings", "settings.export.errorHeading")}</p>
-          <p>{t(locale, "settings", "settings.export.errorBody")}</p>
+        <div
+          role="alert"
+          className="basis-full rounded-[10px] border border-danger bg-danger-soft p-3 text-sm text-danger"
+        >
+          <p className="m-0 font-semibold">{t(locale, "settings", "settings.export.errorHeading")}</p>
+          <p className="m-0">{t(locale, "settings", "settings.export.errorBody")}</p>
         </div>
       )}
-    </div>
+    </>
   );
 }

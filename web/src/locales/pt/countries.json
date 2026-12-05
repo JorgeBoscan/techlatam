@@ -1,7 +1,6 @@
 {
   "index": {
     "intro": "Vagas de tecnologia remotas e locais para você se candidatar em cada país. Os números são atualizados diariamente.",
-    "updated": "Atualizado em {date}",
     "jobsCount": "{count} vagas elegíveis",
     "publishSalary": "{percent} publica salário",
     "title": "Vagas de tecnologia por país — TechLatam"
@@ -10,7 +9,8 @@
     "heading": "Vagas de tecnologia remotas no/na {country}",
     "updated": "Atualizado diariamente · última atualização {date} · apenas números, sem listagens de vagas",
     "introPlaceholderNote": "Introdução provisória — uma versão escrita à mão está chegando.",
-    "description": "Vagas de tecnologia abertas e elegíveis a partir de {country}, atualizadas diariamente: por modalidade e função, faixas salariais e as empresas que mais contratam. Apenas números agregados — sem listagens de vagas."
+    "description": "Vagas de tecnologia abertas e elegíveis a partir de {country}, atualizadas diariamente: por modalidade e função, faixas salariais e as empresas que mais contratam. Apenas números agregados — sem listagens de vagas.",
+    "others": "Outros países"
   },
   "stats": {
     "eligibleJobs": {

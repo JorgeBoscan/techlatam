@@ -1,83 +1,62 @@
 "use client";
 
-import { Suspense } from "react";
-
 import { useAppSession } from "@/components/providers/session-provider";
-import { LocaleMenu } from "@/components/shell/locale-menu";
-import { ThemeMenu } from "@/components/shell/theme-menu";
-import {
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRoot,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { nameWithVisibleText } from "@/components/shell/accessible-name";
+import { PopoverMenu } from "@/components/shell/popover-menu";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { ThemePreference } from "@/i18n/theme";
 
 import { accountMenuLinks } from "./nav-items";
 
-/**
- * The account menu (F9, T060): Settings, Privacy centre (see
- * nav-items.ts's `accountMenuLinks` comment for the documented
- * divergence — it links to Settings' data-rights section rather than a
- * standalone page that doesn't exist yet), language, theme, and Sign
- * out. Built on the same `DropdownMenu*` primitive the language and
- * theme menus already use (dropdown-menu.tsx's own comment names
- * "account menu" as an intended consumer).
- *
- * Reads the session itself (rather than taking identity as a prop) so
- * callers don't have to thread it through.
- */
-export function AccountMenu({
-  locale,
-  themePreference,
-  onThemeChange,
-}: {
-  readonly locale: Locale;
-  readonly themePreference: ThemePreference;
-  readonly onThemeChange: (preference: ThemePreference) => void;
-}): React.ReactElement {
-  const { session, signOut } = useAppSession();
-  const links = accountMenuLinks(locale);
+/** The design's row in the account menu and the drawer: 44 px, radius 10, 15/500. */
+const ITEM_CLASS = "flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[15px] font-medium";
 
+/**
+ * The avatar's letter: the session carries an email and no name (the design
+ * shows initials), so it is the first letter of the email. A name field on the
+ * session is a backend gap, listed in the WP02 handover.
+ */
+export function initialOf(email: string | undefined): string {
+  return (email ?? "").trim().charAt(0).toUpperCase();
+}
+
+/**
+ * The account menu (docs/design/pages/Today.dc.html): a 44 px round avatar
+ * (`accentSoft` fill, `accentText` initial, 14/700) that opens a 260 px menu:
+ * who is signed in, a separator, Settings / Privacy center / FAQ, a separator
+ * and Sign out in `danger`. Language and theme are their own controls in the
+ * bar, as in the design.
+ */
+export function AccountMenu({ locale }: { readonly locale: Locale }): React.ReactElement {
+  const { session, signOut } = useAppSession();
+  const initial = initialOf(session?.identity.email);
+  const label = nameWithVisibleText(initial, t(locale, "nav", "account.menuLabel"));
   return (
-    <DropdownMenuRoot>
-      <DropdownMenuTrigger
-        aria-label={t(locale, "account", "nav.accountMenuLabel")}
-        // min-h-11: WP23's tail sweep measured this trigger at 40px tall
-        // (below NFR-003's 44px floor); min-h-10 was the pre-existing
-        // class, likely copied from this same string before the 44px
-        // floor was enforced elsewhere in this file's sibling components.
-        className="flex min-h-11 items-center gap-2 rounded-[8px] border border-border bg-surface px-3 text-sm font-medium text-text"
-      >
-        <span className="max-w-[160px] truncate">{session?.identity.email}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {links.map((item) => (
-          <DropdownMenuItem key={item.key} asChild>
-            <a href={item.href}>{item.label}</a>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        {/* LocaleMenu calls useSearchParams, which static export requires
-            inside a Suspense boundary at prerender time — same reason as
-            header-actions.tsx's boundary. `null` is an acceptable
-            fallback here (unlike that file's), since this whole menu is
-            closed by default and only visible after a user opens it
-            post-hydration. */}
-        <div className="px-1 py-1">
-          <Suspense fallback={null}>
-            <LocaleMenu locale={locale} />
-          </Suspense>
-        </div>
-        <div className="px-1 py-1">
-          <ThemeMenu locale={locale} current={themePreference} onChange={onThemeChange} />
-        </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={signOut}>{t(locale, "account", "accountMenu.signOut")}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenuRoot>
+    <PopoverMenu
+      role="menu"
+      triggerLabel={label}
+      panelLabel={t(locale, "nav", "account.accountLabel")}
+      triggerClassName="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-text"
+      panelClassName="absolute top-[54px] right-0 z-[60] w-[260px] rounded-[14px] border border-border bg-surface p-1.5 shadow-menu"
+      triggerContent={initial}
+    >
+      {() => (
+        <>
+          <div className="flex flex-col gap-0.5 px-3 pt-2.5 pb-2">
+            <span className="text-[13px] break-all text-muted">{session?.identity.email}</span>
+          </div>
+          <div role="separator" className="mx-1 mt-1 mb-1.5 h-px bg-border" />
+          {accountMenuLinks(locale).map((item) => (
+            <a key={item.key} role="menuitem" href={item.href} className={`${ITEM_CLASS} text-text`}>
+              {item.label}
+            </a>
+          ))}
+          <div role="separator" className="mx-1 my-1.5 h-px bg-border" />
+          <button type="button" role="menuitem" onClick={signOut} className={`${ITEM_CLASS} text-danger`}>
+            {t(locale, "account", "accountMenu.signOut")}
+          </button>
+        </>
+      )}
+    </PopoverMenu>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { useCallback } from "react";
 
 import { t } from "@/i18n/dictionaries";
@@ -12,14 +12,12 @@ import { keys } from "@/lib/queries/keys";
 import { useSession } from "@/lib/queries/me";
 
 import { deriveListState, type ListErrorKind } from "./derive-list-state";
-import { FiltersDesktop } from "./filters/filters-desktop";
-import { FiltersMobile } from "./filters/filters-mobile";
 import { JobListBody } from "./job-list-body";
-import { SortSelect } from "./sort-select";
-import { TabsNav } from "./tabs-nav";
 import { toBaselineListFilters, toListFilters } from "./to-list-filters";
+import { DesktopLayout, PhoneLayout } from "./today-layouts";
 import { todayStateKey } from "./today-url-state";
 import { useEndOfListSentinel } from "./use-end-of-list-sentinel";
+import { useIsPhone } from "./use-is-phone";
 import { useScrollRestoration } from "./use-scroll-restoration";
 import type { TodayListStateApi } from "./use-today-list-state";
 
@@ -41,13 +39,12 @@ function errorKindOf(error: Error | null): ListErrorKind | undefined {
 export function JobList({
   locale,
   listState,
-  missingProfileExplanation,
 }: {
   readonly locale: Locale;
   readonly listState: TodayListStateApi;
-  readonly missingProfileExplanation?: ReactNode;
-}): ReactElement {
+}): ReactElement | null {
   const { state, setTab, setSort, setFilters } = listState;
+  const isPhoneViewport = useIsPhone();
   const queryClient = useQueryClient();
   const session = useSession();
 
@@ -89,33 +86,36 @@ export function JobList({
     void queryClient.invalidateQueries({ queryKey: keys.jobs.list(listFilters) });
   }, [queryClient, listFilters]);
 
-  return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-5 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold text-text">{t(locale, "today", "heading")}</h1>
-        <div className="flex items-center gap-3">
-          <FiltersMobile locale={locale} filters={state.filters} onChange={setFilters} />
-          <SortSelect locale={locale} sort={state.sort} onChange={setSort} />
-        </div>
-      </div>
-      <TabsNav locale={locale} tab={state.tab} onChange={setTab} />
-      <div className="flex gap-8">
-        <FiltersDesktop locale={locale} filters={state.filters} onChange={setFilters} />
-        <div className="min-w-0 flex-1">
-          <JobListBody
-            locale={locale}
-            uiState={uiState}
-            jobs={primary.jobs}
-            filters={state.filters}
-            onClearFilters={setFilters}
-            onRetry={onRetry}
-            missingProfileExplanation={missingProfileExplanation}
-            hasNextPage={primary.hasNextPage}
-            isFetchingNextPage={primary.isFetchingNextPage}
-            sentinelRef={sentinelRef}
-          />
-        </div>
-      </div>
-    </div>
+  if (isPhoneViewport === undefined) return null;
+  const isPhone = isPhoneViewport;
+
+  const body = (
+    <JobListBody
+      locale={locale}
+      uiState={uiState}
+      jobs={primary.jobs}
+      filters={state.filters}
+      onClearFilters={setFilters}
+      onRetry={onRetry}
+      tab={state.tab}
+      phone={isPhone}
+      onSeeAll={() => {
+        setTab("all");
+      }}
+      hasNextPage={primary.hasNextPage}
+      isFetchingNextPage={primary.isFetchingNextPage}
+      sentinelRef={sentinelRef}
+    />
   );
+  const layoutProps = {
+    locale,
+    heading: t(locale, "today", "heading"),
+    state,
+    setTab,
+    setSort,
+    setFilters,
+    body,
+  };
+
+  return isPhone ? <PhoneLayout {...layoutProps} /> : <DesktopLayout {...layoutProps} />;
 }

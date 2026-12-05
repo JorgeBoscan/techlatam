@@ -119,6 +119,28 @@ test.describe("expectTouchTargets", () => {
     await page.goto(fixtureUrl("inline-sentence-link-fail-flex-sibling.html"));
     await expect(expectTouchTargets(page)).rejects.toThrow(/below 44x44px/);
   });
+
+  // Tight-spacing rule (workspace decision 2026-12-04, option A): a
+  // sub-44px target is exempt only when a touching interactive neighbour
+  // forces the shortfall, with a 24px floor on both axes.
+  test("passes 29px links touching edge to edge (tight-spacing rule)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "touch-target size is a phone-project concern");
+    await page.goto(fixtureUrl("tight-spacing-pass-touching.html"));
+    await expectTouchTargets(page);
+  });
+
+  for (const [name, why] of [
+    ["tight-spacing-fail-isolated", "an isolated small link"],
+    ["tight-spacing-fail-below-floor", "23px links between touching neighbours (below the 24px floor)"],
+    ["tight-spacing-fail-gap", "small links with a gap to their neighbours"],
+    ["tight-spacing-fail-non-interactive", "a small link whose touching neighbours are not interactive"],
+  ] as const) {
+    test(`still fails ${why}`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "phone", "touch-target size is a phone-project concern");
+      await page.goto(fixtureUrl(`${name}.html`));
+      await expect(expectTouchTargets(page)).rejects.toThrow(/not exempt under the tight-spacing rule/);
+    });
+  }
 });
 /* eslint-enable sonarjs/no-skipped-tests -- see the comment above this describe block. */
 

@@ -1,0 +1,55 @@
+{
+  "region": "Demostración animada de cómo funciona TechLatam",
+  "toggle": "Pausar demostración",
+  "sceneAria": "{label} — Escena {n}: {title}",
+  "scenes": {
+    "find": { "title": "Empleos de los portales de empresas", "label": "Buscar" },
+    "filter": { "title": "Solo empleos que puedes tomar", "label": "Filtrar" },
+    "profile": { "title": "Tu perfil, no tu CV", "label": "Perfil" },
+    "rank": { "title": "Clasificados para ti cada día", "label": "Ranking" },
+    "ask": { "title": "Pregunta a tu asistente de IA", "label": "Preguntar" }
+  },
+  "find": { "via": "vía {name}" },
+  "filter": {
+    "eligibleFrom": "Elegible desde",
+    "country": "Chile",
+    "eligible": "Elegible",
+    "localJob": "Empleo local",
+    "usOnly": "Solo EE. UU.",
+    "backend": { "title": "Puesto de backend (ejemplo)", "meta": "Empresa A · Remoto · LATAM" },
+    "staff": { "title": "Puesto staff (ejemplo)", "meta": "Empresa B · Remoto · solo EE. UU." },
+    "data": { "title": "Puesto de datos (ejemplo)", "meta": "Empresa C · Santiago, híbrido" }
+  },
+  "profile": {
+    "cv": "CV.pdf",
+    "contact": "Nombre · correo · teléfono",
+    "yourProfile": "Tu perfil",
+    "backend": "Backend",
+    "go": "Go",
+    "aws": "AWS",
+    "senior": "Senior",
+    "languages": "Español · inglés",
+    "country": "Chile",
+    "onDevice": "Tus datos de contacto se quedan en tu dispositivo"
+  },
+  "rank": {
+    "today": "Hoy",
+    "summary": "3 nuevos · elegibles desde Chile",
+    "skills": "Habilidades",
+    "seniority": "Seniority",
+    "missing": "Falta: Kubernetes",
+    "scoreLabel": "Puntaje de ejemplo {score} de 100",
+    "backend": { "title": "Puesto de backend (ejemplo)", "meta": "Empresa A · Remoto · LATAM" },
+    "lead": { "title": "Puesto de liderazgo (ejemplo)", "meta": "Empresa D · Remoto · LATAM" }
+  },
+  "ask": {
+    "question": "¿Qué hay de nuevo para mí en TechLatam hoy?",
+    "intro": "Tres empleos nuevos coinciden con tu perfil:",
+    "backend": { "title": "Puesto de backend (ejemplo)", "rest": ", Empresa A · puntaje 82" },
+    "lead": {
+      "title": "Puesto de liderazgo (ejemplo)",
+      "rest": ", Empresa D · puntaje 79 · falta: Kubernetes"
+    },
+    "source": "fuente: Greenhouse · vía TechLatam MCP"
+  }
+}

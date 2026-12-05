@@ -43,8 +43,9 @@ for (const locale of LOCALES) {
     test("full journey: create, see the value once, confirm, reload, revoke", async ({ page }) => {
       await page.goto(connectUrl(locale));
 
-      // Only v0's four tools are documented (T087).
+      // Only v0's five tools are documented (T087).
       await expect(page.getByText("set_profile")).toBeVisible();
+      await expect(page.getByText("get_profile")).toBeVisible();
       await expect(page.getByText("list_new_jobs")).toBeVisible();
       await expect(page.getByText("get_job")).toBeVisible();
       await expect(page.getByText("update_job_status")).toBeVisible();
@@ -62,9 +63,10 @@ for (const locale of LOCALES) {
       expect(token.length).toBeGreaterThan(0);
       await expect(page.getByTestId("setup-code-claudeDesktop")).toContainText(token);
 
-      // An outside click does not close it; Escape would, but the
-      // confirm button is the path this journey takes.
+      // The design's "Copy your token" dialog has one way out: an outside
+      // click and Escape both leave it open.
       await page.mouse.click(5, 5);
+      await page.keyboard.press("Escape");
       await expect(value).toBeVisible();
 
       await page.getByTestId("token-confirm").click();
@@ -88,7 +90,7 @@ for (const locale of LOCALES) {
       // prefixes `token-revoke-${id}` / `token-revoke-confirm-${id}`
       // instead (web/src/components/app/tokens/revoke-dialog.tsx), never
       // by matching user-visible English prose.
-      const row = page.locator(`li:has-text("${name}")`);
+      const row = page.locator(`tr:has-text("${name}")`);
       await row.locator('[data-testid^="token-revoke-"]').click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(name);

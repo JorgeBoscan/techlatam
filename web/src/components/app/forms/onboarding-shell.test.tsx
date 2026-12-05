@@ -51,7 +51,7 @@ describe("OnboardingShell — the progress indicator (T064, F9)", () => {
     expect(screen.getByTestId("onboarding-progress-text").textContent).toBe("Step 1 of 3");
   });
 
-  it("marks exactly the current step with aria-current, identically regardless of viewport markup", () => {
+  it("is one labelled group: the step's name, the sentence, and three segments that only repeat it", () => {
     mockSessionData = withOnboarding(false, false);
     mockPathname = "/en/onboarding/preferences";
     render(
@@ -59,9 +59,30 @@ describe("OnboardingShell — the progress indicator (T064, F9)", () => {
         <div>step content</div>
       </OnboardingShell>,
     );
-    expect(screen.getByTestId("onboarding-step-preferences").getAttribute("aria-current")).toBe("step");
-    expect(screen.getByTestId("onboarding-step-profile").getAttribute("aria-current")).toBeNull();
-    expect(screen.getByTestId("onboarding-step-list").getAttribute("aria-current")).toBeNull();
+    const group = screen.getByRole("group", { name: "Setup progress" });
+    expect(group.textContent).toContain("Your preferences");
+    expect(group.textContent).toContain("Step 2 of 3");
+    // The segments are decoration: hidden from assistive technology, as the design's `aria-hidden` row.
+    expect(screen.getByTestId("onboarding-step-profile").parentElement?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("draws the steps reached in accent and the steps still to do in the line colour", () => {
+    mockSessionData = withOnboarding(false, false);
+    mockPathname = "/en/onboarding/preferences";
+    render(
+      <OnboardingShell locale="en">
+        <div>step content</div>
+      </OnboardingShell>,
+    );
+    const states = ["profile", "preferences", "list"].map((step) => {
+      const segment = screen.getByTestId(`onboarding-step-${step}`);
+      return [segment.getAttribute("data-state"), segment.className.includes("bg-accent")];
+    });
+    expect(states).toEqual([
+      ["done", true],
+      ["current", true],
+      ["upcoming", false],
+    ]);
   });
 
   it("renders the loading line, not step content, while the session is still resolving", () => {
@@ -75,14 +96,15 @@ describe("OnboardingShell — the progress indicator (T064, F9)", () => {
     expect(screen.queryByTestId("step-content")).toBeNull();
   });
 
-  it("offers a way out to Today that does not depend on completing onboarding", () => {
+  it("keeps the column at the design's 900 px and draws no extra way out: Skip for now is the steps' own", () => {
     mockSessionData = withOnboarding(false, false);
-    render(
+    const { container } = render(
       <OnboardingShell locale="en">
         <div>step content</div>
       </OnboardingShell>,
     );
-    expect(screen.getByTestId("onboarding-leave").getAttribute("href")).toBe("/en/today");
+    expect(container.querySelector(".max-w-\\[900px\\]")).not.toBeNull();
+    expect(screen.queryByTestId("onboarding-leave")).toBeNull();
   });
 
   it("redirects an unprepared user who requests step 3 directly, derived from the session", () => {

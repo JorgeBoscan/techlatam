@@ -1,3 +1,5 @@
+import { PublicFooter } from "@/components/public/footer";
+import { PublicHeader } from "@/components/public/header";
 import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale, localePath } from "@/i18n/locales";
 
@@ -8,18 +10,14 @@ import { assertSupportedLocale, localePath } from "@/i18n/locales";
  * is gone, so it must never attempt an authenticated request (T096's
  * edge case: "a 401 loop on the farewell page is a poor last
  * impression"). A page inside `(app)` inherits `AppShellProviders` →
- * `SessionProvider` → `GET /v1/me`, which is exactly that request; a
- * page inside `(public)` inherits the public header/footer, built for a
- * visitor who might sign in, which is the wrong framing here. This page
- * makes no API call of any kind — it is pure static markup, reached by
+ * `SessionProvider` → `GET /v1/me`, which is exactly that request. This
+ * page makes no API call of any kind — it is static markup, reached by
  * `delete-account.tsx`'s `window.location.href`.
  *
- * Not in this WP's listed `owned_files`, which name only the `(app)`
- * `settings`/`profile` trees and `components/app/account/**` — but
- * nothing else could sensibly own "where the delete flow lands after
- * success". Recorded as an out-of-map addition in `docs/DECISIONS.md`
- * and this WP's handover note, the same pattern WP12 used for
- * `dictionaries.ts`/`namespaces.ts`.
+ * The visitor is signed out by now, so the page wears the public shell (`PublicHeader`/`PublicFooter`, neither of
+ * which reads the API) and the type scale of the design's message page (NotFound.dc.html): a centred 80 px block, the
+ * 36 px heading (30 on a phone, switching at 641 px), a 16 px sentence and the 48 px accent button. No design file
+ * draws this page.
  *
  * Inherits `[locale]/layout.tsx`'s `generateStaticParams` — it
  * introduces no new dynamic segment of its own, so it needs none here
@@ -32,14 +30,25 @@ export default async function AccountDeletedPage({
   const locale = assertSupportedLocale(rawLocale);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg p-8 text-center text-text">
-      <h1 className="font-display text-2xl font-bold">{t(locale, "settings", "settings.deleted.title")}</h1>
-      <p className="max-w-md text-muted">{t(locale, "settings", "settings.deleted.body")}</p>
-      {/* inline-flex min-h-11 items-center: WP23's tail sweep measured
-          this at ~20px tall (below NFR-003's 44px floor). */}
-      <a href={localePath(locale)} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text">
-        {t(locale, "settings", "settings.deleted.home")}
-      </a>
+    <div className="flex min-h-screen flex-col bg-bg text-text">
+      <PublicHeader locale={locale} />
+      <main id="main-content" className="flex-1">
+        <div className="mx-auto w-full max-w-[1200px] px-4 py-6 min-[641px]:px-6 min-[641px]:py-10">
+          <div className="flex flex-col items-center gap-4 py-20 text-center">
+            <h1 className="m-0 font-display text-[30px] font-bold leading-[1.1] tracking-[-0.02em] text-text min-[641px]:text-[36px]">
+              {t(locale, "settings", "settings.deleted.title")}
+            </h1>
+            <p className="m-0 text-base leading-[1.6] text-muted">{t(locale, "settings", "settings.deleted.body")}</p>
+            <a
+              href={localePath(locale)}
+              className="box-border inline-flex min-h-12 items-center justify-center rounded-[12px] border border-accent bg-accent px-5 py-[13px] text-[15px] font-semibold text-inverse-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+            >
+              {t(locale, "settings", "settings.deleted.home")}
+            </a>
+          </div>
+        </div>
+      </main>
+      <PublicFooter locale={locale} />
     </div>
   );
 }

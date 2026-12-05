@@ -15,8 +15,16 @@ vi.mock("next/navigation", () => ({
 
 const OWN_EMAIL = "own@example.test";
 
-function show(locale: Locale = "en", insideMain = false, onSignOut = vi.fn()): void {
-  render(<WaitlistNotice locale={locale} email={OWN_EMAIL} onSignOut={onSignOut} insideMain={insideMain} />);
+function show(locale: Locale = "en", insideMain = false, onSignOut = vi.fn(), position?: number): void {
+  render(
+    <WaitlistNotice
+      locale={locale}
+      email={OWN_EMAIL}
+      position={position}
+      onSignOut={onSignOut}
+      insideMain={insideMain}
+    />,
+  );
 }
 
 describe("WaitlistNotice (FR-015, SC-008)", () => {
@@ -29,6 +37,18 @@ describe("WaitlistNotice (FR-015, SC-008)", () => {
     const main = within(screen.getByRole("main"));
     expect(main.getByRole("link", { name: "Jobs by country" }).getAttribute("href")).toBe("/en/countries");
     expect(main.getByRole("link", { name: "Sources" }).getAttribute("href")).toBe("/en/sources");
+  });
+
+  it("shows the place in line when the API returns one, and no place block when it does not", () => {
+    show("en", false, vi.fn(), 7);
+    expect(screen.getByText("Your place")).not.toBeNull();
+    expect(screen.getByText("#7")).not.toBeNull();
+  });
+
+  it("shows no place block without a position", () => {
+    show();
+    expect(screen.queryByText("Your place")).toBeNull();
+    expect(screen.queryByText(/^#\d/)).toBeNull();
   });
 
   it("shows no email other than the person's own, and no id", () => {

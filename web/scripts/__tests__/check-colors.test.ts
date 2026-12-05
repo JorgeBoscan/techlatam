@@ -34,4 +34,11 @@ describe("check-colors", () => {
     expect(stderr).toMatch(/page\.tsx.*hex color/);
     expect(stderr).toMatch(/icon\.svg.*hex color/);
   });
+
+  it("exempts the brand favicon (public/favicon.svg) and nothing else: the real tree is clean, a copy elsewhere is not", () => {
+    const real = spawnSync(process.execPath, [scriptPath], { encoding: "utf8" });
+    expect(real.status, real.stderr).toBe(0);
+    // `icon.svg` in the violation fixture has the same kind of literals but a different name: still found.
+    expect(runCheckColors("colors-violation").stderr).toMatch(/icon\.svg.*hex color/);
+  });
 });

@@ -9,7 +9,7 @@ const BUTTON_CLASS =
 /** The waitlist state is a warning, not a success: the word and the icon go with the warning colors. */
 function WaitlistBadge({ label }: { readonly label: string }): React.ReactElement {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-xs leading-[normal] font-semibold text-warning">
       <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 fill-none stroke-current" strokeWidth="1.5">
         <circle cx="8" cy="8" r="6.25" />
         <path d="M8 4.5V8l2.25 1.5" strokeLinecap="round" />
@@ -20,20 +20,41 @@ function WaitlistBadge({ label }: { readonly label: string }): React.ReactElemen
 }
 
 // Waitlist.dc.html: main padding 40 px 24 px (24 px 16 px on phones) plus a 40 px wrapper, so 80 px above the card on
-// desktop and 64 px on phones. Inside the sign-in page the page itself already supplies 40 px and 20 px sides. The
-// 641 px switch is the design's own (640 px and below is the phone layout).
+// desktop and 64 px on phones. Inside the sign-in page the page itself supplies the main padding, so only the 40 px
+// wrapper is left. The 641 px switch is the design's own (640 px and below is the phone layout).
 const OWN_MAIN_SPACING = "px-4 py-16 min-[641px]:px-6 min-[641px]:py-20";
-// -mx-1: the sign-in page pads phones 20 px a side where the design has 16 px (see sign-in-card.tsx).
-const INSIDE_MAIN_SPACING = "-mx-1 px-0 py-6 min-[641px]:mx-0 min-[641px]:py-10";
+const INSIDE_MAIN_SPACING = "px-0 py-10";
+
+/** Waitlist.dc.html: "Your place" (12 px, 700, .08em, uppercase, accent text) over "#N" (display face, 40 px). */
+function WaitlistPlace({
+  locale,
+  position,
+}: {
+  readonly locale: Locale;
+  readonly position: number;
+}): React.ReactElement {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs leading-[normal] font-bold tracking-[0.08em] text-accent-text uppercase">
+        {t(locale, "account", "waitlist.place")}
+      </span>
+      <span className="font-display text-[40px] leading-[normal] font-bold">
+        {t(locale, "account", "waitlist.placeNumber", { position: String(position) })}
+      </span>
+    </div>
+  );
+}
 
 function WaitlistCard({
   locale,
   email,
+  position,
   onSignOut,
   spacing,
 }: {
   readonly locale: Locale;
   readonly email: string;
+  readonly position: number | undefined;
   readonly onSignOut: () => void;
   readonly spacing: string;
 }): React.ReactElement {
@@ -45,6 +66,7 @@ function WaitlistCard({
           {t(locale, "account", "waitlist.heading")}
         </h1>
         <p className="text-[15px] leading-[1.6] text-muted">{t(locale, "account", "waitlist.body", { email })}</p>
+        {position === undefined ? null : <WaitlistPlace locale={locale} position={position} />}
         <p className="text-sm leading-[1.6] text-muted">{t(locale, "account", "waitlist.meanwhile")}</p>
         <div className="flex flex-wrap justify-center gap-3">
           <a href={`${localePath(locale)}/countries`} className={BUTTON_CLASS}>
@@ -65,17 +87,19 @@ function WaitlistCard({
 /**
  * What a waitlisted account sees instead of the app (F1's user cap; docs/design/pages/Waitlist.dc.html). The server
  * already refuses every other route for it; this only explains why. The email is the person's own, shown in their
- * browser and nowhere else. The queue position in the design is left out: the API does not return one. The mock's
- * header is the public one; a signed-in person still needs a way out, so the card keeps a sign-out button.
+ * browser and nowhere else. The place in the queue (`GET /v1/me` `waitlist_position`) shows when the API returns it.
+ * The mock's header is the public one; a signed-in person still needs a way out, so the card keeps a sign-out button.
  */
 export function WaitlistNotice({
   locale,
   email,
+  position,
   onSignOut,
   insideMain,
 }: {
   readonly locale: Locale;
   readonly email: string;
+  readonly position?: number | undefined;
   readonly onSignOut: () => void;
   /** True on the sign-in page, where the public header, `<main>` and footer already surround the provider. */
   readonly insideMain: boolean;
@@ -84,6 +108,7 @@ export function WaitlistNotice({
     <WaitlistCard
       locale={locale}
       email={email}
+      position={position}
       onSignOut={onSignOut}
       spacing={insideMain ? INSIDE_MAIN_SPACING : OWN_MAIN_SPACING}
     />

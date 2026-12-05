@@ -189,13 +189,15 @@ test.describe(`My applications (${LOCALE})`, () => {
   test("no horizontal page scroll with the full board rendered (desktop)", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(applicationsUrl());
-    // Show closed so every seeded status (including the two closed jobs) renders — the widest the board gets.
-    await page.getByRole("switch", { name: /show closed/i }).click();
+    // Show closed starts ticked, so every seeded status (including the two closed jobs) renders: the widest the board gets.
+    await expect(page.getByRole("checkbox", { name: /show closed/i })).toBeChecked();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoHorizontalPageScroll(page);
   });
 
-  test("390x844 and 360x800: the grouped list is shown and no board/view-switch is reachable", async ({ page }) => {
+  test("390x844 and 360x800: the grouped list is shown for both views (the board is desktop only), no page scroll", async ({
+    page,
+  }) => {
     for (const viewport of [
       { width: 390, height: 844 },
       { width: 360, height: 800 },
@@ -203,8 +205,16 @@ test.describe(`My applications (${LOCALE})`, () => {
       await page.setViewportSize(viewport);
       await page.goto(applicationsUrl());
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByRole("tablist", { name: /view/i })).toHaveCount(0);
-      await expectNoHorizontalPageScroll(page);
+      // The design draws the List/Board switch on phones too; both views are the same grouped list there.
+      const layout = page.getByRole("tablist", { name: /layout/i });
+      await expect(layout).toBeVisible();
+      for (const name of ["Board", "List"]) {
+        await layout.getByRole("tab", { name }).click();
+        await expect(layout.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+        // A board with an empty column would show the tile; the phone list never does.
+        await expect(page.getByText("Drag a job here")).toHaveCount(0);
+        await expectNoHorizontalPageScroll(page);
+      }
     }
   });
 
@@ -215,7 +225,7 @@ test.describe(`My applications (${LOCALE})`, () => {
     ]) {
       await page.setViewportSize(viewport);
       await page.goto(applicationsUrl());
-      await page.getByRole("switch", { name: /show closed/i }).click();
+      await expect(page.getByRole("checkbox", { name: /show closed/i })).toBeChecked();
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectTouchTargets(page);
       await expectNoAccessibilityViolations(page);

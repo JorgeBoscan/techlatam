@@ -1,7 +1,9 @@
+import type { CSSProperties } from "react";
+
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
-import { Pill, SectionHeading } from "./section-heading";
+import { Pill, SECTION_INNER, SectionHeading } from "./section-heading";
 
 type CardKey = "card1" | "card2" | "card3" | "card4";
 const CARD_KEYS: readonly CardKey[] = ["card1", "card2", "card3", "card4"];
@@ -16,10 +18,23 @@ const CARD_COPY = {
   card4: { title: "why.cards.card4.title", body: "why.cards.card4.body" },
 } as const;
 
+// Each card's panel has its own pattern of `pattern-line` lines (Main.dc.html), drawn in CSS.
+const LINE = "var(--color-pattern-line)";
+const PANEL_PATTERN: Record<CardKey, CSSProperties> = {
+  card1: { backgroundImage: `radial-gradient(${LINE} 1.3px, transparent 1.6px)`, backgroundSize: "16px 16px" },
+  card2: { backgroundImage: `repeating-linear-gradient(135deg, ${LINE} 0 1px, transparent 1px 14px)` },
+  card3: {
+    backgroundImage: `linear-gradient(${LINE} 1px, transparent 1px), linear-gradient(90deg, ${LINE} 1px, transparent 1px)`,
+    backgroundSize: "22px 22px",
+    backgroundPosition: "-1px -1px",
+  },
+  card4: { backgroundImage: `repeating-radial-gradient(circle at 100% 100%, ${LINE} 0 1px, transparent 1px 18px)` },
+};
+
 export function LandingWhy({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <section className="bg-bg">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-9 px-5 py-14 sm:px-6 min-[820px]:py-[88px]">
+    <section aria-label={t(locale, "landing", "why.eyebrow")} className="bg-bg">
+      <div className={`${SECTION_INNER} gap-9`}>
         <SectionHeading eyebrow={t(locale, "landing", "why.eyebrow")} heading={t(locale, "landing", "why.heading")} />
         <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
           {CARD_KEYS.map((key) => (
@@ -36,24 +51,27 @@ function WhyCard({ locale, cardKey }: { readonly locale: Locale; readonly cardKe
   const copy = CARD_COPY[cardKey];
   return (
     <div className="flex flex-col overflow-hidden rounded-[18px] border border-border bg-surface">
-      <div className="flex h-[192px] flex-col items-center justify-center gap-2.5 border-b border-border bg-panel p-5 text-center">
-        <WhyCardMedia locale={locale} cardKey={cardKey} />
+      <div
+        className="box-border flex h-[192px] flex-col justify-center border-b border-border bg-panel px-[18px] py-5"
+        // eslint-disable-next-line security/detect-object-injection -- cardKey: CardKey is a closed four-member union, never external input.
+        style={PANEL_PATTERN[cardKey]}
+      >
+        <div className="box-border flex min-h-0 flex-[1_1_auto] flex-col items-center justify-center gap-2.5 rounded-[12px] border border-border bg-surface px-4 py-3.5 text-center">
+          <WhyCardMedia locale={locale} cardKey={cardKey} />
+        </div>
       </div>
-      <div className="flex flex-col gap-2 p-5.5">
-        <h3 className="font-display text-xl text-text">{t(locale, "landing", copy.title)}</h3>
-        <p className="text-[15px] leading-relaxed text-muted">{t(locale, "landing", copy.body)}</p>
+      <div className="flex flex-[1_1_auto] flex-col gap-2 p-[22px]">
+        <h3 className="font-display text-xl leading-[normal] font-bold">{t(locale, "landing", copy.title)}</h3>
+        <p className="text-[15px] leading-[1.6] text-muted">{t(locale, "landing", copy.body)}</p>
       </div>
     </div>
   );
 }
 
 /**
- * Card 2's media ("Every source shown") is the one spot this grid
- * diverges from docs/design/pages/Main.dc.html: the design's version
- * shows a fictitious job title, company and a "View posting" link.
- * C-004 forbids job titles, descriptions or links on a public page even
- * when fictional — see landing-hero.tsx's file comment. Replaced with an
- * inert example tag and source credit, never a specific role.
+ * The example inside each card. Card 2's job is illustrative (FR-012, maintainer decision 2026-12-04):
+ * the design's job card, with a role family instead of a job title, the design's own "Company A" and the
+ * source platform's name. Its "View posting" goes to Sign in, so no job link exists on a public page.
  */
 function WhyCardMedia({ locale, cardKey }: { readonly locale: Locale; readonly cardKey: CardKey }): React.ReactElement {
   if (cardKey === "card1") {
@@ -79,51 +97,117 @@ function EligibilityExample({ locale }: { readonly locale: Locale }): React.Reac
 
 function SourceExample({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <span className="rounded-[6px] border border-dashed border-border px-2 py-1 font-mono text-[11px] text-muted">
-        {t(locale, "landing", "why.cards.card2.exampleTag")}
-      </span>
-      <span className="text-xs text-muted">{t(locale, "landing", "why.cards.card2.exampleSource")}</span>
-    </div>
+    <>
+      <div className="flex min-w-0 flex-col items-center gap-0.5 text-center">
+        <strong className="text-sm leading-[normal]">{t(locale, "landing", "why.cards.card2.jobTitle")}</strong>
+        <span className="text-xs leading-[normal] text-muted">{t(locale, "landing", "why.cards.card2.jobMeta")}</span>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span className="rounded-md border border-dashed border-border px-2 py-1 font-mono text-[11px] leading-[normal] whitespace-nowrap text-muted">
+          {t(locale, "landing", "why.cards.card2.via")}
+        </span>
+        {/* The look is the design's 12 px bordered link; the box is 44 px high (NFR-003) and the negative
+            margins give the extra back, so the card keeps the design's height (Landing.md, A3). */}
+        <a href={`/${locale}/sign-in`} className="-my-2.5 inline-flex min-h-11 items-center">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs leading-[normal] font-semibold whitespace-nowrap text-accent-text">
+            {t(locale, "landing", "why.cards.card2.view")}
+            <svg
+              aria-hidden="true"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            >
+              <path d="M7 17L17 7M9 7h8v8" />
+            </svg>
+          </span>
+        </a>
+      </div>
+    </>
   );
 }
 
 function PrivacyExample({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <div className="flex flex-col items-center gap-2.5">
-      <div className="flex items-center gap-2 text-[13px] font-semibold">
-        <span className="rounded-[8px] border border-border bg-panel px-2.5 py-1.5 text-muted line-through">
-          {t(locale, "landing", "why.cards.card3.cvCrossedOut")}
+    <>
+      <div className="flex flex-nowrap items-center gap-2 text-[13px] leading-[normal] font-semibold">
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-panel px-2.5 py-1.5 whitespace-nowrap text-muted">
+          <svg
+            aria-hidden="true"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+            <path d="M14 3v6h6" />
+          </svg>
+          <span className="line-through">{t(locale, "landing", "why.cards.card3.cvCrossedOut")}</span>
         </span>
-        <Pill tone="positive" text={t(locale, "landing", "why.cards.card3.profilePill")} />
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          className="flex-none text-muted"
+        >
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1.5 whitespace-nowrap text-accent-text">
+          <svg
+            aria-hidden="true"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+          >
+            <rect x="5" y="11" width="14" height="10" rx="2" />
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+          {t(locale, "landing", "why.cards.card3.profilePill")}
+        </span>
       </div>
-      <span className="text-xs text-muted">{t(locale, "landing", "why.cards.card3.caption")}</span>
-    </div>
+      <span className="text-xs leading-[normal] text-muted">{t(locale, "landing", "why.cards.card3.caption")}</span>
+    </>
   );
 }
 
+type RowLabel = "rowSkills" | "rowSeniority" | "rowSalary" | "rowLanguages";
+const SCORE_ROWS: readonly { readonly label: RowLabel; readonly percent: number; readonly value: string }[] = [
+  { label: "rowSkills", percent: 80, value: "24/30" },
+  { label: "rowSeniority", percent: 100, value: "15/15" },
+  { label: "rowSalary", percent: 100, value: "10/10" },
+  { label: "rowLanguages", percent: 60, value: "6/10" },
+];
+const ROW_LABEL_KEY = {
+  rowSkills: "why.cards.card4.rowSkills",
+  rowSeniority: "why.cards.card4.rowSeniority",
+  rowSalary: "why.cards.card4.rowSalary",
+  rowLanguages: "why.cards.card4.rowLanguages",
+} as const;
+
+// Illustrative figures, the design's own: they belong to no job.
 function ScoreBreakdownExample({ locale }: { readonly locale: Locale }): React.ReactElement {
-  const rows: {
-    labelKey:
-      | "why.cards.card4.rowSkills"
-      | "why.cards.card4.rowSeniority"
-      | "why.cards.card4.rowSalary"
-      | "why.cards.card4.rowLanguages";
-    width: string;
-  }[] = [
-    { labelKey: "why.cards.card4.rowSkills", width: "80%" },
-    { labelKey: "why.cards.card4.rowSeniority", width: "100%" },
-    { labelKey: "why.cards.card4.rowSalary", width: "100%" },
-    { labelKey: "why.cards.card4.rowLanguages", width: "60%" },
-  ];
   return (
     <div className="flex w-full flex-col gap-2 text-left">
-      {rows.map((row) => (
-        <div key={row.labelKey} className="flex items-center gap-2.5 text-xs">
-          <span className="w-18 flex-none text-muted">{t(locale, "landing", row.labelKey)}</span>
-          <div className="h-2 flex-1 rounded-full bg-chip">
-            <div className="h-2 rounded-full bg-accent" style={{ width: row.width }} />
+      {SCORE_ROWS.map((row) => (
+        <div key={row.label} className="flex items-center gap-2.5 text-xs leading-[normal]">
+          <span className="flex-none basis-[72px] text-muted">{t(locale, "landing", ROW_LABEL_KEY[row.label])}</span>
+          <div className="h-2 flex-[1_1_auto] rounded-[4px] bg-chip">
+            <div className="h-2 rounded-[4px] bg-accent" style={{ width: `${String(row.percent)}%` }} />
           </div>
+          <span className="flex-none basis-[38px] text-right font-semibold">{row.value}</span>
         </div>
       ))}
     </div>

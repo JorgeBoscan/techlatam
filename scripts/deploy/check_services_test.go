@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,13 +23,13 @@ import (
 const slack = 500 * time.Millisecond
 
 // shortRoundTotal is the total of the two short-round tests: the 5 seconds the
-// MCP stall takes plus CHECK_ROUND_MIN_SECONDS (7). So no second round can
-// start (at least 5 seconds are counted, leaving at most 7, which is not more
-// than the minimum after any wait), and the site's turn comes with about 7
-// seconds left. It needs 2, and the clock counts whole seconds, so up to about
+// MCP stall takes plus CHECK_ROUND_MIN_SECONDS (9). So no second round can
+// start (at least 5 seconds are counted, leaving at most 9, which is not more
+// than the minimum after any wait), and the site's turn comes with about 9
+// seconds left. It needs 4, and the clock counts whole seconds, so up to about
 // 4 seconds of slowness in starting bash, python and curl are absorbed; the
 // old total of 8 absorbed about 1, and a loaded CI runner took 1.6.
-const shortRoundTotal = 12
+const shortRoundTotal = 14
 
 type hit struct{ Path, AcceptEncoding string }
 
@@ -48,6 +49,7 @@ type stack struct {
 	site      *localSvc
 	build     string
 	home, faq string
+	notFound  string
 	bin       string // a folder put first on PATH, when a test needs a stand-in tool
 }
 
@@ -122,11 +124,20 @@ func mcpOK(w http.ResponseWriter, r *http.Request) {
 }
 
 // sitePages serves each path with the given body as text/html; charset=utf-8.
+// Any other path answers 404: with the body of the "/404" entry when the map
+// has one (as the real site serves its 404 page), bare otherwise.
 func sitePages(pages map[string]string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, ok := pages[r.URL.Path]
 		if !ok {
-			http.NotFound(w, r)
+			notFound, has := pages["/404"]
+			if !has {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, notFound)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -171,11 +182,17 @@ func newStack(t testing.TB) *stack {
 	files := sampleBuild("v1")
 	build := filepath.Join(t.TempDir(), "out")
 	writeTree(t, build, files)
-	s := &stack{t: t, build: build, home: files["index.html"], faq: files["en/faq.html"]}
+	s := &stack{t: t, build: build, home: files["index.html"], faq: files["en/faq.html"], notFound: files["404.html"]}
 	s.api = newSvc(t, apiOK)
 	s.mcp = newSvc(t, mcpOK)
-	s.site = newSvc(t, sitePages(map[string]string{"/": s.home, "/en/faq": s.faq}))
+	s.site = newSvc(t, sitePages(s.pages()))
 	return s
+}
+
+// pages is what a healthy site answers: the home page, the FAQ with and without
+// a trailing slash, and the 404 page for anything else.
+func (s *stack) pages() map[string]string {
+	return map[string]string{"/": s.home, "/en/faq": s.faq, "/en/faq/": s.faq, "/404": s.notFound}
 }
 
 // addresses are what addresses.sh prints: the MCP one already ends in /mcp.
@@ -253,8 +270,8 @@ func TestCheckPassesWhenAllThreeAnswer(t *testing.T) {
 	if p := s.mcp.paths(); len(p) != 1 || p[0] != "/mcp" {
 		t.Errorf("MCP was asked for %v; the address already ends in /mcp, so it must be asked for /mcp only", p)
 	}
-	if p := s.site.paths(); len(p) != 2 || p[0] != "/" || p[1] != "/en/faq" {
-		t.Errorf("site was asked for %v, want / then /en/faq", p)
+	if p := s.site.paths(); !slices.Equal(p, []string{"/", "/en/faq", "/en/faq/", "/en/nope"}) {
+		t.Errorf("site was asked for %v, want /, /en/faq, /en/faq/ then /en/nope", p)
 	}
 	for name, svc := range map[string]*localSvc{"api": s.api, "mcp": s.mcp, "site": s.site} {
 		if svc.sawAcceptEncoding() {
@@ -275,7 +292,7 @@ func TestCheckDefaultTotalIsOneTwentySeconds(t *testing.T) {
 
 func siteWith(path string, h http.HandlerFunc) func(s *stack) {
 	return func(s *stack) {
-		pages := map[string]string{"/": s.home, "/en/faq": s.faq}
+		pages := s.pages()
 		ok := sitePages(pages)
 		s.site.setHandler(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == path {
@@ -329,9 +346,9 @@ func oneServiceDown() []variation {
 		{"mcp", "500", func(s *stack) { s.mcp.setHandler(status(500)) }},
 		{"mcp", "refused", func(s *stack) { s.mcp.srv.Close() }},
 	}
-	for _, path := range []string{"/", "/en/faq"} {
+	for _, path := range []string{"/", "/en/faq", "/en/faq/"} {
 		// Each variation is wrong in one way only: the rest is the right page.
-		right := func(s *stack) string { return map[string]string{"/": s.home, "/en/faq": s.faq}[path] }
+		right := func(s *stack) string { return s.pages()[path] }
 		page := func(h func(string) http.HandlerFunc) func(*stack) {
 			return func(s *stack) { siteWith(path, h(right(s)))(s) }
 		}
@@ -402,6 +419,14 @@ func oneServiceDown() []variation {
 			variation{"site", path + " empty 200", page(func(string) http.HandlerFunc { return htmlBody("") })},
 		)
 	}
+	// A missing page must be the build's 404 page with status 404: not a 200
+	// (a soft 404), not S3's bare 403, not a bare 404.
+	vs = append(vs,
+		variation{"site", "/en/nope 200", siteWith("/en/nope", htmlBody("not found v1"))},
+		variation{"site", "/en/nope 403", siteWith("/en/nope", status(403))},
+		variation{"site", "/en/nope bare 404", siteWith("/en/nope", status(404))},
+		variation{"site", "/en/nope 404 with another page", siteWith("/en/nope", withStatus(404, htmlBody("home v1")))},
+	)
 	return append(vs, variation{"site", "refused", func(s *stack) { s.site.srv.Close() }})
 }
 
@@ -422,10 +447,15 @@ func TestCheckAcceptsWhatIsStillHealthy(t *testing.T) {
 			s.api.setHandler(body("application/json; charset=utf-8", `{"status":"ok","version":"1"}`))
 		},
 		"site with text/html alone": func(s *stack) {
-			pages := map[string]string{"/": s.home, "/en/faq": s.faq}
+			pages := s.pages()
 			s.site.setHandler(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "text/html")
-				_, _ = io.WriteString(w, pages[r.URL.Path])
+				body, ok := pages[r.URL.Path]
+				if !ok {
+					w.WriteHeader(http.StatusNotFound)
+					body = pages["/404"]
+				}
+				_, _ = io.WriteString(w, body)
 			})
 		},
 		"mcp that also sends a header": func(s *stack) {
@@ -463,10 +493,10 @@ func TestCheckNamesEveryServiceThatFails(t *testing.T) {
 	})
 }
 
-// The total is 30, not 10: a round starts only if CHECK_ROUND_MIN_SECONDS (7)
+// The total is 30, not 10: a round starts only if CHECK_ROUND_MIN_SECONDS (9)
 // are left after the wait, so a total of 10 allowed 3 seconds of rounds and a
 // slow runner (2.5 seconds for two rounds) ran out before the third. With 30,
-// 23 seconds are available for rounds that need about 3 seconds on a quiet
+// 21 seconds are available for rounds that need about 3 seconds on a quiet
 // machine, so the run stays as fast as before and survives a runner several
 // times slower.
 func TestCheckRetriesUntilTheServiceIsReady(t *testing.T) {
@@ -570,14 +600,14 @@ func TestCheckNeverStartsARequestItHasNoTimeFor(t *testing.T) {
 	}
 }
 
-// TestCheckSiteTwoRequestsShareOneAllowance: the site check makes two requests.
+// TestCheckSiteRequestsShareOneAllowance: the site check makes four requests.
 // With a slow "/" and a hanging "/en/faq" they must still end inside the total,
 // not each take the whole allowance.
-func TestCheckSiteTwoRequestsShareOneAllowance(t *testing.T) {
+func TestCheckSiteRequestsShareOneAllowance(t *testing.T) {
 	t.Parallel()
 	const total = 6
 	s := newStack(t)
-	pages := sitePages(map[string]string{"/": s.home, "/en/faq": s.faq})
+	pages := sitePages(s.pages())
 	s.site.setHandler(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/":
@@ -597,7 +627,7 @@ func TestCheckSiteTwoRequestsShareOneAllowance(t *testing.T) {
 	wantOnlyDown(t, r, "site")
 	if r.Elapsed > total*time.Second+slack {
 		t.Errorf(
-			"took %v with a limit of %d seconds: the two site requests each got the whole allowance",
+			"took %v with a limit of %d seconds: the site requests each got the whole allowance",
 			r.Elapsed,
 			total,
 		)
@@ -691,8 +721,8 @@ func TestCheckRealBuild(t *testing.T) {
 	}
 	s := newStack(t)
 	s.build = dir
-	s.home, s.faq = files["index.html"], files["en/faq.html"]
-	s.site.setHandler(sitePages(map[string]string{"/": s.home, "/en/faq": s.faq}))
+	s.home, s.faq, s.notFound = files["index.html"], files["en/faq.html"], files["404.html"]
+	s.site.setHandler(sitePages(s.pages()))
 	mustPass(t, s.check(shortRun(6)))
 
 	s.site.setHandler(sitePages(map[string]string{"/": s.home, "/en/faq": files["404.html"]}))
@@ -734,7 +764,7 @@ func TestCheckNoTimeLeftForARequestIsAFailure(t *testing.T) {
 	s := newStack(t)
 	var mu sync.Mutex
 	faqCalls, mcpCalls := 0, 0
-	pages := sitePages(map[string]string{"/": s.home, "/en/faq": s.faq})
+	pages := sitePages(s.pages())
 	s.site.setHandler(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		if r.URL.Path == "/en/faq" {
@@ -759,8 +789,8 @@ func TestCheckNoTimeLeftForARequestIsAFailure(t *testing.T) {
 		}
 		mcpOK(w, r)
 	})
-	env := shortRun(10)
-	for k, v := range s.slowRequests(s.site.srv.URL+"/", 2, "9") {
+	env := shortRun(12)
+	for k, v := range s.slowRequests(s.site.srv.URL+"/", 2, "11") {
 		env[k] = v
 	}
 	r := s.check(env)
@@ -770,23 +800,27 @@ func TestCheckNoTimeLeftForARequestIsAFailure(t *testing.T) {
 	}
 }
 
-// TestCheckLastRoundNeedsRoomForEveryService: each site request takes three
-// seconds, so a second round would start with about three seconds left and
-// could not give the healthy site's two requests the time they take. It must
-// not start: the site passed in the first round and is not reported down by a
-// round that had no room for it. Only the broken api is.
+// TestCheckLastRoundNeedsRoomForEveryService: each site request takes two
+// seconds, so the first round takes about eight of the 13 and a second round
+// would start with about five left, too little for the healthy site's four
+// requests. It must not start: the site passed in the first round and is not
+// reported down by a round that had no room for it. Only the broken api is.
+// The total is 13, not 10: the first round then ends about five seconds
+// short of it, so a slow machine cannot push the run over the limit. Any
+// total under 17 still blocks a second round (nine seconds plus the eight of
+// the first round).
 func TestCheckLastRoundNeedsRoomForEveryService(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
 	s.api.setHandler(status(500))
-	env := shortRun(10)
-	for k, v := range s.slowRequests(s.site.srv.URL+"/*", 1, "3") {
+	env := shortRun(13)
+	for k, v := range s.slowRequests(s.site.srv.URL+"/*", 1, "2") {
 		env[k] = v
 	}
 	r := s.check(env)
 	wantOnlyDown(t, r, "api")
-	if r.Elapsed > 10*time.Second+slack {
-		t.Errorf("took %v with a limit of 10 seconds", r.Elapsed)
+	if r.Elapsed > 13*time.Second+slack {
+		t.Errorf("took %v with a limit of 13 seconds", r.Elapsed)
 	}
 }
 
@@ -810,7 +844,7 @@ func (s *stack) stallMcp(env map[string]string, from int, seconds string) {
 
 // TestCheckHealthyServiceInAShortRoundPasses: MCP uses 5 of the 12 seconds, so
 // the site's turn comes late in the round, with no more than the round minimum
-// left. That is enough for its two requests: a service is not failed because
+// left. That is enough for its four requests: a service is not failed because
 // it is late in the round.
 func TestCheckHealthyServiceInAShortRoundPasses(t *testing.T) {
 	t.Parallel()
@@ -819,8 +853,8 @@ func TestCheckHealthyServiceInAShortRoundPasses(t *testing.T) {
 	s.stallMcp(env, 1, "5")
 	r := s.check(env)
 	mustPass(t, r)
-	if p := s.site.paths(); len(p) != 2 {
-		t.Errorf("site was asked for %v, want / and /en/faq: it was skipped for lack of time", p)
+	if p := s.site.paths(); len(p) != 4 {
+		t.Errorf("site was asked for %v, want its four pages: it was skipped for lack of time", p)
 	}
 }
 
@@ -848,7 +882,7 @@ func TestCheckServiceNeverAskedFails(t *testing.T) {
 		s := newStack(t)
 		var mu sync.Mutex
 		faqCalls, mcpCalls := 0, 0
-		pages := sitePages(map[string]string{"/": s.home, "/en/faq": s.faq})
+		pages := sitePages(s.pages())
 		s.site.setHandler(func(w http.ResponseWriter, r *http.Request) {
 			mu.Lock()
 			if r.URL.Path == "/en/faq" {
@@ -873,8 +907,8 @@ func TestCheckServiceNeverAskedFails(t *testing.T) {
 			}
 			mcpOK(w, r)
 		})
-		env := shortRun(10)
-		s.stallMcp(env, 2, "8") // round 2: MCP answers, then 8 seconds go by
+		env := shortRun(12)
+		s.stallMcp(env, 2, "10") // round 2: MCP answers, then 10 seconds go by
 		r := s.check(env)
 		wantOnlyDown(t, r, "site")
 		if line := lineOf(r, "site"); !strings.Contains(line, "no time left") {
@@ -898,7 +932,7 @@ func TestCheckServiceNeverAskedFails(t *testing.T) {
 }
 
 // TestCheckRoundMinSetting: another round starts only if at least
-// CHECK_ROUND_MIN_SECONDS (default 7) are left after the wait. With the api
+// CHECK_ROUND_MIN_SECONDS (default 9) are left after the wait. With the api
 // down every round asks it, so its request count is the number of rounds. The
 // clock counts whole seconds, so the first round may use up one of them: a run
 // with exactly the minimum may or may not start another round. "Starts one" is
@@ -910,10 +944,10 @@ func TestCheckRoundMinSetting(t *testing.T) {
 		total, min string
 		another    bool
 	}{
-		{"default 7: total 7 leaves no room for another round", "7", "", false},
-		{"default 7: total 8 does", "8", "", true},
+		{"default 9: total 9 leaves no room for another round", "9", "", false},
+		{"default 9: total 10 does", "10", "", true},
 		{"set to 3: total 7 does", "7", "3", true},
-		{"set to 9: total 9 does not", "9", "9", false},
+		{"set to 12: total 12 does not", "12", "12", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

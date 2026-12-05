@@ -16,6 +16,11 @@
       "savedNotice": "Salvo.",
       "errorNotice": "Não conseguimos salvar isso. Nada mudou — tente de novo."
     },
+    "privacy": {
+      "heading": "Privacidade",
+      "body": "Baixe seus dados ou exclua sua conta.",
+      "link": "Abrir a central de privacidade"
+    },
     "tokens": {
       "heading": "Tokens do assistente de IA",
       "body": "Crie e revogue tokens para o MCP.",

@@ -4,6 +4,7 @@ import enCommon from "@/locales/en/common.json";
 import enConnect from "@/locales/en/connect.json";
 import enContent from "@/locales/en/content.json";
 import enCountries from "@/locales/en/countries.json";
+import enHero from "@/locales/en/hero.json";
 import enJob from "@/locales/en/job.json";
 import enLanding from "@/locales/en/landing.json";
 import enNav from "@/locales/en/nav.json";
@@ -17,6 +18,7 @@ import esCommon from "@/locales/es/common.json";
 import esConnect from "@/locales/es/connect.json";
 import esContent from "@/locales/es/content.json";
 import esCountries from "@/locales/es/countries.json";
+import esHero from "@/locales/es/hero.json";
 import esJob from "@/locales/es/job.json";
 import esLanding from "@/locales/es/landing.json";
 import esNav from "@/locales/es/nav.json";
@@ -30,6 +32,7 @@ import ptCommon from "@/locales/pt/common.json";
 import ptConnect from "@/locales/pt/connect.json";
 import ptContent from "@/locales/pt/content.json";
 import ptCountries from "@/locales/pt/countries.json";
+import ptHero from "@/locales/pt/hero.json";
 import ptJob from "@/locales/pt/job.json";
 import ptLanding from "@/locales/pt/landing.json";
 import ptNav from "@/locales/pt/nav.json";
@@ -65,6 +68,7 @@ const dictionaries = {
     connect: enConnect,
     content: enContent,
     countries: enCountries,
+    hero: enHero,
     job: enJob,
     onboarding: enOnboarding,
     settings: enSettings,
@@ -80,6 +84,7 @@ const dictionaries = {
     connect: esConnect,
     content: esContent,
     countries: esCountries,
+    hero: esHero,
     job: esJob,
     onboarding: esOnboarding,
     settings: esSettings,
@@ -95,6 +100,7 @@ const dictionaries = {
     connect: ptConnect,
     content: ptContent,
     countries: ptCountries,
+    hero: ptHero,
     job: ptJob,
     onboarding: ptOnboarding,
     settings: ptSettings,
@@ -177,4 +183,14 @@ export function tOptional(
   // eslint-disable-next-line security/detect-object-injection -- locale: Locale and namespace: Namespace are both closed literal-union types, not external input.
   const raw = lookup(dictionaries[locale][namespace], key);
   return typeof raw === "string" ? interpolate(raw, params) : undefined;
+}
+
+/**
+ * A whole namespace, typed from English (every locale has the same keys).
+ * For a client component that gets its copy as props: it can't call `t`
+ * without bundling every dictionary.
+ */
+export function messages<NS extends Namespace>(locale: Locale, namespace: NS): EnglishDictionary<NS> {
+  // eslint-disable-next-line security/detect-object-injection -- locale: Locale and namespace: NS are both closed literal-union types, not external input.
+  return dictionaries[locale][namespace];
 }

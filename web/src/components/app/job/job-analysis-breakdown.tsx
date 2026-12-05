@@ -12,11 +12,12 @@ function widthPercent(value: number): string {
 }
 
 /**
- * The per-component score bars (`JobDetail.dc.html`'s "Score
- * breakdown"). `breakdown`'s keys are config-driven component names
- * (`analysis.v1.json`'s own schema comment), not a closed set the
- * locale files could translate — rendered as readable text (underscores
- * to spaces), not run through `t()`.
+ * The per-component score bars (`JobDetail.dc.html`'s "Our analysis" card): a 13 px label and value, then an 8 px
+ * `accent` bar on a `panel` track, radius 4. `breakdown`'s keys are config-driven component names
+ * (`analysis.v1.json`'s own schema comment), not a closed set the locale files could translate, so they are rendered as
+ * readable text (underscores to spaces), not run through `t()`. The render shows "22 / 25" (a score over its maximum);
+ * the contract carries one number per component and no maximum, so the value is shown as a percentage (a backend gap,
+ * recorded in the checklist).
  */
 export function JobAnalysisBreakdown({
   analysis,
@@ -26,15 +27,15 @@ export function JobAnalysisBreakdown({
   readonly locale: Locale;
 }): ReactElement {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3.5">
       {Object.entries(analysis.breakdown).map(([key, value]) => (
         <div key={key} className="flex flex-col gap-1">
-          <div className="flex justify-between text-sm">
-            <span className="text-text capitalize">{key.replaceAll("_", " ")}</span>
+          <div className="flex justify-between gap-2 text-[13px]">
+            <span className="block text-text first-letter:uppercase">{key.replaceAll("_", " ")}</span>
             <span className="text-muted">{formatPercent(locale, value)}</span>
           </div>
-          <div className="h-2 rounded-full bg-chip">
-            <div className="h-2 rounded-full bg-accent" style={{ width: widthPercent(value) }} />
+          <div aria-hidden="true" className="h-2 rounded-[4px] bg-panel">
+            <div className="h-2 rounded-[4px] bg-accent" style={{ width: widthPercent(value) }} />
           </div>
         </div>
       ))}

@@ -34,6 +34,7 @@ export const PREFERENCE_BOUNDS = {
   excluded_keywords: { maxItems: 30, maxLength: 100 },
   work_modes: { maxItems: 5, maxLength: 30 },
   min_salary: { min: 0, max: 10_000_000 },
+  city: { maxLength: 100 },
 } as const;
 
 /**

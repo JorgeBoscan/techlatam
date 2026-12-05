@@ -41,18 +41,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, replace: replaceMock }),
 }));
 
-// jsdom has no ResizeObserver; see preferences-form.test.tsx's own
-// comment on this same stub for why it is local rather than global.
-class ResizeObserverStub {
-  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op stub is the entire point.
-  observe(): void {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-function -- see observe() above.
-  unobserve(): void {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-function -- see observe() above.
-  disconnect(): void {}
-}
-vi.stubGlobal("ResizeObserver", ResizeObserverStub);
-
 function shellAroundPreferencesForm(client: QueryClient): ReactElement {
   return (
     <QueryClientProvider client={client}>

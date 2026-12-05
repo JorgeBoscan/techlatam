@@ -1,12 +1,13 @@
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
+import { MenuIcon } from "@/components/shell/icons";
 import { LocaleMenu, mapPathForLocale } from "@/components/shell/locale-menu";
-import { ThemeMenu } from "@/components/shell/theme-menu";
+import { ThemeToggle } from "@/components/shell/theme-toggle";
+import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { localeNativeName, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
-import type { ThemePreference } from "@/i18n/theme";
 
 /**
  * No-JS fallback for the `Suspense` boundary below (T032 fix, review
@@ -42,69 +43,69 @@ export function LocaleFallbackLinks({ locale }: { readonly locale: Locale }): Re
   );
 }
 
+/**
+ * Where the bar turns into the phone bar. Every page switches at 640 px
+ * (the design's `tl-only-d` / `tl-only-p` rule); the landing's header
+ * (`Main.dc.html`) is its own markup and switches at 820 px.
+ */
+export const BAR = {
+  page: { wide: "hidden min-[641px]:block", nav: "hidden min-[641px]:flex", phoneOnly: "min-[641px]:hidden" },
+  landing: { wide: "hidden min-[821px]:block", nav: "hidden min-[821px]:flex", phoneOnly: "min-[821px]:hidden" },
+} as const;
+
+/**
+ * The bar's right side: the language button (desktop), the theme toggle, Sign
+ * in, and the menu button (phone). The design's Sign in is 40 px high and is
+ * built at 44 (maintainer decision 2026-12-04: buttons are at least 44 px).
+ */
 export function HeaderActions({
   locale,
-  themePreference,
-  onThemeChange,
+  landing,
   menuOpen,
-  onToggleMenu,
+  onOpenMenu,
 }: {
   readonly locale: Locale;
-  readonly themePreference: ThemePreference;
-  readonly onThemeChange: (preference: ThemePreference) => void;
+  readonly landing: boolean;
   readonly menuOpen: boolean;
-  readonly onToggleMenu: () => void;
+  readonly onOpenMenu: () => void;
 }): React.ReactElement {
+  const bar = landing ? BAR.landing : BAR.page;
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      {/* LocaleMenu (WP04/WP20's component) calls useSearchParams, which
-          Next's static export requires inside a Suspense boundary at
-          prerender time (next build's "missing-suspense-with-csr-bailout").
-          Added here rather than inside locale-menu.tsx, which this WP does
-          not own. The fallback is a real, usable language control
-          (LocaleFallbackLinks above), not `null` — see review cycle 1
-          item 1 and the WP20 handover note.
-
-          WP21 T107: this used to sit in a `hidden md:block` wrapper, which
-          made the only no-JS language control invisible below 768 px — i.e.
-          no way to change language on a phone without JavaScript at all
-          (FR-008, NFR-010). It is now unwrapped, so it renders at every
-          viewport; nothing on the path to it is gated on JavaScript, and the
-          duplicate copy inside MobileMenuPanel was removed instead. Do not
-          reintroduce a `hidden` wrapper here — header.test.tsx asserts no
-          ancestor hides it. */}
-      <Suspense fallback={<LocaleFallbackLinks locale={locale} />}>
-        <LocaleMenu locale={locale} />
-      </Suspense>
-      <ThemeMenu locale={locale} current={themePreference} onChange={onThemeChange} />
-      {/* min-h-11: WP23's tail sweep measured this at 40px tall (below
-          NFR-003's 44px floor) — this file's own LocaleFallbackLinks
-          above already uses min-h-11 for the same reason; this one was
-          missed. */}
+    // gap-1.5 up to 360 px: Spanish "Iniciar sesión" makes the right-hand group 0.9 px too wide for a 360 px phone
+    // (scrollWidth 361); 4 px less gap fits it. 361 px and wider, the design's 8 px gap.
+    <div className="flex items-center gap-1.5 min-[361px]:gap-2">
+      {/* LocaleMenu calls useSearchParams, which Next's static export requires
+          inside a Suspense boundary at prerender time. The fallback is a real,
+          usable language control (LocaleFallbackLinks), the one that works
+          until JavaScript hydrates LocaleMenu over it (NFR-010). On a phone
+          the language control lives in the menu, as in the design. */}
+      <div className={bar.wide}>
+        <Suspense fallback={<LocaleFallbackLinks locale={locale} />}>
+          <LocaleMenu locale={locale} />
+        </Suspense>
+      </div>
+      <ThemeToggle locale={locale} />
       <a
         href={`${localePath(locale)}/sign-in`}
-        className="inline-flex min-h-11 items-center rounded-[8px] bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent"
+        className={cn(
+          "inline-flex min-h-11 items-center justify-center rounded-[8px] bg-accent text-sm font-semibold whitespace-nowrap text-on-accent",
+          landing ? "px-4 py-2.5" : "border border-accent px-3.5 py-[9px]",
+        )}
       >
         {t(locale, "nav", "header.signIn")}
       </a>
       <button
         type="button"
-        onClick={onToggleMenu}
-        aria-label={t(locale, "nav", menuOpen ? "header.closeMenu" : "header.openMenu")}
+        onClick={onOpenMenu}
+        aria-label={t(locale, "nav", "header.openMenu")}
         aria-expanded={menuOpen}
-        className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-border bg-surface text-text md:hidden"
+        {...(!landing && { "aria-haspopup": "dialog" as const })}
+        className={cn(
+          "flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text",
+          bar.phoneOnly,
+        )}
       >
-        <svg
-          aria-hidden="true"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
-        </svg>
+        <MenuIcon />
       </button>
     </div>
   );

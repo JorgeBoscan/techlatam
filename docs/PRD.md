@@ -333,7 +333,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 | Eligibility | Countries and regions (LATAM, worldwide) | Cities, time zones, work authorization details |
 | Profile | Target roles, seniority, skills, country, work modes, minimum salary; 30-day limit | Full profile, shared vocabulary |
 | Ranking | Filters + score with breakdown and "why" | Confidence, related skills, personalization |
-| MCP | Token connection for Claude Desktop, Claude Code, OpenAI Codex (also used by the ChatGPT desktop app), Cursor and other clients that send a header; set profile, list new jobs, get job, update status; sources on every job | URL-only connection (sign-in) for ChatGPT on the web and Claude's web connectors; search, apply kit, reports, preferences |
+| MCP | Token connection for Claude Desktop, Claude Code, OpenAI Codex (also used by the ChatGPT desktop app), Cursor and other clients that send a header; set profile, get profile, list new jobs, get job, update status; sources on every job | URL-only connection (sign-in) for ChatGPT on the web and Claude's web connectors; search, apply kit, reports, preferences |
 | Website | English, Spanish and Portuguese: landing, Google sign-in, three-step onboarding, Today (New / Saved / All matches, endless scrolling) with source badges, My applications (list and board), "Connect your AI" for every client, Sources page, settings, privacy, terms; country pages (F19); search basics (F9) | Coverage page, country × role pages, report button, AI ranking, "Add a job from anywhere" (F18) |
 | Protections | Sign-in on paid paths, rate limits, user cap, budget alerts; user and admin roles (F1) | Automatic pause at the ceiling, waitlist, per-token limits, website admin area (F11) |
 

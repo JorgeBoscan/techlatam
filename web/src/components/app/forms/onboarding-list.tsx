@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
 
+import { JobCard } from "@/components/app/job/job-card";
 import { t } from "@/i18n/dictionaries";
-import type { Locale } from "@/i18n/locales";
+import { type Locale, localePath, localeToBcp47 } from "@/i18n/locales";
 import { useJobList } from "@/lib/queries/jobs";
-import { useSession } from "@/lib/queries/me";
+import { usePreferences, useSession } from "@/lib/queries/me";
 import type { components } from "@/types/api";
 
-import { FormActions, PrimaryButton, SecondaryButton } from "./form-kit";
+import { ButtonLink, FormCard, SecondaryButton, StepActions, StepIntro } from "./form-kit";
 import { stepPath, todayPath } from "./onboarding-steps";
 
 type Job = components["schemas"]["Job"];
@@ -17,88 +18,16 @@ type Job = components["schemas"]["Job"];
 /** How many of the ranked list onboarding previews; the rest wait for Today (`OnboardingList.dc.html` shows exactly three). */
 const PREVIEW_COUNT = 3;
 
-/**
- * One job as step 3 previews it (T067). Deliberately not named "Card":
- * this is a stand-in for WP15's job card, which had not landed in this
- * lane at the time of writing (see this WP's handover note) — Today
- * (WP14) and any later consolidation should replace this with WP15's
- * real card rather than keep two implementations of the source badge.
- */
-function OnboardingJobPreview({ locale, job }: Readonly<{ locale: Locale; job: Job }>): ReactElement {
-  const score = job.analysis?.score;
-  return (
-    <li className="flex flex-wrap items-start gap-4 rounded-[18px] border border-border bg-surface p-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-2">
-          {/* Job text is untrusted (AGENTS.md): T028's deliberately unbreakable
-              300-char fixture title has no whitespace for `flex-wrap` to break
-              on, so without `break-words` it overflows this flex item and the
-              viewport — caught once step 3 actually renders (review cycle 6,
-              finding 1 fixed the race that previously redirected away before
-              this ever painted). `JobCardActions`/`job-card.tsx` (WP15) render
-              `job.title` the same way with no such guard; flagging for that
-              owner rather than editing WP15's file here.
-              This DIV's own `min-w-0` (the line above) is INERT, not a second
-              guard: it's a flex item of the COLUMN container one level up
-              (`flex-col` on the wrapping div), where the automatic minimum
-              width already resolves to 0 — measured by removing it alone,
-              360/360 unchanged (review cycle 7). The real guard is the
-              `<span>`'s own `min-w-0 break-words` pair below, BOTH load-
-              bearing (same cycle: either alone measures 3359px at 360). */}
-          <span className="min-w-0 break-words font-semibold text-text">{job.title}</span>
-          <span className="text-sm text-muted">{job.company}</span>
-        </div>
-        {job.summary !== undefined && <p className="text-sm text-muted break-words">{job.summary}</p>}
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span
-            data-testid="onboarding-job-source"
-            className="rounded-full border border-dashed border-border px-2 py-0.5 font-mono"
-          >
-            {job.source.attribution}
-          </span>
-          <span>{job.source.name}</span>
-        </div>
-        <a
-          href={job.source.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sm font-medium text-accent-text underline"
-        >
-          {t(locale, "onboarding", "list.openPosting")}
-        </a>
-      </div>
-      {/* Visually separate from the job's own text (T067), not folded into the same paragraph. */}
-      {score !== undefined && (
-        <div
-          data-testid="onboarding-job-score"
-          aria-label={t(locale, "onboarding", "list.scoreLabel", { score })}
-          className="flex flex-none flex-col items-center gap-0.5 rounded-[12px] border border-border bg-chip px-3 py-2"
-        >
-          <span className="font-display text-lg font-bold text-text">{score}</span>
-        </div>
-      )}
-    </li>
-  );
-}
-
 interface ListBodyProps {
   locale: Locale;
   isLoading: boolean;
   error: Error | null;
-  jobs: Job[];
   preview: Job[];
   onAdjustPreferences: () => void;
 }
 
 /** The loading, error, empty and loaded-list states (T067 edge cases), kept apart from the page frame so each is easy to see is actually built, not assumed. */
-function ListBody({
-  locale,
-  isLoading,
-  error,
-  jobs,
-  preview,
-  onAdjustPreferences,
-}: Readonly<ListBodyProps>): ReactElement {
+function ListBody({ locale, isLoading, error, preview, onAdjustPreferences }: Readonly<ListBodyProps>): ReactElement {
   if (isLoading) {
     return <p data-testid="onboarding-list-loading">{t(locale, "onboarding", "list.loading")}</p>;
   }
@@ -107,84 +36,108 @@ function ListBody({
   }
   if (preview.length === 0) {
     return (
-      <div className="flex flex-col gap-3 rounded-[18px] border border-border bg-surface p-6">
-        <p className="font-semibold text-text">{t(locale, "onboarding", "list.emptyTitle")}</p>
-        <p className="text-sm text-muted">{t(locale, "onboarding", "list.emptyBody")}</p>
-        <SecondaryButton type="button" onClick={onAdjustPreferences} className="self-start">
+      <FormCard className="flex flex-col items-start gap-3">
+        <p className="m-0 font-semibold text-text">{t(locale, "onboarding", "list.emptyTitle")}</p>
+        <p className="m-0 text-sm text-muted">{t(locale, "onboarding", "list.emptyBody")}</p>
+        <SecondaryButton type="button" onClick={onAdjustPreferences}>
           {t(locale, "onboarding", "list.adjustPreferences")}
         </SecondaryButton>
-      </div>
+      </FormCard>
     );
   }
   return (
-    <>
-      <p className="text-sm text-muted">
-        {t(locale, "onboarding", "list.count", { count: jobs.length, shown: preview.length })}
-      </p>
-      <ul className="flex flex-col gap-3">
-        {preview.map((job) => (
-          <OnboardingJobPreview key={job.id} locale={locale} job={job} />
-        ))}
-      </ul>
-    </>
+    <div className="flex flex-col gap-3" data-testid="onboarding-jobs">
+      {preview.map((job) => (
+        <JobCard key={job.id} job={job} locale={locale} />
+      ))}
+    </div>
   );
 }
 
+/** "Use it from your AI assistant too": one card, the title and a line at the left, "Connect your AI" at the right. */
+function AssistantCard({ locale }: Readonly<{ locale: Locale }>): ReactElement {
+  return (
+    <FormCard className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-[1_1_320px] flex-col gap-1">
+        <h2 className="m-0 font-display text-lg font-bold leading-[1.2] tracking-[-0.01em] text-text">
+          {t(locale, "onboarding", "list.aiHeading")}
+        </h2>
+        <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "onboarding", "list.aiBody")}</p>
+      </div>
+      <ButtonLink tone="secondary" href={`${localePath(locale)}/connect`} data-testid="onboarding-connect-ai">
+        {t(locale, "onboarding", "list.aiLink")}
+      </ButtonLink>
+    </FormCard>
+  );
+}
+
+/** The country's name in the page's language (`Intl.DisplayNames`), or undefined when none is set. */
+function countryName(locale: Locale, code: string | undefined): string | undefined {
+  if (code === undefined || code === "") return undefined;
+  return new Intl.DisplayNames([localeToBcp47(locale)], { type: "region" }).of(code) ?? code;
+}
+
 /**
- * Step 3 (T067): the first ranked list and "Go to Today". Built from
- * `docs/design/pages/OnboardingList.dc.html`. Reads `useJobList` with
- * `sort: "match"` and previews the first `PREVIEW_COUNT` results — the
- * contract has no total-count field, so "how many matched" is reported
- * as "at least as many as loaded so far", not a true total (recorded as
- * a gap in this WP's handover note).
+ * Step 3 (T067): the first ranked list and "Go to Today", from `OnboardingList.dc.html`. Reads `useJobList` with
+ * `sort: "match"` and previews the first `PREVIEW_COUNT` results through Today's job card, so every card carries
+ * its source. The contract has no total-count field, so "how many matched" is the number loaded, with a "+" when
+ * more pages exist (a gap, reported in the checklist).
  */
 export function OnboardingList({ locale }: Readonly<{ locale: Locale }>): ReactElement {
   const router = useRouter();
   const session = useSession();
-  const { jobs, isLoading, error } = useJobList({ sort: "match" });
+  const preferences = usePreferences();
+  const { jobs, isLoading, error, hasNextPage } = useJobList({ sort: "match" });
   const preview = jobs.slice(0, PREVIEW_COUNT);
   const hasProfile = session.data?.onboarding.has_profile ?? true;
+  const country = countryName(locale, preferences.data?.country);
+  // The contract carries no total, so a list with more pages to load is "20+", never a number it cannot back.
+  const count = hasNextPage ? `${String(jobs.length)}+` : String(jobs.length);
+  const shown = preview.length;
 
   function goToPreferences(): void {
     router.push(stepPath(locale, "preferences"));
   }
 
-  function goToToday(): void {
-    router.push(todayPath(locale));
-  }
-
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-2xl font-bold text-text">{t(locale, "onboarding", "list.heading")}</h1>
-        <p className="text-lg font-semibold text-text">{t(locale, "onboarding", "list.lead")}</p>
-        {!hasProfile && (
-          <p data-testid="onboarding-limited-notice" className="text-sm font-medium text-accent-text">
-            {t(locale, "onboarding", "list.limitedWithoutProfile")}{" "}
-            <a href={stepPath(locale, "profile")} className="underline">
-              {t(locale, "onboarding", "list.addProfile")}
-            </a>
-          </p>
-        )}
-      </div>
+      <StepIntro
+        title={t(locale, "onboarding", "list.heading")}
+        lead={
+          country === undefined
+            ? t(locale, "onboarding", "list.leadNoCountry", { count, shown })
+            : t(locale, "onboarding", "list.lead", { count, shown, country })
+        }
+      />
+      {!hasProfile && (
+        <p data-testid="onboarding-limited-notice" className="m-0 text-sm font-medium text-accent-text">
+          {t(locale, "onboarding", "list.limitedWithoutProfile")}{" "}
+          <a href={stepPath(locale, "profile")} className="underline">
+            {t(locale, "onboarding", "list.addProfile")}
+          </a>
+        </p>
+      )}
 
       <ListBody
         locale={locale}
         isLoading={isLoading}
         error={error}
-        jobs={jobs}
         preview={preview}
         onAdjustPreferences={goToPreferences}
       />
+      <AssistantCard locale={locale} />
 
-      <FormActions>
-        <SecondaryButton type="button" onClick={goToPreferences} data-testid="onboarding-list-back">
-          {t(locale, "onboarding", "list.back")}
-        </SecondaryButton>
-        <PrimaryButton type="button" onClick={goToToday} data-testid="onboarding-go-to-today">
+      <StepActions
+        back={
+          <ButtonLink tone="secondary" href={stepPath(locale, "preferences")} data-testid="onboarding-list-back">
+            {t(locale, "onboarding", "list.back")}
+          </ButtonLink>
+        }
+      >
+        <ButtonLink tone="primary" href={todayPath(locale)} data-testid="onboarding-go-to-today">
           {t(locale, "onboarding", "list.goToToday")}
-        </PrimaryButton>
-      </FormActions>
+        </ButtonLink>
+      </StepActions>
     </div>
   );
 }

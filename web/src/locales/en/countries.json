@@ -1,7 +1,6 @@
 {
   "index": {
     "intro": "Remote and local tech jobs people in each country can apply to. Figures update daily.",
-    "updated": "Updated {date}",
     "jobsCount": "{count} eligible jobs",
     "publishSalary": "{percent} publish salary",
     "title": "Tech jobs by country — TechLatam"
@@ -10,7 +9,8 @@
     "heading": "Remote tech jobs you can take from {country}",
     "updated": "Updated daily · last update {date} · figures only, no job listings",
     "introPlaceholderNote": "Placeholder introduction — a hand-written one is coming.",
-    "description": "Open tech jobs eligible from {country}, updated daily: by work mode and role, salary ranges and the companies hiring most. Aggregate figures only — no job listings."
+    "description": "Open tech jobs eligible from {country}, updated daily: by work mode and role, salary ranges and the companies hiring most. Aggregate figures only — no job listings.",
+    "others": "Other countries"
   },
   "stats": {
     "eligibleJobs": {

@@ -1,6 +1,7 @@
 "use client";
 
-import type { ComponentPropsWithoutRef, ReactElement } from "react";
+import Link from "next/link";
+import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from "react";
 
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
@@ -23,45 +24,85 @@ import type { ProfileIssue } from "./profile-document";
 
 type ButtonProps = ComponentPropsWithoutRef<"button">;
 
+const BUTTON_BASE = cn(
+  "inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border px-5 py-[13px]",
+  "text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text",
+);
+const PRIMARY_CLASSES = cn(BUTTON_BASE, "border-accent bg-accent text-on-accent disabled:opacity-60");
+const SECONDARY_CLASSES = cn(BUTTON_BASE, "border-border bg-surface text-text disabled:opacity-60");
+
 /**
- * The primary action's styling, reusing the exact token pairing WP07's
- * landing CTA already ships (`bg-accent` + `text-on-accent`), so onboarding
- * introduces no new colour pairing to contrast-check.
+ * The primary action: 48 px, radius 12, 15 / 600, `accent` fill (`Onboarding.dc.html` "Continue"). The colour
+ * pairing is the one the landing CTA already ships, so onboarding adds no pairing to contrast-check.
  */
 export function PrimaryButton({ className, type = "button", ...props }: Readonly<ButtonProps>): ReactElement {
-  return (
-    <button
-      type={type}
-      className={cn(
-        "inline-flex min-h-12 items-center justify-center gap-2 rounded-[12px] bg-accent px-5 py-3",
-        "text-base font-semibold text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2",
-        "focus-visible:outline-accent disabled:opacity-60",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <button type={type} className={cn(PRIMARY_CLASSES, className)} {...props} />;
 }
 
-/** The secondary action (Back, Skip): the surface/border/text pairing WP05's controls use. */
+/** The secondary action (Back, Skip): `surface` fill, `line` border, `ink` text. */
 export function SecondaryButton({ className, type = "button", ...props }: Readonly<ButtonProps>): ReactElement {
+  return <button type={type} className={cn(SECONDARY_CLASSES, className)} {...props} />;
+}
+
+/** A link drawn as one of the two buttons: the design's "Skip for now", "Back" and "Go to Today" are anchors. */
+export function ButtonLink({
+  href,
+  tone,
+  className,
+  ...props
+}: Readonly<
+  { href: string; tone: "primary" | "secondary" } & Omit<ComponentPropsWithoutRef<typeof Link>, "href">
+>): ReactElement {
   return (
-    <button
-      type={type}
-      className={cn(
-        "inline-flex min-h-12 items-center justify-center gap-2 rounded-[12px] border border-border bg-surface",
-        "px-5 py-3 text-base font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2",
-        "focus-visible:outline-accent disabled:opacity-60",
-        className,
-      )}
-      {...props}
-    />
+    <Link href={href} className={cn(tone === "primary" ? PRIMARY_CLASSES : SECONDARY_CLASSES, className)} {...props} />
   );
 }
 
-/** The actions row: stacked on a phone, side by side from `sm` up. */
-export function FormActions({ children }: Readonly<{ children: React.ReactNode }>): ReactElement {
-  return <div className="flex flex-col gap-3 sm:flex-row sm:items-center">{children}</div>;
+/**
+ * The actions row each step ends with: Back (or nothing) at the left, the forward actions at the right, wrapping
+ * when the width runs out (`display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px`).
+ */
+export function StepActions({ back, children }: Readonly<{ back?: ReactNode; children: ReactNode }>): ReactElement {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>{back}</div>
+      <div className="flex flex-wrap gap-3">{children}</div>
+    </div>
+  );
+}
+
+/** The page title of the design's form pages: Space Grotesk 700, 34 px (30 on a phone), line height 1.1. */
+export const PAGE_TITLE_CLASSES = cn(
+  "m-0 font-display text-[30px] font-bold leading-[1.1] tracking-[-0.02em] text-text min-[641px]:text-[34px]",
+);
+
+/** A failed save, announced as an alert (WCAG 4.1.3) so a screen reader hears it without moving focus. */
+export function SubmitError({ children }: Readonly<{ children: ReactNode }>): ReactElement {
+  return (
+    <p role="alert" className="m-0 text-sm text-danger">
+      {children}
+    </p>
+  );
+}
+
+/** The title and the muted lead every onboarding step opens with. */
+export function StepIntro({ title, lead }: Readonly<{ title: string; lead: string }>): ReactElement {
+  return (
+    <>
+      <h1 className={PAGE_TITLE_CLASSES}>{title}</h1>
+      <p className="m-0 text-[15px] leading-[1.6] text-muted">{lead}</p>
+    </>
+  );
+}
+
+/** A card of the design's form pages: radius 18, `line` border, `surface` fill, padding 24 (16 on a phone). */
+export function FormCard({ className, ...props }: Readonly<ComponentPropsWithoutRef<"section">>): ReactElement {
+  return (
+    <section
+      className={cn("box-border rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-6", className)}
+      {...props}
+    />
+  );
 }
 
 /**
@@ -118,6 +159,11 @@ export function tagMessages(locale: Locale): TagMessages {
     capMessage: (max) => t(locale, "onboarding", "tags.cap", { max }),
     lengthMessage: (max) => t(locale, "onboarding", "tags.length", { max }),
   };
+}
+
+/** The placeholder every tag field of onboarding and Profile shares. */
+export function tagPlaceholder(locale: Locale): string {
+  return t(locale, "onboarding", "profile.tagPlaceholder");
 }
 
 /**

@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactElement, type ReactNode, useContext, useEffect, useState } from "react";
 
+import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { useSession } from "@/lib/queries/me";
@@ -14,7 +15,6 @@ import {
   redirectHref,
   stepFromPathname,
   stepNumber,
-  todayPath,
 } from "./onboarding-steps";
 
 /**
@@ -56,45 +56,38 @@ function stepState(candidate: OnboardingStep, current: number): StepState {
 }
 
 /**
- * The progress indicator (F9): one markup for every viewport — the dots
- * and the "Step 2 of 3" line are the same elements on a phone and on a
- * desktop, only their spacing differs — and announced, not decorative:
- * the list is a navigation landmark with an accessible name, the current
- * item carries `aria-current="step"`, and the step/total sentence is
- * real text rather than a visual-only progress bar.
+ * The progress block (F9, `Onboarding.dc.html`): the step's name at the left and "Step n of 3" at the right on one
+ * baseline, then three 6 px segments, `accent` for the steps reached and `line` for the rest. One markup at every
+ * width. The group is a labelled landmark and the sentence is real text; the segments only repeat it, so they are
+ * hidden from assistive technology.
  */
 export function OnboardingProgress({ locale, step }: Readonly<{ locale: Locale; step: OnboardingStep }>): ReactElement {
   const current = stepNumber(step);
   return (
-    <nav aria-label={t(locale, "onboarding", "progress.label")} className="flex flex-col gap-2">
-      <ol className="flex items-center gap-2">
+    <div role="group" aria-label={t(locale, "onboarding", "progress.label")} className="flex flex-col gap-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <strong className="text-sm text-text">
+          {/* eslint-disable-next-line security/detect-object-injection -- `step` is one of the three fixed OnboardingStep values. */}
+          {t(locale, "onboarding", STEP_LABEL_KEYS[step])}
+        </strong>
+        <span data-testid="onboarding-progress-text" className="text-[13px] text-muted">
+          {t(locale, "onboarding", "progress.step", { current, total: ONBOARDING_STEPS.length })}
+        </span>
+      </div>
+      <div aria-hidden="true" className="flex gap-1.5">
         {ONBOARDING_STEPS.map((candidate) => {
           const state = stepState(candidate, current);
-          const isCurrent = state === "current";
           return (
-            <li
+            <span
               key={candidate}
-              aria-current={isCurrent ? "step" : undefined}
               data-testid={`onboarding-step-${candidate}`}
               data-state={state}
-              className="flex min-w-0 flex-1 flex-col gap-1"
-            >
-              <span
-                aria-hidden="true"
-                className={state === "upcoming" ? "h-1.5 rounded-full bg-chip" : "h-1.5 rounded-full bg-accent"}
-              />
-              <span className={isCurrent ? "truncate text-sm font-semibold text-text" : "truncate text-sm text-muted"}>
-                {/* eslint-disable-next-line security/detect-object-injection -- `candidate` comes from the fixed ONBOARDING_STEPS list above, never request input. */}
-                {t(locale, "onboarding", STEP_LABEL_KEYS[candidate])}
-              </span>
-            </li>
+              className={cn("h-1.5 flex-1 rounded-[3px]", state === "upcoming" ? "bg-border" : "bg-accent")}
+            />
           );
         })}
-      </ol>
-      <p data-testid="onboarding-progress-text" className="text-sm text-muted">
-        {t(locale, "onboarding", "progress.step", { current, total: ONBOARDING_STEPS.length })}
-      </p>
-    </nav>
+      </div>
+    </div>
   );
 }
 
@@ -143,16 +136,11 @@ export function OnboardingShell({ locale, children }: Readonly<{ locale: Locale;
 
   return (
     <OnboardingNavigationContext.Provider value={setAnnouncedStep}>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
-        <OnboardingProgress locale={locale} step={step} />
-        {children}
-        <a
-          href={todayPath(locale)}
-          data-testid="onboarding-leave"
-          className="inline-flex min-h-11 items-center self-start text-sm font-medium text-accent-text underline"
-        >
-          {t(locale, "onboarding", "leave")}
-        </a>
+      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 min-[641px]:px-6 min-[641px]:py-10">
+        <div className="mx-auto flex max-w-[900px] flex-col gap-6">
+          <OnboardingProgress locale={locale} step={step} />
+          {children}
+        </div>
       </div>
     </OnboardingNavigationContext.Provider>
   );

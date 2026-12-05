@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { components } from "@/types/api";
 
-import { SourceBadge } from "./source-badge";
+import { SourceBadge, SourceTag } from "./source-badge";
 
 type Source = components["schemas"]["Source"];
 
@@ -81,5 +81,43 @@ describe("SourceBadge (T076, FR-035)", () => {
       SourceBadge({ locale: "en" });
     }
     expect(typeof callWithoutSource).toBe("function");
+  });
+});
+
+describe("SourceTag (Today.dc.html, FR-035)", () => {
+  const NOW = Date.parse("2026-11-02T12:00:00.000Z");
+
+  it.each([
+    ["2026-11-02T11:59:30.000Z", "via Greenhouse · checked 1 min ago"],
+    ["2026-11-02T10:00:00.000Z", "via Greenhouse · checked 2 h ago"],
+    ["2026-10-30T12:00:00.000Z", "via Greenhouse · checked 3 d ago"],
+  ])("reads the age of %s as the design's 'checked ...' text", (retrieved_at, text) => {
+    render(<SourceTag source={{ ...SOURCE, retrieved_at }} locale="en" now={NOW} />);
+    expect(screen.getByTestId("source-tag").textContent).toBe(text);
+  });
+
+  it("shows the attribution alone in its compact (phone) form", () => {
+    render(<SourceTag source={SOURCE} locale="en" now={NOW} compact />);
+    expect(screen.getByTestId("source-tag").textContent).toBe("via Greenhouse");
+  });
+
+  it("names the site of a job the user added", () => {
+    const added: Source = { ...SOURCE, type: "user_added", name: "example.org", attribution: "Added by you" };
+    render(<SourceTag source={added} locale="en" now={NOW} />);
+    expect(screen.getByTestId("source-tag").textContent).toBe("Added by you, from example.org");
+  });
+
+  it("is translated, not the English fallback", () => {
+    render(<SourceTag source={{ ...SOURCE, retrieved_at: "2026-11-02T10:00:00.000Z" }} locale="es" now={NOW} />);
+    expect(screen.getByTestId("source-tag").textContent).toBe("via Greenhouse · revisado hace 2 h");
+  });
+
+  it("is a dashed, mono, 11 px tag, not a link", () => {
+    render(<SourceTag source={SOURCE} locale="en" now={NOW} />);
+    const tag = screen.getByTestId("source-tag");
+    expect(tag.className).toContain("border-dashed");
+    expect(tag.className).toContain("font-mono");
+    expect(tag.className).toContain("text-[11px]");
+    expect(tag.closest("a")).toBeNull();
   });
 });

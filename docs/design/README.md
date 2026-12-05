@@ -5,6 +5,7 @@ The approved design for the website. **Build UI from these files**, not from mem
 | File | What it is |
 |---|---|
 | [design-system.md](design-system.md) | Voice, color roles, type scale, spacing, components, logo, icons, motion. Read first. |
+| [icons.md](icons.md) | The favicon and app icons: the files, where they are linked, why their colors are fixed. |
 | [tokens.json](tokens.json) | Every design token for light and dark (colors, type, spacing, radius, shadow). The source for `web/src/styles/colors.css` and the Tailwind theme. |
 | [design-system.json](design-system.json) | Token metadata. |
 | `pages/*.dc.html` | One file per screen (below). The source of truth. |
@@ -65,7 +66,6 @@ Each page is HTML with inline styles, written for a design canvas. Read it for *
 | Admin: audit log | `AdminAudit.dc.html` | F11 |
 
 ## Not decided yet
-- Favicon and app icons (the wordmark is too wide for 16 px).
 - The Google sign-in button needs Google's official "G" asset; the design leaves it out on purpose. Where it goes and why it keeps its colors: `web/AGENTS.md` ("Third-party logos").
 - The empty states for a user who skipped onboarding step 1, and a "paused" banner on Settings and the Privacy center.
 
