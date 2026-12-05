@@ -28,7 +28,9 @@ var (
 	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
 	flagIDPattern  = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
 	reasonPattern  = regexp.MustCompile(
-		`^(place|region|unresolved_place|no_place|exclusion|missing_region|invalid_result|red_flag:[a-z0-9_-]{1,64})$`)
+		`^(place|region|unresolved_place|no_place|remote_without_place|exclusion|missing_region|invalid_result|` +
+			`red_flag:[a-z0-9_-]{1,64})$`,
+	)
 	workModes = []string{"remote", "hybrid", "onsite", StatusUnknown}
 
 	// Unknown is the safe evaluator: it never says where a job can be done from. geo.Current returns it until

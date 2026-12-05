@@ -3,3 +3,6 @@ kind: board
 host: www.getonbrd.com
 rate: { requests: 20, per: 5s } # the board's published limit (PRD §8.3)
 attribution: Get on Board # the credit wording its terms require
+# A bare "Remote" on this board means open to all of Latin America (maintainer, 2026-12-05).
+remote_without_place: region
+remote_region: LATAM
