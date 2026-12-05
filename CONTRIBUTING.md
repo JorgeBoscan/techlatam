@@ -5,7 +5,7 @@ Thanks for helping. TechLatam is a one-person project, so a short issue before a
 ## Before you start
 - **Bugs and ideas:** open an issue. Say what you expected, what happened, and how to reproduce it.
 - **Security problems:** never in a public issue; see [SECURITY.md](SECURITY.md).
-- **Product guardrails** in [AGENTS.md](AGENTS.md) are not up for negotiation in a PR: no LLM calls outside the two website AI features, no payments, no scraping or new sources outside PRD §8, no auto-apply, no stored CV files or contact details, no third-party scripts. A PR that needs one of these changed starts as an issue.
+- **Product guardrails** in [AGENTS.md](AGENTS.md) are not up for negotiation in a PR: no LLM calls outside the two website AI features, no payments, no new sources outside PRD §8 or fetching that a source's terms or robots.txt forbid, no auto-apply, no stored CV files or contact details, no third-party scripts. A PR that needs one of these changed starts as an issue.
 - New companies, sources or parsing rules are data, not code. The production data is private; propose them in an issue.
 
 ## Set up
