@@ -1,11 +1,18 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 
 	"github.com/JorgeBoscan/techlatam/internal/config"
 )
+
+//nolint:gosec // fake fixture value for a test, never real (C-010)
+const resolvedURL = "postgres://u:s3cr3t-value@db.example:5432/app"
 
 // setEnv clears every setting the program can read, so a developer's .env
 // (which make test exports) cannot change the result, then sets only vars.
@@ -26,6 +33,10 @@ func ingestEnv() map[string]string {
 	}
 }
 
+func noParameter(context.Context, string) (string, error) {
+	return "", errors.New("no parameter store in tests")
+}
+
 func TestRequiredSettings_AreExactlyWhatIngestUses(t *testing.T) {
 	setEnv(t, ingestEnv())
 	if _, err := loadConfig(); err != nil {
@@ -42,14 +53,70 @@ func TestRequiredSettings_AreExactlyWhatIngestUses(t *testing.T) {
 	}
 }
 
-// Ingest does not use the parameter store: a parameter alone must not start it.
-func TestRequiredSettings_ParameterAloneDoesNotStartIngest(t *testing.T) {
+// The database address may come from the parameter store instead of DATABASE_URL.
+func TestRequiredSettings_ParameterAloneStartsIngest(t *testing.T) {
 	env := ingestEnv()
 	delete(env, "DATABASE_URL")
 	env["DATABASE_URL_PARAMETER"] = "/techlatam/dev/database-url"
 	setEnv(t, env)
-	_, err := loadConfig()
-	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
-		t.Fatalf("Load() = %v, want an error naming DATABASE_URL", err)
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("Load() = %v with DATABASE_URL_PARAMETER, want nil", err)
+	}
+}
+
+func logCapture(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	return &buf
+}
+
+func paramConfig(t *testing.T) *config.Config {
+	t.Helper()
+	env := ingestEnv()
+	delete(env, "DATABASE_URL")
+	env["DATABASE_URL_PARAMETER"] = "/techlatam/dev/database-url"
+	setEnv(t, env)
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+func TestResolveDatabaseURL_NeverLogsValue(t *testing.T) {
+	buf := logCapture(t)
+	cfg := paramConfig(t)
+	read := func(context.Context, string) (string, error) { return resolvedURL, nil }
+	if err := resolveDatabaseURL(context.Background(), cfg, read); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "s3cr3t") || strings.Contains(buf.String(), resolvedURL) {
+		t.Fatalf("log output contains the database address: %s", buf)
+	}
+}
+
+func TestResolveDatabaseURL_FailureNamesParameterNotValue(t *testing.T) {
+	buf := logCapture(t)
+	cfg := paramConfig(t)
+	read := func(context.Context, string) (string, error) { return resolvedURL, errors.New("boom") }
+	err := resolveDatabaseURL(context.Background(), cfg, read)
+	if err == nil || !strings.Contains(err.Error(), "/techlatam/dev/database-url") {
+		t.Fatalf("err = %v, want it to name the parameter", err)
+	}
+	if strings.Contains(err.Error()+buf.String(), "s3cr3t") {
+		t.Fatalf("error or log contains the database address: %v %s", err, buf)
+	}
+}
+
+func TestResolveDatabaseURL_BadValueNeverLeaks(t *testing.T) {
+	buf := logCapture(t)
+	cfg := paramConfig(t)
+	read := func(context.Context, string) (string, error) { return "s3cr3t not a url", nil }
+	err := resolveDatabaseURL(context.Background(), cfg, read)
+	if err == nil || strings.Contains(err.Error()+buf.String(), "s3cr3t") {
+		t.Fatalf("err = %v log = %s, want an error without the value", err, buf)
 	}
 }

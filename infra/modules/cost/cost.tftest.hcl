@@ -108,11 +108,24 @@ run "dev_fixture" {
     condition     = jsondecode(aws_sns_topic_policy.alerts.policy).Statement[0].Resource == aws_sns_topic.alerts.arn
     error_message = "the topic policy must scope the publish permission to this topic's own ARN, not a wildcard resource"
   }
-
-  # --- No customer-managed KMS key (C-007) -----------------------------------
   assert {
-    condition     = aws_sns_topic.alerts.kms_master_key_id == "alias/aws/sns"
-    error_message = "topic encryption must use the account's AWS-managed key, never a customer-managed KMS key (C-007)"
+    condition = length([for st in jsondecode(aws_sns_topic_policy.alerts.policy).Statement : st
+      if st.Principal.Service == "cloudwatch.amazonaws.com" && st.Action == "SNS:Publish"
+      && st.Resource == aws_sns_topic.alerts.arn
+    && st.Condition.StringEquals["aws:SourceAccount"] == data.aws_caller_identity.current.account_id]) == 1
+    error_message = "CloudWatch may publish to the topic only through one statement scoped to this topic and this account"
+  }
+  assert {
+    condition     = length(jsondecode(aws_sns_topic_policy.alerts.policy).Statement) == 2
+    error_message = "the topic policy must hold exactly the Budgets and CloudWatch statements"
+  }
+
+  # --- No KMS key on the topic (C-007; maintainer 2026-12-05) ----------------
+  # The AWS-managed key would block Budgets and CloudWatch from publishing;
+  # a customer-managed key is a paid resource.
+  assert {
+    condition     = aws_sns_topic.alerts.kms_master_key_id == null
+    error_message = "the alerts topic must not set a KMS key: alias/aws/sns blocks Budgets/CloudWatch publishing and a customer-managed key costs money"
   }
 }
 

@@ -26,13 +26,14 @@ terraform {
 
 # --- Notification topic (T031) ---------------------------------------------
 #
-# One topic, one subscriber (the email below). Encrypted with the
-# account's AWS-managed SNS key ("alias/aws/sns"), which costs nothing —
-# no customer-managed KMS key is provisioned in this mission (C-007).
+# One topic, one subscriber (the email below). Not encrypted at rest: the
+# AWS-managed SNS key's policy cannot grant Budgets or CloudWatch, so they
+# could not publish, and a customer-managed key costs money (maintainer,
+# 2026-12-05). The topic carries alert text only.
 resource "aws_sns_topic" "alerts" {
-  name              = "${var.name_prefix}-budget-alerts"
-  kms_master_key_id = "alias/aws/sns"
-  tags              = var.tags
+  # checkov:skip=CKV_AWS_26:Alert text only, no personal data; the AWS-managed key blocks CloudWatch/Budgets publishing (maintainer, 2026-12-05). Review by 2027-06-05.
+  name = "${var.name_prefix}-budget-alerts"
+  tags = var.tags
 }
 
 # Built with plain `jsonencode`, not `data "aws_iam_policy_document"`:
@@ -45,6 +46,8 @@ resource "aws_sns_topic" "alerts" {
 #
 # Only the AWS Budgets service principal may publish, scoped to this
 # topic's own ARN — never `Principal = "*"` (T031 step 1).
+data "aws_caller_identity" "current" {}
+
 resource "aws_sns_topic_policy" "alerts" {
   arn = aws_sns_topic.alerts.arn
 
@@ -56,6 +59,16 @@ resource "aws_sns_topic_policy" "alerts" {
       Principal = { Service = "budgets.amazonaws.com" }
       Action    = "SNS:Publish"
       Resource  = aws_sns_topic.alerts.arn
+      },
+      {
+        # CloudWatch alarms (the ingest Errors alarm) publish here too, only
+        # from alarms in this account.
+        Sid       = "AllowCloudWatchAlarmsPublish"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = "SNS:Publish"
+        Resource  = aws_sns_topic.alerts.arn
+        Condition = { StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id } }
     }]
   })
 }

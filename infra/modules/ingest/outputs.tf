@@ -26,3 +26,13 @@ output "schedule_rule_arn" {
   description = "ARN of the EventBridge rule driving the daily collection run."
   value       = aws_cloudwatch_event_rule.schedule.arn
 }
+
+output "environment_variables" {
+  description = "The function's environment variables (never secrets, C-006); exposed so the environment root's tests can assert the parameter name it reads."
+  value       = var.environment_variables
+}
+
+output "errors_alarm_name" {
+  description = "Name of the CloudWatch alarm that fires when the ingest function reports an error."
+  value       = aws_cloudwatch_metric_alarm.errors.alarm_name
+}

@@ -30,7 +30,7 @@ func TestRun_DatabaseFailureIsAStartupError(t *testing.T) {
 	previous := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	err := run(context.Background())
+	err := run(context.Background(), noParameter)
 
 	if err == nil || exitCode(err) != exitStartupFailed {
 		t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)

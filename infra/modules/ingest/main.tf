@@ -198,3 +198,34 @@ resource "aws_lambda_function" "ingest" {
 
   tags = var.tags
 }
+
+# --- Failure handling -------------------------------------------------------
+#
+# One ingest per invocation, never retried: an async retry would re-run a
+# whole collection against third-party sources minutes after the first, and
+# the schedule runs again anyway. A failed run is reported by the alarm below.
+resource "aws_lambda_function_event_invoke_config" "ingest" {
+  function_name                = aws_lambda_function.ingest.function_name
+  maximum_retry_attempts       = 0
+  maximum_event_age_in_seconds = 3600
+}
+
+# Errors counts invocations that ended in a function error (cmd/ingest returns
+# its run error to the Lambda runtime). Any error in one day notifies the
+# alerts topic; no data (a day with no invocation) is not an alarm. The first
+# ten standard alarms in an account are free (infra/COSTS.md).
+resource "aws_cloudwatch_metric_alarm" "errors" {
+  alarm_name          = "${var.name_prefix}-ingest-errors"
+  alarm_description   = "The ingest function ended an invocation with an error."
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = aws_lambda_function.ingest.function_name }
+  statistic           = "Sum"
+  period              = 86400
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [var.alarm_topic_arn]
+  tags                = var.tags
+}

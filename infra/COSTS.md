@@ -22,6 +22,7 @@ The real hard stop lives entirely outside this repository — see
 | CloudWatch Logs (4 log groups per environment: `api`, `mcp`, gateway access log, `ingest`) | ~$0–0.50/month | Retention set explicitly everywhere (14 days dev, 30 days prod) — see "Cost cliffs" below for why this is not a rounding detail. |
 | API Gateway (HTTP API, one per environment) | ~$0.05–0.20/month | HTTP API, not REST (research R3): ~US$1.00/million requests against ~US$3.50 for REST, at v0 traffic this stays in the lower part of the range. |
 | EventBridge (one scheduled rule, `ingest`'s trigger) | $0 (always-free tier) | |
+| CloudWatch alarm (one per environment, ingest `Errors`) | $0 expected (first 10 standard alarms are free) | Notifies the cost module's existing SNS topic; no new topic. |
 | S3 (one site bucket per environment) | ~$0–0.20/month | Storage and requests for a small static export; versioning on, SSE-S3 on (both near-free at this size). |
 | CloudFront (one distribution per environment, site only) | $0–0.20/month | `PriceClass_200` (adds South America; `infra/modules/site/README.md`). No CloudFront in front of the API (research R5, superseded) — an authenticated JSON API gains nothing from edge caching, so there is exactly one distribution per environment, not two. |
 | ACM certificates (site's `us-east-1` cert, api/mcp's regional `us-east-2` cert, prod's Cognito `us-east-1` cert) | $0 | ACM certificates are free; the only cost near them is the hosted zone below, needed for DNS validation. |
@@ -69,7 +70,7 @@ joins this table then, not before.
 | A second Route 53 hosted zone | $0.50/month | One shared zone, owned by prod, read by dev (above) |
 | A DynamoDB lock table | a small but nonzero per-request cost | Terraform's native S3 lock file (`use_lockfile = true`, research R8) replaces it entirely — no lock table exists anywhere in this mission |
 | A container registry (ECR) | storage + data transfer | Lambda packaging uses a zip artifact via the custom `provided.al2023` runtime, not a container image (research R4) |
-| Customer-managed KMS keys (SNS topic encryption, Lambda environment/log encryption) | a per-key monthly charge | The account's AWS-managed key (`alias/aws/sns`, free) covers the SNS topic; `infra/modules/api/README.md` and `infra/modules/ingest/README.md` both suppress the customer-managed-KMS checkov findings with a dated reason |
+| Customer-managed KMS keys (SNS topic encryption, Lambda environment/log encryption) | a per-key monthly charge | The alerts SNS topic is not encrypted (alert text only; `alias/aws/sns` would block Budgets/CloudWatch publishing — maintainer, 2026-12-05); `infra/modules/api/README.md` and `infra/modules/ingest/README.md` both suppress the customer-managed-KMS checkov findings with a dated reason |
 | Paid CloudFront access logging | its own S3 destination bucket | `infra/modules/site/README.md`: no standard access logging anywhere — a second bucket this budget has no room for |
 | X-Ray tracing | a per-trace charge past the free tier | Suppressed with a dated `checkov:skip` reason in `infra/modules/api` and `infra/modules/ingest` |
 | Lambda code signing | needs a Code Signing Config and a signing profile, neither free to operate at scale | Same suppression pattern, same two modules |

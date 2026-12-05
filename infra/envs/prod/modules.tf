@@ -151,6 +151,13 @@ module "ingest" {
   log_retention_in_days          = var.log_retention_in_days
   # Constraint 4: the pooled parameter only, same reasoning as "api" above.
   parameter_arns = [module.data.database_url_parameter_arn]
+  # DATABASE_URL_PARAMETER is that same pooled ARN: cmd/ingest reads its value itself at start-up.
+  environment_variables = {
+    LOG_LEVEL              = "info"
+    DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
+  }
+  # The cost module's alerts topic is reused: a failed run emails the maintainer.
+  alarm_topic_arn = module.cost.topic_arn
 }
 
 # "site" and "deploy-identity" are wired in modules_site.tf — split out
