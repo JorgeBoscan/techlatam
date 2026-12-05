@@ -63,12 +63,13 @@ function redirectToSignIn(locale: Locale): void {
 }
 
 /**
- * Forgets the session here, then (real mode) ends it at the hosted sign-in too. The cache and the profile draft are
+ * Forgets the session here, then (real mode) ends it at the hosted sign-in too. The cache (none on a public page) and
+ * the profile draft are
  * cleared first: the next person using this browser must not see the previous user's cached list (data-model.md,
  * T059) or their unsaved profile.
  */
-function signOutOf(queryClient: QueryClient, locale: Locale): void {
-  queryClient.clear();
+export function signOutOf(queryClient: QueryClient | undefined, locale: Locale): void {
+  queryClient?.clear();
   clear();
   // The profile draft is the user's unsaved profile: the next person on this tab must not find it either.
   clearProfileDraft();

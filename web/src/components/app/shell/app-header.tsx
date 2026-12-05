@@ -25,10 +25,17 @@ export function AppHeader({
   locale,
   menuOpen,
   onToggleMenu,
+  barClassName,
 }: {
   readonly locale: Locale;
   readonly menuOpen: boolean;
   readonly onToggleMenu: () => void;
+  /**
+   * The bar's vertical padding, 12 px by default. A public page passes the public header's vertical padding (14 px where it has it,
+   * NotFound.dc.html and Main.dc.html, against Today.dc.html's 12 px), so the page does not move when this header
+   * replaces the public one.
+   */
+  readonly barClassName?: string;
 }): React.ReactElement {
   const pathname = usePathname();
   const items = navItems(locale);
@@ -36,7 +43,12 @@ export function AppHeader({
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-bg">
       <ThemeKeeper />
-      <div className="mx-auto box-content flex max-w-[1200px] items-center justify-between gap-2 px-4 py-3 min-[641px]:flex-wrap min-[641px]:gap-4 min-[641px]:px-6">
+      <div
+        className={cn(
+          "mx-auto box-content flex max-w-[1200px] items-center justify-between gap-2 px-4 min-[641px]:flex-wrap min-[641px]:gap-4 min-[641px]:px-6",
+          barClassName ?? "py-3",
+        )}
+      >
         <Wordmark href={localePath(locale)} label={t(locale, "nav", "home")} />
 
         <nav

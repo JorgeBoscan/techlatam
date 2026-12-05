@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { QueryProvider } from "@/components/providers/query-provider";
 import { SessionProvider, useAppSession } from "@/components/providers/session-provider";
@@ -197,8 +197,17 @@ function SignInForm({ locale }: { readonly locale: Locale }): React.ReactElement
   const { session, isLoading } = useAppSession();
   const searchParams = useSearchParams();
   const returnPath = sanitizeReturnPath(searchParams.get("return"), locale);
+  const signedIn = !isLoading && session !== undefined;
 
-  if (!isLoading && session) {
+  // Real mode: a signed-in visitor goes straight on, to the return path (Today by default), marked as a fresh sign-in so
+  // an unfinished onboarding is resumed (SignInLanding). The mock always has a session, so there the card stays.
+  useEffect(() => {
+    if (!signedIn || isMockMode()) return;
+    markSignedIn();
+    window.location.replace(returnPath);
+  }, [signedIn, returnPath]);
+
+  if (signedIn) {
     return (
       <SignInCardBody
         locale={locale}

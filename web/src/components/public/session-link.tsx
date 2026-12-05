@@ -3,13 +3,11 @@
 import { useEffect, useState } from "react";
 
 import { cn } from "@/components/ui/cn";
-import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import { hasStoredSession } from "@/lib/auth/stored-session";
 
 /**
- * A public page's sign-in control: the header's Sign in (bar and phone menu) and the "Continue with Google" calls to
- * action. When this tab is signed in it links to Today instead, with its own label (maintainer, 2026-12-05; no render
+ * A public page's "Continue with Google" call to action (landing hero, How it works). When this tab is signed in it links to Today instead, with its own label (maintainer, 2026-12-05; no render
  * shows the signed-in state). Signed out is what the static
  * page holds and what shows until the stored session is read after mount, so a signed-out visitor never sees the
  * other state. Both labels sit in the same grid cell, the hidden one keeping its room, so the button is the width of
@@ -23,8 +21,8 @@ export function SessionLink({
 }: {
   readonly locale: Locale;
   readonly className: string;
-  /** The signed-out and signed-in labels; the header's Sign in and Today when not given. */
-  readonly labels?: { readonly signedOut: string; readonly signedIn: string };
+  /** The signed-out and signed-in labels. */
+  readonly labels: { readonly signedOut: string; readonly signedIn: string };
   /**
    * Drawn before the signed-out label only (the hero's sign-in mark belongs to the sign-in action, not to Today; the
    * icon set has no arrow). It stays in the signed-out cell, so the button keeps its size when signed in.
@@ -50,11 +48,11 @@ export function SessionLink({
         {label(
           <>
             {icon}
-            {labels?.signedOut ?? t(locale, "nav", "header.signIn")}
+            {labels.signedOut}
           </>,
           !signedIn,
         )}
-        {label(labels?.signedIn ?? t(locale, "account", "nav.today"), signedIn)}
+        {label(labels.signedIn, signedIn)}
       </span>
     </a>
   );

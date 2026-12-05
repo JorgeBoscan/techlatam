@@ -62,21 +62,13 @@ for (const viewport of VIEWPORTS) {
 
     // 3. Sign in with the mock session ("Continue with Google" — the
     // mock always resolves a signed-in session; see this file's header
-    // comment). This lands on Today directly (`googleHref` is the
-    // return path, `/today` by default) — onboarding is reachable, not
-    // forced (F9: "step one can be skipped").
+    // comment). The button goes to Today, and a fresh sign-in of an
+    // account with no preferences is sent from there to its first
+    // unfinished onboarding step, once (PR 49: onboarding-steps.ts
+    // `signInLanding`, app-shell.tsx `SignInLanding`). This blank account
+    // has none, so the journey lands on step one. Expecting Today here
+    // passed only when the check caught the address before that redirect.
     await page.getByRole("link", { name: /google/i }).click();
-    await expect(page).toHaveURL(/\/today$/);
-    // Today's `MissingProfileNotice` would be the realistic in-app link
-    // to onboarding, but the maintainer's own ruling (derive-list-
-    // state.ts rule 5, cited in onboarding.spec.ts's header) makes it
-    // an EMPTY-STATE-only slot: the mock seeds a full job list
-    // regardless of profile completeness, so the "New" tab this journey
-    // just landed on is never naturally empty and the notice correctly
-    // does not render here — not a defect, the exact precedence WP13
-    // specified. Reaching onboarding is therefore a direct navigation,
-    // the same one onboarding.spec.ts's own canonical journey uses.
-    await page.goto(`/es/onboarding`);
 
     // 4. Complete onboarding's three steps.
     await expect(page).toHaveURL(/\/onboarding$/);

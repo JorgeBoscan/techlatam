@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { PublicFooter } from "@/components/public/footer";
-import { PublicHeader } from "@/components/public/header";
+import { SiteChrome } from "@/components/public/site-chrome";
 import { JsonLd } from "@/components/seo/json-ld";
 import { organizationJsonLd, webSiteJsonLd } from "@/components/seo/structured-data";
 import { t } from "@/i18n/dictionaries";
@@ -66,15 +65,11 @@ export default async function PublicLayout({
   const locale: Locale = rawLocale;
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg text-text">
+    <>
       {/* T057: Organization and WebSite on every public page, emitted once here rather than per route.tsx. */}
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={webSiteJsonLd(`/${locale}`)} />
-      <PublicHeader locale={locale} />
-      <main id="main-content" className="flex-1">
-        {children}
-      </main>
-      <PublicFooter locale={locale} />
-    </div>
+      <SiteChrome locale={locale}>{children}</SiteChrome>
+    </>
   );
 }
