@@ -25,7 +25,10 @@ type atsCase struct {
 	sourceKey    string
 	target       string
 	employerHost string
-	newAdapter   func(c *source.Client) source.Source
+	// wrongLink is a fixture whose one posting must be rejected: Greenhouse
+	// rewrites a foreign link (so its control has no link), Lever rejects it.
+	wrongLink  string
+	newAdapter func(c *source.Client) source.Source
 }
 
 func TestClipTitle_TrimsAndTruncatesOnRuneBoundary(t *testing.T) {
@@ -57,13 +60,13 @@ func atsCases() []atsCase {
 	return []atsCase{
 		{
 			name: "greenhouse", sourceKey: "greenhouse", target: "invented-nebula",
-			employerHost: "job-boards.greenhouse.io",
-			newAdapter:   func(c *source.Client) source.Source { return greenhouse.New(c) },
+			employerHost: "job-boards.greenhouse.io", wrongLink: "no_link.json",
+			newAdapter: func(c *source.Client) source.Source { return greenhouse.New(c) },
 		},
 		{
 			name: "lever", sourceKey: "lever", target: "invented-atlas",
-			employerHost: "jobs.lever.co",
-			newAdapter:   func(c *source.Client) source.Source { return lever.New(c) },
+			employerHost: "jobs.lever.co", wrongLink: "wrong_host.json",
+			newAdapter: func(c *source.Client) source.Source { return lever.New(c) },
 		},
 	}
 }
@@ -125,6 +128,6 @@ func assertBoardShapedLinkRejected(t *testing.T, tc atsCase) {
 		NewAdapter:       tc.newAdapter,
 		Target:           tc.target,
 		FixtureDir:       filepath.Join(tc.name, "testdata"),
-		WrongLinkFixture: "wrong_host.json",
+		WrongLinkFixture: tc.wrongLink,
 	})
 }

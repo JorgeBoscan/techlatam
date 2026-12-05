@@ -40,7 +40,7 @@ func TestGreenhouse_ContractTests(t *testing.T) {
 		AttributionType:    "ats",
 		AttributionName:    "Greenhouse",
 		LinkShape:          isEmployerPage,
-		WrongLinkFixture:   "wrong_host.json",
+		WrongLinkFixture:   "no_link.json", // a foreign link is rewritten, not rejected
 		ExpectedRequestURI: "/v1/boards/invented-nebula/jobs?content=true",
 	})
 }
@@ -140,6 +140,28 @@ func TestGreenhouse_AlternateGreenhouseHostAccepted(t *testing.T) {
 	}
 	if len(jobs) != 1 {
 		t.Fatalf("len(jobs) = %d, want 1", len(jobs))
+	}
+}
+
+// TestGreenhouse_ForeignLinkBecomesCanonicalBoardURL: a posting whose
+// absolute_url is the company's own careers site is kept, linked through
+// Greenhouse's canonical board URL built from the trusted host, the board
+// token and the posting id -- never the host the reply chose (maintainer,
+// 2026-12-05; supersedes the 2026-11-30 rejection).
+func TestGreenhouse_ForeignLinkBecomesCanonicalBoardURL(t *testing.T) {
+	client, _, cleanup := sourcetest.NewClientForFixture(t, "greenhouse", "testdata/wrong_host.json")
+	defer cleanup()
+
+	jobs, rejections, err := greenhouse.New(client).List(t.Context(), "invented-nebula")
+	if err != nil {
+		t.Fatalf("List() = %v, want nil", err)
+	}
+	if len(rejections) != 0 || len(jobs) != 1 {
+		t.Fatalf("got %d jobs, rejections %v; want 1 job and no rejections", len(jobs), rejections)
+	}
+	const want = "https://job-boards.greenhouse.io/invented-nebula/jobs/3001"
+	if jobs[0].URL != want || jobs[0].Attribution.URL != want {
+		t.Errorf("URL = %q, Attribution.URL = %q; want both %q", jobs[0].URL, jobs[0].Attribution.URL, want)
 	}
 }
 
