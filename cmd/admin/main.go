@@ -1,7 +1,12 @@
-// Command admin is the maintainer CLI: it loads settings and curated data
-// files into the database and lists skipped jobs (docs/ARCHITECTURE.md §19
-// Public code, private data; §16 roles and admin audit). Each command lives in
-// its own file and is registered in commands.
+// Command admin is the maintainer CLI. Its commands are load-data (validate a
+// local folder as a settings set and activate it), refresh-config (fetch the
+// configured private data repo and activate it) and skipped (list skipped
+// jobs). It connects to the database directly with no sign-in: whoever can run
+// it has admin rights, so it is for the maintainer's machine and the deploy
+// pipeline only. The two settings commands record an audit entry with the
+// operating-system user as actor (docs/ARCHITECTURE.md §16 roles and admin
+// audit, §19 Public code, private data). Each command lives in its own file
+// and is registered in commands.
 package main
 
 import (

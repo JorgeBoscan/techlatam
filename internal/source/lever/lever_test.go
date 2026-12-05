@@ -97,7 +97,7 @@ func TestLever_AbsentCreatedAtLeavesPostedAtZero(t *testing.T) {
 
 // TestLever_NoBoardCreditOnATSAttribution asserts an ATS posting's
 // Attribution carries no board credit wording, since none is owed
-// (contracts/source-adapter.md obligation 5).
+// (docs/source-adapter-contract.md obligation 5).
 func TestLever_NoBoardCreditOnATSAttribution(t *testing.T) {
 	for _, j := range mustListNormal(t) {
 		if j.Attribution.Credit != "" {
@@ -113,7 +113,7 @@ func TestLever_NoBoardCreditOnATSAttribution(t *testing.T) {
 // over-reject: Lever's EU data-residency boards (jobs.eu.lever.co) are a
 // legitimate employer-page host, distinct from the primary host asserted
 // elsewhere, and must be accepted rather than silently rejected
-// (contracts/source-adapter.md obligation 4, FR-007).
+// (docs/source-adapter-contract.md obligation 4, FR-007).
 func TestLever_AlternateLeverHostAccepted(t *testing.T) {
 	client, _, cleanup := sourcetest.NewClientForFixture(t, "lever", "testdata/alt_host.json")
 	defer cleanup()

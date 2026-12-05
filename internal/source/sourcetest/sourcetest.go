@@ -1,6 +1,6 @@
 // Package sourcetest is the one place every source.Source adapter --
 // Greenhouse and Lever here, Ashby and getonbrd in a later work package --
-// is run against the full table of obligations contracts/source-adapter.md
+// is run against the full table of obligations docs/source-adapter-contract.md
 // states (T024). It is a regular, importable package rather than a
 // `_test.go` file for a mechanical reason: Go never lets one package's
 // `_test.go` file export a symbol another package's tests can call, so a
@@ -51,7 +51,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/source"
 )
 
-// allowedRawJobFields is exactly contracts/source-adapter.md's RawJob field
+// allowedRawJobFields is exactly docs/source-adapter-contract.md's RawJob field
 // table. assertNothingInterpreted uses it to catch a field added to RawJob
 // for anything this mission must never derive (seniority, eligibility, a
 // score...): the risk table's mitigation is "RawJob has no field to put it
@@ -144,7 +144,7 @@ type Case struct {
 
 	// ExpectedRequestURI is the exact request-URI (path plus query) List
 	// must send against Target -- the documented endpoint
-	// (contracts/source-adapter.md, ARCHITECTURE §6.1) with target
+	// (docs/source-adapter-contract.md, ARCHITECTURE §6.1) with target
 	// substituted. Asserted alongside a request count of exactly one
 	// (FR-003, "one request per board"): without a request actually
 	// observed, neither the endpoint nor the one-request rule has a test
@@ -173,7 +173,7 @@ type Reply struct {
 	Delay  time.Duration
 }
 
-// RunContractTests runs every obligation contracts/source-adapter.md
+// RunContractTests runs every obligation docs/source-adapter-contract.md
 // states against c, serving each fixture through httptest and the real
 // *source.Client c.NewAdapter is given -- never a bare http.Client -- so
 // an adapter is exercised across the same allowlist, rate limiter and
@@ -198,7 +198,7 @@ func assertNothingInterpreted(t *testing.T) {
 	for i := range typ.NumField() {
 		name := typ.Field(i).Name
 		if !allowedRawJobFields[name] {
-			t.Fatalf("source.RawJob has field %q, not in contracts/source-adapter.md's field table -- "+
+			t.Fatalf("source.RawJob has field %q, not in docs/source-adapter-contract.md's field table -- "+
 				"interpretation may be creeping into the adapter layer", name)
 		}
 	}

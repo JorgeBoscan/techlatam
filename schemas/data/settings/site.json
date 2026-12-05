@@ -28,8 +28,8 @@
     },
     "host": {
       "type": "string",
-      "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$",
-      "description": "A bare hostname, never a scheme, path or query; this is the allowlist entry a run is permitted to call."
+      "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\\.[a-zA-Z]([a-zA-Z0-9-]*[a-zA-Z0-9])?$",
+      "description": "A bare hostname, never a scheme, path, query or IP literal (the last label starts with a letter); this is the allowlist entry a run is permitted to call."
     },
     "rate": {
       "type": "object",

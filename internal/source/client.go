@@ -55,8 +55,12 @@ const backoffUnit = 200 * time.Millisecond
 // page (isChallenge), so a caller can name it without reading error text.
 var ErrChallenge = errors.New("bot challenge page, not retried")
 
+// ErrTooLarge is a 2xx reply longer than maxResponseBytes: an error of its
+// own, never a truncated body that would fail later as bad JSON or XML.
+var ErrTooLarge = errors.New("reply over the size cap")
+
 // Client is TechLatam's one outbound HTTP client for every source adapter
-// (contracts/source-adapter.md: "the client is supplied; an adapter never
+// (docs/source-adapter-contract.md: "the client is supplied; an adapter never
 // constructs its own, never changes its limits, and never requests a URL
 // found inside a posting"). Every field is unexported and NewClient is
 // the only constructor: there is no exported way to reach the
@@ -210,7 +214,7 @@ func buildHostGates(l Limits) map[string]chan struct{} {
 }
 
 // Get fetches rawURL on behalf of sourceKey: an adapter names what it
-// wants, never how the request is made (contracts/source-adapter.md).
+// wants, never how the request is made (docs/source-adapter-contract.md).
 // The allowlist is checked before anything else -- before any gate is
 // acquired and before any DNS lookup or dial -- and every wait inside
 // respects ctx, so a cancelled run releases every waiter promptly.
@@ -441,6 +445,9 @@ func classifyResponse(resp *http.Response, jsonAPI bool) attemptResult {
 		return attemptResult{statusCode: resp.StatusCode, err: fmt.Errorf("read body: %w", readErr)}
 	}
 	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
+		if len(body) > maxResponseBytes {
+			return attemptResult{statusCode: resp.StatusCode, err: ErrTooLarge}
+		}
 		return attemptResult{body: body, statusCode: resp.StatusCode}
 	}
 
@@ -469,11 +476,11 @@ func isChallenge(resp *http.Response, body []byte, jsonAPI bool) bool {
 	return jsonAPI && blocked && html || bytes.Contains(bytes.ToLower(body), []byte("enable javascript"))
 }
 
-// readCapped reads at most maxResponseBytes of r: an over-long body is
-// truncated at the cap rather than read in full, so a hostile or broken
-// source cannot exhaust memory.
+// readCapped reads at most maxResponseBytes+1 of r, so a hostile or broken
+// source cannot exhaust memory and a caller can tell an over-long body (one
+// byte past the cap) from one that fits.
 func readCapped(r io.Reader) ([]byte, error) {
-	return io.ReadAll(io.LimitReader(r, maxResponseBytes))
+	return io.ReadAll(io.LimitReader(r, maxResponseBytes+1))
 }
 
 // retryable reports whether status justifies another attempt: a

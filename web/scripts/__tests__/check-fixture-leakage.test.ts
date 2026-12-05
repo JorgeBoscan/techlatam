@@ -49,6 +49,12 @@ describe("check-fixture-leakage", () => {
     expect(stderr).toMatch(/configured source host "greenhouse\.io" found/);
   });
 
+  it("FAILS when a link to a Teamtailor company's own career-site host reaches a public page", () => {
+    const { status, stderr } = run("fixture-leakage-custom-domain");
+    expect(status).toBe(1);
+    expect(stderr).toMatch(/configured source host "careers\.ceiba-studio\.example" found/);
+  });
+
   it("fails when the directory does not exist", () => {
     const { status, stderr } = run("does-not-exist");
     expect(status).toBe(1);

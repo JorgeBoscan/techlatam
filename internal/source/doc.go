@@ -3,7 +3,7 @@
 // See docs/ARCHITECTURE.md §6.1. Only the sources PRD §8 allows; never
 // scraping, LinkedIn or an authenticated site.
 //
-// An adapter (contracts/source-adapter.md) translates one source's reply
+// An adapter (docs/source-adapter-contract.md) translates one source's reply
 // into RawJob values and nothing else: no database write, no
 // interpretation of any field (seniority, role, skills, eligibility or
 // currency): the places, work mode, salary and extra text a source sends

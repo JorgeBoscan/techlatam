@@ -286,6 +286,9 @@ func (c *checker) run() []Problem {
 		co := &s.Companies[i]
 		entries = append(entries, entry{co.File, fmt.Sprintf("entry %d: ", co.Entry), &co.Attrs, co})
 		c.checkMatches(i)
+		if co.TaskTimeout > 0 && co.TaskTimeout < s.Global.Run.RequestTimeout {
+			c.add(co.File, fmt.Sprintf("entry %d: task_timeout", co.Entry), "is shorter than run.request_timeout")
+		}
 	}
 	known := c.knownRegions()
 	for _, e := range entries {

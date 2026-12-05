@@ -184,7 +184,7 @@ func preparePosting(
 	sourceLimit, found := lim.Lookup(raw.SourceKey)
 	if !found {
 		return preparedPosting{}, Result{}, false, fmt.Errorf(
-			"ingest: upsert %s: source %q is not configured in sources/limits.yaml", rawURL, raw.SourceKey)
+			"ingest: upsert %s: source %q is not configured in the site settings", rawURL, raw.SourceKey)
 	}
 
 	attribution, buildErr := BuildAttribution(v, raw, sourceLimit)

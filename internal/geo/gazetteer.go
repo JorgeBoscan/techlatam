@@ -348,9 +348,9 @@ func (g *Gazetteer) known(key string) Place {
 	return Place{Kind: Unresolved}
 }
 
-// KnownCountry says whether code is a current ISO 3166 country, by the same test the gazetteer uses for its
+// knownCountry says whether code is a current ISO 3166 country, by the same test the gazetteer uses for its
 // country names: upper case, two letters, not a withdrawn, merged or reserved code.
-func KnownCountry(code string) bool { return knownCodes()[code] }
+func knownCountry(code string) bool { return knownCodes()[code] }
 
 // countryNames lists the current ISO countries, as codes and as names in English, Spanish and Portuguese.
 // A code counts only if x/text calls it a country, it is its own canonical form (so not a withdrawn or merged

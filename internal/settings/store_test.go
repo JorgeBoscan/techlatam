@@ -315,6 +315,7 @@ func TestActivate_ARecheckFailureRollsBackTheActivation(t *testing.T) {
 	if _, err := w.pool.Exec(w.ctx, `ALTER TABLE jobs RENAME COLUMN skip_reason TO skip_reason_gone`); err != nil {
 		t.Fatal(err)
 	}
+	audits := count(t, w.pool, `SELECT count(*) FROM admin_audit`)
 	_, err := w.store.Activate(
 		w.ctx,
 		withLever(t, "exclude_title_keywords: [devops]\n"),
@@ -333,6 +334,39 @@ func TestActivate_ARecheckFailureRollsBackTheActivation(t *testing.T) {
 	}
 	if n != 1 || origin != "local:test" {
 		t.Errorf("%d sets, active origin %q; want the old set only", n, origin)
+	}
+	// A failure after validation rolls the audit row back with the rest
+	// (recordFailure audits validation failures only).
+	if got := count(t, w.pool, `SELECT count(*) FROM admin_audit`); got != audits {
+		t.Errorf("admin_audit rows %d -> %d; want none written by the failed activation", audits, got)
+	}
+}
+
+// A re-check that fails without any SQL error (a job's stored countries are
+// not a list) rolls the activation back too, audit row included.
+func TestActivate_ARecheckDataFailureRollsBackTheActivation(t *testing.T) {
+	w := newRecheckWorld(t, "")
+	w.job(1, "Backend Engineer", "Go", "remote", "")
+	if _, err := w.pool.Exec(w.ctx,
+		`UPDATE job_features SET eligibility_json = jsonb_set(eligibility_json, '{countries}', '"CO"')`); err != nil {
+		t.Fatal(err)
+	}
+	audits := count(t, w.pool, `SELECT count(*) FROM admin_audit`)
+	_, err := w.store.Activate(
+		w.ctx,
+		withLever(t, "exclude_title_keywords: [devops]\n"),
+		"local:b",
+		"cli:test",
+		"settings.load",
+	)
+	if err == nil {
+		t.Fatal("Activate succeeded although a job's countries could not be read")
+	}
+	if n := count(t, w.pool, `SELECT count(*) FROM settings_sets WHERE origin = 'local:b'`); n != 0 {
+		t.Errorf("%d sets from the failed activation stored, want none", n)
+	}
+	if got := count(t, w.pool, `SELECT count(*) FROM admin_audit`); got != audits {
+		t.Errorf("admin_audit rows %d -> %d; want none written by the failed activation", audits, got)
 	}
 }
 

@@ -172,10 +172,8 @@ func (f forbidOldFS) Open(name string) (fs.File, error) {
 	return f.base.Open(name)
 }
 
-// The collection setup (the rules, the places, the limits) reads nothing of the old layout. settings.Load itself
-// still opens both files, because datafile.Validate lists them in SchemaByPath (internal/datafile/datafile.go)
-// and reports them missing otherwise; that is why they are in the set. Everything built from the set after that
-// goes through Set.FS() or the set's own fields, which this test watches.
+// The collection setup (the rules, the places, the limits) reads nothing of the old layout: everything built from
+// the set goes through Set.FS() or the set's own fields, which this test watches for an open of an old file.
 func TestCollectionSetupNeverOpensTheOldLayoutFiles(t *testing.T) {
 	set, _ := runFixtureSet(t, "- name: Acme\n  source: greenhouse\n  board: acme-gh\n", runGreenhouseOnlyLimitsYAML)
 	watched := forbidOldFS{report: t.Errorf, base: set.FS()}

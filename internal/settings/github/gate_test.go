@@ -212,6 +212,13 @@ func TestOutboundGateCatchesViolations(t *testing.T) {
 		{"allowed source", fstest.MapFS{"internal/source/a.go": file(`"net/http"`, `_ = &http.Client{}`)}, 0},
 		{"allowed below source", fstest.MapFS{"internal/source/sub/a.go": file(`"net/http"`, `_ = &http.Client{}`)}, 0},
 		{"allowed github", fstest.MapFS{"internal/settings/github/a.go": file(`"net/http"`, `_ = &http.Client{}`)}, 0},
+		{"allowed cognito", fstest.MapFS{"internal/auth/cognito/a.go": file(`"net/http"`, `_ = &http.Client{}`)}, 0},
+		{
+			"sibling of cognito",
+			fstest.MapFS{"internal/auth/cognitox/a.go": file(`"net/http"`, `_ = &http.Client{}`)},
+			1,
+		},
+		{"auth parent not allowed", fstest.MapFS{"internal/auth/a.go": file(`"net/http"`, `_ = &http.Client{}`)}, 1},
 		{
 			"settings parent not allowed",
 			fstest.MapFS{"internal/settings/a.go": file(`"net/http"`, `_ = &http.Client{}`)},

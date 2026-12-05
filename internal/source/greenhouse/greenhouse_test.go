@@ -68,7 +68,7 @@ func TestGreenhouse_HTMLDescriptionPassesThroughUntouched(t *testing.T) {
 
 // TestGreenhouse_NoBoardCreditOnATSAttribution asserts an ATS posting's
 // Attribution carries no board credit wording, since none is owed
-// (contracts/source-adapter.md obligation 5, T022 step 4).
+// (docs/source-adapter-contract.md obligation 5, T022 step 4).
 func TestGreenhouse_NoBoardCreditOnATSAttribution(t *testing.T) {
 	for _, j := range mustListNormal(t) {
 		if j.Attribution.Credit != "" {
@@ -125,7 +125,7 @@ func TestGreenhouse_AbsentPostedAtLeavesZero(t *testing.T) {
 // does not over-reject: Greenhouse's EU data-residency boards
 // (job-boards.eu.greenhouse.io) are a legitimate employer-page host,
 // distinct from the primary host asserted elsewhere, and must be
-// accepted rather than silently rejected (contracts/source-adapter.md
+// accepted rather than silently rejected (docs/source-adapter-contract.md
 // obligation 4, FR-007).
 func TestGreenhouse_AlternateGreenhouseHostAccepted(t *testing.T) {
 	client, _, cleanup := sourcetest.NewClientForFixture(t, "greenhouse", "testdata/alt_host.json")

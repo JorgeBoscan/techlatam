@@ -367,7 +367,7 @@ func runMutationTable(t *testing.T, cases map[string]mutation) {
 	}
 }
 
-// TestValidate_UnmappedFileFails asserts a file present in DATA_DIR with no
+// TestValidate_UnmappedFileFails asserts a file present in the data folder with no
 // entry in SchemaByPath fails validation rather than being silently
 // skipped — the exact gap an unmapped file would otherwise leave open.
 func TestValidate_UnmappedFileFails(t *testing.T) {
@@ -390,7 +390,7 @@ func TestValidate_UnmappedFileFails(t *testing.T) {
 }
 
 // TestValidate_MissingFileFails asserts a file SchemaByPath expects but
-// DATA_DIR doesn't have is reported, not silently skipped.
+// data folder doesn't have is reported, not silently skipped.
 func TestValidate_MissingFileFails(t *testing.T) {
 	dir := t.TempDir()
 	copySampleDir(t, dir)
@@ -438,7 +438,7 @@ func TestValidate_YAMLToJSONRoundTrip(t *testing.T) {
 }
 
 // TestValidate_WalkError asserts Validate surfaces a filesystem error (e.g.
-// a missing DATA_DIR) instead of silently reporting success.
+// a missing data folder) instead of silently reporting success.
 func TestValidate_WalkError(t *testing.T) {
 	v := newValidator(t)
 	err := datafile.Validate(os.DirFS(filepath.Join(t.TempDir(), "does-not-exist")), v)

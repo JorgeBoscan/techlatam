@@ -202,6 +202,8 @@ func errKind(err error) string {
 	switch {
 	case errors.Is(err, source.ErrChallenge):
 		return "bot_challenge"
+	case errors.Is(err, source.ErrTooLarge):
+		return "cap"
 	case errors.As(err, &status):
 		return fmt.Sprintf("http_status %d", status.Code)
 	case errors.Is(err, context.DeadlineExceeded):

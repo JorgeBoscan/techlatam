@@ -1,9 +1,9 @@
-// Package datafile validates the curated data files under DATA_DIR against
+// Package datafile validates the curated data files in a data folder against
 // their JSON Schemas (ARCHITECTURE §19; contracts/data-files.md).
 //
-// The entry point is Validate, so WP10's local-foundations gate can invoke
-// it via `go test` or `go run` without a dedicated cmd/ binary this mission
-// has no other use for.
+// The entry point is Validate, which takes the data folder as an fs.FS (the
+// settings/ folder with sites, companies and global, plus geo/, parsing/,
+// taxonomy/ and scoring/).
 package datafile
 
 import (
@@ -20,11 +20,11 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 )
 
-// SchemaByPath maps each curated data file's path, relative to DATA_DIR and
+// SchemaByPath maps each curated data file's path, relative to the data folder and
 // using forward slashes, to the schema (by name in internal/schema) that
 // validates it. The mapping is an explicit table rather than inferred from
 // the filename or extension, so a file nobody validates is impossible —
-// Validate also fails when a file in DATA_DIR has no entry here.
+// Validate also fails when a file in the data folder has no entry here.
 var SchemaByPath = map[string]string{
 	"parsing/rules.yaml":            "data/parsing/rules",
 	"parsing/red_flags.yaml":        "data/parsing/red_flags",

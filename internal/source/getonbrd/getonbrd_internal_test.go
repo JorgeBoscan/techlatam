@@ -73,7 +73,7 @@ func TestResolveCompanyName_EmptyNameIsError(t *testing.T) {
 }
 
 // TestPrimeCompanyName_SkipsTheRequest proves the test-only seam that
-// contracts/source-adapter.md's shared harness needs (see
+// docs/source-adapter-contract.md's shared harness needs (see
 // PrimeCompanyName's own doc) makes no request at all: this test's
 // fixture server, built from an unrelated fixture that is never read,
 // confirms it by recording zero requests.

@@ -108,9 +108,10 @@ sources:
 `
 
 // twoCompaniesYAML is the baseline fixture: two curated companies on two
-// different ATS sources (data-sample/companies/seed.yaml's own shape),
-// with informational snapshot fields present on one entry (discovered_via,
-// note, latam_jobs) to prove the loader ignores them (ARCHITECTURE §15).
+// different ATS sources. It uses the old seed-file shape (source + board per
+// entry); runFixtureSet turns each entry into a settings company entry. One
+// entry carries the old informational fields (discovered_via, note,
+// latam_jobs) to prove they are ignored (ARCHITECTURE §15).
 const twoCompaniesYAML = `
 - name: Northwind Software
   source: greenhouse
@@ -820,7 +821,7 @@ func (r *requestRecorder) count() int {
 //
 // The "company work" step is simulated here, inline, exactly as a
 // minimal task runner would: for each loaded company, route on its
-// source's KIND from sources/limits.yaml (not on its status) — only an
+// source's KIND from the site settings (not on its status) — only an
 // "ats" kind source is ever a fetch target. A board-derived employer's
 // Source is always the board's own key, a "board" kind, so it is
 // structurally excluded before any URL is even built — never by trusting

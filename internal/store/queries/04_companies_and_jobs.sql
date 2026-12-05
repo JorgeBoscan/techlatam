@@ -1,5 +1,5 @@
--- M4 — companies and jobs. Shape proved: INSERT ... RETURNING. Proves
--- generation only, not a feature (C-002).
+-- M4 — companies and jobs: job creation, company and ingest-run records, and
+-- the job queries that apply the visibility rule below.
 
 -- name: CreateJob :one
 INSERT INTO jobs (id, company_id, source, external_id, url, title, summary, content_hash, status)
