@@ -1411,8 +1411,12 @@ type GetHealthResponseObject interface {
 }
 
 type GetHealth200JSONResponse struct {
-	Status  GetHealth200JSONResponseBodyStatus `json:"status"`
-	Version *string                            `json:"version,omitempty"`
+	// Commit Short commit the binary was built from, with "-dirty" when the checkout had uncommitted changes; "unknown" when the build carries no VCS stamp.
+	Commit string                             `json:"commit"`
+	Status GetHealth200JSONResponseBodyStatus `json:"status"`
+
+	// Version The release, MAJOR.MINOR.PATCH, from the repository's VERSION file.
+	Version string `json:"version"`
 }
 
 func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseWriter) error {

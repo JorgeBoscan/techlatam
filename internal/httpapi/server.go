@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/JorgeBoscan/techlatam"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 )
 
@@ -66,7 +67,8 @@ func NewServer(me MeStore, opts ...ServerOption) *Server {
 func (s *Server) GetHealth(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_ = json.NewEncoder(w).Encode(GetHealth200JSONResponse{Status: Ok})
+	_ = json.NewEncoder(w).
+		Encode(GetHealth200JSONResponse{Status: Ok, Version: techlatam.Version, Commit: techlatam.Commit})
 }
 
 func (s *Server) AdminListUsers(w http.ResponseWriter, _ *http.Request)  { notImplemented(w) }
