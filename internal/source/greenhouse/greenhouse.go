@@ -40,8 +40,15 @@ const endpointTemplate = "https://boards-api.greenhouse.io/v1/boards/%s/jobs?con
 // (job-boards.eu.greenhouse.io): pinning to one exact host would reject
 // those legitimate postings with no error at all. A posting whose
 // absolute_url sits on neither greenhouse.io itself nor one of its
-// subdomains is rejected rather than trusted at face value (FR-007).
+// subdomains is not trusted: the posting is linked through
+// canonicalURLTemplate instead (maintainer, 2026-12-05).
 const employerPageDomain = "greenhouse.io"
+
+// canonicalURLTemplate is Greenhouse's own board page for one posting
+// (board token, posting id). Most large employers put their careers site
+// in absolute_url; this page redirects there, and its host is fixed here,
+// never chosen by the reply.
+const canonicalURLTemplate = "https://job-boards.greenhouse.io/%s/jobs/%d"
 
 // Adapter is Greenhouse's source.Source.
 type Adapter struct {
@@ -102,20 +109,20 @@ func (a *Adapter) List(ctx context.Context, target string) ([]source.RawJob, []s
 			"greenhouse %q: reply has no \"jobs\" array (absent, null, or an unexpected top-level shape)", target)
 	}
 
-	jobs, rejections := translate(*r.Jobs)
+	jobs, rejections := translate(*r.Jobs, target)
 	return jobs, rejections, nil
 }
 
 // translate converts raw into RawJob and Rejection values, collapsing a
 // posting repeated inside the same reply (by its absolute_url) to one.
-func translate(raw []job) ([]source.RawJob, []source.Rejection) {
+func translate(raw []job, board string) ([]source.RawJob, []source.Rejection) {
 	retrievedAt := time.Now().UTC()
 	seen := make(map[string]bool, len(raw))
 	out := make([]source.RawJob, 0, len(raw))
 	var rejections []source.Rejection
 
 	for _, j := range raw {
-		rj, rejection := translateOne(j, retrievedAt)
+		rj, rejection := translateOne(j, board, retrievedAt)
 		if rejection != nil {
 			rejections = append(rejections, *rejection)
 			continue
@@ -130,24 +137,22 @@ func translate(raw []job) ([]source.RawJob, []source.Rejection) {
 }
 
 // translateOne converts one posting, or reports why it cannot be: a
-// missing link, or a link that is not Greenhouse's own employer-page host
-// (FR-007), is a Rejection, never a RawJob and never a whole-board error.
-func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejection) {
+// missing link is a Rejection, never a RawJob and never a whole-board
+// error. A link off Greenhouse's hosts is replaced by the canonical board
+// page (canonicalURLTemplate), so no host the reply chose is ever stored.
+func translateOne(j job, board string, retrievedAt time.Time) (*source.RawJob, *source.Rejection) {
 	id := strconv.FormatInt(j.ID, 10)
 	if j.AbsoluteURL == "" {
 		return nil, &source.Rejection{ExternalID: id, Reason: "posting has no absolute_url"}
 	}
-	if !isEmployerPage(j.AbsoluteURL) {
-		return nil, &source.Rejection{
-			ExternalID: id,
-			URL:        j.AbsoluteURL,
-			Reason:     "absolute_url is not on " + employerPageDomain + " or a subdomain of it",
-		}
+	link := j.AbsoluteURL
+	if !isEmployerPage(link) {
+		link = fmt.Sprintf(canonicalURLTemplate, url.PathEscape(board), j.ID)
 	}
 	return &source.RawJob{
 		SourceKey:      sourceKey,
 		ExternalID:     id,
-		URL:            j.AbsoluteURL,
+		URL:            link,
 		Title:          source.ClipTitle(j.Title),
 		RawDescription: j.Content,
 		PostedAt:       parseDate(source.Text(j.FirstPublished)),
@@ -155,7 +160,7 @@ func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejecti
 		Attribution: source.Attribution{
 			Name:        publisherName,
 			Type:        "ats",
-			URL:         j.AbsoluteURL,
+			URL:         link,
 			RetrievedAt: retrievedAt,
 		},
 	}, nil

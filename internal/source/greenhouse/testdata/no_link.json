@@ -1,0 +1,12 @@
+{
+  "jobs": [
+    {
+      "id": 3002,
+      "title": "Posting Without A Link",
+      "absolute_url": "",
+      "content": "<p>Invented posting with no absolute_url: still a rejection.</p>",
+      "first_published": "2026-10-04T09:00:00-05:00"
+    }
+  ],
+  "meta": { "total": 1 }
+}

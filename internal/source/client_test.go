@@ -937,16 +937,15 @@ func TestGet_PerRequestTimeoutFailsAtConfiguredBound(t *testing.T) {
 	}
 }
 
-func TestGet_OverLongBodyTruncatedAtCap(t *testing.T) {
-	payload := make([]byte, maxResponseBytes+4096)
-	for i := range payload {
-		payload[i] = 'x'
-	}
+// getBody serves an n-byte body through the shared client and returns what Get read.
+func getBody(t *testing.T, n int) []byte {
+	t.Helper()
+	payload := []byte(strings.Repeat("x", n))
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(payload)
 	}))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
 
 	ft := newFakeTransport(map[string]string{"getonbrd.example.test": realAddrOf(srv)})
 	run := fastRun()
@@ -962,8 +961,22 @@ func TestGet_OverLongBodyTruncatedAtCap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get() = %v, want nil (a truncated body is not an error)", err)
 	}
-	if len(body) != maxResponseBytes {
+	return body
+}
+
+func TestGet_OverLongBodyTruncatedAtCap(t *testing.T) {
+	if body := getBody(t, maxResponseBytes+4096); len(body) != maxResponseBytes {
 		t.Errorf("len(body) = %d, want exactly %d (truncated at the cap)", len(body), maxResponseBytes)
+	}
+}
+
+// TestGet_LargeGreenhouseBoardReadWhole: real Greenhouse boards with
+// content=true reply with 2.5 to 4.9 MB (dev ingest, 2026-12-05); the old
+// 2 MiB cap cut them and the reply failed to decode.
+func TestGet_LargeGreenhouseBoardReadWhole(t *testing.T) {
+	const n = 5 << 20 // over the old 2 MiB cap and the largest board seen
+	if body := getBody(t, n); len(body) != n {
+		t.Errorf("len(body) = %d, want %d: a 5 MiB board reply must be read whole", len(body), n)
 	}
 }
 

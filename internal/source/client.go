@@ -30,7 +30,10 @@ const productID = "TechLatam/1.0"
 // memory-safety ceiling against a hostile or broken source, not a
 // business rule, so -- unlike every timeout, attempt count and rate in
 // this file -- it has no counterpart in Limits to be read from.
-const maxResponseBytes = 2 << 20 // 2 MiB
+//
+// 16 MiB: Greenhouse boards with content=true reply with up to ~5 MB
+// (dev ingest, 2026-12-05), and ingest's Lambda has 512 MB.
+const maxResponseBytes = 16 << 20 // 16 MiB
 
 // maxRedirects mirrors net/http's own built-in default (the cap that
 // applies when CheckRedirect is left unset); replacing CheckRedirect to
