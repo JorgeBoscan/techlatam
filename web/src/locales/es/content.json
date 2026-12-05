@@ -89,7 +89,7 @@
     "title": "Fuentes",
     "description": "Los portales de empleo y portales de empresas que TechLatam lee, cómo se acredita cada uno y qué no usamos deliberadamente.",
     "heading": "De dónde vienen nuestros empleos",
-    "intro": "Solo usamos fuentes cuyos términos publicados lo permiten. Cada empleo que mostramos indica de qué fuente viene y enlaza a la página de esa fuente, y nunca republicamos una descripción completa.",
+    "intro": "Solo usamos fuentes cuyos términos lo permiten. Cada empleo enlaza a la página de la que viene, y nunca republicamos descripciones completas.",
     "table": {
       "caption": "Fuentes que lee TechLatam",
       "source": "Fuente",
@@ -98,54 +98,61 @@
     },
     "kinds": {
       "ats": {
-        "label": "Portal de empleo de la empresa",
-        "credit": "Enlazamos a la publicación propia de la empresa."
+        "label": "Portales de empleo de empresas",
+        "credit": "Enlaza a la publicación de la empresa"
       },
       "board": {
-        "label": "Portal de empleo",
-        "credit": "Acreditamos el portal y te llevamos a su propio enlace de postulación."
+        "label": "Portal de empleo"
       }
-    },
-    "rules": {
-      "heading": "Las reglas que aplicamos a cada empleo",
-      "disclose": "La fuente siempre se muestra: en el sitio, en las herramientas MCP y en los correos.",
-      "link": "Cada empleo enlaza a la página de la que viene: la publicación de la empresa si es su propio portal, y la página del portal en los demás casos.",
-      "asPublished": "Título, empresa, salario y condiciones se muestran tal como se publicaron, con nuestro análisis visiblemente separado.",
-      "noFullText": "Nunca republicamos la descripción completa de un empleo: un resumen corto, los campos extraídos y el enlace.",
-      "refresh": "Los empleos se revisan al menos cada 24 horas, y un empleo cerrado se retira en menos de un día.",
-      "dedup": "Cuando el mismo empleo aparece en el portal de la empresa y en un portal de empleo, se muestra una sola vez, prefiriendo la publicación de la empresa."
     },
     "notUsed": {
       "heading": "Lo que no usamos",
-      "body": "Sin scraping, sin sitios detrás de un inicio de sesión y sin portales cuyos términos prohíban reproducir su contenido o competir con ellos. Algunas fuentes están en espera hasta confirmar sus términos; hasta entonces no se usan en absoluto."
+      "body": "Sin scraping, sin LinkedIn, sin sitios detrás de un inicio de sesión y sin portales de empleo cuyos términos lo prohíban."
     },
     "removal": {
       "heading": "Quitar mi empresa",
-      "body": "Si publicas los empleos y prefieres no aparecer aquí, escríbenos y los quitamos de inmediato.",
+      "body": "Las empresas pueden pedirnos que quitemos sus empleos; lo hacemos de inmediato.",
       "cta": "Solicitar la eliminación"
+    },
+    "credits": {
+      "getonboard": "\"vía Get on Board\", postula allí",
+      "himalayas": "\"vía Himalayas\", su enlace de postulación",
+      "remoteok": "Enlace de vuelta a Remote OK",
+      "jobicy": "Crédito y enlace conservados",
+      "arbeitnow": "Enlace de vuelta a Arbeitnow"
+    },
+    "refresh": {
+      "heading": "Actualizado a diario",
+      "body": "Los empleos se revisan al menos cada 24 horas. Los empleos cerrados desaparecen en un día."
     }
   },
   "legal": {
     "documentsLabel": "Documentos legales",
     "sectionsLabel": "Secciones de este documento",
     "privacyDescription": "Cómo TechLatam recopila, usa y protege tus datos, y los derechos de privacidad disponibles para ti.",
-    "termsDescription": "Los términos de servicio para usar TechLatam: qué hace el servicio y qué nunca hace."
+    "termsDescription": "Los términos de servicio para usar TechLatam: qué hace el servicio y qué nunca hace.",
+    "tabs": {
+      "privacy": "Política de privacidad",
+      "terms": "Términos de uso",
+      "removal": "Quitar mi empresa",
+      "support": "Soporte"
+    }
   },
   "notFound": {
     "title": "Página no encontrada",
     "description": "Esta página no existe.",
     "eyebrow": "Error 404",
     "heading": "Esta página no existe",
-    "body": "El enlace puede ser antiguo, o la página puede haberse movido. Este es el camino de vuelta.",
+    "body": "Puede que el enlace sea antiguo, o que el empleo se haya cerrado.",
     "home": "Ir al inicio",
-    "linksLabel": "Adónde ir en cambio"
+    "countries": "Empleos por país"
   },
   "maintenance": {
     "title": "Volvemos pronto",
     "description": "TechLatam está en pausa por un tiempo.",
     "heading": "Volvemos pronto",
     "body": "TechLatam está en pausa por un tiempo. Tus datos están a salvo y no se pierde nada.",
-    "rights": "Tus derechos no se pausan. Todavía puedes iniciar sesión, abrir tu configuración, descargar una copia de tus datos y eliminar tu cuenta.",
+    "rights": "Todavía puedes gestionar tu cuenta desde el menú de tu cuenta: configuración, descargar tus datos o eliminar tu cuenta.",
     "contact": "Preguntas:",
     "headerLabel": "Mientras estamos en pausa",
     "settings": "Configuración y tus datos"

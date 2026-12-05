@@ -341,6 +341,9 @@ type Session struct {
 	// Status Waitlisted accounts can read GET /v1/me and nothing else.
 	Status SessionStatus `json:"status"`
 	Theme  SessionTheme  `json:"theme"`
+
+	// WaitlistPosition 1-based place in the waitlist by sign-up time; present only when status is waitlist. Live: it moves up when someone ahead is activated or leaves.
+	WaitlistPosition *int `json:"waitlist_position,omitempty"`
 }
 
 // SessionLocale defines model for Session.Locale.

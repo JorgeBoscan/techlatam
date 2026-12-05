@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Positive: the /connect docs links' shape. 33px links on a 35px pitch (2px gap); an invisible ::after, 1px above and below, tiles the hit areas edge to edge, so no pixel is dead. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tight-spacing-pass-tiled-after fixture</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      a {
+        position: relative;
+        display: block;
+        box-sizing: border-box;
+        width: 240px;
+        height: 33px;
+        margin-bottom: 2px;
+      }
+      a::after {
+        position: absolute;
+        inset: -1px 0;
+        content: "";
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="#1">link 1</a>
+      <a href="#2">link 2</a>
+      <a href="#3">link 3</a>
+    </nav>
+  </body>
+</html>

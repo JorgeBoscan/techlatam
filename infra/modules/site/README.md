@@ -189,6 +189,36 @@ default" and nothing else should mean "no CSP at all". **Widening this policy, o
 browser holds) — raise it with the maintainer, do not fold it into a
 routine PR.
 
+## Trailing slashes and missing pages (WP14, FR-007)
+
+Pages are stored in S3 under short keys (`en/faq`, see
+`scripts/deploy/upload-site.sh`), and behind origin access control S3 answers
+**403**, not 404, for a missing object. Two pieces fix the URLs a browser or a
+link can produce:
+
+- `functions/trailing-slash.js`, a CloudFront Function (`cloudfront-js-2.0`,
+  viewer request, on the default behaviour) drops one trailing `/` from any URI
+  other than `/`, so `/en/` and `/en/faq/` find `en` and `en/faq`. The query
+  string is not touched. Free at this volume: no paid resource.
+- a second `custom_error_response` maps the origin's 403 to `/404.html` with
+  status 404 (the 404 mapping was already there). Only the bucket sits behind
+  this distribution, so no API error can become an HTML page.
+
+`functions/trailing-slash.test.js` runs the function's own source with Node's
+test runner; `functions/trailing_slash_test.go` runs it under `make test`.
+`site.tftest.hcl` checks the wiring. `scripts/deploy/check-services.sh` checks the
+deployed result (`/en/faq/` equals `/en/faq`; `/en/nope` is 404 with the 404 page).
+
+After applying on dev, check by hand (replace the host):
+
+```
+curl -sI https://<site>/en/        # 200
+curl -sI https://<site>/en/faq/    # 200
+curl -s  https://<site>/en/faq/ | cmp - <(curl -s https://<site>/en/faq) && echo same
+curl -sI https://<site>/en/nope    # 404
+curl -sI https://<site>/en/nope/   # 404
+```
+
 ## What this module deliberately excludes, and why (C-007, §16)
 
 - **No standard CloudFront or S3 access logging.** Both need their own

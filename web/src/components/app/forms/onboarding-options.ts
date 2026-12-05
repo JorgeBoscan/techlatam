@@ -17,7 +17,7 @@ import { type Locale, localeToBcp47 } from "@/i18n/locales";
  * the stand-in returns; the server normalizes them on save either way
  * (`schemas/profile.v1.json`).
  */
-export const SENIORITY_OPTIONS = ["junior", "mid", "senior", "staff"] as const;
+export const SENIORITY_OPTIONS = ["senior", "mid", "staff", "principal", "junior"] as const;
 
 export const WORK_MODE_OPTIONS = ["remote", "hybrid", "on_site"] as const;
 
@@ -35,7 +35,11 @@ export const WORK_MODE_LABEL_KEYS = {
  * (PRD §12.1), so this list only labels what the user picks — nothing
  * converts between them.
  */
-export const CURRENCY_OPTIONS = ["USD", "ARS", "BRL", "CLP", "COP", "MXN", "PEN", "UYU"] as const;
+export const CURRENCY_OPTIONS = ["USD", "CLP", "BRL", "MXN", "COP", "ARS", "PEN", "UYU"] as const;
+
+/** The salary period and basis the design offers (`profile.v1`'s `min_salary.period` and `.basis`). */
+export const PERIOD_OPTIONS = ["month", "year", "hour"] as const;
+export const BASIS_OPTIONS = ["gross", "net"] as const;
 
 /**
  * The countries the Select offers: the keys of the locale map, which is

@@ -56,22 +56,29 @@ describe("ExportMyData (T095)", () => {
     clickSpy.mockRestore();
   });
 
-  it("shows a loading state while in flight and disables the button", async () => {
+  it("shows a loading state while in flight: the button is aria-disabled (it keeps focus) and a second click is ignored", async () => {
     const user = userEvent.setup();
-    setMockLatencyMs(40);
+    setMockLatencyMs(300);
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn(() => "blob:mock"), revokeObjectURL: vi.fn() });
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 
     renderExport();
     const button = screen.getByRole("button", { name: /download/i });
+    expect(button.getAttribute("aria-disabled")).toBeNull();
     await user.click(button);
 
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    // Never `disabled`: a disabled button drops keyboard focus.
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
     expect(screen.getAllByText(/preparing your download/i).length).toBeGreaterThan(0);
+    await user.click(button);
 
     await waitFor(() => {
-      expect((button as HTMLButtonElement).disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).toBeNull();
     });
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    clickSpy.mockRestore();
   });
 
   it("shows an explicit, recoverable error on failure — nothing was lost", async () => {

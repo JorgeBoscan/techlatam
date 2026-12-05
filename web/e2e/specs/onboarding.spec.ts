@@ -73,6 +73,12 @@ const TARGET_TITLES_LABEL: Record<(typeof LOCALES)[number], string> = {
   pt: "Cargos desejados",
 };
 
+const CONNECT_METHOD_NAME: Record<(typeof LOCALES)[number], string> = {
+  en: "Connect your AI assistant",
+  es: "Conectar tu asistente de IA",
+  pt: "Conectar seu assistente de IA",
+};
+
 const PASTE_METHOD_NAME: Record<(typeof LOCALES)[number], string> = {
   en: "Paste a profile",
   es: "Pegar un perfil",
@@ -189,28 +195,30 @@ for (const locale of LOCALES) {
         await page.getByTestId("onboarding-go-to-today").click();
 
         await expect(page).toHaveURL(today);
-        await expect(page.getByTestId("missing-profile-notice")).toHaveCount(0);
+        await expect(page.getByTestId("profile-incomplete-slot")).toHaveCount(0);
       });
 
-      test(`${viewport.label}: skipping step 1, with an otherwise-empty list, reaches Today with the missing-profile explanation and a working link back`, async ({
+      test(`${viewport.label}: choosing the AI assistant instead of a profile, with an otherwise-empty list, reaches Today with the missing-profile explanation and a working link back`, async ({
         page,
       }) => {
         // Maintainer ruling (2026-12-02, review-cycle-7): FR-031's
         // explanation is an EMPTY-STATE ONLY (`docs/design/pages/
         // TodayEmpty.dc.html`, `derive-list-state.ts`'s precedence rule
-        // 5), not a banner shown beside a populated list — three
-        // artifacts agreed and this test's earlier version did not. A
-        // blank account's "new" tab starts POPULATED with
+        // 5), not a banner shown beside a populated list. A blank
+        // account's "new" tab starts POPULATED with
         // `api-mock/fixtures/jobs.ts`'s whole fixture set regardless of
         // profile completeness, so this journey empties it with a
         // salary filter no fixture job can clear before checking for the
-        // notice.
+        // notice. Since WP12 (`OnboardingPrefs`/`Onboarding.dc.html`)
+        // "Skip for now" leaves for Today at once; the way to reach
+        // step 2 without a profile is the design's third method card.
         await page.setViewportSize(viewport);
         await switchToBlankAccount(page, locale);
         await expect(page).toHaveURL(stepProfile);
 
-        await assertTouchTarget(page.getByTestId("profile-skip"));
-        await page.getByTestId("profile-skip").click();
+        // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
+        await page.getByRole("radio", { name: CONNECT_METHOD_NAME[locale] }).click();
+        await page.getByTestId("profile-submit").click();
         await expect(page).toHaveURL(stepPreferences);
         await page.getByTestId("preferences-submit").click();
         await page.getByTestId("onboarding-go-to-today").click();
@@ -218,10 +226,27 @@ for (const locale of LOCALES) {
         await expect(page).toHaveURL(today);
         await emptyTheListWithASalaryFilter(page, locale);
 
-        const notice = page.getByTestId("missing-profile-notice");
+        const notice = page.getByTestId("profile-incomplete-slot");
         await expect(notice).toBeVisible();
-        await notice.getByRole("link").click();
+        await notice.locator(`a[href="${stepProfile}"]`).click();
         await expect(page).toHaveURL(stepProfile);
+      });
+
+      test(`${viewport.label}: Skip for now on step 1 and on step 2 leaves for Today without saving anything`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await switchToBlankAccount(page, locale);
+        await expect(page).toHaveURL(stepProfile);
+
+        await assertTouchTarget(page.getByTestId("profile-skip"));
+        await page.getByTestId("profile-skip").click();
+        await expect(page).toHaveURL(today);
+
+        await page.goto(stepPreferences);
+        await assertTouchTarget(page.getByTestId("preferences-skip"));
+        await page.getByTestId("preferences-skip").click();
+        await expect(page).toHaveURL(today);
       });
     }
 

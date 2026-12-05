@@ -65,17 +65,18 @@ describe("useApplicationsView", () => {
     stubMatchMedia(true);
     searchParams = new URLSearchParams();
     const { result } = renderHook(() => useApplicationsView());
+    expect(result.current.state.showClosed).toBe(true);
 
     act(() => {
       result.current.setQuery("backend");
-      result.current.setShowClosed(true);
+      result.current.setShowClosed(false);
     });
     act(() => {
       result.current.setView("list");
     });
 
     expect(result.current.state.q).toBe("backend");
-    expect(result.current.state.showClosed).toBe(true);
+    expect(result.current.state.showClosed).toBe(false);
     expect(result.current.state.view).toBe("list");
   });
 });

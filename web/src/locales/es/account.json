@@ -56,6 +56,8 @@
     "badge": "Estás en la lista de espera",
     "heading": "Gracias por registrarte",
     "body": "TechLatam está abierto a un número limitado de personas mientras crece. Te escribiremos a {email} en cuanto se libere tu lugar.",
+    "place": "Tu lugar",
+    "placeNumber": "#{position}",
     "meanwhile": "Mientras tanto, puedes explorar los empleos por país o leer cómo funciona el servicio.",
     "countries": "Empleos por país",
     "sources": "Fuentes",

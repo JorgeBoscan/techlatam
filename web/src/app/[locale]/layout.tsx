@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { fontVariableClasses } from "@/fonts/fonts";
 import { t } from "@/i18n/dictionaries";
 import { isSupportedLocale, type Locale, localeToBcp47, SUPPORTED_LOCALES } from "@/i18n/locales";
+import { brandIcons } from "@/lib/seo/brand-icons";
 import { siteOrigin } from "@/lib/seo/site";
 
 // Only the three supported locales get a static page; everything else
@@ -24,6 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const locale = requireLocale((await params).locale);
   return {
     title: t(locale, "common", "siteName"),
+    ...brandIcons,
     // T053/T056: without this, Next resolves every relative URL a
     // descendant page's metadata produces (most visibly the
     // `opengraph-image.tsx` file-convention image) against

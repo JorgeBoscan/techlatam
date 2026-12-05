@@ -13,6 +13,7 @@
     "visualLabel": "Illustration of jobs ranked against your profile"
   },
   "sources": {
+    "ariaLabel": "Where jobs come from",
     "label": "Sources we use:",
     "credit": "How we credit them"
   },
@@ -43,7 +44,12 @@
     "body": "Connect TechLatam to Claude, ChatGPT, Codex, Cursor or any assistant that supports MCP with one link. Your assistant reads your CV on your side and sends only your profile.",
     "cta": "Connect your AI",
     "demoPrompt": "What’s new for me on TechLatam today?",
-    "demoReply": "New matches are ranked for you every day, each one with its source and a score you can check.",
+    "demoLead": "Two new jobs match your profile:",
+    "demoJob1Title": "1. Backend role",
+    "demoJob1Detail": ", Company A · score 82 · remote, Chile eligible",
+    "demoJob2Title": "2. Data role",
+    "demoJob2Detail": ", Company H · score 79 · missing: Kubernetes",
+    "demoSource": "source: Greenhouse · retrieved today",
     "demoCommand": "claude mcp add --transport http techlatam {mcpUrl}"
   },
   "why": {
@@ -59,8 +65,10 @@
       "card2": {
         "title": "Every source shown",
         "body": "Each job says where it came from and links straight to it.",
-        "exampleTag": "Example posting",
-        "exampleSource": "via a source we credit"
+        "jobTitle": "Backend role",
+        "jobMeta": "Company A · Remote · LATAM",
+        "via": "via Greenhouse",
+        "view": "View posting"
       },
       "card3": {
         "title": "Private by design",
@@ -82,7 +90,7 @@
   "countries": {
     "heading": "Tech jobs by country",
     "allLink": "All countries",
-    "seeJobs": "See open roles"
+    "jobs": "{count} jobs →"
   },
   "faq": {
     "heading": "Questions",

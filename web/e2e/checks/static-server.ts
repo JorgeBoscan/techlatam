@@ -24,6 +24,7 @@ const MIME_TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json",
   ".txt": TEXT_PLAIN,
   ".woff2": "font/woff2",
 };

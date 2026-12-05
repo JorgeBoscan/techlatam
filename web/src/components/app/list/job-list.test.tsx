@@ -1,13 +1,14 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
 
 import { JobList } from "./job-list";
+import { stubViewport } from "./stub-viewport";
 import { DEFAULT_TODAY_STATE, EMPTY_FACET_FILTERS, type TodayState } from "./types";
 import type { TodayListStateApi } from "./use-today-list-state";
 
@@ -83,6 +84,7 @@ beforeEach(() => {
   setMockLatencyMs(0);
   FakeIntersectionObserver.instances.length = 0;
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+  stubViewport(false);
 });
 
 afterEach(() => {
@@ -220,23 +222,16 @@ describe("JobList — tabs (T071)", () => {
   });
 });
 
-describe("JobList — complete source object on Today (C-005, WP15 review-cycle-1 finding 1)", () => {
-  it("renders every job through WP15's JobCard, carrying the full source object (name, attribution and a last-checked date), not the name/url-only seam", async () => {
+describe("JobList — the source on every Today card (C-005, AGENTS.md: always disclose the source)", () => {
+  it("every card carries its own source tag: the attribution and, unless the user added the job, when it was checked", async () => {
     renderJobList();
     await waitFor(() => {
       expect(screen.getAllByRole("article").length).toBeGreaterThan(0);
     });
 
-    // `job-card-seam.tsx` (deleted this cycle) rendered only `source.name`
-    // and `source.url` via `card.source`/`card.openPosting` — its
-    // `card.source` string was also "via {name}", so the `/^via /`
-    // assertion below passes against either implementation and isn't
-    // load-bearing by itself. Only `SourceBadge`'s locale-formatted
-    // `source.retrieved_at` ("Last checked …") is new here; it is the
-    // assertion that actually distinguishes the real `JobCard` from the
-    // seam (confirmed by mutation: reverting to the seam reds only the
-    // "Last checked" line).
-    expect(screen.getAllByText(/^via |^Added by you/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Last checked/i).length).toBeGreaterThan(0);
+    for (const card of screen.getAllByRole("article")) {
+      const tag = within(card).getByTestId("source-tag");
+      expect(tag.textContent).toMatch(/^via .+ · checked \d+ (min|h|d) ago$|^Added by you, from /);
+    }
   });
 });

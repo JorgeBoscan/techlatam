@@ -2,24 +2,32 @@
 
 import { usePathname } from "next/navigation";
 
+import { nameWithVisibleText } from "@/components/shell/accessible-name";
+import { ApplicationsTabIcon, ConnectTabIcon, MenuIcon, ProfileTabIcon, TodayTabIcon } from "@/components/shell/icons";
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
-import { tabBarItems } from "./nav-items";
+import { isNavActive, tabBarItems } from "./nav-items";
+
+const TAB_ICONS: Record<string, React.ReactElement> = {
+  today: <TodayTabIcon />,
+  applications: <ApplicationsTabIcon />,
+  profile: <ProfileTabIcon />,
+  connectAi: <ConnectTabIcon />,
+  menu: <MenuIcon size={22} />,
+};
+
+const TAB_CLASS = "flex min-h-14 min-w-0 flex-[1_1_0] flex-col items-center gap-1 px-1 pt-2.5 pb-3 text-xs";
 
 /**
- * The phone bottom tab bar (F9, T061): five items, in order — Today,
- * Applications, Profile, Connect AI, Menu — fixed to the bottom, above
- * the safe-area inset on devices that have one (`env(safe-area-inset-bottom)`,
- * so the bar sits above the home indicator rather than under it). Hidden
- * at `md` and above, where `AppHeader`'s links take over — one shared
- * breakpoint, not two independent ones that could drift apart.
- *
- * Touch targets: `min-h-14` (56 px) is comfortably over the 44 px
- * minimum on its own; at 360 px width, five `flex-1` items divide to
- * ~72 px each — tight, but still well over 44 px in both dimensions
- * (T061 edge case: "check the maths").
+ * The phone bottom tab bar (docs/design/pages/Today.dc.html): sticky at the
+ * bottom, `surface`, a `line` top border, five equal tabs (Today, Applications,
+ * Profile, Connect AI, Menu), each an icon above a 12 px label, at least 56 px
+ * high. The tab of the current route is 700 `accentText`, the others 500
+ * `muted`; Menu opens the drawer. Hidden above 640 px, where the header's links
+ * take over: one breakpoint, not two that could drift apart. Sits above the
+ * safe-area inset on devices that have one.
  */
 export function BottomTabBar({
   locale,
@@ -36,12 +44,11 @@ export function BottomTabBar({
   return (
     <nav
       aria-label={t(locale, "account", "nav.tabBarLabel")}
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="sticky bottom-0 z-50 flex border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] min-[641px]:hidden"
     >
       {items.map((item) => {
+        const icon = TAB_ICONS[item.key];
         if (item.href === undefined) {
-          // The fifth item ("Menu") opens the panel instead of navigating
-          // (nav-items.ts's TabBarItem comment).
           return (
             <button
               key={item.key}
@@ -49,23 +56,23 @@ export function BottomTabBar({
               onClick={onOpenMenu}
               aria-haspopup="dialog"
               aria-expanded={menuOpen}
-              className="flex min-h-14 flex-1 flex-col items-center justify-center text-xs font-medium text-muted"
+              aria-label={nameWithVisibleText(item.label, t(locale, "nav", "header.openMenu"))}
+              className={cn(TAB_CLASS, "font-medium text-muted")}
             >
+              {icon}
               {item.label}
             </button>
           );
         }
-        const isActive = pathname.startsWith(item.href);
+        const isActive = isNavActive(pathname, locale, { key: item.key, href: item.href });
         return (
           <a
             key={item.key}
             href={item.href}
             aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "flex min-h-14 flex-1 flex-col items-center justify-center text-xs font-medium",
-              isActive ? "text-accent-text" : "text-muted",
-            )}
+            className={cn(TAB_CLASS, isActive ? "font-bold text-accent-text" : "font-medium text-muted")}
           >
+            {icon}
             {item.label}
           </a>
         );

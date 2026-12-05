@@ -4,6 +4,8 @@ import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale, localePath } from "@/i18n/locales";
 import { pageMetadata } from "@/lib/seo/metadata";
 
+import { pageTitleClass } from "../(public)/content-page";
+
 /**
  * The maintenance page (T041, FR-014). A static page the cost kill
  * switch points the site at (ARCHITECTURE §16, decision 34: "the
@@ -43,6 +45,10 @@ import { pageMetadata } from "@/lib/seo/metadata";
  * ARCHITECTURE §16's allowlist: settings, data export and account
  * deletion are the same page in v0 — "the full Privacy center" is out
  * of v0's scope).
+ *
+ * open: MinimalHeader lands at consolidate (WP02). Maintenance.dc.html's header is the logo and the account-menu
+ * avatar only; WP02 builds that `MinimalHeader` in its own lane. At consolidate this inline header is replaced by
+ * `<MinimalHeader locale={locale} />` and the two-link header test below changes with it.
  *
  * Zero network requests (T041 validation): no client component, no
  * data fetching, no theme or locale menu (both are optional UI this
@@ -95,21 +101,13 @@ export default async function MaintenancePage({
           </nav>
         </div>
       </header>
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 px-5 py-20 text-center sm:px-6">
-        <h1 className="font-display text-[clamp(30px,6.5vw,42px)] font-bold tracking-tight text-text">
-          {t(locale, "content", "maintenance.heading")}
-        </h1>
-        <p className="max-w-[560px] text-[17px] leading-relaxed text-muted">
-          {t(locale, "content", "maintenance.body")}
-        </p>
-        <p className="max-w-[560px] text-[15px] leading-relaxed text-muted">
-          {t(locale, "content", "maintenance.rights")}
-        </p>
-        <p className="text-sm text-muted">
-          {t(locale, "content", "maintenance.contact")}{" "}
-          <a href="mailto:hola@techlatam.dev" className="text-accent-text underline">
-            hola@techlatam.dev
-          </a>
+      {/* Maintenance.dc.html: a full-height centred column, min height 640, padding 48/24, gap 16, no cards. */}
+      <main className="box-border flex min-h-[640px] leading-[normal] flex-1 flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+        <h1 className={pageTitleClass(36)}>{t(locale, "content", "maintenance.heading")}</h1>
+        <p className="m-0 text-[16px] leading-[1.6] text-muted">{t(locale, "content", "maintenance.body")}</p>
+        <p className="m-0 text-[15px] leading-[1.6] text-muted">{t(locale, "content", "maintenance.rights")}</p>
+        <p className="m-0 text-[14px] leading-[1.6] text-muted">
+          {t(locale, "content", "maintenance.contact")} hola@techlatam.dev
         </p>
       </main>
     </div>

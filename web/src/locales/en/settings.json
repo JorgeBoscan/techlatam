@@ -4,7 +4,7 @@
     "account": {
       "heading": "Account",
       "emailLabel": "Email",
-      "emailHint": "From your Google account. It can't be changed here."
+      "emailHint": "From your Google account. It can’t be changed here."
     },
     "languageTheme": {
       "heading": "Language and theme",
@@ -14,7 +14,12 @@
       "languageOptions": { "en": "English", "es": "Español", "pt": "Português" },
       "themeOptions": { "system": "System", "light": "Light", "dark": "Dark" },
       "savedNotice": "Saved.",
-      "errorNotice": "We couldn't save that. Nothing changed — try again."
+      "errorNotice": "We couldn’t save that. Nothing changed — try again."
+    },
+    "privacy": {
+      "heading": "Privacy",
+      "body": "Download your data or delete your account.",
+      "link": "Open the Privacy center"
     },
     "tokens": {
       "heading": "AI assistant tokens",
@@ -35,7 +40,7 @@
     },
     "delete": {
       "heading": "Delete my account",
-      "body": "Deletes your profile, preferences, tokens and application statuses now, and signs you out everywhere. You'll get a confirmation email. This can't be undone.",
+      "body": "Deletes your profile, preferences, tokens and application statuses now, and signs you out everywhere. You’ll get a confirmation email. This can’t be undone.",
       "button": "Delete my account",
       "dialog": {
         "title": "Delete your account?",
@@ -52,7 +57,7 @@
     },
     "deleted": {
       "title": "Your account is being deleted",
-      "body": "We're removing your profile, preferences, tokens and application statuses now. You'll get a confirmation email once it's done. You've been signed out everywhere.",
+      "body": "We’re removing your profile, preferences, tokens and application statuses now. You’ll get a confirmation email once it’s done. You’ve been signed out everywhere.",
       "home": "Back to TechLatam"
     }
   },
@@ -61,7 +66,7 @@
     "saveButton": "Save profile",
     "cancelButton": "Cancel",
     "savedNotice": "Saved.",
-    "errorNotice": "We couldn't save your changes. Your edits are still here — try again.",
+    "errorNotice": "We couldn’t save your changes. Your edits are still here — try again.",
     "draftNotice": "Showing your unsaved changes from last time.",
     "discardDraft": "Discard and reload saved values",
     "emptyHint": "Nothing saved yet. Fill in what you can — you can always come back and add more later.",

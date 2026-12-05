@@ -3,95 +3,79 @@
 import { Suspense } from "react";
 
 import { useAppSession } from "@/components/providers/session-provider";
-import { LocaleMenu } from "@/components/shell/locale-menu";
-import { ThemeMenu } from "@/components/shell/theme-menu";
-import { DialogClose, DialogContent, DialogRoot, DialogTitle } from "@/components/ui/dialog";
+import { LanguageSelect } from "@/components/shell/language-select";
+import { DRAWER_LINK_CLASS, ShellDrawer } from "@/components/shell/shell-drawer";
+import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { t } from "@/i18n/dictionaries";
-import type { Locale } from "@/i18n/locales";
-import type { ThemePreference } from "@/i18n/theme";
+import { type Locale, localePath } from "@/i18n/locales";
 
+import { initialOf } from "./account-menu";
 import { accountMenuLinks } from "./nav-items";
 
 /**
- * The phone "Menu" panel (F9, T061): the account menu's contents —
- * Settings, Privacy centre, language, theme, Sign out — opened by the
- * tab bar's fifth item. Built on the Dialog primitive (full screen
- * below 640 px, same as every other dialog in this codebase), which
- * supplies the focus trap, Escape-to-close and body scroll lock T061's
- * "keyboard operable and dismissible" validation needs.
+ * The phone drawer of the signed-in shell (docs/design/pages/Today.dc.html
+ * `menuOpen`): the logo and a close button, who is signed in, Settings /
+ * Privacy center / FAQ, a separator and Sign out in `danger`, then the language
+ * select and the theme toggle. Opened by the bar's menu button and by the tab
+ * bar's fifth tab. Radix supplies the focus trap, Escape and focus return.
  */
 export function MobileMenuPanel({
   locale,
   open,
   onOpenChange,
-  themePreference,
-  onThemeChange,
 }: {
   readonly locale: Locale;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly themePreference: ThemePreference;
-  readonly onThemeChange: (preference: ThemePreference) => void;
 }): React.ReactElement {
-  const { signOut } = useAppSession();
-  const links = accountMenuLinks(locale);
+  const { session, signOut } = useAppSession();
+  const email = session?.identity.email;
 
   return (
-    <DialogRoot open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined}>
-        <div className="flex items-center justify-between pb-4">
-          <DialogTitle className="font-display text-lg font-semibold text-text">
-            {t(locale, "account", "menuPanel.title")}
-          </DialogTitle>
-          <DialogClose
-            aria-label={t(locale, "account", "menuPanel.close")}
-            className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-border bg-surface text-text"
+    <ShellDrawer
+      locale={locale}
+      open={open}
+      onOpenChange={onOpenChange}
+      homeHref={localePath(locale)}
+      homeLabel={t(locale, "nav", "home")}
+    >
+      <div className="flex items-center gap-3 px-1 pt-1 pb-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft font-bold text-accent-text">
+          {initialOf(email)}
+        </span>
+        <span className="min-w-0 text-[13px] break-all text-muted">{email}</span>
+      </div>
+      <nav aria-label={t(locale, "nav", "header.menuLabel")} className="flex flex-col gap-0.5">
+        {accountMenuLinks(locale).map((item) => (
+          <a
+            key={item.key}
+            href={item.href}
+            onClick={() => {
+              onOpenChange(false);
+            }}
+            className={`${DRAWER_LINK_CLASS} text-text`}
           >
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </DialogClose>
-        </div>
-
-        <nav aria-label={t(locale, "account", "menuPanel.title")} className="flex flex-col gap-1">
-          {links.map((item) => (
-            <a
-              key={item.key}
-              href={item.href}
-              className="flex min-h-11 items-center rounded-[8px] px-3 text-[15px] font-medium text-text"
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
-          <Suspense fallback={null}>
-            <LocaleMenu locale={locale} />
-          </Suspense>
-          <ThemeMenu locale={locale} current={themePreference} onChange={onThemeChange} />
-        </div>
-
+            {item.label}
+          </a>
+        ))}
+        <div role="separator" className="mx-1 my-1.5 h-px bg-border" />
         <button
           type="button"
           onClick={() => {
             onOpenChange(false);
             signOut();
           }}
-          className="mt-4 min-h-11 rounded-[8px] border border-border px-4 text-[15px] font-medium text-text"
+          className={`${DRAWER_LINK_CLASS} w-full text-left text-danger`}
         >
           {t(locale, "account", "accountMenu.signOut")}
         </button>
-      </DialogContent>
-    </DialogRoot>
+      </nav>
+      <div className="mt-2 flex items-center gap-2 border-t border-border px-1 pt-3">
+        <Suspense fallback={null}>
+          <LanguageSelect locale={locale} />
+        </Suspense>
+        <ThemeToggle locale={locale} />
+      </div>
+    </ShellDrawer>
   );
 }

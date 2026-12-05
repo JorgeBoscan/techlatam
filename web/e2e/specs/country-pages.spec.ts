@@ -117,3 +117,32 @@ test.describe("country pages render with no JavaScript (F19/NFR-010)", () => {
     await context.close();
   });
 });
+
+// C-003/F19 (WP06, v0-11): the redesigned country pages and the index show aggregates only. A real browser, the
+// built export, every locale: no link to a job, a posting or a signed-in page, and no heading beyond the page's own
+// section titles. Companion to `npm run check:no-job-text`, which scans the exported HTML for job-title-shaped text.
+test.describe("country pages show no job text (C-003)", () => {
+  const PAGES = [
+    ...LOCALES.map((locale) => ({ path: `/${locale}/countries`, name: `${locale} index` })),
+    ...LOCALES.flatMap((locale) =>
+      ["mexico", "brasil", "chile"].map((slug) => ({
+        // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
+        path: `/${locale}/${MEXICO.segment[locale]}/${slug}`,
+        name: `${locale} ${slug}`,
+      })),
+    ),
+  ];
+  for (const { path, name } of PAGES) {
+    test(`${name}: no link to a job or a signed-in page, and no third-party host`, async ({ page }) => {
+      await page.goto(path);
+      const hrefs = await page
+        .locator("main a[href]")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const href of hrefs) {
+        expect(href, `${name}: ${href}`).toMatch(/^\/(en|es|pt)(\/|$)/);
+        expect(href, `${name}: ${href}`).not.toMatch(/\/(jobs|today|applications|profile|settings)(\/|$)/);
+      }
+    });
+  }
+});

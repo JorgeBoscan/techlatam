@@ -1,7 +1,7 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import { render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -62,64 +62,114 @@ describe("LocaleMenu", () => {
     usePathname.mockReturnValue("/en/tech-jobs/brazil");
     const user = userEvent.setup();
     render(<LocaleMenu locale="en" />);
-    await user.click(screen.getByRole("button", { name: "Language" }));
-    await user.click(screen.getByRole("menuitem", { name: "Switch to Español" }));
+    await user.click(screen.getByRole("button", { name: "English — Language" }));
+    await user.click(screen.getByRole("option", { name: "Español" }));
     expect(push).toHaveBeenCalledWith("/es/empleos-tecnologia/brasil?page=2");
   });
 
   it("is reachable by role and labelled", () => {
     render(<LocaleMenu locale="es" />);
-    expect(screen.getByRole("button", { name: "Idioma" }).textContent).toBe("Español");
+    expect(screen.getByRole("button", { name: "Español — Idioma" }).textContent).toBe("Español");
   });
 
   it("switching to another locale navigates to the same page, preserving the query", async () => {
     const user = userEvent.setup();
     render(<LocaleMenu locale="es" />);
-    await user.click(screen.getByRole("button", { name: "Idioma" }));
-    await user.click(screen.getByRole("menuitem", { name: "Cambiar a English" }));
+    await user.click(screen.getByRole("button", { name: "Español — Idioma" }));
+    await user.click(screen.getByRole("option", { name: "English" }));
     expect(push).toHaveBeenCalledWith("/en/sources?page=2");
   });
 
   it("persists the choice to localStorage", async () => {
     const user = userEvent.setup();
     render(<LocaleMenu locale="es" />);
-    await user.click(screen.getByRole("button", { name: "Idioma" }));
-    await user.click(screen.getByRole("menuitem", { name: "Cambiar a English" }));
+    await user.click(screen.getByRole("button", { name: "Español — Idioma" }));
+    await user.click(screen.getByRole("option", { name: "English" }));
     expect(window.localStorage.getItem("tl.locale")).toBe("en");
   });
 
   it("does not navigate when the current language is reselected", async () => {
     const user = userEvent.setup();
     render(<LocaleMenu locale="es" />);
-    await user.click(screen.getByRole("button", { name: "Idioma" }));
-    await user.click(screen.getByRole("menuitem", { name: "Cambiar a Español" }));
+    await user.click(screen.getByRole("button", { name: "Español — Idioma" }));
+    await user.click(screen.getByRole("option", { name: "Español" }));
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("is operable by keyboard alone: Enter opens the menu, arrow keys move, Enter selects", async () => {
+  it("is operable by keyboard alone: Enter opens the list on the selected language, arrows move, Enter selects", async () => {
     const user = userEvent.setup();
     render(<LocaleMenu locale="es" />);
-    const trigger = screen.getByRole("button", { name: "Idioma" });
+    const trigger = screen.getByRole("button", { name: "Español — Idioma" });
     trigger.focus();
     await user.keyboard("{Enter}");
-    // The menu opens with its first item (English) already focused.
-    expect(screen.getByRole("menuitem", { name: "Cambiar a English" })).toBeDefined();
+    // The list opens with the selected language (Español) focused.
+    expect(document.activeElement).toBe(screen.getByRole("option", { name: "Español" }));
+    await user.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(screen.getByRole("option", { name: "English" }));
     await user.keyboard("{Enter}");
     expect(push).toHaveBeenCalledWith("/en/sources?page=2");
   });
 
-  // Regression guard for WP20: `min-w-40 p-1` is a class only WP05's
-  // `DropdownMenuContent` primitive applies to its content wrapper — it
-  // was never part of WP04's hand-wired `@radix-ui/react-dropdown-menu`
-  // composition (which set only border/surface/radius classes locally).
-  // If this file reverted to composing Radix directly, the content
-  // would lose this class even though it would still look similar.
-  it("renders its menu content through the dropdown-menu primitive", async () => {
+  // docs/design/pages/NotFound.dc.html: a `aria-haspopup="listbox"` button and
+  // a `role="listbox"` of `role="option"` rows, a check on the selected one.
+  it("is a listbox: the button announces it, the selected option is marked and checked", async () => {
     const user = userEvent.setup();
     render(<LocaleMenu locale="es" />);
-    await user.click(screen.getByRole("button", { name: "Idioma" }));
-    const menu = screen.getByRole("menu");
-    expect(menu.className).toContain("min-w-40");
+    const trigger = screen.getByRole("button", { name: "Español — Idioma" });
+    expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await user.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    const listbox = screen.getByRole("listbox", { name: "Idioma" });
+    expect(
+      within(listbox)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["English", "Español", "Português"]);
+    const selected = within(listbox).getByRole("option", { selected: true });
+    expect(selected.textContent).toBe("Español");
+    expect(selected.querySelector("svg")).not.toBeNull();
+    expect(
+      within(listbox)
+        .getAllByRole("option")
+        .filter((option) => option.querySelector("svg") !== null),
+    ).toHaveLength(1);
+  });
+
+  it("Escape closes the list and returns focus to the button", async () => {
+    const user = userEvent.setup();
+    render(<LocaleMenu locale="es" />);
+    const trigger = screen.getByRole("button", { name: "Español — Idioma" });
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("a click outside closes the list", async () => {
+    const user = userEvent.setup();
+    render(<LocaleMenu locale="es" />);
+    await user.click(screen.getByRole("button", { name: "Español — Idioma" }));
+    await user.click(document.body);
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("the button is a 44 px bordered control and the listbox is 200 px wide with the menu shadow", async () => {
+    const user = userEvent.setup();
+    render(<LocaleMenu locale="es" />);
+    const trigger = screen.getByRole("button", { name: "Español — Idioma" });
+    for (const token of ["h-11", "rounded-[10px]", "border", "bg-surface"]) {
+      expect(trigger.className).toContain(token);
+    }
+    expect(trigger.querySelector("svg")).not.toBeNull();
+    await user.click(trigger);
+    const { className } = screen.getByRole("listbox");
+    for (const token of ["w-[200px]", "rounded-[14px]", "shadow-menu", "p-1.5"]) {
+      expect(className).toContain(token);
+    }
+    for (const option of screen.getAllByRole("option")) {
+      expect(option.className).toContain("min-h-11");
+    }
   });
 
   // Review cycle 2, finding 3: "persists the choice to localStorage"
@@ -139,8 +189,8 @@ describe("LocaleMenu", () => {
     });
     const requestSpy = vi.spyOn(apiClient, "request");
     render(createElement(QueryClientProvider, { client }, createElement(LocaleMenu, { locale: "es" })));
-    await user.click(screen.getByRole("button", { name: "Idioma" }));
-    await user.click(screen.getByRole("menuitem", { name: "Cambiar a English" }));
+    await user.click(screen.getByRole("button", { name: "Español — Idioma" }));
+    await user.click(screen.getByRole("option", { name: "English" }));
     await waitFor(() => {
       const patchCalls = requestSpy.mock.calls.filter(([, method]) => method === "patch");
       expect(patchCalls).toHaveLength(1);

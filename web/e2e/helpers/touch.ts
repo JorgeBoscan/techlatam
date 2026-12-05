@@ -3,10 +3,195 @@ import { expect } from "@playwright/test";
 
 const DEFAULT_SELECTOR = 'a, button, [role="button"], input, select, summary, [tabindex]:not([tabindex="-1"])';
 
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+interface Swept {
+  undersized: Undersized[];
+  interactive: Box[];
+}
+
 interface Undersized {
   selector: string;
   width: number;
   height: number;
+  box: Box;
+}
+
+/** Two boxes touch along `axis` (gap 0..1px, never an overlap) and share some span on the other axis. */
+function touchesOnAxis(a: Box, b: Box, axis: "x" | "y"): boolean {
+  const [aStart, aEnd, bStart, bEnd] =
+    axis === "y" ? [a.top, a.bottom, b.top, b.bottom] : [a.left, a.right, b.left, b.right];
+  const [aOStart, aOEnd, bOStart, bOEnd] =
+    axis === "y" ? [a.left, a.right, b.left, b.right] : [a.top, a.bottom, b.top, b.bottom];
+  const gap = Math.max(bStart - aEnd, aStart - bEnd);
+  const sharesSpan = Math.min(aOEnd, bOEnd) - Math.max(aOStart, bOStart) > 0;
+  // A box's own entry (or one nested in it) has a negative gap, so it never qualifies as its own neighbour.
+  return gap >= -0.01 && gap <= 1 && sharesSpan;
+}
+
+/**
+ * The tight-spacing rule (see expectTouchTargets): a 24px floor on both
+ * axes, and on every axis short of 44px a touching interactive neighbour.
+ */
+function isTightSpacing(u: Undersized, interactive: Box[]): boolean {
+  if (u.width < 24 || u.height < 24) return false;
+  const touches = (axis: "x" | "y"): boolean => interactive.some((n) => touchesOnAxis(u.box, n, axis));
+  return (u.height >= 44 || touches("y")) && (u.width >= 44 || touches("x"));
+}
+
+/**
+ * The sweep, run in the browser through `page.evaluate`. Everything it uses is defined inside it: the function is
+ * serialized across that boundary, so it cannot reach a helper declared outside.
+ */
+// eslint-disable-next-line max-lines-per-function -- runs in the browser; its helpers must live inside it (serialization boundary).
+function sweepInBrowser(sel: string): Swept {
+  const undersized: Undersized[] = [];
+  const scroll = { x: window.scrollX, y: window.scrollY };
+  for (const el of document.querySelectorAll(sel)) {
+    if (isExemptFromSizing(el)) continue;
+    const r = effectiveRect(el);
+    if (r.width < 44 || r.height < 44) {
+      const id = el.id ? `#${el.id}` : "";
+      undersized.push({
+        selector: `${el.tagName.toLowerCase()}${id}`,
+        width: r.width,
+        height: r.height,
+        box: pageBox(r),
+      });
+    }
+  }
+  const interactive = undersized.length > 0 ? neighbourBoxes() : [];
+  window.scrollTo(scroll.x, scroll.y);
+  return { undersized, interactive };
+
+  // Both defined inside evaluate(): this function runs in the browser
+  // via page.evaluate's serialization boundary, which cannot carry a
+  // reference to a helper defined outside it.
+
+  /** Not visible, not rendered, sr-only, or inline prose (see this function's doc comment) — no pointer target to measure, or WCAG 2.2 SC 2.5.8's "Inline" exception applies. */
+  function isExemptFromSizing(el: Element): boolean {
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return true;
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return true;
+    if (style.position === "absolute" && style.clipPath === "inset(50%)") return true;
+    return isInlineProse(el, style);
+  }
+
+  /**
+   * WCAG 2.2 SC 2.5.8's "Inline" exception (see this function's doc
+   * comment): true only when the element both renders as inline flow
+   * (not blockified out of it by a flex/grid ancestor) AND sits among
+   * other text in its immediate parent — i.e. it is part of a
+   * sentence, not the sole content of its container.
+   */
+  function isInlineProse(el: Element, style: CSSStyleDeclaration): boolean {
+    if (style.display !== "inline") return false;
+    const parent = el.parentElement;
+    if (parent === null) return false;
+    let siblingText = "";
+    for (const node of parent.childNodes) {
+      if (node !== el) siblingText += node.textContent ?? "";
+    }
+    return siblingText.trim().length > 0;
+  }
+
+  /** The control's own box, unioned with its wrapping <label>'s box when one exists (see this function's doc comment). */
+  function effectiveRect(el: Element): DOMRect {
+    const own = hitRect(el);
+    const label = el.closest("label");
+    if (label === null) return own;
+    const labelRect = label.getBoundingClientRect();
+    const left = Math.min(own.left, labelRect.left);
+    const top = Math.min(own.top, labelRect.top);
+    const right = Math.max(own.right, labelRect.right);
+    const bottom = Math.max(own.bottom, labelRect.bottom);
+    return new DOMRect(left, top, right - left, bottom - top);
+  }
+
+  /**
+   * The box that really answers a tap on `el`: its own box, grown along each side for as long as
+   * `elementFromPoint` still lands on `el` or something inside it (an invisible `::after` tap area counts, a
+   * margin does not). Probed outward from the box's centre pixel by pixel, and only
+   * for a box that is short of 44px; a box already 44px on both axes is returned as is. Scrolls the element to
+   * the middle of the viewport for the probe (elementFromPoint only sees the viewport); the caller restores it.
+   */
+  function hitRect(el: Element): DOMRect {
+    const own = el.getBoundingClientRect();
+    if (own.width >= 44 && own.height >= 44) return own;
+    el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    const box = el.getBoundingClientRect();
+    const cx = box.left + box.width / 2;
+    const cy = box.top + box.height / 2;
+    const hits = (x: number, y: number): boolean => {
+      // Chrome truncates a point just off the viewport edge onto the edge pixel, so refuse it here.
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+      const found = document.elementFromPoint(x, y);
+      return found !== null && el.contains(found);
+    };
+    if (!hits(cx, cy)) return box;
+    // Whole pixels only: Chrome's hit test rounds a fractional point up, so a fractional probe lands one pixel late.
+    const x0 = Math.floor(cx);
+    const y0 = Math.floor(cy);
+    const reach = (dx: number, dy: number): number => {
+      let k = 0;
+      while (k < 500 && hits(x0 + dx * (k + 1), y0 + dy * (k + 1))) k++;
+      return k;
+    };
+    return new DOMRect(
+      x0 - reach(-1, 0),
+      y0 - reach(0, -1),
+      reach(-1, 0) + reach(1, 0) + 1,
+      reach(0, -1) + reach(0, 1) + 1,
+    );
+  }
+
+  /** Hit boxes of every element a thumb could land on: rendered, not sr-only or clipped, not a scroll region. */
+  function neighbourBoxes(): Box[] {
+    const boxes: Box[] = [];
+    for (const el of document.querySelectorAll(sel)) {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      if (r.width === 0 || r.height === 0 || style.display === "none" || style.visibility === "hidden") continue;
+      if (isSrOnly(el, style) || isOffScreen(r) || isScrollRegion(el, style)) continue;
+      boxes.push(pageBox(hitRect(el)));
+    }
+    return boxes;
+  }
+
+  /** Tailwind's `sr-only` recipe: absolute and clipped (or 1px), a control a sighted thumb never meets. */
+  function isSrOnly(el: Element, style: CSSStyleDeclaration): boolean {
+    if (style.position === "absolute" && style.clipPath === "inset(50%)") return true;
+    const r = el.getBoundingClientRect();
+    return style.position === "absolute" && r.width <= 1 && r.height <= 1 && style.overflow === "hidden";
+  }
+
+  /** Wholly outside the page (a skip link parked at -9999px, a transform off the edge). */
+  function isOffScreen(r: DOMRect): boolean {
+    const x = window.scrollX;
+    return r.right + x <= 0 || r.bottom + window.scrollY <= 0 || r.left + x >= document.documentElement.scrollWidth;
+  }
+
+  /** A rect in page coordinates, so boxes measured after different scrolls compare. */
+  function pageBox(r: DOMRect): Box {
+    return {
+      left: r.left + window.scrollX,
+      top: r.top + window.scrollY,
+      right: r.right + window.scrollX,
+      bottom: r.bottom + window.scrollY,
+    };
+  }
+
+  /** A focusable region that only scrolls (tabindex on an overflow box that has no link role): not a tap target. */
+  function isScrollRegion(el: Element, style: CSSStyleDeclaration): boolean {
+    if (!el.matches('[tabindex]:not([tabindex="-1"])') || el.matches("a, button, input, select, summary")) return false;
+    return /(auto|scroll)/.test(`${style.overflowX} ${style.overflowY}`);
+  }
 }
 
 /**
@@ -94,6 +279,27 @@ interface Undersized {
  *      `job-card.tsx` shape) — such a link is never `display: inline`
  *      in the first place, so condition 2 never gets asked.
  *
+ * TIGHT-SPACING RULE (workspace decision 2026-12-04, option A): the
+ * design's spacing wins, and each target is as large as fits without
+ * overlap. An element below 44px is exempt only when, on EACH axis that
+ * is short of 44px, another visible interactive element touches its box
+ * (gap of at most 1px, never an overlap) and shares some span with it on
+ * the other axis. That proves a neighbour forces the shortfall (the
+ * design's stack of links, e.g. the Legal index). A floor of 24px on BOTH
+ * axes (WCAG 2.2 SC 2.5.8) applies regardless. Isolated links, links with
+ * a gap to their neighbours, links next to non-interactive content and
+ * anything under 24px still fail. Mutation-proved in `helpers.spec.ts`
+ * (`fixtures/tight-spacing-*.html`).
+ *
+ * REAL HIT AREA (workspace, 2026-12-05): a target's size is the area that
+ * answers a tap, not its CSS box. `hitRect` probes `elementFromPoint` outward
+ * from the element, so an invisible `::after` tap area counts (the /connect
+ * docs links: 33px boxes on a 35px pitch, tiled to the pitch). The same hit
+ * boxes decide "touching", so tiled areas with no dead pixel pass, and areas
+ * that leave a gap, an isolated link, or a neighbour that is sr-only,
+ * off-screen, zero-size or a mere scroll region still fail
+ * (`fixtures/tight-spacing-*.html`).
+ *
  * MUTATION-PROVED BOTH DIRECTIONS (`helpers.spec.ts`,
  * `fixtures/inline-sentence-link-*.html`):
  *   - A genuine inline link under 44px now PASSES
@@ -112,68 +318,15 @@ interface Undersized {
  *     restored.
  */
 export async function expectTouchTargets(page: Page, selector: string = DEFAULT_SELECTOR): Promise<void> {
-  const undersized = await page.evaluate((sel: string): Undersized[] => {
-    const results: Undersized[] = [];
-    for (const el of document.querySelectorAll(sel)) {
-      if (isExemptFromSizing(el)) continue;
-      const effective = effectiveRect(el);
-      if (effective.width < 44 || effective.height < 44) {
-        const tag = el.tagName.toLowerCase();
-        const id = el.id ? `#${el.id}` : "";
-        results.push({ selector: `${tag}${id}`, width: effective.width, height: effective.height });
-      }
-    }
-    return results;
+  const { undersized: swept, interactive } = await page.evaluate(sweepInBrowser, selector);
+  expectNoUndersized(swept.filter((u) => !isTightSpacing(u, interactive)));
+}
 
-    // Both defined inside evaluate(): this function runs in the browser
-    // via page.evaluate's serialization boundary, which cannot carry a
-    // reference to a helper defined outside it.
-
-    /** Not visible, not rendered, sr-only, or inline prose (see this function's doc comment) — no pointer target to measure, or WCAG 2.2 SC 2.5.8's "Inline" exception applies. */
-    function isExemptFromSizing(el: Element): boolean {
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return true;
-      const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden") return true;
-      if (style.position === "absolute" && style.clipPath === "inset(50%)") return true;
-      return isInlineProse(el, style);
-    }
-
-    /**
-     * WCAG 2.2 SC 2.5.8's "Inline" exception (see this function's doc
-     * comment): true only when the element both renders as inline flow
-     * (not blockified out of it by a flex/grid ancestor) AND sits among
-     * other text in its immediate parent — i.e. it is part of a
-     * sentence, not the sole content of its container.
-     */
-    function isInlineProse(el: Element, style: CSSStyleDeclaration): boolean {
-      if (style.display !== "inline") return false;
-      const parent = el.parentElement;
-      if (parent === null) return false;
-      let siblingText = "";
-      for (const node of parent.childNodes) {
-        if (node !== el) siblingText += node.textContent ?? "";
-      }
-      return siblingText.trim().length > 0;
-    }
-
-    /** The control's own box, unioned with its wrapping <label>'s box when one exists (see this function's doc comment). */
-    function effectiveRect(el: Element): DOMRect {
-      const own = el.getBoundingClientRect();
-      const label = el.closest("label");
-      if (label === null) return own;
-      const labelRect = label.getBoundingClientRect();
-      const left = Math.min(own.left, labelRect.left);
-      const top = Math.min(own.top, labelRect.top);
-      const right = Math.max(own.right, labelRect.right);
-      const bottom = Math.max(own.bottom, labelRect.bottom);
-      return new DOMRect(left, top, right - left, bottom - top);
-    }
-  }, selector);
-
+/** Fails with the undersized targets and the rule they missed. */
+function expectNoUndersized(undersized: Undersized[]): void {
   expect(
     undersized,
-    `found ${String(undersized.length)} touch target(s) below 44x44px: ${undersized
+    `found ${String(undersized.length)} touch target(s) below 44x44px and not exempt under the tight-spacing rule (needs a touching interactive neighbour on the short axis and at least 24px on both axes): ${undersized
       .map((u) => `${u.selector} (${u.width.toFixed(0)}x${u.height.toFixed(0)}px)`)
       .join(", ")}`,
   ).toEqual([]);

@@ -1,26 +1,24 @@
 {
   "heading": "Minhas candidaturas",
+  "subtitle": "Vagas que você salvou ou nas quais se candidatou, por status. Arraste uma vaga para outra coluna, ou mude o status na própria vaga. Vagas descartadas nunca voltam.",
   "toolbar": {
-    "searchLabel": "Pesquisar",
-    "searchPlaceholder": "Pesquisar por cargo ou empresa",
+    "searchLabel": "Pesquisar por empresa ou cargo",
     "searchScopeNote": "Pesquisa apenas entre as candidaturas já carregadas nesta página.",
     "showClosed": "Mostrar fechadas"
   },
   "view": {
-    "label": "Visualização",
+    "label": "Layout",
     "board": "Quadro",
     "list": "Lista"
   },
   "board": {
-    "columnCount": "{count} candidaturas",
-    "empty": "Nada neste status"
-  },
-  "list": {
-    "groupCount": "{count} candidaturas"
+    "empty": "Arraste uma vaga aqui"
   },
   "card": {
-    "statusMenuLabel": "Status: {status}. Mover {title} na {company}",
-    "moveTo": "Mover para {status}"
+    "statusMenuLabel": "{status}. Mover {title} na {company}",
+    "moveTo": "Mover para {status}",
+    "score": "Pontuação {score}",
+    "meta": "{company} · pontuação {score}"
   },
   "empty": {
     "none": {

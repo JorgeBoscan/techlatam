@@ -4,8 +4,8 @@
 // contain a color value"). Exits non-zero, naming file, line and the
 // offending text, on the first violation found (and reports every one).
 //
-// Allowed exception: public/third-party/google/ (Google's "G" mark keeps
-// its official colors per web/AGENTS.md).
+// Allowed exceptions: public/third-party/google/ (Google's "G" mark keeps
+// its official colors per web/AGENTS.md) and public/favicon.svg (fixed brand art).
 
 import { globSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -132,6 +132,8 @@ function main(): void {
   const exemptFiles = new Set([
     join(webRoot, "src/styles/colors.css"),
     join(webRoot, "src/styles/colors.generated.ts"),
+    // Fixed brand art: the favicon's colors must not change with the theme (docs/design/icons.md). Only this file.
+    join(webRoot, "public/favicon.svg"),
   ]);
   const exemptDir = join(webRoot, "public/third-party/google");
   const findings = findColorViolations(srcDir, publicDir, exemptFiles, exemptDir);

@@ -9,10 +9,12 @@
 #
 #   api   <api-url>/healthz answers 200 and its JSON "status" is exactly "ok".
 #   mcp   <mcp-url> answers exactly 401: closed until sign-in exists, but running.
-#   site  <site-url>/ and <site-url>/en/faq each answer 200 with a text/html
-#         content type and a body byte-for-byte equal to index.html and
-#         en/faq.html in the build folder, so an old page, a 404 page or a
-#         placeholder cannot pass.
+#   site  <site-url>/, <site-url>/en/faq and <site-url>/en/faq/ (a trailing
+#         slash) each answer 200 with a text/html content type and a body
+#         byte-for-byte equal to index.html, en/faq.html and en/faq.html in the
+#         build folder, so an old page, a 404 page or a placeholder cannot
+#         pass. <site-url>/en/nope answers 404 with the body of 404.html (a
+#         missing page must not be a bare S3 error).
 #
 # No redirect is followed and no Accept-Encoding is sent. Every round asks all
 # three; a service that is not ready yet gets another round until all pass or
@@ -27,10 +29,10 @@
 #   CHECK_TOTAL_SECONDS     default 120
 #   CHECK_REQUEST_SECONDS   default 10, the most one request may take
 #   CHECK_INTERVAL_SECONDS  default 5, the wait between rounds
-#   CHECK_ROUND_MIN_SECONDS default 7, the least time that must be left for
+#   CHECK_ROUND_MIN_SECONDS default 9, the least time that must be left for
 #                           another round to start. A round asks the api (1
-#                           second), the mcp (1) and the site (two requests,
-#                           2), and keeps 1 back: 5, plus 2 because the clock
+#                           second), the mcp (1) and the site (four requests,
+#                           4), and keeps 1 back: 7, plus 2 because the clock
 #                           counts whole seconds. A round with less would
 #                           starve a healthy service and report it down. So
 #                           the last CHECK_ROUND_MIN_SECONDS of the total
@@ -60,14 +62,14 @@ for url in "$API" "$SITE" "$MCP"; do
   esac
 done
 [ -d "$BUILD" ] || usage "no build folder: $BUILD"
-for page in index.html en/faq.html; do
+for page in index.html en/faq.html 404.html; do
   [ -f "$BUILD/$page" ] || usage "the build has no $page"
 done
 
 TOTAL="${CHECK_TOTAL_SECONDS:-120}"
 REQUEST="${CHECK_REQUEST_SECONDS:-10}"
 INTERVAL="${CHECK_INTERVAL_SECONDS:-5}"
-ROUND_MIN="${CHECK_ROUND_MIN_SECONDS:-7}"
+ROUND_MIN="${CHECK_ROUND_MIN_SECONDS:-9}"
 for n in "$TOTAL" "$REQUEST" "$INTERVAL" "$ROUND_MIN"; do
   case "$n" in
     '' | *[!0-9]* | 0) usage "a time limit must be a whole number of seconds above 0: $n" ;;
@@ -134,9 +136,19 @@ check_page() { # <requests left, this one included> <path> <file in the build>
   cmp -s "$WORK/body" "$BUILD/$3" || { REASON="$2 is not the page in the build ($3)"; return 1; }
 }
 
+# check_missing <requests left>: a page that does not exist answers 404 with the
+# build's 404 page (CloudFront maps S3's 403 for a missing object to it).
+check_missing() {
+  fetch "$1" "$SITE/en/nope" || return 1
+  [ "$CODE" = 404 ] || { REASON="/en/nope answered $CODE, want 404"; return 1; }
+  cmp -s "$WORK/body" "$BUILD/404.html" || { REASON="/en/nope is not the 404 page in the build"; return 1; }
+}
+
 check_site() {
-  check_page 2 / index.html || return 1
-  check_page 1 /en/faq en/faq.html || return 1
+  check_page 4 / index.html || return 1
+  check_page 3 /en/faq en/faq.html || return 1
+  check_page 2 /en/faq/ en/faq.html || return 1
+  check_missing 1 || return 1
   REASON="$SITE"
 }
 

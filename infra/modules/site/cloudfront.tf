@@ -61,6 +61,21 @@ resource "aws_acm_certificate_validation" "site" {
 # ceiling (infra/modules/README.md's Size section sanctions the split).
 # It is attached below as aws_cloudfront_response_headers_policy.site.
 
+# --- Trailing slash (WP14, FR-007) ------------------------------------------
+#
+# Pages are stored under short keys (en/faq), so /en/faq/ names no object.
+# This viewer-request function drops one trailing slash. CloudFront
+# Functions are free at this volume (no paid resource).
+resource "aws_cloudfront_function" "trailing_slash" {
+  provider = aws.us_east_1
+
+  name    = "${var.name_prefix}-trailing-slash"
+  comment = "Drop one trailing slash so /en/faq/ finds the object en/faq"
+  runtime = "cloudfront-js-2.0"
+  publish = true
+  code    = file("${path.module}/functions/trailing-slash.js")
+}
+
 # --- The distribution: one origin, the bucket (T026, research R5 rewrite) --
 #
 # CloudFront is not in front of the API or MCP surfaces. The original
@@ -107,6 +122,11 @@ resource "aws_cloudfront_distribution" "site" {
     compress                   = true
     response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
 
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.trailing_slash.arn
+    }
+
     # A static export has no query-string-driven content and no cookies
     # to vary on; forwarding neither keeps the cache key as small (and
     # the hit rate as high) as this content allows.
@@ -133,6 +153,15 @@ resource "aws_cloudfront_distribution" "site" {
   # that does not apply to this module's content.
   custom_error_response {
     error_code         = 404
+    response_code      = 404
+    response_page_path = "/404.html"
+  }
+
+  # Behind origin access control S3 answers 403, not 404, for a missing
+  # object (research R-05), so map it too. Same safety as above: only the
+  # bucket sits behind this distribution, so no API error can become HTML.
+  custom_error_response {
+    error_code         = 403
     response_code      = 404
     response_page_path = "/404.html"
   }

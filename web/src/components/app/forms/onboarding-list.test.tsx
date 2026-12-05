@@ -1,11 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as baseRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as JobsQueries from "@/lib/queries/jobs";
 import type { components } from "@/types/api";
 
 import { OnboardingList } from "./onboarding-list";
 
+type JobsModule = typeof JobsQueries;
 type Job = components["schemas"]["Job"];
 type Session = components["schemas"]["Session"];
 
@@ -14,6 +17,7 @@ let mockJobListResult: {
   jobs: Job[];
   isLoading: boolean;
   error: Error | null;
+  hasNextPage?: boolean;
 };
 let mockSessionData: Session | undefined;
 
@@ -21,13 +25,22 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
-vi.mock("@/lib/queries/jobs", () => ({
+// Only the list is mocked; the job card's own status hooks stay real (they need the query client below).
+vi.mock("@/lib/queries/jobs", async (importOriginal) => ({
+  ...(await importOriginal<JobsModule>()),
   useJobList: () => mockJobListResult,
 }));
 
 vi.mock("@/lib/queries/me", () => ({
   useSession: () => ({ data: mockSessionData }),
+  usePreferences: () => ({ data: { country: "CL" } }),
 }));
+
+// The job card carries Save and Discard, which need a query client; the list itself is mocked above.
+function render(element: React.ReactElement): ReturnType<typeof baseRender> {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return baseRender(<QueryClientProvider client={client}>{element}</QueryClientProvider>);
+}
 
 function job(overrides: Partial<Job> = {}): Job {
   return {
@@ -72,18 +85,50 @@ describe("OnboardingList (T067) — the first ranked list and Go to Today", () =
     expect(screen.getByTestId("onboarding-list-loading")).not.toBeNull();
   });
 
-  it("every job carries its source badge, with the score visually separate from the job's own text", () => {
+  it("shows the first three jobs through Today's job card, each with its source and its score", () => {
+    mockJobListResult = {
+      jobs: [1, 2, 3, 4].map((n) =>
+        job({ id: `11111111-1111-4111-8111-11111111111${String(n)}`, title: `Role ${String(n)}` }),
+      ),
+      isLoading: false,
+      error: null,
+    };
+    render(<OnboardingList locale="en" />);
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(screen.queryByText("Role 4")).toBeNull();
+    // FR-035: the source is disclosed on every card, as the attribution the card draws.
+    const tags = screen.getAllByTestId("source-tag");
+    expect(tags).toHaveLength(3);
+    for (const tag of tags) expect(tag.textContent).toContain("via Greenhouse");
+    expect(screen.getAllByRole("img", { name: /82/ })).toHaveLength(3);
+  });
+
+  it("opens with the design's title and a lead that names the country in the page's language", () => {
     mockJobListResult = { jobs: [job()], isLoading: false, error: null };
     render(<OnboardingList locale="en" />);
-    expect(screen.getByTestId("onboarding-job-source").textContent).toBe("via Greenhouse");
-    const scoreBox = screen.getByTestId("onboarding-job-score");
-    expect(scoreBox.textContent).toBe("82");
-    // "Visually separate" asserted structurally: the score sits in its
-    // own container, a sibling of — not nested inside — the paragraph
-    // holding the job's own text.
-    const summary = screen.getByText("Build the thing.");
-    expect(scoreBox.contains(summary)).toBe(false);
-    expect(summary.closest("[data-testid='onboarding-job-score']")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your first list is ready");
+    expect(screen.getByText(/you can apply to from Chile/)).not.toBeNull();
+  });
+
+  it("says how many it found, and adds a plus when more pages exist, never a total it cannot back", () => {
+    mockJobListResult = {
+      jobs: [job(), job({ id: "11111111-1111-4111-8111-111111111112" })],
+      isLoading: false,
+      error: null,
+    };
+    const { unmount } = render(<OnboardingList locale="en" />);
+    expect(screen.getByText(/We found 2 jobs you can apply to/)).not.toBeNull();
+    unmount();
+    mockJobListResult = { jobs: [job()], isLoading: false, error: null, hasNextPage: true };
+    render(<OnboardingList locale="en" />);
+    expect(screen.getByText(/We found 1\+ jobs/)).not.toBeNull();
+  });
+
+  it("offers the assistant card, linking to Connect your AI", () => {
+    mockJobListResult = { jobs: [job()], isLoading: false, error: null };
+    render(<OnboardingList locale="en" />);
+    expect(screen.getByRole("heading", { level: 2, name: "Use it from your AI assistant too" })).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Connect your AI" }).getAttribute("href")).toBe("/en/connect");
   });
 
   it("explains the empty case and offers a route back to preferences, rather than a blank step", async () => {
@@ -110,12 +155,11 @@ describe("OnboardingList (T067) — the first ranked list and Go to Today", () =
     expect(screen.queryByTestId("onboarding-limited-notice")).toBeNull();
   });
 
-  it("completes onboarding by landing on Today, not by setting a local flag", async () => {
-    const user = userEvent.setup();
+  it("completes onboarding by landing on Today, not by setting a local flag", () => {
     mockJobListResult = { jobs: [job()], isLoading: false, error: null };
     render(<OnboardingList locale="en" />);
-    await user.click(screen.getByTestId("onboarding-go-to-today"));
-    expect(pushMock).toHaveBeenCalledWith("/en/today");
+    expect(screen.getByTestId("onboarding-go-to-today").getAttribute("href")).toBe("/en/today");
+    expect(screen.getByTestId("onboarding-list-back").getAttribute("href")).toBe("/en/onboarding/preferences");
   });
 
   it("renders job text as text only — an adversarial title is never interpreted as markup", () => {
@@ -125,7 +169,7 @@ describe("OnboardingList (T067) — the first ranked list and Go to Today", () =
       error: null,
     };
     render(<OnboardingList locale="en" />);
-    expect(screen.queryByRole("img")).toBeNull();
+    expect(document.querySelector("img")).toBeNull();
     expect(screen.getByText("<img src=x onerror=alert(1)>Night Shift Engineer")).not.toBeNull();
   });
 
@@ -150,6 +194,6 @@ describe("OnboardingList (T067) — the first ranked list and Go to Today", () =
     };
     render(<OnboardingList locale="en" />);
     const title = screen.getByText("X".repeat(300));
-    expect(title.className).toContain("break-words");
+    expect(title.className).toContain("wrap-anywhere");
   });
 });

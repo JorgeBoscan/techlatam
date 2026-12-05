@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Negative: a 29px link whose only touching neighbour is a focusable scroll region (tabindex=0, overflow: auto), which is not a tap target. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tight-spacing-fail-scroll-region-neighbour fixture</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      .a {
+        display: block;
+        box-sizing: border-box;
+        width: 240px;
+        height: 29px;
+      }
+      .scroll {
+        width: 240px;
+        height: 60px;
+        overflow: auto;
+      }
+      .scroll div {
+        width: 600px;
+        height: 100px;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="a" href="#1">link 1</a>
+    <div class="scroll" tabindex="0"><div>wide content</div></div>
+  </body>
+</html>

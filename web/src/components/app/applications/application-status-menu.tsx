@@ -15,13 +15,15 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { components } from "@/types/api";
 
+import { CHIP_CLASSES, ChipChevron } from "./application-chip";
 import { consumePendingFocus, markPendingFocus } from "./focus-after-move";
 import { APPLICATION_STATUS_ORDER, type ApplicationStatus } from "./status";
 
 type Job = components["schemas"]["Job"];
 
 /**
- * The board/list card's own move control (T082 step 2): a dropdown
+ * The board/list card's own move control (T082 step 2), drawn as the design's `chip` pill with a chevron (the
+ * design draws the status as a label; no render shows a move control, so this is built from the same chip): a dropdown
  * listing the four OTHER statuses, built on Radix's `DropdownMenu` (the
  * same primitive the account/locale/theme menus use) so arrow-key
  * navigation, type-ahead and Escape-to-close all come for free — this
@@ -80,9 +82,12 @@ export function ApplicationStatusMenu({
             title: job.title,
             company: job.company,
           })}
-          className="min-h-11 rounded-[8px] border border-border bg-surface px-3 text-sm font-medium text-text"
+          className="-my-[9px] inline-flex min-h-11 cursor-pointer items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent-text disabled:cursor-default disabled:opacity-60"
         >
-          {statusLabel}
+          <span className={CHIP_CLASSES}>
+            {statusLabel}
+            <ChipChevron />
+          </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           {otherStatuses.map((candidate) => (

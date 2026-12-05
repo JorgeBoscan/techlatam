@@ -1,26 +1,24 @@
 {
   "heading": "My applications",
+  "subtitle": "Jobs you saved or applied to, by status. Drag a job to another column, or change its status on the job. Discarded jobs never come back.",
   "toolbar": {
-    "searchLabel": "Search",
-    "searchPlaceholder": "Search by title or company",
+    "searchLabel": "Search by company or title",
     "searchScopeNote": "Searches only the applications already loaded on this page.",
     "showClosed": "Show closed"
   },
   "view": {
-    "label": "View",
+    "label": "Layout",
     "board": "Board",
     "list": "List"
   },
   "board": {
-    "columnCount": "{count} applications",
-    "empty": "Nothing in this status"
-  },
-  "list": {
-    "groupCount": "{count} applications"
+    "empty": "Drag a job here"
   },
   "card": {
-    "statusMenuLabel": "Status: {status}. Move {title} at {company}",
-    "moveTo": "Move to {status}"
+    "statusMenuLabel": "{status}. Move {title} at {company}",
+    "moveTo": "Move to {status}",
+    "score": "Score {score}",
+    "meta": "{company} · score {score}"
   },
   "empty": {
     "none": {

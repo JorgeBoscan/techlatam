@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Negative: a 29px link whose only touching neighbour is a screen-reader-only link (1px, clipped). A hidden control forces nothing, so the 29px link fails. Never served by a real build. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>tight-spacing-fail-sr-only-neighbour fixture</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      .a {
+        display: block;
+        box-sizing: border-box;
+        width: 240px;
+        height: 29px;
+      }
+      .skip {
+        position: absolute;
+        top: 29px;
+        left: 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    </style>
+  </head>
+  <body>
+    <a class="a" href="#1">link 1</a>
+    <a class="skip" href="#2">hidden</a>
+  </body>
+</html>

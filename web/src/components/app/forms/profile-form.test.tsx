@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api-client";
-import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
+import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
 
 import { ProfileForm } from "./profile-form";
 
@@ -34,6 +34,21 @@ beforeEach(() => {
   // onboarded and would make every form here look pre-filled.
   setMockRole("admin");
   pushMock.mockClear();
+});
+
+describe("ProfileForm (T065) save failure", () => {
+  it("shows an alert when the save fails, and does not move on", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    setMockRouteFailure("PUT /v1/me/profile", { status: 500, code: "internal" });
+
+    await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
+    await user.click(screen.getByTestId("profile-submit"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("We could not save your profile. Please try again.");
+    expect(pushMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("ProfileForm (T065) — the form and the JSON paste must not diverge", () => {
@@ -117,13 +132,47 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
   // actually present closes that gap — confirmed by hand: with the
   // same mutation applied, this test now fails too (`screen.getByRole`
   // throws).
-  it("has no CV upload control — only the form and the paste method cards", () => {
+  it("draws the design's four method cards; the CV upload is disabled and reads nothing", () => {
     renderForm();
-    expect(screen.getByRole("radio", { name: /fill a short form/i })).not.toBeNull();
-    expect(screen.getByRole("radio", { name: /paste a profile/i })).not.toBeNull();
-    expect(screen.getByText(/we never ask for a cv file/i)).not.toBeNull();
-    expect(screen.queryByText(/upload.*cv/i)).toBeNull();
+    expect(screen.getByRole("radio", { name: "Fill a short form" })).not.toBeNull();
+    expect(screen.getByRole("radio", { name: "Paste a profile" })).not.toBeNull();
+    expect(screen.getByRole("radio", { name: "Connect your AI assistant" })).not.toBeNull();
+    const upload = screen.getByRole("radio", { name: "Upload your CV (after v0)" });
+    expect((upload as HTMLInputElement).disabled).toBe(true);
     expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it("selecting a method moves the choice and swaps the card below it", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Fill a short form" }).checked).toBe(true);
+    expect(screen.getByLabelText("Target titles")).not.toBeNull();
+
+    await user.click(screen.getByRole("radio", { name: "Connect your AI assistant" }));
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Connect your AI assistant" }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Fill a short form" }).checked).toBe(false);
+    expect(screen.queryByLabelText("Target titles")).toBeNull();
+    expect(screen.getByTestId("profile-connect-link").getAttribute("href")).toBe("/en/connect");
+  });
+
+  it("keeps the whole card as the tap target: the card is the radio's label", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByText("Ask any AI to turn your CV into a profile with our prompt, then paste it."));
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Paste a profile" }).checked).toBe(true);
+  });
+
+  it("draws languages as the design does, and says so when it cannot read one", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const languages = screen.getByLabelText("Languages");
+    await user.type(languages, "Spanish (native){Enter}");
+    expect(screen.getByText("Spanish (native)")).not.toBeNull();
+    await user.type(languages, "en:C1{Enter}");
+    expect(screen.getByText("English (C1)")).not.toBeNull();
+    await user.type(languages, "Klingon (native){Enter}");
+    expect((await screen.findByRole("alert")).textContent).toContain("Klingon (native)");
+    expect(screen.queryByText("Klingon (native)", { selector: "span" })).toBeNull();
   });
 
   // Same pairing as above, against the same mutation: a render-nothing
@@ -138,10 +187,15 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
     expect(screen.queryByText(/30.day|cooldown|try again (in|after)/i)).toBeNull();
   });
 
-  it("lets a user skip step 1 without saving anything, advancing straight to preferences", async () => {
+  it("lets a user skip step 1 without saving anything: Skip for now is a link to Today", async () => {
     const user = userEvent.setup();
     renderForm();
-    await user.click(screen.getByTestId("profile-skip"));
-    expect(pushMock).toHaveBeenCalledWith("/en/onboarding/preferences");
+    const skip = screen.getByTestId("profile-skip");
+    expect(skip.tagName).toBe("A");
+    expect(skip.getAttribute("href")).toBe("/en/today");
+    await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
+    expect(pushMock).not.toHaveBeenCalled();
+    const stored = await apiClient.request("/v1/me/profile", "get");
+    expect(stored.target_titles ?? []).toEqual([]);
   });
 });

@@ -235,3 +235,126 @@ func TestGetMe_WithoutIdentityIs401(t *testing.T) {
 		t.Fatalf("got %d %s, want 401 unauthorized", rec.Code, rec.Body)
 	}
 }
+
+// seedQueue inserts n waitlisted accounts that signed up before anyone else, oldest first, and returns their ids.
+func seedQueue(t *testing.T, pool *pgxpool.Pool, n int) []string {
+	t.Helper()
+
+	ids := make([]string, 0, n)
+
+	for i := range n {
+		var id string
+
+		err := pool.QueryRow(context.Background(),
+			`INSERT INTO users (id, email, status, created_at)
+			 VALUES (gen_random_uuid(), $1, 'waitlist', now() - interval '1 day' + $2 * interval '1 minute')
+			 RETURNING id::text`,
+			"queued"+string(rune('a'+i))+"@example.test", i).Scan(&id)
+		if err != nil {
+			t.Fatalf("seed queue: %v", err)
+		}
+
+		ids = append(ids, id)
+	}
+
+	return ids
+}
+
+// Privacy tier (FULL): a waitlisted caller gets its own place as a bare number; nothing about the accounts ahead of
+// it, no id, no email, no count beyond the place itself.
+func TestGetMe_WaitlistedAccountGetsItsLivePlaceAndNothingAboutOthers(t *testing.T) {
+	pool := testPool(t)
+	ahead := seedQueue(t, pool, 2)
+	h := meHandler(pool, realAuth(pool, capOf(0)))
+
+	rec := call(h, http.MethodGet, "/v1/me", "dev-user")
+
+	var s Session
+	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("status %d err %v body %s", rec.Code, err, rec.Body)
+	}
+
+	if s.Status != Waitlist || s.WaitlistPosition == nil || *s.WaitlistPosition != 3 {
+		t.Fatalf("status %q position %v, want waitlist and 3 (two ahead)", s.Status, s.WaitlistPosition)
+	}
+
+	body := rec.Body.String()
+	for _, secret := range append(ahead, "queueda@example.test", "queuedb@example.test") {
+		if strings.Contains(body, secret) {
+			t.Fatalf("body leaks another account (%s): %s", secret, body)
+		}
+	}
+
+	var top json.RawMessage
+	_ = json.Unmarshal(rec.Body.Bytes(), &top)
+
+	want := []string{"email", "id", "locale", "onboarding", "role", "status", "theme", "waitlist_position"}
+	if got := keys(t, top); !slices.Equal(got, want) {
+		t.Fatalf("fields = %v, want exactly %v", got, want)
+	}
+
+	// Someone ahead is activated: the place moves up on the next read.
+	if _, err := pool.Exec(
+		context.Background(),
+		`UPDATE users SET status = 'active' WHERE id = $1`,
+		ahead[0],
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = json.Unmarshal(call(h, http.MethodGet, "/v1/me", "dev-user").Body.Bytes(), &s)
+	if s.WaitlistPosition == nil || *s.WaitlistPosition != 2 {
+		t.Fatalf("after one ahead is activated: %v, want 2", s.WaitlistPosition)
+	}
+
+	// Someone ahead leaves.
+	if _, err := pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, ahead[1]); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = json.Unmarshal(call(h, http.MethodGet, "/v1/me", "dev-user").Body.Bytes(), &s)
+	if s.WaitlistPosition == nil || *s.WaitlistPosition != 1 {
+		t.Fatalf("after one ahead leaves: %v, want 1", s.WaitlistPosition)
+	}
+}
+
+// Admin tier (FULL): the field is for waitlisted callers only. Active users, admins and personal-token callers get
+// none, even with a queue behind and ahead of them, and the field is absent, not null.
+func TestGetMe_NobodyButAWaitlistedCallerCarriesAPlace(t *testing.T) {
+	pool := testPool(t)
+	seedQueue(t, pool, 3)
+
+	u, err := auth.NewAccounts(pool, auth.Uncapped{}, slog.New(slog.NewTextHandler(io.Discard, nil))).
+		Resolve(context.Background(),
+			auth.Claims{Subject: "tok-owner", Email: "tok-owner@example.test", EmailVerified: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	token := auth.Identity{
+		UserID: u.ID.Bytes, Subject: "tok-owner", Method: auth.MethodPersonalToken,
+		Admin: true, Status: auth.StatusActive,
+	}
+
+	cases := []struct {
+		name string
+		h    http.Handler
+		bear string
+	}{
+		{"active user", meHandler(pool, realAuth(pool, auth.Uncapped{})), "dev-user"},
+		{"admin session", meHandler(pool, realAuth(pool, auth.Uncapped{})), "dev-admin"},
+		{"personal token", meHandler(pool, identityAuth(token)), ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := call(tc.h, http.MethodGet, "/v1/me", tc.bear)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status %d: %s", rec.Code, rec.Body)
+			}
+
+			if strings.Contains(rec.Body.String(), "waitlist_position") {
+				t.Fatalf("a non-waitlisted caller carries a place: %s", rec.Body)
+			}
+		})
+	}
+}

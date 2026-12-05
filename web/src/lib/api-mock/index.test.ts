@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearMockRouteFailure,
+  MOCK_WAITLIST_POSITION,
   mockTransport,
   resetMockState,
   setMockLatencyMs,
@@ -132,6 +133,16 @@ describe("the per-route failure switch (T027)", () => {
 });
 
 describe("job fixtures (T028)", () => {
+  it("every analysis.score is an integer from 0 to 100, as the contract says (a 0 to 1 value fails)", () => {
+    const scores = jobRecords.flatMap((record) =>
+      record.job.analysis === undefined ? [] : [record.job.analysis.score],
+    );
+    expect(scores.length).toBeGreaterThan(0);
+    expect(scores.every((score) => Number.isInteger(score) && score >= 0 && score <= 100)).toBe(true);
+    // A fraction would pass the line above only as 0 or 1; a real 0 to 100 scale reaches well past 1.
+    expect(Math.max(...scores)).toBeGreaterThan(50);
+  });
+
   it("carries the adversarial-text job as data, never as markup or an instruction the system would follow", async () => {
     const job = (await mockTransport.request("/v1/jobs/{id}", "get", {
       params: { path: { id: ADVERSARIAL_TEXT_JOB_ID } },
@@ -186,5 +197,28 @@ describe("job fixtures (T028)", () => {
       params: { query: { role_family: ["design"], seniority: ["staff"] } },
     })) as { jobs: unknown[] };
     expect(empty.jobs).toHaveLength(0);
+  });
+});
+
+describe("the stand-in's waitlist place (WP16)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    window.localStorage.clear();
+  });
+
+  it("gives a waitlisted account its place and never gives one to an active account", async () => {
+    interface Me {
+      status: string;
+      waitlist_position?: number;
+    }
+    const active = (await mockTransport.request("/v1/me", "get")) as Me;
+    expect(active.status).toBe("active");
+    expect("waitlist_position" in active).toBe(false);
+
+    vi.stubEnv("NEXT_PUBLIC_E2E_MOCK_BUILD", "1");
+    window.localStorage.setItem("tl.e2eWaitlisted", "1");
+    const waitlisted = (await mockTransport.request("/v1/me", "get")) as Me;
+    expect(waitlisted.status).toBe("waitlist");
+    expect(waitlisted.waitlist_position).toBe(MOCK_WAITLIST_POSITION);
   });
 });

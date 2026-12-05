@@ -1,6 +1,8 @@
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
+import { H2_CLASS } from "./section-heading";
+
 type ItemKey = "item1" | "item2" | "item3" | "item4";
 const ITEM_KEYS: readonly ItemKey[] = ["item1", "item2", "item3", "item4"];
 
@@ -16,11 +18,9 @@ const ITEMS = {
 
 export function LandingFaq({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <section id="faq" className="scroll-mt-20 bg-bg">
-      <div className="mx-auto flex max-w-[820px] flex-col gap-5 px-5 py-14 sm:px-6 min-[820px]:py-[88px]">
-        <h2 className="font-display text-[clamp(30px,6.5vw,42px)] leading-[1.1] font-bold tracking-tight text-text">
-          {t(locale, "landing", "faq.heading")}
-        </h2>
+    <section id="faq" className="scroll-mt-[84px] bg-bg">
+      <div className="mx-auto box-content flex max-w-[820px] flex-col gap-5 px-6 py-14 min-[821px]:py-[88px]">
+        <h2 className={H2_CLASS}>{t(locale, "landing", "faq.heading")}</h2>
         {ITEM_KEYS.map((key) => (
           <FaqItem key={key} locale={locale} itemKey={key} />
         ))}
@@ -33,16 +33,14 @@ function FaqItem({ locale, itemKey }: { readonly locale: Locale; readonly itemKe
   // eslint-disable-next-line security/detect-object-injection -- itemKey: ItemKey is a closed four-member union, never external input.
   const item = ITEMS[itemKey];
   return (
-    <details className="border-b border-border py-4.5">
-      {/* min-h-11: WP23's tail sweep measured this at 28px tall (below
-          NFR-003's 44px floor) — min-h-7 was the pre-existing class.
-          No `flex`/`items-center` here on purpose: `<summary>`'s native
-          disclosure marker relies on its default `display: list-item`,
-          which `display: flex` would silently remove. */}
-      <summary className="min-h-11 cursor-pointer text-[17px] font-semibold text-text">
+    <details className="border-b border-border py-[18px]">
+      {/* The design's summary is 28 px high inside 18 px of padding and shows no marker. The summary is
+          44 px high (NFR-003) and its -8 px vertical margins give the extra back, so the row keeps the
+          design's height and the text stays where the design puts it (Landing.md, A3). */}
+      <summary className="-my-2 min-h-11 cursor-pointer list-none py-2 text-[17px] leading-[normal] font-semibold [&::-webkit-details-marker]:hidden">
         {t(locale, "landing", item.question)}
       </summary>
-      <p className="mt-2.5 text-[15px] leading-relaxed text-muted">{t(locale, "landing", item.answer)}</p>
+      <p className="mt-2.5 text-[15px] leading-[1.6] text-muted">{t(locale, "landing", item.answer)}</p>
     </details>
   );
 }

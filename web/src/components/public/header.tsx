@@ -1,35 +1,40 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 
+import { LandingMenu, PublicDrawer } from "@/components/shell/public-menus";
+import { ThemeKeeper } from "@/components/shell/theme-toggle";
+import { Wordmark } from "@/components/shell/wordmark";
+import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
-import { readStoredTheme, resolveThemePreference, type ThemePreference } from "@/i18n/theme";
 
-import { HeaderActions } from "./header-actions";
-import { DesktopNav, MobileMenuPanel, navItems } from "./header-nav";
-
-function useThemePreference(): [ThemePreference, (next: ThemePreference) => void] {
-  const [preference, setPreference] = useState<ThemePreference>("system");
-  useEffect(() => {
-    const storedTheme = readStoredTheme();
-    setPreference(resolveThemePreference({ ...(storedTheme !== undefined && { storedTheme }) }));
-  }, []);
-  return [preference, setPreference];
-}
+import { BAR, HeaderActions, LocaleFallbackLinks } from "./header-actions";
+import { activeNavKey, DesktopNav, isLandingPath, navItems } from "./header-nav";
 
 /**
- * The public header (T032): wordmark, the one nav item list (header-nav.tsx),
- * the locale/theme menus and sign-in (header-actions.tsx), sticky at the top.
+ * The public header (docs/design/pages/NotFound.dc.html and Main.dc.html):
+ * sticky, a `line` bottom border, the logo, the nav, then the language button,
+ * the theme toggle and Sign in. At 640 px and below it is the phone bar (logo,
+ * theme, Sign in, menu button) and the menu button opens a drawer. The landing
+ * is its own markup in the design: it switches at 820 px and its menu is a
+ * panel under the bar.
  */
 export function PublicHeader({ locale }: { readonly locale: Locale }): React.ReactElement {
+  const pathname = usePathname();
+  const landing = isLandingPath(pathname, locale);
+  const bar = landing ? BAR.landing : BAR.page;
   const [menuOpen, setMenuOpen] = useState(false);
-  const [themePreference, setThemePreference] = useThemePreference();
-  const items = navItems(locale);
+  const items = navItems(locale, landing);
+  const closeMenu = (): void => {
+    setMenuOpen(false);
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-bg">
+      <ThemeKeeper />
       {/* Keyboard skip link (T032 edge case): the design has no skip link
           of its own, so this header adds one rather than leaving every
           keyboard visitor to tab through the whole nav on every page. */}
@@ -39,42 +44,38 @@ export function PublicHeader({ locale }: { readonly locale: Locale }): React.Rea
       >
         {t(locale, "nav", "header.skipToContent")}
       </a>
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
-        {/* min-h-11: WP23's tail sweep measured this wordmark link at
-            33px tall (below NFR-003's 44px floor) — the same finding and
-            fix as app-header.tsx's own wordmark link (the signed-in
-            header's sibling component). */}
-        <a
-          href={localePath(locale)}
-          aria-label={t(locale, "nav", "home")}
-          className="flex min-h-11 items-center gap-2.5 font-display text-[22px] font-bold tracking-tight text-text"
-        >
-          <span>
-            Tech<span className="text-accent-text">Latam</span>
-          </span>
-        </a>
-
-        <DesktopNav locale={locale} items={items} />
-
+      {/* The design's inner box is content-box: 1200 px of content plus the
+          24 px padding each side, so the logo sits at x=120 at 1440 px. */}
+      <div
+        className={cn(
+          "mx-auto box-content flex max-w-[1200px] items-center justify-between",
+          landing
+            ? "flex-wrap gap-4 px-6 py-3.5"
+            : "gap-2 px-4 py-3 min-[641px]:flex-wrap min-[641px]:gap-4 min-[641px]:px-6 min-[641px]:py-3.5",
+        )}
+      >
+        <Wordmark href={localePath(locale)} label={t(locale, "nav", "home")} />
+        <DesktopNav locale={locale} items={items} activeKey={activeNavKey(pathname, locale)} className={bar.nav} />
         <HeaderActions
           locale={locale}
-          themePreference={themePreference}
-          onThemeChange={setThemePreference}
+          landing={landing}
           menuOpen={menuOpen}
-          onToggleMenu={() => {
+          onOpenMenu={() => {
             setMenuOpen((open) => !open);
           }}
         />
       </div>
-
-      {menuOpen && (
-        <MobileMenuPanel
-          locale={locale}
-          items={items}
-          onNavigate={() => {
-            setMenuOpen(false);
-          }}
-        />
+      {/* With JavaScript off the language control in the menu is out of reach,
+          so a phone gets the plain links here (FR-008, NFR-010). */}
+      <noscript>
+        <div className={cn("px-4 pb-2", bar.phoneOnly)}>
+          <LocaleFallbackLinks locale={locale} />
+        </div>
+      </noscript>
+      {landing ? (
+        menuOpen && <LandingMenu locale={locale} items={items} onClose={closeMenu} />
+      ) : (
+        <PublicDrawer locale={locale} items={items} open={menuOpen} onClose={closeMenu} />
       )}
     </header>
   );

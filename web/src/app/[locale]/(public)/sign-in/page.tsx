@@ -22,8 +22,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
  * and renders inside the public shell ((public)/layout.tsx), which
  * already provides the surrounding `<main>`.
  *
- * The waitlist state (F1's user cap, Waitlist.dc.html) is out of scope:
- * PRD §12.1 lists it under "Later". This page never renders it.
+ * The waitlist state (F1's user cap, Waitlist.dc.html) is not drawn here: the session provider shows it in place of
+ * this card (`WaitlistNotice`, `insideMain`) when the signed-in account is waitlisted.
  */
 export default async function SignInPage({
   params,
@@ -32,7 +32,7 @@ export default async function SignInPage({
   const locale = assertSupportedLocale(rawLocale);
 
   return (
-    <div className="flex justify-center px-5 py-10 sm:px-6">
+    <div className="flex justify-center px-4 py-6 min-[641px]:px-6 min-[641px]:py-10">
       <SignInCard locale={locale} />
     </div>
   );

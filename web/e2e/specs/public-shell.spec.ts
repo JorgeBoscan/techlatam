@@ -86,17 +86,14 @@ for (const locale of LOCALES) {
     for (const path of PUBLIC_PATHS) {
       test(`${path}: header shows the exact F9 item set`, async ({ page }) => {
         await page.goto(localeUrl(locale, path));
-        // header-nav.tsx's own breakpoint (`md:flex`/`md:hidden`) is
-        // Tailwind's default `md` (768px) — this project's "phone"
-        // viewport (390px) is below it, "desktop" (1440px) above, so this
-        // mirrors the exact condition the component itself branches on,
-        // not a guess at which Playwright project is active.
-        const isNarrow = (page.viewportSize()?.width ?? 0) < 768;
+        // The landing's header (docs/design/pages/Main.dc.html) swaps the nav
+        // for a menu button at 820 px and below; this project's "phone"
+        // viewport (390px) is below it, "desktop" (1440px) above.
+        const isNarrow = (page.viewportSize()?.width ?? 0) <= 820;
         if (isNarrow) {
-          // The item set lives behind the hamburger below 768px
-          // (MobileMenuPanel only mounts once menuOpen is true) — open
-          // it so this test measures what a phone user actually sees,
-          // not a CSS-hidden duplicate that happens to be first in the DOM.
+          // The item set lives behind the menu button at 820px and below (the
+          // landing's menu panel only mounts once it is open) — open it so
+          // this test measures what a phone user actually sees.
           // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
           await page.getByRole("button", { name: OPEN_MENU_BUTTON_NAME[locale] }).click();
         }
@@ -146,4 +143,36 @@ test("the footer sits at the bottom of the viewport on a short page, with no ver
   expect(scrollHeight).toBeLessThanOrEqual(clientHeight + 1);
   const footerBottom = await page.locator("footer").evaluate((el) => el.getBoundingClientRect().bottom);
   expect(Math.abs(footerBottom - 7000)).toBeLessThan(2);
+});
+
+// NFR-005: nothing on the landing moves while it loads and hydrates. The server-rendered header has
+// to be laid out like the hydrated one (one row), or `main` jumps when the buttons fold up (CLS 0.184
+// on a phone before the header was rebuilt). Runs in both projects, so at 390 and at 1440.
+test("the landing's layout does not shift while it loads", async ({ page }) => {
+  // Scripts arrive late, so the server-rendered page is painted first and hydrates after: a
+  // header laid out differently before hydration then shows as a shift (a fast local load can
+  // hydrate before the first paint and hide it).
+  await page.route("**/*.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  await page.goto("/en");
+  await page.waitForLoadState("networkidle");
+  // `buffered: true` replays every shift since navigation; the observer is created after hydration.
+  const shift = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let total = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const { hadRecentInput, value } = entry as PerformanceEntry & { hadRecentInput: boolean; value: number };
+            if (!hadRecentInput) total += value;
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+        setTimeout(() => {
+          resolve(total);
+        }, 1000);
+      }),
+  );
+  expect(shift).toBeLessThan(0.01);
 });

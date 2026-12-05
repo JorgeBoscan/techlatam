@@ -49,7 +49,7 @@ async function visibleNavigation() {
   // under both roles, not just the two navs (T063 step 2: "extend it to
   // page content ... no additional controls").
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Account" }));
+  await user.click(screen.getByRole("button", { name: "A — Account menu" }));
   const accountMenuItems = screen.getAllByRole("menuitem").map((el) => el.textContent);
 
   return { headerLinks, tabItems, menuButtonLabel: menuButton.textContent, accountMenuItems };
@@ -122,9 +122,9 @@ describe("AppShell renders identical navigation for a user session and an admin 
       "Connect AI",
     ]);
 
-    // Pinned to F9's three account-menu items so this is a real
+    // Pinned to the design's account-menu items so this is a real
     // assertion, not an empty-array coincidence.
-    expect(underUser.accountMenuItems).toStrictEqual(["Settings", "Privacy centre", "Sign out"]);
+    expect(underUser.accountMenuItems).toStrictEqual(["Settings", "Privacy center", "FAQ", "Sign out"]);
 
     // No admin-only control appeared for the admin session: the item
     // count itself is proof, not just "no item happened to say admin".

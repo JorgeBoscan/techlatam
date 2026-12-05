@@ -130,6 +130,9 @@ function handleUpdateJobStatus(id: string, body: UpdateStatusBody): UpdateStatus
   return { id, status: body.status, updated_at: new Date().toISOString() };
 }
 
+/** The place a waitlisted stand-in account holds (`Session.waitlist_position`). */
+export const MOCK_WAITLIST_POSITION = 7;
+
 /**
  * `localStorage.tl.e2eWaitlisted = "1"`, written by a Playwright init script, makes the stand-in answer `GET /v1/me`
  * with a waitlisted account (waitlist.spec.ts). Only in the e2e build, like `tl.e2eRole` (role.ts); the real API is
@@ -147,8 +150,11 @@ function isE2eWaitlisted(): boolean {
 function sessionResponse(): operations["getMe"]["responses"][200]["content"]["application/json"] {
   const state = currentUserState();
   const status = isE2eWaitlisted() ? "waitlist" : state.session.status;
+  // Like the real API: a place only while waitlisted, never for an active account.
+  const place = status === "waitlist" ? { waitlist_position: MOCK_WAITLIST_POSITION } : {};
   return {
     ...state.session,
+    ...place,
     status,
     onboarding: { has_profile: state.hasProfile, has_preferences: state.hasPreferences },
   };

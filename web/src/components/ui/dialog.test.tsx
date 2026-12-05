@@ -2,7 +2,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { DialogContent, DialogRoot, DialogTitle, DialogTrigger } from "./dialog";
+import {
+  DialogCloseButton,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle,
+  DialogTrigger,
+} from "./dialog";
 
 // No @testing-library/jest-dom here: WP01 did not install it, and these
 // assertions read fine against plain DOM/Testing Library APIs
@@ -106,6 +115,83 @@ describe("DialogContent", () => {
     screen.getByRole("dialog");
 
     await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+});
+
+describe("DialogContent look (TokenCreate.dc.html, DiscardDialog.dc.html)", () => {
+  function open(maxWidth?: 480 | 520 | 720, className?: string): HTMLElement {
+    render(
+      <DialogRoot open>
+        <DialogContent maxWidth={maxWidth} className={className}>
+          <DialogHeader>
+            <DialogTitle>Create a token</DialogTitle>
+            <DialogCloseButton label="Close" />
+          </DialogHeader>
+          <DialogDescription>Body</DialogDescription>
+          <DialogFooter>
+            <button type="button">Cancel</button>
+          </DialogFooter>
+        </DialogContent>
+      </DialogRoot>,
+    );
+    return screen.getByRole("dialog");
+  }
+
+  it("is the full-screen surface on phones and the 18 px panel with a menu shadow from 641 px", () => {
+    const { className } = open();
+    for (const phone of ["fixed", "inset-0", "h-full", "w-full", "bg-surface", "p-4"]) {
+      expect(className.split(" ")).toContain(phone);
+    }
+    expect(className).not.toMatch(/(^| )(rounded|border|shadow)/); // none of them below 641 px
+    for (const desktop of [
+      "min-[641px]:rounded-[18px]",
+      "min-[641px]:border",
+      "min-[641px]:border-border",
+      "min-[641px]:shadow-menu",
+      "min-[641px]:p-7",
+      "min-[641px]:top-[72px]",
+    ]) {
+      expect(className.split(" ")).toContain(desktop);
+    }
+  });
+
+  it.each([480, 520, 720] as const)("takes its width from the maxWidth prop (%i)", (width) => {
+    expect(open(width).className).toContain(`min-[641px]:max-w-[${String(width)}px]!`);
+  });
+
+  it("keeps a caller's width class and adds no `!` override when no maxWidth is passed", () => {
+    const { className } = open(undefined, "sm:max-w-2xl");
+    expect(className.split(" ")).toContain("sm:max-w-2xl");
+    expect(className).not.toMatch(/max-w-\[\d+px\]!/); // the `!` class would override it
+  });
+
+  it("falls back to the base width (28 rem) when neither is given", () => {
+    expect(open().className.split(" ")).toContain("sm:max-w-md");
+  });
+
+  it("gives the title 24 px Space Grotesk 700, the body muted 15 px, and a 44 px close button", () => {
+    open();
+    expect(screen.getByRole("heading", { name: "Create a token" }).className).toContain("font-display text-2xl");
+    expect(screen.getByRole("heading", { name: "Create a token" }).className).toContain("font-bold");
+    expect(screen.getByText("Body").className).toContain("text-muted");
+    expect(screen.getByText("Body").className).toContain("text-[15px]");
+    expect(screen.getByRole("button", { name: "Close" }).className).toContain("size-11");
+  });
+
+  it("the close button closes the dialog", async () => {
+    const user = userEvent.setup();
+    render(
+      <DialogRoot defaultOpen>
+        <DialogContent>
+          <DialogTitle>T</DialogTitle>
+          <DialogCloseButton label="Close" />
+        </DialogContent>
+      </DialogRoot>,
+    );
+    await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });

@@ -232,6 +232,32 @@ run "dev_fixture" {
     error_message = "the default behaviour must carry this module's response-headers policy"
   }
 
+  # --- Group 2a: trailing slashes and missing pages (WP14, FR-007) ------
+  assert {
+    condition     = aws_cloudfront_function.trailing_slash.runtime == "cloudfront-js-2.0" && aws_cloudfront_function.trailing_slash.publish
+    error_message = "the trailing-slash function must be published on cloudfront-js-2.0"
+  }
+  assert {
+    condition     = aws_cloudfront_function.trailing_slash.code == file("${path.module}/functions/trailing-slash.js")
+    error_message = "the function's code must be functions/trailing-slash.js, the file the Node test exercises"
+  }
+  assert {
+    condition = (
+      length(aws_cloudfront_distribution.site.default_cache_behavior[0].function_association) == 1 &&
+      tolist(aws_cloudfront_distribution.site.default_cache_behavior[0].function_association)[0].event_type == "viewer-request"
+    )
+    error_message = "the default behaviour must run the trailing-slash function at viewer-request, and only it"
+  }
+  assert {
+    condition = alltrue([
+      for code in [403, 404] : anytrue([
+        for r in aws_cloudfront_distribution.site.custom_error_response :
+        r.error_code == code && r.response_code == 404 && r.response_page_path == "/404.html"
+      ])
+    ])
+    error_message = "both 403 (a missing object behind origin access control) and 404 must answer 404 with /404.html"
+  }
+
   # --- Group 2b: the site's own alias records point at the distribution -
   assert {
     condition     = aws_route53_record.site_a.name == "dev.techlatam.dev"

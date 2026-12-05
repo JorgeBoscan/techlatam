@@ -5,7 +5,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
+import { apiClient } from "@/lib/api-client";
+import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
 
 import { PreferencesForm } from "./preferences-form";
 
@@ -14,26 +15,6 @@ const pushMock = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
-
-/**
- * jsdom has no `ResizeObserver` (unlike a real browser). Radix's
- * `Switch` only needs one — to keep its hidden, form-submittable mirror
- * input in sync — when it detects a `<form>` ancestor (`control.closest
- * ("form")`), which `WorkModesFieldset` has here; `switch.test.tsx`
- * never hits this because it renders `Switch` outside a form. A local
- * stub (not a project-wide one in `vitest.setup.ts`, per that file's
- * own "resist global mocks" rule) unblocks exactly this gap without
- * touching anything this suite actually asserts on.
- */
-class ResizeObserverStub {
-  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op stub is the entire point; jsdom just needs the constructor and these three methods to exist.
-  observe(): void {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-function -- see observe() above.
-  unobserve(): void {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-function -- see observe() above.
-  disconnect(): void {}
-}
-vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 function renderForm() {
   const client = new QueryClient();
@@ -51,49 +32,65 @@ beforeEach(() => {
   pushMock.mockClear();
 });
 
-describe("PreferencesForm (T066) — FR-050's tag inputs, in the one place this WP owns four of them", () => {
-  it("has exactly four tag-input fields, each removing a value individually by keyboard", async () => {
+describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
+  it("draws every field of the design's card: country, city, work modes, employment types, the salary row and the exclusions", () => {
+    renderForm();
+    for (const label of [
+      "Country you live in",
+      "City (for hybrid and on-site jobs)",
+      "Minimum salary",
+      "Currency",
+      "Period",
+      "Basis",
+      "Exclude jobs mentioning (optional)",
+    ]) {
+      expect(screen.getByLabelText(label)).not.toBeNull();
+    }
+    expect(screen.getAllByRole("checkbox").map((box) => box.closest("label")?.textContent)).toEqual([
+      "Remote",
+      "Hybrid",
+      "On-site",
+      "Employee",
+      "Contractor",
+    ]);
+    expect(screen.getByRole("group", { name: "Work modes" })).not.toBeNull();
+    expect(screen.getByRole("group", { name: "Employment types" })).not.toBeNull();
+  });
+
+  it("removes an exclusion by keyboard, one value at a time", async () => {
     const user = userEvent.setup();
     renderForm();
 
-    const titles = screen.getByLabelText("Target titles");
-    await user.type(titles, "Backend Engineer{Enter}");
-    expect(screen.getByText("Backend Engineer")).not.toBeNull();
-
-    const removeButton = screen.getByRole("button", { name: "Remove Backend Engineer" });
+    await user.type(screen.getByLabelText("Exclude jobs mentioning (optional)"), "PHP{Enter}crypto{Enter}");
+    const removeButton = screen.getByRole("button", { name: "Remove PHP" });
     removeButton.focus();
     await user.keyboard("{Enter}");
-    expect(screen.queryByText("Backend Engineer")).toBeNull();
-
-    // The other three tag fields FR-050 names for preferences: each is
-    // reachable by its own label, proving there are four and not three
-    // (a missing field would make this label lookup itself throw).
-    expect(screen.getByLabelText("Languages you work in")).not.toBeNull();
-    expect(screen.getByLabelText("Domains")).not.toBeNull();
-    expect(screen.getByLabelText("Exclude jobs mentioning")).not.toBeNull();
+    expect(screen.queryByText("PHP")).toBeNull();
+    expect(screen.getByText("crypto")).not.toBeNull();
   });
 
   it("surfaces the cap in the UI before any submission, not only once the API rejects it", async () => {
     const user = userEvent.setup();
     renderForm();
 
-    const domains = screen.getByLabelText("Domains");
-    for (let i = 0; i < 21; i += 1) {
-      await user.type(domains, `domain${String(i)}{Enter}`);
+    const excluded = screen.getByLabelText("Exclude jobs mentioning (optional)");
+    for (let i = 0; i < 31; i += 1) {
+      await user.type(excluded, `word${String(i)}{Enter}`);
     }
     const feedback = screen.getAllByRole("status").find((node) => node.textContent !== "");
-    expect(feedback?.textContent).toBe("You can add up to 20 values.");
+    expect(feedback?.textContent).toBe("You can add up to 30 values.");
   });
 
-  it("rejects a salary amount without a currency, explaining why, rather than silently dropping the filter", async () => {
+  it("rejects an amount that is not a number, explaining why, and does not save", async () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText("Minimum salary"), "3000");
+    await user.type(screen.getByLabelText("Minimum salary"), "lots");
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Enter both an amount and a currency, or leave both empty.");
+    expect(alert.textContent).toContain("The amount must be between 0 and 10000000.");
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it("rejects a salary amount outside the documented bounds", async () => {
@@ -101,38 +98,111 @@ describe("PreferencesForm (T066) — FR-050's tag inputs, in the one place this 
     renderForm();
 
     await user.type(screen.getByLabelText("Minimum salary"), "99999999");
-    await user.selectOptions(screen.getByLabelText("Salary currency"), "USD");
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("The amount must be between 0 and 10000000.");
   });
 
-  // Review cycle 1, non-blocking: `languages` was capped at 2 characters
-  // but never checked against the two-letter-lowercase shape the
-  // contract requires, so something like "XY" reached the API and
-  // 400ed instead of being caught here, unlike every other field.
-  it("rejects a language code that is not two lowercase letters, before submission reaches the API", async () => {
+  it("opens with nothing ticked: no work mode or employment type is chosen for the user", () => {
+    renderForm();
+    for (const box of screen.getAllByRole<HTMLInputElement>("checkbox")) expect(box.checked).toBe(false);
+  });
+
+  it("keeps an unreadable amount as typed, so the message points at what the user wrote", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const amount = screen.getByLabelText<HTMLInputElement>("Minimum salary");
+    await user.type(amount, "lots");
+    expect(amount.value).toBe("lots");
+  });
+
+  it("keeps a decimal amount as typed", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const amount = screen.getByLabelText<HTMLInputElement>("Minimum salary");
+    await user.type(amount, "12.5");
+    expect(amount.value).toBe("12.5");
+  });
+
+  it("saves what the account's two documents can hold: Preferences, and the profile's preference half when it is needed", async () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText("Languages you work in"), "XY{Enter}");
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await user.type(screen.getByLabelText("City (for hybrid and on-site jobs)"), "Santiago");
+    await user.click(screen.getByRole("checkbox", { name: "Remote" }));
+    await user.click(screen.getByRole("checkbox", { name: "Contractor" }));
+    await user.type(screen.getByLabelText("Minimum salary"), "4000");
+    await user.selectOptions(screen.getByLabelText("Period"), "year");
+    await user.selectOptions(screen.getByLabelText("Basis"), "net");
+    await user.click(screen.getByTestId("preferences-submit"));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
+    });
+
+    const preferences = await apiClient.request("/v1/me/preferences", "get");
+    expect(preferences).toMatchObject({
+      country: "CL",
+      work_modes: ["remote"],
+      min_salary: { amount: 4000, currency: "USD" },
+    });
+    const profile = await apiClient.request("/v1/me/profile", "get");
+    expect(profile).toMatchObject({
+      location: { country: "CL", city: "Santiago" },
+      employment_types: ["contractor"],
+      min_salary: { amount: 4000, currency: "USD", period: "year", basis: "net" },
+    });
+  });
+
+  it("stores the exclusions in both documents: Preferences' excluded keywords and the profile's exclude keywords", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText("Exclude jobs mentioning (optional)"), "PHP{Enter}crypto{Enter}");
+    await user.type(screen.getByLabelText("City (for hybrid and on-site jobs)"), "Lima");
+    await user.click(screen.getByTestId("preferences-submit"));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
+    });
+
+    expect((await apiClient.request("/v1/me/preferences", "get")).excluded_keywords).toEqual(["PHP", "crypto"]);
+    expect((await apiClient.request("/v1/me/profile", "get")).exclude_keywords).toEqual(["PHP", "crypto"]);
+  });
+
+  it("shows an alert when the save fails, and does not move on", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    setMockRouteFailure("PUT /v1/me/preferences", { status: 500, code: "internal" });
+
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("must be a two-letter language code in lower case");
+    expect(alert.textContent).toBe("We could not save your preferences. Please try again.");
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  // The component's own reassurance legitimately contains the word
-  // "convert" ("we never convert..."), so the negative half of this
-  // check looks for an actual conversion example (two currencies, or an
-  // arrow/equals between amounts) rather than banning the word outright.
+  it("does not create a profile for an account that skipped step 1 and set nothing only a profile can hold", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await user.click(screen.getByTestId("preferences-submit"));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
+    });
+    expect((await apiClient.request("/v1/me", "get")).onboarding).toEqual({
+      has_profile: false,
+      has_preferences: true,
+    });
+  });
+
+  // The design draws no conversion anywhere; the page must not imply one.
   it("never implies a currency conversion anywhere in the salary copy", () => {
     renderForm();
     expect(screen.queryByText(/exchange rate/i)).toBeNull();
     expect(screen.queryByText(/\d\s*(usd|ars|brl|clp|cop|mxn|pen|uyu)\s*(=|→|->)\s*\d/i)).toBeNull();
-    expect(screen.getByText(/we never convert between currencies/i)).not.toBeNull();
+    expect(screen.getByLabelText("Currency")).not.toBeNull();
   });
 
   it("saves and advances to the ranked list when nothing fails validation — preferences are never blocked (F2)", async () => {
@@ -179,10 +249,9 @@ describe("PreferencesForm (T066) — FR-050's tag inputs, in the one place this 
     invalidateSpy.mockRestore();
   });
 
-  it("goes back to step 1 without requiring anything to be filled in", async () => {
-    const user = userEvent.setup();
+  it("goes back to step 1 without requiring anything to be filled in, and skips to Today without saving", () => {
     renderForm();
-    await user.click(screen.getByTestId("preferences-back"));
-    expect(pushMock).toHaveBeenCalledWith("/en/onboarding");
+    expect(screen.getByTestId("preferences-back").getAttribute("href")).toBe("/en/onboarding");
+    expect(screen.getByTestId("preferences-skip").getAttribute("href")).toBe("/en/today");
   });
 });

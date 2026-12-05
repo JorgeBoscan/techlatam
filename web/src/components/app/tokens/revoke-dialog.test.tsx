@@ -58,6 +58,20 @@ describe("RevokeTokenDialog (T091)", () => {
     expect(secondDialog).not.toContain(NEVER_USED.name);
   });
 
+  it("reads like the design: name, then created and last used (or never used), a close button, a danger confirm", async () => {
+    if (!NEVER_USED || !USED) throw new Error("fixture must seed at least two tokens");
+    const user = userEvent.setup();
+    await renderList();
+
+    await openRevokeFor(user, NEVER_USED.id);
+    expect(screen.getByRole("dialog").textContent).toMatch(/· created .+ · never used/);
+    screen.getByRole("button", { name: "Close" });
+    await user.keyboard("{Escape}");
+
+    await openRevokeFor(user, USED.id);
+    expect(screen.getByRole("dialog").textContent).toMatch(/· created .+ · last used .+/);
+  });
+
   it("confirming removes the row without a page reload", async () => {
     if (!NEVER_USED) throw new Error("fixture must seed a token");
     const user = userEvent.setup();

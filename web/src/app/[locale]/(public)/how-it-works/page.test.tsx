@@ -23,13 +23,13 @@ describe("HowItWorksPage", () => {
     screen.getByText("We never apply to a job for you.");
   });
 
-  it("links onward to Sources and FAQ, and to sign-in and connect-ai, with real hrefs (no JavaScript required)", async () => {
+  it("links onward to Sources and FAQ, and to sign-in and connect, with real hrefs (no JavaScript required)", async () => {
     const page = await HowItWorksPage({ params: Promise.resolve({ locale: "en" }) });
     render(page);
     expect(screen.getByRole("link", { name: "Where our jobs come from" }).getAttribute("href")).toBe("/en/sources");
     expect(screen.getByRole("link", { name: "Questions and answers" }).getAttribute("href")).toBe("/en/faq");
     expect(screen.getByRole("link", { name: "Continue with Google" }).getAttribute("href")).toBe("/en/sign-in");
-    expect(screen.getByRole("link", { name: "Connect your AI assistant" }).getAttribute("href")).toBe("/en/connect-ai");
+    expect(screen.getByRole("link", { name: "Connect your AI assistant" }).getAttribute("href")).toBe("/en/connect");
   });
 
   it.each(["es", "pt"] as const)(

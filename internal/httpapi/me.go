@@ -19,6 +19,7 @@ import (
 type MeStore interface {
 	GetUserByID(ctx context.Context, id pgtype.UUID) (store.User, error)
 	GetProfile(ctx context.Context, userID pgtype.UUID) (store.GetProfileRow, error)
+	WaitlistPosition(ctx context.Context, arg store.WaitlistPositionParams) (int32, error)
 }
 
 // GetMe returns the caller's own session: the one place their email goes back
@@ -77,6 +78,17 @@ func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error)
 	// The same test RequireAdmin applies: admin needs a session, whatever the Admin flag says.
 	if id.Admin && id.Method == auth.MethodSession {
 		out.Role = Admin
+	}
+
+	// Only a waitlisted caller gets a place, and only its own: a bare number computed from the caller's own row.
+	if id.Status == auth.StatusWaitlist {
+		pos, err := s.me.WaitlistPosition(ctx, store.WaitlistPositionParams{CreatedAt: u.CreatedAt, ID: u.ID})
+		if err != nil {
+			return Session{}, err
+		}
+
+		place := int(pos)
+		out.WaitlistPosition = &place
 	}
 
 	out.Onboarding.HasProfile = filled(p.CvJson)

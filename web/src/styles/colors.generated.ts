@@ -27,6 +27,8 @@ export const lightColors = {
   "color-warning-soft": "#fef0c7",
   "shadow-menu": "0 8px 24px rgb(20 22 26 / 12%)",
   "color-google-surface": "#ffffff",
+  "color-scrim": "rgb(20 22 26 / 45%)",
+  "color-globe-land": "#8f8878",
 } as const;
 
 export const darkColors = {
@@ -55,6 +57,8 @@ export const darkColors = {
   "color-warning-soft": "#4e1d09",
   "shadow-menu": "0 8px 24px rgb(0 0 0 / 45%)",
   "color-google-surface": "#ffffff",
+  "color-scrim": "rgb(0 0 0 / 60%)",
+  "color-globe-land": "#46505f",
 } as const;
 
 export type ColorName = keyof typeof lightColors;

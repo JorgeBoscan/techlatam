@@ -56,6 +56,8 @@
     "badge": "You are on the waitlist",
     "heading": "Thanks for signing up",
     "body": "TechLatam is open to a limited number of people while it grows. We will email you at {email} as soon as your spot opens.",
+    "place": "Your place",
+    "placeNumber": "#{position}",
     "meanwhile": "Meanwhile you can browse the jobs by country or read how the service works.",
     "countries": "Jobs by country",
     "sources": "Sources",

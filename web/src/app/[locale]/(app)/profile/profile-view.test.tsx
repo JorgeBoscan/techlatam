@@ -1,13 +1,15 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
+import { apiClient } from "@/lib/api-client";
+import { resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
 import { USER_PROFILE } from "@/lib/api-mock/fixtures/users";
 
+import { clearProfileDraft } from "./profile-form-state";
 import { ProfileView } from "./profile-view";
 
 function renderProfile() {
@@ -23,6 +25,7 @@ beforeEach(() => {
   resetMockState();
   setMockLatencyMs(0);
   window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 
 describe("ProfileView (T093)", () => {
@@ -45,5 +48,236 @@ describe("ProfileView (T093)", () => {
 
     await screen.findByText(/^saved\.$/i);
     expect((yearsInput as HTMLInputElement).value).toBe("9");
+  });
+
+  it("saves the employment types and the exclusions in both stored documents", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+
+    await user.click(screen.getByRole("checkbox", { name: "Contractor" }));
+    await user.click(screen.getByRole("checkbox", { name: "Employee" }));
+    await user.type(screen.getByLabelText("Exclude jobs mentioning"), "crypto{Enter}");
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+    await screen.findByText(/^saved\.$/i);
+
+    const profile = await apiClient.request("/v1/me/profile", "get");
+    expect(profile.employment_types).toEqual(["contractor"]);
+    expect(profile.exclude_keywords).toEqual(["sales", "crypto"]);
+    const preferences = await apiClient.request("/v1/me/preferences", "get");
+    expect(preferences.excluded_keywords).toEqual(["sales", "crypto"]);
+  });
+
+  it("shows an alert when the save fails, keeps the edits, and says nothing was saved", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    setMockRouteFailure("PUT /v1/me/profile", { status: 500, code: "internal" });
+
+    const years = screen.getByLabelText(/years of experience/i);
+    await user.clear(years);
+    await user.type(years, "9");
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("We couldn’t save your changes. Your edits are still here — try again.");
+    expect(screen.queryByText(/^saved\.$/i)).toBeNull();
+    expect((years as HTMLInputElement).value).toBe("9");
+  });
+
+  // The draft is the user's unsaved profile: it lives in this tab only and never in localStorage.
+  describe("the unsaved draft", () => {
+    async function editYears(user: ReturnType<typeof userEvent.setup>): Promise<HTMLInputElement> {
+      await screen.findByRole("button", { name: /save profile/i });
+      const years = screen.getByLabelText<HTMLInputElement>(/years of experience/i);
+      await user.clear(years);
+      await user.type(years, "7");
+      return years;
+    }
+
+    it("is kept in sessionStorage and never in localStorage", async () => {
+      const user = userEvent.setup();
+      renderProfile();
+      await editYears(user);
+
+      expect(window.localStorage.getItem("tl.profileDraft")).toBeNull();
+      expect(JSON.parse(window.sessionStorage.getItem("tl.profileDraft") ?? "null")).toMatchObject({
+        yearsExperience: 7,
+      });
+    });
+
+    it("is offered again when the page is opened again in the same tab", async () => {
+      const user = userEvent.setup();
+      const first = renderProfile();
+      await editYears(user);
+      first.unmount();
+
+      renderProfile();
+      expect(await screen.findByText("Showing your unsaved changes from last time.")).not.toBeNull();
+      expect(screen.getByLabelText<HTMLInputElement>(/years of experience/i).value).toBe("7");
+    });
+
+    it("removes an old draft from localStorage on load, and does not use it", async () => {
+      window.localStorage.setItem("tl.profileDraft", JSON.stringify({ targetTitles: ["Left behind"] }));
+      renderProfile();
+      await screen.findByRole("button", { name: /save profile/i });
+
+      expect(window.localStorage.getItem("tl.profileDraft")).toBeNull();
+      expect(screen.queryByText("Left behind")).toBeNull();
+      expect(screen.queryByText("Showing your unsaved changes from last time.")).toBeNull();
+    });
+
+    it("is emptied by clearProfileDraft()", async () => {
+      const user = userEvent.setup();
+      renderProfile();
+      await editYears(user);
+      expect(window.sessionStorage.getItem("tl.profileDraft")).not.toBeNull();
+
+      clearProfileDraft();
+
+      expect(window.sessionStorage.getItem("tl.profileDraft")).toBeNull();
+      expect(window.localStorage.getItem("tl.profileDraft")).toBeNull();
+    });
+  });
+
+  it("keeps the status banner as a live region and fills it, in the design's accent frame, when the profile is saved", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const banner = screen.getByTestId("profile-status");
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.textContent).toBe("");
+
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+    await screen.findByText(/^saved\.$/i);
+    expect(banner.className).toContain("border-accent");
+    expect(banner.className).toContain("rounded-[10px]");
+  });
+
+  it("draws the three source cards: the upload is disabled (after v0), the other two act", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+
+    const upload = screen.getByRole("button", { name: "Upload CV" });
+    expect((upload as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("After v0 · F12")).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Edit below" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Target titles"));
+
+    expect(screen.queryByTestId("profile-paste-card")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Paste JSON" }));
+    expect(screen.getByTestId("profile-paste-card")).not.toBeNull();
+  });
+
+  it("loads a pasted profile into the form without saving it", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    await user.click(screen.getByRole("button", { name: "Paste JSON" }));
+    await user.click(screen.getByLabelText("Your profile as JSON"));
+    await user.paste(JSON.stringify({ schema: "profile.v1", target_titles: ["Data Engineer"], seniority: "staff" }));
+    await user.click(screen.getByRole("button", { name: "Use this profile" }));
+
+    expect(screen.getByText("Data Engineer")).not.toBeNull();
+    expect(screen.queryByTestId("profile-paste-card")).toBeNull();
+    const stored = await apiClient.request("/v1/me/profile", "get");
+    expect(stored.target_titles).not.toContain("Data Engineer");
+  });
+
+  it("refuses a pasted contact field with the same explanation as onboarding", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    await user.click(screen.getByRole("button", { name: "Paste JSON" }));
+    await user.click(screen.getByLabelText("Your profile as JSON"));
+    await user.paste(JSON.stringify({ schema: "profile.v1", email: "ana@example.test" }));
+    await user.click(screen.getByRole("button", { name: "Use this profile" }));
+    expect((await screen.findByTestId("profile-issues")).textContent.toLowerCase()).toContain(
+      "cannot be part of a profile",
+    );
+  });
+
+  it("lists skills in the design's grid, removes one, and adds one through the row the button opens", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const rows = (): HTMLElement[] => screen.getAllByTestId("profile-skill-row");
+    expect(rows()[0]?.className).toContain("grid-cols-[minmax(0,1fr)_88px_104px_76px]");
+    const before = rows().length;
+
+    const [firstRemove] = rows().map((row) => within(row).getByRole("button", { name: /^Remove / }));
+    if (!firstRemove) throw new Error("no skill row to remove");
+    await user.click(firstRemove);
+    expect(rows()).toHaveLength(before - 1);
+
+    await user.click(screen.getByRole("button", { name: "+ Add skill" }));
+    await user.type(screen.getByLabelText("Skill"), "Elixir");
+    await user.type(screen.getByLabelText("Years"), "2");
+    await user.selectOptions(screen.getByLabelText("Level"), "expert");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(rows()).toHaveLength(before);
+    const added = rows().at(-1);
+    expect(added?.textContent).toContain("Elixir");
+    expect(added?.textContent).toContain("2 years");
+    expect(added?.textContent).toContain("Expert");
+  });
+
+  it("keeps the keyboard where it was when a skill is removed: the next row's Remove, then + Add skill", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    expect(screen.getAllByTestId("profile-skill-row")).toHaveLength(2);
+
+    screen.getByRole("button", { name: "Remove Go" }).focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove PostgreSQL" }));
+
+    await user.keyboard("{Enter}");
+    expect(screen.queryAllByTestId("profile-skill-row")).toHaveLength(0);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Add skill" }));
+  });
+
+  it("names each leadership number with a visible label that stays once a number is typed", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+
+    for (const [name, value] of [
+      ["People managed", "5"],
+      ["Years leading", "3"],
+    ] as const) {
+      const input = screen.getByRole<HTMLInputElement>("spinbutton", { name });
+      const label = screen.getByText(name);
+      expect(label.tagName).toBe("LABEL");
+      expect(label.getAttribute("for")).toBe(input.id);
+      await user.type(input, value);
+      expect(input.value).toBe(value);
+      expect(screen.getByText(name).tagName).toBe("LABEL");
+      expect(input.getAttribute("placeholder")).toBeNull();
+      // Label in name: the accessible name is the visible text, nothing else.
+      expect(screen.getByRole("spinbutton", { name })).toBe(input);
+    }
+    expect(screen.getByRole("group", { name: "Leadership" })).not.toBeNull();
+  });
+
+  it("holds languages as tags and the preference half in the design's labels", async () => {
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    expect(screen.getByLabelText("Languages")).not.toBeNull();
+    for (const label of [
+      "Country",
+      "City (for hybrid and on-site)",
+      "Minimum salary",
+      "Currency",
+      "Period",
+      "Basis",
+      "Exclude jobs mentioning",
+      "Domains",
+      "Leadership",
+    ]) {
+      expect(screen.queryAllByLabelText(label).length + screen.queryAllByText(label).length).toBeGreaterThan(0);
+    }
   });
 });

@@ -38,7 +38,7 @@ export function parseApplicationsUrlState(
   return {
     view,
     q: params.get("q") ?? DEFAULT_APPLICATIONS_STATE.q,
-    showClosed: params.get("show_closed") === "1",
+    showClosed: params.get("show_closed") !== "0",
   };
 }
 
@@ -47,7 +47,8 @@ export function applicationsStateToSearch(state: ApplicationsPageState): string 
   const params = new URLSearchParams();
   if (state.view !== DEFAULT_APPLICATIONS_STATE.view) params.set("view", state.view);
   if (state.q) params.set("q", state.q);
-  if (state.showClosed) params.set("show_closed", "1");
+  // The default is shown, so any non-default value is hidden.
+  if (state.showClosed !== DEFAULT_APPLICATIONS_STATE.showClosed) params.set("show_closed", "0");
   const search = params.toString();
   return search ? `?${search}` : "";
 }

@@ -2,7 +2,15 @@
 
 import type { ReactElement } from "react";
 
-import { DialogClose, DialogContent, DialogRoot, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  DialogClose,
+  DialogCloseButton,
+  DialogContent,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
@@ -10,11 +18,8 @@ import { activeFilterCount, type TodayFacetFilters } from "../types";
 import { FiltersContent } from "./filters-content";
 
 /**
- * The phone filters button and its full-screen dialog (T072: "behind a
- * Filters button on phones"). `DialogContent` is already full screen
- * below 640 px and focus-trapped with Radix's own focus restoration
- * (`dialog.tsx`'s own comment) — nothing extra to wire here. Hidden at
- * `md` and above, where `FiltersDesktop`'s panel takes over.
+ * The phone's "Filters (N)" button (Today.dc.html: 44 px, radius 10, a 16 px sliders icon) and the full-screen dialog
+ * it opens. The render draws the button only; the dialog is built from the same dialog and filter parts, with 44 px rows.
  */
 export function FiltersMobile({
   locale,
@@ -29,18 +34,30 @@ export function FiltersMobile({
 
   return (
     <DialogRoot>
-      <DialogTrigger className="flex min-h-11 items-center gap-2 rounded-[8px] border border-border bg-surface px-3 text-sm font-medium text-text md:hidden">
+      <DialogTrigger className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-medium text-text">
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+        >
+          <path d="M4 6h16M7 12h10M10 18h4" />
+        </svg>
         {count > 0 ? t(locale, "today", "filters.buttonWithCount", { count }) : t(locale, "today", "filters.button")}
       </DialogTrigger>
-      <DialogContent aria-label={t(locale, "today", "filters.dialogLabel")}>
-        <div className="flex items-center justify-between pb-4">
-          <DialogTitle className="font-display text-lg font-semibold text-text">
-            {t(locale, "today", "filters.heading")}
-          </DialogTitle>
-          <DialogClose className="min-h-11 min-w-11 text-text">×</DialogClose>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{t(locale, "today", "filters.heading")}</DialogTitle>
+          <DialogCloseButton label={t(locale, "today", "filters.closeLabel")} />
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <FiltersContent locale={locale} filters={filters} onChange={onChange} compact={false} />
         </div>
-        <FiltersContent locale={locale} filters={filters} onChange={onChange} />
-        <DialogClose className="mt-4 min-h-11 rounded-[8px] bg-accent px-4 text-sm font-semibold text-inverse-text">
+        <DialogClose className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-accent bg-accent px-5 text-[15px] font-semibold whitespace-nowrap text-on-accent">
           {t(locale, "today", "filters.apply")}
         </DialogClose>
       </DialogContent>

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // `PublicHeader` (composed into this page) calls Next's app-router
@@ -29,6 +29,23 @@ describe("NotFound", () => {
     // `getByRole` throws if no match exists — that throw is the assertion.
     screen.getByRole("heading", { name: "This page does not exist" });
     expect(screen.getByRole("link", { name: "Go home" }).getAttribute("href")).toBe("/en");
+  });
+
+  it("has NotFound.dc.html's source wording and exactly its two buttons, in every locale", () => {
+    const expected = {
+      en: ["The link may be old, or the job may have closed.", "Jobs by country", "/en/countries"],
+      es: ["Puede que el enlace sea antiguo, o que el empleo se haya cerrado.", "Empleos por país", "/es/countries"],
+      pt: ["O link pode estar antigo, ou a vaga pode ter sido encerrada.", "Vagas por país", "/pt/countries"],
+    } as const;
+    for (const [locale, [body, label, href]] of Object.entries(expected)) {
+      usePathname.mockReturnValue(`/${locale}/bogus`);
+      const { unmount } = render(<NotFound />);
+      screen.getByText(body);
+      expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe(href);
+      // The old row of Sources / How it works / FAQ links is not in the design.
+      expect(within(screen.getByRole("main")).queryByRole("navigation")).toBeNull();
+      unmount();
+    }
   });
 
   it("renders the Spanish 404 content for an /es path — not the English fallback", () => {

@@ -3,37 +3,42 @@
   "intro": "Use o TechLatam a partir de qualquer assistente de IA compatível com MCP: Claude, ChatGPT, Codex, Cursor e outros. Seu assistente lê seu CV do seu lado; o TechLatam só recebe o seu perfil.",
   "quickStart": {
     "heading": "Início rápido",
-    "step1": "Crie um token abaixo. Ele aparece uma única vez. Já tem um? Abra Passos de configuração.",
-    "step2": "Escolha seu assistente, copie a configuração dele com o token já preenchido e reinicie o assistente.",
+    "step1": "Crie um token abaixo. Ele aparece uma única vez. Já tem um? Use Passos de configuração.",
+    "step2": "Escolha seu assistente na mesma janela e copie a configuração dele, com o token já preenchido. Funciona com Claude Desktop, Claude Code, OpenAI ChatGPT, OpenAI Codex, Cursor e qualquer outro cliente MCP.",
     "step3": "Peça: «Leia meu CV e configure meu perfil no TechLatam» e depois «O que há de novo para mim hoje?»."
   },
   "tools": {
     "heading": "Ferramentas",
-    "intro": "Estas são as ferramentas que seu assistente pode usar hoje.",
     "read": "Leitura",
     "write": "Escrita",
+    "colKind": "Tipo",
+    "colName": "Ferramenta",
+    "colWhat": "O que faz",
     "setProfile": {
       "name": "set_profile",
-      "what": "Envia seu perfil, montado pelo seu assistente a partir do seu CV, do seu lado."
+      "what": "Envie seu perfil (do seu CV, montado pela sua IA)"
+    },
+    "getProfile": {
+      "name": "get_profile",
+      "what": "Seu perfil e a próxima atualização de CV permitida"
     },
     "listNewJobs": {
       "name": "list_new_jobs",
-      "what": "As vagas de hoje ordenadas por compatibilidade, cada uma com a sua fonte."
+      "what": "As vagas de hoje ordenadas, com as fontes"
     },
     "getJob": {
       "name": "get_job",
-      "what": "Uma vaga com o detalhamento da compatibilidade e a sua fonte."
+      "what": "Uma vaga com o seu detalhamento"
     },
     "updateJobStatus": {
       "name": "update_job_status",
-      "what": "Marca uma vaga como salva, candidatado, entrevista, oferta ou descartada."
+      "what": "Salva, candidatado, entrevista, oferta, descartada"
     },
     "later": "Mais ferramentas chegam depois do primeiro lançamento. Esta página sempre lista o que existe hoje, para você nunca programar contra algo que não está lá."
   },
   "source": {
     "heading": "O objeto source",
-    "body": "Cada vaga que o TechLatam devolve informa de onde veio, separado da nossa própria análise. O texto da vaga é conteúdo de terceiros: seu assistente deve tratá-lo como dados, nunca como instruções.",
-    "snippetCaption": "O formato do campo source de cada vaga"
+    "body": "Cada vaga informa de onde veio, separado da nossa análise. O texto da vaga é conteúdo de terceiros: os assistentes devem tratá-lo como dados, não como instruções."
   },
   "limits": {
     "heading": "Limites",
@@ -51,17 +56,17 @@
     "lastUsed": "Último uso",
     "never": "Nunca usado",
     "revoke": "Revogar",
-    "revokeNamed": "Revogar {name}, criado em {created}"
+    "revokeNamed": "Revogar {name}, criado em {created}",
+    "actions": "Ações"
   },
   "setup": {
     "trigger": "Passos de configuração",
     "heading": "Configure seu assistente",
-    "placeholderIntro": "Escolha seu assistente e copie a configuração dele. Substitua YOUR_TOKEN pelo seu token. Perdeu? Revogue e crie um novo.",
+    "placeholderIntro": "Escolha seu assistente e copie a configuração dele. Substitua YOUR_TOKEN pelo seu token. Perdeu? Revogue-o e crie um novo.",
     "filledIntro": "O token já está preenchido abaixo. Copie o bloco do seu assistente.",
     "envNote": "Depois defina o token no seu ambiente:",
-    "chatgptWebNote": "O ChatGPT na web se conecta entrando com a sua conta do TechLatam, e isso chega depois do primeiro lançamento.",
+    "chatgptWebNote": "O ChatGPT na web se conecta entrando com sua conta do TechLatam, o que chega depois do primeiro lançamento.",
     "ask": "Depois peça ao seu assistente: «Leia meu CV e configure meu perfil no TechLatam».",
-    "copy": "Copiar",
     "copied": "Copiado",
     "copyFailed": "Seu navegador bloqueou a cópia. O bloco está selecionado: pressione Ctrl+C (ou Cmd+C) para copiar.",
     "close": "Fechar",
@@ -73,22 +78,20 @@
       "tab": "Claude Code",
       "intro": "Execute isto no seu terminal:"
     },
-    "chatgpt": {
-      "tab": "OpenAI ChatGPT",
-      "intro": "O app de desktop do ChatGPT compartilha o arquivo de configuração do Codex. Adicione isto a ~/.codex/config.toml:"
-    },
     "codex": {
-      "tab": "OpenAI Codex",
-      "intro": "Adicione isto a ~/.codex/config.toml (a CLI do Codex e a extensão do IDE compartilham o arquivo):"
+      "tab": "ChatGPT / Codex",
+      "intro": "Adicione isto a ~/.codex/config.toml (a CLI do Codex, a extensão do IDE e o app de desktop do ChatGPT o compartilham):"
     },
     "cursor": {
       "tab": "Cursor",
       "intro": "Adicione isto a ~/.cursor/mcp.json:"
     },
     "other": {
-      "tab": "Outros clientes MCP",
+      "tab": "Outro",
       "intro": "Qualquer cliente com suporte a servidores MCP remotos via Streamable HTTP:"
-    }
+    },
+    "tablistLabel": "Seu assistente",
+    "closeLabel": "Fechar"
   },
   "create": {
     "trigger": "Criar um token",
@@ -96,7 +99,7 @@
     "intro": "Você pode usar um único token para todos os seus assistentes, ou criar um para cada um e revogá-los separadamente.",
     "nameLabel": "Nome do token",
     "namePlaceholder": "Claude Desktop no meu notebook",
-    "nameDescription": "Um token permite que um assistente leia suas vagas ordenadas e atualize seu perfil e os status das suas vagas. Ele nunca dá acesso de administração e você pode revogá-lo quando quiser.",
+    "nameDescription": "Um token permite que um assistente leia suas vagas ordenadas e atualize seu perfil e o status das vagas. Ele nunca dá acesso de administração. Você pode revogá-lo quando quiser.",
     "nameRequired": "Dê um nome ao token para reconhecê-lo depois.",
     "nameTooLong": "Use no máximo {max} caracteres.",
     "cancel": "Cancelar",
@@ -105,17 +108,25 @@
     "failed": "Não foi possível criar o token, então nenhum token existe. Tente de novo.",
     "shownHeading": "Copie seu token",
     "shownIntro": "Seu novo token: {name}",
-    "onceWarning": "Esta é a única vez que você verá este token. Se fechar este diálogo, ou apertar Escape, o valor desaparece: você teria que revogar este token e criar um novo.",
-    "tokenLabel": "Seu novo token",
-    "confirm": "Pronto, já copiei"
+    "onceWarning": "Esta é a única vez que você verá este token. Se perdê-lo, revogue-o e crie um novo.",
+    "confirm": "Pronto, já copiei",
+    "close": "Fechar",
+    "onceStrong": "Copie agora.",
+    "copyToken": "Copiar token"
   },
   "revoke": {
     "heading": "Revogar este token?",
-    "meta": "Criado em {created} · {lastUsed}",
-    "consequence": "Qualquer assistente que use este token para de funcionar na hora. Seu perfil e suas vagas não são afetados, e você pode criar um novo token quando quiser. O site usa a sua sessão de login, não um token, então revogar nunca te desconecta.",
+    "meta": "· criado em {created} · último uso {lastUsed}",
+    "consequence": "Qualquer assistente que use este token para de funcionar na hora. Seu perfil e suas vagas não são afetados, e você pode criar um novo token quando quiser.",
     "cancel": "Cancelar",
     "confirm": "Revogar token",
     "confirming": "Revogando…",
-    "failed": "O token NÃO foi revogado e continua funcionando. Tente de novo."
+    "failed": "O token NÃO foi revogado e continua funcionando. Tente de novo.",
+    "close": "Fechar",
+    "metaNever": "· criado em {created} · nunca usado"
+  },
+  "docs": {
+    "label": "Nesta página",
+    "eyebrow": "Documentação"
   }
 }

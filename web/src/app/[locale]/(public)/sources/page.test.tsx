@@ -42,4 +42,26 @@ describe("SourcesPage", () => {
     render(page);
     expect(screen.queryAllByRole("img")).toHaveLength(0);
   });
+
+  it("has exactly the three note cards of Sources.dc.html, and Request removal is the footer's mailto link", async () => {
+    render(await SourcesPage({ params: Promise.resolve({ locale: "en" }) }));
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Refreshed daily",
+      "What we do not use",
+      "Remove my company",
+    ]);
+    expect(screen.getByRole("link", { name: "Request removal" }).getAttribute("href")).toBe(
+      "mailto:hola@techlatam.dev",
+    );
+  });
+
+  it("credits each job board as the design does, and every company job board the same way", async () => {
+    render(await SourcesPage({ params: Promise.resolve({ locale: "en" }) }));
+    const credit = (name: string): string | null | undefined =>
+      screen.getByRole("rowheader", { name }).closest("tr")?.lastElementChild?.textContent;
+    expect(credit("Greenhouse")).toBe("Links to the employer's posting");
+    expect(credit("Pinpoint")).toBe("Links to the employer's posting");
+    expect(credit("Remote OK")).toBe("Link back to Remote OK");
+    expect(credit("Get on Board")).toBe('"via Get on Board", apply there');
+  });
 });

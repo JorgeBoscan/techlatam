@@ -37,4 +37,33 @@ describe("Tabs", () => {
     expect(screen.getByText("Applications content")).not.toBeNull();
     expect(screen.queryByText("Today content")).toBeNull();
   });
+
+  it.each([
+    ["pills", "rounded-full", "data-[state=active]:bg-text"],
+    ["segmented", "rounded-lg", "data-[state=active]:bg-surface"],
+    ["segmentedFill", "flex-auto", "data-[state=active]:bg-surface"],
+  ] as const)("the %s variant styles its triggers", (variant, shape, active) => {
+    render(
+      <TabsRoot defaultValue="a">
+        <TabsList aria-label="Views" variant={variant}>
+          <TabsTrigger value="a">A (3)</TabsTrigger>
+        </TabsList>
+      </TabsRoot>,
+    );
+    const tab = screen.getByRole("tab", { name: "A (3)" });
+    expect(tab.className).toContain(shape);
+    expect(tab.className).toContain(active);
+    expect(tab.className).toContain("min-h-11");
+  });
+
+  it("the pills variant is the default", () => {
+    render(
+      <TabsRoot defaultValue="a">
+        <TabsList aria-label="Views">
+          <TabsTrigger value="a">A</TabsTrigger>
+        </TabsList>
+      </TabsRoot>,
+    );
+    expect(screen.getByRole("tab", { name: "A" }).className).toContain("rounded-full");
+  });
 });

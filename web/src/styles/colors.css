@@ -66,6 +66,14 @@
      --color-surface (which goes dark); this gives the button a light
      backdrop behind the mark instead, without touching the mark itself. */
   --color-google-surface: #ffffff;
+
+  /* WP10 additions (the only color additions in mission v0-11), both from the
+     design sources' renderVals()/hero palette:
+     --color-scrim: the overlay behind dialogs and the phone drawer
+       (`scrim` in every *.dc.html: rgba(20, 22, 26, 0.45) light, rgba(0, 0, 0, 0.6) dark).
+     --color-globe-land: the land points of the landing globe (Main.dc.html `_globePal.land`). */
+  --color-scrim: rgb(20 22 26 / 45%);
+  --color-globe-land: #8f8878;
 }
 
 .dark {
@@ -100,6 +108,9 @@
   /* Same value as :root/.light — see that block's comment. Deliberately
      identical in both themes, not a typo. */
   --color-google-surface: #ffffff;
+
+  --color-scrim: rgb(0 0 0 / 60%);
+  --color-globe-land: #46505f;
 }
 
 /*
@@ -139,5 +150,7 @@
     --color-warning-soft: #4e1d09;
     --shadow-menu: 0 8px 24px rgb(0 0 0 / 45%);
     --color-google-surface: #ffffff;
+    --color-scrim: rgb(0 0 0 / 60%);
+    --color-globe-land: #46505f;
   }
 }

@@ -19,6 +19,7 @@ export const NAMESPACES = [
   "connect",
   "content",
   "countries",
+  "hero",
   "job",
   "onboarding",
   "settings",

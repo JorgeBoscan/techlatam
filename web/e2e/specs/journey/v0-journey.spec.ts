@@ -92,19 +92,14 @@ for (const viewport of VIEWPORTS) {
 
     // 5. Reach Today; every job card carries a source badge — asserted
     // on every card, not the first (T098's own validation line).
-    // `a[target="_blank"][title]` is source-badge.tsx's own link
-    // specifically (`title={source.name}`) — the card's OTHER
-    // `target="_blank"` link, "Open posting" (job-card-actions.tsx), has
-    // no `title`, so this stays unique to the source badge without
-    // depending on translated text, which would not survive the locale
-    // switch this journey starts in.
+    // The card's source tag (`source-tag`, source-badge.tsx) is the one place the source shows on the card.
     await expect(page).toHaveURL(/\/today$/);
     const cards = page.getByRole("article");
     await expect(cards.first()).toBeVisible();
     const cardCount = await cards.count();
     expect(cardCount).toBeGreaterThan(0);
     for (let i = 0; i < cardCount; i += 1) {
-      await expect(cards.nth(i).locator('a[target="_blank"][title]')).toHaveCount(1);
+      await expect(cards.nth(i).getByTestId("source-tag")).toHaveCount(1);
     }
 
     // 6. Open a job detail, change its status, confirm it appears in My

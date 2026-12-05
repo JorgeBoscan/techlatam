@@ -5,6 +5,17 @@ import { createContext, useContext, useId } from "react";
 
 import { cn } from "./cn";
 
+/**
+ * The shared look of a text control (Onboarding.dc.html `input#ob-city`): radius 10, `line` border, `surface`
+ * fill, 12 px side padding, 15 px text, 46 px minimum height. The focus ring is `accent-text`, which keeps
+ * 3:1 against `surface` and `bg` in both themes (contrast.test.ts); the design draws only the browser default.
+ */
+export const CONTROL_CLASSES = cn(
+  "box-border min-h-[46px] w-full rounded-[10px] border border-border bg-surface px-3 py-[11px] text-[15px] text-text",
+  "placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text",
+  "aria-[invalid=true]:border-danger",
+);
+
 interface FieldContextValue {
   controlId: string;
   describedBy: string | undefined;
@@ -90,12 +101,12 @@ function FieldMessages({
   return (
     <>
       {description && (
-        <p id={descriptionId} className="text-sm text-muted">
+        <p id={descriptionId} className="m-0 text-[13px] leading-[1.6] text-muted">
           {description}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="m-0 text-[13px] leading-[1.6] text-danger">
           {errorPrefix && <span>{errorPrefix} </span>}
           {error}
         </p>
@@ -130,8 +141,8 @@ export function Field({
   const describedBy = [descriptionId, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={controlId} className={cn("text-sm font-medium text-text", hideLabel && "sr-only")}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+      <label htmlFor={controlId} className={cn("text-[13px] font-semibold text-text", hideLabel && "sr-only")}>
         {label}
         {required && <span aria-hidden="true"> {requiredMarker ?? "*"}</span>}
       </label>

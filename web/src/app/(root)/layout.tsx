@@ -3,10 +3,12 @@ import "@/styles/globals.css";
 import type { Metadata } from "next";
 
 import { fontVariableClasses } from "@/fonts/fonts";
+import { brandIcons } from "@/lib/seo/brand-icons";
 
 export const metadata: Metadata = {
   title: "TechLatam",
   description: "TechLatam website skeleton.",
+  ...brandIcons,
 };
 
 /**

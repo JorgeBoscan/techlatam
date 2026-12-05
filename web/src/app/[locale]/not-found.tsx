@@ -7,10 +7,11 @@ import { PublicHeader } from "@/components/public/header";
 import { t } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE, isSupportedLocale, type Locale, localePath } from "@/i18n/locales";
 
+import { BUTTON_PRIMARY, BUTTON_SECONDARY, pageTitleClass } from "./(public)/content-page";
+
 /**
  * The localized 404 (T041, FR-013), from `docs/design/pages/NotFound.dc.html`:
- * eyebrow, heading, body, a "Go home" link and a nav to the other public
- * pages, inside the full public shell (`PublicHeader`/`PublicFooter`, the
+ * eyebrow, heading, body and two buttons ("Go home", "Jobs by country"), inside the full public shell (`PublicHeader`/`PublicFooter`, the
  * same components the rest of `(public)/` uses — this file sits outside
  * that route group, so the shell is composed here by hand rather than
  * inherited from `(public)/layout.tsx`, which only wraps routes actually
@@ -68,34 +69,23 @@ export default function NotFound(): React.ReactElement {
       <meta name="robots" content="noindex, nofollow" />
       <PublicHeader locale={locale} />
       <main id="main-content" className="flex-1">
-        <div className="mx-auto flex max-w-[620px] flex-col items-center gap-4 px-5 py-20 text-center sm:px-6">
-          <span className="text-[13px] font-bold uppercase tracking-[0.08em] text-accent-text">
-            {t(locale, "content", "notFound.eyebrow")}
-          </span>
-          <h1 className="font-display text-[clamp(30px,6.5vw,42px)] font-bold tracking-tight text-text">
-            {t(locale, "content", "notFound.heading")}
-          </h1>
-          <p className="text-[17px] leading-relaxed text-muted">{t(locale, "content", "notFound.body")}</p>
-          <a
-            href={root}
-            className="mt-2 inline-flex min-h-12 items-center rounded-[12px] bg-accent px-5 py-3.5 font-semibold text-inverse-text"
-          >
-            {t(locale, "content", "notFound.home")}
-          </a>
-          <nav
-            aria-label={t(locale, "content", "notFound.linksLabel")}
-            className="flex flex-wrap justify-center gap-5 pt-4 text-sm text-muted"
-          >
-            <a href={`${root}/sources`} className="hover:text-text">
-              {t(locale, "nav", "footer.sources")}
-            </a>
-            <a href={`${root}/how-it-works`} className="hover:text-text">
-              {t(locale, "nav", "header.howItWorks")}
-            </a>
-            <a href={`${root}/faq`} className="hover:text-text">
-              {t(locale, "nav", "header.faq")}
-            </a>
-          </nav>
+        {/* NotFound.dc.html: main padding 40/24 (24/16 on a phone), then one centred column, gap 16, padding 80/0. */}
+        <div className="mx-auto w-full max-w-[1200px] px-4 py-6 leading-[normal] min-[641px]:px-6 min-[641px]:py-10">
+          <div className="flex flex-col items-center gap-4 py-20 text-center">
+            <span className="text-[12px] font-bold tracking-[0.08em] text-accent-text uppercase">
+              {t(locale, "content", "notFound.eyebrow")}
+            </span>
+            <h1 className={pageTitleClass(36)}>{t(locale, "content", "notFound.heading")}</h1>
+            <p className="m-0 text-[16px] leading-[1.6] text-muted">{t(locale, "content", "notFound.body")}</p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <a href={root} className={BUTTON_PRIMARY}>
+                {t(locale, "content", "notFound.home")}
+              </a>
+              <a href={`${root}/countries`} className={BUTTON_SECONDARY}>
+                {t(locale, "content", "notFound.countries")}
+              </a>
+            </div>
+          </div>
         </div>
       </main>
       <PublicFooter locale={locale} />

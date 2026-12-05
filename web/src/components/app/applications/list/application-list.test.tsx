@@ -46,14 +46,26 @@ describe("ApplicationList (T083)", () => {
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     // Shared order (saved, applied, interview, offer, closed), not insertion order.
-    expect(headings).toEqual(["Saved2 applications", "Offer1 applications"]);
+    expect(headings).toEqual(["Saved2", "Offer1"]);
   });
 
-  it("renders WP15's cards and the status move menu for every application", () => {
+  it("renders the design's rows and the status move menu for every application", () => {
     const job = at(jobRecords, 34).job;
     renderList([{ job, status: "saved" }]);
 
     expect(screen.getByRole("article")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /saved/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^saved\./i })).toBeTruthy();
+  });
+
+  it("draws 'Company · score N' under the title and discloses the source on every row", () => {
+    const apps: ApplicationEntry[] = [
+      { job: at(jobRecords, 35).job, status: "saved" },
+      { job: at(jobRecords, 36).job, status: "applied" },
+    ];
+    renderList(apps);
+    for (const entry of apps) {
+      expect(screen.getByText(`${entry.job.company} · score ${String(entry.job.analysis?.score)}`)).toBeTruthy();
+    }
+    expect(screen.getAllByTestId("source-tag")).toHaveLength(apps.length);
   });
 });

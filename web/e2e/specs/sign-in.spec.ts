@@ -6,7 +6,7 @@
 // ever contact the real service. The successful path (authorization redirect, state and verifier checks, token request
 // body, refresh, Authorization header on the API call) is covered by the unit tests in `src/lib/auth/`,
 // `src/app/(root)/auth/callback/` and `src/components/providers/session-provider.test.tsx`.
-import type { Page, Request } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { expectNoAccessibilityViolations, expectNoHorizontalPageScroll, expectTouchTargets } from "../helpers";
@@ -369,3 +369,180 @@ test.describe("the waitlist follows Waitlist.dc.html", () => {
     await expect(page).toHaveURL(/\/en\/sources$/);
   });
 });
+
+// Accessibility and public-page privacy of the sign-in page (WP13, F19, NFR-003). It runs at phone and desktop size,
+// in both themes. Measured on the built page; nothing here reaches a sign-in service.
+const THEMES = ["light", "dark"] as const;
+
+async function openSignIn(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
+  await page.addInitScript((value: string) => {
+    localStorage.setItem("tl.theme", value);
+  }, theme);
+  await page.emulateMedia({ colorScheme: theme });
+  await page.goto("/en/sign-in");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to TechLatam");
+}
+
+/** Lowest text contrast in `main` (WCAG 1.4.3, 4.5:1 for these sizes), over the card's own backdrop. */
+async function lowestContrast(page: Page): Promise<{ ratio: number; text: string }> {
+  return page.evaluate(() => {
+    const parse = (value: string): number[] => (/rgba?\(([^)]+)\)/.exec(value)?.[1] ?? "").split(/[ ,/]+/).map(Number);
+    const channel = (c: number): number => {
+      const v = c / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = ([r = 0, g = 0, b = 0]: number[]): number =>
+      0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    const backdrop = (el: Element | null): number[] => {
+      for (let node = el; node; node = node.parentElement) {
+        const color = parse(getComputedStyle(node).backgroundColor);
+        if (color.length >= 3 && (color[3] ?? 1) > 0) return color;
+      }
+      return [255, 255, 255];
+    };
+    let lowest = { ratio: 21, text: "" };
+    for (const el of document.querySelectorAll("main *")) {
+      const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "");
+      if (!own) continue;
+      const [hi = 0, lo = 0] = [luminance(parse(getComputedStyle(el).color)), luminance(backdrop(el))].sort(
+        (a, b) => b - a,
+      );
+      const ratio = (hi + 0.05) / (lo + 0.05);
+      if (Number.isNaN(ratio)) return { ratio: 0, text: `unparsable colour on ${el.tagName}` };
+      if (ratio < lowest.ratio) lowest = { ratio, text: el.textContent.slice(0, 30) };
+    }
+    return lowest;
+  });
+}
+
+/** True for each probe point (centre and four corners, 10 px in, clear of the 8 px radius) that lands on the element. */
+async function tapPointsHit(locator: Locator): Promise<boolean[]> {
+  await locator.scrollIntoViewIfNeeded();
+  return locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const points: [number, number][] = [
+      [r.left + r.width / 2, r.top + r.height / 2],
+      [r.left + 10, r.top + 10],
+      [r.right - 10, r.top + 10],
+      [r.left + 10, r.bottom - 10],
+      [r.right - 10, r.bottom - 10],
+    ];
+    return points.map(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit === el || el.contains(hit);
+    });
+  });
+}
+
+test.describe("sign-in accessibility", () => {
+  for (const theme of THEMES) {
+    test(`${theme}: no axe violations, AA contrast, 44 px targets and no sideways scroll`, async ({ page }) => {
+      await openSignIn(page, theme);
+      await expectNoAccessibilityViolations(page);
+      await expectTouchTargets(page);
+      await expectNoHorizontalPageScroll(page);
+      const worst = await lowestContrast(page);
+      expect(worst.ratio, `lowest contrast ${worst.ratio.toFixed(2)}:1 on "${worst.text}"`).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  test("the Google button is at least 44 px and nothing covers any part of it (elementFromPoint)", async ({ page }) => {
+    await openSignIn(page, "light");
+    const button = page.getByRole("main").getByRole("link", { name: "Continue with Google" });
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await tapPointsHit(button)).toStrictEqual([true, true, true, true, true]);
+  });
+
+  test("the visible words are in each control's accessible name (label in name)", async ({ page }) => {
+    await openSignIn(page, "light");
+    const main = page.getByRole("main");
+    // `exact` makes the whole accessible name equal the visible text: no aria-label can hide or replace it.
+    await expect(main.getByRole("link", { name: "Continue with Google", exact: true })).toBeVisible();
+    await expect(main.getByRole("link", { name: "terms", exact: true })).toBeVisible();
+    await expect(main.getByRole("link", { name: "privacy policy", exact: true })).toBeVisible();
+    await expect(main.locator("img")).toHaveAttribute("alt", "");
+  });
+
+  test("keyboard focus shows a visible ring on the Google button and both links", async ({ page }) => {
+    await openSignIn(page, "light");
+    const main = page.getByRole("main");
+    for (const name of ["Continue with Google", "terms", "privacy policy"]) {
+      const control = main.getByRole("link", { name, exact: true });
+      await control.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(control).toBeFocused();
+      const ring = await control.evaluate((e) => {
+        const s = getComputedStyle(e);
+        return { style: s.outlineStyle, width: Number.parseFloat(s.outlineWidth) };
+      });
+      expect(ring.style, `${name} has no focus outline`).not.toBe("none");
+      expect(ring.width, `${name} focus outline has no width`).toBeGreaterThan(0);
+    }
+  });
+});
+
+test.describe("the public sign-in page keeps to its own words (F19) and keeps no contact details", () => {
+  test("no job title, company, score, description or job link, and no email on the page", async ({ page }) => {
+    const problems: string[] = [];
+    const requests: string[] = [];
+    page.on("console", (message) => problems.push(message.text()));
+    page.on("request", (request) => requests.push(`${request.url()} ${request.postData() ?? ""}`));
+    await openSignIn(page, "light");
+    const body = await page.locator("body").innerText();
+    expect(body).not.toMatch(/\brole #\d|\bscore\b|%\s?match/i);
+    await expect(page.locator('a[href*="/jobs/"]')).toHaveCount(0);
+    await expect(page.locator('script[type="application/ld+json"]:has-text("JobPosting")')).toHaveCount(0);
+    expect(body).not.toContain("@");
+    expect(requests.filter((entry) => entry.includes("/v1/jobs"))).toStrictEqual([]);
+    const stored = await page.evaluate(() =>
+      JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), document.cookie]),
+    );
+    expect(stored).not.toContain("@");
+    expect(problems.join("\n")).not.toContain("@");
+  });
+});
+
+// The page's own gutter (SignIn.dc.html `.tl-main`: padding 40/24, 24/16 at 390) and the wrapper's 40 px (`padding: 40px 0`),
+// measured on the elements that carry them, so the card is not made wider to make up for a different gutter.
+async function pageSpacing(page: Page): Promise<{ page: string[]; wrapper: string[]; cardWidth: number }> {
+  return page.evaluate(() => {
+    const card = document.querySelector<HTMLElement>("main div.rounded-\\[18px\\]");
+    const wrapper = card?.parentElement;
+    const outer = wrapper?.parentElement;
+    if (!wrapper || !outer) throw new Error("no card wrapper");
+    const sides = (e: HTMLElement): string[] => {
+      const s = getComputedStyle(e);
+      return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
+    };
+    return { page: sides(outer), wrapper: sides(wrapper), cardWidth: card.getBoundingClientRect().width };
+  });
+}
+
+for (const [path, label, waitlisted] of [
+  ["/en/sign-in", "the sign-in card", false],
+  ["/en/sign-in", "the waitlist inside the sign-in page", true],
+] as const) {
+  test(`${label} sits in the design's gutter: page padding 24/16 (40/24 on desktop), wrapper 40 px, card as wide as the gutter allows`, async ({
+    page,
+  }) => {
+    if (waitlisted) {
+      await page.addInitScript(() => {
+        localStorage.setItem("tl.e2eWaitlisted", "1");
+      });
+    }
+    await page.goto(path);
+    // The waitlist replaces the sign-in card once the session answers, so wait for the one this case is about.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      waitlisted ? "Thanks for signing up" : "Sign in to TechLatam",
+    );
+    const phone = isPhone(page);
+    const width = page.viewportSize()?.width ?? 0;
+    const spacing = await pageSpacing(page);
+    expect(spacing.page).toStrictEqual(phone ? ["24px", "16px", "24px", "16px"] : ["40px", "24px", "40px", "24px"]);
+    expect(spacing.wrapper).toStrictEqual(["40px", "0px", "40px", "0px"]);
+    expect(spacing.cardWidth).toBeCloseTo(Math.min(waitlisted ? 520 : 440, width - (phone ? 32 : 48)), 0);
+  });
+}

@@ -20,8 +20,9 @@ export interface ApplicationsPageState {
   readonly showClosed: boolean;
 }
 
+/** Show closed starts ticked: Applications.dc.html's checkbox is `checked`, and its reference shows the Closed column. */
 export const DEFAULT_APPLICATIONS_STATE: ApplicationsPageState = {
   view: "board",
   q: "",
-  showClosed: false,
+  showClosed: true,
 };

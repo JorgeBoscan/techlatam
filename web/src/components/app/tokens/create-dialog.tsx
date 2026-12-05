@@ -2,10 +2,14 @@
 
 import { type ReactElement, useState } from "react";
 
+import { DIALOG_PRIMARY_BUTTON, DIALOG_SECONDARY_BUTTON, PAGE_PRIMARY_BUTTON } from "@/components/ui/button-classes";
 import {
   DialogClose,
+  DialogCloseButton,
   DialogContent,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogRoot,
   DialogTitle,
   DialogTrigger,
@@ -16,26 +20,26 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { useCreateToken } from "@/lib/queries/me";
 
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "./button-classes";
-import { CopyBlock } from "./copy-block";
-import { SetupSteps } from "./setup-steps";
+import { TokenShown } from "./token-shown";
 
 /**
  * The contract (`createMyToken`) puts no `maxLength` on the name, so this
  * cap is the website's own: long enough for F1's example ("Claude Desktop
- * on my laptop") and short enough that the list stays readable. Flagged
- * in this WP's handover note — if the API ever adds a bound, this must
- * follow it rather than guess.
+ * on my laptop") and short enough that the list stays readable. If the API
+ * ever adds a bound, this must follow it rather than guess.
  */
 const MAX_NAME_LENGTH = 80;
 
+const NAME_FIELD_ID = "token-name-field";
+
 /**
- * Naming -> Created -> Confirmed (data-model.md, "Token creation").
- * `Confirmed` is not a state this holds: confirming *is* dropping the
- * value, which returns to `naming` with the dialog closed.
+ * Naming -> Created (data-model.md, "Token creation"). Confirming is not a
+ * state this holds: confirming *is* dropping the value, which returns to
+ * `naming` with the dialog closed.
  */
 type Phase = { readonly step: "naming" } | { readonly step: "created"; readonly token: string; readonly name: string };
 
+/** TokenCreate.dc.html: title and close, intro, the name field, its help text at the dialog's 18 px gap, the buttons. */
 function NamingStep({
   locale,
   name,
@@ -52,71 +56,72 @@ function NamingStep({
   readonly onSubmit: () => void;
 }): ReactElement {
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
+    <DialogContent
+      maxWidth={520}
+      onOpenAutoFocus={(event) => {
+        // The name is the one thing to do here: start typing straight away (Radix would focus the close button).
         event.preventDefault();
-        onSubmit();
+        document.getElementById(NAME_FIELD_ID)?.focus();
       }}
     >
-      <Field
-        label={t(locale, "connect", "create.nameLabel")}
-        description={t(locale, "connect", "create.nameDescription")}
-        error={error}
-        required
+      <DialogHeader>
+        <DialogTitle>{t(locale, "connect", "create.heading")}</DialogTitle>
+        <DialogCloseButton label={t(locale, "connect", "create.close")} />
+      </DialogHeader>
+      <DialogDescription>{t(locale, "connect", "create.intro")}</DialogDescription>
+      {/* `contents`: the form adds no box, so its children sit in the dialog's own 18 px column. */}
+      <form
+        noValidate
+        className="contents"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
       >
-        <Input
-          data-testid="token-name"
-          value={name}
-          maxLength={MAX_NAME_LENGTH}
-          placeholder={t(locale, "connect", "create.namePlaceholder")}
-          onChange={(event) => {
-            onNameChange(event.target.value);
-          }}
-        />
-      </Field>
-      <div className="flex flex-wrap justify-end gap-2">
-        <DialogClose className={SECONDARY_BUTTON}>{t(locale, "connect", "create.cancel")}</DialogClose>
-        {/* Disabled while the request is in flight: double submission
-            would create two tokens and show the user one (T089 edge case). */}
-        <button type="submit" data-testid="token-submit" disabled={pending} className={PRIMARY_BUTTON}>
-          {pending ? t(locale, "connect", "create.submitting") : t(locale, "connect", "create.submit")}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function CreatedStep({
-  locale,
-  phase,
-  onConfirm,
-}: {
-  readonly locale: Locale;
-  readonly phase: { readonly token: string; readonly name: string };
-  readonly onConfirm: () => void;
-}): ReactElement {
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="rounded-[10px] bg-warning-soft p-3 text-sm text-text" data-testid="token-once-warning">
-        {t(locale, "connect", "create.onceWarning")}
-      </p>
-      <p className="text-sm text-muted">{t(locale, "connect", "create.shownIntro", { name: phase.name })}</p>
-      <CopyBlock locale={locale} code={phase.token} testId="token-value" />
-      <p className="text-sm text-text">{t(locale, "connect", "setup.filledIntro")}</p>
-      <SetupSteps locale={locale} token={phase.token} />
-      <div className="flex justify-end">
-        <button type="button" data-testid="token-confirm" onClick={onConfirm} className={PRIMARY_BUTTON}>
-          {t(locale, "connect", "create.confirm")}
-        </button>
-      </div>
-    </div>
+        <Field
+          id={NAME_FIELD_ID}
+          label={t(locale, "connect", "create.nameLabel")}
+          error={error}
+          required
+          requiredMarker=""
+        >
+          <Input
+            data-testid="token-name"
+            value={name}
+            maxLength={MAX_NAME_LENGTH}
+            placeholder={t(locale, "connect", "create.namePlaceholder")}
+            aria-describedby={error ? `${NAME_FIELD_ID}-help ${NAME_FIELD_ID}-error` : `${NAME_FIELD_ID}-help`}
+            onChange={(event) => {
+              onNameChange(event.target.value);
+            }}
+          />
+        </Field>
+        <p id={`${NAME_FIELD_ID}-help`} className="m-0 text-[13px] leading-[1.6] text-muted">
+          {t(locale, "connect", "create.nameDescription")}
+        </p>
+        <DialogFooter>
+          <DialogClose className={DIALOG_SECONDARY_BUTTON}>{t(locale, "connect", "create.cancel")}</DialogClose>
+          {/* aria-disabled, not disabled, while the request is in flight: double submission would create two tokens
+              and show the user one (T089), and a disabled button cannot keep the keyboard focus. */}
+          <button
+            type="submit"
+            data-testid="token-submit"
+            aria-disabled={pending}
+            className={DIALOG_PRIMARY_BUTTON}
+            onClick={(event) => {
+              if (pending) event.preventDefault();
+            }}
+          >
+            {pending ? t(locale, "connect", "create.submitting") : t(locale, "connect", "create.submit")}
+          </button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
   );
 }
 
 /**
- * Token creation (T089) — the only place in the product that displays a
- * secret.
+ * Token creation (T089): the naming dialog, then `TokenShown`.
  *
  * **The value lives in this component's local `phase` state and nowhere
  * else.** Not in the query cache (`useCreateToken` keeps it out and
@@ -127,22 +132,26 @@ function CreatedStep({
  * appear in it, and `create-dialog.test.tsx` asserts that by capturing
  * console output across the whole flow.
  *
- * Closing — by the confirm button, by Cancel, or by Escape — discards the
- * value. An outside click does not close it (`dismissible={false}` in the
- * created state), because losing a secret to a stray click is not
- * recoverable; Escape still works, so the dialog stays keyboard-
- * escapable, and the warning above the value says what escaping costs
- * (data-model.md invariant 2).
+ * Closing (Cancel, the close button, Escape or "Done, I copied it") discards the value. While the token is shown only
+ * "Done" closes it (see `token-shown.tsx`). The open state is the caller's, so the Setup steps dialog can hand over
+ * to this one.
  */
-export function CreateTokenDialog({ locale }: { readonly locale: Locale }): ReactElement {
-  const [open, setOpen] = useState(false);
+export function CreateTokenDialog({
+  locale,
+  open,
+  onOpenChange,
+}: {
+  readonly locale: Locale;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}): ReactElement {
   const [phase, setPhase] = useState<Phase>({ step: "naming" });
   const [name, setName] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
   const create = useCreateToken();
 
   function handleOpenChange(next: boolean): void {
-    setOpen(next);
+    onOpenChange(next);
     if (!next) {
       // The value is dropped here, in every closing path. `create.reset()`
       // clears the mutation observer's own `data` as well, so no copy of
@@ -155,6 +164,7 @@ export function CreateTokenDialog({ locale }: { readonly locale: Locale }): Reac
   }
 
   function submit(): void {
+    if (create.isPending) return;
     const trimmed = name.trim();
     if (trimmed === "") {
       setError(t(locale, "connect", "create.nameRequired"));
@@ -184,37 +194,30 @@ export function CreateTokenDialog({ locale }: { readonly locale: Locale }): Reac
 
   return (
     <DialogRoot open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger data-testid="token-create-trigger" className={PRIMARY_BUTTON}>
+      <DialogTrigger data-testid="token-create-trigger" className={PAGE_PRIMARY_BUTTON}>
         {t(locale, "connect", "create.trigger")}
       </DialogTrigger>
-      <DialogContent dismissible={phase.step === "naming"} className="sm:max-w-2xl">
-        <DialogTitle className="font-display text-xl font-bold text-text">
-          {phase.step === "naming"
-            ? t(locale, "connect", "create.heading")
-            : t(locale, "connect", "create.shownHeading")}
-        </DialogTitle>
-        <DialogDescription className="pt-2 pb-4 text-sm text-muted">
-          {t(locale, "connect", "create.intro")}
-        </DialogDescription>
-        {phase.step === "naming" ? (
-          <NamingStep
-            locale={locale}
-            name={name}
-            error={error}
-            pending={create.isPending}
-            onNameChange={setName}
-            onSubmit={submit}
-          />
-        ) : (
-          <CreatedStep
-            locale={locale}
-            phase={phase}
-            onConfirm={() => {
-              handleOpenChange(false);
-            }}
-          />
-        )}
-      </DialogContent>
+      {phase.step === "naming" ? (
+        <NamingStep
+          key="naming"
+          locale={locale}
+          name={name}
+          error={error}
+          pending={create.isPending}
+          onNameChange={setName}
+          onSubmit={submit}
+        />
+      ) : (
+        <TokenShown
+          key="created"
+          locale={locale}
+          token={phase.token}
+          name={phase.name}
+          onDone={() => {
+            handleOpenChange(false);
+          }}
+        />
+      )}
     </DialogRoot>
   );
 }

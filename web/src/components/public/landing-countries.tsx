@@ -1,39 +1,52 @@
 import { t } from "@/i18n/dictionaries";
-import type { Locale } from "@/i18n/locales";
+import { formatNumber } from "@/i18n/format";
+import { type Locale, localePath } from "@/i18n/locales";
+import { COUNTRY_PATH_SEGMENT, type CountryStats } from "@/lib/country-stats";
 
-// Illustrative country names only — no job counts are fetched here. Live
-// country stats come from src/lib/queries/public (WP08), which this
-// route group's components may not import outside that boundary
-// (plan.md's Structure Decision, C-004). A "See open roles" link avoids
-// rendering an invented number.
-const COUNTRIES = ["Mexico", "Brazil", "Colombia", "Argentina", "Chile", "Peru", "Uruguay", "Costa Rica"];
+import { H2_CLASS } from "./section-heading";
 
-export function LandingCountriesTeaser({ locale }: { readonly locale: Locale }): React.ReactElement {
+/** How many country cards the landing shows (Main.dc.html: `hint-placeholder-count="8"`). */
+export const LANDING_COUNTRY_COUNT = 8;
+
+/**
+ * "Tech jobs by country" (Main.dc.html `#countries`). Every card is a published country with its
+ * aggregate eligible-jobs figure, from the same build-time source as the countries index (F19: figures
+ * only, never a job). The caller passes the already sorted list.
+ */
+export function LandingCountriesTeaser({
+  locale,
+  countries,
+}: {
+  readonly locale: Locale;
+  readonly countries: readonly CountryStats[];
+}): React.ReactElement {
   return (
-    <section id="countries" className="scroll-mt-20 border-t border-border bg-panel">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-5 py-14 sm:px-6 min-[820px]:py-[88px]">
+    <section id="countries" className="scroll-mt-[84px] border-t border-border bg-panel">
+      <div className="mx-auto box-content flex max-w-[1200px] flex-col gap-7 px-6 py-14 min-[821px]:py-[88px]">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="font-display text-[clamp(30px,6.5vw,42px)] leading-[1.1] font-bold tracking-tight text-text">
-            {t(locale, "landing", "countries.heading")}
-          </h2>
-          {/* inline-flex min-h-11 items-center: WP23's tail sweep
-              measured this at ~22px tall (below NFR-003's 44px floor). */}
+          <h2 className={H2_CLASS}>{t(locale, "landing", "countries.heading")}</h2>
+          {/* The link's box is 44 px tall (NFR-003) and its negative vertical margins give the extra back, so
+              the row keeps the design's height and the text stays on the bottom edge (Landing.md, A3). */}
           <a
-            href={`/${locale}/countries`}
-            className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent-text"
+            href={`${localePath(locale)}/countries`}
+            className="-my-3.5 inline-flex min-h-11 items-center text-[15px] leading-[normal] font-semibold text-accent-text"
           >
             {t(locale, "landing", "countries.allLink")}
           </a>
         </div>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
-          {COUNTRIES.map((name) => (
+          {countries.slice(0, LANDING_COUNTRY_COUNT).map((country) => (
             <a
-              key={name}
-              href={`/${locale}/countries`}
-              className="flex min-h-15 items-center justify-between rounded-[12px] border border-border bg-surface px-4.5 text-text"
+              key={country.iso2}
+              // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
+              href={`${localePath(locale)}/${COUNTRY_PATH_SEGMENT[locale]}/${country.slugs[locale]}`}
+              className="box-border flex min-h-[60px] items-center justify-between rounded-[12px] border border-border bg-surface p-[18px] text-text"
             >
-              <span className="text-base font-semibold">{name}</span>
-              <span className="text-sm text-muted">{t(locale, "landing", "countries.seeJobs")}</span>
+              {/* eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input. */}
+              <span className="text-base leading-[normal] font-semibold">{country.names[locale]}</span>
+              <span className="text-[13px] leading-[normal] text-muted">
+                {t(locale, "landing", "countries.jobs", { count: formatNumber(locale, country.eligible_jobs) })}
+              </span>
             </a>
           ))}
         </div>

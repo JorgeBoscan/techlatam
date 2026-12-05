@@ -113,7 +113,8 @@ function analysis(index: number, includeSalaryMatch: boolean): Analysis {
   const roleFamily = at(ROLE_FAMILIES, index % ROLE_FAMILIES.length);
   const seniority = at(SENIORITIES, index % SENIORITIES.length);
   return {
-    score: Math.round(((index + 1) * 11) % 100) / 100,
+    // The contract's score is an integer 0 to 100 (schemas/analysis.v1.json); `breakdown` values stay fractions.
+    score: ((index + 1) * 11) % 101,
     breakdown,
     confidence: index % 2 === 0 ? "high" : "medium",
     why: `Matches ${roleFamily} work at the ${seniority} level.`,

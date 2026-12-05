@@ -2,23 +2,33 @@
 
 import type { ReactElement } from "react";
 
-import { DialogClose, DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/components/ui/dialog";
+import {
+  DialogClose,
+  DialogCloseButton,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
+// DiscardDialog.dc.html: Cancel and Discard are 48 px, radius 12, padding 13/20, 15 / 600 (built at 48, so exact).
+const BUTTON =
+  "inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-5 py-[13px] text-[15px] leading-5 font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text";
+
 /**
- * The confirmation for dismissing a job (T080), built from
- * `docs/design/pages/DiscardDialog.dc.html`. The design also offers a
- * discard-reason radio group, but `PATCH /v1/jobs/{id}/status`
- * (api/openapi.yaml) takes only `status` — there is no field to carry a
- * reason — so that part of the design has no contract to land on and is
- * left out here rather than captured and silently dropped; recorded as a
- * design-vs-contract divergence in `docs/DECISIONS.md` for the
- * maintainer.
+ * The confirmation for dismissing a job (T080), built from `docs/design/pages/DiscardDialog.dc.html`: a 480 px card
+ * (full screen on a phone, from WP03's dialog), the title with its close button, the question, Cancel and Discard.
  *
- * Controlled by `open`/`onOpenChange` (Radix's dialog primitive supports
- * this without a `DialogTrigger`) so both the card's "Discard…" button
- * and the detail view's status control can drive the same component.
+ * The render also lists eight discard reasons as a radio group ("Your answer tunes your ranking"). `PATCH
+ * /v1/jobs/{id}/status` (api/openapi.yaml) takes only `status`, so there is nowhere to send a reason; the list is not
+ * drawn, because a choice that is silently dropped would be a fake control. Reported as a backend gap in the checklist.
+ *
+ * Controlled by `open`/`onOpenChange` (Radix's dialog supports this without a `DialogTrigger`) so the card's
+ * "Discard…" button and the detail view's status control drive the same component.
  */
 export function JobDiscardDialog({
   open,
@@ -27,6 +37,7 @@ export function JobDiscardDialog({
   company,
   locale,
   onConfirm,
+  onCloseAutoFocus,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -34,25 +45,27 @@ export function JobDiscardDialog({
   readonly company: string;
   readonly locale: Locale;
   readonly onConfirm: () => void;
+  /** Where focus goes when the dialog closes. Without a `DialogTrigger` Radix has nothing to return it to. */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }): ReactElement {
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle className="font-display text-xl font-bold">{t(locale, "job", "discardDialog.title")}</DialogTitle>
-        <DialogDescription className="text-sm text-muted">
+      <DialogContent maxWidth={480} onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogHeader>
+          <DialogTitle>{t(locale, "job", "discardDialog.title")}</DialogTitle>
+          <DialogCloseButton label={t(locale, "job", "discardDialog.close")} />
+        </DialogHeader>
+        <DialogDescription className="text-[14px]!">
           {t(locale, "job", "discardDialog.body", { title, company })}
         </DialogDescription>
-        <div className="mt-4 flex justify-end gap-3">
-          <DialogClose className="min-h-11 rounded-[12px] border border-border bg-surface px-5 text-sm font-semibold text-text">
+        <DialogFooter>
+          <DialogClose className={`${BUTTON} border-border bg-surface text-text`}>
             {t(locale, "job", "discardDialog.cancel")}
           </DialogClose>
-          <DialogClose
-            onClick={onConfirm}
-            className="min-h-11 rounded-[12px] border border-accent bg-accent px-5 text-sm font-semibold text-inverse-text"
-          >
+          <DialogClose onClick={onConfirm} className={`${BUTTON} border-accent bg-accent text-on-accent`}>
             {t(locale, "job", "discardDialog.confirm")}
           </DialogClose>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </DialogRoot>
   );

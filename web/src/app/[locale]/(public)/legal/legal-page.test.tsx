@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { Locale } from "@/i18n/locales";
@@ -25,6 +25,13 @@ const DISTINCTIVE_PHRASE: Record<Locale, { privacy: string; terms: string }> = {
     terms: "Não nos candidatamos por você.",
   },
 };
+
+// The "Last updated" paragraph, found through its English link (the same one in every locale).
+function lastUpdatedLine(): HTMLElement {
+  const line = screen.getByRole("link", { name: "English" }).closest("p");
+  if (!line) throw new Error("the language links are not inside a paragraph");
+  return line;
+}
 
 describe("LegalPage", () => {
   it.each(["en", "es", "pt"] as const)("renders the real privacy.%s.md content, not a paraphrase of it", (locale) => {
@@ -58,10 +65,75 @@ describe("LegalPage", () => {
     }
   });
 
-  it("marks the current document, not the other one, in the document switcher", () => {
+  it("marks the current document, not the other one, in the pill row", () => {
     const doc = loadLegalDocument("privacy", "en");
     render(<LegalPage locale="en" kind="privacy" doc={doc} />);
     expect(screen.getByRole("link", { name: "Privacy policy" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("link", { name: "Terms" }).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByRole("link", { name: "Terms of use" }).getAttribute("aria-current")).toBeNull();
   });
+
+  it("has the four pills of Legal.dc.html: two pages, and the footer's two mailto links (no page invented)", () => {
+    render(<LegalPage locale="en" kind="terms" doc={loadLegalDocument("terms", "en")} />);
+    const pills = within(screen.getByRole("navigation", { name: "Legal documents" })).getAllByRole("link");
+    expect(pills.map((pill) => [pill.textContent, pill.getAttribute("href")])).toEqual([
+      ["Privacy policy", "/en/privacy"],
+      ["Terms of use", "/en/terms"],
+      ["Remove my company", "mailto:hola@techlatam.dev"],
+      ["Support", "mailto:hola@techlatam.dev"],
+    ]);
+    expect(screen.getByRole("link", { name: "Terms of use" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("groups the text into one section per index entry, each with the id its index link jumps to", () => {
+    render(<LegalPage locale="en" kind="privacy" doc={loadLegalDocument("privacy", "en")} />);
+    const index = within(screen.getByRole("navigation", { name: "Sections in this document" })).getAllByRole("link");
+    const sections = document.querySelectorAll("article > section");
+    expect(sections).toHaveLength(index.length);
+    expect([...sections].map((section) => section.querySelector("h2")?.id)).toEqual(
+      index.map((link) => link.getAttribute("href")?.slice(1)),
+    );
+  });
+
+  it("has one h1, the document title as Legal.dc.html draws it, and a small Last updated line under it", () => {
+    render(<LegalPage locale="en" kind="privacy" doc={loadLegalDocument("privacy", "en")} />);
+    const h1s = screen.getAllByRole("heading", { level: 1 });
+    expect(h1s.map((h) => h.textContent)).toEqual(["Privacy policy"]);
+    expect(screen.getByText("Last updated:").closest("p")?.className).toContain("text-[13px]");
+  });
+
+  it.each([
+    ["privacy", "en", "/es/privacy"],
+    ["terms", "en", "/es/terms"],
+    ["privacy", "es", "/es/privacy"],
+    ["terms", "pt", "/es/terms"],
+  ] as const)("the Last updated line (%s, %s) links the same document in every language", (kind, locale, spanish) => {
+    render(<LegalPage locale={locale} kind={kind} doc={loadLegalDocument(kind, locale)} />);
+    const line = lastUpdatedLine();
+    const links = within(line).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["English", `/en/${kind}`],
+      ["Español", spanish],
+      ["Português", `/pt/${kind}`],
+    ]);
+    expect(line.textContent).toContain("·");
+  });
+
+  // Only the link of the page's own language is marked, and which one follows the
+  // locale: all-three-marked and always-English both fail here.
+  it.each([
+    ["privacy", "en", ["page", null, null]],
+    ["terms", "en", ["page", null, null]],
+    ["privacy", "es", [null, "page", null]],
+    ["terms", "es", [null, "page", null]],
+    ["privacy", "pt", [null, null, "page"]],
+    ["terms", "pt", [null, null, "page"]],
+  ] as const)(
+    "the Last updated line (%s, %s) marks only its own language with aria-current",
+    (kind, locale, current) => {
+      render(<LegalPage locale={locale} kind={kind} doc={loadLegalDocument(kind, locale)} />);
+      const line = lastUpdatedLine();
+      const links = within(line).getAllByRole("link");
+      expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(current);
+    },
+  );
 });

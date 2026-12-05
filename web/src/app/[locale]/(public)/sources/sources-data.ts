@@ -30,22 +30,26 @@
 /** "ats" = a company's own job board; "board" = a job board. Maps to `sources.kinds.*` in content.json. */
 export type SourceKind = "ats" | "board";
 
+/** How the source is credited: "ats" for every company job board, one entry per job board (`sources.credits.*`). */
+export type SourceCredit = "ats" | "getonboard" | "himalayas" | "remoteok" | "jobicy" | "arbeitnow";
+
 export interface JobSource {
   readonly name: string;
   readonly kind: SourceKind;
+  readonly credit: SourceCredit;
 }
 
 export const JOB_SOURCES: readonly JobSource[] = [
-  { name: "Greenhouse", kind: "ats" },
-  { name: "Lever", kind: "ats" },
-  { name: "Ashby", kind: "ats" },
-  { name: "Recruitee", kind: "ats" },
-  { name: "Personio", kind: "ats" },
-  { name: "Workable", kind: "ats" },
-  { name: "Pinpoint", kind: "ats" },
-  { name: "Get on Board", kind: "board" },
-  { name: "Himalayas", kind: "board" },
-  { name: "Remote OK", kind: "board" },
-  { name: "Jobicy", kind: "board" },
-  { name: "Arbeitnow", kind: "board" },
+  { name: "Greenhouse", kind: "ats", credit: "ats" },
+  { name: "Lever", kind: "ats", credit: "ats" },
+  { name: "Ashby", kind: "ats", credit: "ats" },
+  { name: "Recruitee", kind: "ats", credit: "ats" },
+  { name: "Personio", kind: "ats", credit: "ats" },
+  { name: "Workable", kind: "ats", credit: "ats" },
+  { name: "Pinpoint", kind: "ats", credit: "ats" },
+  { name: "Get on Board", kind: "board", credit: "getonboard" },
+  { name: "Himalayas", kind: "board", credit: "himalayas" },
+  { name: "Remote OK", kind: "board", credit: "remoteok" },
+  { name: "Jobicy", kind: "board", credit: "jobicy" },
+  { name: "Arbeitnow", kind: "board", credit: "arbeitnow" },
 ];

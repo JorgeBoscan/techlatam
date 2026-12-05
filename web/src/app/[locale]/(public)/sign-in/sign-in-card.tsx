@@ -132,12 +132,11 @@ function SignInCardBody({
   readonly action: GoogleAction;
   readonly status?: StatusNote;
 }): React.ReactElement {
-  // The page already pads 40 px; the design adds 40 px more (main 40 + wrapper 40; 24 + 40 on phones). The 641 px
-  // switch is the design's own (`tl-only-d` / `tl-only-p`: 640 px and below is the phone layout). The page's side
-  // padding on phones is 20 px and the design's 16 px, so the box is 8 px wider there until the page's own padding
-  // (sign-in/page.tsx, not in this package) matches.
+  // The page pads like the design's main (40 px, 24 px on phones, 24 / 16 px at the sides); this wrapper is the
+  // design's own `padding: 40px 0`. The 641 px switch is the design's (`tl-only-d` / `tl-only-p`: 640 px and below
+  // is the phone layout).
   return (
-    <div className="flex w-[calc(100%+0.5rem)] shrink-0 justify-center py-6 min-[641px]:w-full min-[641px]:py-10">
+    <div className="flex w-full shrink-0 justify-center py-10">
       <div className="w-full max-w-[440px] rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-8">
         <div className="flex flex-col items-stretch gap-4 text-center">
           <h1 className="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-text">

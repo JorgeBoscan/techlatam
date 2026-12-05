@@ -4,64 +4,65 @@ import type { ChangeEvent, ReactElement } from "react";
 
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { SwitchRow } from "@/components/ui/switch-row";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
-import { ApplicationsViewSwitch } from "./applications-view-switch";
-import type { ApplicationsPageState, ApplicationsView } from "./types";
+import type { ApplicationsPageState } from "./types";
+
+const SCOPE_NOTE_ID = "applications-search-scope";
 
 /**
- * T084's two controls (search, Show closed) plus T085's view switch, in
- * one row. The view switch renders only when `isDesktop` is true — on a
- * phone there is no board to switch to (T085's own instruction: "the
- * switch is absent on phones").
+ * T084's two controls in the design's row (Applications.dc.html): the search field (`flex: 1 1 260px`, 46 px high,
+ * labelled "Search by company or title", no placeholder) and the "Show closed" checkbox (18 px, `accent`). The
+ * design's third item, "+ Add a job from anywhere", is not built: its route (AddJob) is out of scope for v0.
  *
- * The search field's description states its scope (T084 step 2: "if the
- * applications list is paginated, say so in the UI") — `useApplications`
- * fetches at the contract's own page-size ceiling, so a user with more
- * applications than that would otherwise see a search that silently
- * misses the overflow.
+ * The search field's description states its scope (T084 step 2: "if the applications list is paginated, say so in
+ * the UI"): `useApplications` fetches at the contract's own page-size ceiling, so a user with more applications than
+ * that would otherwise see a search that silently misses the overflow. No render shows it; it is a line under the row,
+ * wired to the field with `aria-describedby`.
+ *
+ * The checkbox sits in a `<label>` 44 px tall, the design's 36 px row made as large as fits; the touch sweep
+ * measures the label as the target (`e2e/helpers/touch.ts`).
  */
 export function ApplicationsToolbar({
   locale,
   state,
-  isDesktop,
   onQueryChange,
   onShowClosedChange,
-  onViewChange,
 }: {
   readonly locale: Locale;
   readonly state: ApplicationsPageState;
-  readonly isDesktop: boolean;
   readonly onQueryChange: (q: string) => void;
   readonly onShowClosedChange: (showClosed: boolean) => void;
-  readonly onViewChange: (view: ApplicationsView) => void;
 }): ReactElement {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <Field
-          label={t(locale, "applications", "toolbar.searchLabel")}
-          description={t(locale, "applications", "toolbar.searchScopeNote")}
-          className="w-64"
-        >
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label={t(locale, "applications", "toolbar.searchLabel")} className="min-w-0 flex-[1_1_260px]">
           <Input
-            type="search"
+            type="text"
             value={state.q}
+            aria-describedby={SCOPE_NOTE_ID}
             onChange={(event: ChangeEvent<HTMLInputElement>) => {
               onQueryChange(event.target.value);
             }}
-            placeholder={t(locale, "applications", "toolbar.searchPlaceholder")}
           />
         </Field>
-        <SwitchRow
-          label={t(locale, "applications", "toolbar.showClosed")}
-          checked={state.showClosed}
-          onCheckedChange={onShowClosedChange}
-        />
+        <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+          <input
+            type="checkbox"
+            checked={state.showClosed}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+              onShowClosedChange(event.target.checked);
+            }}
+            className="m-0 size-[18px] accent-accent"
+          />
+          {t(locale, "applications", "toolbar.showClosed")}
+        </label>
       </div>
-      {isDesktop && <ApplicationsViewSwitch locale={locale} view={state.view} onChange={onViewChange} />}
+      <p id={SCOPE_NOTE_ID} className="m-0 text-[13px] leading-[1.6] text-muted">
+        {t(locale, "applications", "toolbar.searchScopeNote")}
+      </p>
     </div>
   );
 }

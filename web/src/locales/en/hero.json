@@ -1,0 +1,52 @@
+{
+  "region": "Animated demo of how TechLatam works",
+  "toggle": "Pause demo",
+  "sceneAria": "{label} — Scene {n}: {title}",
+  "scenes": {
+    "find": { "title": "Jobs from company boards", "label": "Find" },
+    "filter": { "title": "Only jobs you can take", "label": "Filter" },
+    "profile": { "title": "Your profile, not your CV", "label": "Profile" },
+    "rank": { "title": "Ranked for you every day", "label": "Rank" },
+    "ask": { "title": "Ask your AI assistant", "label": "Ask" }
+  },
+  "find": { "via": "via {name}" },
+  "filter": {
+    "eligibleFrom": "Eligible from",
+    "country": "Chile",
+    "eligible": "Eligible",
+    "localJob": "Local job",
+    "usOnly": "US only",
+    "backend": { "title": "Backend role (example)", "meta": "Company A · Remote · LATAM" },
+    "staff": { "title": "Staff role (example)", "meta": "Company B · Remote · US only" },
+    "data": { "title": "Data role (example)", "meta": "Company C · Santiago, hybrid" }
+  },
+  "profile": {
+    "cv": "CV.pdf",
+    "contact": "Name · email · phone",
+    "yourProfile": "Your profile",
+    "backend": "Backend",
+    "go": "Go",
+    "aws": "AWS",
+    "senior": "Senior",
+    "languages": "Spanish · English",
+    "country": "Chile",
+    "onDevice": "Contact details stay on your device"
+  },
+  "rank": {
+    "today": "Today",
+    "summary": "3 new · eligible from Chile",
+    "skills": "Skills",
+    "seniority": "Seniority",
+    "missing": "Missing: Kubernetes",
+    "scoreLabel": "Example score {score} of 100",
+    "backend": { "title": "Backend role (example)", "meta": "Company A · Remote · LATAM" },
+    "lead": { "title": "Lead role (example)", "meta": "Company D · Remote · LATAM" }
+  },
+  "ask": {
+    "question": "What’s new for me on TechLatam today?",
+    "intro": "Three new jobs match your profile:",
+    "backend": { "title": "Backend role (example)", "rest": ", Company A · score 82" },
+    "lead": { "title": "Lead role (example)", "rest": ", Company D · score 79 · missing: Kubernetes" },
+    "source": "source: Greenhouse · via TechLatam MCP"
+  }
+}

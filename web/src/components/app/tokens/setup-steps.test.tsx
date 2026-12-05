@@ -1,8 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { stubClipboard } from "./clipboard-test-helper";
 import { TOKEN_PLACEHOLDER } from "./mcp-config";
 import { SetupSteps } from "./setup-steps";
 
@@ -13,13 +12,12 @@ import { SetupSteps } from "./setup-steps";
 const REAL_TOKEN = "tl_mock_abc123";
 
 describe("SetupSteps (T088)", () => {
-  it("renders six tabs, in PRD F9's order", () => {
-    render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} />);
+  it("renders the five tabs of SetupSteps.dc.html, in its order", () => {
+    render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
     const tabs = screen.getAllByRole("tab").map((tab) => tab.getAttribute("data-testid"));
     expect(tabs).toStrictEqual([
       "setup-tab-claudeDesktop",
       "setup-tab-claudeCode",
-      "setup-tab-chatgpt",
       "setup-tab-codex",
       "setup-tab-cursor",
       "setup-tab-other",
@@ -27,16 +25,16 @@ describe("SetupSteps (T088)", () => {
   });
 
   it("the placeholder variant contains YOUR_TOKEN and never a real token", () => {
-    render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} />);
+    render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
     expect(screen.getByTestId("setup-code-claudeDesktop").textContent).toContain(TOKEN_PLACEHOLDER);
     expect(screen.getByTestId("setup-code-claudeDesktop").textContent).not.toContain(REAL_TOKEN);
   });
 
   it("the filled-in variant carries the real value in every tab's code block", async () => {
     const user = userEvent.setup();
-    render(<SetupSteps locale="en" token={REAL_TOKEN} />);
+    render(<SetupSteps locale="en" token={REAL_TOKEN} className="gap-3" />);
 
-    for (const id of ["claudeDesktop", "claudeCode", "chatgpt", "codex", "cursor", "other"]) {
+    for (const id of ["claudeDesktop", "claudeCode", "codex", "cursor", "other"]) {
       await user.click(screen.getByTestId(`setup-tab-${id}`));
       const codeBlock = screen.getByTestId(`setup-code-${id}`);
       const envBlock = screen.queryByTestId(`setup-env-${id}`);
@@ -46,47 +44,41 @@ describe("SetupSteps (T088)", () => {
     }
   });
 
-  it("a token containing a single quote survives shell-quoting in claudeCode's header and the shared env line", async () => {
+  it("writes the commands the way the design shows them (double quotes, one-line headers)", async () => {
     const user = userEvent.setup();
-    const tricky = `tl_mock_o'brien`;
-    render(<SetupSteps locale="en" token={tricky} />);
+    render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
+
+    await user.click(screen.getByTestId("setup-tab-claudeCode"));
+    expect(screen.getByTestId("setup-code-claudeCode").textContent).toContain(
+      '--header "Authorization: Bearer YOUR_TOKEN"',
+    );
+    await user.click(screen.getByTestId("setup-tab-codex"));
+    expect(screen.getByTestId("setup-env-codex").textContent).toBe('export TECHLATAM_TOKEN="YOUR_TOKEN"');
+    await user.click(screen.getByTestId("setup-tab-cursor"));
+    expect(screen.getByTestId("setup-code-cursor").textContent).toContain(
+      '"headers": { "Authorization": "Bearer ${env:TECHLATAM_TOKEN}" }',
+    );
+  });
+
+  it("a token containing a quote survives shell-quoting in claudeCode's header and the shared env line", async () => {
+    const user = userEvent.setup();
+    const tricky = `tl_mock_o'brien$x`;
+    render(<SetupSteps locale="en" token={tricky} className="gap-3" />);
 
     await user.click(screen.getByTestId("setup-tab-claudeCode"));
     // `shellQuote` wraps the whole header value, escaping the embedded `'`
-    // to `'\''` (mcp-config.ts) — the quote must not end the shell word.
+    // to `'\''` (mcp-config.ts): the quote must not end the shell word, and
+    // the `$` must not be expanded (so no double-quoted form for this value).
     expect(screen.getByTestId("setup-code-claudeCode").textContent).toContain(
-      `--header 'Authorization: Bearer tl_mock_o'\\''brien'`,
+      `--header 'Authorization: Bearer tl_mock_o'\\''brien$x'`,
     );
 
     await user.click(screen.getByTestId("setup-tab-cursor"));
-    // `envCode` wraps just the token, so here the escaped quote sits
-    // directly next to the surrounding quote marks.
-    expect(screen.getByTestId("setup-env-cursor").textContent).toContain(`'tl_mock_o'\\''brien'`);
+    expect(screen.getByTestId("setup-env-cursor").textContent).toContain(`'tl_mock_o'\\''brien$x'`);
   });
 
-  it("the copy button copies the exact block and confirms", async () => {
-    const user = userEvent.setup();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    const unstub = stubClipboard(writeText);
-
-    render(<SetupSteps locale="en" token={REAL_TOKEN} />);
-    const code = screen.getByTestId("setup-code-claudeDesktop").textContent;
-    await user.click(screen.getByTestId("setup-code-claudeDesktop-copy"));
-
-    expect(writeText).toHaveBeenCalledWith(code);
-    screen.getByText("Copied");
-    unstub();
-  });
-
-  it("degrades to a visible, selectable fallback when the clipboard is denied", async () => {
-    const user = userEvent.setup();
-    const unstub = stubClipboard(() => Promise.reject(new Error("denied")));
-
-    render(<SetupSteps locale="en" token={REAL_TOKEN} />);
-    await user.click(screen.getByTestId("setup-code-claudeDesktop-copy"));
-
-    await screen.findByTestId("setup-code-claudeDesktop-status");
-    expect(screen.getByTestId("setup-code-claudeDesktop-status").textContent).not.toBe("");
-    unstub();
+  it("has no per-block copy button: the design draws none, and the token's own button is in the dialog", () => {
+    render(<SetupSteps locale="en" token={REAL_TOKEN} className="gap-3" />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

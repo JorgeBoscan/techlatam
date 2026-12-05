@@ -53,3 +53,53 @@ export function SourceBadge({ source, locale }: { readonly source: Source; reado
     </div>
   );
 }
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** "checked 2 h ago": minutes under an hour, hours under a day, days after (the design's "checked 2 h ago"). */
+function checkedAgo(locale: Locale, retrievedAt: string, now: number): string {
+  const age = Math.max(0, now - new Date(retrievedAt).getTime());
+  if (age < HOUR_MS)
+    return t(locale, "today", "card.checkedMinutes", { count: Math.max(1, Math.floor(age / MINUTE_MS)) });
+  if (age < DAY_MS) return t(locale, "today", "card.checkedHours", { count: Math.floor(age / HOUR_MS) });
+  return t(locale, "today", "card.checkedDays", { count: Math.floor(age / DAY_MS) });
+}
+
+/**
+ * The source disclosure as Today.dc.html draws it (the job card's tag): a dashed `line` border, 11 px, "via Greenhouse ·
+ * checked 2 h ago" (a job the user added reads "Added by you, from example.org"). `source` is a required prop, not
+ * optional and never behind a flag: no call to this component, or to `JobCard` built on it, can leave the source out.
+ * `compact` is the phone card's tag, the attribution alone.
+ *
+ * Names only, never a logo (ARCHITECTURE §12: Remote OK forbids its logo). Do not add one here.
+ */
+export function SourceTag({
+  source,
+  locale,
+  compact = false,
+  now = Date.now(),
+}: {
+  readonly source: Source;
+  readonly locale: Locale;
+  readonly compact?: boolean;
+  /** The clock the age is measured against; only a test passes it. */
+  readonly now?: number;
+}): ReactElement {
+  let text = source.attribution;
+  if (source.type === "user_added") {
+    text = t(locale, "today", "card.userAdded", { attribution: source.attribution, name: source.name });
+  } else if (!compact) {
+    text = `${source.attribution} · ${checkedAgo(locale, source.retrieved_at, now)}`;
+  }
+
+  return (
+    <span
+      data-testid="source-tag"
+      className="inline-flex w-fit max-w-full items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-[3px] font-mono text-[11px] wrap-anywhere text-muted"
+    >
+      {text}
+    </span>
+  );
+}

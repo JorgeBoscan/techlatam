@@ -269,6 +269,8 @@ export interface components {
             locale: "en" | "es" | "pt";
             /** @enum {string} */
             theme: "system" | "light" | "dark";
+            /** @description 1-based place in the waitlist by sign-up time; present only when status is waitlist. Live: it moves up when someone ahead is activated or leaves. */
+            waitlist_position?: number;
             /** @description What the account holds, so the website derives onboarding completeness from the server rather than a local flag (data-model.md, Onboarding). */
             onboarding: {
                 has_profile: boolean;

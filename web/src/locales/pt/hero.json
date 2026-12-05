@@ -1,0 +1,55 @@
+{
+  "region": "Demonstração animada de como o TechLatam funciona",
+  "toggle": "Pausar demonstração",
+  "sceneAria": "{label} — Cena {n}: {title}",
+  "scenes": {
+    "find": { "title": "Vagas dos portais das empresas", "label": "Buscar" },
+    "filter": { "title": "Só vagas que você pode assumir", "label": "Filtrar" },
+    "profile": { "title": "Seu perfil, não seu CV", "label": "Perfil" },
+    "rank": { "title": "Classificadas para você todo dia", "label": "Ranking" },
+    "ask": { "title": "Pergunte ao seu assistente de IA", "label": "Perguntar" }
+  },
+  "find": { "via": "via {name}" },
+  "filter": {
+    "eligibleFrom": "Elegível a partir de",
+    "country": "Chile",
+    "eligible": "Elegível",
+    "localJob": "Vaga local",
+    "usOnly": "Só EUA",
+    "backend": { "title": "Vaga de backend (exemplo)", "meta": "Empresa A · Remoto · LATAM" },
+    "staff": { "title": "Vaga staff (exemplo)", "meta": "Empresa B · Remoto · só EUA" },
+    "data": { "title": "Vaga de dados (exemplo)", "meta": "Empresa C · Santiago, híbrido" }
+  },
+  "profile": {
+    "cv": "CV.pdf",
+    "contact": "Nome · e-mail · telefone",
+    "yourProfile": "Seu perfil",
+    "backend": "Backend",
+    "go": "Go",
+    "aws": "AWS",
+    "senior": "Sênior",
+    "languages": "Espanhol · inglês",
+    "country": "Chile",
+    "onDevice": "Seus dados de contato ficam no seu dispositivo"
+  },
+  "rank": {
+    "today": "Hoje",
+    "summary": "3 novas · elegíveis a partir do Chile",
+    "skills": "Habilidades",
+    "seniority": "Senioridade",
+    "missing": "Falta: Kubernetes",
+    "scoreLabel": "Pontuação de exemplo {score} de 100",
+    "backend": { "title": "Vaga de backend (exemplo)", "meta": "Empresa A · Remoto · LATAM" },
+    "lead": { "title": "Vaga de liderança (exemplo)", "meta": "Empresa D · Remoto · LATAM" }
+  },
+  "ask": {
+    "question": "O que há de novo para mim no TechLatam hoje?",
+    "intro": "Três vagas novas combinam com o seu perfil:",
+    "backend": { "title": "Vaga de backend (exemplo)", "rest": ", Empresa A · pontuação 82" },
+    "lead": {
+      "title": "Vaga de liderança (exemplo)",
+      "rest": ", Empresa D · pontuação 79 · falta: Kubernetes"
+    },
+    "source": "fonte: Greenhouse · via TechLatam MCP"
+  }
+}

@@ -25,7 +25,10 @@ export function DropdownMenuContent({
       <DropdownMenuPrimitive.Content
         sideOffset={sideOffset}
         collisionPadding={8}
-        className={cn("z-50 min-w-40 rounded-[12px] border border-border bg-surface p-1", className)}
+        className={cn(
+          "z-50 box-border min-w-40 rounded-[14px] border border-border bg-surface p-1.5 text-text shadow-menu",
+          className,
+        )}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>
@@ -39,8 +42,8 @@ export function DropdownMenuItem({
   return (
     <DropdownMenuPrimitive.Item
       className={cn(
-        "min-h-11 cursor-pointer rounded-[8px] px-3 py-2 text-sm text-text outline-none",
-        "data-[highlighted]:bg-chip data-[disabled]:cursor-default data-[disabled]:text-muted",
+        "flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3 text-[15px] font-medium text-text outline-none",
+        "data-[highlighted]:bg-chip data-[disabled]:cursor-default data-[disabled]:text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-text",
         className,
       )}
       {...props}

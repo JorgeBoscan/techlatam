@@ -17,7 +17,7 @@ export function StatCardsRow({
   const ranges = country.salary_ranges;
 
   return (
-    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+    <div className="flex flex-wrap gap-4">
       <StatCard
         value={formatNumber(locale, country.eligible_jobs)}
         // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.

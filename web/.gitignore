@@ -7,3 +7,6 @@ e2e/test-results/
 # lhci (T100) writes its report dumps here; same reason as e2e/test-results/ above.
 .lighthouseci/
 .lighthouseci-desktop/
+
+# Design-fidelity screenshots (e2e/design): large evidence kept outside the public repo, regenerated on demand.
+e2e/design/out/

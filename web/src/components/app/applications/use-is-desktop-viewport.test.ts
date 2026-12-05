@@ -8,20 +8,27 @@ import { useIsDesktopViewport } from "./use-is-desktop-viewport";
  * ("a global mock is how a test suite stops noticing real breakage") —
  * each test here stubs it explicitly instead, scoped to the test.
  */
-function stubMatchMedia(matches: boolean): { listeners: ((event: MediaQueryListEvent) => void)[] } {
+function stubMatchMedia(matches: boolean): {
+  listeners: ((event: MediaQueryListEvent) => void)[];
+  queries: string[];
+} {
   const listeners: ((event: MediaQueryListEvent) => void)[] = [];
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches,
-    media: query,
-    addEventListener: (_event: string, listener: (event: MediaQueryListEvent) => void) => {
-      listeners.push(listener);
-    },
-    removeEventListener: (_event: string, listener: (event: MediaQueryListEvent) => void) => {
-      const index = listeners.indexOf(listener);
-      if (index >= 0) listeners.splice(index, 1);
-    },
-  }));
-  return { listeners };
+  const queries: string[] = [];
+  vi.stubGlobal("matchMedia", (query: string) => {
+    queries.push(query);
+    return {
+      matches,
+      media: query,
+      addEventListener: (_event: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.push(listener);
+      },
+      removeEventListener: (_event: string, listener: (event: MediaQueryListEvent) => void) => {
+        const index = listeners.indexOf(listener);
+        if (index >= 0) listeners.splice(index, 1);
+      },
+    };
+  });
+  return { listeners, queries };
 }
 
 afterEach(() => {
@@ -37,6 +44,12 @@ describe("useIsDesktopViewport", () => {
     // the hook's `undefined` initial state is proven by the hook's own
     // source, not re-asserted racily here.
     expect(result.current).toBe(true);
+  });
+
+  it("switches at the design's 640/641 px: desktop is exactly min-width 641px (Applications.dc.html tl-only-d)", () => {
+    const { queries } = stubMatchMedia(true);
+    renderHook(() => useIsDesktopViewport());
+    expect(queries).toEqual(["(min-width: 641px)"]);
   });
 
   it("resolves to false under a narrow query", () => {

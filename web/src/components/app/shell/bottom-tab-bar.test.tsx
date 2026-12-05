@@ -28,6 +28,13 @@ describe("BottomTabBar (T061)", () => {
     expect([...links, button]).toStrictEqual(["Today", "Applications", "Profile", "Connect AI", "Menu"]);
   });
 
+  it('the Menu tab is named "Menu — Open menu" (the name starts with the visible label) and shows the label Menu', () => {
+    render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
+    const button = screen.getByRole("button", { name: "Menu — Open menu" });
+    expect(button.getAttribute("aria-label")).toBe("Menu — Open menu");
+    expect(button.textContent).toBe("Menu");
+  });
+
   it("marks the active tab with aria-current, matching the current path", () => {
     render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
     const active = screen.getByRole("link", { name: "Applications" });
@@ -45,19 +52,50 @@ describe("BottomTabBar (T061)", () => {
       // flex-1 across a 5-item row divides the bar's width evenly (at
       // 360px that's ~72px per item, over the 44px minimum — T061's
       // "check the maths" edge case).
-      expect(target.className).toContain("flex-1");
+      expect(target.className).toContain("flex-[1_1_0]");
     }
   });
 
   it("the Menu button opens the panel and reflects open state via aria-expanded", () => {
     const onOpenMenu = vi.fn();
     const { rerender } = render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={onOpenMenu} />);
-    const menuButton = screen.getByRole("button", { name: "Menu" });
+    const menuButton = screen.getByRole("button", { name: "Menu — Open menu" });
     expect(menuButton.getAttribute("aria-expanded")).toBe("false");
     menuButton.click();
     expect(onOpenMenu).toHaveBeenCalledTimes(1);
 
     rerender(<BottomTabBar locale="en" menuOpen onOpenMenu={onOpenMenu} />);
-    expect(screen.getByRole("button", { name: "Menu" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Menu — Open menu" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  // docs/design/pages/Today.dc.html: the tab bar's own look.
+  it("each tab draws an icon above its label; the current tab is bold accent text, the others medium muted", () => {
+    render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const targets = [...within(nav).getAllByRole("link"), within(nav).getByRole("button")];
+    for (const target of targets) {
+      expect(target.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+      expect(target.className).toContain("flex-col");
+      expect(target.className).toContain("text-xs");
+    }
+    const [today, applications] = within(nav).getAllByRole("link");
+    expect(applications?.className).toContain("font-bold");
+    expect(applications?.className).toContain("text-accent-text");
+    expect(today?.className).toContain("font-medium");
+    expect(today?.className).toContain("text-muted");
+    expect(today?.className).not.toContain("text-accent-text");
+  });
+
+  it("is sticky at the bottom on a surface with a top border, and is phone only", () => {
+    render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
+    const { className } = screen.getByRole("navigation", { name: "Primary" });
+    for (const token of ["sticky", "bottom-0", "bg-surface", "border-t", "min-[641px]:hidden"]) {
+      expect(className).toContain(token);
+    }
+  });
+
+  it("the Menu tab announces a dialog", () => {
+    render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Menu — Open menu" }).getAttribute("aria-haspopup")).toBe("dialog");
   });
 });

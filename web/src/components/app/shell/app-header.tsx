@@ -1,69 +1,94 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+
+import { MenuIcon } from "@/components/shell/icons";
+import { LocaleMenu } from "@/components/shell/locale-menu";
+import { ThemeKeeper, ThemeToggle } from "@/components/shell/theme-toggle";
+import { Wordmark } from "@/components/shell/wordmark";
+import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
-import type { ThemePreference } from "@/i18n/theme";
 
 import { AccountMenu } from "./account-menu";
-import { navItems } from "./nav-items";
+import { isNavActive, navItems } from "./nav-items";
 
 /**
- * The signed-in desktop header (F9, T060): wordmark (home link goes to
- * Today for a signed-in user), the one nav item list (nav-items.ts,
- * same reason WP07's public header renders from a single list: a
- * per-page copy is how wording drifts), and the account menu. Hidden
- * below the `md` breakpoint — `BottomTabBar` is the phone equivalent,
- * sharing that same breakpoint as its one source of truth (T061).
+ * The signed-in header (docs/design/pages/Today.dc.html). Desktop: the logo, the
+ * four nav links (the current one 600 ink with a 2 px `accent` underline), then
+ * the language button, the theme toggle and the avatar. At 640 px and below it
+ * is the phone bar: the logo, the theme toggle and a menu button that opens the
+ * drawer (`MobileMenuPanel`); `BottomTabBar` is the phone's navigation.
  */
 export function AppHeader({
   locale,
-  themePreference,
-  onThemeChange,
+  menuOpen,
+  onToggleMenu,
 }: {
   readonly locale: Locale;
-  readonly themePreference: ThemePreference;
-  readonly onThemeChange: (preference: ThemePreference) => void;
+  readonly menuOpen: boolean;
+  readonly onToggleMenu: () => void;
 }): React.ReactElement {
+  const pathname = usePathname();
   const items = navItems(locale);
 
   return (
-    <header className="sticky top-0 z-40 hidden border-b border-border bg-bg md:block">
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
-        {/* min-h-11 (and min-w-11 on the nav links, whose text alone can
-            be narrower than 44px — "Today" measured 42px wide) on both
-            the wordmark and the nav links below: WP23's tail sweep
-            measured this header's links at 22.5-33px tall (below
-            NFR-003's 44px floor, `docs/design/design-system.md` "Touch
-            targets are at least 44 px") — the same established fix
-            `public/header-actions.tsx`'s `LocaleFallbackLinks` and
-            `job-card.tsx`'s title link already use elsewhere in this
-            codebase. Each `<a>` is a flex item of its flex-row parent,
-            which blockifies it per the flexbox spec, so `min-height`
-            takes effect. */}
-        <a
-          href={`${localePath(locale)}/today`}
-          aria-label={t(locale, "account", "nav.homeLabel")}
-          className="flex min-h-11 items-center gap-2.5 font-display text-[22px] font-bold tracking-tight text-text"
-        >
-          <span>
-            Tech<span className="text-accent-text">Latam</span>
-          </span>
-        </a>
+    <header className="sticky top-0 z-50 border-b border-border bg-bg">
+      <ThemeKeeper />
+      <div className="mx-auto box-content flex max-w-[1200px] items-center justify-between gap-2 px-4 py-3 min-[641px]:flex-wrap min-[641px]:gap-4 min-[641px]:px-6">
+        <Wordmark href={localePath(locale)} label={t(locale, "nav", "home")} />
 
         <nav
           aria-label={t(locale, "account", "nav.mainLabel")}
-          className="flex flex-wrap items-center gap-6 text-[15px] font-medium"
+          className="hidden items-center gap-6 text-[15px] min-[641px]:flex"
         >
-          {items.map((item) => (
-            <a
-              key={item.key}
-              href={item.href}
-              className="inline-flex min-h-11 min-w-11 items-center text-muted hover:text-text"
-            >
-              {item.label}
-            </a>
-          ))}
+          {items.map((item) => {
+            const active = isNavActive(pathname, locale, item);
+            return (
+              // The link is a 44 px target; the underline hangs on an inner
+              // span so it sits where the design draws it (8 px padding).
+              <a
+                key={item.key}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className="inline-flex min-h-11 min-w-11 items-center"
+              >
+                <span
+                  className={cn(
+                    "border-b-2 py-2",
+                    active ? "border-accent font-semibold text-text" : "border-transparent font-medium text-muted",
+                  )}
+                >
+                  {item.label}
+                </span>
+              </a>
+            );
+          })}
         </nav>
 
-        <AccountMenu locale={locale} themePreference={themePreference} onThemeChange={onThemeChange} />
+        <div className="flex items-center gap-2">
+          <div className="hidden min-[641px]:block">
+            {/* Same reason as the public header: useSearchParams needs a Suspense boundary at prerender. */}
+            <Suspense fallback={null}>
+              <LocaleMenu locale={locale} />
+            </Suspense>
+          </div>
+          <ThemeToggle locale={locale} />
+          <div className="hidden min-[641px]:block">
+            <AccountMenu locale={locale} />
+          </div>
+          <button
+            type="button"
+            onClick={onToggleMenu}
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            aria-label={t(locale, "nav", "header.openMenu")}
+            className="flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text min-[641px]:hidden"
+          >
+            <MenuIcon />
+          </button>
+        </div>
       </div>
     </header>
   );

@@ -1,20 +1,21 @@
+import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { t } from "@/i18n/dictionaries";
 import { formatDate } from "@/i18n/format";
-import type { Locale } from "@/i18n/locales";
+import { type Locale, localePath } from "@/i18n/locales";
 import { type CountryStats, isPublished } from "@/lib/country-stats";
 
-import { CountryBreadcrumbs } from "./breadcrumbs";
+import { PageMain, pageTitleClass } from "../content-page";
 import { BreakdownSection } from "./breakdown-section";
 import { CompaniesCard } from "./companies-card";
 import { CountryPageCta } from "./cta";
 import { countryIntroParagraphs } from "./intro";
+import { OtherCountries } from "./other-countries";
 import { StatCardsRow } from "./stat-cards-row";
 
 /**
- * The full country page (F19/T045): every aggregate in the HTML, no
- * client-side fetch, readable with JavaScript disabled — this is a
- * plain server component rendering static content from `country`
- * (web/fixtures/countries.json, build time only).
+ * The full country page (F19/T045, Country.dc.html): every aggregate in the HTML, no client-side fetch, readable with
+ * JavaScript disabled — a plain server component rendering static content from `country` (web/fixtures/countries.json,
+ * build time only). Aggregates only (C-003): counts, shares and company names, never a job title or link.
  */
 export function CountryPageContent({
   locale,
@@ -35,23 +36,33 @@ export function CountryPageContent({
   const intro = isPublished(country) ? countryIntroParagraphs(country.iso2, locale) : [];
 
   return (
-    <div className="mx-auto flex max-w-[1000px] flex-col gap-7 px-5 py-10 sm:px-6">
-      <CountryBreadcrumbs locale={locale} countryName={countryName} />
-      <header className="flex flex-col gap-2">
-        <h1 className="font-display text-[clamp(28px,5.5vw,38px)] leading-[1.1] font-bold tracking-tight text-text">
-          {t(locale, "countries", "page.heading", { country: countryName })}
-        </h1>
+    <PageMain>
+      <Breadcrumbs
+        locale={locale}
+        trail={[
+          { label: t(locale, "nav", "breadcrumbs.root"), href: localePath(locale) },
+          { label: t(locale, "nav", "header.countries"), href: `${localePath(locale)}/countries` },
+          { label: countryName },
+        ]}
+      />
+      <header className="flex max-w-[820px] flex-col gap-3">
+        <h1 className={pageTitleClass(44)}>{t(locale, "countries", "page.heading", { country: countryName })}</h1>
         {intro.map((paragraph) => (
-          <p key={paragraph.slice(0, 40)} className="text-base text-muted">
+          <p key={paragraph.slice(0, 40)} className="m-0 text-[17px] leading-[1.6] text-muted">
             {paragraph}
           </p>
         ))}
-        <p className="text-sm text-muted">{t(locale, "countries", "page.updated", { date: updatedDate })}</p>
+        <p className="m-0 text-[13px] leading-[1.6] text-muted">
+          {t(locale, "countries", "page.updated", { date: updatedDate })}
+        </p>
       </header>
       <StatCardsRow locale={locale} country={country} />
       <BreakdownSection locale={locale} country={country} />
-      <CompaniesCard locale={locale} companies={country.top_companies} />
-      <CountryPageCta locale={locale} />
-    </div>
+      <div className="flex flex-wrap items-start gap-4">
+        <CompaniesCard locale={locale} companies={country.top_companies} />
+        <CountryPageCta locale={locale} />
+      </div>
+      <OtherCountries locale={locale} country={country} />
+    </PageMain>
   );
 }

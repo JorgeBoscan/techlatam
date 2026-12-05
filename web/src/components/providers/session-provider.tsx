@@ -3,6 +3,7 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 
+import { clearProfileDraft, dropLegacyDraft } from "@/app/[locale]/(app)/profile/profile-form-state";
 import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
 import { ApiError, isMockMode } from "@/lib/api-client";
@@ -62,12 +63,15 @@ function redirectToSignIn(locale: Locale): void {
 }
 
 /**
- * Forgets the session here, then (real mode) ends it at the hosted sign-in too. The cache is cleared first: the next
- * person using this browser must not see the previous user's cached list (data-model.md, T059).
+ * Forgets the session here, then (real mode) ends it at the hosted sign-in too. The cache and the profile draft are
+ * cleared first: the next person using this browser must not see the previous user's cached list (data-model.md,
+ * T059) or their unsaved profile.
  */
 function signOutOf(queryClient: QueryClient, locale: Locale): void {
   queryClient.clear();
   clear();
+  // The profile draft is the user's unsaved profile: the next person on this tab must not find it either.
+  clearProfileDraft();
   const config = isMockMode() ? undefined : readAuthConfig();
   window.location.href = config === undefined ? localePath(locale) : logoutUrl(config);
 }
@@ -140,6 +144,8 @@ function ResolvedSessionProvider({ locale, insideMain = false, children }: Provi
     if (!isMockMode()) queryClient.setQueryDefaults(keys.me.session(), { retry: retryUnlessClientError });
   });
   const query = useSessionQuery();
+  // An older build kept the profile draft in localStorage, readable by every tab and later visit: remove it at start.
+  useEffect(dropLegacyDraft, []);
 
   const value = useMemo<SessionContextValue>(() => {
     const session: AppSession | undefined = query.data
@@ -162,6 +168,7 @@ function ResolvedSessionProvider({ locale, insideMain = false, children }: Provi
         <WaitlistNotice
           locale={locale}
           email={query.data?.email ?? ""}
+          position={query.data?.waitlist_position}
           onSignOut={value.signOut}
           insideMain={insideMain}
         />

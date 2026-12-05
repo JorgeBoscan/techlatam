@@ -110,6 +110,13 @@ components:
           description: Waitlisted accounts can read GET /v1/me and nothing else.
         locale: { type: string, enum: [en, es, pt] }
         theme: { type: string, enum: [system, light, dark] }
+        waitlist_position:
+          type: integer
+          minimum: 1
+          description: >-
+            1-based place in the waitlist by sign-up time; present only when
+            status is waitlist. Live: it moves up when someone ahead is
+            activated or leaves.
         onboarding:
           description: >-
             What the account holds, so the website derives onboarding

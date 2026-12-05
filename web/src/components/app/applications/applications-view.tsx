@@ -4,13 +4,13 @@ import type { ReactElement } from "react";
 import { Suspense } from "react";
 
 import { LoadingSkeleton } from "@/components/app/list/empty-states/loading-skeleton";
-import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { ApplicationsResult } from "@/lib/queries/applications";
 import { useApplications } from "@/lib/queries/applications";
 
 import { ApplicationsEmptyState } from "./applications-empty-state";
 import { ApplicationsError } from "./applications-error";
+import { ApplicationsHeader } from "./applications-header";
 import { ApplicationsToolbar } from "./applications-toolbar";
 import { ApplicationBoard } from "./board/application-board";
 import { ApplicationList } from "./list/application-list";
@@ -74,26 +74,31 @@ function ApplicationsFromUrl({ locale }: { readonly locale: Locale }): ReactElem
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="font-display text-2xl font-bold text-text">{t(locale, "applications", "heading")}</h1>
+    <div className="flex flex-col gap-5">
+      <ApplicationsHeader locale={locale} view={view.state.view} onViewChange={view.setView} />
       <ApplicationsToolbar
         locale={locale}
         state={view.state}
-        isDesktop={view.isDesktop}
         onQueryChange={view.setQuery}
         onShowClosedChange={view.setShowClosed}
-        onViewChange={view.setView}
       />
       <ApplicationsBody locale={locale} view={view} base={base} filtered={filtered} />
     </div>
   );
 }
 
-/** My applications (F9, FR-038/FR-039). See `ApplicationsFromUrl` for why this only wraps a `Suspense` boundary. */
+/**
+ * My applications (F9, FR-038/FR-039). See `ApplicationsFromUrl` for why this wraps a `Suspense` boundary. The page
+ * supplies its own container, as the design's `<main>` does (1200 px, 32 / 24 px padding; 24 / 16 px at 640 px and below)
+ * (the page's line height is the site's `normal`, set in globals.css; a style names one only where the design does:
+ * the h1 1.1, the description 1.6).
+ */
 export function ApplicationsView({ locale }: { readonly locale: Locale }): ReactElement {
   return (
-    <Suspense fallback={<LoadingSkeleton />}>
-      <ApplicationsFromUrl locale={locale} />
-    </Suspense>
+    <div className="mx-auto w-full max-w-[1200px] px-4 py-6 min-[641px]:px-6 min-[641px]:py-8">
+      <Suspense fallback={<LoadingSkeleton />}>
+        <ApplicationsFromUrl locale={locale} />
+      </Suspense>
+    </div>
   );
 }

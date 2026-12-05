@@ -1,13 +1,7 @@
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
-import {
-  employmentTypeOptions,
-  languageOptions,
-  roleFamilyOptions,
-  seniorityOptions,
-  workModeOptions,
-} from "../filters/filter-options";
+import { employmentTypeOptions, roleFamilyOptions, seniorityOptions, workModeOptions } from "../filters/filter-options";
 import type { TodayFacetFilters } from "../types";
 
 /**
@@ -31,7 +25,7 @@ export function describeActiveFilters(locale: Locale, filters: TodayFacetFilters
   const roleFamily = labelsFor(filters.roleFamily, roleFamilyOptions(locale));
   const seniority = labelsFor(filters.seniority, seniorityOptions(locale));
   const employmentType = labelsFor(filters.employmentType, employmentTypeOptions(locale));
-  const language = labelsFor(filters.language, languageOptions(locale));
+  const language = filters.language.length > 0 ? t(locale, "today", "filters.language.legend") : "";
 
   for (const label of [workMode, roleFamily, seniority, employmentType, language]) {
     if (label) groups.push(label);

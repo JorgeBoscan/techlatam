@@ -1,7 +1,7 @@
 "use client";
 
-import type { ClipboardEvent, KeyboardEvent, ReactElement } from "react";
-import { useId, useState } from "react";
+import type { ClipboardEvent, KeyboardEvent, ReactElement, RefObject } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { cn } from "./cn";
 
@@ -131,14 +131,20 @@ interface TagListProps {
   onRemove: (index: number) => void;
 }
 
-/** The added values, each with its own keyboard-reachable remove control. */
+/**
+ * The added values, each with its own keyboard-reachable remove control. `display: contents`: the tags share
+ * one wrapping row with the draft input, as in Onboarding.dc.html (`span` tags then `input#ob-titles`).
+ */
 function TagList({ value, removeLabel, onRemove }: Readonly<TagListProps>): ReactElement {
   return (
-    <ul aria-live="polite" className="flex flex-wrap gap-2 empty:hidden">
+    <ul aria-live="polite" className="contents">
       {value.map((tag, index) => (
         <li
           key={tag}
-          className="flex items-center gap-1 rounded-full border border-border bg-chip pl-3 text-sm text-text"
+          className={cn(
+            "inline-flex items-center gap-1 rounded-full border border-border bg-panel py-[3px] pr-1 pl-2.5",
+            "text-[13px] font-medium text-text",
+          )}
         >
           <span className="max-w-40 truncate" title={tag}>
             {tag}
@@ -149,18 +155,25 @@ function TagList({ value, removeLabel, onRemove }: Readonly<TagListProps>): Reac
               onRemove(index);
             }}
             aria-label={removeLabel(tag)}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-muted hover:text-text"
+            className={cn(
+              // Drawn 22 x 22 (design) and built 44 x 44: the negative margin keeps the pill the design's size, the
+              // button's own box (what a finger and the touch-target check measure) is 44.
+              "-m-[11px] inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-0",
+              "bg-transparent p-0 text-muted hover:text-text",
+              "focus-visible:outline-2 focus-visible:outline-accent-text",
+            )}
           >
             <svg
               aria-hidden="true"
+              width="12"
+              height="12"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth={2}
+              strokeWidth={2.6}
               strokeLinecap="round"
-              className="size-3"
             >
-              <path d="M6 6 18 18M18 6 6 18" />
+              <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
         </li>
@@ -189,21 +202,53 @@ function TagInputMessages({
 }: Readonly<TagInputMessagesProps>): ReactElement {
   return (
     <>
-      <p id={feedbackId} role="status" aria-live="polite" className="text-sm text-danger empty:hidden">
+      <p id={feedbackId} role="status" aria-live="polite" className="m-0 text-[13px] text-danger empty:hidden">
         {feedback}
       </p>
       {description && (
-        <p id={descriptionId} className="text-sm text-muted">
+        <p id={descriptionId} className="m-0 text-xs text-muted">
           {description}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="m-0 text-[13px] text-danger">
           {error}
         </p>
       )}
     </>
   );
+}
+
+/**
+ * The removed tag's button is gone, and with it the focus (it would drop to <body>). Once the list has re-rendered,
+ * focus the button that took its place (the next tag's), or the input when the last tag went.
+ */
+function useFocusAfterRemove(
+  value: string[],
+  removeAt: (index: number) => void,
+): {
+  boxRef: RefObject<HTMLDivElement | null>;
+  inputRef: RefObject<HTMLInputElement | null>;
+  removeAndRefocus: (index: number) => void;
+} {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const focusIndex = useRef<number | null>(null);
+  useEffect(() => {
+    const index = focusIndex.current;
+    focusIndex.current = null;
+    if (index === null) return;
+    const buttons = boxRef.current?.querySelectorAll<HTMLButtonElement>("ul button");
+    (buttons?.item(index) ?? inputRef.current)?.focus();
+  }, [value]);
+  return {
+    boxRef,
+    inputRef,
+    removeAndRefocus: (index) => {
+      focusIndex.current = index;
+      removeAt(index);
+    },
+  };
 }
 
 interface TagInputProps {
@@ -269,30 +314,44 @@ export function TagInput({
     capMessage,
     lengthMessage,
   });
+  const { boxRef, inputRef, removeAndRefocus } = useFocusAfterRemove(value, removeAt);
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-sm font-medium text-text">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={inputId} className="text-[13px] font-semibold text-text">
         {label}
       </label>
-      <TagList value={value} removeLabel={removeLabel} onRemove={removeAt} />
-      <input
-        id={inputId}
-        type="text"
-        value={draft}
-        placeholder={placeholder}
-        onChange={(event) => {
-          handleDraftChange(event.target.value);
-        }}
-        onKeyDown={handleKeyDown}
-        onPaste={handlePaste}
-        aria-describedby={describedBy}
-        aria-invalid={Boolean(error) || undefined}
+      <div
+        ref={boxRef}
         className={cn(
-          "min-h-11 w-full rounded-[8px] border border-border bg-surface px-3 py-2 text-sm text-text",
-          "placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent",
+          "box-border flex min-h-[46px] flex-wrap items-center gap-1.5 rounded-[10px] border border-border bg-surface",
+          "px-2 py-1.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2",
+          "has-[input:focus-visible]:outline-accent-text",
+          error && "border-danger",
         )}
-      />
+      >
+        <TagList value={value} removeLabel={removeLabel} onRemove={removeAndRefocus} />
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="text"
+          value={draft}
+          placeholder={placeholder}
+          onChange={(event) => {
+            handleDraftChange(event.target.value);
+          }}
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          aria-describedby={describedBy}
+          aria-invalid={Boolean(error) || undefined}
+          className={cn(
+            // 44 px high for the touch-target rule; the -7 px margins leave 30 px in the layout, so a one-row box is
+            // 30 + 12 padding + 2 border = 44, lifted to the design's 46 by the box's min height.
+            "-my-[7px] min-h-11 min-w-[120px] flex-[1_1_140px] border-0 bg-transparent px-1 text-sm text-text outline-none",
+            "placeholder:text-muted",
+          )}
+        />
+      </div>
       <TagInputMessages
         feedback={feedback}
         feedbackId={feedbackId}

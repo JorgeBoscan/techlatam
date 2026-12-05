@@ -1,10 +1,7 @@
 /**
- * One aggregate card: a big value, a label and a note. Sparse/zero data
- * must still look complete (T045) — callers pass a formatted value
- * string, never a dash. `value` is optional for the one legitimate case
- * that has no number at all (below the salary threshold): omitting the
- * line entirely reads as complete, where a dash would read as a number
- * that failed to load (exactly what T045's edge case forbids).
+ * One aggregate card (Country.dc.html): an uppercase 12 px accent eyebrow, a 34 px Space Grotesk number and a 13 px
+ * note, `flex: 1 1 220px`. Sparse/zero data must still look complete (T045): callers pass a formatted value string,
+ * never a dash, and `value` is omitted for the one case that has no number (below the salary threshold).
  */
 export function StatCard({
   value,
@@ -16,12 +13,10 @@ export function StatCard({
   readonly note: string;
 }): React.ReactElement {
   return (
-    <div className="flex flex-col gap-1.5 rounded-[12px] border border-border bg-surface p-4.5">
-      <span className="text-[13px] font-medium text-muted">{label}</span>
-      {value !== undefined && (
-        <span className="font-display text-[28px] font-bold tracking-tight text-text">{value}</span>
-      )}
-      <span className="text-[13px] text-muted">{note}</span>
+    <div className="box-border flex flex-[1_1_220px] flex-col gap-1.5 rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-6">
+      <span className="text-[12px] font-bold tracking-[0.08em] text-accent-text uppercase">{label}</span>
+      {value !== undefined && <span className="font-display text-[34px] font-bold text-text">{value}</span>}
+      <p className="m-0 text-[13px] leading-[1.6] text-muted">{note}</p>
     </div>
   );
 }

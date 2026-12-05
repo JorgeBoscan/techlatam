@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 
 import { JobCard } from "@/components/app/job/job-card";
 import { t } from "@/i18n/dictionaries";
@@ -7,12 +7,13 @@ import type { components } from "@/types/api";
 
 import type { ListUiState } from "./derive-list-state";
 import { ListError } from "./empty-states/list-error";
-import { LoadingSkeleton } from "./empty-states/loading-skeleton";
+import { LoadingSkeleton, SkeletonCard } from "./empty-states/loading-skeleton";
 import { NoJobsAtAll } from "./empty-states/no-jobs-at-all";
 import { NoMatches } from "./empty-states/no-matches";
+import { NoNewMatches } from "./empty-states/no-new-matches";
 import { NoSaved } from "./empty-states/no-saved";
-import { ProfileIncompleteSlot } from "./empty-states/profile-incomplete-slot";
-import type { TodayFacetFilters } from "./types";
+import { ProfileIncomplete } from "./empty-states/profile-incomplete";
+import type { TodayFacetFilters, TodayTab } from "./types";
 
 type Job = components["schemas"]["Job"];
 
@@ -23,7 +24,9 @@ export interface JobListBodyProps {
   readonly filters: TodayFacetFilters;
   readonly onClearFilters: (filters: TodayFacetFilters) => void;
   readonly onRetry: () => void;
-  readonly missingProfileExplanation?: ReactNode;
+  readonly tab: TodayTab;
+  readonly phone: boolean;
+  readonly onSeeAll: () => void;
   readonly hasNextPage: boolean;
   readonly isFetchingNextPage: boolean;
   readonly sentinelRef: React.RefObject<HTMLDivElement | null>;
@@ -33,23 +36,47 @@ export interface JobListBodyProps {
 function PopulatedList({
   locale,
   jobs,
+  phone,
   hasNextPage,
   isFetchingNextPage,
   sentinelRef,
-}: Pick<JobListBodyProps, "locale" | "jobs" | "hasNextPage" | "isFetchingNextPage" | "sentinelRef">): ReactElement {
+}: Pick<
+  JobListBodyProps,
+  "locale" | "jobs" | "phone" | "hasNextPage" | "isFetchingNextPage" | "sentinelRef"
+>): ReactElement {
   return (
-    <div className="flex flex-col gap-3">
+    <div className={phone ? "flex flex-col gap-3.5" : "flex flex-col gap-4"}>
       {jobs.map((job) => (
-        <JobCard key={job.id} job={job} locale={locale} />
+        <JobCard key={job.id} job={job} locale={locale} phone={phone} />
       ))}
       {/* Not focusable (no tabIndex, no interactive role) — WP02's a11y
           check and T074's "classic infinite-scroll accessibility failure"
           both care that this element is invisible to keyboard/AT users. */}
       <div ref={sentinelRef} aria-hidden="true" className="h-px" />
       {isFetchingNextPage ? (
-        <p role="status" aria-live="polite" className="py-4 text-center text-sm text-muted">
-          {t(locale, "today", "list.loadingMore")}
-        </p>
+        <div className={phone ? "flex flex-col gap-3.5" : "flex flex-col gap-4"}>
+          <SkeletonCard phone={phone} />
+          <p
+            role="status"
+            aria-live="polite"
+            className="m-0 flex items-center justify-center gap-2.5 pt-1 pb-2 text-sm text-muted"
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              strokeWidth={2.6}
+              strokeLinecap="round"
+              className="animate-spin [animation-duration:0.9s] motion-reduce:animate-none"
+            >
+              <circle cx="12" cy="12" r="9" className="stroke-border" />
+              <path d="M12 3a9 9 0 0 1 9 9" className="stroke-muted" />
+            </svg>
+            {t(locale, "today", "list.loadingMore")}
+          </p>
+        </div>
       ) : (
         !hasNextPage && (
           <p role="status" className="py-4 text-center text-sm text-muted">
@@ -74,20 +101,22 @@ export function JobListBody({
   filters,
   onClearFilters,
   onRetry,
-  missingProfileExplanation,
+  tab,
+  phone,
+  onSeeAll,
   hasNextPage,
   isFetchingNextPage,
   sentinelRef,
 }: Readonly<JobListBodyProps>): ReactElement {
   switch (uiState.kind) {
     case "loading":
-      return <LoadingSkeleton />;
+      return <LoadingSkeleton phone={phone} />;
     case "error":
       return <ListError locale={locale} kind={uiState.errorKind} onRetry={onRetry} />;
     case "profile-incomplete":
-      return <ProfileIncompleteSlot explanation={missingProfileExplanation} />;
+      return <ProfileIncomplete locale={locale} />;
     case "no-jobs-at-all":
-      return <NoJobsAtAll locale={locale} />;
+      return tab === "new" ? <NoNewMatches locale={locale} onSeeAll={onSeeAll} /> : <NoJobsAtAll locale={locale} />;
     case "no-matches":
       return <NoMatches locale={locale} filters={filters} onClearFilters={onClearFilters} />;
     case "no-saved":
@@ -97,6 +126,7 @@ export function JobListBody({
         <PopulatedList
           locale={locale}
           jobs={jobs}
+          phone={phone}
           hasNextPage={hasNextPage}
           isFetchingNextPage={isFetchingNextPage}
           sentinelRef={sentinelRef}

@@ -3,8 +3,10 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { apiClient } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
 
 import { stubClipboard } from "./clipboard-test-helper";
@@ -45,11 +47,17 @@ function storageContainsValue(storage: Storage, needle: string): boolean {
   return false;
 }
 
+/** The open state is the caller's (the Setup steps dialog hands over to this one), so the test owns it too. */
+function Harness() {
+  const [open, setOpen] = useState(false);
+  return <CreateTokenDialog locale="en" open={open} onOpenChange={setOpen} />;
+}
+
 function renderDialog() {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <CreateTokenDialog locale="en" />
+      <Harness />
     </QueryClientProvider>,
   );
   return client;
@@ -134,26 +142,127 @@ describe("CreateTokenDialog — the token value never leaks (T092, data-model.md
     }
   });
 
-  it("escaping the Created state also discards the value (dismissible + Escape, data-model.md invariant 2)", async () => {
+  it("while the token is shown there is one way out: no close button, Escape and an outside click do nothing", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await createToken(user);
+
+    // TokenShown.dc.html has no close button; "Done, I copied it" is the only control that closes it.
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+
+    await user.keyboard("{Escape}");
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+    screen.getByTestId("token-value");
+    expect(screen.getByRole("dialog").getAttribute("aria-describedby")).toBe("token-once-warning");
+
+    await user.click(screen.getByTestId("token-confirm"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("token-value")).toBeNull();
+    });
+  });
+
+  it("opening the dialog again after Done starts a new creation, never showing the old token", async () => {
     const user = userEvent.setup();
     renderDialog();
     await createToken(user);
     const token = screen.getByTestId("token-value").textContent;
-
-    // An outside click is ignored while the value is shown: `dismissible`
-    // is only false in the Created step.
-    fireEvent.pointerDown(document.body);
-    fireEvent.click(document.body);
-    screen.getByTestId("token-value");
-
-    // The warning that escaping costs the value is shown before it happens.
-    screen.getByTestId("token-once-warning");
-
-    await user.keyboard("{Escape}");
+    await user.click(screen.getByTestId("token-confirm"));
     await waitFor(() => {
       expect(screen.queryByTestId("token-value")).toBeNull();
     });
+
+    await user.click(screen.getByTestId("token-create-trigger"));
+    screen.getByTestId("token-name");
+    expect(screen.queryByTestId("token-value")).toBeNull();
     expect(document.body.textContent).not.toContain(token);
+  });
+
+  it("while the request runs the button is aria-disabled (it keeps the focus) and a second press creates nothing", async () => {
+    setMockLatencyMs(60);
+    const request = vi.spyOn(apiClient, "request");
+    const user = userEvent.setup();
+    renderDialog();
+    await user.click(screen.getByTestId("token-create-trigger"));
+    await user.type(screen.getByTestId("token-name"), "only one");
+    const submit = screen.getByTestId("token-submit");
+    submit.focus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => {
+      expect(submit.getAttribute("aria-disabled")).toBe("true");
+    });
+    expect(submit.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(submit);
+    await user.click(submit);
+    await user.click(submit);
+    await waitFor(() => {
+      screen.getByTestId("token-value");
+    });
+    // One request, one token.
+    expect(request.mock.calls.filter(([path, method]) => path === "/v1/me/tokens" && method === "post")).toHaveLength(
+      1,
+    );
+    request.mockRestore();
+  });
+
+  it("every way out of the naming step drops what was typed: Cancel, the close button, Escape", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    for (const close of [
+      () => user.click(screen.getByRole("button", { name: "Cancel" })),
+      () => user.click(screen.getByRole("button", { name: "Close" })),
+      () => user.keyboard("{Escape}"),
+    ]) {
+      await user.click(screen.getByTestId("token-create-trigger"));
+      await user.type(screen.getByTestId("token-name"), "typed");
+      await close();
+      await waitFor(() => {
+        expect(screen.queryByTestId("token-name")).toBeNull();
+      });
+    }
+    await user.click(screen.getByTestId("token-create-trigger"));
+    expect(screen.getByTestId<HTMLInputElement>("token-name").value).toBe("");
+  });
+
+  it("the Copy token button becomes Copied and keeps the keyboard focus", async () => {
+    const user = userEvent.setup();
+    const unstub = stubClipboard(vi.fn().mockResolvedValue(undefined));
+    renderDialog();
+    await createToken(user);
+
+    const copy = screen.getByRole("button", { name: "Copy token" });
+    await user.click(copy);
+    const copied = await screen.findByRole("button", { name: "Copied" });
+    expect(copied).toBe(copy);
+    expect(document.activeElement).toBe(copy);
+    expect(screen.getByRole("status").textContent).toBe("Copied");
+    unstub();
+  });
+
+  it("a denied clipboard selects the token and says how to copy it", async () => {
+    const user = userEvent.setup();
+    const unstub = stubClipboard(() => Promise.reject(new Error("denied")));
+    renderDialog();
+    await createToken(user);
+
+    await user.click(screen.getByTestId("token-value-copy"));
+    await waitFor(() => {
+      expect(screen.getByTestId("token-value-status").textContent).not.toBe("");
+    });
+    expect(window.getSelection()?.toString()).toBe(screen.getByTestId("token-value").textContent);
+    unstub();
+  });
+
+  it("the naming step ties its help text to the input and names the close button", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await user.click(screen.getByTestId("token-create-trigger"));
+
+    const input = screen.getByTestId("token-name");
+    const help = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+    expect(help?.textContent).toContain("never gives admin access");
+    screen.getByRole("button", { name: "Close" });
   });
 
   it("a failed creation leaves no dialog state implying a token exists", async () => {

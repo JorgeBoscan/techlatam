@@ -10,7 +10,7 @@
 // fixture job (and the mock's exclusion rule guarantees at least one
 // combination returns none).
 export const WORK_MODES = ["remote", "hybrid", "on_site"] as const;
-export const ROLE_FAMILIES = ["engineering", "design", "data", "product"] as const;
+export const ROLE_FAMILIES = ["engineering", "design", "data", "product", "devops_sre"] as const;
 export const SENIORITIES = ["junior", "mid", "senior", "staff"] as const;
 export const EMPLOYMENT_TYPES = ["employee", "contractor"] as const;
 export const LANGUAGES = ["en", "es", "pt"] as const;

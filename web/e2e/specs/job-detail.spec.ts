@@ -96,9 +96,8 @@ for (const locale of LOCALES) {
     test("renders the source badge, our score and the status control for a real job", async ({ page }) => {
       await page.goto(jobUrl(locale, A_REAL_JOB_ID));
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      // "View on …" / "Ver en …" (es) / "Ver em …" (pt) — `sourceBadge.viewOn`,
-      // same three-way pattern already used correctly below for "Open posting".
-      await expect(page.getByRole("link", { name: /view on|ver en|ver em/i })).toBeVisible();
+      // The source is disclosed in the mono tag under the title (JobDetail.dc.html): its name and retrieval date.
+      await expect(page.getByTestId("source-tag")).toContainText(/Himalayas|Greenhouse|example\.org/);
       // See the first test's comment on `/status|estado/i`'s pt coincidence.
       await expect(page.getByRole("combobox", { name: /status|estado/i })).toBeVisible();
       // No apply-on-behalf action: the only outbound control is a link to the posting.
@@ -128,29 +127,29 @@ for (const locale of LOCALES) {
       await expect(alert.getByRole("link", { name: /today|hoy|hoje/i })).toBeVisible();
     });
 
-    test("the title link, the source link and the status control are each independently reachable by keyboard", async ({
-      page,
-    }) => {
+    test("the posting link and the status control are each independently reachable by keyboard", async ({ page }) => {
       await page.goto(jobUrl(locale, A_REAL_JOB_ID));
       // See the first test's comment on `/status|estado/i`'s pt coincidence.
       await expect(page.getByRole("combobox", { name: /status|estado/i })).toBeVisible();
 
       await page.keyboard.press("Tab"); // skip link / first focusable shell control
-      let reachedSourceLink = false;
+      let reachedPostingLink = false;
       let reachedStatusControl = false;
-      for (let i = 0; i < 25 && !(reachedSourceLink && reachedStatusControl); i += 1) {
+      for (let i = 0; i < 25 && !(reachedPostingLink && reachedStatusControl); i += 1) {
         const role = await page.evaluate(
           () => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName.toLowerCase(),
         );
-        const name = await page.evaluate(
-          () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent,
-        );
-        // "View on …" / "Ver en …" / "Ver em …" — see the earlier test's comment.
-        if (role === "a" && /view on|ver en|ver em/i.test(name ?? "")) reachedSourceLink = true;
+        const name = await page.evaluate(() => {
+          const el = document.activeElement;
+          // A select's name is its visible <label> ("Status"), not the text of its options.
+          const label = el instanceof HTMLSelectElement ? el.labels[0]?.textContent : undefined;
+          return el?.getAttribute("aria-label") ?? label ?? el?.textContent;
+        });
+        if (role === "a" && /open posting|abrir la oferta|abrir a vaga/i.test(name ?? "")) reachedPostingLink = true;
         if (role === "select" && /status|estado/i.test(name ?? "")) reachedStatusControl = true;
         await page.keyboard.press("Tab");
       }
-      expect(reachedSourceLink).toBe(true);
+      expect(reachedPostingLink).toBe(true);
       expect(reachedStatusControl).toBe(true);
     });
 

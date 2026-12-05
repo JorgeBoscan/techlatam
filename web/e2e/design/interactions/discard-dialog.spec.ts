@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+
+import { JOB_ROUTE } from "../rows/job-detail";
+
+// Interactions of docs/design/pages/DiscardDialog.dc.html, opened from the job's Status control.
+test.beforeEach(async ({ page }) => {
+  await page.goto(JOB_ROUTE);
+  await page.getByRole("combobox", { name: "Status" }).selectOption("closed");
+  await expect(page.getByRole("dialog", { name: "Discard this job" })).toBeVisible();
+});
+
+test("opens as a 480 px card on desktop and full screen on a phone", async ({ page }) => {
+  const box = await page.getByRole("dialog").boundingBox();
+  const viewport = page.viewportSize();
+  if (!box || !viewport) throw new Error("no dialog box");
+  if (viewport.width <= 640) {
+    expect(box).toMatchObject({ x: 0, y: 0, width: viewport.width });
+    expect(box.height).toBeGreaterThanOrEqual(viewport.height - 1);
+  } else {
+    expect(box.width).toBeCloseTo(480, 0);
+  }
+});
+
+test("Cancel closes it, leaves the status alone and returns focus to the Status select", async ({ page }) => {
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Status" })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Status" })).toHaveValue("");
+});
+
+test("the Close button closes it, leaves the status alone and returns focus to the Status select", async ({ page }) => {
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Status" })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Status" })).toHaveValue("");
+});
+
+test("Escape closes it and returns focus to the Status select", async ({ page }) => {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Status" })).toBeFocused();
+});
+
+test("Discard confirms: the dialog closes, the job is closed and focus returns to the Status select", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const status = page.getByRole("combobox", { name: "Status" });
+  await expect(status).toHaveValue("closed");
+  // The request is in flight while focus returns, so the select must stay focusable then (not `disabled`).
+  await expect(status).toBeFocused();
+  // And it stays there once the request settles (the select is aria-disabled until then).
+  await expect(status).not.toHaveAttribute("aria-disabled", "true");
+  await expect(status).toBeFocused();
+});

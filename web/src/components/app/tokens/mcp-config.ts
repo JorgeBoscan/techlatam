@@ -32,7 +32,7 @@ export const TOKEN_PLACEHOLDER = "YOUR_TOKEN";
 /** The environment variable the Codex and Cursor configurations read the token from. */
 const TOKEN_ENV_VAR = "TECHLATAM_TOKEN";
 
-export const CLIENT_IDS = ["claudeDesktop", "claudeCode", "chatgpt", "codex", "cursor", "other"] as const;
+export const CLIENT_IDS = ["claudeDesktop", "claudeCode", "codex", "cursor", "other"] as const;
 
 export type ClientId = (typeof CLIENT_IDS)[number];
 
@@ -53,6 +53,15 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
+/**
+ * The shell word for a value, written the way the design shows it (double quotes: `--header "Authorization: Bearer
+ * YOUR_TOKEN"`) when it holds nothing a shell would expand, and single-quoted otherwise, so a stray quote or `$` in
+ * a value can never end the word (real tokens are `tl_pat_` plus letters and digits, so they take the plain form).
+ */
+function shellWord(value: string): string {
+  return /^[\w :./-]*$/.test(value) ? `"${value}"` : shellQuote(value);
+}
+
 function claudeDesktopCode(token: string): string {
   return [
     `URL: ${MCP_SERVER_URL}`,
@@ -62,14 +71,13 @@ function claudeDesktopCode(token: string): string {
 }
 
 function claudeCodeCode(token: string): string {
-  const header = shellQuote(`Authorization: Bearer ${token}`);
+  const header = shellWord(`Authorization: Bearer ${token}`);
   return [`claude mcp add --transport http techlatam ${MCP_SERVER_URL} \\`, `  --header ${header}`].join("\n");
 }
 
 /**
- * One TOML builder for both OpenAI tabs: the Codex CLI, the Codex IDE
- * extension and the ChatGPT desktop app read the same
- * `~/.codex/config.toml`, so the two tabs must show the same block.
+ * One TOML block for the "ChatGPT / Codex" tab (SetupSteps.dc.html): the Codex CLI, the Codex IDE extension and the
+ * ChatGPT desktop app read the same `~/.codex/config.toml`.
  * `JSON.stringify` produces a valid TOML basic string for the values.
  */
 function codexCode(): string {
@@ -81,18 +89,17 @@ function codexCode(): string {
 }
 
 function cursorCode(): string {
-  return JSON.stringify(
-    {
-      mcpServers: {
-        techlatam: {
-          url: MCP_SERVER_URL,
-          headers: { Authorization: `Bearer \${env:${TOKEN_ENV_VAR}}` },
-        },
-      },
-    },
-    null,
-    2,
-  );
+  const bearer = JSON.stringify(`Bearer \${env:${TOKEN_ENV_VAR}}`);
+  return [
+    "{",
+    '  "mcpServers": {',
+    '    "techlatam": {',
+    `      "url": ${JSON.stringify(MCP_SERVER_URL)},`,
+    `      "headers": { "Authorization": ${bearer} }`,
+    "    }",
+    "  }",
+    "}",
+  ].join("\n");
 }
 
 function otherCode(token: string): string {
@@ -100,15 +107,14 @@ function otherCode(token: string): string {
 }
 
 function envCode(token: string): string {
-  return `export ${TOKEN_ENV_VAR}=${shellQuote(token)}`;
+  return `export ${TOKEN_ENV_VAR}=${shellWord(token)}`;
 }
 
-/** The six clients' setups, in the order PRD F9 lists them. */
+/** The five tabs of the design, in its order. */
 export function clientSetups(token: string): ClientSetup[] {
   return [
     { id: "claudeDesktop", code: claudeDesktopCode(token) },
     { id: "claudeCode", code: claudeCodeCode(token) },
-    { id: "chatgpt", code: codexCode(), envCode: envCode(token) },
     { id: "codex", code: codexCode(), envCode: envCode(token) },
     { id: "cursor", code: cursorCode(), envCode: envCode(token) },
     { id: "other", code: otherCode(token) },

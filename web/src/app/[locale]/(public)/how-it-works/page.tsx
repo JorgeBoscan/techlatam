@@ -5,7 +5,14 @@ import type { Locale } from "@/i18n/locales";
 import { assertSupportedLocale, localePath } from "@/i18n/locales";
 import { pageMetadata } from "@/lib/seo/metadata";
 
-import { CARD_CLASS, ContentPageHeader } from "../content-page";
+import {
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  CARD_CLASS,
+  CARD_HEADING_CLASS,
+  PageMain,
+  PageTitleBlock,
+} from "../content-page";
 
 /**
  * How it works (T037, FR-010), from PRD §1, §3 and F8. There is no
@@ -65,18 +72,18 @@ function StepCard({ locale, stepKey }: { readonly locale: Locale; readonly stepK
   // eslint-disable-next-line security/detect-object-injection -- stepKey: StepKey is a closed five-member union, never external input.
   const step = STEPS[stepKey];
   return (
-    <div className={CARD_CLASS}>
-      <h3 className="font-display text-xl text-text">{t(locale, "content", step.title)}</h3>
-      <p className="text-[15px] leading-relaxed text-muted">{t(locale, "content", step.body)}</p>
+    <div className={`${CARD_CLASS} gap-2`}>
+      <h2 className={CARD_HEADING_CLASS}>{t(locale, "content", step.title)}</h2>
+      <p className="m-0 text-[15px] leading-[1.6] text-muted">{t(locale, "content", step.body)}</p>
     </div>
   );
 }
 
 function Guarantees({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <section className={CARD_CLASS}>
-      <h2 className="font-display text-xl text-text">{t(locale, "content", "howItWorks.guarantees.heading")}</h2>
-      <ul className="flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed text-muted">
+    <section className={`${CARD_CLASS} flex-[1_1_280px] gap-2`}>
+      <h2 className={CARD_HEADING_CLASS}>{t(locale, "content", "howItWorks.guarantees.heading")}</h2>
+      <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-[15px] leading-[1.6] text-muted">
         {GUARANTEE_KEYS.map((key) => (
           <li key={key}>{t(locale, "content", key)}</li>
         ))}
@@ -88,12 +95,12 @@ function Guarantees({ locale }: { readonly locale: Locale }): React.ReactElement
 function KeepReading({ locale }: { readonly locale: Locale }): React.ReactElement {
   const root = localePath(locale);
   return (
-    <section className={CARD_CLASS}>
-      <h2 className="font-display text-xl text-text">{t(locale, "content", "howItWorks.more.heading")}</h2>
+    <section className={`${CARD_CLASS} flex-[1_1_280px] gap-2`}>
+      <h2 className={CARD_HEADING_CLASS}>{t(locale, "content", "howItWorks.more.heading")}</h2>
       {/* inline-flex min-h-11 items-center on both links below: WP23's
           tail sweep measured these at ~23px tall (below NFR-003's 44px
           floor). */}
-      <nav aria-label={t(locale, "content", "howItWorks.more.heading")} className="flex flex-col gap-2 text-[15px]">
+      <nav aria-label={t(locale, "content", "howItWorks.more.heading")} className="flex flex-col text-[15px]">
         <a
           href={`${root}/sources`}
           className="inline-flex min-h-11 items-center font-semibold text-accent-text hover:underline"
@@ -117,45 +124,31 @@ export default async function HowItWorksPage({
   const locale = assertSupportedLocale((await params).locale);
   const root = localePath(locale);
   return (
-    <>
-      <ContentPageHeader
-        locale={locale}
-        trailLabel={t(locale, "nav", "header.howItWorks")}
+    <PageMain>
+      <PageTitleBlock
         eyebrow={t(locale, "content", "howItWorks.eyebrow")}
         heading={t(locale, "content", "howItWorks.heading")}
         intro={t(locale, "content", "howItWorks.intro")}
       />
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-5 pb-14 sm:px-6 min-[820px]:pb-[88px]">
-        <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
-          {STEP_KEYS.map((key) => (
-            <StepCard key={key} locale={locale} stepKey={key} />
-          ))}
-        </div>
-        <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
-          <Guarantees locale={locale} />
-          <KeepReading locale={locale} />
-        </div>
-        {/* "The same two calls to action as the landing page" (T037 step
-            3): same two destinations as landing-hero.tsx's and
-            landing-connect-ai.tsx's buttons, in this page's own card
-            style rather than duplicating their SVG icon or dark-panel
-            treatment, which belong to the landing page's visual rhythm,
-            not this one's. */}
-        <div className={`${CARD_CLASS} flex-row flex-wrap items-center justify-between gap-4`}>
-          <a
-            href={`${root}/sign-in`}
-            className="inline-flex min-h-12 items-center rounded-[12px] bg-accent px-5 py-3.5 font-semibold text-inverse-text"
-          >
-            {t(locale, "content", "howItWorks.ctaSignIn")}
-          </a>
-          <a
-            href={`${root}/connect-ai`}
-            className="inline-flex min-h-12 items-center rounded-[12px] border border-border bg-surface px-5 py-3.5 font-semibold text-text"
-          >
-            {t(locale, "content", "howItWorks.ctaConnectAi")}
-          </a>
-        </div>
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
+        {STEP_KEYS.map((key) => (
+          <StepCard key={key} locale={locale} stepKey={key} />
+        ))}
       </div>
-    </>
+      <div className="flex flex-wrap gap-4">
+        <Guarantees locale={locale} />
+        <KeepReading locale={locale} />
+      </div>
+      {/* "The same two calls to action as the landing page" (T037 step 3), as the design system's two buttons. */}
+      <div className="flex flex-wrap gap-3">
+        <a href={`${root}/sign-in`} className={BUTTON_PRIMARY}>
+          {t(locale, "content", "howItWorks.ctaSignIn")}
+        </a>
+        {/* /connect is the Connect your AI page; /connect-ai had no page behind it. */}
+        <a href={`${root}/connect`} className={BUTTON_SECONDARY}>
+          {t(locale, "content", "howItWorks.ctaConnectAi")}
+        </a>
+      </div>
+    </PageMain>
   );
 }

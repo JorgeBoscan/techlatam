@@ -3,16 +3,14 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-import {
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRoot,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { t } from "@/i18n/dictionaries";
 import { readStoredLocale, storeLocale, syncStoredLocaleToAccount, useAccountLocale } from "@/i18n/locale-env";
 import { type Locale, localeNativeName, SUPPORTED_LOCALES } from "@/i18n/locales";
 import { COUNTRY_PATH_SEGMENT, mapCountrySlugForLocale } from "@/lib/country-stats";
+
+import { nameWithVisibleText } from "./accessible-name";
+import { CheckIcon, ChevronDownIcon } from "./icons";
+import { PopoverMenu } from "./popover-menu";
 
 /**
  * A `[segment, slug]` pair if `rest` is exactly a country route's two
@@ -107,56 +105,76 @@ export function useAdoptStoredLocaleOnSignIn(
   }, [accountLocale, canAdopt, write]);
 }
 
-export function LocaleMenu({ locale }: { readonly locale: Locale }): React.ReactElement {
+/**
+ * The one place a language is chosen (the bar's listbox and the phone
+ * drawer's select share it): stores the choice, tells the account, and
+ * navigates to the same page's URL in the new language.
+ */
+export function useSwitchLocale(locale: Locale): (target: Locale) => void {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { accountLocale, canAdopt, writeAccountLocale } = useAccountLocale();
-  useAdoptStoredLocaleOnSignIn(accountLocale, canAdopt, writeAccountLocale);
+  const { writeAccountLocale } = useAccountLocale();
 
-  function switchTo(target: Locale): void {
+  return (target: Locale): void => {
     if (target === locale) {
       return;
     }
-    // Both menus already persist to storage — extend, not replace
-    // (T109): a signed-in change also reaches the account;
-    // `writeAccountLocale` is a safe no-op for an anonymous visitor
-    // (no QueryClientProvider in the public header's tree). A failed
-    // `PATCH` is not rolled back here — the visible choice (storage,
-    // the URL navigation below) stands regardless, so a flaky write
-    // never silently reverts what the user just picked.
+    // A signed-in change also reaches the account; `writeAccountLocale` is a
+    // safe no-op for an anonymous visitor (no QueryClientProvider in the
+    // public header's tree). A failed `PATCH` is not rolled back: the visible
+    // choice (storage, the URL navigation below) stands regardless.
     storeLocale(target);
     writeAccountLocale(target);
     const query = searchParams.toString();
     const path = mapPathForLocale(pathname, target);
     router.push(query === "" ? path : `${path}?${query}`);
-  }
+  };
+}
+
+/**
+ * The language control in the bar (docs/design/pages/*.dc.html): a 44 px
+ * bordered button with a chevron that opens a 200 px listbox, a check on the
+ * selected language. Choosing one navigates to the other-language URL.
+ */
+export function LocaleMenu({ locale }: { readonly locale: Locale }): React.ReactElement {
+  const { accountLocale, canAdopt, writeAccountLocale } = useAccountLocale();
+  useAdoptStoredLocaleOnSignIn(accountLocale, canAdopt, writeAccountLocale);
+  const switchTo = useSwitchLocale(locale);
+  const label = t(locale, "common", "localeMenu.label");
 
   return (
-    <DropdownMenuRoot>
-      {/* inline-flex min-h-11 items-center: WP23's tail sweep measured
-          this trigger at 24px tall (below NFR-003's 44px floor) — the
-          raw Radix primitive (dropdown-menu.tsx's DropdownMenuTrigger)
-          applies no sizing of its own. */}
-      <DropdownMenuTrigger
-        aria-label={t(locale, "common", "localeMenu.label")}
-        className="inline-flex min-h-11 items-center text-text"
-      >
-        {localeNativeName(locale)}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {SUPPORTED_LOCALES.map((candidate) => (
-          <DropdownMenuItem
+    <PopoverMenu
+      role="listbox"
+      triggerLabel={nameWithVisibleText(localeNativeName(locale), label)}
+      panelLabel={label}
+      triggerClassName="inline-flex h-11 items-center gap-2.5 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-medium text-text"
+      panelClassName="absolute top-[54px] right-0 z-[60] w-[200px] rounded-[14px] border border-border bg-surface p-1.5 shadow-menu"
+      triggerContent={
+        <>
+          {localeNativeName(locale)}
+          <ChevronDownIcon className="text-muted" />
+        </>
+      }
+    >
+      {(close) =>
+        SUPPORTED_LOCALES.map((candidate) => (
+          <button
             key={candidate}
-            aria-current={candidate === locale}
-            onSelect={() => {
+            type="button"
+            role="option"
+            aria-selected={candidate === locale}
+            onClick={() => {
+              close();
               switchTo(candidate);
             }}
+            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[10px] px-3 text-left text-[15px] font-medium text-text"
           >
-            {t(locale, "common", "localeMenu.optionLabel", { language: localeNativeName(candidate) })}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenuRoot>
+            {localeNativeName(candidate)}
+            {candidate === locale && <CheckIcon className="text-accent-text" />}
+          </button>
+        ))
+      }
+    </PopoverMenu>
   );
 }

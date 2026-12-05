@@ -89,7 +89,7 @@
     "title": "Fontes",
     "description": "Os portais de vagas e portais de empresas que a TechLatam lê, como cada um é creditado e o que deliberadamente não usamos.",
     "heading": "De onde vêm nossas vagas",
-    "intro": "Só usamos fontes cujos termos publicados permitem. Cada vaga que mostramos diz de qual fonte veio e leva à página dessa fonte, e nunca republicamos uma descrição completa.",
+    "intro": "Só usamos fontes cujos termos permitem. Cada vaga leva à página de onde veio, e nunca republicamos descrições completas.",
     "table": {
       "caption": "Fontes que a TechLatam lê",
       "source": "Fonte",
@@ -98,54 +98,61 @@
     },
     "kinds": {
       "ats": {
-        "label": "Portal de vagas da empresa",
-        "credit": "Levamos à publicação da própria empresa."
+        "label": "Portais de vagas de empresas",
+        "credit": "Leva à publicação da empresa"
       },
       "board": {
-        "label": "Portal de vagas",
-        "credit": "Creditamos o portal e levamos ao link de candidatura dele."
+        "label": "Portal de vagas"
       }
-    },
-    "rules": {
-      "heading": "As regras que aplicamos a cada vaga",
-      "disclose": "A fonte é sempre mostrada: no site, nas ferramentas MCP e nos e-mails.",
-      "link": "Cada vaga leva à página de onde veio: a publicação da empresa, no caso do portal dela, e a página do portal nos outros casos.",
-      "asPublished": "Título, empresa, salário e condições são mostrados como foram publicados, com a nossa análise visivelmente separada.",
-      "noFullText": "A descrição completa de uma vaga nunca é republicada: um resumo curto, os campos extraídos e o link.",
-      "refresh": "As vagas são verificadas pelo menos a cada 24 horas, e uma vaga encerrada é retirada em menos de um dia.",
-      "dedup": "Quando a mesma vaga aparece no portal da empresa e em um portal de vagas, ela é mostrada uma única vez, preferindo a publicação da empresa."
     },
     "notUsed": {
       "heading": "O que não usamos",
-      "body": "Sem scraping, sem sites atrás de login e sem portais cujos termos proíbam reproduzir o conteúdo ou competir com eles. Algumas fontes estão em espera até que seus termos sejam confirmados; até então não são usadas de forma alguma."
+      "body": "Sem scraping, sem LinkedIn, sem sites atrás de login e sem portais de vagas cujos termos proíbam."
     },
     "removal": {
       "heading": "Remover minha empresa",
-      "body": "Se você publica as vagas e prefere não aparecer aqui, escreva para nós e as removemos na hora.",
+      "body": "As empresas podem pedir que removamos as vagas delas; fazemos isso na hora.",
       "cta": "Solicitar remoção"
+    },
+    "credits": {
+      "getonboard": "\"via Get on Board\", candidate-se lá",
+      "himalayas": "\"via Himalayas\", o link de candidatura dele",
+      "remoteok": "Link de volta para o Remote OK",
+      "jobicy": "Crédito e link mantidos",
+      "arbeitnow": "Link de volta para o Arbeitnow"
+    },
+    "refresh": {
+      "heading": "Atualizado diariamente",
+      "body": "As vagas são verificadas pelo menos a cada 24 horas. As vagas encerradas somem em até um dia."
     }
   },
   "legal": {
     "documentsLabel": "Documentos legais",
     "sectionsLabel": "Seções deste documento",
     "privacyDescription": "Como a TechLatam coleta, usa e protege seus dados, e os direitos de privacidade disponíveis para você.",
-    "termsDescription": "Os termos de serviço para usar a TechLatam: o que o serviço faz e o que nunca faz."
+    "termsDescription": "Os termos de serviço para usar a TechLatam: o que o serviço faz e o que nunca faz.",
+    "tabs": {
+      "privacy": "Política de privacidade",
+      "terms": "Termos de uso",
+      "removal": "Remover minha empresa",
+      "support": "Suporte"
+    }
   },
   "notFound": {
     "title": "Página não encontrada",
     "description": "Esta página não existe.",
     "eyebrow": "Erro 404",
     "heading": "Esta página não existe",
-    "body": "O link pode estar antigo, ou a página pode ter mudado de lugar. Aqui está o caminho de volta.",
+    "body": "O link pode estar antigo, ou a vaga pode ter sido encerrada.",
     "home": "Ir para o início",
-    "linksLabel": "Para onde ir"
+    "countries": "Vagas por país"
   },
   "maintenance": {
     "title": "Voltamos em breve",
     "description": "A TechLatam está pausada por um tempo.",
     "heading": "Voltamos em breve",
     "body": "A TechLatam está pausada por um tempo. Seus dados estão seguros e nada é perdido.",
-    "rights": "Seus direitos não pausam. Você ainda pode entrar, abrir suas configurações, baixar uma cópia dos seus dados e excluir sua conta.",
+    "rights": "Você ainda pode gerenciar sua conta pelo menu da conta: configurações, baixar seus dados ou excluir sua conta.",
     "contact": "Dúvidas:",
     "headerLabel": "Enquanto estamos pausados",
     "settings": "Configurações e seus dados"

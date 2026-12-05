@@ -134,7 +134,7 @@ export function fromServerData(profile: Profile, preferences: Preferences): Prof
   };
 }
 
-function hasSalary(state: ProfileFormState): boolean {
+function hasSalary(state: Pick<ProfileFormState, "salaryAmount">): boolean {
   return state.salaryAmount !== undefined;
 }
 
@@ -162,7 +162,7 @@ function leadershipToApi(state: ProfileFormState): Pick<Profile, "leadership"> {
   };
 }
 
-function locationToApi(state: ProfileFormState): Pick<Profile, "location"> {
+function locationToApi(state: Pick<ProfileFormState, "country" | "city">): Pick<Profile, "location"> {
   if (!state.country && !state.city) return {};
   return {
     location: {
@@ -172,7 +172,9 @@ function locationToApi(state: ProfileFormState): Pick<Profile, "location"> {
   };
 }
 
-function minSalaryToApi(state: ProfileFormState): Pick<Profile, "min_salary"> {
+function minSalaryToApi(
+  state: Pick<ProfileFormState, "salaryAmount" | "salaryCurrency" | "salaryPeriod" | "salaryBasis">,
+): Pick<Profile, "min_salary"> {
   if (state.salaryAmount === undefined) return {};
   return {
     min_salary: {
@@ -217,21 +219,79 @@ export function toPreferencesBody(state: ProfileFormState): Preferences {
   };
 }
 
+type PreferenceHalf = Pick<
+  ProfileFormState,
+  | "country"
+  | "city"
+  | "workModes"
+  | "employmentTypes"
+  | "salaryAmount"
+  | "salaryCurrency"
+  | "salaryPeriod"
+  | "salaryBasis"
+  | "excludeKeywords"
+>;
+
+/**
+ * Onboarding step 2's save: the preference half of `profile.v1` (location, work modes, employment types, minimum
+ * salary with its period and basis, exclusions) laid over the profile the account already holds, leaving the CV
+ * half untouched.
+ */
+export function withPreferenceHalf(profile: Profile, state: PreferenceHalf): Profile {
+  const next: Profile = {
+    ...profile,
+    work_modes: state.workModes,
+    employment_types: state.employmentTypes,
+    exclude_keywords: state.excludeKeywords,
+    ...locationToApi(state),
+    ...minSalaryToApi(state),
+  };
+  if (!state.country && !state.city) delete next.location;
+  if (state.salaryAmount === undefined) delete next.min_salary;
+  return next;
+}
+
+/** Step 2's save to `Preferences`: the fields the step edits laid over what the account already holds. */
+export function withPreferenceFields(existing: Preferences, state: PreferenceHalf): Preferences {
+  const next: Preferences = {
+    ...existing,
+    work_modes: state.workModes,
+    excluded_keywords: state.excludeKeywords,
+    min_salary: hasSalary(state) ? { amount: state.salaryAmount ?? 0, currency: state.salaryCurrency } : null,
+  };
+  if (state.country) next.country = state.country;
+  else delete next.country;
+  return next;
+}
+
+/** An empty `profile.v1`, for an account that has not saved one. */
+export function emptyProfile(): Profile {
+  return { schema: "profile.v1", $defs: PROFILE_DEFS };
+}
+
 const DRAFT_KEY = "tl.profileDraft";
 
 /**
- * Unsaved-changes handling (T093 edge case), chosen and stated here
- * rather than a navigation warning: drafts persist to `localStorage` on
- * every change and are discarded on a successful save. No
- * `window.confirm`/`beforeunload` prompt — both are browser-level
- * dialogs, forbidden in this environment's guidance the same way the
- * delete-account confirmation forbids `window.confirm()`, and
- * `beforeunload`'s native prompt is no more stylable or translatable
- * than `confirm()` is.
+ * Unsaved-changes handling (T093 edge case), chosen and stated here rather than a navigation warning: drafts persist
+ * to `sessionStorage` on every change (this tab only, gone when it closes) and are discarded on a successful save.
+ * A draft is the user's unsaved profile, so it never goes to `localStorage`, which every tab and later visit (on a
+ * shared computer, the next person) can read. No `window.confirm`/`beforeunload` prompt: both are browser-level
+ * dialogs, forbidden in this environment's guidance the same way the delete-account confirmation forbids
+ * `window.confirm()`, and `beforeunload`'s native prompt is no more stylable or translatable than `confirm()` is.
  */
-export function readDraft(): ProfileFormState | undefined {
+/** Removes the pre-sessionStorage copy (`localStorage`). The session provider calls it once at app start. */
+export function dropLegacyDraft(): void {
   try {
-    const raw = window.localStorage.getItem(DRAFT_KEY);
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Storage unavailable: nothing was kept there.
+  }
+}
+
+export function readDraft(): ProfileFormState | undefined {
+  dropLegacyDraft();
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_KEY);
     return raw ? (JSON.parse(raw) as ProfileFormState) : undefined;
   } catch {
     return undefined;
@@ -240,15 +300,17 @@ export function readDraft(): ProfileFormState | undefined {
 
 export function writeDraft(state: ProfileFormState): void {
   try {
-    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(state));
+    window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(state));
   } catch {
     // Storage unavailable: the draft simply isn't persisted this session.
   }
 }
 
-export function clearDraft(): void {
+/** Empties the draft. Sign-out calls it (WP15) so the next person on this tab never sees it. */
+export function clearProfileDraft(): void {
+  dropLegacyDraft();
   try {
-    window.localStorage.removeItem(DRAFT_KEY);
+    window.sessionStorage.removeItem(DRAFT_KEY);
   } catch {
     // Nothing to clean up if storage was never written.
   }

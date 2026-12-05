@@ -8,15 +8,18 @@ const SOURCES = ["Greenhouse", "Lever", "Ashby", "Get on Board", "Himalayas", "R
 
 export function LandingSourcesStrip({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <section aria-label={t(locale, "landing", "sources.label")} className="border-y border-border bg-panel">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-center gap-x-8 gap-y-3 px-5 py-5 text-sm text-muted sm:px-6">
+    <section aria-label={t(locale, "landing", "sources.ariaLabel")} className="border-y border-border bg-panel">
+      <div className="mx-auto box-content flex max-w-[1200px] flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-[22px] text-sm leading-[normal] text-muted">
         <span className="font-semibold text-text">{t(locale, "landing", "sources.label")}</span>
         {SOURCES.map((source) => (
           <span key={source}>{source}</span>
         ))}
-        {/* inline-flex min-h-11 items-center: WP23's tail sweep measured
-            this at 20px tall (below NFR-003's 44px floor). */}
-        <a href={`/${locale}/sources`} className="inline-flex min-h-11 items-center font-semibold text-accent-text">
+        {/* The link's box is 44 px tall (NFR-003) and its negative vertical margins give the extra back, so the
+            strip keeps the design's height (Landing.md, A3). */}
+        <a
+          href={`/${locale}/sources`}
+          className="-my-3.5 inline-flex min-h-11 items-center font-semibold text-accent-text"
+        >
           {t(locale, "landing", "sources.credit")}
         </a>
       </div>
