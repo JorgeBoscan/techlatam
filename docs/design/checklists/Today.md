@@ -108,7 +108,7 @@ Images are named `d` (default), `vS` (vSaved), `vA` (vAll), `ao` (acctOpen, desk
 
 | # | Screen / element | Missing field | Result |
 |---|------------------|---------------|--------|
-| G1 | Card pills and the "Company · mode · location" line | `Job` has no mode, location, eligibility, salary or skills | closed (v0-15): work mode, place, eligibility and salary pills and the phone card's "Company · mode" line come from `Job` (`job-facts.tsx`); skill pills have no field and stay undrawn Known gap (maintainer 2026-12-05): location is not served yet (no stored source location); it is undrawn until the location follow-up after v0-13. |
+| G1 | Card pills and the "Company · mode · location" line | `Job` has no mode, location, eligibility, salary or skills | closed (v0-15): work mode, place, eligibility and salary pills and the phone card's "Company · mode" line come from `Job` (`job-facts.tsx`); skill pills have no field and stay undrawn Location is now served (migration 00013, 2026-12-05); passes. |
 | G2 | Tab counts | no count endpoint | closed (v0-15): `New (n)` and `Saved (n)` on the desktop tabs from `counts` in the list response; All matches and the phone tabs carry none, as drawn |
 | G3 | Summary line | no total count, updated-at or country on the list response | closed (v0-15): `counts`, `updated_at` and `country` |
 | G4 | Score ring and bar values | mock `analysis.score` is 0 to 1; the contract says 0 to 100 (rings show 0 or 1) | closed (WP15): the mock's `analysis.score` is an integer 0 to 100 (`api-mock/index.test.ts` fails on a 0 to 1 value); the rings read 11, 22 and so on at 390 and 1440 |
@@ -139,3 +139,5 @@ Round 2 (review 1):
 ## v0-15 screenshot pass
 
 Captures in `docs/design/screenshots/v0-15/<screen>/` (390 and 1440 px, light and dark). Today: `oneNew` (1 job: "1 new job for you", `New (1)`, pill "Remote · Argentina eligible" + salary pill), `default` (39 jobs, summary line, counts, pills, phone "Company · mode" line), `vSaved`. Pills, counts and summary match Today.dc.html within 2 px: pass. Skill chips stay undrawn (no field).
+
+Location pass (job-location, `docs/design/screenshots/job-location/today/`, 390 and 1440, light, retaken after e8a899c, opened and checked): hybrid and onsite cards read "Company · Hybrid · [place]" on the phone and carry a "Hybrid · [place]" pill on desktop; remote cards keep "Company · Remote" and the "Remote · [Country] eligible" pill; pass.

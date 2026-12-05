@@ -144,7 +144,7 @@ describe("Today, desktop (Today.dc.html tl-only-d)", () => {
       "All matches",
     ]);
     // The summary line under the title, from the list response (Today.dc.html).
-    expect(screen.getByText(/^\d+ new jobs for you · updated .+ · eligibility checked for Argentina$/)).toBeTruthy();
+    expect(screen.getByText(/^\d+ new jobs for you · updated .+ · eligibility checked for Colombia$/)).toBeTruthy();
     expect(screen.getByRole("tab", { name: /^New/ }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByLabelText("Sort")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Filters/ })).toBeNull();

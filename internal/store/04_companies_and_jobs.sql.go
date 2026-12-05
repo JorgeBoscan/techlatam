@@ -132,7 +132,7 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (CreateJob
 const getJobByURL = `-- name: GetJobByURL :one
 SELECT id, company_id, source, external_id, url, title, summary, content_hash,
        status, posted_at, first_seen_at, last_seen_at, missed_runs, closed_at,
-       skip_reason, settings_set_id, department, language, employer_id
+       skip_reason, settings_set_id, department, language, employer_id, location_text
 FROM jobs
 WHERE url = $1
 `
@@ -161,6 +161,7 @@ func (q *Queries) GetJobByURL(ctx context.Context, url string) (Job, error) {
 		&i.Department,
 		&i.Language,
 		&i.EmployerID,
+		&i.LocationText,
 	)
 	return i, err
 }
@@ -307,10 +308,10 @@ WITH prior AS (
 upserted AS (
     INSERT INTO jobs (id, company_id, source, external_id, url, title, summary,
                       content_hash, posted_at, status, last_seen_at, missed_runs,
-                      closed_at, skip_reason, settings_set_id, department, language, employer_id)
+                      closed_at, skip_reason, settings_set_id, department, language, employer_id, location_text)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', now(), 0, NULL,
             $10, $11,
-            $12, $13, $14)
+            $12, $13, $14, $15)
     ON CONFLICT (url) DO UPDATE
     SET title = EXCLUDED.title,
         summary = EXCLUDED.summary,
@@ -323,6 +324,7 @@ upserted AS (
         department = EXCLUDED.department,
         language = EXCLUDED.language,
         employer_id = EXCLUDED.employer_id,
+        location_text = EXCLUDED.location_text,
         last_seen_at = now(),
         missed_runs = 0,
         status = 'open',
@@ -354,6 +356,7 @@ type UpsertJobByURLParams struct {
 	Department    pgtype.Text        `db:"department" json:"department"`
 	Language      pgtype.Text        `db:"language" json:"language"`
 	EmployerID    pgtype.Text        `db:"employer_id" json:"employer_id"`
+	LocationText  pgtype.Text        `db:"location_text" json:"location_text"`
 }
 
 type UpsertJobByURLRow struct {
@@ -419,6 +422,7 @@ func (q *Queries) UpsertJobByURL(ctx context.Context, arg UpsertJobByURLParams) 
 		arg.Department,
 		arg.Language,
 		arg.EmployerID,
+		arg.LocationText,
 	)
 	var i UpsertJobByURLRow
 	err := row.Scan(

@@ -232,7 +232,7 @@ describe("the stand-in's waitlist place (WP16)", () => {
     expect(first.total).toBe(first.counts.all);
     expect(first.counts.new + first.counts.saved).toBeLessThanOrEqual(first.counts.all);
     expect(first.updated_at).toBeTruthy();
-    expect(first.country).toBe("AR");
+    expect(first.country).toBe("CO"); // the user's own country, as the API returns it
 
     await mockTransport.request("/v1/me/preferences", "put", { body: { include_no_salary: false } });
     const salaried = (await mockTransport.request("/v1/jobs", "get", {})) as { total: number };

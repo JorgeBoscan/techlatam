@@ -53,10 +53,10 @@ WITH prior AS (
 upserted AS (
     INSERT INTO jobs (id, company_id, source, external_id, url, title, summary,
                       content_hash, posted_at, status, last_seen_at, missed_runs,
-                      closed_at, skip_reason, settings_set_id, department, language, employer_id)
+                      closed_at, skip_reason, settings_set_id, department, language, employer_id, location_text)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', now(), 0, NULL,
             sqlc.narg('skip_reason'), sqlc.narg('settings_set_id'),
-            sqlc.narg('department'), sqlc.narg('language'), sqlc.narg('employer_id'))
+            sqlc.narg('department'), sqlc.narg('language'), sqlc.narg('employer_id'), sqlc.narg('location_text'))
     ON CONFLICT (url) DO UPDATE
     SET title = EXCLUDED.title,
         summary = EXCLUDED.summary,
@@ -69,6 +69,7 @@ upserted AS (
         department = EXCLUDED.department,
         language = EXCLUDED.language,
         employer_id = EXCLUDED.employer_id,
+        location_text = EXCLUDED.location_text,
         last_seen_at = now(),
         missed_runs = 0,
         status = 'open',
@@ -132,7 +133,7 @@ ORDER BY url;
 -- name: GetJobByURL :one
 SELECT id, company_id, source, external_id, url, title, summary, content_hash,
        status, posted_at, first_seen_at, last_seen_at, missed_runs, closed_at,
-       skip_reason, settings_set_id, department, language, employer_id
+       skip_reason, settings_set_id, department, language, employer_id, location_text
 FROM jobs
 WHERE url = $1;
 

@@ -6,7 +6,7 @@ import { localePath } from "@/i18n/locales";
 import type { components } from "@/types/api";
 
 import { JobCardActions } from "./job-card-actions";
-import { companyLine, JobPills } from "./job-facts";
+import { cardCompanyLine, JobPills } from "./job-facts";
 import { JobScore } from "./job-score";
 import { SourceTag } from "./source-badge";
 
@@ -53,7 +53,7 @@ export function JobCard({
             className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 text-[16px] leading-[1.3] font-semibold wrap-anywhere text-text no-underline"
           >
             {job.title}
-            <span className="text-[13px] leading-normal font-normal text-muted">{companyLine(job, locale, false)}</span>
+            <span className="text-[13px] leading-normal font-normal text-muted">{cardCompanyLine(job, locale)}</span>
           </a>
           {analysis && <JobScore analysis={analysis} locale={locale} compact />}
         </div>

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { companyLine, JobFactRows, JobPills, salaryLabel } from "./job-facts";
+import { cardCompanyLine, companyLine, JobFactRows, JobPills, salaryLabel } from "./job-facts";
 
 const SOURCE = {
   name: "Acme",
@@ -52,5 +52,15 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
     // Eligibility unknown: the posting's own place takes its spot.
     render(<JobPills job={{ ...JOB, eligibility: "unknown" }} locale="en" />);
     expect(screen.getByText("Remote · Buenos Aires, Argentina")).toBeTruthy();
+  });
+
+  it("names the place for a hybrid or onsite job and eligibility for a remote one (Today.dc.html Company D)", () => {
+    const hybrid = { ...JOB, work_mode: "hybrid", location: "Santiago" } as const;
+    render(<JobPills job={hybrid} locale="en" country="CL" />);
+    expect(screen.getByText("Hybrid · Santiago")).toBeTruthy();
+    expect(cardCompanyLine(hybrid, "en")).toBe("Acme · Hybrid · Santiago");
+    expect(cardCompanyLine({ ...hybrid, work_mode: "onsite" }, "en")).toBe("Acme · On-site · Santiago");
+    expect(cardCompanyLine(JOB, "en")).toBe("Acme · Remote");
+    expect(cardCompanyLine({ ...hybrid, location: "" }, "en")).toBe("Acme · Hybrid");
   });
 });

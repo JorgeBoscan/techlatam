@@ -290,7 +290,7 @@ export interface components {
             /** @enum {string} */
             work_mode?: "remote" | "hybrid" | "onsite";
             seniority?: string;
-            /** @description Not served yet (DECISIONS 2026-12-05): no source location is stored; a follow-up after v0-13 fills it. */
+            /** @description The source's own place text: third-party data, sanitized and capped; absent when the source gave none. */
             location?: string;
             /** @enum {string} */
             eligibility?: "eligible" | "restricted" | "unknown";

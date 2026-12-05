@@ -1005,3 +1005,63 @@ func TestRejectAdapter_ConvertsAndLogsWithoutTheDescription(t *testing.T) {
 		t.Errorf("RejectAdapter did not log the reason: %s", logs)
 	}
 }
+
+// TestUpsert_LocationTextIsStoredCleanedCappedAndUpdated: the source's places
+// are stored joined and cleaned, a changed place is written even though the
+// title is the same, and none gives NULL.
+func TestUpsert_LocationTextIsStoredCleanedCappedAndUpdated(t *testing.T) {
+	ctx := context.Background()
+	_, pool := upsertFreshSchema(ctx, t)
+	v := upsertValidator(t)
+	lim := upsertLoadLimits(t)
+	company := upsertSeedCompany(ctx, t, store.New(pool))
+	read := func(url string) string {
+		var got *string
+		if err := pool.QueryRow(ctx, `SELECT location_text FROM jobs WHERE url = $1`, url).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got == nil {
+			return "<null>"
+		}
+		return *got
+	}
+	raw := upsertGreenhouseJob("https://boards.greenhouse.io/acme/jobs/loc", "Backend Engineer")
+	raw.Facts.Locations = []string{" Santiago, Chile ", "", "Remote\x00", "Santiago, Chile"}
+	upsert := func(r source.RawJob) {
+		t.Helper()
+		if _, err := ingest.Upsert(ctx, &upsertQuerySpy{pool: pool}, v, company, r, lim, ingest.Parsing{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	upsert(raw)
+	if got := read(raw.URL); got != "Santiago, Chile; Remote" {
+		t.Errorf("location_text = %q", got)
+	}
+	raw.Facts.Locations = []string{"Bogota, Colombia"}
+	upsert(raw)
+	if got := read(raw.URL); got != "Bogota, Colombia" {
+		t.Errorf("after a changed place, location_text = %q", got)
+	}
+	raw.Facts.Locations = []string{strings.Repeat("ñ", 300)}
+	upsert(raw)
+	if got := read(raw.URL); len([]rune(got)) != 200 {
+		t.Errorf("location_text has %d runes, want 200", len([]rune(got)))
+	}
+	raw.Facts.Locations = []string{strings.Repeat("a", 198) + "; b"}
+	upsert(raw)
+	if got := read(raw.URL); strings.HasSuffix(got, ";") || strings.HasSuffix(got, " ") {
+		t.Errorf("a cut at the separator left %q", got[190:])
+	}
+	raw.Facts.Locations = []string{"Lima, Peru", "Remote"}
+	upsert(raw)
+	second, err := ingest.Upsert(ctx, &upsertQuerySpy{pool: pool}, v, company, raw, lim, ingest.Parsing{})
+	if err != nil || second.Outcome != ingest.OutcomeUnchanged {
+		t.Errorf("same posting with a location again = %v, %v; want unchanged", second.Outcome, err)
+	}
+	raw.Facts.Locations = []string{" ", ""}
+	upsert(raw)
+	if got := read(raw.URL); got != "<null>" {
+		t.Errorf("no places: location_text = %q, want NULL", got)
+	}
+}

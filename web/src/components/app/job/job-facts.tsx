@@ -39,6 +39,17 @@ export function companyLine(job: Job, locale: Locale, withLocation = true): stri
   return [job.company, modeLabel(job, locale), withLocation ? job.location : undefined].filter(Boolean).join(" · ");
 }
 
+/** A hybrid or onsite job is named by its place, a remote one by its eligibility (Today.dc.html: "Company D · Hybrid ·
+ * Santiago" and "Remote · Chile eligible"). */
+function placeMatters(job: Job): boolean {
+  return Boolean(job.location) && (job.work_mode === "hybrid" || job.work_mode === "onsite");
+}
+
+/** The card's company line (Today.dc.html phone card): the place only when it matters. */
+export function cardCompanyLine(job: Job, locale: Locale): string {
+  return companyLine(job, locale, placeMatters(job));
+}
+
 function eligibilityLabel(job: Job, locale: Locale, country: string | undefined): string {
   if (!job.eligibility || job.eligibility === "unknown") return "";
   if (country)
@@ -57,11 +68,10 @@ export function JobPills({
   /** The country eligibility was checked for (the list response's); the pill reads "[Country] eligible" with it. */
   readonly country?: string | undefined;
 }): ReactElement | null {
-  // Today.dc.html's first pill is "Remote · Chile eligible" (or "Remote · LATAM"): the mode, then eligibility when
-  // known, else the posting's own place.
-  const place = [modeLabel(job, locale), eligibilityLabel(job, locale, country) || job.location]
-    .filter(Boolean)
-    .join(" · ");
+  // Today.dc.html's first pill is "Remote · Chile eligible" or "Hybrid · Santiago": the mode, then the place for a
+  // hybrid or onsite job, else eligibility when known, else the posting's own place.
+  const where = placeMatters(job) ? job.location : eligibilityLabel(job, locale, country) || job.location;
+  const place = [modeLabel(job, locale), where].filter(Boolean).join(" · ");
   const pills = [place, salaryLabel(job.salary, locale)].filter(Boolean);
   if (pills.length === 0) return null;
   return (

@@ -67,6 +67,7 @@ SELECT j.id,
        j.status AS job_status,
        COALESCE(j.title, '')::text AS title,
        COALESCE(j.summary, '')::text AS summary,
+       COALESCE(j.location_text, '')::text AS location,
        j.posted_at,
        j.first_seen_at,
        COALESCE(c.name, '')::text AS company_name,
@@ -95,6 +96,7 @@ type GetRankableJobRow struct {
 	JobStatus       string             `db:"job_status" json:"job_status"`
 	Title           string             `db:"title" json:"title"`
 	Summary         string             `db:"summary" json:"summary"`
+	Location        string             `db:"location" json:"location"`
 	PostedAt        pgtype.Timestamptz `db:"posted_at" json:"posted_at"`
 	FirstSeenAt     pgtype.Timestamptz `db:"first_seen_at" json:"first_seen_at"`
 	CompanyName     string             `db:"company_name" json:"company_name"`
@@ -116,6 +118,7 @@ func (q *Queries) GetRankableJob(ctx context.Context, arg GetRankableJobParams) 
 		&i.JobStatus,
 		&i.Title,
 		&i.Summary,
+		&i.Location,
 		&i.PostedAt,
 		&i.FirstSeenAt,
 		&i.CompanyName,
@@ -157,6 +160,7 @@ const listRankableJobs = `-- name: ListRankableJobs :many
 SELECT j.id,
        COALESCE(j.title, '')::text AS title,
        COALESCE(j.summary, '')::text AS summary,
+       COALESCE(j.location_text, '')::text AS location,
        j.posted_at,
        j.first_seen_at,
        COALESCE(c.name, '')::text AS company_name,
@@ -179,6 +183,7 @@ type ListRankableJobsRow struct {
 	ID              pgtype.UUID        `db:"id" json:"id"`
 	Title           string             `db:"title" json:"title"`
 	Summary         string             `db:"summary" json:"summary"`
+	Location        string             `db:"location" json:"location"`
 	PostedAt        pgtype.Timestamptz `db:"posted_at" json:"posted_at"`
 	FirstSeenAt     pgtype.Timestamptz `db:"first_seen_at" json:"first_seen_at"`
 	CompanyName     string             `db:"company_name" json:"company_name"`
@@ -207,6 +212,7 @@ func (q *Queries) ListRankableJobs(ctx context.Context, userID pgtype.UUID) ([]L
 			&i.ID,
 			&i.Title,
 			&i.Summary,
+			&i.Location,
 			&i.PostedAt,
 			&i.FirstSeenAt,
 			&i.CompanyName,

@@ -109,6 +109,40 @@ func TestJobs_NoProfileIs409ProfileRequired(t *testing.T) {
 	}
 }
 
+// Job.location is the stored place text, and absent when the job has none.
+func TestJobs_LocationIsServedWhenStored(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	with := f.seedJob("Senior Backend Engineer", "Go", "remote")
+	without := f.seedJob("Senior Frontend Engineer", "React", "remote")
+	if _, err := f.pool.Exec(context.Background(),
+		`UPDATE jobs SET location_text = 'Santiago, Chile' WHERE id = $1`, with); err != nil {
+		t.Fatal(err)
+	}
+
+	f.saveProfile()
+
+	for _, job := range decodeList(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs", "").Body).Jobs {
+		switch {
+		case job.Id == with && (job.Location == nil || *job.Location != "Santiago, Chile"):
+			t.Errorf("list location = %v, want Santiago, Chile", job.Location)
+		case job.Id == without && job.Location != nil:
+			t.Errorf("list location = %q, want absent", *job.Location)
+		}
+	}
+
+	var one struct {
+		Location *string `json:"location"`
+	}
+	rec := f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs/"+with.String(), "")
+	if err := json.Unmarshal(
+		rec.Body.Bytes(),
+		&one,
+	); err != nil || one.Location == nil ||
+		*one.Location != "Santiago, Chile" {
+		t.Errorf("get location = %v (%v), want Santiago, Chile", one.Location, err)
+	}
+}
+
 // SC-005 and US2: two requests (save a profile, list jobs) give a ranked list with sources and reasons.
 func TestJobs_ListIsRankedWithAnalysisAndSource(t *testing.T) {
 	f := newAPI(t, 24*time.Hour)

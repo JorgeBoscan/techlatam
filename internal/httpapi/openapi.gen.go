@@ -391,7 +391,7 @@ type Job struct {
 	Eligibility   *JobEligibility    `json:"eligibility,omitempty"`
 	Id            openapi_types.UUID `json:"id"`
 
-	// Location Not served yet (DECISIONS 2026-12-05): no source location is stored; a follow-up after v0-13 fills it.
+	// Location The source's own place text: third-party data, sanitized and capped; absent when the source gave none.
 	Location *string `json:"location,omitempty"`
 
 	// Salary Present only when the posting publishes a minimum or a maximum.

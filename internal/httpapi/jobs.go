@@ -19,9 +19,10 @@ import (
 // Limits of the Job schema (api/openapi.yaml). Third-party text is sanitized when it is ingested; this is the
 // last guard on what leaves the API.
 const (
-	maxTitleRunes   = 300
-	maxCompanyRunes = 200
-	maxSummaryRunes = 500
+	maxTitleRunes    = 300
+	maxCompanyRunes  = 200
+	maxSummaryRunes  = 500
+	maxLocationRunes = 200
 
 	maxSeniorityRunes = 200
 	maxStatusBody     = 4 << 10 // a status and a 500-character reason
@@ -194,6 +195,10 @@ func toJob(it jobs.Item) (Job, bool) {
 
 	addFacts(&job, it)
 
+	if it.Location != "" {
+		location := truncateRunes(it.Location, maxLocationRunes)
+		job.Location = &location
+	}
 	if it.Summary != "" {
 		summary := truncateRunes(it.Summary, maxSummaryRunes)
 		job.Summary = &summary
