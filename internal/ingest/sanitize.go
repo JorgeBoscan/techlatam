@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/JorgeBoscan/techlatam/internal/source"
@@ -40,6 +41,43 @@ func cleanString(s string) string {
 	return strings.ToValidUTF8(s, "�")
 }
 
+// cleanLine is cleanString for a single-line field (title, names, places):
+// every C0/C1 control character (ESC included) and every bidi control (the
+// overrides and isolates U+202A-202E, U+2066-2069, and the marks U+200E,
+// U+200F, U+061C) is removed, so no field can disguise "exe.png" as
+// "gnp.exe" or carry a terminal escape. A line break or tab becomes a space,
+// so two words never glue together. Trimmed afterwards.
+func cleanLine(s string) string {
+	return strings.TrimSpace(stripHidden(cleanString(s), func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		return -1
+	}))
+}
+
+// cleanMultiline is cleanLine for a multi-line field (a description): newlines
+// and tabs are kept, every other control and bidi character is removed.
+func cleanMultiline(s string) string {
+	return strings.TrimSpace(stripHidden(cleanString(s), func(r rune) rune {
+		if r == '\n' || r == '\t' {
+			return r
+		}
+		return -1
+	}))
+}
+
+// stripHidden maps every control and bidi control character of s through
+// keep (-1 drops it) and leaves every other character as it is.
+func stripHidden(s string, keep func(rune) rune) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
+			return keep(r)
+		}
+		return r
+	}, s)
+}
+
 // cutChars keeps the first n characters of s, never half of one.
 func cutChars(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
@@ -54,7 +92,7 @@ func locationText(places []string) string {
 	var kept []string
 	seen := map[string]bool{}
 	for _, p := range places {
-		p = strings.TrimSpace(cleanString(p))
+		p = cleanLine(p)
 		if p != "" && !seen[p] {
 			seen[p] = true
 			kept = append(kept, p)
@@ -64,18 +102,29 @@ func locationText(places []string) string {
 	return strings.TrimRight(cutChars(strings.Join(kept, "; "), maxLocationChars), "; ")
 }
 
-// sanitizeRaw cleans every string of raw that reaches the database. Facts
-// are left alone: a place is cleaned where it is recorded (cleanPlaces), and
-// the rest are only read, never stored.
+// sanitizeRaw cleans every string of raw that reaches the database, for every
+// source (links only by cleanString: a link holding a hidden character must
+// fail validation, not be repaired into a valid one): the description keeps its newlines and tabs
+// (cleanMultiline), every other field is one line (cleanLine). Places are cleaned where they are
+// recorded (locationText, cleanPlaces); the length caps apply after cleaning,
+// which only ever shortens a value.
 func sanitizeRaw(raw source.RawJob) source.RawJob {
+	// The source key and the posting id identify a stored job; they are never
+	// shown, and trimming them could split one posting into two rows.
 	raw.SourceKey = cleanString(raw.SourceKey)
 	raw.ExternalID = cleanString(raw.ExternalID)
-	raw.URL = cleanString(raw.URL)
-	raw.Title = cleanString(raw.Title)
-	raw.RawDescription = cleanString(raw.RawDescription)
-	raw.EmployerName = cleanString(raw.EmployerName)
-	raw.Attribution.Name = cleanString(raw.Attribution.Name)
+	raw.URL = cleanString(raw.URL) // a link with a hidden character is rejected later, not repaired
+	raw.Title = cleanLine(raw.Title)
+	raw.RawDescription = cleanMultiline(raw.RawDescription)
+	raw.EmployerName = cleanLine(raw.EmployerName)
+	raw.EmployerID = cleanLine(raw.EmployerID)
+	raw.Facts.WorkMode = cleanLine(raw.Facts.WorkMode)
+	raw.Facts.Department = cleanLine(raw.Facts.Department)
+	raw.Facts.Language = cleanLine(raw.Facts.Language)
+	raw.Attribution.Name = cleanLine(raw.Attribution.Name)
+	raw.Attribution.Type = cleanLine(raw.Attribution.Type)
 	raw.Attribution.URL = cleanString(raw.Attribution.URL)
+	raw.Attribution.Credit = cleanLine(raw.Attribution.Credit)
 	return raw
 }
 
@@ -86,7 +135,7 @@ func sanitizeRaw(raw source.RawJob) source.RawJob {
 func cleanPlaces(places []string) []string {
 	out := make([]string, 0, len(places))
 	for _, place := range places {
-		if place = cutChars(cleanString(place), maxPlaceChars); place != "" {
+		if place = cutChars(cleanLine(place), maxPlaceChars); place != "" {
 			out = append(out, place)
 		}
 	}
