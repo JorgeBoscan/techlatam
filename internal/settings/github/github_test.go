@@ -177,7 +177,6 @@ func TestFetchValidRepo(t *testing.T) {
 	want := map[string]string{
 		"settings/global.yaml":     "version: 1\nwords:\n  remote: [remote]\n",
 		"settings/sites/acme.yaml": "enabled: true\ndefault_country: CO\n",
-		"docs/README.md":           "invented notes\n", // only the top-level README is left out
 	}
 	got := map[string]string{}
 	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -195,8 +194,72 @@ func TestFetchValidRepo(t *testing.T) {
 			t.Errorf("%s = %q, want %q", p, got[p], w)
 		}
 	}
-	if n := f.count("blob"); n != 3 {
-		t.Errorf("blob requests = %d, want 3 (.github and top-level README are never fetched)", n)
+	if n := f.count("blob"); n != 2 {
+		t.Errorf("blob requests = %d, want 2 (the dot-folder and the non-YAML files are never fetched)", n)
+	}
+}
+
+// Every entry the shared rule ignores is dropped from the tree listing first:
+// no blob request for it, and it counts toward neither limit, whatever size or
+// sha it claims (here a size over the budget and a sha that is not one).
+func TestIgnoredEntriesAreDroppedBeforeAnyBlobIsFetched(t *testing.T) {
+	ignored := []string{
+		".git/config", ".claude/settings.json", ".claude/agents/x.yaml", ".editorconfig", ".github/workflows/ci.yaml",
+		"AGENTS.md", "CLAUDE.md", "DECISIONS.md", "LICENSE", "SETUP.md", "README.md", "docs/README.md", "notes.txt",
+		"settings/.hidden.yaml", "settings/sites/.draft/x.yaml",
+	}
+	f := newFake(t)
+	f.override["tree"] = func(w http.ResponseWriter, _ *http.Request) {
+		var b strings.Builder
+		b.WriteString(`{"truncated":false,"tree":[`)
+		for _, p := range ignored {
+			_, _ = fmt.Fprintf(&b, `{"path":%q,"type":"blob","sha":"not-a-sha","size":999999999},`, p)
+		}
+		_, _ = fmt.Fprintf(
+			&b,
+			`{"path":"settings/global.yaml","type":"blob","sha":"%s","size":37},`,
+			strings.Repeat("a", 40),
+		)
+		_, _ = fmt.Fprintf(
+			&b,
+			`{"path":"settings/sites/acme.yaml","type":"blob","sha":"%s","size":34}]}`,
+			strings.Repeat("b", 40),
+		)
+		_, _ = io.WriteString(w, b.String())
+	}
+	ft := f.fetcher()
+	ft.MaxFiles, ft.MaxBytes = 2, 71
+	fsys, _, err := ft.Fetch(context.Background(), repo, "main")
+	if err != nil {
+		t.Fatalf("Fetch = %v, want the two settings files and no complaint about the ignored ones", err)
+	}
+	if n := f.count("blob"); n != 2 {
+		t.Errorf("blob requests = %d, want 2 (%v)", n, f.blobPath)
+	}
+	for _, p := range ignored {
+		if _, err := fs.Stat(fsys, p); err == nil {
+			t.Errorf("%s is in the fetched files", p)
+		}
+	}
+}
+
+// A path that could leave the tree is still refused, whatever it would be
+// ignored as: the check on the path comes before the ignore rule.
+func TestUnsafeIgnoredPathIsStillRefused(t *testing.T) {
+	f := newFake(t)
+	f.override["tree"] = func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(
+			w,
+			`{"tree":[{"path":"../.git/config","type":"blob","sha":"%s","size":1}]}`,
+			strings.Repeat("a", 40),
+		)
+	}
+	_, _, err := f.fetcher().Fetch(context.Background(), repo, "main")
+	if !errors.Is(err, ErrUpstream) || f.count("blob") != 0 {
+		t.Errorf("err = %v, blob requests = %d", err, f.count("blob"))
+	}
+	if err != nil && strings.Contains(err.Error(), ".git") {
+		t.Errorf("the error names the path: %v", err)
 	}
 }
 
@@ -314,7 +377,7 @@ func TestTooManyFilesFetchesNoBlobs(t *testing.T) {
 	}
 }
 
-// The valid fixture has 3 fetchable files totalling 86 bytes: the limits
+// The valid fixture has 2 fetchable files totalling 71 bytes: the limits
 // are inclusive.
 func TestLimitBoundaries(t *testing.T) {
 	tests := []struct {
@@ -323,9 +386,9 @@ func TestLimitBoundaries(t *testing.T) {
 		bytes int64
 		ok    bool
 	}{
-		{"exact", 3, 86, true},
-		{"one file short", 2, 86, false},
-		{"one byte short", 3, 85, false},
+		{"exact", 2, 71, true},
+		{"one file short", 1, 71, false},
+		{"one byte short", 2, 70, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

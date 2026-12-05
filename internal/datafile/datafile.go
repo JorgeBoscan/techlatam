@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"path"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -25,7 +26,6 @@ import (
 // the filename or extension, so a file nobody validates is impossible —
 // Validate also fails when a file in DATA_DIR has no entry here.
 var SchemaByPath = map[string]string{
-	"companies/seed.yaml":           "data/companies/seed",
 	"parsing/rules.yaml":            "data/parsing/rules",
 	"parsing/red_flags.yaml":        "data/parsing/red_flags",
 	"geo/aliases.yaml":              "data/geo/aliases",
@@ -33,7 +33,6 @@ var SchemaByPath = map[string]string{
 	"taxonomy/skill_aliases.yaml":   "data/taxonomy/skill_aliases",
 	"taxonomy/skill_relations.yaml": "data/taxonomy/skill_relations",
 	"scoring/weights.yaml":          "data/scoring/weights",
-	"sources/limits.yaml":           "data/sources/limits",
 }
 
 // patternRules covers the settings files, which come in any number of files per
@@ -44,18 +43,38 @@ var patternRules = []patternRule{
 	{"settings/companies/*.yaml", "data/settings/company", 0},
 }
 
-// ignoredAtRoot lists files Validate skips rather than treating as an
-// unmapped curated data file — documentation, not data.
-var ignoredAtRoot = map[string]bool{
-	"README.md": true,
-}
-
 // patternRule maps every file matching pattern (path.Match syntax, so a "*"
 // never crosses a "/") to one schema, and says how many such files must exist.
 type patternRule struct {
 	pattern string
 	schema  string
 	min     int
+}
+
+// Ignored says whether rel, a slash-separated path in the data folder, is not a
+// data file: it has a dot-prefixed segment at any depth (.git, .github, .claude,
+// .editorconfig, ...), or it is not a .yaml file (README.md, AGENTS.md, LICENSE,
+// notes). Only the path decides, so a caller can drop the file before reading
+// it. Every other file is a data file: it needs a schema, and a .yaml file with
+// none is an error. A .yml or upper-case .YAML file is not ignored either, so
+// Validate fails it and asks for .yaml: a misnamed settings file must not
+// vanish. Validate and the settings refresh's fetcher both use this one rule.
+func Ignored(rel string) bool { return hasDotSegment(rel) || !yamlLike(rel) }
+
+// yamlLike is true for any spelling of a YAML extension: .yaml, .yml, .YAML, ...
+func yamlLike(rel string) bool {
+	ext := strings.ToLower(path.Ext(rel))
+	return ext == ".yaml" || ext == ".yml"
+}
+
+// hasDotSegment is true when any "/"-separated segment of rel starts with ".".
+func hasDotSegment(rel string) bool {
+	for _, seg := range strings.Split(rel, "/") {
+		if strings.HasPrefix(seg, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 // schemaFor returns the schema for rel: its exact entry in SchemaByPath, or the
@@ -99,22 +118,35 @@ func walkDataDir(fsys fs.FS, v *schema.Validator) (found []string, errs []error,
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || ignoredAtRoot[rel] {
+		if d.IsDir() {
+			if rel != "." && hasDotSegment(rel) {
+				return fs.SkipDir // a dot-folder: not read, not walked
+			}
+			return nil
+		}
+		if Ignored(rel) {
+			return nil
+		}
+		if path.Ext(rel) != ".yaml" {
+			errs = append(errs, fmt.Errorf("%s: use .yaml", rel))
 			return nil
 		}
 		found = append(found, rel)
-
-		name, ok := schemaFor(rel)
-		if !ok {
-			errs = append(errs, fmt.Errorf("%s: no schema mapped for this file (add it to datafile.SchemaByPath)", rel))
-			return nil
-		}
-		if validateErr := validateFile(fsys, rel, name, v, true); validateErr != nil {
-			errs = append(errs, validateErr)
+		if checkErr := checkDataFile(fsys, rel, v); checkErr != nil {
+			errs = append(errs, checkErr)
 		}
 		return nil
 	})
 	return found, errs, walkErr
+}
+
+// checkDataFile validates one data file against its schema, or says it has none.
+func checkDataFile(fsys fs.FS, rel string, v *schema.Validator) error {
+	name, ok := schemaFor(rel)
+	if !ok {
+		return fmt.Errorf("%s: no schema mapped for this file (add it to datafile.SchemaByPath)", rel)
+	}
+	return validateFile(fsys, rel, name, v, true)
 }
 
 // missingFileErrors reports every SchemaByPath entry absent from found, and

@@ -23,13 +23,13 @@
 // match it, because `/data-sample`'s company names and source hosts
 // have no reason to appear in a country introduction otherwise.
 //
-//   - Company strings: every `name:` in `data-sample/companies/seed.yaml`.
+//   - Company strings: every `name:` in `data-sample/settings/companies/*.yaml`.
 //     Read from the file at check time, not copied into this script, so
 //     the two cannot drift (AGENTS.md: curated data lives in data files).
-//   - Source hosts: derived from the `source:` values actually present
-//     in that same seed file (never hardcoded as "whichever of PRD
+//   - Source hosts: derived from the `site:` values actually present
+//     in those same company files (`match: [{ site: …, id: … }]`) (never hardcoded as "whichever of PRD
 //     §8.1's sources we guess are configured") via SOURCE_HOST below,
-//     which mirrors `schemas/data/companies/seed.json`'s `source` enum
+//     which mirrors `schemas/data/settings/site.json`'s `key` enum
 //     (the allowed-source list, PRD §8.1) mapped to each vendor's own
 //     public ATS/board domain. Only sources data-sample actually
 //     configures are checked; an unrecognised `source:` value fails
@@ -62,7 +62,7 @@ import { fileURLToPath } from "node:url";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../..");
-const seedFile = resolve(repoRoot, "data-sample/companies/seed.yaml");
+const companiesDir = resolve(repoRoot, "data-sample/settings/companies");
 
 // Same scanned file types as check-no-job-text.ts, and the same
 // violation shape — duplicated rather than imported: a relative `.ts`
@@ -81,7 +81,7 @@ interface JobTextViolation {
 }
 
 // The vendor's own public ATS/board domain for every source PRD §8.1
-// allows (schemas/data/companies/seed.json's `source` enum, kept in
+// allows (schemas/data/settings/site.json's `key` enum, kept in
 // sync with that list by `assertSourcesMapped`). Not every entry here
 // is necessarily configured in data-sample right now — only the ones
 // that are get checked for (see `deriveConfiguredHosts`).
@@ -93,7 +93,7 @@ const SOURCE_HOST: Readonly<Record<string, string>> = {
   personio: "personio.de",
   workable: "workable.com",
   pinpoint: "pinpointhq.com",
-  getonboard: "getonbrd.com",
+  getonbrd: "getonbrd.com",
   himalayas: "himalayas.app",
   remoteok: "remoteok.com",
   jobicy: "jobicy.com",
@@ -106,13 +106,14 @@ interface SeedCompanies {
 }
 
 /**
- * `data-sample/companies/seed.yaml` is a flat list of `- name: … \n
- * source: … \n board: …` entries (schemas/data/companies/seed.json).
- * Not a general YAML parser — this reads only the two scalar fields
- * this check needs, by line shape, and is deliberately not a dependency
- * (AGENTS.md: "add a dependency only when it's clearly needed") for a
- * file this simple. If the seed file ever needs nested structures this
- * line-shape reading cannot express, reach for a real YAML library then.
+ * `data-sample/settings/companies/*.yaml` are flat lists of `- name: …` entries,
+ * each with an optional `match: [{ site: …, id: … }]` line
+ * (schemas/data/settings/company.json). Not a general YAML parser — this
+ * reads only the two things this check needs, by line shape, and is
+ * deliberately not a dependency (AGENTS.md: "add a dependency only when
+ * it's clearly needed") for files this simple. If the company files ever
+ * need nested structures this line-shape reading cannot express, reach for
+ * a real YAML library then.
  */
 /** Returns the trimmed text after `key` on this line, or undefined if the (trimmed) line doesn't start with `key`. */
 function valueAfterKey(line: string, key: string): string | undefined {
@@ -120,41 +121,54 @@ function valueAfterKey(line: string, key: string): string | undefined {
   return trimmed.startsWith(key) ? trimmed.slice(key.length).trim() : undefined;
 }
 
-function readSeedCompanies(path: string): SeedCompanies {
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path is this module's own fixed, repo-relative constant, never external input.
-  const raw = readFileSync(path, "utf8");
+/** Every `site: <key>` value on one `match:` line, read by plain string matching (no regex). */
+function sitesOnLine(line: string): string[] {
+  if (valueAfterKey(line, "match:") === undefined) {
+    return [];
+  }
+  return line
+    .split("site:")
+    .slice(1)
+    .map((part) => {
+      const ends = [",", "}"].map((c) => part.indexOf(c)).filter((i) => i >= 0);
+      return part.slice(0, ends.length > 0 ? Math.min(...ends) : part.length).trim();
+    });
+}
+
+function readSeedCompanies(dir: string): SeedCompanies {
   const names: string[] = [];
-  const sources: string[] = [];
-  for (const line of raw.split("\n")) {
-    // No regex here on purpose: these two fields have a fixed literal
-    // prefix ("- name:" / "source:"), so plain string matching reads
-    // them without the backtracking risk a `\s*(.+)$` pattern invites
-    // on untrusted-shaped input (sonarjs/super-linear-regex).
-    const name = valueAfterKey(line, "- name:");
-    if (name !== undefined) {
-      names.push(name);
-      continue;
-    }
-    const source = valueAfterKey(line, "source:");
-    if (source !== undefined) {
-      sources.push(source);
+  const sources = new Set<string>();
+  for (const file of globSync("*.yaml", { cwd: dir }).sort((a, b) => a.localeCompare(b))) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- file comes from globbing that same fixed directory.
+    const raw = readFileSync(join(dir, file), "utf8");
+    for (const line of raw.split("\n")) {
+      // No regex here on purpose: these fields have a fixed literal prefix
+      // ("- name:" / "match:"), so plain string matching reads them without the
+      // backtracking risk a `\s*(.+)$` pattern invites (sonarjs/super-linear-regex).
+      const name = valueAfterKey(line, "- name:");
+      if (name !== undefined) {
+        names.push(name);
+      }
+      for (const site of sitesOnLine(line)) {
+        sources.add(site);
+      }
     }
   }
-  if (names.length === 0 || names.length !== sources.length) {
+  if (names.length === 0 || sources.size === 0) {
     throw new Error(
-      `check-fixture-leakage could not read "${path}" as expected: found ${String(names.length)} ` +
-        `name(s) and ${String(sources.length)} source(s); this file's line-shape reader assumes one ` +
-        `"source:" line per "- name:" entry (see readSeedCompanies's comment) and the shape has drifted.`,
+      `check-fixture-leakage could not read "${dir}" as expected: found ${String(names.length)} ` +
+        `name(s) and ${String(sources.size)} site(s); the line-shape reader (see readSeedCompanies's ` +
+        `comment) assumes "- name:" entries with "match: [{ site: … }]" lines and the shape has drifted.`,
     );
   }
-  return { names, sources };
+  return { names, sources: [...sources] };
 }
 
 function assertSourcesMapped(sources: readonly string[]): void {
   const unmapped = sources.filter((s) => !(s in SOURCE_HOST));
   if (unmapped.length > 0) {
     throw new Error(
-      `check-fixture-leakage: data-sample/companies/seed.yaml configures source(s) ${unmapped.join(", ")} ` +
+      `check-fixture-leakage: data-sample/settings/companies configures site(s) ${unmapped.join(", ")} ` +
         `that SOURCE_HOST does not know a host for. Add them rather than silently checking nothing.`,
     );
   }
@@ -233,7 +247,7 @@ function main(): void {
     console.error("usage: check-fixture-leakage.ts <directory-of-build-output>");
     process.exit(1);
   }
-  const { names, sources } = readSeedCompanies(seedFile);
+  const { names, sources } = readSeedCompanies(companiesDir);
   const hosts = deriveConfiguredHosts(sources);
   const { violations, filesScanned } = scanDirectory(resolve(dirArg), names, hosts);
   if (filesScanned === 0) {
