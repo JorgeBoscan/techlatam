@@ -261,8 +261,11 @@ function handleRevokeMyToken(id: string): undefined {
   return undefined;
 }
 
+// Like the real API, a profile or preferences never saved is a `404`, not an empty document.
 function handleGetMyProfile(): operations["getMyProfile"]["responses"][200]["content"]["application/json"] {
-  return currentUserState().profile;
+  const state = currentUserState();
+  if (!state.hasProfile) throw new ApiError(404, "not_found", "No profile saved yet.");
+  return state.profile;
 }
 
 type PutProfileBody = operations["putMyProfile"]["requestBody"]["content"]["application/json"];
@@ -277,7 +280,9 @@ function handlePutMyProfile(
 }
 
 function handleGetMyPreferences(): operations["getMyPreferences"]["responses"][200]["content"]["application/json"] {
-  return currentUserState().preferences;
+  const state = currentUserState();
+  if (!state.hasPreferences) throw new ApiError(404, "not_found", "No preferences saved yet.");
+  return state.preferences;
 }
 
 type PutPreferencesBody = operations["putMyPreferences"]["requestBody"]["content"]["application/json"];

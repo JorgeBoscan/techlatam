@@ -11,7 +11,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "new",
         filters: EMPTY_FACET_FILTERS,
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: false,
         errorKind: "paused",
         jobs: [],
@@ -24,7 +24,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "new",
         filters: EMPTY_FACET_FILTERS,
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: false,
         errorKind: "generic",
         jobs: [JOB],
@@ -38,7 +38,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "new",
         filters: EMPTY_FACET_FILTERS,
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: true,
         errorKind: undefined,
         jobs: [],
@@ -52,7 +52,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "new",
         filters: EMPTY_FACET_FILTERS,
-        hasProfile: false,
+        onboardingDone: false,
         isLoading: false,
         errorKind: undefined,
         jobs: [JOB],
@@ -66,7 +66,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "saved",
         filters: { ...EMPTY_FACET_FILTERS, workMode: ["remote"] },
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: false,
         errorKind: undefined,
         jobs: [],
@@ -80,7 +80,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "all",
         filters: EMPTY_FACET_FILTERS,
-        hasProfile: false,
+        onboardingDone: false,
         isLoading: false,
         errorKind: undefined,
         jobs: [],
@@ -94,7 +94,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "new",
         filters: EMPTY_FACET_FILTERS,
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: false,
         errorKind: undefined,
         jobs: [],
@@ -108,7 +108,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "all",
         filters: { ...EMPTY_FACET_FILTERS, workMode: ["remote"] },
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: false,
         errorKind: undefined,
         jobs: [],
@@ -122,7 +122,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "all",
         filters: { ...EMPTY_FACET_FILTERS, workMode: ["remote"] },
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: false,
         errorKind: undefined,
         jobs: [],
@@ -136,7 +136,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "all",
         filters: { ...EMPTY_FACET_FILTERS, workMode: ["remote"] },
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: false,
         errorKind: undefined,
         jobs: [],
@@ -148,7 +148,7 @@ describe("deriveListState (T075 — Review Guidance #2/#3)", () => {
       deriveListState({
         tab: "all",
         filters: { ...EMPTY_FACET_FILTERS, workMode: ["remote"] },
-        hasProfile: true,
+        onboardingDone: true,
         isLoading: false,
         errorKind: undefined,
         jobs: [],

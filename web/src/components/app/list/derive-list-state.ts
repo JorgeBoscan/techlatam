@@ -18,7 +18,7 @@ export type ListUiState =
 export interface DeriveListStateInput {
   readonly tab: TodayTab;
   readonly filters: TodayFacetFilters;
-  readonly hasProfile: boolean;
+  readonly onboardingDone: boolean;
   readonly isLoading: boolean;
   readonly errorKind: ListErrorKind | undefined;
   readonly jobs: readonly Job[];
@@ -41,7 +41,8 @@ export interface DeriveListStateInput {
  *   4. Saved tab, empty: always `no-saved`, regardless of active
  *      filters (T075 edge case: unsaving the last job during this
  *      session still shows "nothing saved", never "no matches").
- *   5. New/All tabs, empty, no profile: `profile-incomplete` (FR-031) —
+ *   5. New/All tabs, empty, onboarding unfinished (no profile or no
+ *      preferences): `profile-incomplete` (FR-031) —
  *      the root cause of an empty list for a brand new user outranks
  *      both "no jobs at all" and "no matches".
  *   6. New/All tabs, empty, no active filters: `no-jobs-at-all` — the
@@ -66,7 +67,7 @@ export function deriveListState(input: DeriveListStateInput): ListUiState {
   if (input.tab === "saved") {
     return { kind: "no-saved" };
   }
-  if (!input.hasProfile) {
+  if (!input.onboardingDone) {
     return { kind: "profile-incomplete" };
   }
   if (!hasActiveFilters(input.filters)) {

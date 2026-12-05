@@ -273,9 +273,9 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     invalidateSpy.mockRestore();
   });
 
-  it("goes back to step 1 without requiring anything to be filled in, and skips to Today without saving", () => {
+  it("goes back to step 1 (as an edit, so the resume redirect leaves it there) and skips to Today without saving", () => {
     renderForm();
-    expect(screen.getByTestId("preferences-back").getAttribute("href")).toBe("/en/onboarding");
+    expect(screen.getByTestId("preferences-back").getAttribute("href")).toBe("/en/onboarding?edit=1");
     expect(screen.getByTestId("preferences-skip").getAttribute("href")).toBe("/en/today");
   });
 });

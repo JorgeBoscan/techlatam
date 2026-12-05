@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { FormCard, PAGE_TITLE_CLASSES, PrimaryButton, SecondaryButton } from "@/components/app/forms/form-kit";
 import { PreferencesFields } from "@/components/app/forms/preferences-fields";
 import type { Profile } from "@/components/app/forms/profile-document";
+import { actionClass, EmptyCard } from "@/components/app/list/empty-states/empty-card";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { usePreferences, useProfile, useUpdatePreferences, useUpdateProfile } from "@/lib/queries/me";
@@ -33,6 +34,9 @@ function validate(locale: Locale, state: ProfileFormState): string | undefined {
 interface ProfileFormController {
   state: ProfileFormState;
   loadedFromServer: boolean;
+  /** A real load failure; "nothing stored yet" (`404`) is not one, the hooks turn it into an empty document. */
+  loadFailed: boolean;
+  retryLoad: () => void;
   showingDraft: boolean;
   saved: boolean;
   saveError: boolean;
@@ -106,6 +110,11 @@ function useProfileForm(locale: Locale): ProfileFormController {
   return {
     state,
     loadedFromServer,
+    loadFailed: profileQuery.isError || preferencesQuery.isError,
+    retryLoad: () => {
+      if (profileQuery.isError) void profileQuery.refetch();
+      if (preferencesQuery.isError) void preferencesQuery.refetch();
+    },
     showingDraft,
     saved,
     saveError,
@@ -183,7 +192,23 @@ export function ProfileView({ locale }: { readonly locale: Locale }): ReactEleme
   const preferences = usePreferences();
 
   if (!form.loadedFromServer) {
-    return <h1 className={PAGE_TITLE_CLASSES}>{t(locale, "onboarding", "profilePage.title")}</h1>;
+    return (
+      <>
+        <h1 className={PAGE_TITLE_CLASSES}>{t(locale, "onboarding", "profilePage.title")}</h1>
+        {form.loadFailed && (
+          <EmptyCard
+            role="alert"
+            title={t(locale, "settings", "profile.loadError.heading")}
+            body={t(locale, "settings", "profile.loadError.body")}
+            actions={
+              <button type="button" onClick={form.retryLoad} className={actionClass(false)}>
+                {t(locale, "settings", "profile.loadError.retry")}
+              </button>
+            }
+          />
+        )}
+      </>
+    );
   }
 
   function loadPasted(profile: Profile): void {

@@ -2,6 +2,7 @@ import { DEFAULT_LOCALE, type Locale } from "@/i18n/locales";
 import { sanitizeReturnPath } from "@/lib/return-path";
 
 import { readAuthConfig } from "./config";
+import { markSignedIn } from "./landing";
 import { clearPending, type PendingSignIn, readPending } from "./pending";
 import { adopt, exchangeCode } from "./session-tokens";
 
@@ -33,5 +34,6 @@ export async function completeSignIn(query: URLSearchParams): Promise<SignInOutc
   } catch {
     return { ok: false, locale };
   }
+  markSignedIn();
   return { ok: true, returnPath: sanitizeReturnPath(pending.returnPath, locale), locale };
 }

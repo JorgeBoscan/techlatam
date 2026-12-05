@@ -3,7 +3,8 @@
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiClient } from "@/lib/api-client";
+import { emptyProfile } from "@/app/[locale]/(app)/profile/profile-form-state";
+import { apiClient, ApiError } from "@/lib/api-client";
 import { keys } from "@/lib/queries/keys";
 import type { components, operations } from "@/types/api";
 
@@ -22,17 +23,30 @@ export function useSession(): UseQueryResult<Session> {
   });
 }
 
+/**
+ * The API answers `404` for a profile or preferences never saved (a new account). That is "nothing yet", not a
+ * failure, so it resolves to the empty document; whether one is stored is `session.onboarding.has_profile`.
+ */
+async function emptyWhenNotFound<T>(request: Promise<T>, empty: () => T): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return empty();
+    throw error;
+  }
+}
+
 export function useProfile(): UseQueryResult<Profile> {
   return useQuery({
     queryKey: keys.me.profile(),
-    queryFn: () => apiClient.request("/v1/me/profile", "get"),
+    queryFn: () => emptyWhenNotFound(apiClient.request("/v1/me/profile", "get"), emptyProfile),
   });
 }
 
 export function usePreferences(): UseQueryResult<Preferences> {
   return useQuery({
     queryKey: keys.me.preferences(),
-    queryFn: () => apiClient.request("/v1/me/preferences", "get"),
+    queryFn: () => emptyWhenNotFound(apiClient.request("/v1/me/preferences", "get"), (): Preferences => ({})),
   });
 }
 

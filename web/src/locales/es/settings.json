@@ -169,6 +169,11 @@
         "cap": "Puedes agregar hasta {max} valores.",
         "length": "Los valores están limitados a {max} caracteres."
       }
+    },
+    "loadError": {
+      "heading": "No pudimos cargar tu perfil",
+      "body": "Algo salió mal. Inténtalo de nuevo.",
+      "retry": "Intentar de nuevo"
     }
   }
 }

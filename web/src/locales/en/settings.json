@@ -169,6 +169,11 @@
         "cap": "You can add up to {max} values.",
         "length": "Values are limited to {max} characters."
       }
+    },
+    "loadError": {
+      "heading": "We couldn’t load your profile",
+      "body": "Something went wrong. Please try again.",
+      "retry": "Try again"
     }
   }
 }

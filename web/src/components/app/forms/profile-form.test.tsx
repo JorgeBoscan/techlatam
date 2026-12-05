@@ -195,7 +195,7 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
     expect(skip.getAttribute("href")).toBe("/en/today");
     await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
     expect(pushMock).not.toHaveBeenCalled();
-    const stored = await apiClient.request("/v1/me/profile", "get");
-    expect(stored.target_titles ?? []).toEqual([]);
+    // Nothing saved: the profile read is a 404, as the real API answers.
+    await expect(apiClient.request("/v1/me/profile", "get")).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -9,6 +9,7 @@ import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import { isMockMode } from "@/lib/api-client";
 import { readAuthConfig } from "@/lib/auth/config";
+import { markSignedIn } from "@/lib/auth/landing";
 import { startSignIn } from "@/lib/auth/start-sign-in";
 import { sanitizeReturnPath } from "@/lib/return-path";
 
@@ -74,7 +75,7 @@ const GOOGLE_BUTTON_CLASS =
  * build has no sign-in service configured.
  */
 type GoogleAction =
-  | { readonly kind: "link"; readonly href: string }
+  | { readonly kind: "link"; readonly href: string; readonly signsIn?: boolean }
   | { readonly kind: "start"; readonly onStart?: () => void; readonly disabled?: boolean };
 
 function GoogleButton({
@@ -95,7 +96,7 @@ function GoogleButton({
   );
   if (action.kind === "link") {
     return (
-      <a href={action.href} className={GOOGLE_BUTTON_CLASS}>
+      <a href={action.href} onClick={action.signsIn ? markSignedIn : undefined} className={GOOGLE_BUTTON_CLASS}>
         {content}
       </a>
     );
@@ -201,7 +202,7 @@ function SignInForm({ locale }: { readonly locale: Locale }): React.ReactElement
     return (
       <SignInCardBody
         locale={locale}
-        action={{ kind: "link", href: returnPath }}
+        action={{ kind: "link", href: returnPath, signsIn: true }}
         status={{ text: t(locale, "account", "signIn.alreadySignedIn"), tone: "positive" }}
       />
     );
@@ -209,7 +210,8 @@ function SignInForm({ locale }: { readonly locale: Locale }): React.ReactElement
   if (!isMockMode()) {
     return <RealSignInBody locale={locale} returnPath={returnPath} />;
   }
-  return <SignInCardBody locale={locale} action={{ kind: "link", href: returnPath }} />;
+  // Mock mode: following this link is the sign-in, so it marks it like the real callback does.
+  return <SignInCardBody locale={locale} action={{ kind: "link", href: returnPath, signsIn: true }} />;
 }
 
 /**

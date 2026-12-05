@@ -142,11 +142,28 @@ function freshUserState(): UserState {
   };
 }
 
+/**
+ * The blank account ("admin" seed) with a profile already saved and no preferences: the state a user is in when they
+ * stop after onboarding step 1. An e2e sets this sessionStorage key (addInitScript) to start there, because the
+ * profile itself lives only in this page's memory and a sign-in reloads the page.
+ */
+export const MOCK_PROFILE_SAVED_KEY = "tl.mockProfileSaved.admin";
+
+function profileSavedSeed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(MOCK_PROFILE_SAVED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function freshAdminState(): UserState {
+  const profileSaved = profileSavedSeed();
   return {
     session: { ...SESSIONS.admin },
-    profile: structuredClone(EMPTY_PROFILE),
-    hasProfile: false,
+    profile: structuredClone(profileSaved ? USER_PROFILE : EMPTY_PROFILE),
+    hasProfile: profileSaved,
     preferences: structuredClone(EMPTY_PREFERENCES),
     hasPreferences: false,
     tokens: readStoredTokens() ?? [],

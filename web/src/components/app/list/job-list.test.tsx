@@ -134,7 +134,7 @@ describe("JobList — empty states (Review Guidance #2/#3)", () => {
     // counts as "new" (matchesStatusTab) — a facet combination the
     // fixture reserves to match nothing is what makes the primary query
     // empty here; derive-list-state.ts's precedence then has
-    // `!hasProfile` win before the filters-vs-baseline check is even
+    // `!onboardingDone` win before the filters-vs-baseline check is even
     // reached (its own test file covers that precedence directly too).
     renderJobList({
       ...DEFAULT_TODAY_STATE,

@@ -11,10 +11,12 @@ const pushMock = vi.fn();
 const replaceMock = vi.fn();
 let mockPathname = "/en/onboarding";
 let mockSessionData: Session | undefined;
+let mockSearch = "";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
   useRouter: () => ({ push: pushMock, replace: replaceMock }),
+  useSearchParams: () => new URLSearchParams(mockSearch),
 }));
 
 vi.mock("@/lib/queries/me", () => ({
@@ -38,6 +40,7 @@ beforeEach(() => {
   replaceMock.mockClear();
   mockPathname = "/en/onboarding";
   mockSessionData = undefined;
+  mockSearch = "";
 });
 
 describe("OnboardingShell — the progress indicator (T064, F9)", () => {
@@ -117,6 +120,30 @@ describe("OnboardingShell — the progress indicator (T064, F9)", () => {
     );
     expect(replaceMock).toHaveBeenCalledWith("/en/onboarding");
     expect(screen.queryByTestId("step-content")).toBeNull();
+  });
+
+  it("resumes at step 2 when a user with a profile but no preferences opens step 1", () => {
+    mockSessionData = withOnboarding(true, false);
+    mockPathname = "/en/onboarding";
+    render(
+      <OnboardingShell locale="en">
+        <div data-testid="step-content">step content</div>
+      </OnboardingShell>,
+    );
+    expect(replaceMock).toHaveBeenCalledWith("/en/onboarding/preferences");
+  });
+
+  it("keeps that user on step 1 when they came back to edit it (the back link's edit marker)", () => {
+    mockSessionData = withOnboarding(true, false);
+    mockPathname = "/en/onboarding";
+    mockSearch = "edit=1";
+    render(
+      <OnboardingShell locale="en">
+        <div data-testid="step-content">step content</div>
+      </OnboardingShell>,
+    );
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("step-content")).not.toBeNull();
   });
 
   it("does not redirect a user who already completed onboarding away from step 3", () => {
