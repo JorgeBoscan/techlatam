@@ -48,6 +48,7 @@ type Effective struct {
 	ExcludedCountries          List[string]
 	DefaultCountry             Scalar[string]
 	RemoteWithoutPlace         Scalar[string]
+	LocationCountry            Scalar[string]
 	RemoteRegion               Scalar[string]
 	UseSourceCountryCodes      Scalar[bool]
 	Aliases                    Map[string]
@@ -124,6 +125,7 @@ func (e *Effective) apply(l Layer, a *Attrs) {
 	}
 	setScalar(&e.DefaultCountry, l, a.DefaultCountry)
 	setScalar(&e.RemoteWithoutPlace, l, a.RemoteWithoutPlace)
+	setScalar(&e.LocationCountry, l, a.LocationCountry)
 	setScalar(&e.RemoteRegion, l, a.RemoteRegion)
 	setScalar(&e.UseSourceCountryCodes, l, a.UseSourceCountryCodes)
 	setScalar(&e.DefaultWorkMode, l, a.DefaultWorkMode)

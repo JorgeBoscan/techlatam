@@ -114,7 +114,8 @@ func (a *Adapter) List(ctx context.Context, target string) ([]source.RawJob, []s
 		return nil, nil, err
 	}
 	postings, rejections, listErr := a.listAll(ctx, s)
-	if listErr != nil && len(postings) == 0 {
+	// A challenge ends the task at once: no further call to the site.
+	if listErr != nil && (len(postings) == 0 || errors.Is(listErr, source.ErrChallenge)) {
 		return nil, nil, fmt.Errorf("workday %q: %w", target, listErr)
 	}
 	jobs, gone, err := a.details(ctx, s, postings)
@@ -137,7 +138,7 @@ func (a *Adapter) details(
 	retrievedAt := time.Now().UTC()
 	results := make([]detailResult, len(postings))
 	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(a.client.HostConcurrency())
+	g.SetLimit(a.client.HostConcurrency(sourceKey))
 	for i, p := range postings {
 		g.Go(func() error {
 			j, err := a.detail(gctx, s, p, retrievedAt)

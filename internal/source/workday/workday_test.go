@@ -1,8 +1,10 @@
 package workday_test
 
 import (
+	"errors"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -67,8 +69,10 @@ func TestWorkday_RequestsAndFields(t *testing.T) {
 	if bodies[0] != `{"appliedFacets":{},"limit":20,"offset":0,"searchText":""}` {
 		t.Errorf("list body = %s", bodies[0])
 	}
-	if uris[1] != listURI[:len(listURI)-len("/jobs")]+"/job/Bogota/Backend-Engineer_R1001" || bodies[1] != "" {
-		t.Errorf("detail request = %s %q", uris[1], bodies[1])
+	// Details run concurrently, so their order is not fixed.
+	detail := listURI[:len(listURI)-len("/jobs")] + "/job/Bogota/Backend-Engineer_R1001"
+	if !slices.Contains(uris[1:], detail) || slices.ContainsFunc(bodies[1:], func(b string) bool { return b != "" }) {
+		t.Errorf("detail requests = %q %q, want a GET of %s", uris[1:], bodies[1:], detail)
 	}
 	j := jobs[0]
 	switch {
@@ -175,5 +179,22 @@ func TestWorkday_DetailsRunConcurrently(t *testing.T) {
 	}
 	if took := time.Since(start); took > 4*time.Second {
 		t.Errorf("five 1s details took %s: they ran one at a time", took)
+	}
+}
+
+// A challenge on a later list page ends the task at once: no detail call
+// follows a challenge, though the first page was read.
+func TestWorkday_ChallengedListMakesNoDetailCall(t *testing.T) {
+	client, reqs, cleanup := sourcetest.NewClientForReplies(t, "workday",
+		sourcetest.Reply{Status: http.StatusOK, Body: read(t, "page_full.json")},
+		sourcetest.Reply{Status: http.StatusTooManyRequests, Body: read(t, "challenge.html")})
+	defer cleanup()
+
+	jobs, _, err := workday.New(client).List(t.Context(), target)
+	if !errors.Is(err, source.ErrChallenge) || len(jobs) != 0 {
+		t.Fatalf("List = %d jobs, %v; want a challenge error and no jobs", len(jobs), err)
+	}
+	if n := len(reqs.URIs()); n != 2 {
+		t.Errorf("%d requests, want the 2 list calls only", n)
 	}
 }

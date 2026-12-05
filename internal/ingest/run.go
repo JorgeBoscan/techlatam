@@ -86,13 +86,13 @@ const recordMargin = 60 * time.Second
 var errUnsaved error = unsavedError{}
 
 // listAdapters builds each "ats" kind source's adapter, by source key.
-var listAdapters = map[string]func(*source.Client) source.Source{
-	"greenhouse": func(c *source.Client) source.Source { return greenhouse.New(c) },
-	"lever":      func(c *source.Client) source.Source { return lever.New(c) },
-	"ashby":      func(c *source.Client) source.Source { return ashby.New(c) },
-	"gem":        func(c *source.Client) source.Source { return gem.New(c) },
-	"teamtailor": func(c *source.Client) source.Source { return teamtailor.New(c) },
-	"workday":    func(c *source.Client) source.Source { return workday.New(c) },
+var listAdapters = map[string]func(Deps) source.Source{
+	"greenhouse": func(d Deps) source.Source { return greenhouse.New(d.Client) },
+	"lever":      func(d Deps) source.Source { return lever.New(d.Client) },
+	"ashby":      func(d Deps) source.Source { return ashby.New(d.Client) },
+	"gem":        func(d Deps) source.Source { return gem.New(d.Client) },
+	"teamtailor": func(d Deps) source.Source { return teamtailor.New(d.Client, countryFallback(d.Settings)) },
+	"workday":    func(d Deps) source.Source { return workday.New(d.Client) },
 }
 
 // Deps carries everything RunIngestion needs, injected rather than read
@@ -269,7 +269,7 @@ func buildAdapters(deps Deps) (adapterSet, error) {
 		switch newList, isList := listAdapters[s.Key]; {
 		case !s.Enabled:
 		case isList:
-			set.list[s.Key] = newList(deps.Client)
+			set.list[s.Key] = newList(deps)
 		case s.Key == "getonbrd":
 			set.board[s.Key] = getonbrd.New(deps.Client, s.Attribution)
 		default:
@@ -423,6 +423,19 @@ func runTasks(ctx context.Context, tasks []Task, deps Deps, adapters adapterSet,
 		})
 	}
 	_ = g.Wait()
+}
+
+// countryFallback reads location_country for a Teamtailor career site from the
+// settings (company, else site, else global): true for fallback. With no
+// settings, or a site the set can't resolve, it is the default (false).
+func countryFallback(set *settings.Set) func(target string) bool {
+	return func(target string) bool {
+		if set == nil {
+			return false
+		}
+		eff, err := set.Resolve("teamtailor", target)
+		return err == nil && eff.LocationCountry.Value == "fallback"
+	}
 }
 
 // orderTasks returns tasks with every company that has its own task_timeout
@@ -835,7 +848,7 @@ func (a *accumulator) recordFailure(task Task, err error) {
 // error and the context's own error (deadline exceeded or canceled), which are
 // fixed words. The task, which names curated data only, is added by the caller.
 func safeErrorText(err error) string {
-	text := "error type " + errType(err)
+	text := "error type " + errType(err) + "; kind " + errKind(err)
 	for _, ctxErr := range []error{context.DeadlineExceeded, context.Canceled} {
 		if errors.Is(err, ctxErr) {
 			text += "; " + ctxErr.Error()

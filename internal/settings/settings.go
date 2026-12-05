@@ -38,6 +38,7 @@ type Attrs struct {
 	ExcludedCountries          *[]string            `yaml:"excluded_countries"`
 	DefaultCountry             *string              `yaml:"default_country"`
 	RemoteWithoutPlace         *string              `yaml:"remote_without_place"`
+	LocationCountry            *string              `yaml:"location_country"`
 	RemoteRegion               *string              `yaml:"remote_region"`
 	UseSourceCountryCodes      *bool                `yaml:"use_source_country_codes"`
 	Aliases                    *map[string]string   `yaml:"aliases"`
@@ -110,9 +111,12 @@ type Site struct {
 	Rate        Rate   `yaml:"rate"`
 	Attribution string `yaml:"attribution"`
 	// CompanyHosts: each company's id is the host its jobs are fetched from.
-	CompanyHosts bool   `yaml:"company_hosts"`
-	Attrs        Attrs  `yaml:",inline"`
-	File         string `yaml:"-"`
+	CompanyHosts bool `yaml:"company_hosts"`
+	// Concurrency, when set, caps requests in flight to each of the site's
+	// hosts below run.per_host_concurrency.
+	Concurrency int    `yaml:"concurrency"`
+	Attrs       Attrs  `yaml:",inline"`
+	File        string `yaml:"-"`
 }
 
 // Match is one place a company is found: the job site and its id there (the

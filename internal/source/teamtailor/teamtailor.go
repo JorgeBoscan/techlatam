@@ -37,6 +37,9 @@ const maxPages = 100
 // Adapter is Teamtailor's source.Source.
 type Adapter struct {
 	client *source.Client
+	// countryFallback reports, per career site, whether a location's country
+	// counts only when the location has no name (location_country: fallback).
+	countryFallback func(target string) bool
 }
 
 // feed is the subset of the RSS document this adapter consumes. Channel is a
@@ -67,9 +70,13 @@ type location struct {
 }
 
 // New builds Teamtailor's source.Source from the one client every source task
-// shares.
-func New(c *source.Client) *Adapter {
-	return &Adapter{client: c}
+// shares. countryFallback says, per career site, whether a location's country
+// is only a fallback for a location with no name; nil means never.
+func New(c *source.Client, countryFallback func(target string) bool) *Adapter {
+	if countryFallback == nil {
+		countryFallback = func(string) bool { return false }
+	}
+	return &Adapter{client: c, countryFallback: countryFallback}
 }
 
 // Name is this adapter's source key.
@@ -84,13 +91,14 @@ func (a *Adapter) List(ctx context.Context, target string) ([]source.RawJob, []s
 	seen := map[string]bool{}
 	var jobs []source.RawJob
 	var rejections []source.Rejection
+	fallback := a.countryFallback(target)
 	for page := range maxPages {
 		items, err := a.page(ctx, target, page*perPage)
 		if err != nil {
 			return jobs, rejections, fmt.Errorf("teamtailor %q: %w", target, err)
 		}
 		for _, it := range items {
-			rj, rejection := translateOne(it, target, retrievedAt)
+			rj, rejection := translateOne(it, target, fallback, retrievedAt)
 			switch {
 			case rejection != nil:
 				rejections = append(rejections, *rejection)
@@ -128,7 +136,7 @@ func (a *Adapter) page(ctx context.Context, host string, offset int) ([]item, er
 
 // translateOne converts one posting, or reports why it cannot be: a missing
 // id or link, or a link off the configured career-site host, is a Rejection.
-func translateOne(it item, host string, retrievedAt time.Time) (*source.RawJob, *source.Rejection) {
+func translateOne(it item, host string, fallback bool, retrievedAt time.Time) (*source.RawJob, *source.Rejection) {
 	id, link := strings.TrimSpace(it.GUID), strings.TrimSpace(it.Link)
 	if id == "" || link == "" {
 		return nil, &source.Rejection{ExternalID: id, URL: link, Reason: "posting has no guid or no link"}
@@ -143,7 +151,7 @@ func translateOne(it item, host string, retrievedAt time.Time) (*source.RawJob, 
 		Title:          source.ClipTitle(strings.TrimSpace(it.Title)),
 		RawDescription: it.Description,
 		PostedAt:       parseDate(it.PubDate),
-		Facts:          facts(it),
+		Facts:          facts(it, fallback),
 		Attribution: source.Attribution{
 			Name:        publisherName,
 			Type:        "ats",
@@ -155,13 +163,17 @@ func translateOne(it item, host string, retrievedAt time.Time) (*source.RawJob, 
 
 // facts passes on what the feed sends: each location's name and country as
 // places (names, never codes), remoteStatus as the work mode, and the
-// department. The feed has no salary and no language.
-func facts(it item) source.Facts {
+// department. With fallback, a location's country is passed only when it has
+// no name. The feed has no salary and no language.
+func facts(it item, fallback bool) source.Facts {
 	var p source.Places
 	for _, l := range it.Locations {
-		for _, s := range []string{l.Name, l.Country} {
-			p.Location(jsonString(strings.TrimSpace(s)))
+		name, country := strings.TrimSpace(l.Name), strings.TrimSpace(l.Country)
+		if fallback && name != "" {
+			country = ""
 		}
+		p.Location(jsonString(name))
+		p.Location(jsonString(country))
 	}
 	locations, codes := p.Result()
 	return source.Facts{

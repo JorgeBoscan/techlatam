@@ -51,6 +51,10 @@ const maxRedirects = 10
 // local rather than added to the curated data file.
 const backoffUnit = 200 * time.Millisecond
 
+// ErrChallenge is wrapped in the error of a reply that is a bot-challenge
+// page (isChallenge), so a caller can name it without reading error text.
+var ErrChallenge = errors.New("bot challenge page, not retried")
+
 // Client is TechLatam's one outbound HTTP client for every source adapter
 // (contracts/source-adapter.md: "the client is supplied; an adapter never
 // constructs its own, never changes its limits, and never requests a URL
@@ -125,10 +129,22 @@ func NewClient(l Limits) *Client {
 	return c
 }
 
-// HostConcurrency is how many requests may be in flight to one host at once
-// (run.per_host_concurrency): how many of its own calls an adapter may
-// overlap. Read-only; the gates still hold whatever an adapter does.
-func (c *Client) HostConcurrency() int { return c.limits.Run.PerHostConcurrency }
+// HostConcurrency is how many requests sourceKey may have in flight to one
+// host at once (run.per_host_concurrency, or the site's lower concurrency):
+// how many of its own calls an adapter may overlap. Read-only; the gates
+// still hold whatever an adapter does.
+func (c *Client) HostConcurrency(sourceKey string) int {
+	return hostConcurrency(c.limits, sourceKey)
+}
+
+// hostConcurrency is the size of sourceKey's per-host gates.
+func hostConcurrency(l Limits, sourceKey string) int {
+	s, _ := l.Lookup(sourceKey)
+	if s.Concurrency > 0 {
+		return min(l.Run.PerHostConcurrency, s.Concurrency)
+	}
+	return l.Run.PerHostConcurrency
+}
 
 // buildAllowlist collects each enabled source's hosts, and nothing else
 // (contracts/sources-limits.md's "Loader obligations": a disabled source
@@ -175,16 +191,18 @@ func buildLimiters(l Limits) map[string]*rate.Limiter {
 
 // buildHostGates gives every enabled source's hosts a counting semaphore
 // (a buffered channel used as a semaphore: send to acquire, receive to
-// release) sized at the one run-wide per-host cap.
+// release) sized at the run-wide per-host cap, or the site's own concurrency
+// when it is lower.
 func buildHostGates(l Limits) map[string]chan struct{} {
 	out := make(map[string]chan struct{})
 	for _, s := range l.Sources() {
 		if !s.Enabled {
 			continue
 		}
+		size := hostConcurrency(l, s.Key)
 		for _, h := range s.hosts() {
 			if out[h] == nil {
-				out[h] = make(chan struct{}, l.Run.PerHostConcurrency)
+				out[h] = make(chan struct{}, size)
 			}
 		}
 	}
@@ -429,7 +447,7 @@ func classifyResponse(resp *http.Response, jsonAPI bool) attemptResult {
 	if isChallenge(resp, body, jsonAPI) {
 		return attemptResult{
 			statusCode: resp.StatusCode, challenge: true,
-			err: fmt.Errorf("status %d: bot challenge page, not retried", resp.StatusCode),
+			err: fmt.Errorf("status %d: %w", resp.StatusCode, ErrChallenge),
 		}
 	}
 	result := attemptResult{statusCode: resp.StatusCode, err: &StatusError{Code: resp.StatusCode}}

@@ -51,6 +51,11 @@
       ],
       "additionalProperties": false
     },
+    "concurrency": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Optional: at most this many requests in flight to each of this site's hosts at once, below run.per_host_concurrency (which still caps it). For a site that challenges parallel calls."
+    },
     "company_hosts": {
       "type": "boolean",
       "description": "Each company's id is the host its jobs are fetched from (for workday, the part before the first slash). The run may call those hosts, of enabled companies only, as well as `host`, and no others."
@@ -74,6 +79,9 @@
     },
     "remote_without_place": {
       "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/remote_without_place"
+    },
+    "location_country": {
+      "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/location_country"
     },
     "remote_region": {
       "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/remote_region"
