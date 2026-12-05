@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://techlatam.dev/schemas/data/parsing/rules.json",
   "title": "parsing/rules.yaml",
-  "description": "Patterns that turn posting text into fields (ARCHITECTURE §15, §19, §20 `parse_rules`; data-model.md M3). `kind` names the extracted field (e.g. work_mode, seniority) and is left as a bounded string rather than an enum because the parser's set of kinds is config-driven, not fixed by this schema. `lang` is bounded to the three languages parse rules run per (ARCHITECTURE: 'config-driven rules in parse_rules (per language: en, es, pt)').",
+  "description": "Patterns that turn posting text into fields (ARCHITECTURE §15, §19, §20 `parse_rules`; data-model.md M3). `kind` names the extracted field (e.g. work_mode, seniority) and is left as a bounded string rather than an enum because the parser's set of kinds is config-driven, not fixed by this schema. `lang` is bounded to the three languages parse rules run per (ARCHITECTURE: 'config-driven rules in parse_rules (per language: en, es, pt)'). Kinds the parser reads beyond work_mode and seniority (v0-17) restrict `output`, and take their own fields: language (output an ISO 639-1 code; optional `level` A1-C2 and `required`, default true), hiring_model (employee or contractor), eor (yes), pay_currency (ISO 4217), employment_type (full_time, part_time, contract, internship, temporary), skills_optional_marker (marker), tz_window (output window; `min_utc_offset` and `max_utc_offset` in hours from UTC, both required; the loader also checks min is not above max), work_authorization (ISO 3166 alpha-2). The extra fields are refused on every other kind. A kind the parser does not know is ignored.",
   "type": "array",
   "maxItems": 20000,
   "items": {
@@ -28,9 +28,97 @@
         "minLength": 1,
         "maxLength": 200,
         "description": "The canonical value produced when `pattern` matches, e.g. 'remote' or 'senior'."
+      },
+      "level": {
+        "enum": ["A1", "A2", "B1", "B2", "C1", "C2"],
+        "description": "language only: the CEFR level the phrase states."
+      },
+      "required": {
+        "type": "boolean",
+        "description": "language only: whether the language is required (default true)."
+      },
+      "min_utc_offset": {
+        "type": "number",
+        "minimum": -12,
+        "maximum": 14,
+        "description": "tz_window only: the earliest UTC offset, in hours."
+      },
+      "max_utc_offset": {
+        "type": "number",
+        "minimum": -12,
+        "maximum": 14,
+        "description": "tz_window only: the latest UTC offset, in hours."
       }
     },
     "required": ["kind", "lang", "pattern", "output"],
+    "allOf": [
+      {
+        "if": { "properties": { "kind": { "const": "language" } }, "required": ["kind"] },
+        "then": {
+          "properties": { "output": { "type": "string", "pattern": "^[a-z]{2}$" } },
+          "not": { "anyOf": [{ "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      },
+      {
+        "if": { "properties": { "kind": { "const": "hiring_model" } }, "required": ["kind"] },
+        "then": {
+          "properties": { "output": { "enum": ["employee", "contractor"] } },
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }, { "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      },
+      {
+        "if": { "properties": { "kind": { "const": "eor" } }, "required": ["kind"] },
+        "then": {
+          "properties": { "output": { "const": "yes" } },
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }, { "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      },
+      {
+        "if": { "properties": { "kind": { "const": "pay_currency" } }, "required": ["kind"] },
+        "then": {
+          "properties": { "output": { "type": "string", "pattern": "^[A-Z]{3}$" } },
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }, { "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      },
+      {
+        "if": { "properties": { "kind": { "const": "employment_type" } }, "required": ["kind"] },
+        "then": {
+          "properties": { "output": { "enum": ["full_time", "part_time", "contract", "internship", "temporary"] } },
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }, { "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      },
+      {
+        "if": { "properties": { "kind": { "const": "skills_optional_marker" } }, "required": ["kind"] },
+        "then": {
+          "properties": { "output": { "const": "marker" } },
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }, { "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      },
+      {
+        "if": { "properties": { "kind": { "const": "tz_window" } }, "required": ["kind"] },
+        "then": {
+          "required": ["min_utc_offset", "max_utc_offset"],
+          "properties": { "output": { "const": "window" } },
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }] }
+        }
+      },
+      {
+        "if": { "properties": { "kind": { "const": "work_authorization" } }, "required": ["kind"] },
+        "then": {
+          "properties": { "output": { "type": "string", "pattern": "^[A-Z]{2}$" } },
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }, { "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      },
+      {
+        "if": {
+          "properties": { "kind": { "enum": ["language", "hiring_model", "eor", "pay_currency", "employment_type", "skills_optional_marker", "tz_window", "work_authorization"] } },
+          "required": ["kind"]
+        },
+        "else": {
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }, { "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      }
+    ],
     "additionalProperties": false
   }
 }

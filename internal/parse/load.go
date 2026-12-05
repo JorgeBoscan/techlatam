@@ -4,9 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -19,7 +21,7 @@ import (
 const (
 	// codeVersion changes when the parser's own logic changes, so that jobs
 	// are parsed again even when the data files did not change.
-	codeVersion = "2"
+	codeVersion = "3"
 
 	rulesFile     = "parsing/rules.yaml"
 	redFlagsFile  = "parsing/red_flags.yaml"
@@ -28,7 +30,30 @@ const (
 	kindWorkMode  = "work_mode"
 	kindSeniority = "seniority"
 	idLength      = 12 // hex characters of a rule id
+
+	skillsFile    = "taxonomy/skills.yaml"
+	aliasesFile   = "taxonomy/skill_aliases.yaml"
+	skillsSchema  = "data/taxonomy/skills"
+	aliasesSchema = "data/taxonomy/skill_aliases"
 )
+
+// The rule kinds beyond work_mode and seniority that the parser reads (schemas/data/parsing/rules.json). Any other
+// kind is left to the code that reads it (geo) and is ignored here.
+const (
+	kindLanguage   = "language"
+	kindHiring     = "hiring_model"
+	kindEOR        = "eor"
+	kindCurrency   = "pay_currency"
+	kindEmployment = "employment_type"
+	kindMarker     = "skills_optional_marker"
+	kindTZWindow   = "tz_window"
+	kindAuth       = "work_authorization"
+)
+
+var readKinds = []string{
+	kindWorkMode, kindSeniority, kindLanguage, kindHiring, kindEOR, kindCurrency, kindEmployment, kindMarker,
+	kindTZWindow, kindAuth,
+}
 
 // ruleEntry and flagEntry are one entry of their data file, as parsed.
 type ruleEntry struct {
@@ -36,6 +61,11 @@ type ruleEntry struct {
 	Lang    string `yaml:"lang"`
 	Pattern string `yaml:"pattern"`
 	Output  string `yaml:"output"`
+	// Kind-specific fields: level and required for language, the offsets for tz_window (the schema says which).
+	Level        string   `yaml:"level"`
+	Required     *bool    `yaml:"required"`
+	MinUTCOffset *float64 `yaml:"min_utc_offset"`
+	MaxUTCOffset *float64 `yaml:"max_utc_offset"`
 }
 
 type flagEntry struct {
@@ -49,6 +79,11 @@ type rule struct {
 	id     string
 	pat    pattern
 	output string
+	// level and required are a language rule's (required is true unless the entry says false); min and max are a
+	// tz_window rule's offsets.
+	level    string
+	required bool
+	min, max float64
 }
 
 type flag struct {
@@ -70,10 +105,12 @@ type compiled struct {
 	hidden
 	workModeRules  []rule
 	seniorityRules []rule
+	kinds          map[string][]rule // the rules of the other kinds in readKinds, in file order
+	skills         skillIndex
 	flags          []flag // sorted by id, no duplicates
 }
 
-// Version fingerprints the parsed content of the rules and red flags plus the
+// Version fingerprints the parsed content of the rules, red flags and skills vocabulary plus the
 // parser's code version: comments and spacing in the files do not change it.
 func (p *Parser) Version() string {
 	if p == nil {
@@ -90,10 +127,30 @@ func (p *Parser) ruleSet() *compiled {
 	return p.rules()
 }
 
+// extras are the kind-specific fields as text, nil when the entry has none, so that the id and the version of a
+// rule without them are what they were before the fields existed.
+func (e ruleEntry) extras() []string {
+	if e.Level == "" && e.Required == nil && e.MinUTCOffset == nil && e.MaxUTCOffset == nil {
+		return nil
+	}
+	num := func(v *float64) string {
+		if v == nil {
+			return ""
+		}
+		return strconv.FormatFloat(*v, 'g', -1, 64)
+	}
+	required := ""
+	if e.Required != nil {
+		required = strconv.FormatBool(*e.Required)
+	}
+	return []string{e.Level, required, num(e.MinUTCOffset), num(e.MaxUTCOffset)}
+}
+
 // RuleID is the id of a rule: a short hash of its content, so data files need
 // no id field. It is what `rule:<id>` origins carry.
-func RuleID(kind, lang, pattern, output string) string {
-	return shortHash("rule", kind, lang, pattern, output)
+// extra are the kind-specific fields (level, offsets...), so two rules that differ only in one get different ids.
+func RuleID(kind, lang, pattern, output string, extra ...string) string {
+	return shortHash(append([]string{"rule", kind, lang, pattern, output}, extra...)...)
 }
 
 // FlagID is the id of a red-flag phrase.
@@ -106,7 +163,8 @@ func shortHash(parts ...string) string {
 	return hex.EncodeToString(sum[:])[:idLength]
 }
 
-// Load reads parsing/rules.yaml and parsing/red_flags.yaml from fsys (a settings set's files, or a folder through
+// Load reads parsing/rules.yaml, parsing/red_flags.yaml and the skills vocabulary (taxonomy/skills.yaml and
+// taxonomy/skill_aliases.yaml, each optional here) from fsys (a settings set's files, or a folder through
 // os.DirFS), checks
 // them against their schemas, and compiles every rule. Any problem fails the
 // load, naming the file and the entry number and never the content. Rules of
@@ -125,14 +183,18 @@ func Load(fsys fs.FS) (*Parser, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &compiled{}
+	vocab, err := readVocabulary(fsys, v)
+	if err != nil {
+		return nil, err
+	}
+	c := &compiled{kinds: map[string][]rule{}, skills: newSkillIndex(vocab)}
 	if err := c.compileRules(rules); err != nil {
 		return nil, err
 	}
 	if err := c.compileFlags(flags); err != nil {
 		return nil, err
 	}
-	return &Parser{version: version(rules, flags), rules: func() *compiled { return c }}, nil
+	return &Parser{version: version(rules, flags, vocab), rules: func() *compiled { return c }}, nil
 }
 
 // readList validates one data file, then reads its first YAML document.
@@ -155,25 +217,47 @@ func readList[T any](fsys fs.FS, rel, schemaName string, v *schema.Validator) ([
 // output is "unknown" or only spaces can never give a value, so it is left out.
 func (c *compiled) compileRules(entries []ruleEntry) error {
 	for i, e := range entries {
-		if e.Kind != kindWorkMode && e.Kind != kindSeniority {
+		if !slices.Contains(readKinds, e.Kind) {
 			continue
 		}
-		pat, err := newPattern(e.Pattern)
+		r, err := newRule(e)
 		if err != nil {
-			// Never wrap err: it prints the pattern. (datafile already refused it; this is a backstop.)
-			return fmt.Errorf("%s: entry %d: no pattern", rulesFile, i+1)
+			return fmt.Errorf("%s: entry %d: %w", rulesFile, i+1, err)
 		}
 		if out := strings.TrimSpace(e.Output); out == "" || strings.EqualFold(out, unknown) {
 			continue
 		}
-		r := rule{id: RuleID(e.Kind, e.Lang, e.Pattern, e.Output), pat: pat, output: e.Output}
-		if e.Kind == kindWorkMode {
+		switch e.Kind {
+		case kindWorkMode:
 			c.workModeRules = append(c.workModeRules, r)
-		} else {
+		case kindSeniority:
 			c.seniorityRules = append(c.seniorityRules, r)
+		default:
+			c.kinds[e.Kind] = append(c.kinds[e.Kind], r)
 		}
 	}
 	return nil
+}
+
+// newRule compiles one entry. The error never holds the pattern or any other content of the entry.
+func newRule(e ruleEntry) (rule, error) {
+	pat, err := newPattern(e.Pattern)
+	if err != nil {
+		return rule{}, errors.New("no pattern") // never wrap err: it prints the pattern (datafile already refused it)
+	}
+	r := rule{
+		id: RuleID(e.Kind, e.Lang, e.Pattern, e.Output, e.extras()...), pat: pat, output: e.Output,
+		level: e.Level, required: e.Required == nil || *e.Required,
+	}
+	if e.Kind == kindTZWindow {
+		if e.MinUTCOffset == nil || e.MaxUTCOffset == nil || *e.MinUTCOffset > *e.MaxUTCOffset {
+			return rule{}, errors.New(
+				"no window",
+			) // the schema makes both offsets required; min above max is refused here
+		}
+		r.min, r.max = *e.MinUTCOffset, *e.MaxUTCOffset
+	}
+	return r, nil
 }
 
 // compileFlags compiles each phrase ignoring case. A phrase that is not a valid
@@ -200,9 +284,12 @@ func (c *compiled) compileFlags(entries []flagEntry) error {
 // content is written as JSON, so that the version does not change for valid
 // text. A string that is not valid UTF-8 has no JSON form that keeps its bytes
 // (they become U+FFFD), so its raw bytes are hashed, in hex.
-func version(rules []ruleEntry, flags []flagEntry) string {
-	content := object("code", quote(codeVersion),
-		"rules", array(rules, func(e ruleEntry) string {
+func version(rules []ruleEntry, flags []flagEntry, vocab vocabulary) string {
+	content := object(
+		"code",
+		quote(codeVersion),
+		"rules",
+		array(rules, func(e ruleEntry) string {
 			return object(
 				"kind",
 				quote(e.Kind),
@@ -212,11 +299,22 @@ func version(rules []ruleEntry, flags []flagEntry) string {
 				quote(e.Pattern),
 				"output",
 				quote(e.Output),
+				"extra",
+				array(e.extras(), quote),
 			)
 		}),
-		"flags", array(flags, func(e flagEntry) string {
+		"flags",
+		array(flags, func(e flagEntry) string {
 			return object("phrase", quote(e.Phrase), "lang", quote(e.Lang), "reason", quote(e.Reason))
-		}))
+		}),
+		"skills",
+		array(vocab.skills, quote),
+		"aliases",
+		array(
+			vocab.aliases,
+			func(a aliasEntry) string { return object("alias", quote(a.alias), "skill", quote(a.target)) },
+		),
+	)
 	sum := sha256.Sum256([]byte(content))
 	return hex.EncodeToString(sum[:])
 }

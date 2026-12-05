@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -232,13 +234,49 @@ func addFacts(job *Job, it jobs.Item) {
 	}
 
 	if sal := it.Features.Salary; sal.Min != nil || sal.Max != nil {
+		basis := JobSalaryBasis(cmp.Or(sal.Basis, "unknown"))
 		job.Salary = &struct {
+			Basis    *JobSalaryBasis `json:"basis,omitempty"`
 			Currency string          `json:"currency"`
 			Max      *float32        `json:"max,omitempty"`
 			Min      *float32        `json:"min,omitempty"`
 			Period   JobSalaryPeriod `json:"period"`
-		}{Currency: sal.Currency, Min: f32(sal.Min), Max: f32(sal.Max), Period: JobSalaryPeriod(sal.Period)}
+		}{
+			Basis: &basis, Currency: sal.Currency, Min: f32(sal.Min), Max: f32(sal.Max),
+			Period: JobSalaryPeriod(sal.Period),
+		}
 	}
+
+	fromTitle := strings.HasPrefix(it.Features.Seniority.Origin, "rule:") // seniority only ever comes from the title
+	job.SeniorityFromTitle = &fromTitle
+
+	addPosting(job, it.Facts())
+}
+
+// addPosting copies the facts both the API and the MCP tools return (jobs.Facts).
+func addPosting(job *Job, facts jobs.Facts) {
+	job.PostedAt = facts.PostedAt
+	job.SkillsRequired, job.SkillsNiceToHave = &facts.SkillsRequired, &facts.SkillsNiceToHave
+
+	langs := make([]JobLanguage, 0, len(facts.Languages))
+	for _, l := range facts.Languages {
+		lang := JobLanguage{Lang: l.Lang, Required: l.Required}
+		if l.Level != "" {
+			level := JobLanguageLevel(l.Level)
+			lang.Level = &level
+		}
+
+		langs = append(langs, lang)
+	}
+
+	job.Languages = &langs
+	job.HiringModel = &JobHiringModel{
+		Engagement: JobHiringModelEngagement(facts.HiringModel.Engagement), Eor: facts.HiringModel.EOR,
+		PayCurrency: facts.HiringModel.PayCurrency,
+	}
+
+	employment := JobEmploymentType(facts.EmploymentType)
+	job.EmploymentType = &employment
 }
 
 func f32(v *float64) *float32 {

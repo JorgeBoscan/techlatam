@@ -128,7 +128,56 @@ components:
             max: { type: number, minimum: 0, nullable: true }
             currency: { type: string, pattern: '^([A-Z]{3}|unknown)$' }
             period: { type: string, enum: [year, month, week, day, hour, unknown] }
+            basis:
+              type: string
+              enum: [gross, net, unknown]
+              description: Whether the published amount is before or after tax; `unknown` when the source does not say.
+        seniority_from_title:
+          type: boolean
+          description: True when `seniority` was read from the job title by a rule (the page adds "(from title)").
+        # v0-17: more of the posting, always sent (empty list / "unknown" when the parser found nothing).
+        posted_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the source published the job; absent when it did not say.
+        skills_required:
+          type: array
+          maxItems: 100
+          items: { type: string, maxLength: 100 }
+          description: Canonical skill names the posting requires, in the order found.
+        skills_nice_to_have:
+          type: array
+          maxItems: 100
+          items: { type: string, maxLength: 100 }
+          description: Canonical skill names the posting lists as optional.
+        languages:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/JobLanguage' }
+        hiring_model: { $ref: '#/components/schemas/JobHiringModel' }
+        employment_type:
+          type: string
+          enum: [full_time, part_time, contract, internship, temporary, unknown]
       x-provisional: true
+
+    JobLanguage:
+      type: object
+      additionalProperties: false
+      required: [lang, required]
+      properties:
+        lang: { type: string, pattern: '^[a-z]{2}$', description: ISO 639-1 code }
+        level: { type: string, enum: [A1, A2, B1, B2, C1, C2], description: Left out when the posting states none. }
+        required: { type: boolean }
+
+    JobHiringModel:
+      type: object
+      additionalProperties: false
+      required: [engagement, eor, pay_currency]
+      properties:
+        engagement: { type: string, enum: [employee, contractor, unknown] }
+        eor: { type: boolean, description: Hired through an employer of record. }
+        pay_currency: { type: string, pattern: '^([A-Z]{3}|unknown)$' }
 
     Session:
       type: object

@@ -9,6 +9,11 @@
 # nothing. expect.red_flags lists the language of each flag, never its text.
 # Salary is right only when min, max, currency, period and basis all match;
 # a missing `salary` means "unknown".
+#
+# The facts a posting states (v0-17): expect.skills {required, nice_to_have}, expect.languages
+# [{lang, level, required (default true)}], expect.hiring_model {engagement, eor, pay_currency},
+# expect.employment_type, expect.tz_window {min_utc_offset, max_utc_offset} and expect.authorization
+# (countries). Anything left out means the posting states nothing: unknown, or an empty list.
 
 # --- English -----------------------------------------------------------------
 - lang: en
@@ -310,3 +315,123 @@
     work_mode: onsite
     seniority: unknown
     countries: [BR]
+
+# --- Skills, languages, hiring, employment type and requirements --------------
+- lang: en
+  title: Backend Engineer
+  text: >-
+    Requirements: Go, PostgreSQL and k8s. Nice to have: Terraform. Fluent English. Hired as an
+    independent contractor through Deel, paid in USD. Full-time position. Hours: UTC-3 ± 2h. You
+    must be authorized to work in the United States.
+  locations: ["Chile"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [CL]
+    skills: {required: [Go, PostgreSQL, Kubernetes], nice_to_have: [Terraform]}
+    languages: [{lang: en, level: C1}]
+    hiring_model: {engagement: contractor, eor: true, pay_currency: USD}
+    employment_type: full_time
+    tz_window: {min_utc_offset: -5, max_utc_offset: -1}
+    authorization: [US]
+- lang: en
+  title: Junior Support Agent
+  text: >-
+    You know Python and JavaScript. A plus: Docker. English required. Part-time employee position,
+    with overlap with US Eastern hours.
+  country_codes: [MX]
+  expect:
+    work_mode: unknown
+    seniority: junior
+    countries: [MX]
+    skills: {required: [Python, JavaScript], nice_to_have: [Docker]}
+    languages: [{lang: en}]
+    hiring_model: {engagement: employee}
+    employment_type: part_time
+    tz_window: {min_utc_offset: -6, max_utc_offset: -3}
+- lang: en
+  title: Operations Analyst
+  text: A good team. Full-time or part-time, employee or contractor, paid in USD.
+  country_codes: [AR]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [AR]
+    hiring_model: {pay_currency: USD}
+- lang: es
+  title: Ingeniero Backend Senior
+  text: >-
+    Requisitos: Python, PostgreSQL y golang. Deseable: Kubernetes. Inglés avanzado. Contratista
+    independiente, pago en dólares. Tiempo completo. Horario de la costa este. Se requiere
+    autorización para trabajar en Estados Unidos.
+  country_codes: [CO]
+  expect:
+    work_mode: unknown
+    seniority: senior
+    countries: [CO]
+    skills: {required: [Python, PostgreSQL, Go], nice_to_have: [Kubernetes]}
+    languages: [{lang: en, level: C1}]
+    hiring_model: {engagement: contractor, pay_currency: USD}
+    employment_type: full_time
+    tz_window: {min_utc_offset: -6, max_utc_offset: -3}
+    authorization: [US]
+- lang: es
+  title: Desarrollador Junior
+  text: >-
+    Buscamos a alguien con Java y Spring. Se valora Docker y AWS. Inglés. Empleado en relación de
+    dependencia, medio tiempo.
+  country_codes: [CL]
+  expect:
+    work_mode: unknown
+    seniority: junior
+    countries: [CL]
+    skills: {required: [Java, Spring], nice_to_have: [Docker, AWS]}
+    languages: [{lang: en}]
+    hiring_model: {engagement: employee}
+    employment_type: part_time
+- lang: es
+  title: Analista de Datos
+  text: Trabajo con SQL. Contratista o relación de dependencia, a través de un empleador de registro.
+  country_codes: [UY]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [UY]
+    skills: {required: [SQL]}
+    hiring_model: {eor: true}
+- lang: pt
+  title: Engenheiro de Software Pleno
+  text: >-
+    Requisitos: Java, Kotlin e Kubernetes. Diferencial: Terraform e Kafka. Inglês fluente; espanhol
+    desejável. Contratação como pessoa jurídica, pagamento em reais. Tempo integral. Horário de
+    Brasília. Autorização para trabalhar nos EUA.
+  country_codes: [BR]
+  expect:
+    work_mode: unknown
+    seniority: mid
+    countries: [BR]
+    skills: {required: [Java, Kotlin, Kubernetes], nice_to_have: [Terraform, Kafka]}
+    languages: [{lang: en, level: C1}, {lang: es, required: false}]
+    hiring_model: {engagement: contractor, pay_currency: BRL}
+    employment_type: full_time
+    tz_window: {min_utc_offset: -4, max_utc_offset: -2}
+    authorization: [US]
+- lang: pt
+  title: Desenvolvedor Júnior
+  text: Python e Django. Vaga CLT, tempo integral.
+  country_codes: [BR]
+  expect:
+    work_mode: unknown
+    seniority: junior
+    countries: [BR]
+    skills: {required: [Python, Django]}
+    hiring_model: {engagement: employee}
+    employment_type: full_time
+- lang: pt
+  title: Assistente Administrativo
+  text: Atendimento a clientes e organização de agenda.
+  country_codes: [PE]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [PE]

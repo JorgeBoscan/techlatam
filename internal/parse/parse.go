@@ -2,7 +2,6 @@ package parse
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -85,12 +84,20 @@ type RedFlag struct {
 	Lang string `json:"lang"`
 }
 
-// Features is stored as job_features.features_json (schemas/job_features.v1.json).
+// Features is stored as job_features.features_json (schemas/job_features.v1.json). Parse always fills every part:
+// an unknown one is "unknown" or an empty list, never nil. TZWindow and Authorization are requirements the text
+// states; the eligibility carries them too (geo.Input).
 type Features struct {
-	WorkMode  Field     `json:"work_mode"`
-	Seniority Field     `json:"seniority"`
-	Salary    Salary    `json:"salary"`
-	RedFlags  []RedFlag `json:"red_flags"`
+	WorkMode       Field       `json:"work_mode"`
+	Seniority      Field       `json:"seniority"`
+	Salary         Salary      `json:"salary"`
+	RedFlags       []RedFlag   `json:"red_flags"`
+	Skills         Skills      `json:"skills"`
+	Languages      []Language  `json:"languages"`
+	HiringModel    HiringModel `json:"hiring_model"`
+	EmploymentType Field       `json:"employment_type"`
+	TZWindow       *TZWindow   `json:"tz_window,omitempty"`
+	Authorization  []string    `json:"authorization,omitempty"`
 }
 
 // document is the title and the text of one job, each with its folded copy.
@@ -103,10 +110,16 @@ type document struct {
 func (p *Parser) Parse(in Input) Features {
 	doc := newDocument(in)
 	return Features{
-		WorkMode:  p.workMode(in, doc),
-		Seniority: p.seniority(doc.title),
-		Salary:    parseSalary(in.Salary),
-		RedFlags:  p.redFlags(doc),
+		WorkMode:       p.workMode(in, doc),
+		Seniority:      p.seniority(doc.title),
+		Salary:         parseSalary(in.Salary),
+		RedFlags:       p.redFlags(doc),
+		Skills:         p.skills(doc),
+		Languages:      p.languages(doc),
+		HiringModel:    p.hiringModel(doc),
+		EmploymentType: p.employmentType(doc),
+		TZWindow:       p.tzWindow(doc),
+		Authorization:  p.authorization(doc),
 	}
 }
 
@@ -157,18 +170,7 @@ func (s *Settings) modeFor(sent string) (string, bool) {
 // modeFrom applies the work-mode rules to the texts. found is false when no rule
 // matched; a conflict is found, with the value unknown.
 func (p *Parser) modeFrom(texts ...haystack) (f Field, found bool) {
-	ids := map[string]string{} // output -> id of the first rule in the file that gave it
-	for _, r := range p.ruleSet().workModeRules {
-		if _, seen := ids[r.output]; !seen && slices.ContainsFunc(texts, r.pat.matches) {
-			ids[r.output] = r.id
-		}
-	}
-	for output, id := range ids {
-		if len(ids) == 1 {
-			return Field{Value: output, Origin: "rule:" + id}, true
-		}
-	}
-	return Field{Value: unknown}, len(ids) > 0
+	return pick(matching(p.ruleSet().workModeRules, texts...))
 }
 
 // bracketTexts is the text inside the brackets of the locations; text outside

@@ -36,11 +36,13 @@ var SchemaByPath = map[string]string{
 }
 
 // patternRules covers the settings files, which come in any number of files per
-// folder. SchemaByPath is looked up first, then these rules in order.
+// folder, and the skills vocabulary, which a data folder may not have yet (taxonomy/skills.yaml, v0-17: the parser
+// treats a missing one as no vocabulary). SchemaByPath is looked up first, then these rules in order.
 var patternRules = []patternRule{
 	{"settings/global.yaml", "data/settings/global", 1},
 	{"settings/sites/*.yaml", "data/settings/site", 1},
 	{"settings/companies/*.yaml", "data/settings/company", 0},
+	{"taxonomy/skills.yaml", "data/taxonomy/skills", 0},
 }
 
 // patternRule maps every file matching pattern (path.Match syntax, so a "*"

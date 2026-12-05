@@ -54,6 +54,15 @@ func (f *apiFixture) saveProfile() {
 func (f *apiFixture) seedJob(title, summary, workMode string) uuid.UUID {
 	f.t.Helper()
 
+	return f.seedFeatures(title, summary, nil, parse.Features{
+		WorkMode: parse.Field{Value: workMode}, Seniority: parse.Field{Value: "senior"},
+	})
+}
+
+// seedFeatures stores one open, parsed job with the given features and posting date (nil for none).
+func (f *apiFixture) seedFeatures(title, summary string, posted *time.Time, features parse.Features) uuid.UUID {
+	f.t.Helper()
+
 	id := uuid.New()
 	company := uuid.New()
 	exec := func(sql string, args ...any) {
@@ -69,19 +78,17 @@ func (f *apiFixture) seedJob(title, summary, workMode string) uuid.UUID {
 		company,
 		company.String(),
 	)
-	exec(`INSERT INTO jobs (id, company_id, source, external_id, url, title, summary, content_hash, status)
-		VALUES ($1, $2, 'greenhouse', $5, $6, $3, $4, 'h', 'open')`,
-		id, company, title, summary, id.String(), "https://example.test/"+id.String())
+	exec(`INSERT INTO jobs (id, company_id, source, external_id, url, title, summary, content_hash, status, posted_at)
+		VALUES ($1, $2, 'greenhouse', $5, $6, $3, $4, 'h', 'open', $7)`,
+		id, company, title, summary, id.String(), "https://example.test/"+id.String(), posted)
 
-	features, _ := json.Marshal(parse.Features{
-		WorkMode: parse.Field{Value: workMode}, Seniority: parse.Field{Value: "senior"},
-	})
+	featuresJSON, _ := json.Marshal(features)
 	eligibility, _ := json.Marshal(geo.Eligibility{Status: geo.StatusEligible, Countries: []string{"CL"}})
 	source := fmt.Sprintf(`{"name":"Greenhouse","type":"ats","url":"https://example.test/%s",`+
 		`"attribution":"Posted on Acme's Greenhouse job board","retrieved_at":"2026-12-05T10:00:00Z"}`, id)
 
 	exec(`INSERT INTO job_features (job_id, features_json, eligibility_json, sources_json, rules_version)
-		VALUES ($1, $2, $3, $4, 'r1')`, id, features, eligibility, source)
+		VALUES ($1, $2, $3, $4, 'r1')`, id, featuresJSON, eligibility, source)
 
 	return id
 }
@@ -556,3 +563,111 @@ func TestJobs_DiscardReasonIsOwnerOnly(t *testing.T) {
 		}
 	}
 }
+
+// The v0-17 facts: a job with everything known round-trips through the list and the detail, and validates
+// against the contract's field names; a job with nothing known gives unknowns and empty lists.
+func TestJobs_FullParsingFacts(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	posted := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	full := f.seedFeatures("Senior Backend Engineer", "Go", &posted, parse.Features{
+		WorkMode:  parse.Field{Value: "remote"},
+		Seniority: parse.Field{Value: "senior", Origin: "rule:title-senior"},
+		Salary: parse.Salary{
+			Min: ptr(3000.0), Max: ptr(4000.0), Currency: "USD", Period: "month", Basis: "gross", Origin: "api",
+		},
+		Skills: parse.Skills{
+			Required:   []parse.Field{{Value: "Go", Origin: "rule:s"}, {Value: "PostgreSQL", Origin: "rule:s"}},
+			NiceToHave: []parse.Field{{Value: "Terraform", Origin: "rule:s"}},
+		},
+		Languages: []parse.Language{
+			{
+				Lang:     "en",
+				Level:    "C1",
+				Required: true,
+				Origin:   "rule:l",
+			},
+			{Lang: "es", Required: false, Origin: "rule:l"},
+		},
+		HiringModel:    parse.HiringModel{Engagement: "contractor", EOR: true, PayCurrency: "USD", Origin: "rule:h"},
+		EmploymentType: parse.Field{Value: "full_time", Origin: "api"},
+	})
+	empty := f.seedJob("Senior Frontend Engineer", "React", "remote") // no facts, no posting date
+
+	f.saveProfile()
+
+	byID := map[uuid.UUID]map[string]any{}
+	for _, raw := range decodeRaw(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs", "").Body.Bytes()) {
+		byID[uuid.MustParse(fmt.Sprint(raw["id"]))] = raw
+	}
+
+	for _, id := range []uuid.UUID{full, empty} {
+		var one map[string]any
+		if err := json.Unmarshal(f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs/"+id.String(), "").Body.Bytes(),
+			&one); err != nil {
+			t.Fatal(err)
+		}
+
+		if !reflect.DeepEqual(one["hiring_model"], byID[id]["hiring_model"]) ||
+			!reflect.DeepEqual(one["languages"], byID[id]["languages"]) {
+			t.Errorf("job %s: detail and list disagree: %v vs %v", id, one, byID[id])
+		}
+
+		if _, ok := asMap(one["source"])["attribution"]; !ok {
+			t.Errorf("job %s has no complete source: %v", id, one["source"])
+		}
+	}
+
+	wantFull := map[string]any{
+		"posted_at":           "2026-12-01T09:00:00Z",
+		"skills_required":     []any{"Go", "PostgreSQL"},
+		"skills_nice_to_have": []any{"Terraform"},
+		"languages": []any{
+			map[string]any{"lang": "en", "level": "C1", "required": true},
+			map[string]any{"lang": "es", "required": false},
+		},
+		"hiring_model":         map[string]any{"engagement": "contractor", "eor": true, "pay_currency": "USD"},
+		"employment_type":      "full_time",
+		"seniority_from_title": true,
+	}
+	for k, want := range wantFull {
+		if got := byID[full][k]; !reflect.DeepEqual(got, want) {
+			t.Errorf("full job %s = %v, want %v", k, got, want)
+		}
+	}
+
+	if got := asMap(byID[full]["salary"])["basis"]; got != "gross" {
+		t.Errorf("salary.basis = %v, want gross", got)
+	}
+
+	wantEmpty := map[string]any{
+		"skills_required": []any{}, "skills_nice_to_have": []any{}, "languages": []any{},
+		"hiring_model":    map[string]any{"engagement": "unknown", "eor": false, "pay_currency": "unknown"},
+		"employment_type": "unknown", "seniority_from_title": false,
+	}
+	for k, want := range wantEmpty {
+		if got := byID[empty][k]; !reflect.DeepEqual(got, want) {
+			t.Errorf("empty job %s = %v, want %v", k, got, want)
+		}
+	}
+
+	if _, ok := byID[empty]["posted_at"]; ok {
+		t.Errorf("a job with no posting date has posted_at %v", byID[empty]["posted_at"])
+	}
+}
+
+func decodeRaw(t *testing.T, body []byte) []map[string]any {
+	t.Helper()
+
+	var out struct {
+		Jobs []map[string]any `json:"jobs"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatal(err)
+	}
+
+	return out.Jobs
+}
+
+func asMap(v any) map[string]any { m, _ := v.(map[string]any); return m }
+
+func ptr[T any](v T) *T { return &v }

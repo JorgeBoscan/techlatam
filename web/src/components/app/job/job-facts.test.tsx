@@ -1,7 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { cardCompanyLine, companyLine, JobFactRows, JobPills, salaryLabel } from "./job-facts";
+import type { components } from "@/types/api";
+
+import { cardCompanyLine, companyLine, hasFacts, JobFactRows, JobPills, salaryLabel } from "./job-facts";
+
+type Job = components["schemas"]["Job"];
 
 const SOURCE = {
   name: "Acme",
@@ -10,6 +14,7 @@ const SOURCE = {
   attribution: "via Acme",
   retrieved_at: "2026-11-01T00:00:00Z",
 } as const;
+const SALARY = { min: 3000, max: 4000, currency: "USD", period: "month" } as const;
 const JOB = {
   id: "00000000-0000-4000-8000-000000000001",
   title: "Engineer",
@@ -62,5 +67,132 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
     expect(cardCompanyLine({ ...hybrid, work_mode: "onsite" }, "en")).toBe("Acme · On-site · Santiago");
     expect(cardCompanyLine(JOB, "en")).toBe("Acme · Remote");
     expect(cardCompanyLine({ ...hybrid, location: "" }, "en")).toBe("Acme · Hybrid");
+  });
+
+  describe("the 'From the posting' rows (v0-17)", () => {
+    const FULL: Job = {
+      ...JOB,
+      seniority_from_title: true,
+      posted_at: "2026-12-01T09:00:00Z",
+      salary: { ...SALARY, basis: "gross" },
+      hiring_model: { engagement: "contractor", eor: true, pay_currency: "USD" },
+      languages: [
+        { lang: "en", level: "C1", required: true },
+        { lang: "es", required: false },
+      ],
+      skills_required: ["Go", "PostgreSQL", "AWS"],
+      skills_nice_to_have: ["Terraform"],
+      employment_type: "full_time",
+    };
+
+    /** The rows as "label|value" pairs, in document order. */
+    function rows(job: Parameters<typeof JobFactRows>[0]["job"], locale: "en" | "es" | "pt" = "en"): string[] {
+      const { container } = render(<JobFactRows job={job} locale={locale} />);
+      return Array.from(container.querySelectorAll(":scope > div > div")).map((row) =>
+        Array.from(row.children)
+          .map((cell) => cell.textContent)
+          .join("|"),
+      );
+    }
+
+    it("draws every known row in the render's order with the suffixes", () => {
+      expect(rows(FULL)).toEqual([
+        "Location|Buenos Aires, Argentina",
+        "Work mode|Remote",
+        "Salary|USD 3,000–4,000/mo · gross (as published)",
+        "Hiring model|Contractor through an employer of record · paid in USD",
+        "Languages|English C1 required",
+        "Seniority|senior (from title)",
+        "Required skills|Go, PostgreSQL, AWS",
+        "Posted|Dec 1, 2026",
+      ]);
+    });
+
+    it("adds the net suffix, and nothing for an unknown basis or an origin that is not a title rule", () => {
+      expect(rows({ ...FULL, salary: { ...SALARY, basis: "net" } })).toContain(
+        "Salary|USD 3,000–4,000/mo · net (as published)",
+      );
+      const { unmount } = render(
+        <JobFactRows
+          job={{ ...FULL, salary: { ...SALARY, basis: "unknown" }, seniority_from_title: false }}
+          locale="en"
+        />,
+      );
+      expect(screen.getByText("USD 3,000–4,000/mo")).toBeTruthy();
+      expect(screen.getByText("senior")).toBeTruthy();
+      unmount();
+    });
+
+    it("hides every row whose value is unknown", () => {
+      const unknown: Job = {
+        ...JOB,
+        hiring_model: { engagement: "unknown", eor: false, pay_currency: "unknown" },
+        languages: [{ lang: "es", required: false }],
+        skills_required: [],
+        skills_nice_to_have: ["Terraform"],
+        employment_type: "unknown",
+      };
+      expect(rows(unknown)).toEqual([
+        "Location|Buenos Aires, Argentina",
+        "Work mode|Remote",
+        "Salary|USD 3,000–4,000/mo",
+        "Seniority|senior",
+      ]);
+    });
+
+    it("shows only the known parts of the hiring model, never a guessed engagement", () => {
+      const model = (engagement: string, eor: boolean, pay_currency: string) =>
+        rows({ ...JOB, hiring_model: { engagement, eor, pay_currency } } as never).find((r) => r.startsWith("Hiring"));
+      expect(model("unknown", true, "USD")).toBe("Hiring model|Through an employer of record · paid in USD");
+      expect(model("employee", false, "unknown")).toBe("Hiring model|Employee");
+      expect(model("unknown", false, "EUR")).toBe("Hiring model|Paid in EUR");
+      expect(model("contractor", false, "USD")).toBe("Hiring model|Contractor · paid in USD");
+    });
+
+    it("lists required languages only, with and without a level", () => {
+      const langs = (languages: unknown) => rows({ ...JOB, languages } as never).find((r) => r.startsWith("Languages"));
+      expect(
+        langs([
+          { lang: "en", required: true },
+          { lang: "pt", level: "B2", required: true },
+        ]),
+      ).toBe("Languages|English required, Portuguese B2 required");
+    });
+
+    it("reads in the page locale: labels, phrases, language names and the date", () => {
+      const es = rows(FULL, "es");
+      expect(es.map((r) => r.split("|")[0])).toEqual([
+        "Ubicación",
+        "Modalidad",
+        "Salario",
+        "Contratación",
+        "Idiomas",
+        "Nivel",
+        "Habilidades requeridas",
+        "Publicada",
+      ]);
+      expect(es).toContain("Contratación|Contratista a través de un empleador de registro · pago en USD");
+      expect(es).toContain("Idiomas|Inglés C1 obligatorio");
+      expect(es).toContain("Nivel|senior (por el título)");
+      expect(es.find((r) => r.startsWith("Salario"))).toMatch(/ · bruto \(según la oferta\)$/);
+      expect(es).toContain("Publicada|1 dic 2026");
+      const pt = rows(FULL, "pt");
+      expect(pt).toContain("Idiomas|Inglês C1 obrigatório");
+      expect(pt).toContain("Contratação|Contratado PJ por meio de um employer of record · pagamento em USD");
+      expect(pt).toContain("Nível|senior (pelo título)");
+      expect(pt.find((r) => r.startsWith("Salário"))).toMatch(/ · bruto \(conforme a vaga\)$/);
+      expect(pt).toContain("Publicada|1 de dez. de 2026");
+    });
+
+    it("counts the posting's own facts when deciding whether the card exists", () => {
+      expect(hasFacts({ id: JOB.id, title: "x", company: "A", source: SOURCE })).toBe(false);
+      expect(hasFacts({ id: JOB.id, title: "x", company: "A", source: SOURCE, skills_required: ["Go"] })).toBe(true);
+    });
+
+    it("never renders nice-to-have skills or employment type as a row", () => {
+      const { container } = render(<JobFactRows job={FULL} locale="en" />);
+      expect(within(container).queryByText("Terraform")).toBeNull();
+      expect(within(container).queryByText(/full.time/i)).toBeNull();
+    });
   });
 });

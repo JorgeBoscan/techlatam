@@ -271,7 +271,11 @@ func TestReport_RedFlagsHaveNoUnknownShare(t *testing.T) {
 func TestReport_EveryFieldAndRegionAppears(t *testing.T) {
 	m := asMap(t, reportFor(t, sampleData, lookup(nil)))
 	features, _ := m["features"].(map[string]any)
-	for _, name := range []string{"work_mode", "seniority", "salary", "red_flags"} {
+	featureNames := []string{
+		"work_mode", "seniority", "salary", "red_flags",
+		"skills", "skills_nice_to_have", "languages", "hiring_model", "employment_type",
+	}
+	for _, name := range featureNames {
 		f, _ := features[name].(map[string]any)
 		if _, ok := f["accuracy"]; !ok {
 			t.Errorf("feature %q has no accuracy", name)
@@ -280,8 +284,15 @@ func TestReport_EveryFieldAndRegionAppears(t *testing.T) {
 			t.Errorf("feature %q has no unknown_share", name)
 		}
 	}
-	if len(features) != 4 {
-		t.Errorf("%d features in the report, want 4", len(features))
+	if len(features) != len(featureNames) {
+		t.Errorf("%d features in the report, want %d", len(features), len(featureNames))
+	}
+	reqs, _ := m["requirements"].(map[string]any)
+	for _, name := range []string{"tz_window", "authorization_required"} {
+		f, _ := reqs[name].(map[string]any)
+		if acc, _ := f["accuracy"].(float64); acc != 1 {
+			t.Errorf("requirement %q: accuracy %v, want 1 on the invented jobs", name, f["accuracy"])
+		}
 	}
 	regions := reportFor(t, sampleData, lookup(nil)).Regions
 	names := make([]string, 0, len(regions))

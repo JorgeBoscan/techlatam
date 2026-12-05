@@ -1020,3 +1020,68 @@ func TestJobTools_WhyUsesTheProfilesLanguage(t *testing.T) {
 		})
 	}
 }
+
+// The v0-17 facts reach both job tools through the one jobs.Facts mapping, and validate against the output schema
+// (r.list and r.object check it); a job with nothing known gives unknowns and empty lists; source stays complete.
+func TestJobTools_FullParsingFacts(t *testing.T) {
+	r := newRig(t, time.Hour)
+	_, token := r.user()
+	s := r.as(token)
+	mustSetProfile(t, s)
+
+	full := r.seedJob("Senior Backend Engineer", "Go and Postgres on AWS")
+	empty := r.seedJob("Senior Frontend Engineer", "React")
+
+	features, _ := json.Marshal(parse.Features{
+		WorkMode:  parse.Field{Value: "remote"},
+		Seniority: parse.Field{Value: "senior"},
+		Skills: parse.Skills{
+			Required:   []parse.Field{{Value: "Go", Origin: "rule:s"}, {Value: "PostgreSQL", Origin: "rule:s"}},
+			NiceToHave: []parse.Field{{Value: "Terraform", Origin: "rule:s"}},
+		},
+		Languages:      []parse.Language{{Lang: "en", Level: "C1", Required: true, Origin: "rule:l"}},
+		HiringModel:    parse.HiringModel{Engagement: "contractor", EOR: true, PayCurrency: "USD", Origin: "rule:h"},
+		EmploymentType: parse.Field{Value: "full_time", Origin: "api"},
+	})
+	r.exec(`UPDATE job_features SET features_json = $2 WHERE job_id = $1`, full, features)
+	r.exec(`UPDATE jobs SET posted_at = '2026-12-01T09:00:00Z' WHERE id = $1`, full)
+
+	wantFull := map[string]any{
+		"posted_at":           "2026-12-01T09:00:00Z",
+		"skills_required":     []any{"Go", "PostgreSQL"},
+		"skills_nice_to_have": []any{"Terraform"},
+		"languages":           []any{map[string]any{"lang": "en", "level": "C1", "required": true}},
+		"hiring_model":        map[string]any{"engagement": "contractor", "eor": true, "pay_currency": "USD"},
+		"employment_type":     "full_time",
+	}
+	wantEmpty := map[string]any{
+		"skills_required": []any{}, "skills_nice_to_have": []any{}, "languages": []any{},
+		"hiring_model":    map[string]any{"engagement": "unknown", "eor": false, "pay_currency": "unknown"},
+		"employment_type": "unknown",
+	}
+
+	listed := map[string]map[string]any{}
+	for _, job := range r.list(s, nil) {
+		listed[str(job["id"])] = job
+	}
+
+	for id, want := range map[uuid.UUID]map[string]any{full: wantFull, empty: wantEmpty} {
+		one := r.object(ToolGetJob, callTool(t, s, ToolGetJob, map[string]any{"id": id.String()}))
+
+		for name, job := range map[string]map[string]any{"list_new_jobs": listed[id.String()], "get_job": one} {
+			for k, v := range want {
+				if !reflect.DeepEqual(job[k], v) {
+					t.Errorf("%s %s %s = %v, want %v", name, id, k, job[k], v)
+				}
+			}
+
+			if str(obj(job["source"])["attribution"]) == "" {
+				t.Errorf("%s %s has no complete source: %v", name, id, job["source"])
+			}
+		}
+	}
+
+	if _, ok := listed[empty.String()]["posted_at"]; ok {
+		t.Error("a job with no posting date has posted_at")
+	}
+}

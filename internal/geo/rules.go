@@ -19,10 +19,12 @@ const (
 	reasonMissing    = "missing_region"
 	// reasonRemoteWithoutPlace: the places came from the remote_without_place setting, not from the job.
 	reasonRemoteWithoutPlace = "remote_without_place"
+	// reasonDefaultCountry: the country came from the default_country setting, not from the job.
+	reasonDefaultCountry = "default_country"
 
 	// rulesVersion identifies this code. Change it whenever the rules below change, so that stored results are
 	// re-evaluated (the stored rule set version includes the evaluator's version).
-	rulesVersion = "rules/6"
+	rulesVersion = "rules/7"
 
 	// worldwideRegion is the name of the region that means "anywhere". FR-020 requires the data to hold it.
 	worldwideRegion = "worldwide"
@@ -60,6 +62,7 @@ type outcome struct {
 	named      bool // some location part names something, known or not (the source codes are then not used)
 	unknown    bool // the job is unknown whatever else is listed
 	setting    bool // the places came from remote_without_place
+	defaulted  bool // the country came from default_country
 }
 
 func init() { current = Evaluate }
@@ -74,6 +77,7 @@ func evaluate(g *Gazetteer, in Input) Result {
 	}
 	o.addCodes(g, in.CountryCodes)
 	o.addRemoteWithoutPlace(g, in)
+	o.addDefaultCountry(g, in)
 	return o.result()
 }
 
@@ -95,6 +99,19 @@ func (o *outcome) addRemoteWithoutPlace(g *Gazetteer, in Input) {
 	}
 	o.setting = true
 	o.add(g.Lookup(region), region)
+}
+
+// addDefaultCountry gives a job that names no place, has no usable source country code, and got nothing from
+// remote_without_place, the country of its site's or company's default_country setting. It is the last resort: a
+// place, a code and remote_without_place all come first. The setting is checked at load (it must be a country the
+// gazetteer knows), so one that is not a country here is ignored and the job stays unknown.
+func (o *outcome) addDefaultCountry(g *Gazetteer, in Input) {
+	if in.Settings == nil || in.Settings.DefaultCountry == "" || !o.empty() {
+		return
+	}
+	if p := g.LookupCode(in.Settings.DefaultCountry); p.Kind == CountryPlace {
+		o.countries, o.defaulted = append(o.countries, p.Country), true
+	}
 }
 
 // empty reports whether nothing at all was found: no place, known or not, and nothing that makes the job unknown.
@@ -286,23 +303,21 @@ func (o *outcome) regionNames() []string {
 // reasons says why the answer is what it is, sorted. An unknown job always gets at least one reason.
 func (o *outcome) reasons(eligible bool) []string {
 	var reasons []string
-	if o.excluded {
-		reasons = append(reasons, reasonExclusion)
-	}
-	if o.missing {
-		reasons = append(reasons, reasonMissing)
-	}
-	if eligible && o.place {
-		reasons = append(reasons, reasonPlace)
-	}
-	if eligible && len(o.regionNames()) > 0 {
-		reasons = append(reasons, reasonRegion)
-	}
-	if len(o.unresolved) > 0 {
-		reasons = append(reasons, reasonUnresolved)
-	}
-	if o.setting {
-		reasons = append(reasons, reasonRemoteWithoutPlace)
+	for _, r := range []struct {
+		on   bool
+		code string
+	}{
+		{o.excluded, reasonExclusion},
+		{o.missing, reasonMissing},
+		{eligible && o.place, reasonPlace},
+		{eligible && len(o.regionNames()) > 0, reasonRegion},
+		{len(o.unresolved) > 0, reasonUnresolved},
+		{o.setting, reasonRemoteWithoutPlace},
+		{o.defaulted, reasonDefaultCountry},
+	} {
+		if r.on {
+			reasons = append(reasons, r.code)
+		}
 	}
 	if len(reasons) == 0 {
 		reasons = append(reasons, reasonNoPlace)

@@ -37,6 +37,47 @@
         },
         "analysis": {
           "$ref": "https://techlatam.dev/schemas/analysis.v1.json"
+        },
+        "posted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "skills_required": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "type": "string", "maxLength": 100 }
+        },
+        "skills_nice_to_have": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "type": "string", "maxLength": 100 }
+        },
+        "languages": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "properties": {
+              "lang": { "type": "string", "pattern": "^[a-z]{2}$" },
+              "level": { "enum": ["A1", "A2", "B1", "B2", "C1", "C2"] },
+              "required": { "type": "boolean" }
+            },
+            "required": ["lang", "required"],
+            "additionalProperties": false
+          }
+        },
+        "hiring_model": {
+          "type": "object",
+          "properties": {
+            "engagement": { "enum": ["employee", "contractor", "unknown"] },
+            "eor": { "type": "boolean" },
+            "pay_currency": { "type": "string", "pattern": "^([A-Z]{3}|unknown)$" }
+          },
+          "required": ["engagement", "eor", "pay_currency"],
+          "additionalProperties": false
+        },
+        "employment_type": {
+          "enum": ["full_time", "part_time", "contract", "internship", "temporary", "unknown"]
         }
       },
       "required": ["id", "title", "company", "summary", "source"],

@@ -41,6 +41,8 @@ const VIEWPORTS: readonly { readonly width: number; readonly height: number; rea
 // A deterministic fixture id from `api-mock/fixtures/jobs.ts` (`jobId(5)`),
 // not the three hard-coded fixtures (0/1/2) other specs reserve.
 const A_REAL_JOB_ID = "00000000-0000-4000-8000-000000000005";
+// `jobId(6)`: every "From the posting" fact known (api-mock fixtures: FULL_FACTS_JOB_ID).
+const FULL_FACTS_JOB_ID = "00000000-0000-4000-8000-000000000006";
 const AN_UNKNOWN_JOB_ID = "00000000-0000-4000-8000-999999999999";
 // `jobId(1)`, one of the three reserved fixtures: a 300-char, space-less
 // title (and an equally long company name) with no natural break point,
@@ -48,6 +50,40 @@ const AN_UNKNOWN_JOB_ID = "00000000-0000-4000-8000-999999999999";
 // overflows (review cycle 5, finding 1 and finding 2) — the regression
 // `A_REAL_JOB_ID`'s short, generated title could never exercise.
 const LONG_TITLE_JOB_ID = "00000000-0000-4000-8000-000000000001";
+
+/** The must-match rows of JobDetail.dc.html's "From the posting" card (spec v0-17, items 1 and 3-8), per locale. */
+const FACT_ROWS: Record<(typeof LOCALES)[number], readonly (readonly [string, string | RegExp])[]> = {
+  en: [
+    ["Location", /\S/],
+    ["Work mode", /\S/],
+    ["Salary", /^USD 3,000–4,000\/mo · gross \(as published\)$/],
+    ["Hiring model", "Contractor through an employer of record · paid in USD"],
+    ["Languages", "English C1 required"],
+    ["Seniority", "senior (from title)"],
+    ["Required skills", "Go, PostgreSQL, AWS, Kubernetes, gRPC, Terraform"],
+    ["Posted", "Dec 1, 2026"],
+  ],
+  es: [
+    ["Ubicación", /\S/],
+    ["Modalidad", /\S/],
+    ["Salario", / · bruto \(según la oferta\)$/],
+    ["Contratación", "Contratista a través de un empleador de registro · pago en USD"],
+    ["Idiomas", "Inglés C1 obligatorio"],
+    ["Nivel", "senior (por el título)"],
+    ["Habilidades requeridas", "Go, PostgreSQL, AWS, Kubernetes, gRPC, Terraform"],
+    ["Publicada", "1 dic 2026"],
+  ],
+  pt: [
+    ["Localização", /\S/],
+    ["Modalidade", /\S/],
+    ["Salário", / · bruto \(conforme a vaga\)$/],
+    ["Contratação", "Contratado PJ por meio de um employer of record · pagamento em USD"],
+    ["Idiomas", "Inglês C1 obrigatório"],
+    ["Nível", "senior (pelo título)"],
+    ["Habilidades exigidas", "Go, PostgreSQL, AWS, Kubernetes, gRPC, Terraform"],
+    ["Publicada", "1 de dez. de 2026"],
+  ],
+};
 
 function jobUrl(locale: string, id?: string): string {
   return id ? `/${locale}/jobs?id=${id}` : `/${locale}/jobs`;
@@ -105,6 +141,34 @@ for (const locale of LOCALES) {
       await expect(openPosting).toHaveAttribute("target", "_blank");
       await expect(openPosting).toHaveAttribute("rel", "noopener noreferrer");
     });
+
+    for (const viewport of VIEWPORTS.filter((v) => v.width !== 360)) {
+      test(`${viewport.label}: "From the posting" shows every known row, in order, with its value`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(jobUrl(locale, FULL_FACTS_JOB_ID));
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // eslint-disable-next-line security/detect-object-injection -- `locale` is one of the three constants above.
+        const expected = FACT_ROWS[locale];
+        const anchorLabel = expected[3]?.[0] ?? ""; // "Hiring model": found only in this card
+        // The phone keeps the rows inside the collapsed "From the posting" <details>; the desktop card is always open.
+        const card = viewport.width < 640 ? page.locator("details").filter({ hasText: anchorLabel }) : page;
+        if (viewport.width < 640) await card.locator("summary").click();
+        const anchor = card.getByText(anchorLabel, { exact: true });
+        await expect(anchor).toBeVisible();
+        const rows = anchor.locator("xpath=../../div"); // label -> row -> every row of the list
+        await expect(rows).toHaveCount(expected.length);
+        for (const [index, [label, value]] of expected.entries()) {
+          const row = rows.nth(index);
+          await expect(row.locator("span").first()).toHaveText(label);
+          await expect(row.locator("span").nth(1)).toHaveText(value);
+        }
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+        expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      });
+    }
 
     test("a missing id shows a real message and a route back, not a blank page", async ({ page }) => {
       await page.goto(jobUrl(locale));

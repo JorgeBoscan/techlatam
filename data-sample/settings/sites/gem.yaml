@@ -2,3 +2,6 @@ key: gem
 kind: ats
 host: api.gem.com
 rate: { requests: 2, per: 1s }
+# Sample of default_country: a job that names no place, has no usable source country code and no
+# remote_without_place gets this country (reason default_country).
+default_country: CL

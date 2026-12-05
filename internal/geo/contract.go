@@ -22,14 +22,18 @@ const (
 	maxRegions    = 1000
 	maxReasons    = 20100
 	maxRegionName = 100
+
+	// Limits of tz_window, in hours from UTC.
+	minUTCOffset = -12
+	maxUTCOffset = 14
 )
 
 var (
 	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
 	flagIDPattern  = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
 	reasonPattern  = regexp.MustCompile(
-		`^(place|region|unresolved_place|no_place|remote_without_place|exclusion|missing_region|invalid_result|` +
-			`red_flag:[a-z0-9_-]{1,64})$`,
+		`^(place|region|unresolved_place|no_place|remote_without_place|default_country|exclusion|missing_region|` +
+			`invalid_result|red_flag:[a-z0-9_-]{1,64})$`,
 	)
 	workModes = []string{"remote", "hybrid", "onsite", StatusUnknown}
 
@@ -49,6 +53,16 @@ type Input struct {
 	WorkMode     string
 	// Settings are the choices of the job's site or company; nil means none.
 	Settings *Settings
+	// TZWindow and Authorization are facts the parser read from the text. Decide records them on the result
+	// whatever its status; they never change it.
+	TZWindow      *TZWindow
+	Authorization []string
+}
+
+// TZWindow is a range of UTC offsets, in hours, a job asks its worker to overlap with.
+type TZWindow struct {
+	MinUTCOffset float64 `json:"min_utc_offset"`
+	MaxUTCOffset float64 `json:"max_utc_offset"`
 }
 
 // Eligibility is the stored result (schemas/eligibility.v1.json).
@@ -58,6 +72,10 @@ type Eligibility struct {
 	WorkMode  string   `json:"work_mode"`
 	Status    string   `json:"status"`
 	Reasons   []string `json:"reasons"`
+	// TZWindow and AuthorizationRequired are requirements the posting states; they are left out when it states
+	// none, and they never change the status.
+	TZWindow              *TZWindow `json:"tz_window,omitempty"`
+	AuthorizationRequired []string  `json:"authorization_required,omitempty"`
 }
 
 // Result is an eligibility plus the places that could not be resolved, which are counted but not stored with it.
@@ -83,8 +101,15 @@ func Current() Evaluator { return current }
 // regions, and the evaluator is not called, so it cannot undo that. Without red flags the evaluator's answer
 // is passed on only if it fits eligibility.v1 and the status rules (restricted, an eligible result with no
 // country, or a result with countries but not eligible); otherwise the job is unknown with reason
-// invalid_result. The work mode is always the input's. A zero Evaluator means Unknown.
+// invalid_result. The work mode is always the input's. A zero Evaluator means Unknown. The time-zone window and the
+// work-authorization countries of the input are recorded on every result, restricted included, and never change it.
 func Decide(g *Gazetteer, e Evaluator, in Input, redFlagIDs []string) Result {
+	res := decide(g, e, in, redFlagIDs)
+	res.TZWindow, res.AuthorizationRequired = validTZWindow(in.TZWindow), validAuthorization(in.Authorization)
+	return res
+}
+
+func decide(g *Gazetteer, e Evaluator, in Input, redFlagIDs []string) Result {
 	if in.Settings != nil {
 		g = g.With(*in.Settings)
 		if in.Settings.IgnoreSourceCountryCodes {
@@ -106,6 +131,27 @@ func Decide(g *Gazetteer, e Evaluator, in Input, redFlagIDs []string) Result {
 		return invalid(mode)
 	}
 	return res
+}
+
+// validTZWindow is the window when it fits eligibility.v1 (offsets within the limits, min not above max), else nil.
+func validTZWindow(w *TZWindow) *TZWindow {
+	if w == nil || w.MinUTCOffset > w.MaxUTCOffset || w.MinUTCOffset < minUTCOffset || w.MaxUTCOffset > maxUTCOffset {
+		return nil
+	}
+	out := *w
+	return &out
+}
+
+// validAuthorization is the countries sorted and unique, without any that is not an ISO 3166 alpha-2 code. A list
+// with none left is nil, so that it is left out of the JSON.
+func validAuthorization(countries []string) []string {
+	out := unique(
+		slices.DeleteFunc(slices.Clone(countries), func(c string) bool { return !countryPattern.MatchString(c) }),
+	)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // cleanMode returns the work mode to store, and whether the input's was usable. Empty becomes unknown.

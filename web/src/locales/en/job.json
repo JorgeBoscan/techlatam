@@ -73,7 +73,11 @@
       "location": "Location",
       "workMode": "Work mode",
       "salary": "Salary",
-      "seniority": "Seniority"
+      "seniority": "Seniority",
+      "hiringModel": "Hiring model",
+      "languages": "Languages",
+      "skills": "Required skills",
+      "posted": "Posted"
     },
     "salary": {
       "range": "{currency} {min}–{max}",
@@ -85,12 +89,27 @@
         "week": "/wk",
         "day": "/day",
         "hour": "/hr"
+      },
+      "basis": {
+        "gross": "gross (as published)",
+        "net": "net (as published)"
       }
     },
     "eligibilityIn": {
       "eligible": "{country} eligible",
       "restricted": "{country} restricted"
-    }
+    },
+    "hiring": {
+      "contractor": "contractor",
+      "employee": "employee",
+      "eor": "through an employer of record",
+      "paid": "paid in {currency}"
+    },
+    "languages": {
+      "required": "{language} required",
+      "requiredLevel": "{language} {level} required"
+    },
+    "seniorityFromTitle": "{value} (from title)"
   },
   "discardReason": {
     "salary": "Salary too low",

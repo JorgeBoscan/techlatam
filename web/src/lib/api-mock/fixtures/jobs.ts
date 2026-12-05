@@ -138,6 +138,8 @@ const LOCATIONS = ["LATAM", "Buenos Aires, Argentina", "São Paulo, Brazil", "Me
 export const ADVERSARIAL_TEXT_JOB_ID = jobId(0);
 export const LONG_TITLE_JOB_ID = jobId(1);
 export const NO_SUMMARY_NO_ANALYSIS_JOB_ID = jobId(2);
+/** A job whose "From the posting" card has every row known (v0-17: JobDetail.dc.html's full card). */
+export const FULL_FACTS_JOB_ID = jobId(6);
 
 function seniorityFor(index: number, roleFamily: RoleFamily): Seniority {
   const seniority = at(SENIORITIES, index % SENIORITIES.length);
@@ -217,6 +219,23 @@ at(records, 1).job = {
 const bare = at(records, 2).job;
 const noSummaryNoAnalysisJob: Job = { id: bare.id, title: bare.title, company: bare.company, source: bare.source };
 at(records, 2).job = noSummaryNoAnalysisJob;
+
+const fullFacts = at(records, 6).job;
+at(records, 6).job = {
+  ...fullFacts,
+  seniority: "senior",
+  seniority_from_title: true,
+  salary: { min: 3000, max: 4000, currency: "USD", period: "month", basis: "gross" },
+  posted_at: "2026-12-01T09:00:00Z",
+  skills_required: ["Go", "PostgreSQL", "AWS", "Kubernetes", "gRPC", "Terraform"],
+  skills_nice_to_have: ["Rust"],
+  languages: [
+    { lang: "en", level: "C1", required: true },
+    { lang: "es", required: false },
+  ],
+  hiring_model: { engagement: "contractor", eor: true, pay_currency: "USD" },
+  employment_type: "full_time",
+};
 
 export const jobRecords: JobRecord[] = records;
 

@@ -23,7 +23,10 @@ const marker = "ZZQMARKERQZZ"
 // exempt types hold only the published features, a source's own salary fields,
 // or nothing at all. Every other type in the package can hold a rule pattern, a
 // red-flag phrase or job text, and must be a key of protectedValues.
-var exempt = []string{"Features", "Field", "Salary", "RedFlag", "SalaryFact", "hidden", "Settings"}
+var exempt = []string{
+	"Features", "Field", "Salary", "RedFlag", "SalaryFact", "hidden", "Settings",
+	"Skills", "Language", "HiringModel", "TZWindow", // canonical values from the data, never matched text
+}
 
 // protectedValues has one value per type that can hold private text, keyed by
 // the type's name, with the marker in every field.
@@ -35,20 +38,30 @@ func protectedValues(t *testing.T) map[string]any {
 	}
 	pat.must = [][]string{{marker}}
 	hs := newHaystack(marker)
-	r := rule{id: marker, pat: pat, output: marker}
+	r := rule{id: marker, pat: pat, output: marker, level: marker}
+	voc := vocabulary{skills: []string{marker}, aliases: []aliasEntry{{alias: marker, target: marker}}}
+	index := newSkillIndex(voc)
 	f := flag{id: marker, lang: marker, pat: pat}
-	c := &compiled{workModeRules: []rule{r}, seniorityRules: []rule{r}, flags: []flag{f}}
+	c := &compiled{
+		workModeRules: []rule{r}, seniorityRules: []rule{r}, flags: []flag{f}, skills: index,
+		kinds: map[string][]rule{kindLanguage: {r}},
+	}
 	return map[string]any{
-		"pattern":   pat,
-		"rule":      r,
-		"flag":      f,
-		"haystack":  hs,
-		"document":  document{title: hs, text: hs},
-		"ruleEntry": ruleEntry{Kind: marker, Lang: marker, Pattern: marker, Output: marker},
-		"flagEntry": flagEntry{Phrase: marker, Lang: marker, Reason: marker},
-		"compiled":  *c,
-		"Input":     Input{Title: marker, Text: marker, WorkMode: marker, Salary: &SalaryFact{Currency: marker}},
-		"Parser":    Parser{version: "v1", rules: func() *compiled { return c }},
+		"pattern":    pat,
+		"vocabulary": voc,
+		"aliasEntry": voc.aliases[0],
+		"skillIndex": index,
+		"skillTerm":  index.byFirst[foldR('Z')][0],
+		"skillHit":   skillHit{canonical: marker, id: marker},
+		"rule":       r,
+		"flag":       f,
+		"haystack":   hs,
+		"document":   document{title: hs, text: hs},
+		"ruleEntry":  ruleEntry{Kind: marker, Lang: marker, Pattern: marker, Output: marker, Level: marker},
+		"flagEntry":  flagEntry{Phrase: marker, Lang: marker, Reason: marker},
+		"compiled":   *c,
+		"Input":      Input{Title: marker, Text: marker, WorkMode: marker, Salary: &SalaryFact{Currency: marker}},
+		"Parser":     Parser{version: "v1", rules: func() *compiled { return c }},
 	}
 }
 
@@ -154,8 +167,8 @@ func TestEveryTypeIsCoveredByThePrivacyTest(t *testing.T) {
 // Entries that differ only in an invalid UTF-8 byte, or in a byte against its
 // U+FFFD, are different content and must give different versions.
 func TestVersionTellsInvalidBytesApart(t *testing.T) {
-	phrase := func(s string) string { return version(nil, []flagEntry{{Phrase: s}}) }
-	pattern := func(s string) string { return version([]ruleEntry{{Pattern: s}}, nil) }
+	phrase := func(s string) string { return version(nil, []flagEntry{{Phrase: s}}, vocabulary{}) }
+	pattern := func(s string) string { return version([]ruleEntry{{Pattern: s}}, nil, vocabulary{}) }
 	if phrase("a.b\xff") == phrase("a.b\xfe") || pattern("a.b\xff") == pattern("a.b\xfe") {
 		t.Error("two different invalid bytes share a version")
 	}

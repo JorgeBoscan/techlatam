@@ -37,8 +37,8 @@ type Settings struct {
 	// come from the text alone (use_source_country_codes: false).
 	IgnoreSourceCountryCodes bool
 	// DefaultCountry, RemoteWithoutPlace and RemoteRegion carry the settings of the same names to the rules
-	// (US5 #1, #2). RemoteWithoutPlace is used (rules.go, addRemoteWithoutPlace); DefaultCountry is only carried:
-	// its rule is the maintainer's, still to be written.
+	// (US5 #1, #2): rules.go, addRemoteWithoutPlace and addDefaultCountry. The settings loader checks that
+	// DefaultCountry is a country the gazetteer knows.
 	DefaultCountry     string
 	RemoteWithoutPlace string // "", "unknown", "worldwide" or "region"
 	RemoteRegion       string // the region RemoteWithoutPlace "region" means

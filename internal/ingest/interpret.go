@@ -175,10 +175,14 @@ func (p Parsing) interpret(
 		return p.fallback(v, flagIDs)
 	}
 	in := geo.Input{
-		Locations:    facts.Locations,
-		CountryCodes: facts.CountryCodes,
-		WorkMode:     feats.WorkMode.Value,
-		Settings:     with.geo,
+		Locations:     facts.Locations,
+		CountryCodes:  facts.CountryCodes,
+		WorkMode:      feats.WorkMode.Value,
+		Settings:      with.geo,
+		Authorization: feats.Authorization,
+	}
+	if w := feats.TZWindow; w != nil {
+		in.TZWindow = &geo.TZWindow{MinUTCOffset: w.MinUTCOffset, MaxUTCOffset: w.MaxUTCOffset}
 	}
 	res, ok := safeDecide(p.Gazetteer, p.evaluator(), in, flagIDs)
 	eligibilityJSON, ok := encode(v, eligibilitySchemaName, res.Eligibility, ok)
@@ -244,12 +248,7 @@ func encode(v *schema.Validator, name string, doc any, ok bool) ([]byte, bool) {
 
 // unknownFeatures is the features document of a job that could not be read.
 func unknownFeatures() parse.Features {
-	return parse.Features{
-		WorkMode:  parse.Field{Value: unknownValue},
-		Seniority: parse.Field{Value: unknownValue},
-		Salary:    parse.Salary{Currency: unknownValue, Period: unknownValue, Basis: unknownValue},
-		RedFlags:  []parse.RedFlag{},
-	}
+	return (*parse.Parser)(nil).Parse(parse.Input{}) // a parser with no rules finds nothing: every part is unknown
 }
 
 // fallback is what a job gets when its parse crashed or did not fit its
