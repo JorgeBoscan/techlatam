@@ -120,6 +120,14 @@
           ],
           "description": "What a remote job with no place means. region needs remote_region (checked at load time)."
         },
+        "location_country": {
+          "type": "string",
+          "enum": [
+            "with_name",
+            "fallback"
+          ],
+          "description": "How a source location's own country field counts (Teamtailor's tt:country): with_name lists it next to the location's name (the default); fallback uses it only for a location that has no name, for a company that puts its head-office country on every remote job."
+        },
         "remote_region": {
           "type": "string",
           "minLength": 1,

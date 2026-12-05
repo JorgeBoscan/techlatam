@@ -168,6 +168,9 @@
         "remote_without_place": {
           "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/remote_without_place"
         },
+        "location_country": {
+          "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/location_country"
+        },
         "remote_region": {
           "$ref": "https://techlatam.dev/schemas/data/settings/attributes.json#/$defs/attributes/properties/remote_region"
         },

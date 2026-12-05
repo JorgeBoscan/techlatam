@@ -19,7 +19,7 @@ const site = "careers.ceiba-studio.example"
 func TestTeamtailor_ContractTests(t *testing.T) {
 	sourcetest.RunContractTests(t, sourcetest.Case{
 		SourceKey:          "teamtailor",
-		NewAdapter:         func(c *source.Client) source.Source { return teamtailor.New(c) },
+		NewAdapter:         func(c *source.Client) source.Source { return teamtailor.New(c, nil) },
 		Target:             site,
 		FixtureDir:         "testdata",
 		FixtureExt:         ".xml",
@@ -48,7 +48,7 @@ func TestTeamtailor_PagesUntilAShortPage(t *testing.T) {
 		read(t, "full_page.xml"), read(t, "normal.xml"))
 	defer cleanup()
 
-	jobs, rejections, err := teamtailor.New(client).List(t.Context(), site)
+	jobs, rejections, err := teamtailor.New(client, nil).List(t.Context(), site)
 	if err != nil || len(rejections) != 0 {
 		t.Fatalf("List = %v, rejections %v", err, rejections)
 	}
@@ -69,7 +69,7 @@ func TestTeamtailor_LaterPageFailureKeepsEarlierJobs(t *testing.T) {
 		read(t, "full_page.xml"), read(t, "malformed.xml"))
 	defer cleanup()
 
-	jobs, _, err := teamtailor.New(client).List(t.Context(), site)
+	jobs, _, err := teamtailor.New(client, nil).List(t.Context(), site)
 	if err == nil || len(jobs) != 100 {
 		t.Fatalf("List = %d jobs, %v; want page one's 100 and an error", len(jobs), err)
 	}
@@ -79,7 +79,7 @@ func TestTeamtailor_FieldsAndFactsAsSent(t *testing.T) {
 	client, _, cleanup := sourcetest.NewClientForFixture(t, "teamtailor", "testdata/normal.xml")
 	defer cleanup()
 
-	jobs, _, err := teamtailor.New(client).List(t.Context(), site)
+	jobs, _, err := teamtailor.New(client, nil).List(t.Context(), site)
 	if err != nil || len(jobs) == 0 {
 		t.Fatalf("List = %d jobs, %v", len(jobs), err)
 	}
@@ -128,10 +128,41 @@ func TestTeamtailor_OtherCompanyHostRefused(t *testing.T) {
 	client, reqs, cleanup := sourcetest.NewClientForFixture(t, "teamtailor", "testdata/normal.xml")
 	defer cleanup()
 
-	if _, _, err := teamtailor.New(client).List(t.Context(), "careers.not-configured.example"); err == nil {
+	if _, _, err := teamtailor.New(client, nil).List(t.Context(), "careers.not-configured.example"); err == nil {
 		t.Fatal("List(unconfigured host) = nil error, want the allowlist to refuse it")
 	}
 	if n := len(reqs.URIs()); n != 0 {
 		t.Errorf("requests = %d, want 0", n)
+	}
+}
+
+// location_country: by default each location lists its name and its country;
+// with fallback, a location's country counts only when it has no name, so a
+// company that puts its HQ country on every remote job doesn't list it.
+func TestTeamtailor_LocationCountryPrecedence(t *testing.T) {
+	cases := map[string]struct {
+		fallback func(string) bool
+		want     string
+	}{
+		"with name (default)": {nil, "Latin America|United States|Brazil|United States|Peru"},
+		"fallback for this site": {
+			func(target string) bool { return target == site }, "Latin America|Brazil|Peru",
+		},
+		"fallback for another site only": {
+			func(target string) bool { return target != site }, "Latin America|United States|Brazil|United States|Peru",
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			client, _, cleanup := sourcetest.NewClientForFixture(t, "teamtailor", "testdata/location_fallback.xml")
+			defer cleanup()
+			jobs, _, err := teamtailor.New(client, tc.fallback).List(t.Context(), site)
+			if err != nil || len(jobs) != 1 {
+				t.Fatalf("List = %d jobs, %v", len(jobs), err)
+			}
+			if got := strings.Join(jobs[0].Facts.Locations, "|"); got != tc.want {
+				t.Errorf("Locations = %s, want %s", got, tc.want)
+			}
+		})
 	}
 }

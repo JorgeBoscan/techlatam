@@ -3,6 +3,9 @@
 package ingest
 
 import (
+	"context"
+	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/url"
@@ -138,4 +141,24 @@ func errType(err error) string {
 		}
 		err = next
 	}
+}
+
+// errKind names which of our own fixed error kinds err is: fixed words, and a
+// status code, never any of the error's text.
+func errKind(err error) string {
+	var status *source.StatusError
+	var syntax *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	var xmlSyntax *xml.SyntaxError
+	switch {
+	case errors.Is(err, source.ErrChallenge):
+		return "bot_challenge"
+	case errors.As(err, &status):
+		return fmt.Sprintf("http_status %d", status.Code)
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	case errors.As(err, &syntax), errors.As(err, &typ), errors.As(err, &xmlSyntax):
+		return "bad_shape"
+	}
+	return "other"
 }

@@ -39,8 +39,11 @@ type SourceLimit struct {
 	// whose company ids are hosts (company_hosts); nil for any other site.
 	CompanyHosts []string
 	Rate         Rate
-	Attribution  string
-	Enabled      bool
+	// Concurrency caps requests in flight to each of the site's hosts; 0
+	// means the run's per-host cap, which also bounds any value.
+	Concurrency int
+	Attribution string
+	Enabled     bool
 }
 
 // Limits is the read-only result of LimitsFrom: the run-wide bounds plus one
@@ -155,6 +158,7 @@ func sourcesFrom(set *settings.Set, v *limitsValidator) ([]SourceLimit, map[stri
 			Host:         site.Host,
 			CompanyHosts: companyHosts(set, key, site.CompanyHosts),
 			Rate:         Rate{Requests: site.Rate.Requests, Per: site.Rate.Per},
+			Concurrency:  site.Concurrency,
 			Attribution:  site.Attribution,
 			Enabled:      eff.IsEnabled(),
 		})
