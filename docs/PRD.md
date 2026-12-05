@@ -94,7 +94,7 @@ Terms reviewed on 2026-11-27. Each source's terms are re-checked before it's ena
 ### 8.1 Allowed sources
 | Type | Sources |
 |---|---|
-| Company job boards (ATS public APIs/feeds) | Greenhouse, Lever, Ashby, Recruitee, Personio, Workable, Pinpoint |
+| Company job boards (ATS public APIs/feeds) | Greenhouse, Lever, Ashby, Gem, Teamtailor, Workday, Recruitee, Personio, Workable, Pinpoint |
 | Job boards with public APIs | Get on Board, Himalayas, Remote OK, Jobicy, Arbeitnow |
 
 ### 8.2 Rules for every job
@@ -114,15 +114,17 @@ Terms reviewed on 2026-11-27. Each source's terms are re-checked before it's ena
 | Remote OK | Followed link back to the job on Remote OK and credit; no Remote OK logo |
 | Jobicy | Keep its credit and links; never present listings as our own |
 | Arbeitnow | Link back to Arbeitnow |
+| Gem | Read through its documented, keyless Job Board API; credit Gem as the source and link back to the posting on jobs.gem.com, where applicants apply (terms checked 2026-12-05) |
+| Teamtailor | Read only each career site's documented public RSS feed (`/jobs.rss`, paged), never its API, whose keys are company-confidential; credit Teamtailor and link back to the posting on that career site, where applicants apply; never used to train models (terms and robots.txt checked 2026-12-05) |
+| Workday | Read each company's career site through the JSON calls the site itself makes (`/wday/cxs/…`; robots.txt allows the career site and doesn't disallow `/wday/`, checked 2026-12-05), at a low rate shared by every company; credit Workday and link back to the posting on that career site, where applicants apply; a bot-challenge page fails the run for that company, never bypassed |
 
 ### 8.4 Gray (not used until terms are confirmed)
-Breezy, Gem, SmartRecruiters.
+Breezy, SmartRecruiters.
 
 ### 8.5 Not used
 | Source | Reason |
 |---|---|
-| Workday, SuccessFactors, BambooHR, Jobvite, Rippling, Dover, Buk, Hiringroom | No public jobs API; reading their career pages is being checked against each platform's terms and robots.txt |
-| Teamtailor | Its API needs each company's key |
+| SuccessFactors, BambooHR, Jobvite, Rippling, Dover, Buk, Hiringroom | No public jobs API; reading their career pages is being checked against each platform's terms and robots.txt |
 | Remotive | Terms forbid showing its jobs behind a sign-up |
 | We Work Remotely | Terms forbid competing products |
 | Laborum, Trabajando.com, Chiletrabajos, Computrabajo | Terms forbid robots/crawlers or reproducing content; only via partnership |

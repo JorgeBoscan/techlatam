@@ -1,0 +1,9 @@
+# Invented companies only; never a real company's name or details.
+- name: Tucan Works
+  match: [{ site: gem, id: tucan-works }]
+- name: Ceiba Studio
+  match: [{ site: teamtailor, id: careers.ceiba-studio.example }]
+- name: Arrayan Systems
+  match: [{ site: workday, id: arrayan.wd5.myworkdayjobs.com/Careers }]
+  # One detail call per posting: a big tenant needs longer than run.task_timeout.
+  task_timeout: 10m

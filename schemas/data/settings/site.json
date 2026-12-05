@@ -11,9 +11,12 @@
         "greenhouse",
         "lever",
         "ashby",
-        "getonbrd"
+        "getonbrd",
+        "gem",
+        "teamtailor",
+        "workday"
       ],
-      "description": "Which source this entry configures (C-001: no fifth source can be configured into existence)."
+      "description": "Which source this entry configures: only a source with an adapter can be configured into existence (C-001)."
     },
     "kind": {
       "type": "string",
@@ -47,6 +50,10 @@
         "per"
       ],
       "additionalProperties": false
+    },
+    "company_hosts": {
+      "type": "boolean",
+      "description": "Each company's id is the host its jobs are fetched from (for workday, the part before the first slash). The run may call those hosts, of enabled companies only, as well as `host`, and no others."
     },
     "attribution": {
       "type": "string",

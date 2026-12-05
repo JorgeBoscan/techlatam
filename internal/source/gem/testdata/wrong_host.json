@@ -1,0 +1,40 @@
+[
+  {
+    "absolute_url": "https://careers.tucan-works.example/jobs/4",
+    "content": "<p>Build invented things at Tucan Works (a made-up company for tests), posting 4.</p>",
+    "content_plain": "Build invented things at Tucan Works (a made-up company for tests), posting 4.",
+    "created_at": "2026-10-01T12:00:00.000Z",
+    "departments": [
+      {
+        "child_ids": [],
+        "id": "9000001",
+        "name": "Design",
+        "parent_id": null
+      }
+    ],
+    "employment_type": "full_time",
+    "first_published_at": "2026-10-02T09:30:00.000Z",
+    "id": "aW52ZW50ZWQ4",
+    "internal_job_id": "aW50ZXJuYWw4",
+    "location": {
+      "name": "Remote"
+    },
+    "location_type": "remote",
+    "offices": [
+      {
+        "child_ids": [],
+        "child_office_external_ids": [],
+        "id": "9100001",
+        "location": {
+          "name": "Remote"
+        },
+        "name": "Remote",
+        "parent_id": null,
+        "parent_office_external_id": null
+      }
+    ],
+    "requisition_id": "REQ-4",
+    "title": "Designer",
+    "updated_at": "2026-11-20T10:00:00.000Z"
+  }
+]

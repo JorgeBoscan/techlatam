@@ -1,0 +1,8 @@
+# Each Workday company's id is "<tenant>.wd<N>.myworkdayjobs.com/<site>": its
+# career site's host (always on myworkdayjobs.com) and site name. One rate
+# limit is shared by every tenant.
+key: workday
+kind: ats
+host: myworkdayjobs.com
+company_hosts: true
+rate: { requests: 3, per: 1s }

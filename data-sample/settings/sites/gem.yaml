@@ -1,0 +1,4 @@
+key: gem
+kind: ats
+host: api.gem.com
+rate: { requests: 2, per: 1s }

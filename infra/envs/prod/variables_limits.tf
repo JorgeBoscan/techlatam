@@ -129,8 +129,8 @@ variable "mcp_timeout" {
 
 variable "ingest_timeout" {
   type        = number
-  description = "Timeout (seconds) for one ingest collection run, bounded by Lambda's own 900s ceiling (ARCHITECTURE §6.2: most runs finish in seconds to a couple of minutes). This default (5 minutes) leaves headroom without maxing out the ceiling."
-  default     = 300
+  description = "Timeout (seconds) for one ingest collection run, bounded by Lambda's own 900s ceiling (ARCHITECTURE §6.2: most runs finish in seconds to a couple of minutes). This default is the ceiling (15 minutes): a company's own task_timeout (at most 10m, for a big Workday tenant that reads one detail per posting) must fit inside one run (docs/DECISIONS.md, 2026-12-05). The next step past it is the Fargate task §6.2 names, not a larger number."
+  default     = 900
 
   validation {
     condition     = var.ingest_timeout > 0 && var.ingest_timeout <= 900

@@ -1,0 +1,16 @@
+{
+  "total": 1,
+  "jobPostings": [
+    {
+      "title": "Designer",
+      "externalPath": "https://evil.example/job/Quito/Designer_R1004",
+      "locationsText": "Quito",
+      "postedOn": "Posted Yesterday",
+      "bulletFields": [
+        "R1004"
+      ]
+    }
+  ],
+  "facets": [],
+  "userAuthenticated": false
+}

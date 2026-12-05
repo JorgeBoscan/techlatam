@@ -58,6 +58,9 @@ type Company struct {
 	Board         string
 	Status        string
 	DiscoveredVia string
+	// TaskTimeout is the company's own task bound from its settings entry;
+	// zero means the run's task_timeout.
+	TaskTimeout time.Duration
 }
 
 // CompaniesFrom turns the set's company entries into the companies this run
@@ -85,6 +88,7 @@ func CompaniesFrom(ctx context.Context, q *store.Queries, set *settings.Set, lim
 				Board:         t.ID,
 				Status:        StatusDiscovered,
 				DiscoveredVia: DiscoveredViaManual,
+				TaskTimeout:   t.Company.TaskTimeout,
 			})
 		}
 	}

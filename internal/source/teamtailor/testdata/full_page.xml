@@ -1,0 +1,2008 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">
+  <channel>
+    <title>Ceiba Studio</title>
+    <description>Current job openings</description>
+    <link>https://careers.ceiba-studio.example/jobs</link>
+    <item>
+      <title>Role 0</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9000-role-0</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000000</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 0</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 1</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9001-role-1</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000001</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 1</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 2</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9002-role-2</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000002</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 2</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 3</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9003-role-3</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000003</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 3</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 4</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9004-role-4</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000004</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 4</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 5</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9005-role-5</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000005</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 5</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 6</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9006-role-6</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000006</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 6</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 7</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9007-role-7</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000007</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 7</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 8</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9008-role-8</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000008</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 8</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 9</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9009-role-9</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000009</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 9</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 10</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9010-role-10</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000010</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 10</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 11</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9011-role-11</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000011</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 11</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 12</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9012-role-12</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000012</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 12</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 13</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9013-role-13</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000013</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 13</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 14</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9014-role-14</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000014</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 14</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 15</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9015-role-15</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000015</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 15</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 16</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9016-role-16</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000016</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 16</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 17</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9017-role-17</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000017</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 17</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 18</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9018-role-18</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000018</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 18</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 19</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9019-role-19</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000019</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 19</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 20</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9020-role-20</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000020</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 20</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 21</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9021-role-21</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000021</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 21</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 22</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9022-role-22</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000022</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 22</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 23</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9023-role-23</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000023</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 23</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 24</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9024-role-24</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000024</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 24</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 25</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9025-role-25</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000025</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 25</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 26</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9026-role-26</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000026</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 26</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 27</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9027-role-27</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000027</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 27</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 28</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9028-role-28</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000028</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 28</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 29</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9029-role-29</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000029</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 29</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 30</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9030-role-30</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000030</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 30</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 31</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9031-role-31</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000031</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 31</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 32</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9032-role-32</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000032</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 32</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 33</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9033-role-33</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000033</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 33</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 34</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9034-role-34</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000034</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 34</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 35</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9035-role-35</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000035</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 35</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 36</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9036-role-36</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000036</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 36</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 37</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9037-role-37</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000037</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 37</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 38</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9038-role-38</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000038</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 38</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 39</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9039-role-39</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000039</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 39</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 40</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9040-role-40</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000040</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 40</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 41</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9041-role-41</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000041</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 41</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 42</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9042-role-42</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000042</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 42</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 43</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9043-role-43</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000043</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 43</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 44</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9044-role-44</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000044</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 44</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 45</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9045-role-45</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000045</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 45</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 46</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9046-role-46</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000046</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 46</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 47</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9047-role-47</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000047</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 47</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 48</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9048-role-48</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000048</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 48</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 49</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9049-role-49</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000049</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 49</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 50</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9050-role-50</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000050</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 50</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 51</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9051-role-51</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000051</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 51</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 52</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9052-role-52</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000052</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 52</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 53</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9053-role-53</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000053</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 53</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 54</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9054-role-54</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000054</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 54</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 55</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9055-role-55</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000055</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 55</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 56</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9056-role-56</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000056</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 56</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 57</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9057-role-57</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000057</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 57</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 58</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9058-role-58</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000058</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 58</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 59</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9059-role-59</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000059</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 59</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 60</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9060-role-60</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000060</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 60</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 61</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9061-role-61</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000061</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 61</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 62</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9062-role-62</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000062</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 62</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 63</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9063-role-63</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000063</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 63</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 64</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9064-role-64</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000064</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 64</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 65</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9065-role-65</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000065</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 65</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 66</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9066-role-66</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000066</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 66</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 67</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9067-role-67</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000067</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 67</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 68</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9068-role-68</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000068</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 68</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 69</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9069-role-69</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000069</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 69</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 70</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9070-role-70</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000070</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 70</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 71</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9071-role-71</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000071</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 71</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 72</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9072-role-72</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000072</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 72</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 73</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9073-role-73</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000073</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 73</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 74</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9074-role-74</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000074</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 74</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 75</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9075-role-75</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000075</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 75</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 76</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9076-role-76</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000076</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 76</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 77</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9077-role-77</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000077</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 77</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 78</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9078-role-78</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000078</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 78</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 79</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9079-role-79</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000079</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 79</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 80</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9080-role-80</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000080</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 80</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 81</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9081-role-81</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000081</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 81</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 82</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9082-role-82</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000082</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 82</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 83</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9083-role-83</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000083</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 83</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 84</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9084-role-84</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000084</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 84</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 85</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9085-role-85</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000085</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 85</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 86</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9086-role-86</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000086</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 86</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 87</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9087-role-87</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000087</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 87</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 88</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9088-role-88</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000088</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 88</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 89</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9089-role-89</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000089</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 89</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 90</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 0.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9090-role-90</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000090</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 90</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 91</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 1.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9091-role-91</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000091</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 91</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 92</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 2.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9092-role-92</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000092</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 92</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 93</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 3.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9093-role-93</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000093</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 93</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 94</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9094-role-94</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000094</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 94</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 95</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 5.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9095-role-95</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000095</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 95</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 96</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 6.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9096-role-96</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000096</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 96</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 97</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 7.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9097-role-97</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000097</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 97</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 98</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 8.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9098-role-98</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000098</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 98</tt:role>
+      <tt:division/>
+    </item>
+    <item>
+      <title>Role 99</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 9.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://careers.ceiba-studio.example/jobs/9099-role-99</link>
+      <remoteStatus>none</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000099</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Lima</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Lima</tt:city>
+          <tt:country>Peru</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Ops</tt:department>
+      <tt:role>Role 99</tt:role>
+      <tt:division/>
+    </item>
+  </channel>
+</rss>

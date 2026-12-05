@@ -28,7 +28,10 @@ import (
 
 const sampleData = "../../data-sample"
 
-var sourceHosts = []string{"boards-api.greenhouse.io", "api.lever.co", "api.ashbyhq.com", "www.getonbrd.com"}
+var sourceHosts = []string{
+	"boards-api.greenhouse.io", "api.lever.co", "api.ashbyhq.com", "www.getonbrd.com",
+	"api.gem.com", "careers.ceiba-studio.example", "arrayan.wd5.myworkdayjobs.com",
+}
 
 // freshPool resets TEST_DATABASE_URL to an empty schema with every migration applied, like the other packages'
 // integration tests do (make test runs packages one at a time).
@@ -81,6 +84,12 @@ func countingSources(t *testing.T) *atomic.Int64 {
 			_, _ = fmt.Fprint(w, `{"data":[],"meta":{"page":1,"per_page":100,"total_pages":1}}`)
 		case strings.HasPrefix(r.URL.Path, "/posting-api/"):
 			_, _ = fmt.Fprint(w, `{"jobs":[]}`)
+		case strings.HasPrefix(r.URL.Path, "/job_board/"):
+			_, _ = fmt.Fprint(w, `[]`)
+		case r.URL.Path == "/jobs.rss":
+			_, _ = fmt.Fprint(w, `<rss version="2.0"><channel></channel></rss>`)
+		case strings.HasPrefix(r.URL.Path, "/wday/"):
+			_, _ = fmt.Fprint(w, `{"total":0,"jobPostings":[]}`)
 		default:
 			_, _ = fmt.Fprint(w, `{"jobs":[],"meta":{"total":0}}`)
 		}
@@ -381,12 +390,13 @@ func TestExecute_NothingToCollectIsAStartupError(t *testing.T) {
 	pool := freshPool(t)
 	requests := countingSources(t)
 	m := sampleFS(t)
-	for _, site := range []string{"ashby", "getonbrd", "greenhouse", "lever"} {
+	for _, site := range []string{"ashby", "gem", "getonbrd", "greenhouse", "lever", "teamtailor", "workday"} {
 		m["settings/sites/"+site+".yaml"] = &fstest.MapFile{
 			Data: append(m["settings/sites/"+site+".yaml"].Data, []byte("enabled: false\n")...),
 		}
 	}
 	m["settings/companies/sample.yaml"] = &fstest.MapFile{Data: []byte("[]\n")}
+	m["settings/companies/career-sites.yaml"] = &fstest.MapFile{Data: []byte("[]\n")}
 	storeActive(t, pool, m)
 
 	err := execute(context.Background(), pool, &bytes.Buffer{})

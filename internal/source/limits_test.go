@@ -3,6 +3,7 @@ package source
 import (
 	"io/fs"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -207,7 +208,7 @@ func TestLimitsFrom_SourcesSortedByKeyAndCopied(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := limits.Sources()
-	want := []string{"ashby", "getonbrd", "greenhouse", "lever"}
+	want := []string{"ashby", "gem", "getonbrd", "greenhouse", "lever", "teamtailor", "workday"}
 	if len(got) != len(want) {
 		t.Fatalf("Sources() = %d entries, want %d", len(got), len(want))
 	}
@@ -266,7 +267,23 @@ func TestLimitsFrom_SampleValuesByValue(t *testing.T) {
 		Key: "getonbrd", Kind: "board", Host: "www.getonbrd.com",
 		Rate: Rate{Requests: 20, Per: 5 * time.Second}, Attribution: "Get on Board", Enabled: true,
 	}
-	if got != wantGetOnBrd {
+	if !reflect.DeepEqual(got, wantGetOnBrd) {
 		t.Errorf("Lookup(getonbrd) = %+v, want %+v", got, wantGetOnBrd)
+	}
+}
+
+// A company's own task_timeout reaches the loaded set (ingest gives it to
+// that company's task); a company without one keeps zero, the run's.
+func TestSampleSet_CompanyTaskTimeout(t *testing.T) {
+	set, err := sampleSet(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]time.Duration{}
+	for _, c := range set.Companies {
+		got[c.Name] = c.TaskTimeout
+	}
+	if got["Arrayan Systems"] != 10*time.Minute || got["Northwind Software"] != 0 {
+		t.Errorf("TaskTimeout = %v, want Arrayan Systems 10m and Northwind Software none", got)
 	}
 }

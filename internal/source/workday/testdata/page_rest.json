@@ -1,0 +1,52 @@
+{
+  "total": 0,
+  "jobPostings": [
+    {
+      "title": "Other 0",
+      "externalPath": "/job/Lima/Other-0_R1200",
+      "locationsText": "Lima",
+      "postedOn": "Posted Yesterday",
+      "bulletFields": [
+        "R1200"
+      ]
+    },
+    {
+      "title": "Other 1",
+      "externalPath": "/job/Lima/Other-1_R1201",
+      "locationsText": "Lima",
+      "postedOn": "Posted Yesterday",
+      "bulletFields": [
+        "R1201"
+      ]
+    },
+    {
+      "title": "Other 2",
+      "externalPath": "/job/Lima/Other-2_R1202",
+      "locationsText": "Lima",
+      "postedOn": "Posted Yesterday",
+      "bulletFields": [
+        "R1202"
+      ]
+    },
+    {
+      "title": "Other 3",
+      "externalPath": "/job/Lima/Other-3_R1203",
+      "locationsText": "Lima",
+      "postedOn": "Posted Yesterday",
+      "bulletFields": [
+        "R1203"
+      ]
+    },
+    {
+      "title": "Other 4",
+      "externalPath": "/job/Lima/Other-4_R1204",
+      "locationsText": "Lima",
+      "postedOn": "Posted Yesterday",
+      "bulletFields": [
+        "R1204"
+      ]
+    }
+  ],
+  "facets": [],
+  "userAuthenticated": false
+}

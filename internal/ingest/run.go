@@ -22,10 +22,12 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -39,9 +41,12 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/source/ashby"
+	"github.com/JorgeBoscan/techlatam/internal/source/gem"
 	"github.com/JorgeBoscan/techlatam/internal/source/getonbrd"
 	"github.com/JorgeBoscan/techlatam/internal/source/greenhouse"
 	"github.com/JorgeBoscan/techlatam/internal/source/lever"
+	"github.com/JorgeBoscan/techlatam/internal/source/teamtailor"
+	"github.com/JorgeBoscan/techlatam/internal/source/workday"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -70,10 +75,25 @@ const maxBoardPages = 200
 // posting's description.
 const maxErrorChars = 500
 
+// recordMargin is the time kept, before the run's own deadline, for writing
+// every source's outcome and closing what disappeared once the tasks stop:
+// a few database round trips, well under a minute.
+const recordMargin = 60 * time.Second
+
 // errUnsaved is the failure of a task with a job that could not be stored. The
 // count is in the source's error text; nothing about the job is. Its type is
 // what the safe error text names (see safeErrorText).
 var errUnsaved error = unsavedError{}
+
+// listAdapters builds each "ats" kind source's adapter, by source key.
+var listAdapters = map[string]func(*source.Client) source.Source{
+	"greenhouse": func(c *source.Client) source.Source { return greenhouse.New(c) },
+	"lever":      func(c *source.Client) source.Source { return lever.New(c) },
+	"ashby":      func(c *source.Client) source.Source { return ashby.New(c) },
+	"gem":        func(c *source.Client) source.Source { return gem.New(c) },
+	"teamtailor": func(c *source.Client) source.Source { return teamtailor.New(c) },
+	"workday":    func(c *source.Client) source.Source { return workday.New(c) },
+}
 
 // Deps carries everything RunIngestion needs, injected rather than read
 // from a global or from time.Now() -- so a test can supply an httptest
@@ -240,23 +260,17 @@ func (d Deps) parsing() Parsing {
 }
 
 // buildAdapters wires deps.Client into one adapter per enabled source in
-// deps.Limits. The four source keys are mission-fixed (C-001; also
+// deps.Limits. The source keys are fixed (C-001; also
 // enforced by schemas/data/settings/site.json's key enum), so this
 // mapping is wiring, not a business rule that belongs in configuration.
 func buildAdapters(deps Deps) (adapterSet, error) {
 	set := adapterSet{list: map[string]source.Source{}, board: map[string]*getonbrd.Adapter{}}
 	for _, s := range deps.Limits.Sources() {
-		if !s.Enabled {
-			continue
-		}
-		switch s.Key {
-		case "greenhouse":
-			set.list[s.Key] = greenhouse.New(deps.Client)
-		case "lever":
-			set.list[s.Key] = lever.New(deps.Client)
-		case "ashby":
-			set.list[s.Key] = ashby.New(deps.Client)
-		case "getonbrd":
+		switch newList, isList := listAdapters[s.Key]; {
+		case !s.Enabled:
+		case isList:
+			set.list[s.Key] = newList(deps.Client)
+		case s.Key == "getonbrd":
 			set.board[s.Key] = getonbrd.New(deps.Client, s.Attribution)
 		default:
 			return adapterSet{}, fmt.Errorf(
@@ -301,7 +315,7 @@ func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, erro
 		return RunResult{}, err
 	}
 
-	runTasks(ctx, runnable, deps, adapters, acc)
+	runTasks(ctx, orderTasks(runnable), deps, adapters, acc)
 
 	result, failed := finishSources(ctx, q, active, acc, now)
 	if len(failed) > 0 {
@@ -411,6 +425,28 @@ func runTasks(ctx context.Context, tasks []Task, deps Deps, adapters adapterSet,
 	_ = g.Wait()
 }
 
+// orderTasks returns tasks with every company that has its own task_timeout
+// first, longest first, and the rest in their order: a long task starts at
+// the start of the run, so it fits inside the run's own time.
+func orderTasks(tasks []Task) []Task {
+	out := slices.Clone(tasks)
+	slices.SortStableFunc(out, func(a, b Task) int {
+		return cmp.Compare(b.Company.TaskTimeout, a.Company.TaskTimeout)
+	})
+	return out
+}
+
+// taskTimeout is task's bound: its company's task_timeout, else the run's,
+// cut to the time ctx has left minus recordMargin, so no task outlives the
+// invocation running it (the Lambda's context carries its deadline).
+func taskTimeout(ctx context.Context, task Task, runDefault time.Duration) time.Duration {
+	d := cmp.Or(task.Company.TaskTimeout, runDefault)
+	if deadline, ok := ctx.Deadline(); ok {
+		d = min(d, time.Until(deadline)-recordMargin)
+	}
+	return d
+}
+
 // runOneTask runs one task end to end -- adapter, excerpt and upsert, all
 // through deps -- within a per-task deadline (T052 step 5, NFR-008), and
 // records its outcome against acc: a trust verdict always, a promotion
@@ -425,7 +461,7 @@ func runTasks(ctx context.Context, tasks []Task, deps Deps, adapters adapterSet,
 // untrusted for closure (acc.partialFail), since an incomplete walk must
 // never be mistaken for "that board published only this much today".
 func runOneTask(ctx context.Context, task Task, deps Deps, adapters adapterSet, acc *accumulator) {
-	taskCtx, cancel := context.WithTimeout(ctx, deps.Limits.Run.TaskTimeout)
+	taskCtx, cancel := context.WithTimeout(ctx, taskTimeout(ctx, task, deps.Limits.Run.TaskTimeout))
 	defer cancel()
 
 	jobs, rejections, fetchErr := fetchTarget(taskCtx, task, adapters)

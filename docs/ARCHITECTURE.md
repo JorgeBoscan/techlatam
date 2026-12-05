@@ -132,7 +132,7 @@ Claude Code can connect to an HTTP MCP server on `localhost`, so MCP can be test
 /cmd/lifecycle      inactive accounts, backups
 /cmd/killswitch     pause app Lambdas on budget breach
 /cmd/admin          admin CLI
-/internal/source    company ATS adapters (greenhouse, lever, ashby, recruitee, personio, workable, pinpoint) + getonbrd
+/internal/source    company ATS adapters (greenhouse, lever, ashby, gem, teamtailor, workday, recruitee, personio, workable, pinpoint) + getonbrd
 /internal/ingest    the run: tasks, the goroutine pool, upsert and attribution, freshness and closure
 /internal/boards    himalayas, remoteok, jobicy, arbeitnow (credit + link back; company discovery)
 /internal/normalize dedup + normalization
@@ -210,6 +210,9 @@ Each source implements `Source.List(ctx, target) ([]RawJob, []Rejection, error)`
 | Greenhouse | `boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true` |
 | Lever | `api.lever.co/v0/postings/{board}?mode=json` |
 | Ashby | `api.ashbyhq.com/posting-api/job-board/{board}?includeCompensation=true` |
+| Gem | `api.gem.com/job_board/v0/{board}/job_posts/` (one JSON array; a link on gem.com or a subdomain of it, in practice `jobs.gem.com`, is kept, else rewritten to `jobs.gem.com/{board}/{id}`) |
+| Teamtailor | `{career site}/jobs.rss?per_page=100[&offset=N]` (RSS; the company id is the career-site host, which the site's `company_hosts: true` adds to the client's allowlist; links off that host are rejected) |
+| Workday | `POST {tenant}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs` (JSON body `{appliedFacets, limit: 20, offset, searchText}`; the first page's `total` sets the walk), then `GET …/wday/cxs/{tenant}/{site}{externalPath}` per posting for its description; the company id is `{tenant}.wd{N}.myworkdayjobs.com/{site}` (`company_hosts: true`); links are built as `https://{host}/{site}{externalPath}`; any other reply shape or a bot-challenge page fails the task |
 | Recruitee | `{board}.recruitee.com/api/offers/` |
 | Personio | `{company}.jobs.personio.de/xml` |
 | Workable | `www.workable.com/api/accounts/{subdomain}` (not the widget endpoint) |
@@ -228,7 +231,7 @@ Source policy and per-source conditions: PRD §8.
 - **Daily run:** EventBridge starts one ingestion job (`RunIngestion(ctx, tasks)`, a Go package independent of Lambda). A **goroutine worker pool** processes the tasks with a global concurrency limit (e.g., 20) and a per-host limit (e.g., 5; many companies share one ATS host).
 - **Tasks:** one per company (one API call returns all its jobs) and one per job board (paginated, pages fetched in order within that board's rate limit). Each task: adapter → normalize → parse → eligibility → upsert.
 - **Progress in Postgres:** each source's last run, status and error are saved, so a run can resume and failures are visible; per-request timeouts keep one slow source from stalling the run.
-- **Capacity:** ~100 companies + a few job boards finish in seconds to a couple of minutes; Lambda allows 15 minutes per run, enough for a few thousand companies given the per-host limits.
+- **Capacity:** ~100 companies + a few job boards finish in seconds to a couple of minutes; Lambda allows 15 minutes per run, enough for a few thousand companies given the per-host limits. Since v0-16 the run uses the whole 15 minutes (`ingest_timeout` 900s), because a company may set its own `task_timeout` of up to 10 minutes (a big Workday tenant makes one detail call per posting). The next step past that is this binary as a scheduled Fargate task, or skipping detail calls for postings already stored; never a larger timeout.
 - **Scaling path:** when a run approaches ~10 minutes, run the same binary as a **scheduled Fargate task** (no time limit; public subnet with a public IP, no NAT Gateway; cents per month). Use **SQS fan-out** (one message per company or board page) only if per-source retries and a dead-letter queue become necessary at large scale.
 - **Polite client:** User-Agent with contact, timeouts, retries with backoff, per-host concurrency, 429 handling, caching. **Known fault (v0-02):** the rate limiter is a token bucket that refills to a full burst, so after an idle pause it can send a source more than its published rate for a while. Its fix must land before any real collection run.
 - **Company discovery:** when a board job's apply URL points to a supported ATS (`jobs.ashbyhq.com/{board}/…`, `job-boards.greenhouse.io/{board}/…`, `jobs.lever.co/{board}/…`, `apply.workable.com/{subdomain}/…`, `{company}.pinpointhq.com/…`, `{board}.recruitee.com/…`, `{company}.jobs.personio.de/…`), add the company with status `discovered`, then `active` after a first successful fetch.

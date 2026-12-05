@@ -1,0 +1,25 @@
+{
+  "total": 2000,
+  "jobPostings": [
+    {
+      "title": "Backend Engineer",
+      "externalPath": "/job/Bogota/Backend-Engineer_R1001",
+      "locationsText": "Bogota",
+      "postedOn": "Posted Yesterday",
+      "bulletFields": [
+        "R1001"
+      ]
+    },
+    {
+      "title": "Data Analyst",
+      "externalPath": "/job/Santiago/Data-Analyst_R1002",
+      "locationsText": "Santiago",
+      "postedOn": "Posted Yesterday",
+      "bulletFields": [
+        "R1002"
+      ]
+    }
+  ],
+  "facets": [],
+  "userAuthenticated": false
+}

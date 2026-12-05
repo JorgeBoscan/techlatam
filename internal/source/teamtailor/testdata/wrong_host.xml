@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">
+  <channel>
+    <title>Ceiba Studio</title>
+    <description>Current job openings</description>
+    <link>https://careers.ceiba-studio.example/jobs</link>
+    <item>
+      <title>Designer</title>
+      <description>&lt;p&gt;Build invented things at Ceiba Studio (a made-up company for tests), posting 4.&lt;/p&gt;</description>
+      <pubDate>Fri, 02 Oct 2026 09:30:00 +0200</pubDate>
+      <link>https://ceiba-studio.teamtailor.com/jobs/9004-designer</link>
+      <remoteStatus>fully</remoteStatus>
+      <guid>00000000-0000-4000-8000-000000000004</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Quito</tt:name>
+          <tt:address>Calle Inventada 1</tt:address>
+          <tt:zip>00000</tt:zip>
+          <tt:city>Quito</tt:city>
+          <tt:country>Ecuador</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Design</tt:department>
+      <tt:role>Designer</tt:role>
+      <tt:division/>
+    </item>
+  </channel>
+</rss>
