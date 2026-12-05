@@ -18,6 +18,15 @@
       "maxProperties": 20,
       "description": "Per-component score contributions; component names come from config (ARCHITECTURE §10), so they are not enumerated here."
     },
+    "breakdown_max": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "maxProperties": 20,
+      "description": "Each breakdown component's maximum points, same keys as breakdown, so a bar reads '22 / 25'. Optional for older payloads."
+    },
     "confidence": {
       "type": "string",
       "maxLength": 20,
@@ -29,6 +38,11 @@
       "description": "A template-generated explanation (ARCHITECTURE §10), length-capped like every other text field that could otherwise grow unbounded."
     }
   },
-  "required": ["score", "breakdown", "confidence", "why"],
+  "required": [
+    "score",
+    "breakdown",
+    "confidence",
+    "why"
+  ],
   "additionalProperties": false
 }

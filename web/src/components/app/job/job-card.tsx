@@ -6,6 +6,7 @@ import { localePath } from "@/i18n/locales";
 import type { components } from "@/types/api";
 
 import { JobCardActions } from "./job-card-actions";
+import { companyLine, JobPills } from "./job-facts";
 import { JobScore } from "./job-score";
 import { SourceTag } from "./source-badge";
 
@@ -17,8 +18,8 @@ type Job = components["schemas"]["Job"];
  * (radius 16, padding 14: title, company and a 52 px ring; the why line; a footer with the source tag and the icon
  * actions). Today picks `phone` from the viewport; the layouts are separate trees, so only one is ever mounted.
  *
- * The design's pills (work mode and location, salary, skills) and its "Company · mode · location" line need job
- * fields the contract's `Job` does not carry, so they are not drawn (a backend gap, in the Today checklist).
+ * The design's pills (work mode and place, eligibility, salary) and the phone's "Company · mode" line come from the
+ * job's own facts; a fact the job lacks is not drawn. Skills have no field, so those pills stay undrawn.
  *
  * Every other screen that needs a job card (applications) takes this one, so the source disclosure (FR-035) holds
  * everywhere a card appears: `job.source` is required by the contract and `SourceTag` takes it as a required prop,
@@ -31,10 +32,13 @@ export function JobCard({
   job,
   locale,
   phone = false,
+  country,
 }: {
   readonly job: Job;
   readonly locale: Locale;
   readonly phone?: boolean;
+  /** The list response's country, for the "[Country] eligible" pill. */
+  readonly country?: string | undefined;
 }): ReactElement {
   const detailHref = `${localePath(locale)}/jobs?id=${encodeURIComponent(job.id)}`;
   const analysis = job.analysis;
@@ -49,7 +53,7 @@ export function JobCard({
             className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 text-[16px] leading-[1.3] font-semibold wrap-anywhere text-text no-underline"
           >
             {job.title}
-            <span className="text-[13px] leading-normal font-normal text-muted">{job.company}</span>
+            <span className="text-[13px] leading-normal font-normal text-muted">{companyLine(job, locale, false)}</span>
           </a>
           {analysis && <JobScore analysis={analysis} locale={locale} compact />}
         </div>
@@ -75,6 +79,7 @@ export function JobCard({
           </a>
           <span className="text-sm text-muted">{job.company}</span>
         </div>
+        <JobPills job={job} locale={locale} country={country} />
         {analysis && (
           <p className="m-0 text-sm leading-[1.6] text-muted">
             {t(locale, "job", "analysis.why", { why: analysis.why })}

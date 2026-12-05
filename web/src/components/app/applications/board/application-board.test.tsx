@@ -45,7 +45,7 @@ describe("ApplicationBoard (T082)", () => {
   });
 
   it("puts each application under its own status column, with a count matching the rendered cards", () => {
-    const applications = entries(5); // one per status, by construction above
+    const applications = entries(6); // one per status, rejected and discarded together in Closed, by construction above
     renderBoard(applications);
 
     for (const entry of applications) {
@@ -57,7 +57,7 @@ describe("ApplicationBoard (T082)", () => {
       "1",
       "1",
       "1",
-      "1",
+      "2",
     ]);
   });
 

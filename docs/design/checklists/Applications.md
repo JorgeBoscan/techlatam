@@ -65,7 +65,7 @@ All sizes and weights below are the source's. The real fonts (Inter and Space Gr
 | 4.10 | Score chip shows "Score N" and is left out when a job has no analysis | "Score 76" | n/a | default-1440.png | default-1440-dark.png | pass (no value is invented); the value reads 0.44 in the mock (9.7) |
 | 4.11 | Empty column tile: 80 high, radius 12, 1 px `line`, `panel` with a 16 px dotted `patternLine` pattern, 12 padding; inside, a `surface` pill with radius 10, 8 / 12 padding, "Drag a job here" | `div` with `radial-gradient` | n/a | default-1440.png (Closed column) | default-1440-dark.png | pass (see 7.5 for drag) |
 | 4.12 | List row: 1 px `line`, radius 12, padding 12 / 14, `surface`, title over "Company · score N" at the left, chip at the right, gap 12 | row `a` | vList-390.png (radius 12, padding 12 14) | vList-1440.png | vList-390-dark.png | pass; the row also carries the source line (9.3); the chip is the status menu (9.4) |
-| 4.13 | Row chip text: "Saved" / "Applied [date]" / "Next: [date]" / "Rejected" / "Discarded: salary" | row chip `span` | vList-390.png | vList-1440.png | vList-390-dark.png | open: backend gap: the status chip reads "Saved", "Applied", "Interview", "Offer" or "Closed". The jobs and statuses API has no application date, next-step date or discard reason, so "Applied [date]", "Next: [date]", "Rejected" and "Discarded: salary" cannot be shown. Not faked |
+| 4.13 | Row chip text: "Saved" / "Applied [date]" / "Next: [date]" / "Rejected" / "Discarded: salary" | row chip `span` | vList-390.png | vList-1440.png | vList-390-dark.png | closed (v0-15) for "Rejected" and "Discarded: [reason]": the chip shows the translated reason from `Job.discard_reason`, which persists across reloads; an unknown or free-text reason reads "Discarded". open: "Saved", "Applied [date]" and "Next: [date]" have no date field, so the chip keeps the plain status name |
 | 4.14 | "+ Add a job from anywhere": `surface`, `ink`, 1 px `line`, radius 8, 9 / 14 padding, 14 px 600, min-height 40, links to AddJob | `a[href=AddJob.dc.html]` | n/a | n/a | n/a | open: decided, hidden until AddJob ships: AddJob has no built route (out of scope for v0, spec line 214) and the PRD wins (maintainer decision for Today, 2026-12-04). Not drawn; the toolbar lays out so that the link can join the row |
 | 4.15 | Job card look and source tag | Today's card, not this page | n/a | n/a | n/a | closed (WP15): WP07's job card is in the integrated build. This page builds its own mini card and row from the source; the source line is the shared `SourceBadge`, whose look WP07 replaces with its `SourceTag`. closed (WP15): the board and list now use WP07's `SourceTag`; the label-in-name exemption is gone |
 
@@ -130,5 +130,9 @@ Each row has a step in `web/e2e/design/interactions/applications.spec.ts` (both 
 
 ## Backend and mock gaps (for the handover)
 
-1. Row chip and board chip: application date, next-step date and discard reason are not in `Job` or the status endpoints (4.13).
+1. Row chip and board chip: application date and next-step date are not in `Job` or the status endpoints (4.13). The discard reason is (`Job.discard_reason`).
 2. Fractional scores in the mock (9.7).
+
+## v0-15 screenshot pass
+
+Captures in `docs/design/screenshots/v0-15/<screen>/` (390 and 1440 px, light and dark). Applications: `default` (board with five columns, Closed holds Rejected and "Discarded: Salary too low"), `vList`, `closedHidden` (empty Closed column with the drag tile): pass. The board chip for a discarded job with a reason wraps to two lines in the narrow column: not settled by the source.

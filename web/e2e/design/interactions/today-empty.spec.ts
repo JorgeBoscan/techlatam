@@ -16,7 +16,7 @@ async function closeEveryJob(page: Page): Promise<void> {
   await page.goto("/en/today");
   await page.evaluate(() => {
     const ids = Array.from({ length: 45 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`);
-    window.sessionStorage.setItem("tl.mockStatuses.user", JSON.stringify(ids.map((id) => [id, "closed"])));
+    window.sessionStorage.setItem("tl.mockStatuses.user", JSON.stringify(ids.map((id) => [id, "rejected"])));
   });
   await page.reload();
   await page.waitForLoadState("networkidle");

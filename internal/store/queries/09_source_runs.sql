@@ -43,3 +43,9 @@ SELECT source, started_at, finished_at, outcome, error,
        returned, stored, updated, rejected
 FROM source_runs
 ORDER BY source;
+
+-- LastJobsRefresh is when any source last finished a run that went well; null before the first one (v0-15).
+-- name: LastJobsRefresh :one
+SELECT max(finished_at)::timestamptz AS refreshed_at
+FROM source_runs
+WHERE outcome = 'ok';

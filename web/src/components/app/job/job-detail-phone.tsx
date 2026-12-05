@@ -9,6 +9,7 @@ import type { components } from "@/types/api";
 import { JobAnalysisBreakdown } from "./job-analysis-breakdown";
 import { BackLink, JobSourceTag, OpenPostingLink, SetStatusButton } from "./job-detail-parts";
 import { AnalysisHeadline, ApplyKitBody, PostingSummary } from "./job-detail-sections";
+import { companyLine, hasFacts, JobFactRows } from "./job-facts";
 import { JobStatusSelect } from "./job-status-select";
 
 type Job = components["schemas"]["Job"];
@@ -51,7 +52,7 @@ export function JobDetailPhone({ job, locale }: { readonly job: Job; readonly lo
       <h1 className="m-0 font-display text-[26px] leading-[1.1] font-bold tracking-[-0.02em] wrap-anywhere text-text">
         {job.title}
       </h1>
-      <p className="m-0 text-sm leading-[1.6] wrap-anywhere text-muted">{job.company}</p>
+      <p className="m-0 text-sm leading-[1.6] wrap-anywhere text-muted">{companyLine(job, locale)}</p>
       <JobSourceTag source={job.source} locale={locale} fill />
       <div className="flex flex-wrap items-center gap-2">
         <JobStatusSelect job={job} locale={locale} />
@@ -62,9 +63,10 @@ export function JobDetailPhone({ job, locale }: { readonly job: Job; readonly lo
           <JobAnalysisBreakdown analysis={job.analysis} locale={locale} />
         </Section>
       )}
-      {job.summary && (
+      {(job.summary ?? hasFacts(job)) && (
         <Section title={t(locale, "job", "detail.fromPosting")}>
-          <PostingSummary summary={job.summary} />
+          <JobFactRows job={job} locale={locale} />
+          {job.summary && <PostingSummary summary={job.summary} />}
         </Section>
       )}
       <Section title={t(locale, "job", "detail.applyKit")}>

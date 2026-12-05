@@ -74,6 +74,20 @@ func (q *Queries) GetSourceRun(ctx context.Context, source string) (SourceRun, e
 	return i, err
 }
 
+const lastJobsRefresh = `-- name: LastJobsRefresh :one
+SELECT max(finished_at)::timestamptz AS refreshed_at
+FROM source_runs
+WHERE outcome = 'ok'
+`
+
+// LastJobsRefresh is when any source last finished a run that went well; null before the first one (v0-15).
+func (q *Queries) LastJobsRefresh(ctx context.Context) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, lastJobsRefresh)
+	var refreshed_at pgtype.Timestamptz
+	err := row.Scan(&refreshed_at)
+	return refreshed_at, err
+}
+
 const listSourceRuns = `-- name: ListSourceRuns :many
 SELECT source, started_at, finished_at, outcome, error,
        returned, stored, updated, rejected

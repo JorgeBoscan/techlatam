@@ -21,7 +21,7 @@ Images are named `d` (default), `vS` (vSaved), `vA` (vAll), `ao` (acctOpen, desk
 | L2 | Phone: one column, title, then three-column segmented tabs, then Filters button and Sort on one row, then the cards | `tl-only-p` block | d-390 | n/a | d-390-dark | pass |
 | L3 | Page title "Today" with Sort at the right on desktop; phone title is 28 px (the phone main's h1 has no `tl-h1` class; `.tl-h1` is on the desktop h1) | the two h1 blocks | d-390 | d-1440 | d-1440-dark | pass |
 | L4 | Cards stack with a 16 px gap (desktop) and 14 px (phone) | list wrapper | vA-390 | vA-1440 | vA-390-dark | pass |
-| L5 | Summary line "[N] new jobs for you · updated [time] · eligibility checked for [country]" under the title | subheading | d-390 | d-1440 | n/a | open: backend gap (see section 10, G3) |
+| L5 | Summary line "[N] new jobs for you · updated [time] · eligibility checked for [country]" under the title | subheading | d-390 | d-1440 | n/a | closed (v0-15): drawn on desktop from the list response (`today-summary.tsx`); the phone render has no summary line. A part the response lacks is left out |
 | L6 | No horizontal page scroll at 390 and 1440 | responsive rule | d-390 | d-1440 | n/a | pass (interaction test "the page never scrolls sideways") |
 
 ## 3. Typography
@@ -49,7 +49,7 @@ Images are named `d` (default), `vS` (vSaved), `vA` (vAll), `ao` (acctOpen, desk
 | C11 | Saved bookmark is filled on the phone card; Save becomes a disabled "Saved" | A5 and existing behaviour (`useJobStatus`); no `vSaved` card in the source draws it | vS-390 | vS-1440 | vS-390-dark | pass |
 | C12 | Open posting is a filled accent link (desktop only); phone title opens the job | desktop actions | n/a | d-1440 | d-1440-dark | pass |
 | C13 | Phone "Filters (N)" button: sliders icon, bordered, radius 10, count of active filters | filters button | d-390 | n/a | n/a | pass |
-| C14 | Pills under the title: "Remote · Chile eligible", salary, skill chips; the "Company · mode · location" line | card pills | d-390 | d-1440 | n/a | open: backend gap (G1) |
+| C14 | Pills under the title: "Remote · Chile eligible", salary, skill chips; the "Company · mode · location" line | card pills | d-390 | d-1440 | n/a | open: backend gap (G1). v0-15: the eligibility pill reads "[Country] eligible" with the list response's `country`, or "Eligible" without one |
 
 ## 5. Tokens
 
@@ -108,9 +108,9 @@ Images are named `d` (default), `vS` (vSaved), `vA` (vAll), `ao` (acctOpen, desk
 
 | # | Screen / element | Missing field | Result |
 |---|------------------|---------------|--------|
-| G1 | Card pills and the "Company · mode · location" line | `Job` has no mode, location, eligibility, salary or skills | open: backend gap. Maintainer decision (2026-12-04): ship without them, nothing faked |
-| G2 | Tab counts | no count endpoint | open: backend gap. Maintainer decision (2026-12-04): ship without them, nothing faked |
-| G3 | Summary line | no total count, updated-at or country on the list response | open: backend gap. Maintainer decision (2026-12-04): ship without it, nothing faked |
+| G1 | Card pills and the "Company · mode · location" line | `Job` has no mode, location, eligibility, salary or skills | closed (v0-15): work mode, place, eligibility and salary pills and the phone card's "Company · mode" line come from `Job` (`job-facts.tsx`); skill pills have no field and stay undrawn Known gap (maintainer 2026-12-05): location is not served yet (no stored source location); it is undrawn until the location follow-up after v0-13. |
+| G2 | Tab counts | no count endpoint | closed (v0-15): `New (n)` and `Saved (n)` on the desktop tabs from `counts` in the list response; All matches and the phone tabs carry none, as drawn |
+| G3 | Summary line | no total count, updated-at or country on the list response | closed (v0-15): `counts`, `updated_at` and `country` |
 | G4 | Score ring and bar values | mock `analysis.score` is 0 to 1; the contract says 0 to 100 (rings show 0 or 1) | closed (WP15): the mock's `analysis.score` is an integer 0 to 100 (`api-mock/index.test.ts` fails on a 0 to 1 value); the rings read 11, 22 and so on at 390 and 1440 |
 
 ## 11. Evidence notes
@@ -135,3 +135,7 @@ Round 2 (review 1):
 - Evidence: `fb` is new (the phone dialog scrolled to its end, with "Show results").
 - Lighthouse accessibility on `/en/today` (round 2): 1.00 on mobile and desktop; `aria-valid-attr-value` passes on both. `label-content-name-mismatch` passes on mobile; on desktop its only hit is the shell's Account button (the old header; WP02 replaces it at consolidate).
 - Evidence re-taken: `d-1440` shows the aside 266 px wide (x 144 to 410) with "Only jobs whose languages I have" on one line, as in the reference; `fb-390` shows the dialog's bottom, with the last fieldsets, "Reset filters" and "Show results".
+
+## v0-15 screenshot pass
+
+Captures in `docs/design/screenshots/v0-15/<screen>/` (390 and 1440 px, light and dark). Today: `oneNew` (1 job: "1 new job for you", `New (1)`, pill "Remote · Argentina eligible" + salary pill), `default` (39 jobs, summary line, counts, pills, phone "Company · mode" line), `vSaved`. Pills, counts and summary match Today.dc.html within 2 px: pass. Skill chips stay undrawn (no field).

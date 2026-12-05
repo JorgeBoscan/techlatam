@@ -141,13 +141,13 @@ describe("JobDetailView (T078)", () => {
     });
   });
 
-  it("selecting 'closed' opens the discard confirmation instead of committing immediately, and confirming it commits 'closed'", async () => {
+  it("selecting 'discarded' opens the discard confirmation instead of committing immediately, and confirming it commits 'discarded'", async () => {
     const user = userEvent.setup();
     renderView(ADVERSARIAL_JOB.id);
     await waitFor(() => {
       expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
     });
-    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "closed");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "discarded");
     expect(screen.getByRole("dialog", { name: "Discard this job" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Discard" }));
@@ -155,7 +155,7 @@ describe("JobDetailView (T078)", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
     await waitFor(() => {
-      expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Status" }).value).toBe("closed");
+      expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Status" }).value).toBe("discarded");
     });
   });
 
@@ -187,12 +187,12 @@ describe("JobDetailView (T078)", () => {
     await waitFor(() => {
       expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
     });
-    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "closed");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "discarded");
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Status" }).value).toBe("");
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Status" }).value).toBe("new");
   });
 });

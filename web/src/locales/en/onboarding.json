@@ -77,7 +77,8 @@
     "basis": {
       "gross": "Gross",
       "net": "Net"
-    }
+    },
+    "includeNoSalary": "Also show jobs that don't publish a salary"
   },
   "list": {
     "heading": "Your first list is ready",

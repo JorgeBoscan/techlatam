@@ -22,6 +22,16 @@ const row: ScreenRow = {
       },
     },
     {
+      // Discard with a reason through the dialog: the select reads Discarded and offers every status again.
+      name: "discarded",
+      prepare: async (page: Page): Promise<void> => {
+        await page.getByRole("combobox", { name: "Status" }).selectOption("discarded");
+        await page.getByRole("radio", { name: "Salary too low" }).check();
+        await page.getByRole("button", { name: "Discard", exact: true }).click();
+        await expect(page.getByRole("combobox", { name: "Status" })).toHaveValue("discarded");
+      },
+    },
+    {
       name: "acctOpen",
       prepare: async (page: Page): Promise<void> => {
         skipWhen(isPhone(page), "the account menu is the desktop header's; the phone has the menu drawer");

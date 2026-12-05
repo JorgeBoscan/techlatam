@@ -20,13 +20,13 @@ Evidence names: `o390` = `open-390.png`, `o1440` = `open-1440.png`, `oDark` = `o
 |---|------|---------------------------------|-----|------|------|--------|
 | 6 | Title "Discard this job": Space Grotesk, 24 px, letter-spacing -0.01em, bold | `h2#dlg-title style="font-size:24px; letter-spacing:-0.01em"` | o390 | o1440 | oDark, o390D | pass: Space Grotesk loads (self-hosted, v0-10); 24 px, 700, -0.24 px (measured); the title is 177 px wide at 1440 and 176 px at 390, as in the reference |
 | 7 | Question: 14 px, line height 1.6, `muted` | `p style="font-size:14px; line-height:1.6"` | o390 | o1440 | oDark, o390D | pass: 14 px, line height 1.6 (the primitive's 15 px is overridden) |
-| 8 | Question wording: "Why are you discarding [title] at [company]? Your answer tunes your ranking. It will not come back." | `p` text | o390 | o1440 | oDark, o390D | open: backend gap. The built wording is "Discard [title] at [company]? It will not come back." The "Why" and "tunes your ranking" parts promise a reason that cannot be stored (row 9) |
+| 8 | Question wording: "Why are you discarding [title] at [company]? Your answer tunes your ranking. It will not come back." | `p` text | o390 | o1440 | oDark, o390D | closed (v0-15): the wording is as drawn (`job.discardDialog.body`) |
 
 ## Components
 
 | # | Item | Source (element / inline style) | 390 | 1440 | Dark | Result |
 |---|------|---------------------------------|-----|------|------|--------|
-| 9 | Reason radio group: 8 radios (Salary too low, Not my role, Wrong seniority, Missing skills, Location or time zone, Company not for me, Already applied elsewhere, Other), 18 px, 36 px rows, gap 8, `accent` checked colour, none pre-selected, legend "Reason" hidden | `fieldset` > `input type=radio name="dr"` | o390 | o1440 | oDark, o390D | open: backend gap. `PATCH /v1/jobs/{id}/status` (`api/openapi.yaml`) takes only `status`, so a chosen reason has nowhere to go. ARCHITECTURE §10 names `reason?` on the MCP tool and a `discard_reason` column, but the website's contract has no field. A control whose choice is silently dropped would be fake, so the list is not drawn. Needs a contract field (a reason enum on the status request) before it can be built; the 8 labels are in the source |
+| 9 | Reason radio group: 8 radios (Salary too low, Not my role, Wrong seniority, Missing skills, Location or time zone, Company not for me, Already applied elsewhere, Other), 18 px, 36 px rows, gap 8, `accent` checked colour, none pre-selected, legend "Reason" hidden | `fieldset` > `input type=radio name="dr"` | o390 | o1440 | oDark, o390D | closed (v0-15): the eight radios are drawn (`discard-dialog.tsx`, keys in `discard-reasons.ts`), none pre-selected, the answer optional; the chosen key goes to `PATCH /v1/jobs/{id}/status` as `reason` with `discarded`. This supersedes the earlier decision (2026-12-04) to leave the reasons out |
 | 10 | Close button: 44 x 44, radius 10, `line` border, `surface`, `ink` X icon (18 px, stroke 2.2), accessible name "Close" | `button aria-label="Close"` | o390 | o1440 | oDark, o390D | pass: 44 x 44, radius 10 (measured); WP03's `DialogCloseButton` |
 | 11 | Cancel: secondary, `surface`, `line` border, radius 12, padding 13/20, 15 / 600, min height 48 | `button` | o390 | o1440 | oDark, o390D | pass: 91 x 48, radius 12, padding 13/20, 15 / 600 (measured) |
 | 12 | Discard: primary, `accent` fill, `onAccent` text, same size | `button` | o390 | o1440 | oDark, o390D | pass: 97 x 48 (measured) |
@@ -73,3 +73,7 @@ Evidence names: `o390` = `open-390.png`, `o1440` = `open-1440.png`, `oDark` = `o
 | Screen | Element | Missing |
 |--------|---------|---------|
 | Discard dialog | The 8-reason radio group and the wording "Your answer tunes your ranking" | A discard reason on `PATCH /v1/jobs/{id}/status` (the contract carries `status` only) |
+
+## v0-15 screenshot pass
+
+Captures in `docs/design/screenshots/v0-15/<screen>/` (390 and 1440 px, light and dark). Discard dialog: `open` and `reasonChosen` at both widths: the 480 px card, eight radios (18 px, 36 px rows, none pre-selected), Cancel and Discard match DiscardDialog.dc.html: pass.

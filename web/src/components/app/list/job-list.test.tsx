@@ -194,7 +194,7 @@ describe("JobList — tabs (T071)", () => {
       expect(screen.getAllByRole("article").length).toBeGreaterThan(0);
     });
 
-    await userEvent.click(screen.getByRole("tab", { name: "Saved" }));
+    await userEvent.click(screen.getByRole("tab", { name: /^Saved/ }));
     expect(setTab).toHaveBeenCalledWith("saved");
     await waitFor(() => {
       expect(screen.getByText("Nothing saved yet")).not.toBeNull();

@@ -77,7 +77,8 @@
     "basis": {
       "gross": "Bruto",
       "net": "Neto"
-    }
+    },
+    "includeNoSalary": "También mostrar ofertas que no publican salario"
   },
   "list": {
     "heading": "Tu primera lista está lista",

@@ -184,7 +184,7 @@ describe("job fixtures (T028)", () => {
       params: { query: { cursor: page2.next_cursor } },
     })) as { jobs: unknown[]; next_cursor: string | null };
     expect(page3.next_cursor).toBeNull();
-    expect(page1.jobs.length + page2.jobs.length + page3.jobs.length).toBe(jobRecords.length);
+    expect(page1.jobs.length + page2.jobs.length + page3.jobs.length).toBe(jobRecords.length - 1); // the seeded discarded job is not in the feed
   });
 
   it("returns something for every filter value the UI offers, and nothing for the reserved empty combination", async () => {
@@ -220,5 +220,22 @@ describe("the stand-in's waitlist place (WP16)", () => {
     const waitlisted = (await mockTransport.request("/v1/me", "get")) as Me;
     expect(waitlisted.status).toBe("waitlist");
     expect(waitlisted.waitlist_position).toBe(MOCK_WAITLIST_POSITION);
+  });
+
+  it("answers the list with total, tab counts, updated_at and country, and drops discarded jobs and unsalaried ones on request", async () => {
+    const first = (await mockTransport.request("/v1/jobs", "get", {})) as {
+      total: number;
+      counts: { new: number; saved: number; all: number };
+      updated_at: string;
+      country: string;
+    };
+    expect(first.total).toBe(first.counts.all);
+    expect(first.counts.new + first.counts.saved).toBeLessThanOrEqual(first.counts.all);
+    expect(first.updated_at).toBeTruthy();
+    expect(first.country).toBe("AR");
+
+    await mockTransport.request("/v1/me/preferences", "put", { body: { include_no_salary: false } });
+    const salaried = (await mockTransport.request("/v1/jobs", "get", {})) as { total: number };
+    expect(salaried.total).toBeLessThan(first.total);
   });
 });

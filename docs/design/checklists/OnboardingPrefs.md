@@ -98,7 +98,7 @@ The design source has only the shell's `<sc-if>` set (`acctOpen`, `langOpen`, `m
 
 | # | Element | Missing |
 |---|---------|---------|
-| G1 | "Also show jobs that don't publish a salary" (`#ob-nosal`) | a field to hold it in `Preferences` or `profile.v1` (the Today filter has its own "only jobs that publish a salary" and no stored counterpart); the checkbox is not drawn and nothing is faked. Decided 2026-12-05 (maintainer): ships undrawn, open for a backend follow-up |
+| G1 | "Also show jobs that don't publish a salary" (`#ob-nosal`) | a field to hold it in `Preferences` or `profile.v1` (the Today filter has its own "only jobs that publish a salary" and no stored counterpart); closed (v0-15): `Preferences.include_no_salary`, absent means checked; the checkbox sits between the salary row and the exclusions, saved with the step (`preferences-fields.tsx`). The Profile page's render has no such control, so it is not drawn there; the Profile page keeps the stored value when it saves |
 
 ## 11. Evidence notes and accessibility
 
@@ -106,3 +106,7 @@ The design source has only the shell's `<sc-if>` set (`acctOpen`, `langOpen`, `m
 - 640 / 641: card padding flips at exactly 640 / 641 (`expectSwitchAt640`).
 - Lighthouse accessibility (snapshot, mobile and desktop, light and dark): 1.00; the only audit failure is the old shell's account button.
 - closed (WP15): `TagInput` returns focus to the field after a keyboard remove (`useFocusAfterRemove`, journey spec `focus-and-session`). Removing a tag with the keyboard drops focus to the page body; the tag field is WP03's and is not edited here (WCAG 2.4.3).
+
+## v0-15 screenshot pass
+
+Captures in `docs/design/screenshots/v0-15/<screen>/` (390 and 1440 px, light and dark). Onboarding preferences: `default` (#ob-nosal ticked) and `noSalaryOff` (unticked), 18 px box, 36 px row, between the salary row and the exclusions: pass.

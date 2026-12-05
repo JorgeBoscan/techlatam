@@ -21,6 +21,21 @@ const row: ScreenRow = {
   route: "/en/today",
   states: [
     { name: "default" },
+    {
+      // Every job but one carries a status, so the summary line reads "1 new job for you" and the New tab "New (1)".
+      name: "oneNew",
+      prepare: async (page: Page): Promise<void> => {
+        await page.evaluate(() => {
+          const ids = Array.from({ length: 45 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+          window.sessionStorage.setItem(
+            "tl.mockStatuses.user",
+            JSON.stringify(ids.filter((id) => !id.endsWith("0012")).map((id) => [id, "rejected"])),
+          );
+        });
+        await page.reload();
+        await expect(page.getByRole("article")).toHaveCount(1);
+      },
+    },
     { name: "vSaved", prepare: (page: Page): Promise<void> => showTab(page, "Saved") },
     // The phone tab is labelled "All", the desktop one "All matches" (Today.dc.html).
     { name: "vAll", prepare: (page: Page): Promise<void> => showTab(page, isPhone(page) ? "All" : "All matches") },

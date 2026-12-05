@@ -2,6 +2,7 @@ import {
   EMPTY_PREFERENCES,
   EMPTY_PROFILE,
   SESSIONS,
+  USER_INITIAL_DISCARD_REASONS,
   USER_INITIAL_STATUSES,
   USER_PREFERENCES,
   USER_PROFILE,
@@ -26,6 +27,8 @@ export interface UserState {
   /** Plaintext values, kept only so the mock can mint them once — never read back by any route handler. */
   tokenSecrets: Map<string, string>;
   statuses: Map<string, ApplicationStatus>;
+  /** `Job.discard_reason`: the owner's reason, kept only while the status is `discarded`. */
+  discardReasons: Map<string, string>;
   deleted: boolean;
 }
 
@@ -134,6 +137,7 @@ function freshUserState(): UserState {
     tokens: readStoredTokens() ?? structuredClone(USER_TOKENS),
     tokenSecrets: new Map(),
     statuses: new Map(readStoredStatuses() ?? USER_INITIAL_STATUSES),
+    discardReasons: new Map(USER_INITIAL_DISCARD_REASONS),
     deleted: false,
   };
 }
@@ -154,6 +158,7 @@ function freshAdminState(): UserState {
     // already reads it back correctly — the one-line omission this
     // mirrors that fix exactly.
     statuses: new Map(readStoredStatuses() ?? []),
+    discardReasons: new Map(),
     deleted: false,
   };
 }

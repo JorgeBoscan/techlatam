@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://techlatam.dev/schemas/mcp/update_job_status.input.json",
   "title": "update_job_status input",
-  "description": "status is a bounded free string on purpose: user_jobs.status and its value set are deliberately left as unconstrained text in this mission (data-model.md §5, flagged for the matching mission), so this schema does not guess an enum that a later CHECK constraint would have to work around. reason is optional, third-party-adjacent free text and is length-capped like every other text field in this project.",
+  "description": "status is one of the seven statuses (DECISIONS 2026-12-04), the same set as the API's ApplicationStatus; new clears the user's status. reason is optional free text, kept only with discarded, and length-capped like every other text field in this project.",
   "type": "object",
   "properties": {
     "id": {
@@ -10,14 +10,24 @@
       "format": "uuid"
     },
     "status": {
-      "type": "string",
-      "maxLength": 40
+      "enum": [
+        "new",
+        "saved",
+        "applied",
+        "interview",
+        "offer",
+        "rejected",
+        "discarded"
+      ]
     },
     "reason": {
       "type": "string",
       "maxLength": 500
     }
   },
-  "required": ["id", "status"],
+  "required": [
+    "id",
+    "status"
+  ],
   "additionalProperties": false
 }

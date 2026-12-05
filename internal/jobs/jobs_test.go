@@ -218,7 +218,7 @@ func (e *env) seedMix() (best, other, onsite, closed, discarded uuid.UUID) {
 	closed = e.seed(jobSpec{title: "Senior Backend Engineer", summary: "Go", status: "closed"})
 	discarded = e.seed(jobSpec{title: "Senior Backend Engineer", summary: "Go and Postgres"})
 	e.exec(
-		"INSERT INTO user_jobs (user_id, job_id, discard_reason) VALUES ($1, $2, 'not interested')",
+		"INSERT INTO user_jobs (user_id, job_id, status) VALUES ($1, $2, 'discarded')",
 		e.user,
 		discarded,
 	)

@@ -188,7 +188,7 @@ describe("JobCard (T077)", () => {
     await user.click(screen.getByRole("button", { name: /^Discard /i }));
     expect(screen.getByRole("dialog", { name: "Discard this job" })).toBeTruthy();
     // eslint-disable-next-line security/detect-non-literal-regexp -- fixture data in a test file, never external input.
-    expect(screen.getByText(new RegExp(`Discard ${NO_SUMMARY_JOB.title}`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`discarding ${NO_SUMMARY_JOB.title}`))).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {

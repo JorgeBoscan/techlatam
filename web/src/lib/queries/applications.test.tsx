@@ -46,7 +46,9 @@ describe("useApplications (FR-038/FR-039, review cycle 1 finding 1)", () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    const closedSeeded = USER_INITIAL_STATUSES.filter(([, status]) => status === "closed").length;
+    const closedSeeded = USER_INITIAL_STATUSES.filter(
+      ([, status]) => status === "rejected" || status === "discarded",
+    ).length;
     expect(result.current.applications).toHaveLength(USER_INITIAL_STATUSES.length - closedSeeded);
   });
 

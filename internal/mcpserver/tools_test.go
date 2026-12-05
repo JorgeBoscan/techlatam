@@ -591,7 +591,7 @@ func TestListNewJobs_OnlyJobsWithoutAStatusEachWithItsSource(t *testing.T) {
 	}
 
 	if res := callTool(t, s, ToolUpdateJobStatus,
-		map[string]any{"id": discarded.String(), "status": "closed", "reason": "not for me"}); res.IsError {
+		map[string]any{"id": discarded.String(), "status": "discarded", "reason": "not for me"}); res.IsError {
 		t.Fatal(texts(res))
 	}
 
@@ -686,7 +686,7 @@ func TestUpdateJobStatus(t *testing.T) {
 	}
 
 	for _, args := range []map[string]any{
-		{"id": id.String(), "status": "rejected"},
+		{"id": id.String(), "status": "closed"},
 		{"id": id.String(), "status": strings.Repeat("x", 41)},
 		{"id": uuid.NewString(), "status": "saved"},
 		{"id": id.String(), "status": "saved", "reason": strings.Repeat("x", 501)},
@@ -803,7 +803,7 @@ func TestTwoUsers_NeverSeeOrChangeEachOther(t *testing.T) {
 	job := r.seedJob("Senior Backend Engineer", "Go and Postgres")
 
 	if res := callTool(t, a, ToolUpdateJobStatus,
-		map[string]any{"id": job.String(), "status": "closed", "reason": "not for me"}); res.IsError {
+		map[string]any{"id": job.String(), "status": "discarded", "reason": "not for me"}); res.IsError {
 		t.Fatal(texts(res))
 	}
 

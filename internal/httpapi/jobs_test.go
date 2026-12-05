@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +34,13 @@ const (
 type listBody struct {
 	Jobs       []Job   `json:"jobs"`
 	NextCursor *string `json:"next_cursor"`
+	Total      *int    `json:"total"`
+	Counts     *struct {
+		All   int `json:"all"`
+		New   int `json:"new"`
+		Saved int `json:"saved"`
+	} `json:"counts"`
+	Country *string `json:"country"`
 }
 
 // saveProfile saves the CV part and the preferences, the two requests of SC-005.
@@ -295,6 +304,221 @@ func TestJobs_UnusableScoringIs503ScoringUnavailable(t *testing.T) {
 		rec := f.mustSend(http.StatusServiceUnavailable, http.MethodGet, path, "")
 		if got := errBody(t, rec).Error.Code; got != "scoring_unavailable" {
 			t.Errorf("GET %s: code %q, want scoring_unavailable", path, got)
+		}
+	}
+}
+
+// sendAsAdmin serves one request as the "dev-admin" dev account, a second user separate from the fixture's.
+func (f *apiFixture) sendAsAdmin(method, path, body string) *httptest.ResponseRecorder {
+	f.t.Helper()
+
+	req := httptest.NewRequestWithContext(context.Background(), method, path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer dev-admin")
+
+	rec := httptest.NewRecorder()
+	f.h.ServeHTTP(rec, req)
+
+	return rec
+}
+
+func (f *apiFixture) userJobStatus(id uuid.UUID) (status string, rows int) {
+	f.t.Helper()
+
+	err := f.pool.QueryRow(context.Background(),
+		"SELECT count(*), coalesce(max(status), '') FROM user_jobs WHERE job_id = $1", id).Scan(&rows, &status)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+
+	return status, rows
+}
+
+func TestUpdateJobStatus_ValidatesAndAnswers(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.saveProfile()
+	id := f.seedJob("Senior Backend Engineer", "Go", "remote")
+	path := "/v1/jobs/" + id.String() + "/status"
+
+	rec := f.mustSend(http.StatusOK, http.MethodPatch, path, `{"status":"discarded","reason":"not for me"}`)
+	if !strings.Contains(rec.Body.String(), `"status":"discarded"`) ||
+		!strings.Contains(rec.Body.String(), `"updated_at"`) {
+		t.Fatalf("body = %s", rec.Body)
+	}
+
+	if got := f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs/"+id.String(), "").Body.String(); !strings.Contains(
+		got, `"discard_reason":"not for me"`) {
+		t.Fatalf("GET after discard = %s, want the stored discard_reason", got)
+	}
+
+	f.mustSend(http.StatusOK, http.MethodPatch, path, `{"status":"new"}`)
+
+	if _, rows := f.userJobStatus(id); rows != 0 {
+		t.Fatalf("status new left %d rows, want none", rows)
+	}
+
+	for _, body := range []string{`{"status":"closed"}`, `{"status":"saved","extra":1}`, `nope`, `{}`} {
+		f.mustSend(http.StatusBadRequest, http.MethodPatch, path, body)
+	}
+
+	f.mustSend(http.StatusNotFound, http.MethodPatch, "/v1/jobs/"+uuid.NewString()+"/status", `{"status":"saved"}`)
+}
+
+// Auth path: the status is written to the caller's own row only. User B's PATCH never touches user A's.
+func TestUpdateJobStatus_NeverChangesAnotherUsersRow(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	id := f.seedJob("Senior Backend Engineer", "Go", "remote")
+	path := "/v1/jobs/" + id.String() + "/status"
+
+	f.mustSend(http.StatusOK, http.MethodPatch, path, `{"status":"saved"}`) // user A (dev-user)
+
+	if rec := f.sendAsAdmin(http.MethodPatch, path, `{"status":"offer"}`); rec.Code != http.StatusOK { // user B
+		t.Fatalf("B's PATCH: %d %s", rec.Code, rec.Body)
+	}
+
+	var aStatus string
+
+	err := f.pool.QueryRow(context.Background(), `SELECT uj.status FROM user_jobs uj JOIN users u ON u.id = uj.user_id
+		WHERE uj.job_id = $1 AND u.email <> $2`, id, auth.DevAdminEmail).Scan(&aStatus)
+	if err != nil || aStatus != "saved" {
+		t.Fatalf("user A's status = %q, %v; want saved (B's PATCH must not change it)", aStatus, err)
+	}
+
+	if _, rows := f.userJobStatus(id); rows != 2 {
+		t.Fatalf("rows = %d, want one per user", rows)
+	}
+
+	// B moving the job back to new deletes only B's row.
+	f.sendAsAdmin(http.MethodPatch, path, `{"status":"new"}`)
+
+	if status, rows := f.userJobStatus(id); rows != 1 || status != "saved" {
+		t.Fatalf("after B's new: %d rows, status %q; want A's row alone, saved", rows, status)
+	}
+}
+
+// v0-15: job facts, breakdown_max, list counts, and the no-salary preference.
+func TestJobs_FactsCountsAndNoSalaryPreference(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	paid := f.seedJob("Senior Backend Engineer", "Go and Postgres on AWS", "remote")
+	unpaid := f.seedJob("Senior Backend Engineer", "Go", "remote")
+	f.saveProfile()
+
+	const setSalary = `UPDATE job_features SET features_json = jsonb_set(features_json, '{salary}',
+		'{"min":100,"max":null,"currency":"USD","period":"year","basis":"gross"}') WHERE job_id = $1`
+	if _, err := f.pool.Exec(context.Background(), setSalary, paid); err != nil {
+		t.Fatal(err)
+	}
+
+	f.mustSend(http.StatusOK, http.MethodPatch, "/v1/jobs/"+unpaid.String()+"/status", `{"status":"saved"}`)
+
+	got := decodeList(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs", "").Body)
+	if got.Total == nil || *got.Total != 2 || got.Counts == nil || *got.Counts != (struct {
+		All   int `json:"all"`
+		New   int `json:"new"`
+		Saved int `json:"saved"`
+	}{All: 2, New: 1, Saved: 1}) || got.Country == nil || *got.Country != "CL" {
+		t.Fatalf("total %v counts %+v country %v", got.Total, got.Counts, got.Country)
+	}
+
+	for _, j := range got.Jobs {
+		if j.Seniority == nil || *j.Seniority != "senior" || j.WorkMode == nil || *j.WorkMode != "remote" ||
+			j.Eligibility == nil || *j.Eligibility != "eligible" || j.Analysis.BreakdownMax == nil ||
+			len(*j.Analysis.BreakdownMax) != len(j.Analysis.Breakdown) {
+			t.Fatalf("facts missing on %+v", j)
+		}
+
+		if (j.Id == paid) != (j.Salary != nil) || (j.Salary != nil && (*j.Salary.Min != 100 || j.Salary.Max != nil)) {
+			t.Fatalf("salary on %s = %+v", j.Id, j.Salary)
+		}
+	}
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/preferences", `{"include_no_salary":false}`)
+
+	if body := f.mustSend(
+		http.StatusOK,
+		http.MethodGet,
+		"/v1/me/preferences",
+		"",
+	); !strings.Contains(
+		body.Body.String(),
+		`"include_no_salary":false`,
+	) {
+		t.Fatalf("preferences = %s", body.Body)
+	}
+
+	got = decodeList(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs", "").Body)
+	if len(got.Jobs) != 1 || got.Jobs[0].Id != paid || *got.Total != 1 || got.Counts.All != 1 || got.Counts.Saved != 0 {
+		t.Fatalf("with include_no_salary off: %+v total %v counts %+v", got.Jobs, got.Total, got.Counts)
+	}
+}
+
+func TestJobs_ApplicationStatusFilter(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	saved := f.seedJob("Senior Backend Engineer", "Go and Postgres", "remote")
+	gone := f.seedJob("Senior Backend Engineer", "Go", "remote")
+	f.seedJob("Senior Backend Engineer", "Go on AWS", "remote") // no status
+	f.saveProfile()
+	f.mustSend(http.StatusOK, http.MethodPatch, "/v1/jobs/"+saved.String()+"/status", `{"status":"saved"}`)
+	f.mustSend(http.StatusOK, http.MethodPatch, "/v1/jobs/"+gone.String()+"/status", `{"status":"discarded"}`)
+
+	ids := func(query string) []uuid.UUID {
+		got := decodeList(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs"+query, "").Body)
+		out := make([]uuid.UUID, 0, len(got.Jobs))
+
+		for _, j := range got.Jobs {
+			out = append(out, j.Id)
+		}
+
+		return out
+	}
+
+	if got := ids(""); len(got) != 2 || slices.Contains(got, gone) {
+		t.Errorf("feed = %v, want 2 jobs without the discarded one", got)
+	}
+
+	if got := ids("?application_status=saved"); len(got) != 1 || got[0] != saved {
+		t.Errorf("saved = %v", got)
+	}
+
+	if got := ids("?application_status=saved,applied,discarded"); len(got) != 2 || !slices.Contains(got, gone) {
+		t.Errorf("saved+discarded = %v, want both", got)
+	}
+
+	// My applications ignores the feed's no-salary preference: none of these jobs publishes a salary.
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/preferences", `{"include_no_salary":false}`)
+
+	if got := ids(""); len(got) != 0 {
+		t.Errorf("feed with include_no_salary off = %v, want none", got)
+	}
+
+	if got := ids("?application_status=saved,applied,discarded"); len(got) != 2 {
+		t.Errorf("applications with include_no_salary off = %v, want both statused jobs", got)
+	}
+}
+
+// Privacy path: a discard reason is returned only to the user who wrote it.
+func TestJobs_DiscardReasonIsOwnerOnly(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.saveProfile()
+	id := f.seedJob("Senior Backend Engineer", "Go", "remote")
+
+	statusPath := "/v1/jobs/" + id.String() + "/status"
+	f.mustSend(http.StatusOK, http.MethodPatch, statusPath, `{"status":"discarded","reason":"salary"}`)
+
+	for _, req := range [][2]string{{http.MethodPut, "/v1/me/profile"}, {http.MethodPut, "/v1/me/preferences"}} {
+		body := jobsCV
+		if req[1] == "/v1/me/preferences" {
+			body = jobsPrefs
+		}
+
+		if rec := f.sendAsAdmin(req[0], req[1], body); rec.Code != http.StatusOK {
+			t.Fatalf("B's %s: %d %s", req[1], rec.Code, rec.Body)
+		}
+	}
+
+	for _, path := range []string{"/v1/jobs/" + id.String(), "/v1/jobs?application_status=discarded", "/v1/jobs"} {
+		rec := f.sendAsAdmin(http.MethodGet, path, "")
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "discard_reason") {
+			t.Fatalf("B's GET %s = %d %s; want 200 without A's discard_reason", path, rec.Code, rec.Body)
 		}
 	}
 }

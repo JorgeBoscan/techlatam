@@ -33,7 +33,6 @@
     "retry": "Try again",
     "loading": "Loading job…",
     "fromPosting": "From the posting",
-    "statusNew": "New",
     "source": "Source: {name} · {attribution} · retrieved {date}",
     "sourcePhone": "{name} · {attribution} · retrieved {date}",
     "applyKit": "Apply kit",
@@ -42,17 +41,65 @@
     "markApplied": "Mark as applied"
   },
   "status": {
+    "new": "New",
     "saved": "Saved",
     "applied": "Applied",
     "interview": "Interview",
     "offer": "Offer",
-    "closed": "Closed"
+    "rejected": "Rejected",
+    "discarded": "Discarded",
+    "closed": "Closed",
+    "discardedWithReason": "Discarded: {reason}"
   },
   "discardDialog": {
     "title": "Discard this job",
-    "body": "Discard {title} at {company}? It will not come back.",
+    "body": "Why are you discarding {title} at {company}? Your answer tunes your ranking. It will not come back.",
     "cancel": "Cancel",
     "confirm": "Discard",
-    "close": "Close"
+    "close": "Close",
+    "reasonLegend": "Reason"
+  },
+  "facts": {
+    "mode": {
+      "remote": "Remote",
+      "hybrid": "Hybrid",
+      "onsite": "On-site"
+    },
+    "eligibility": {
+      "eligible": "Eligible",
+      "restricted": "Restricted"
+    },
+    "rows": {
+      "location": "Location",
+      "workMode": "Work mode",
+      "salary": "Salary",
+      "seniority": "Seniority"
+    },
+    "salary": {
+      "range": "{currency} {min}–{max}",
+      "from": "{currency} {min}+",
+      "upTo": "Up to {currency} {max}",
+      "period": {
+        "year": "/yr",
+        "month": "/mo",
+        "week": "/wk",
+        "day": "/day",
+        "hour": "/hr"
+      }
+    },
+    "eligibilityIn": {
+      "eligible": "{country} eligible",
+      "restricted": "{country} restricted"
+    }
+  },
+  "discardReason": {
+    "salary": "Salary too low",
+    "role": "Not my role",
+    "seniority": "Wrong seniority",
+    "skills": "Missing skills",
+    "location": "Location or time zone",
+    "company": "Company not for me",
+    "applied_elsewhere": "Already applied elsewhere",
+    "other": "Other"
   }
 }

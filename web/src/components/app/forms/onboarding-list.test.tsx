@@ -18,6 +18,7 @@ let mockJobListResult: {
   isLoading: boolean;
   error: Error | null;
   hasNextPage?: boolean;
+  meta?: { total?: number };
 };
 let mockSessionData: Session | undefined;
 
@@ -28,7 +29,7 @@ vi.mock("next/navigation", () => ({
 // Only the list is mocked; the job card's own status hooks stay real (they need the query client below).
 vi.mock("@/lib/queries/jobs", async (importOriginal) => ({
   ...(await importOriginal<JobsModule>()),
-  useJobList: () => mockJobListResult,
+  useJobList: () => ({ meta: {}, ...mockJobListResult }),
 }));
 
 vi.mock("@/lib/queries/me", () => ({
@@ -120,8 +121,13 @@ describe("OnboardingList (T067) — the first ranked list and Go to Today", () =
     expect(screen.getByText(/We found 2 jobs you can apply to/)).not.toBeNull();
     unmount();
     mockJobListResult = { jobs: [job()], isLoading: false, error: null, hasNextPage: true };
-    render(<OnboardingList locale="en" />);
+    const second = render(<OnboardingList locale="en" />);
     expect(screen.getByText(/We found 1\+ jobs/)).not.toBeNull();
+    second.unmount();
+    // The response's total wins over the loaded count (OnboardingList.dc.html "We found [N] jobs").
+    mockJobListResult = { jobs: [job()], isLoading: false, error: null, hasNextPage: true, meta: { total: 1234 } };
+    render(<OnboardingList locale="en" />);
+    expect(screen.getByText(/We found 1,234 jobs/)).not.toBeNull();
   });
 
   it("offers the assistant card, linking to Connect your AI", () => {

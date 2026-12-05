@@ -58,6 +58,14 @@ func TestSetStatus_StoresEveryApplicationStatus(t *testing.T) {
 		}
 
 		row, found := e.userJob(e.user, job)
+		if status == StatusNew { // "new" clears the user's row
+			if found {
+				t.Fatalf("after %q the user still has a row: %+v", status, row)
+			}
+
+			continue
+		}
+
 		if !found || row.status == nil || *row.status != status || row.reason != nil {
 			t.Fatalf("after %q: row = %+v, found %v", status, row, found)
 		}
@@ -68,7 +76,7 @@ func TestSetStatus_RefusesAnUnknownStatusAndAnUnknownJob(t *testing.T) {
 	e := newEnv(t)
 	job := e.seed(jobSpec{})
 
-	for _, status := range []string{"", "SAVED", "rejected", "saved ", "discarded"} {
+	for _, status := range []string{"", "SAVED", "closed", "saved ", "Discarded"} {
 		if err := e.setStatus(job, status, nil); !errors.Is(err, ErrInvalidStatus) {
 			t.Errorf("SetStatus(%q) = %v, want ErrInvalidStatus", status, err)
 		}
@@ -113,13 +121,13 @@ func TestSetStatus_NeverWritesAScoreColumn(t *testing.T) {
 	}
 }
 
-// Spec A3: a reason discards the job; an empty or absent reason clears it.
+// A discarded job leaves the lists; the reason is kept only with `discarded`; any other status brings it back.
 func TestSetStatus_ReasonDiscardsAndEmptyClears(t *testing.T) {
 	e := newEnv(t)
 	e.saveProfile(defaultProfile)
 	job := e.seed(jobSpec{title: "Senior Backend Engineer", summary: "Go and Postgres"})
 
-	if err := e.setStatus(job, "closed", str("  not for me\x00\x1b[31m\t ")); err != nil {
+	if err := e.setStatus(job, "discarded", str("  not for me\x00\x1b[31m\t ")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -132,18 +140,18 @@ func TestSetStatus_ReasonDiscardsAndEmptyClears(t *testing.T) {
 		t.Fatalf("a discarded job is still listed: %v", got)
 	}
 
-	for _, empty := range []*string{nil, str(""), str("  \t ")} {
-		if err := e.setStatus(job, "saved", empty); err != nil {
+	for _, reason := range []*string{nil, str(""), str("  \t "), str("kept?")} {
+		if err := e.setStatus(job, "saved", reason); err != nil {
 			t.Fatal(err)
 		}
 
 		if row, _ := e.userJob(e.user, job); row.reason != nil {
-			t.Fatalf("reason %v left %q stored", empty, *row.reason)
+			t.Fatalf("reason %v left %q stored", reason, *row.reason)
 		}
 	}
 
 	if got := ids(e.list(Query{})); len(got) != 1 {
-		t.Fatalf("after clearing the reason the job should list again, got %v", got)
+		t.Fatalf("after moving it to saved the job should list again, got %v", got)
 	}
 }
 
@@ -151,7 +159,7 @@ func TestSetStatus_ReasonIsLimitedTo500Characters(t *testing.T) {
 	e := newEnv(t)
 	job := e.seed(jobSpec{})
 
-	if err := e.setStatus(job, "closed", str(strings.Repeat("é", 800))); err != nil {
+	if err := e.setStatus(job, "discarded", str(strings.Repeat("é", 800))); err != nil {
 		t.Fatal(err)
 	}
 
@@ -194,7 +202,7 @@ func TestSetStatus_AnotherUsersViewIsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := e.setStatus(job, "closed", str("nope")); err != nil {
+	if err := e.setStatus(job, "discarded", str("nope")); err != nil {
 		t.Fatal(err)
 	}
 

@@ -99,7 +99,7 @@ describe.each([
     checkState();
     expect(within(screen.getByRole("tabpanel")).getAllByRole("article").length).toBeGreaterThan(0);
 
-    for (const name of ["Saved", phone ? "All" : "All matches", "New"]) {
+    for (const name of [/^Saved/, phone ? /^All$/ : /^All matches/, /^New/]) {
       await user.click(screen.getByRole("tab", { name }));
       await waitFor(() => {
         expect(screen.getByRole("tab", { name }).getAttribute("aria-selected")).toBe("true");
@@ -138,8 +138,14 @@ describe("Today, desktop (Today.dc.html tl-only-d)", () => {
     renderList(false);
     await loaded();
 
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["New", "Saved", "All matches"]);
-    expect(screen.getByRole("tab", { name: "New" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      expect.stringMatching(/^New \(\d+\)$/),
+      expect.stringMatching(/^Saved \(\d+\)$/),
+      "All matches",
+    ]);
+    // The summary line under the title, from the list response (Today.dc.html).
+    expect(screen.getByText(/^\d+ new jobs for you · updated .+ · eligibility checked for Argentina$/)).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^New/ }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByLabelText("Sort")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Filters/ })).toBeNull();
   });

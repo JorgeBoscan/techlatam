@@ -20,14 +20,14 @@ const maxReasonRunes = 500
 
 // ApplicationStatuses are the values of the contract's ApplicationStatus enum (api/openapi.yaml). A test in
 // internal/httpapi keeps this list equal to the generated type; this package cannot import it.
-var ApplicationStatuses = []string{"saved", "applied", "interview", "offer", "closed"}
+var ApplicationStatuses = []string{"new", "saved", "applied", "interview", "offer", "rejected", "discarded"}
 
 // ErrInvalidStatus means the status is not one of ApplicationStatuses.
 var ErrInvalidStatus = errors.New("jobs: invalid status")
 
-// SetStatus stores the user's application status for a job. A non-empty reason is stored as the discard
-// reason, which removes the job from the user's lists; an empty or absent one clears it. It writes status,
-// discard_reason and updated_at of the user's own user_jobs row and nothing else: never a score (spec C-003).
+// SetStatus stores the user's application status for a job. `new` deletes the user's own row (no status); any
+// other status upserts it. The optional reason is kept only with `discarded` and cleared otherwise. It writes
+// the user's own user_jobs row and nothing else: never a score (spec C-003).
 // A closed job can still be given a status; an unknown or unparsed one is ErrNotFound.
 func (s *Service) SetStatus(ctx context.Context, userID, jobID uuid.UUID, status string, reason *string) error {
 	if !slices.Contains(ApplicationStatuses, status) {
@@ -45,10 +45,19 @@ func (s *Service) SetStatus(ctx context.Context, userID, jobID uuid.UUID, status
 		return fmt.Errorf("jobs: set status: %w", err)
 	}
 
-	err = s.q.UpsertUserJobStatus(ctx, store.UpsertUserJobStatusParams{
-		UserID: pgtype.UUID{Bytes: userID, Valid: true}, JobID: pgtype.UUID{Bytes: jobID, Valid: true},
-		Status: pgtype.Text{String: status, Valid: true}, DiscardReason: cleanReason(reason),
-	})
+	uid, jid := pgtype.UUID{Bytes: userID, Valid: true}, pgtype.UUID{Bytes: jobID, Valid: true}
+	if status == StatusNew {
+		err = s.q.DeleteUserJob(ctx, store.DeleteUserJobParams{UserID: uid, JobID: jid})
+	} else {
+		keep := pgtype.Text{}
+		if status == StatusDiscarded {
+			keep = cleanReason(reason)
+		}
+
+		err = s.q.UpsertUserJobStatus(ctx, store.UpsertUserJobStatusParams{
+			UserID: uid, JobID: jid, Status: pgtype.Text{String: status, Valid: true}, DiscardReason: keep,
+		})
+	}
 	if err != nil {
 		return fmt.Errorf("jobs: set status: %w", err)
 	}

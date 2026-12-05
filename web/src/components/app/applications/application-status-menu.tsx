@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { JobDiscardDialog } from "@/components/app/job/discard-dialog";
+import { DISCARD_REASONS } from "@/components/app/job/discard-reasons";
 import { useJobStatus } from "@/components/app/job/use-job-status";
 import {
   DropdownMenuContent,
@@ -21,6 +22,13 @@ import { APPLICATION_STATUS_ORDER, type ApplicationStatus } from "./status";
 
 type Job = components["schemas"]["Job"];
 
+/** Applications.dc.html's chip: "Discarded: salary" for a known reason key; an unknown or free-text one reads "Discarded". */
+function chipLabel(locale: Locale, job: Job, status: ApplicationStatus): string {
+  const reason = DISCARD_REASONS.find((key) => key === job.discard_reason);
+  if (status !== "discarded" || !reason) return t(locale, "job", `status.${status}`);
+  return t(locale, "job", "status.discardedWithReason", { reason: t(locale, "job", `discardReason.${reason}`) });
+}
+
 /**
  * The board/list card's own move control (T082 step 2), drawn as the design's `chip` pill with a chevron (the
  * design draws the status as a label; no render shows a move control, so this is built from the same chip): a dropdown
@@ -29,7 +37,7 @@ type Job = components["schemas"]["Job"];
  * navigation, type-ahead and Escape-to-close all come for free — this
  * is the whole interaction (R8: a menu, never drag-and-drop).
  *
- * Selecting "closed" routes through the same discard confirmation
+ * Selecting "discarded" routes through the same discard confirmation
  * `job-status-select.tsx` (the detail view's control) already uses,
  * for the same reason: dismissal is the one destructive-feeling
  * transition in the set.
@@ -59,7 +67,7 @@ export function ApplicationStatusMenu({
   }, [job.id]);
 
   function moveTo(next: ApplicationStatus): void {
-    if (next === "closed") {
+    if (next === "discarded") {
       setDiscardOpen(true);
       return;
     }
@@ -68,7 +76,7 @@ export function ApplicationStatusMenu({
   }
 
   const otherStatuses = APPLICATION_STATUS_ORDER.filter((candidate) => candidate !== status);
-  const statusLabel = t(locale, "job", `status.${status}`);
+  const statusLabel = chipLabel(locale, job, status);
 
   return (
     <>
@@ -113,9 +121,9 @@ export function ApplicationStatusMenu({
         title={job.title}
         company={job.company}
         locale={locale}
-        onConfirm={() => {
+        onConfirm={(reason) => {
           markPendingFocus(job.id);
-          setStatus("closed");
+          setStatus("discarded", reason);
         }}
       />
     </>

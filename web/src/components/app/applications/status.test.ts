@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { APPLICATION_STATUS_ORDER } from "./status";
 
 describe("APPLICATION_STATUS_ORDER (T081)", () => {
-  it("is the contract's five statuses, in the contract's own order", () => {
-    expect(APPLICATION_STATUS_ORDER).toEqual(["saved", "applied", "interview", "offer", "closed"]);
+  it("is the contract's six statuses, in the contract's own order", () => {
+    expect(APPLICATION_STATUS_ORDER).toEqual(["saved", "applied", "interview", "offer", "rejected", "discarded"]);
   });
 
   it("has no duplicate status", () => {

@@ -38,6 +38,7 @@ export type PreferencesFieldsState = Pick<
   | "salaryPeriod"
   | "salaryBasis"
   | "excludeKeywords"
+  | "includeNoSalary"
 >;
 
 /**
@@ -233,11 +234,22 @@ function SalaryRow({ locale, variant, state, onChange, salaryError }: Readonly<P
 export function PreferencesFields(props: Readonly<PreferencesFieldsProps>): ReactElement {
   const { locale, variant, state, onChange } = props;
   const onboarding = variant === "onboarding";
+  const compact = useIsPhone() !== true;
   return (
     <div className={cn("flex flex-col", onboarding ? "gap-[18px]" : "gap-4")}>
       <LocationRow {...props} />
       <CheckboxFieldsets {...props} />
       <SalaryRow {...props} />
+      {onboarding && (
+        <CheckboxRow
+          compact={compact}
+          label={t(locale, "onboarding", "preferences.includeNoSalary")}
+          checked={state.includeNoSalary}
+          onChange={(on) => {
+            onChange({ includeNoSalary: on });
+          }}
+        />
+      )}
       <TagInput
         label={t(locale, "onboarding", onboarding ? "preferences.excludedLabel" : "profilePage.excludedLabel")}
         description={t(locale, "onboarding", "preferences.excludedHint")}

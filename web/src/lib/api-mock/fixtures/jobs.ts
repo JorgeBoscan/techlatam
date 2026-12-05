@@ -102,6 +102,8 @@ function source(index: number): Source {
   };
 }
 
+const maxPoints = (key: string): number => (key === "skills_match" ? 40 : 25);
+
 function analysis(index: number, includeSalaryMatch: boolean): Analysis {
   const breakdown: Record<string, number> = {
     skills_match: Math.round(((index + 1) * 7) % 100) / 100,
@@ -112,16 +114,26 @@ function analysis(index: number, includeSalaryMatch: boolean): Analysis {
   }
   const roleFamily = at(ROLE_FAMILIES, index % ROLE_FAMILIES.length);
   const seniority = at(SENIORITIES, index % SENIORITIES.length);
+  // Points over each component's maximum ("22 / 25"): `breakdown` holds the points, `breakdown_max` the ceilings.
+  const breakdownMax: Record<string, number> = Object.fromEntries(
+    Object.keys(breakdown).map((key) => [key, maxPoints(key)]),
+  );
+  const points: Record<string, number> = Object.fromEntries(
+    Object.entries(breakdown).map(([key, fraction]) => [key, Math.round(fraction * maxPoints(key))]),
+  );
   return {
-    // The contract's score is an integer 0 to 100 (schemas/analysis.v1.json); `breakdown` values stay fractions.
+    // The contract's score is an integer 0 to 100 (schemas/analysis.v1.json); `breakdown` holds points out of `breakdown_max`.
     score: ((index + 1) * 11) % 101,
-    breakdown,
+    breakdown: points,
+    breakdown_max: breakdownMax,
     confidence: index % 2 === 0 ? "high" : "medium",
     why: `Matches ${roleFamily} work at the ${seniority} level.`,
   };
 }
 
 const TOTAL_JOBS = 45;
+const ELIGIBILITIES: NonNullable<Job["eligibility"]>[] = ["eligible", "eligible", "restricted", "unknown"];
+const LOCATIONS = ["LATAM", "Buenos Aires, Argentina", "São Paulo, Brazil", "Mexico City, Mexico"];
 
 export const ADVERSARIAL_TEXT_JOB_ID = jobId(0);
 export const LONG_TITLE_JOB_ID = jobId(1);
@@ -159,7 +171,12 @@ function buildRecord(index: number): JobRecord {
     summary: `A ${workMode.replace("_", "-")} ${roleFamily} position for a ${seniority} candidate (fixture #${String(index)}).`,
     source: source(index),
     analysis: analysis(index, hasSalary),
+    work_mode: workMode === "on_site" ? "onsite" : workMode,
+    seniority,
+    eligibility: at(ELIGIBILITIES, index % ELIGIBILITIES.length),
   };
+  // Like the real API, a fact the posting doesn't give is absent, not empty.
+  if (index % 6 !== 4) job.location = at(LOCATIONS, index % LOCATIONS.length);
 
   const record: JobRecord = {
     job,
@@ -171,6 +188,7 @@ function buildRecord(index: number): JobRecord {
   };
   if (hasSalary) {
     record.salary = 2500 + index * 73;
+    job.salary = { min: record.salary, max: record.salary + 1000, currency: "USD", period: "month" };
   }
   return record;
 }
@@ -195,11 +213,9 @@ at(records, 1).job = {
   company: "A Very Long Subsidiary Holding Company Name That Keeps Going For Testing Purposes, S.A. de C.V.",
 };
 
-// T028 — "no summary and no analysis": delete rather than destructure-and-
-// discard, so there is no unused-variable to silence.
-const noSummaryNoAnalysisJob: Job = { ...at(records, 2).job };
-delete noSummaryNoAnalysisJob.summary;
-delete noSummaryNoAnalysisJob.analysis;
+// T028 — "no summary, no analysis and no facts": only the fields every job has.
+const bare = at(records, 2).job;
+const noSummaryNoAnalysisJob: Job = { id: bare.id, title: bare.title, company: bare.company, source: bare.source };
 at(records, 2).job = noSummaryNoAnalysisJob;
 
 export const jobRecords: JobRecord[] = records;

@@ -103,6 +103,31 @@ components:
         # the job. See `ApplicationStatus` for the value set and how it
         # differs from the `GET /v1/jobs` `status` filter.
         status: { $ref: '#/components/schemas/ApplicationStatus' }
+        discard_reason:
+          type: string
+          maxLength: 500
+          description: The user's own discard reason; only with `discarded`, only to its owner.
+        # Parsed facts (job_features), each absent when unknown. location is
+        # the source's own place text: third-party data, sanitized and capped.
+        work_mode: { type: string, enum: [remote, hybrid, onsite] }
+        seniority: { type: string, maxLength: 200 }
+        location:
+          type: string
+          maxLength: 200
+          description: >-
+            Not served yet (DECISIONS 2026-12-05): no source location is
+            stored; a follow-up after v0-13 fills it.
+        eligibility: { type: string, enum: [eligible, restricted, unknown] }
+        salary:
+          type: object
+          additionalProperties: false
+          description: Present only when the posting publishes a minimum or a maximum.
+          required: [currency, period]
+          properties:
+            min: { type: number, minimum: 0, nullable: true }
+            max: { type: number, minimum: 0, nullable: true }
+            currency: { type: string, pattern: '^([A-Z]{3}|unknown)$' }
+            period: { type: string, enum: [year, month, week, day, hour, unknown] }
       x-provisional: true
 
     Session:
@@ -240,12 +265,21 @@ components:
           type: array
           maxItems: 30
           items: { type: string, maxLength: 100 }
+        include_no_salary:
+          type: boolean
+          description: >-
+            When false, jobs that publish no salary are hidden from Today,
+            GET /v1/jobs and MCP list_new_jobs (not ranked lower). Absent
+            means true. Decided by the maintainer 2026-12-05.
       x-provisional: true
 
     ApplicationStatus:
       type: string
-      enum: [saved, applied, interview, offer, closed]
+      enum: [new, saved, applied, interview, offer, rejected, discarded]
       description: >-
+        The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the
+        user's status; a `discarded` job leaves the feed and can be moved
+        back.
         The single definition of the applications-board status set
         (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s
         request and response. Distinct from the `GET /v1/jobs` `status`
@@ -671,8 +705,10 @@ paths:
       description: >-
         v0 applies `work_mode`, `seniority`, `min_salary`, `q`, `status=saved`
         and `sort`; `status=new` returns jobs the user has not set a status on;
-        `role_family`, `employment_type`, `language` and `application_status`
-        are accepted and not applied yet.
+        `application_status` (only jobs whose stored status is listed; listing
+        `discarded` returns discarded jobs, which the feed otherwise hides);
+        `role_family`, `employment_type` and `language` are accepted and not
+        applied yet.
       security: [{ cognitoSession: [] }, { personalToken: [] }]
       parameters:
         - $ref: '#/components/parameters/Cursor'
@@ -697,7 +733,7 @@ paths:
           explode: false
           schema:
             type: array
-            maxItems: 5
+            maxItems: 7
             items: { $ref: '#/components/schemas/ApplicationStatus' }
         - name: q
           in: query
@@ -768,6 +804,28 @@ paths:
                     type: string
                     nullable: true
                     description: Absent or null at the end of the list.
+                  total:
+                    type: integer
+                    minimum: 0
+                    description: Matches for this query across all pages.
+                  counts:
+                    type: object
+                    additionalProperties: false
+                    required: [new, saved, all]
+                    description: The Today tab counts, with the query's other filters applied.
+                    properties:
+                      new: { type: integer, minimum: 0 }
+                      saved: { type: integer, minimum: 0 }
+                      all: { type: integer, minimum: 0 }
+                  updated_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    description: When the jobs were last refreshed; null before the first run.
+                  country:
+                    type: string
+                    pattern: '^[A-Z]{2}$'
+                    description: The country eligibility was checked for (the user's).
                 x-provisional: true
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/ProfileRequired' }
@@ -802,8 +860,8 @@ paths:
       tags: [jobs]
       operationId: updateJobStatus
       summary: >-
-        Move a job on the applications board (F9). The status value set is
-        the matching lane's design.
+        Set the user's status for a job (F9), from the website or a personal
+        token. Writes only the caller's own row.
       security: [{ cognitoSession: [] }, { personalToken: [] }]
       parameters:
         - name: id
@@ -820,6 +878,10 @@ paths:
               required: [status]
               properties:
                 status: { $ref: '#/components/schemas/ApplicationStatus' }
+                reason:
+                  type: string
+                  maxLength: 500
+                  description: Optional discard reason; kept only with `discarded`.
       responses:
         '200':
           description: >-
@@ -836,7 +898,8 @@ paths:
                   status: { $ref: '#/components/schemas/ApplicationStatus' }
                   updated_at: { type: string, format: date-time }
                 x-provisional: true
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
 

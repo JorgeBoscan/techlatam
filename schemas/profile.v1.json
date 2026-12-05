@@ -170,6 +170,10 @@
       },
       "additionalProperties": false
     },
+    "include_no_salary": {
+      "type": "boolean",
+      "description": "When false, jobs that publish no salary are hidden (Today, GET /v1/jobs, list_new_jobs). Absent means true."
+    },
     "exclude_keywords": {
       "type": "array",
       "maxItems": 30,

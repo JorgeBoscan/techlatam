@@ -38,23 +38,25 @@ beforeEach(() => {
 });
 
 describe("JobStatusSelect (JobDetail.dc.html select#status)", () => {
-  it("starts on New and offers the contract's statuses after it", async () => {
+  it("starts on New and offers the seven statuses", async () => {
     await renderSelect();
     await waitFor(() => {
-      expect(control().value).toBe("");
+      expect(control().value).toBe("new");
     });
-    expect(optionNames()).toEqual(["New", "Saved", "Applied", "Interview", "Offer", "Closed"]);
+    expect(optionNames()).toEqual(["New", "Saved", "Applied", "Interview", "Offer", "Rejected", "Discarded"]);
   });
 
-  it("only offers New while the job has no status (the contract cannot unset one)", async () => {
+  it("can move a job back to New, and a discarded job back out of Discarded", async () => {
     const user = userEvent.setup();
     await renderSelect();
-    expect(control().options[0]?.disabled).toBe(false);
     await user.selectOptions(control(), "saved");
     await waitFor(() => {
       expect(control().value).toBe("saved");
     });
-    expect(control().options[0]?.disabled).toBe(true);
+    await user.selectOptions(control(), "new");
+    await waitFor(() => {
+      expect(control().value).toBe("new");
+    });
   });
 
   it("is a 44 px native select with a visible Status label", async () => {
@@ -63,13 +65,13 @@ describe("JobStatusSelect (JobDetail.dc.html select#status)", () => {
     expect(screen.getByText("Status").tagName).toBe("LABEL");
   });
 
-  it("Closed asks for confirmation first, and cancelling leaves the status alone", async () => {
+  it("Discarded asks for confirmation first, and cancelling leaves the status alone", async () => {
     const user = userEvent.setup();
     await renderSelect();
-    await user.selectOptions(control(), "closed");
+    await user.selectOptions(control(), "discarded");
     expect(screen.getByRole("dialog", { name: "Discard this job" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(control().value).toBe("");
+    expect(control().value).toBe("new");
   });
 
   // Radix returns focus to a trigger; this dialog is controlled and has none, so the select takes it back
@@ -84,7 +86,7 @@ describe("JobStatusSelect (JobDetail.dc.html select#status)", () => {
     it(`returns focus to the Status select when the dialog is closed with ${name}`, async () => {
       const user = userEvent.setup();
       await renderSelect();
-      await user.selectOptions(control(), "closed");
+      await user.selectOptions(control(), "discarded");
       await screen.findByRole("dialog", { name: "Discard this job" });
       await close(user);
       await waitFor(() => {
@@ -106,7 +108,7 @@ describe("JobStatusSelect (JobDetail.dc.html select#status)", () => {
       expect(control().getAttribute("aria-disabled")).toBe("true");
     });
     expect(control().disabled).toBe(false);
-    await user.selectOptions(control(), "closed");
+    await user.selectOptions(control(), "discarded");
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => {
       expect(control().getAttribute("aria-disabled")).toBeNull();

@@ -6,12 +6,14 @@ import { useSetJobStatus } from "@/lib/queries/jobs";
 import { keys } from "@/lib/queries/keys";
 import type { components } from "@/types/api";
 
+import type { DiscardReason } from "./discard-reasons";
+
 type ApplicationStatus = components["schemas"]["ApplicationStatus"];
 
 export interface JobStatusApi {
   /** `undefined` means "no status set" (the job is still in Today's "New" tab). */
   readonly status: ApplicationStatus | undefined;
-  readonly setStatus: (status: ApplicationStatus) => void;
+  readonly setStatus: (status: ApplicationStatus, reason?: DiscardReason) => void;
   readonly isPending: boolean;
   /**
    * `true` right after a change fails, until the next `setStatus` call —
@@ -65,8 +67,8 @@ export function useJobStatus(jobId: string): JobStatusApi {
   return {
     // eslint-disable-next-line security/detect-object-injection -- `jobId` identifies the job this hook was called for, not external input used to probe arbitrary keys.
     status: statusesQuery.data?.[jobId],
-    setStatus: (status: ApplicationStatus) => {
-      mutation.mutate({ id: jobId, status });
+    setStatus: (status: ApplicationStatus, reason?: DiscardReason) => {
+      mutation.mutate({ id: jobId, status, ...(reason ? { reason } : {}) });
     },
     isPending: mutation.isPending,
     isError: mutation.isError,

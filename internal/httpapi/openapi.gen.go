@@ -21,9 +21,11 @@ import (
 // Defines values for ApplicationStatus.
 const (
 	ApplicationStatusApplied   ApplicationStatus = "applied"
-	ApplicationStatusClosed    ApplicationStatus = "closed"
+	ApplicationStatusDiscarded ApplicationStatus = "discarded"
 	ApplicationStatusInterview ApplicationStatus = "interview"
+	ApplicationStatusNew       ApplicationStatus = "new"
 	ApplicationStatusOffer     ApplicationStatus = "offer"
+	ApplicationStatusRejected  ApplicationStatus = "rejected"
 	ApplicationStatusSaved     ApplicationStatus = "saved"
 )
 
@@ -32,13 +34,89 @@ func (e ApplicationStatus) Valid() bool {
 	switch e {
 	case ApplicationStatusApplied:
 		return true
-	case ApplicationStatusClosed:
+	case ApplicationStatusDiscarded:
 		return true
 	case ApplicationStatusInterview:
 		return true
+	case ApplicationStatusNew:
+		return true
 	case ApplicationStatusOffer:
 		return true
+	case ApplicationStatusRejected:
+		return true
 	case ApplicationStatusSaved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobEligibility.
+const (
+	JobEligibilityEligible   JobEligibility = "eligible"
+	JobEligibilityRestricted JobEligibility = "restricted"
+	JobEligibilityUnknown    JobEligibility = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the JobEligibility enum.
+func (e JobEligibility) Valid() bool {
+	switch e {
+	case JobEligibilityEligible:
+		return true
+	case JobEligibilityRestricted:
+		return true
+	case JobEligibilityUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobSalaryPeriod.
+const (
+	JobSalaryPeriodDay     JobSalaryPeriod = "day"
+	JobSalaryPeriodHour    JobSalaryPeriod = "hour"
+	JobSalaryPeriodMonth   JobSalaryPeriod = "month"
+	JobSalaryPeriodUnknown JobSalaryPeriod = "unknown"
+	JobSalaryPeriodWeek    JobSalaryPeriod = "week"
+	JobSalaryPeriodYear    JobSalaryPeriod = "year"
+)
+
+// Valid indicates whether the value is a known member of the JobSalaryPeriod enum.
+func (e JobSalaryPeriod) Valid() bool {
+	switch e {
+	case JobSalaryPeriodDay:
+		return true
+	case JobSalaryPeriodHour:
+		return true
+	case JobSalaryPeriodMonth:
+		return true
+	case JobSalaryPeriodUnknown:
+		return true
+	case JobSalaryPeriodWeek:
+		return true
+	case JobSalaryPeriodYear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobWorkMode.
+const (
+	Hybrid JobWorkMode = "hybrid"
+	Onsite JobWorkMode = "onsite"
+	Remote JobWorkMode = "remote"
+)
+
+// Valid indicates whether the value is a known member of the JobWorkMode enum.
+func (e JobWorkMode) Valid() bool {
+	switch e {
+	case Hybrid:
+		return true
+	case Onsite:
+		return true
+	case Remote:
 		return true
 	default:
 		return false
@@ -266,6 +344,9 @@ type Analysis struct {
 	// Breakdown Per-component score contributions; component names come from config (ARCHITECTURE §10), so they are not enumerated here.
 	Breakdown map[string]float32 `json:"breakdown"`
 
+	// BreakdownMax Each breakdown component's maximum points, same keys as breakdown, so a bar reads '22 / 25'. Optional for older payloads.
+	BreakdownMax *map[string]int `json:"breakdown_max,omitempty"`
+
 	// Confidence Share of the job's fields that are known (ARCHITECTURE §10); the matching mission decides the exact value set, so this schema only bounds the string rather than enumerating it.
 	Confidence string `json:"confidence"`
 	Score      int    `json:"score"`
@@ -274,7 +355,7 @@ type Analysis struct {
 	Why string `json:"why"`
 }
 
-// ApplicationStatus The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+// ApplicationStatus The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
 type ApplicationStatus string
 
 // Error The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
@@ -302,18 +383,44 @@ type Error struct {
 // Job A job as returned anywhere. `source` is REQUIRED (FR-008). All third-party text is data only, sanitized and length-limited.
 type Job struct {
 	// Analysis Our own ranking assessment of a job (ARCHITECTURE §10, §11; data-model.md §4). Always a sibling of source, never nested inside it: keeping the publisher's facts (source.v1) apart from our opinion (this schema) is what makes 'always disclose the source' a checkable invariant rather than a convention. breakdown is a bounded map rather than enumerated keys because its components are config-driven weights (ARCHITECTURE §10), not a fixed set this schema can name.
-	Analysis *Analysis          `json:"analysis,omitempty"`
-	Company  string             `json:"company"`
-	Id       openapi_types.UUID `json:"id"`
+	Analysis *Analysis `json:"analysis,omitempty"`
+	Company  string    `json:"company"`
+
+	// DiscardReason The user's own discard reason; only with `discarded`, only to its owner.
+	DiscardReason *string            `json:"discard_reason,omitempty"`
+	Eligibility   *JobEligibility    `json:"eligibility,omitempty"`
+	Id            openapi_types.UUID `json:"id"`
+
+	// Location Not served yet (DECISIONS 2026-12-05): no source location is stored; a follow-up after v0-13 fills it.
+	Location *string `json:"location,omitempty"`
+
+	// Salary Present only when the posting publishes a minimum or a maximum.
+	Salary *struct {
+		Currency string          `json:"currency"`
+		Max      *float32        `json:"max,omitempty"`
+		Min      *float32        `json:"min,omitempty"`
+		Period   JobSalaryPeriod `json:"period"`
+	} `json:"salary,omitempty"`
+	Seniority *string `json:"seniority,omitempty"`
 
 	// Source The attribution object required on every job-shaped payload returned anywhere in the system (ARCHITECTURE §11, data-model.md §4, charter: 'always disclose the source'). All five fields are required and additionalProperties is false, so a payload either discloses a complete source or fails validation — there is no partially-attributed job. This object states the publisher's facts only; our own ranking assessment lives in the separate analysis.v1 schema and is never merged in here, which is what makes the attribution guardrail checkable by a validator rather than left to convention (internal/schema/source_contract_test.go).
 	Source Source `json:"source"`
 
-	// Status The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
-	Status  *ApplicationStatus `json:"status,omitempty"`
-	Summary *string            `json:"summary,omitempty"`
-	Title   string             `json:"title"`
+	// Status The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+	Status   *ApplicationStatus `json:"status,omitempty"`
+	Summary  *string            `json:"summary,omitempty"`
+	Title    string             `json:"title"`
+	WorkMode *JobWorkMode       `json:"work_mode,omitempty"`
 }
+
+// JobEligibility defines model for Job.Eligibility.
+type JobEligibility string
+
+// JobSalaryPeriod defines model for Job.Salary.Period.
+type JobSalaryPeriod string
+
+// JobWorkMode defines model for Job.WorkMode.
+type JobWorkMode string
 
 // PersonalToken The list item for `GET /v1/me/tokens`. Never carries the token value — that exists once and only in the `POST /v1/me/tokens` creation response (`PersonalTokenCreated`), which is a distinct schema and not an `allOf` of this one, so a future field added here cannot leak into the list.
 type PersonalToken struct {
@@ -339,8 +446,11 @@ type Preferences struct {
 	Country          *string   `json:"country,omitempty"`
 	Domains          *[]string `json:"domains,omitempty"`
 	ExcludedKeywords *[]string `json:"excluded_keywords,omitempty"`
-	Languages        *[]string `json:"languages,omitempty"`
-	MinSalary        *struct {
+
+	// IncludeNoSalary When false, jobs that publish no salary are hidden from Today, GET /v1/jobs and MCP list_new_jobs (not ranked lower). Absent means true. Decided by the maintainer 2026-12-05.
+	IncludeNoSalary *bool     `json:"include_no_salary,omitempty"`
+	Languages       *[]string `json:"languages,omitempty"`
+	MinSalary       *struct {
 		Amount   float32 `json:"amount"`
 		Currency string  `json:"currency"`
 	} `json:"min_salary,omitempty"`
@@ -512,7 +622,10 @@ type GetJobParams struct {
 
 // UpdateJobStatusJSONBody defines body for UpdateJobStatus for application/json ContentType.
 type UpdateJobStatusJSONBody struct {
-	// Status The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+	// Reason Optional discard reason; kept only with `discarded`.
+	Reason *string `json:"reason,omitempty"`
+
+	// Status The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
 	Status ApplicationStatus `json:"status"`
 }
 
@@ -565,7 +678,7 @@ type ServerInterface interface {
 	// GetJob One job, with its complete `source` object.
 	// (GET /v1/jobs/{id})
 	GetJob(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetJobParams)
-	// UpdateJobStatus Move a job on the applications board (F9). The status value set is the matching lane's design.
+	// UpdateJobStatus Set the user's status for a job (F9), from the website or a personal token. Writes only the caller's own row.
 	// (PATCH /v1/jobs/{id}/status)
 	UpdateJobStatus(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DeleteMe Delete my account (F1, F21 — in v0).
@@ -1523,10 +1636,25 @@ type ListJobsResponseObject interface {
 }
 
 type ListJobs200JSONResponse struct {
+	// Country The country eligibility was checked for (the user's).
+	Country *string `json:"country,omitempty"`
+
+	// Counts The Today tab counts, with the query's other filters applied.
+	Counts *struct {
+		All   int `json:"all"`
+		New   int `json:"new"`
+		Saved int `json:"saved"`
+	} `json:"counts,omitempty"`
 	Jobs []Job `json:"jobs"`
 
 	// NextCursor Absent or null at the end of the list.
 	NextCursor *string `json:"next_cursor,omitempty"`
+
+	// Total Matches for this query across all pages.
+	Total *int `json:"total,omitempty"`
+
+	// UpdatedAt When the jobs were last refreshed; null before the first run.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 func (response ListJobs200JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
@@ -1706,7 +1834,7 @@ type UpdateJobStatusResponseObject interface {
 type UpdateJobStatus200JSONResponse struct {
 	Id openapi_types.UUID `json:"id"`
 
-	// Status The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
+	// Status The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
 	Status    ApplicationStatus `json:"status"`
 	UpdatedAt *time.Time        `json:"updated_at,omitempty"`
 }
@@ -1719,6 +1847,20 @@ func (response UpdateJobStatus200JSONResponse) VisitUpdateJobStatusResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateJobStatus400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateJobStatus400JSONResponse) VisitUpdateJobStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1737,16 +1879,16 @@ func (response UpdateJobStatus401JSONResponse) VisitUpdateJobStatusResponse(w ht
 	return err
 }
 
-type UpdateJobStatus501JSONResponse struct{ NotImplementedJSONResponse }
+type UpdateJobStatus404JSONResponse struct{ NotFoundJSONResponse }
 
-func (response UpdateJobStatus501JSONResponse) VisitUpdateJobStatusResponse(w http.ResponseWriter) error {
+func (response UpdateJobStatus404JSONResponse) VisitUpdateJobStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2766,7 +2908,7 @@ type StrictServerInterface interface {
 	// GetJob One job, with its complete `source` object.
 	// (GET /v1/jobs/{id})
 	GetJob(ctx context.Context, request GetJobRequestObject) (GetJobResponseObject, error)
-	// UpdateJobStatus Move a job on the applications board (F9). The status value set is the matching lane's design.
+	// UpdateJobStatus Set the user's status for a job (F9), from the website or a personal token. Writes only the caller's own row.
 	// (PATCH /v1/jobs/{id}/status)
 	UpdateJobStatus(ctx context.Context, request UpdateJobStatusRequestObject) (UpdateJobStatusResponseObject, error)
 	// DeleteMe Delete my account (F1, F21 — in v0).

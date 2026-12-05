@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { APPLICATION_STATUS_ORDER, CLOSED_STATUSES } from "@/components/app/applications/status";
 import { apiClient } from "@/lib/api-client";
 import { useRouteLocale } from "@/lib/queries/jobs";
 import { type ApplicationsFilters, keys } from "@/lib/queries/keys";
@@ -94,7 +95,14 @@ export function useApplications(filters: ApplicationsFilters = {}): Applications
     queryKey: keys.applications.list({}, locale),
     queryFn: () =>
       apiClient.request("/v1/jobs", "get", {
-        params: { query: { status: "all", limit: APPLICATIONS_FETCH_LIMIT, ...(locale ? { locale } : {}) } },
+        params: {
+          query: {
+            status: "all",
+            application_status: [...APPLICATION_STATUS_ORDER],
+            limit: APPLICATIONS_FETCH_LIMIT,
+            ...(locale ? { locale } : {}),
+          },
+        },
       }),
   });
 
@@ -105,7 +113,7 @@ export function useApplications(filters: ApplicationsFilters = {}): Applications
     .map((job) => ({ job, status: statuses[job.id] }))
     .filter((entry): entry is { job: Job; status: ApplicationStatus } => {
       if (!entry.status) return false;
-      if (!filters.showClosed && entry.status === "closed") return false;
+      if (!filters.showClosed && CLOSED_STATUSES.includes(entry.status)) return false;
       if (filters.status && filters.status.length > 0 && !filters.status.includes(entry.status)) return false;
       if (
         search &&

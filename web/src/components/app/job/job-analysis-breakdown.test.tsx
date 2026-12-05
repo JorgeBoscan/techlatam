@@ -41,4 +41,17 @@ describe("JobAnalysisBreakdown (JobDetail.dc.html, the analysis bars)", () => {
     const { container } = render(<JobAnalysisBreakdown analysis={ANALYSIS} locale="en" />);
     expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
   });
+
+  it("reads 'n / max' from breakdown_max, sizes the bar from it, and keeps the single number for a key without one", () => {
+    const analysis = {
+      ...ANALYSIS,
+      breakdown: { skills_match: 22, location_fit: 0.5 },
+      breakdown_max: { skills_match: 25 },
+    };
+    const { container } = render(<JobAnalysisBreakdown analysis={analysis} locale="en" />);
+    expect(screen.getByText("22 / 25")).toBeTruthy();
+    expect(screen.getByText("50%")).toBeTruthy();
+    const fills = container.querySelectorAll<HTMLElement>(".bg-accent");
+    expect(Array.from(fills, (fill) => fill.style.width)).toEqual(["88%", "50%"]);
+  });
 });

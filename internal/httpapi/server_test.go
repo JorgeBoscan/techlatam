@@ -122,7 +122,7 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		"GET /healthz": true, "GET /v1/me": true,
 		"GET /v1/me/profile": true, "PUT /v1/me/profile": true,
 		"GET /v1/me/preferences": true, "PUT /v1/me/preferences": true,
-		"GET /v1/jobs": true, "GET /v1/jobs/{id}": true,
+		"GET /v1/jobs": true, "GET /v1/jobs/{id}": true, "PATCH /v1/jobs/{id}/status": true,
 		"GET /v1/me/tokens": true, "POST /v1/me/tokens": true, "DELETE /v1/me/tokens/{id}": true,
 	}
 	tested := 0
