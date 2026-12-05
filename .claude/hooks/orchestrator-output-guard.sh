@@ -4,7 +4,7 @@
 # Context re-read is 97.6% of this project's token spend: every tool call re-sends the
 # whole conversation, and whatever a command printed stays in it for every later turn.
 # Subagents carry their own small context and return a short report, so the fix is to
-# delegate rather than to read. See the maintainer notes.
+# delegate rather than to read.
 #
 # Fails open: anything unexpected lets the command run unchanged.
 # Only guards the main checkout; a worktree under .worktrees/ is a lane, where the
