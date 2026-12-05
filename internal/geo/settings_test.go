@@ -187,8 +187,6 @@ func TestSettings_DefaultCountryIsAPlaceFromTheSetting(t *testing.T) {
 }
 
 func TestSettings_RemoteWithoutPlaceChoosesWhatNoPlaceMeans(t *testing.T) {
-	t.Skip("[MAINTAINER] remote_without_place (unknown, worldwide, region + remote_region): " +
-		"new rule logic in the location rules")
 	g := load(t, testAliases, testRegions, rulesWith([]string{"remote"}, nil))
 	decide := func(s Settings) Result {
 		return Decide(g, Evaluate, Input{Locations: []string{"Remote"}, WorkMode: "remote", Settings: &s}, nil)
@@ -215,5 +213,55 @@ func TestSettings_RemoteWithoutPlaceChoosesWhatNoPlaceMeans(t *testing.T) {
 			got.Status,
 			got.Countries,
 		)
+	}
+	// The answer is recorded as coming from the setting, beside the region it gave.
+	if !slices.Equal(got.Reasons, []string{"region", "remote_without_place"}) ||
+		!slices.Equal(got.Regions, []string{"LATAM"}) {
+		t.Errorf(
+			"region LATAM: reasons %v, regions %v; want [region remote_without_place], [LATAM]",
+			got.Reasons,
+			got.Regions,
+		)
+	}
+	if got := decide(Settings{}); got.Status != StatusUnknown || !slices.Equal(got.Reasons, []string{"no_place"}) {
+		t.Errorf("no setting: status %q, reasons %v; want unknown, [no_place]", got.Status, got.Reasons)
+	}
+}
+
+// remote_without_place speaks only for a remote job that names no place: a place the job names, a source country
+// code, or a job that is not remote keeps its own answer.
+func TestSettings_RemoteWithoutPlaceOnlyWhenNoPlace(t *testing.T) {
+	g := load(t, testAliases, testRegions, rulesWith([]string{"remote"}, nil))
+	s := &Settings{RemoteWithoutPlace: "worldwide"}
+	cases := []struct {
+		name string
+		in   Input
+		want []string
+	}{
+		{
+			"a named place",
+			Input{Locations: []string{"Remote - Chile"}, WorkMode: "remote", Settings: s},
+			[]string{"CL"},
+		},
+		{
+			"a source code",
+			Input{Locations: []string{"Remote"}, CountryCodes: []string{"CO"}, WorkMode: "remote", Settings: s},
+			[]string{"CO"},
+		},
+		{"onsite", Input{WorkMode: "onsite", Settings: s}, []string{}},
+		{"hybrid", Input{Locations: []string{"Remote"}, WorkMode: "hybrid", Settings: s}, []string{}},
+		{"an unresolved place", Input{Locations: []string{"Atlantis"}, WorkMode: "remote", Settings: s}, []string{}},
+	}
+	for _, c := range cases {
+		got := Decide(g, Evaluate, c.in, nil)
+		if !slices.Equal(got.Countries, c.want) || slices.Contains(got.Reasons, "remote_without_place") {
+			t.Errorf(
+				"%s: countries %v, reasons %v; want %v and not from the setting",
+				c.name,
+				got.Countries,
+				got.Reasons,
+				c.want,
+			)
+		}
 	}
 }

@@ -17,10 +17,12 @@ const (
 	reasonNoPlace    = "no_place"
 	reasonExclusion  = "exclusion"
 	reasonMissing    = "missing_region"
+	// reasonRemoteWithoutPlace: the places came from the remote_without_place setting, not from the job.
+	reasonRemoteWithoutPlace = "remote_without_place"
 
 	// rulesVersion identifies this code. Change it whenever the rules below change, so that stored results are
 	// re-evaluated (the stored rule set version includes the evaluator's version).
-	rulesVersion = "rules/5"
+	rulesVersion = "rules/6"
 
 	// worldwideRegion is the name of the region that means "anywhere". FR-020 requires the data to hold it.
 	worldwideRegion = "worldwide"
@@ -57,6 +59,7 @@ type outcome struct {
 	excluded   bool // an entry has an exclusion word
 	named      bool // some location part names something, known or not (the source codes are then not used)
 	unknown    bool // the job is unknown whatever else is listed
+	setting    bool // the places came from remote_without_place
 }
 
 func init() { current = Evaluate }
@@ -70,7 +73,33 @@ func evaluate(g *Gazetteer, in Input) Result {
 		o.addLocation(g, location)
 	}
 	o.addCodes(g, in.CountryCodes)
+	o.addRemoteWithoutPlace(g, in)
 	return o.result()
+}
+
+// addRemoteWithoutPlace gives a remote job that names no place, and has no source country code, what its site or
+// company says that means (remote_without_place): worldwide, or its remote_region. "unknown", or no setting, leaves
+// the job unknown. A region the data lacks is a missing region, so the job stays unknown.
+func (o *outcome) addRemoteWithoutPlace(g *Gazetteer, in Input) {
+	if in.WorkMode != "remote" || in.Settings == nil || !o.empty() {
+		return
+	}
+	var region string
+	switch in.Settings.RemoteWithoutPlace {
+	case worldwideRegion: // the setting's value is the region's name
+		region = worldwideRegion
+	case "region":
+		region = in.Settings.RemoteRegion
+	default:
+		return
+	}
+	o.setting = true
+	o.add(g.Lookup(region), region)
+}
+
+// empty reports whether nothing at all was found: no place, known or not, and nothing that makes the job unknown.
+func (o *outcome) empty() bool {
+	return !o.named && !o.unknown && !o.missing && !o.excluded && len(o.countries)+len(o.unresolved) == 0
 }
 
 // addCodes adds the source's own country codes, and only when no location part names a place (spec edge cases:
@@ -271,6 +300,9 @@ func (o *outcome) reasons(eligible bool) []string {
 	}
 	if len(o.unresolved) > 0 {
 		reasons = append(reasons, reasonUnresolved)
+	}
+	if o.setting {
+		reasons = append(reasons, reasonRemoteWithoutPlace)
 	}
 	if len(reasons) == 0 {
 		reasons = append(reasons, reasonNoPlace)

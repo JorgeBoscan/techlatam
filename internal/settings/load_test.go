@@ -25,6 +25,27 @@ func TestLoad_SampleLoads(t *testing.T) {
 	}
 }
 
+// On Get on Board a bare "Remote" means all of Latin America (maintainer, 2026-12-05); a per-company ATS that
+// names no place stays unknown.
+func TestLoad_SampleRemoteWithoutPlacePerSite(t *testing.T) {
+	s := mustLoad(t, os.DirFS("../../data-sample"))
+	gob, err := s.Resolve("getonbrd", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gob.RemoteWithoutPlace.Value != "region" || gob.RemoteRegion.Value != "LATAM" {
+		t.Errorf("getonbrd: remote_without_place %q, remote_region %q; want region, LATAM",
+			gob.RemoteWithoutPlace.Value, gob.RemoteRegion.Value)
+	}
+	lever, err := s.Resolve("lever", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := lever.RemoteWithoutPlace.Value; v != "" && v != "unknown" {
+		t.Errorf("lever: remote_without_place %q; want unset or unknown", v)
+	}
+}
+
 // problems loads fsys and returns the problems of the ValidationError it must fail with.
 func problems(t *testing.T, fsys fstest.MapFS) []settings.Problem {
 	t.Helper()
