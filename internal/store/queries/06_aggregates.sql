@@ -5,3 +5,35 @@
 SELECT date, country, stats_json
 FROM country_stats
 WHERE date = $1 AND country = $2;
+
+-- Coverage page (PRD F9). Every query carries the visibility predicate
+-- literally (visibility_test.go scans for it) and never reads added_jobs (F18).
+
+-- name: CountCoverageByCompany :many
+-- Active companies only. Two active companies with one name merge into one
+-- row: acceptable for a public count of open jobs.
+SELECT c.name, count(*) AS open_jobs
+FROM jobs j
+JOIN companies c ON c.id = j.company_id
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND c.status = 'active'
+GROUP BY c.name
+ORDER BY open_jobs DESC, c.name;
+
+-- name: CountCoverageByBoard :many
+-- No company-status filter: a board's postings belong to `discovered`
+-- board-employer companies (RecordBoardEmployer), so counting is by source.
+SELECT j.source, count(*) AS open_jobs
+FROM jobs j
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND j.source = ANY(sqlc.arg('board_keys')::text[])
+GROUP BY j.source
+ORDER BY open_jobs DESC, j.source;
+
+-- name: CountCoverageTotal :one
+-- Each job once: its company is active, or its source is an enabled board.
+SELECT count(*)
+FROM jobs j
+LEFT JOIN companies c ON c.id = j.company_id
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND (c.status = 'active' OR j.source = ANY(sqlc.arg('board_keys')::text[]));

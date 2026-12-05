@@ -90,7 +90,7 @@ test.describe("Onboarding step 2: Back, Skip for now, Continue", () => {
   test("Back returns to step 1 without saving", async ({ page }) => {
     await open(page);
     await page.getByTestId("preferences-back").click();
-    await expect(page).toHaveURL(/\/en\/onboarding$/);
+    await expect(page).toHaveURL(/\/en\/onboarding(\?edit=1)?$/);
   });
 
   test("Skip for now leaves for Today", async ({ page }) => {

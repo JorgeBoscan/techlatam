@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { assertSupportedLocale } from "@/i18n/locales";
+import { assertSupportedLocale, localePath } from "@/i18n/locales";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 import { CARD_CLASS, CARD_HEADING_CLASS, PageMain, PageTitleBlock } from "../content-page";
@@ -98,6 +98,9 @@ function SourcesTable({ locale }: { readonly locale: Locale }): React.ReactEleme
   );
 }
 
+/** A stand-alone text link (the design's default anchor: accent-text, underlined), 44 px high. */
+const INLINE_LINK_CLASS = "inline-flex min-h-11 items-center self-start text-[14px] text-accent-text underline";
+
 const NOTE_CARD_CLASS = `${CARD_CLASS} flex-[1_1_260px] gap-2`;
 const NOTE_BODY_CLASS = "m-0 text-[14px] leading-[1.6] text-muted";
 
@@ -109,6 +112,9 @@ export default async function SourcesPage({
     <PageMain>
       <PageTitleBlock heading={t(locale, "content", "sources.heading")} intro={t(locale, "content", "sources.intro")} />
       <SourcesTable locale={locale} />
+      <a href={`${localePath(locale)}/coverage`} className={INLINE_LINK_CLASS}>
+        {t(locale, "coverage", "links.fromSources")}
+      </a>
       <div className="flex flex-wrap gap-4">
         <section className={NOTE_CARD_CLASS}>
           <h2 className={CARD_HEADING_CLASS}>{t(locale, "content", "sources.refresh.heading")}</h2>

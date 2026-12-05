@@ -1,0 +1,50 @@
+{
+  "title": "Coverage: countries, job boards and companies we read",
+  "description": "How many open tech jobs TechLatam has right now, by country, job board and company. Counts only, updated daily.",
+  "breadcrumb": "Coverage",
+  "heading": "What we cover",
+  "intro": "The countries, job boards and companies we read jobs from, with how many open jobs each has today.",
+  "updated": "Updated daily · last update {date} · figures only, no job listings",
+  "updatedNoDate": "Updated daily · figures only, no job listings",
+  "stats": {
+    "total": {
+      "label": "Open jobs",
+      "note": "Counted once, across the boards and companies below"
+    },
+    "countries": {
+      "label": "Countries",
+      "note": "With at least one job people there can apply to"
+    },
+    "boards": {
+      "label": "Job boards",
+      "note": "Boards we read right now"
+    },
+    "companies": {
+      "label": "Companies",
+      "note": "With at least one open job"
+    }
+  },
+  "countries": {
+    "heading": "By country",
+    "jobsCount": "{count} jobs"
+  },
+  "boards": {
+    "heading": "By job board",
+    "jobsCount": "{count} jobs"
+  },
+  "companies": {
+    "heading": "By company",
+    "jobsCount": "{count} jobs",
+    "scrollLabel": "Companies with open jobs, scrollable list",
+    "showAll": "Show all ({count})",
+    "showFewer": "Show fewer"
+  },
+  "empty": {
+    "heading": "No numbers yet",
+    "body": "We're still gathering coverage. Check back after the next daily update."
+  },
+  "links": {
+    "fromSources": "See open-job counts for each board and company",
+    "fromCountries": "See every country, board and company we cover"
+  }
+}

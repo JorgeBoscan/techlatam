@@ -65,6 +65,9 @@ export function PublicFooter({ locale }: { readonly locale: Locale }): React.Rea
           <a href={`${root}/sources`} className={linkClass}>
             {t(locale, "nav", "footer.sources")}
           </a>
+          <a href={`${root}/coverage`} className={linkClass}>
+            {t(locale, "nav", "footer.coverage")}
+          </a>
           <a href={`${root}/privacy`} className={linkClass}>
             {t(locale, "nav", "footer.privacyShort")}
           </a>

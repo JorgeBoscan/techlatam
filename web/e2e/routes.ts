@@ -50,6 +50,7 @@ export const ROUTES: Route[] = [
   { path: "/faq", access: "public" },
   { path: "/countries", access: "public" },
   { path: "/sources", access: "public" },
+  { path: "/coverage", access: "public" },
   { path: "/privacy", access: "public" },
   { path: "/terms", access: "public" },
   { path: "/maintenance", access: "public" },
