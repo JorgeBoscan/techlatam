@@ -10,10 +10,7 @@ import (
 	"unicode"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/JorgeBoscan/techlatam/internal/config"
-	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -27,22 +24,6 @@ const (
 type skippedFilter struct{ site, company, setting pgtype.Text }
 
 func init() { commands["skipped"] = skipped } // a command is one registration and its own file
-
-// connect opens the pool from DATABASE_URL. A non-zero code is the exit code
-// after the message has been printed.
-func connect(ctx context.Context) (pool *pgxpool.Pool, closePool func(), code int) {
-	cfg, err := config.Load("DATABASE_URL")
-	if err != nil {
-		say(stderr, "admin: %v", err)
-		return nil, nil, exitFailed
-	}
-	pool, closePool, err = db.New(ctx, cfg)
-	if err != nil {
-		say(stderr, "admin: %v", err)
-		return nil, nil, exitFailed
-	}
-	return pool, closePool, exitOK
-}
 
 // skipped is `admin skipped [--site S] [--company C] [--reason R] [--counts]
 // [--limit N]`: the skipped open jobs, or their count per setting, layer, job
@@ -59,7 +40,7 @@ func skipped(ctx context.Context, args []string) int {
 		say(stderr, "usage: admin skipped [--site S] [--company C] [--reason R] [--counts] [--limit N]")
 		return exitUsageError
 	}
-	pool, closePool, code := connect(ctx)
+	_, pool, closePool, code := connect(ctx)
 	if code != exitOK {
 		return code
 	}

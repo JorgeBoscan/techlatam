@@ -8,8 +8,6 @@ import (
 	"os/user"
 	"path/filepath"
 
-	"github.com/JorgeBoscan/techlatam/internal/config"
-	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
@@ -29,15 +27,9 @@ func loadData(ctx context.Context, args []string) int {
 		say(stderr, "admin: load-data: the argument is not a readable directory")
 		return exitFailed
 	}
-	cfg, err := config.Load("DATABASE_URL")
-	if err != nil {
-		say(stderr, "admin: %v", err)
-		return exitFailed
-	}
-	pool, closePool, err := db.New(ctx, cfg)
-	if err != nil {
-		say(stderr, "admin: %v", err)
-		return exitFailed
+	_, pool, closePool, code := connect(ctx)
+	if code != exitOK {
+		return code
 	}
 	defer closePool()
 	v, err := schema.New()

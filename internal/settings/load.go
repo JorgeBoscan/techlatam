@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/JorgeBoscan/techlatam/internal/datafile"
+	scoring "github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 )
 
@@ -26,6 +27,7 @@ const (
 	maxLines = 50 // problems printed, then "and N more" (NFR-005)
 
 	globalFile   = "settings/global.yaml"
+	weightsFile  = "scoring/weights.yaml"
 	sitesDir     = "settings/sites/"
 	companiesDir = "settings/companies/"
 )
@@ -114,10 +116,26 @@ func Load(fsys fs.FS, v *schema.Validator) (*Set, error) {
 	if len(probs) == 0 {
 		probs = (&checker{set: s, seen: map[Problem]bool{}}).run()
 	}
+	if p := scoringProblem(fsys, v); p != nil {
+		probs = append(probs, *p)
+	}
 	if len(probs) > 0 {
 		return nil, &ValidationError{Problems: probs}
 	}
 	return s, nil
+}
+
+// scoringProblem runs the scorer's own loader (match.Load) on the set's weights
+// file, so rules the schema cannot express (maxima adding up to 100, the default
+// family, the confidence order) refuse the set at activation instead of failing
+// every scoring request later. The rule is fixed text: match.Load's message
+// names families, which are keys from the file.
+func scoringProblem(fsys fs.FS, v *schema.Validator) *Problem {
+	if _, err := scoring.Load(fsys, v); err != nil {
+		const rule = "fails the scoring checks (component maxima, default family, confidence order)"
+		return &Problem{File: weightsFile, Rule: rule}
+	}
+	return nil
 }
 
 // sizeProblem enforces MaxFiles and MaxBytes by walking the tree without reading it.
