@@ -22,7 +22,14 @@ import { activeNavKey, DesktopNav, isLandingPath, navItems } from "./header-nav"
  * is its own markup in the design: it switches at 820 px and its menu is a
  * panel under the bar.
  */
-export function PublicHeader({ locale }: { readonly locale: Locale }): React.ReactElement {
+export function PublicHeader({
+  locale,
+  pending = false,
+}: {
+  readonly locale: Locale;
+  /** While a stored session is read (SiteChrome): the logo stays, the links and buttons keep their room unseen. */
+  readonly pending?: boolean;
+}): React.ReactElement {
   const pathname = usePathname();
   const landing = isLandingPath(pathname, locale);
   const bar = landing ? BAR.landing : BAR.page;
@@ -55,10 +62,16 @@ export function PublicHeader({ locale }: { readonly locale: Locale }): React.Rea
         )}
       >
         <Wordmark href={localePath(locale)} label={t(locale, "nav", "home")} />
-        <DesktopNav locale={locale} items={items} activeKey={activeNavKey(pathname, locale)} className={bar.nav} />
+        <DesktopNav
+          locale={locale}
+          items={items}
+          activeKey={activeNavKey(pathname, locale)}
+          className={cn(bar.nav, pending && "invisible")}
+        />
         <HeaderActions
           locale={locale}
           landing={landing}
+          pending={pending}
           menuOpen={menuOpen}
           onOpenMenu={() => {
             setMenuOpen((open) => !open);
