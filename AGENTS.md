@@ -36,7 +36,7 @@ Run `make fmt`, `make lint` and `make test` before every commit.
 - **No protected or sensitive attributes** (age, gender, nationality, marital status, photos, health, religion…) in ranking, prompts or stored CV content.
 - **One consent per purpose** (AI run, tailoring, CV statistics), recorded in `consents`; never pre-ticked; the service works without the optional ones; withdrawing deletes that purpose's data.
 - **Strict Content Security Policy, no third-party scripts**, so nothing can read the contact details kept in the browser.
-- **Sources:** only those allowed in PRD §8. Never add scraping, LinkedIn, or authenticated sites.
+- **Sources:** only those allowed in PRD §8. Any fetching method (API, feed or HTML page) is allowed only where the source's terms, its robots.txt and the law permit it; never LinkedIn or sites behind a login.
 - **Never auto-apply:** no calls to ATS application endpoints, no form-filling bots, no CAPTCHA bypass. Assisted apply only (F13).
 - **Always disclose the source:** every job returned anywhere includes its `source` object (ARCHITECTURE §11).
 - **Added jobs are private (F18):** `added_jobs` rows are only ever returned to their owner, never mixed into shared job lists, coverage, public metrics or company discovery. Never build scraping helpers, extensions or bulk imports.

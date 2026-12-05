@@ -28,7 +28,7 @@ People in Latin America looking for tech jobs waste time on postings they can't 
 3. **Your data stays minimal:** MCP users' own AI reads their CV; on the website, the CV is read once a month to build the profile and is **never stored**, and contact details stay on the user's device.
 4. **Explainable, not magic:** every score shows why.
 5. **Free and low-cost by design:** no payments, no paid tiers, a hard monthly cost ceiling.
-6. **Legal and respectful:** no scraping; each source's terms are followed.
+6. **Legal and respectful:** any fetching method (API, feed or HTML page) is allowed unless the source's terms, its robots.txt or the law forbid it; each source's terms and rate limits are followed.
 
 ## 4. Constraints
 
@@ -49,7 +49,7 @@ People in Latin America looking for tech jobs waste time on postings they can't 
 6. The monthly cost never exceeds the ceiling.
 
 ### Non-goals
-- Scraping HTML pages, LinkedIn, Workday, or anything behind a login.
+- Fetching anything whose terms, robots.txt or the law forbid it (e.g., LinkedIn), or anything behind a login.
 - Submitting applications for users, by API or by bot. The product offers **assisted apply** instead (F13); the user always submits on the official posting.
 - Republishing full job descriptions.
 - Server-side AI outside F12, CV storage, payments.
@@ -121,7 +121,7 @@ Breezy, Gem, SmartRecruiters.
 ### 8.5 Not used
 | Source | Reason |
 |---|---|
-| Workday, SuccessFactors, BambooHR, Jobvite, Rippling, Dover, Buk, Hiringroom | No public jobs API; would require scraping |
+| Workday, SuccessFactors, BambooHR, Jobvite, Rippling, Dover, Buk, Hiringroom | No public jobs API; reading their career pages is being checked against each platform's terms and robots.txt |
 | Teamtailor | Its API needs each company's key |
 | Remotive | Terms forbid showing its jobs behind a sign-up |
 | We Work Remotely | Terms forbid competing products |
