@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { onboardingRedirect, type OnboardingState, stepFromPathname, stepNumber, stepPath } from "./onboarding-steps";
+import {
+  firstUnfinishedStep,
+  onboardingRedirect,
+  type OnboardingState,
+  signInLanding,
+  stepFromPathname,
+  stepNumber,
+  stepPath,
+} from "./onboarding-steps";
 
 function state(hasProfile: boolean, hasPreferences: boolean): OnboardingState {
   return { has_profile: hasProfile, has_preferences: hasPreferences };
@@ -31,6 +39,52 @@ describe("onboardingRedirect — derived from the account's own state, never a l
   it("never redirects away from step 1 for a missing profile alone — skipping it is legitimate", () => {
     expect(onboardingRedirect(state(false, true), "profile")).toBeUndefined();
     expect(onboardingRedirect(state(false, false), "profile")).toBeUndefined();
+  });
+});
+
+describe("resuming an unfinished onboarding", () => {
+  // [has_profile, has_preferences] -> where /onboarding (step 1) sends the user when entered, not edited.
+  it.each([
+    [false, false, undefined],
+    [true, false, "preferences"],
+    [false, true, undefined],
+    [true, true, "today"],
+  ] as const)("entering step 1 with profile=%s, preferences=%s resumes at %s", (profile, prefs, want) => {
+    expect(onboardingRedirect(state(profile, prefs), "profile")).toBe(want);
+  });
+
+  it("a back or progress link (editing) keeps an unfinished user on a finished step", () => {
+    expect(onboardingRedirect(state(true, false), "profile", true)).toBeUndefined();
+  });
+
+  it("step 2 is never skipped over: it stays reachable with or without a profile", () => {
+    expect(onboardingRedirect(state(false, false), "preferences")).toBeUndefined();
+    expect(onboardingRedirect(state(true, false), "preferences")).toBeUndefined();
+    expect(onboardingRedirect(state(false, true), "preferences")).toBeUndefined();
+  });
+
+  it.each([
+    [false, false, "profile"],
+    [true, false, "preferences"],
+    [false, true, "profile"],
+    [true, true, undefined],
+  ] as const)("the first unfinished step with profile=%s, preferences=%s is %s", (profile, prefs, want) => {
+    expect(firstUnfinishedStep(state(profile, prefs))).toBe(want);
+  });
+
+  // PRD F9: a skipped profile is legitimate, so only missing preferences send a user back after sign-in.
+  it.each([
+    [false, false, "profile"],
+    [true, false, "preferences"],
+    [false, true, undefined],
+    [true, true, undefined],
+  ] as const)("after sign-in, profile=%s, preferences=%s lands on %s (undefined: Today)", (profile, prefs, want) => {
+    expect(signInLanding(state(profile, prefs))).toBe(want);
+  });
+
+  it("an editing link carries the edit marker", () => {
+    expect(stepPath("en", "profile", true)).toBe("/en/onboarding?edit=1");
+    expect(stepPath("es", "preferences", true)).toBe("/es/onboarding/preferences?edit=1");
   });
 });
 

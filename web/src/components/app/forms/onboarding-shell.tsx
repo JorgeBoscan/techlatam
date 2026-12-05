@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { createContext, type ReactElement, type ReactNode, useContext, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { createContext, type ReactElement, type ReactNode, Suspense, useContext, useEffect, useState } from "react";
 
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
@@ -9,6 +9,7 @@ import type { Locale } from "@/i18n/locales";
 import { useSession } from "@/lib/queries/me";
 
 import {
+  EDIT_PARAM,
   ONBOARDING_STEPS,
   onboardingRedirect,
   type OnboardingStep,
@@ -102,7 +103,24 @@ export function OnboardingProgress({ locale, step }: Readonly<{ locale: Locale; 
  * loading it renders the loading line rather than step 1, so no step
  * flashes before the state resolves.
  */
+/** useSearchParams needs a Suspense boundary at prerender; its fallback is the shell's own loading line. */
 export function OnboardingShell({ locale, children }: Readonly<{ locale: Locale; children: ReactNode }>): ReactElement {
+  return (
+    <Suspense fallback={<OnboardingLoading locale={locale} />}>
+      <GuardedOnboarding locale={locale}>{children}</GuardedOnboarding>
+    </Suspense>
+  );
+}
+
+function OnboardingLoading({ locale }: Readonly<{ locale: Locale }>): ReactElement {
+  return (
+    <p data-testid="onboarding-loading" className="p-4 text-sm text-muted">
+      {t(locale, "onboarding", "loading")}
+    </p>
+  );
+}
+
+function GuardedOnboarding({ locale, children }: Readonly<{ locale: Locale; children: ReactNode }>): ReactElement {
   const router = useRouter();
   const pathname = usePathname();
   const session = useSession();
@@ -112,7 +130,10 @@ export function OnboardingShell({ locale, children }: Readonly<{ locale: Locale;
   // the pathname catches up to it, below.
   const [announcedStep, setAnnouncedStep] = useState<OnboardingStep | undefined>(undefined);
   const step = announcedStep ?? pathStep;
-  const target = session.data ? onboardingRedirect(session.data.onboarding, step) : undefined;
+  // From the router, not window.location: during a client-side navigation the address bar still shows the old URL
+  // while the new step first renders.
+  const editing = useSearchParams().has(EDIT_PARAM);
+  const target = session.data ? onboardingRedirect(session.data.onboarding, step, editing) : undefined;
 
   useEffect(() => {
     if (announcedStep !== undefined && pathStep === announcedStep) {
@@ -127,11 +148,7 @@ export function OnboardingShell({ locale, children }: Readonly<{ locale: Locale;
   }, [target, router, locale]);
 
   if (session.data === undefined || target !== undefined) {
-    return (
-      <p data-testid="onboarding-loading" className="p-4 text-sm text-muted">
-        {t(locale, "onboarding", "loading")}
-      </p>
-    );
+    return <OnboardingLoading locale={locale} />;
   }
 
   return (

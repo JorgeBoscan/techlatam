@@ -3,11 +3,14 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { signInLanding, stepPath, todayPath } from "@/components/app/forms/onboarding-steps";
 import { useAppSession } from "@/components/providers/session-provider";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { PublicFooter } from "@/components/public/footer";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
+import { hasSignedInMark, takeSignedInMark } from "@/lib/auth/landing";
+import { useSession } from "@/lib/queries/me";
 
 import { AppHeader } from "./app-header";
 import { BottomTabBar } from "./bottom-tab-bar";
@@ -73,7 +76,37 @@ function SignedInGate({
     return null;
   }
 
-  return <>{children}</>;
+  return <SignInLanding locale={locale}>{children}</SignInLanding>;
+}
+
+/**
+ * Right after sign-in, a user who lands on Today with onboarding unfinished (no preferences: signInLanding) goes to
+ * the first unfinished step instead, once. A deep link the user signed in for is kept, and so is every later visit
+ * to Today, where the "Set up profile" card points the way.
+ */
+function SignInLanding({
+  locale,
+  children,
+}: {
+  readonly locale: Locale;
+  readonly children: React.ReactNode;
+}): React.ReactElement | null {
+  const onboarding = useSession().data?.onboarding;
+  const pathname = usePathname();
+  // While a fresh sign-in's mark is pending, show nothing, so Today never flashes before the redirect.
+  const [deciding, setDeciding] = useState(hasSignedInMark);
+
+  useEffect(() => {
+    if (onboarding === undefined || !takeSignedInMark()) return;
+    const step = signInLanding(onboarding);
+    if (step !== undefined && pathname === todayPath(locale)) {
+      window.location.replace(stepPath(locale, step));
+      return;
+    }
+    setDeciding(false);
+  }, [onboarding, pathname, locale]);
+
+  return deciding ? null : <>{children}</>;
 }
 
 // The design shows the footer under the page on a phone everywhere except Today

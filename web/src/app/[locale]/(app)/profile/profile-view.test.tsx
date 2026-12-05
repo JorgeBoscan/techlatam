@@ -6,14 +6,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { apiClient } from "@/lib/api-client";
-import { resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
+import { clearMockRouteFailure, resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
 import { USER_PROFILE } from "@/lib/api-mock/fixtures/users";
 
 import { clearProfileDraft } from "./profile-form-state";
 import { ProfileView } from "./profile-view";
 
 function renderProfile() {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ProfileView locale="en" />
@@ -279,5 +279,48 @@ describe("ProfileView (T093)", () => {
     ]) {
       expect(screen.queryAllByLabelText(label).length + screen.queryAllByText(label).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("ProfileView for an account with nothing stored yet", () => {
+  async function expectEmptyFormAndSources(): Promise<void> {
+    expect(await screen.findByRole("button", { name: /save profile/i })).toBeTruthy();
+    for (const title of [/upload your cv/i, /fill the form/i, /paste a profile/i]) {
+      expect(screen.getByText(title)).toBeTruthy();
+    }
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+
+  it("shows the form when the profile is not found (404)", async () => {
+    setMockRouteFailure("GET /v1/me/profile", { status: 404, code: "not_found" });
+    renderProfile();
+    await expectEmptyFormAndSources();
+  });
+
+  it("shows the form when the preferences are not found (404)", async () => {
+    setMockRouteFailure("GET /v1/me/preferences", { status: 404, code: "not_found" });
+    renderProfile();
+    await expectEmptyFormAndSources();
+  });
+
+  it("shows an empty form when both are missing", async () => {
+    setMockRouteFailure("GET /v1/me/profile", { status: 404, code: "not_found" });
+    setMockRouteFailure("GET /v1/me/preferences", { status: 404, code: "not_found" });
+    renderProfile();
+    await expectEmptyFormAndSources();
+    expect(screen.getByTestId("profile-status").textContent).toMatch(/nothing saved yet/i);
+  });
+
+  it("shows a retry banner on a real load error, and the form once a retry succeeds", async () => {
+    const user = userEvent.setup();
+    setMockRouteFailure("GET /v1/me/preferences", { status: 500, code: "internal" });
+    renderProfile();
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText(/couldn.t load your profile/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /save profile/i })).toBeNull();
+
+    clearMockRouteFailure("GET /v1/me/preferences");
+    await user.click(within(alert).getByRole("button", { name: /try again/i }));
+    expect(await screen.findByRole("button", { name: /save profile/i })).toBeTruthy();
   });
 });

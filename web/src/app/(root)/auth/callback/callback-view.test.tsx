@@ -72,9 +72,10 @@ describe("auth callback page", () => {
     expect(body.get("code_verifier")).toBe("the-verifier");
     expect(body.get("redirect_uri")).toBe("https://e2e.test/auth/callback");
     expect(setSessionToken).toHaveBeenCalledWith("id-token-secret");
-    // Only the refresh token remains in sessionStorage: no verifier, no state.
-    expect(sessionStorage).toHaveLength(1);
+    // Only the refresh token and the one-time sign-in mark remain in sessionStorage: no verifier, no state.
+    expect(sessionStorage).toHaveLength(2);
     expect(sessionStorage.getItem("techlatam.refresh_token")).toBe("refresh-token-secret");
+    expect(sessionStorage.getItem("techlatam.just-signed-in")).toBe("1");
     expect(JSON.stringify(sessionStorage)).not.toMatch(/the-verifier|the-state/);
     expect(replaceState).toHaveBeenCalledWith(null, "", "/auth/callback");
   });

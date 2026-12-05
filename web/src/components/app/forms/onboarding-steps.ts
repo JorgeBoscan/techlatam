@@ -13,10 +13,17 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 /** The session's `onboarding` object (WP03's shape) — never a local "skipped" flag. */
 export type OnboardingState = components["schemas"]["Session"]["onboarding"];
 
-/** Where a step lives. Step 1 is the group's index route, so it has no segment of its own. */
-export function stepPath(locale: Locale, step: OnboardingStep): string {
+/** The query flag a back or progress link adds: the user is editing a finished step, so no resume redirect. */
+export const EDIT_PARAM = "edit";
+
+/**
+ * Where a step lives. Step 1 is the group's index route, so it has no segment of its own. `editing` marks a back or
+ * progress link to a finished step, which onboardingRedirect then leaves alone.
+ */
+export function stepPath(locale: Locale, step: OnboardingStep, editing = false): string {
   const root = `${localePath(locale)}/onboarding`;
-  return step === "profile" ? root : `${root}/${step}`;
+  const path = step === "profile" ? root : `${root}/${step}`;
+  return editing ? `${path}?${EDIT_PARAM}=1` : path;
 }
 
 export function todayPath(locale: Locale): string {
@@ -62,14 +69,39 @@ export type RedirectTarget = OnboardingStep | "today";
  * A missing profile alone never redirects: skipping step 1 is a
  * legitimate path (F9, T068), and preferences alone produce a list.
  */
-export function onboardingRedirect(state: OnboardingState, requested: OnboardingStep): RedirectTarget | undefined {
-  if (requested !== "list" && state.has_profile && state.has_preferences) {
+export function onboardingRedirect(
+  state: OnboardingState,
+  requested: OnboardingStep,
+  editing = false,
+): RedirectTarget | undefined {
+  if (requested === "list") {
+    // Step 3 needs preferences; without them, back to the first step not done.
+    return state.has_preferences ? undefined : firstUnfinishedStep(state);
+  }
+  if (state.has_profile && state.has_preferences) {
     return "today";
   }
-  if (requested === "list" && !state.has_preferences) {
-    return state.has_profile ? "preferences" : "profile";
+  // Resume: entering onboarding with the profile done but no preferences goes on at step 2. A back or progress link
+  // (editing) still reaches step 1.
+  if (requested === "profile" && !editing && state.has_profile) {
+    return "preferences";
   }
   return undefined;
+}
+
+/** The first step the account has not done, in step order; `undefined` once both halves are there. */
+export function firstUnfinishedStep(state: OnboardingState): OnboardingStep | undefined {
+  if (!state.has_profile) return "profile";
+  if (!state.has_preferences) return "preferences";
+  return undefined;
+}
+
+/**
+ * Where a user lands right after signing in, instead of Today; `undefined` means Today. Only missing preferences
+ * send a user back: a skipped profile is legitimate (PRD F9), and Today explains it.
+ */
+export function signInLanding(state: OnboardingState): OnboardingStep | undefined {
+  return state.has_preferences ? undefined : firstUnfinishedStep(state);
 }
 
 /** The href `onboardingRedirect`'s answer corresponds to. */

@@ -39,6 +39,7 @@ let mockPathname = "/en/onboarding/preferences";
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
   useRouter: () => ({ push: pushMock, replace: replaceMock }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 function shellAroundPreferencesForm(client: QueryClient): ReactElement {

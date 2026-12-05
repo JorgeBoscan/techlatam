@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useCallback } from "react";
 
+import { firstUnfinishedStep } from "@/components/app/forms/onboarding-steps";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
@@ -55,13 +56,14 @@ export function JobList({
   // primary list is empty (`derive-list-state.ts`'s precedence comment).
   const baseline = useJobList(toBaselineListFilters(state));
 
-  const hasProfile = session.data?.onboarding.has_profile ?? true;
+  const onboarding = session.data?.onboarding;
+  const onboardingDone = onboarding === undefined || firstUnfinishedStep(onboarding) === undefined;
   const isLoading = primary.isLoading || session.isLoading;
 
   const uiState = deriveListState({
     tab: state.tab,
     filters: state.filters,
-    hasProfile,
+    onboardingDone,
     isLoading,
     errorKind: errorKindOf(primary.error),
     jobs: primary.jobs,

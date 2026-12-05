@@ -144,7 +144,7 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
 
       <StepActions
         back={
-          <ButtonLink tone="secondary" href={stepPath(locale, "profile")} data-testid="preferences-back">
+          <ButtonLink tone="secondary" href={stepPath(locale, "profile", true)} data-testid="preferences-back">
             {t(locale, "onboarding", "preferences.back")}
           </ButtonLink>
         }
