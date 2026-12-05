@@ -1,0 +1,426 @@
+package profile
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+const (
+	maxFields        = 50  // error.v1 allows this many pointers
+	maxPointerLength = 200 // and this long each
+)
+
+// ErrNotFound means the user has no profile yet.
+var ErrNotFound = errors.New("profile: not found")
+
+// ErrInvalid means the request does not fit profile.v1. Fields holds JSON pointers, never values.
+type ErrInvalid struct{ Fields []string }
+
+// ErrBlocked means the CV part differs while the cooldown runs and the correction window is closed.
+type ErrBlocked struct{ NextAllowed time.Time }
+
+// DB is what the service needs from the database: queries, and transactions for writes.
+// *pgxpool.Pool implements it.
+type DB interface {
+	store.DBTX
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
+// Dates are the dates of the 30-day rule. They are nil until a CV part has been saved.
+type Dates struct {
+	UploadedAt, CorrectionUntil, NextAllowed *time.Time
+}
+
+// Result is a stored profile with its dates. CVBlocked is set only by SetProfile, when the CV
+// part it carried differed and was left unchanged (preferences were still saved).
+type Result struct {
+	Profile   Document
+	Dates     Dates
+	CVBlocked bool
+}
+
+// Service reads and writes profiles. Every method acts on one user's profile only.
+type Service struct {
+	db       DB
+	v        *schema.Validator
+	clock    func() time.Time
+	cooldown time.Duration
+	window   time.Duration
+}
+
+// stored is a profile row as read, decoded.
+type stored struct {
+	cv        CV
+	prefs     Prefs
+	cvRaw     []byte
+	prefsRaw  []byte
+	state     State
+	dates     Dates
+	hasRow    bool
+	updatedAt time.Time
+}
+
+// edit turns the stored profile into the one to save. It may refuse with ErrInvalid.
+type edit func(cv CV, pr Prefs) (CV, Prefs, error)
+
+// outcome is what the 30-day rule decided for one save.
+type outcome struct {
+	cv      CV     // the CV part to keep
+	cvRaw   []byte // as stored
+	dates   Dates
+	changed bool // the CV part differs from the stored one and is accepted: history gets an entry
+	blocked bool // the CV part differs and is refused; the stored one stays (only with keepOnBlock)
+}
+
+func (e *ErrInvalid) Error() string { return "profile: invalid request" }
+
+func (e *ErrBlocked) Error() string { return "profile: CV change not allowed yet" }
+
+// NewService builds a Service. cooldown and window come from configuration.
+func NewService(db DB, v *schema.Validator, cooldown, window time.Duration) *Service {
+	return &Service{db: db, v: v, clock: time.Now, cooldown: cooldown, window: window}
+}
+
+func readRow(row store.Profile) (stored, error) {
+	st := stored{
+		cvRaw: row.CvJson, prefsRaw: row.PrefsJson, hasRow: true, updatedAt: row.UpdatedAt.Time,
+		dates: Dates{timeOf(row.CvUploadedAt), timeOf(row.CorrectionUntil), timeOf(row.NextCvUploadAt)},
+	}
+	st.state = State{
+		HasCV: st.dates.UploadedAt != nil, UploadedAt: st.dates.UploadedAt,
+		CorrectionUntil: st.dates.CorrectionUntil, NextAllowed: st.dates.NextAllowed,
+	}
+
+	if err := json.Unmarshal(row.CvJson, &st.cv); err != nil {
+		return stored{}, errors.New("profile: stored CV part is unreadable")
+	}
+
+	if err := json.Unmarshal(row.PrefsJson, &st.prefs); err != nil {
+		return stored{}, errors.New("profile: stored preferences are unreadable")
+	}
+
+	st.cv.Schema = SchemaVersion
+
+	return st, nil
+}
+
+func timeOf(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+
+	return &t.Time
+}
+
+func tsOf(t *time.Time) pgtype.Timestamptz {
+	if t == nil {
+		return pgtype.Timestamptz{}
+	}
+
+	return pgtype.Timestamptz{Time: *t, Valid: true}
+}
+
+// load reads the profile row; with forUpdate it locks it for the transaction. No row is an empty profile.
+func load(ctx context.Context, q *store.Queries, userID uuid.UUID, forUpdate bool) (stored, error) {
+	id := pgtype.UUID{Bytes: userID, Valid: true}
+	get := q.GetProfileState
+
+	if forUpdate {
+		get = q.GetProfileStateForUpdate
+	}
+
+	row, err := get(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return stored{cv: CV{Schema: SchemaVersion}, cvRaw: []byte("{}"), prefsRaw: []byte("{}")}, nil
+	}
+
+	if err != nil {
+		return stored{}, fmt.Errorf("profile: read: %w", err)
+	}
+
+	return readRow(row)
+}
+
+func (st stored) result() Result {
+	return Result{Profile: Document{CV: st.cv, Prefs: st.prefs}, Dates: st.dates}
+}
+
+// Get returns the user's profile and dates, or ErrNotFound when there is none.
+func (s *Service) Get(ctx context.Context, userID uuid.UUID) (Result, error) {
+	st, err := load(ctx, store.New(s.db), userID, false)
+	if err != nil {
+		return Result{}, err
+	}
+
+	if !st.hasRow {
+		return Result{}, ErrNotFound
+	}
+
+	return st.result(), nil
+}
+
+// PutCV saves a profile.v1 document. Its CV part replaces the stored one, under the 30-day rule: a
+// part that differs while blocked refuses the whole request, preferences included, and stores nothing.
+// Preference fields in the body are saved; those it leaves out keep their stored values.
+func (s *Service) PutCV(ctx context.Context, userID uuid.UUID, body json.RawMessage) (Result, error) {
+	doc, sent, err := s.parse(body)
+	if err != nil {
+		return Result{}, err
+	}
+
+	return s.write(ctx, userID, false, func(_ CV, pr Prefs) (CV, Prefs, error) {
+		return doc.CV, pr.overlay(doc.Prefs, sent), nil
+	})
+}
+
+// PutPreferences merges the body, in the preferences wire shape, over the stored profile. CV-part
+// fields it carries count as a CV change only when they differ from the stored ones; a blocked
+// change refuses the whole request.
+func (s *Service) PutPreferences(ctx context.Context, userID uuid.UUID, body json.RawMessage) (Result, error) {
+	wire, err := ParsePreferences(body)
+	if err != nil {
+		return Result{}, err
+	}
+
+	return s.write(ctx, userID, false, func(cv CV, pr Prefs) (CV, Prefs, error) {
+		cv, pr, bad := wire.apply(cv, pr)
+		if len(bad) > 0 {
+			return cv, pr, &ErrInvalid{Fields: bad}
+		}
+
+		return cv, pr, s.validateWire(Document{CV: cv, Prefs: pr})
+	})
+}
+
+// SetProfile saves a whole profile.v1 document. The preferences are always saved. The CV part
+// follows the rule, but a blocked change does not fail the call: the CV part is left unchanged
+// and Result.CVBlocked says so.
+func (s *Service) SetProfile(ctx context.Context, userID uuid.UUID, body json.RawMessage) (Result, error) {
+	doc, _, err := s.parse(body)
+	if err != nil {
+		return Result{}, err
+	}
+
+	return s.write(ctx, userID, true, func(CV, Prefs) (CV, Prefs, error) { return doc.CV, doc.Prefs, nil })
+}
+
+// write runs one save in one transaction: the profile row and its history entry are stored together
+// or not at all. With keepOnBlock a blocked CV part is left as stored instead of failing the call.
+func (s *Service) write(ctx context.Context, userID uuid.UUID, keepOnBlock bool, e edit) (Result, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Result{}, fmt.Errorf("profile: begin: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }() // a no-op after Commit
+
+	q := store.New(tx)
+
+	st, err := load(ctx, q, userID, true)
+	if err != nil {
+		return Result{}, err
+	}
+
+	cv, pr, err := e(st.cv, st.prefs)
+	if err != nil {
+		return Result{}, err
+	}
+
+	res, err := s.save(ctx, q, userID, st, cv, pr, keepOnBlock)
+	if err != nil {
+		return Result{}, err
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return Result{}, fmt.Errorf("profile: commit: %w", err)
+	}
+
+	return res, nil
+}
+
+// decide applies the 30-day rule to the CV part the caller wants to save.
+func (s *Service) decide(st stored, cv CV, keepOnBlock bool) (outcome, error) {
+	cv.Schema = SchemaVersion
+	out := outcome{cv: cv, cvRaw: st.cvRaw, dates: st.dates}
+
+	if equalCV(st.cv, cv) {
+		return out, nil
+	}
+
+	now := s.now()
+	d := Decide(now, st.state, s.cooldown, s.window)
+
+	switch {
+	case !d.Allowed && !keepOnBlock:
+		return outcome{}, &ErrBlocked{NextAllowed: d.NextAllowed.UTC()}
+	case !d.Allowed:
+		out.cv, out.blocked = st.cv, true
+	default:
+		out.changed, out.cvRaw = true, mustJSON(cv)
+
+		if d.StartsCooldown {
+			out.dates = Dates{UploadedAt: &now, CorrectionUntil: &d.CorrectionUntil, NextAllowed: &d.NextAllowed}
+		}
+	}
+
+	return out, nil
+}
+
+// save applies the 30-day rule to the CV part and stores the outcome through q.
+func (s *Service) save(
+	ctx context.Context, q *store.Queries, userID uuid.UUID, st stored, cv CV, pr Prefs, keepOnBlock bool,
+) (Result, error) {
+	out, err := s.decide(st, cv, keepOnBlock)
+	if err != nil {
+		return Result{}, err
+	}
+
+	id := pgtype.UUID{Bytes: userID, Valid: true}
+
+	err = q.UpsertProfile(ctx, store.UpsertProfileParams{
+		UserID: id, CvJson: out.cvRaw, PrefsJson: mustJSON(pr), SchemaVersion: SchemaVersion,
+		CvUploadedAt: tsOf(out.dates.UploadedAt), CorrectionUntil: tsOf(out.dates.CorrectionUntil),
+		NextCvUploadAt: tsOf(out.dates.NextAllowed),
+	})
+	if err != nil {
+		return Result{}, fmt.Errorf("profile: save: %w", err)
+	}
+
+	if out.changed {
+		err = q.InsertProfileHistory(ctx, store.InsertProfileHistoryParams{
+			ID: pgtype.UUID{
+				Bytes: uuid.New(),
+				Valid: true,
+			},
+			UserID:        id,
+			CvJson:        out.cvRaw,
+			SchemaVersion: SchemaVersion,
+		})
+		if err != nil {
+			return Result{}, fmt.Errorf("profile: history: %w", err)
+		}
+	}
+
+	return Result{Profile: Document{CV: out.cv, Prefs: pr}, Dates: out.dates, CVBlocked: out.blocked}, nil
+}
+
+// now is the clock at the precision the database keeps, so a stored date compares equal to the one used.
+func (s *Service) now() time.Time { return s.clock().UTC().Truncate(time.Microsecond) }
+
+// equalCV compares two CV parts as the typed value they decode to, so key order and empty-versus-missing
+// lists do not count as a change.
+func equalCV(a, b CV) bool {
+	a.Schema, b.Schema = SchemaVersion, SchemaVersion
+
+	return bytes.Equal(mustJSON(a), mustJSON(b))
+}
+
+// mustJSON marshals a plain struct of strings, numbers and slices, which cannot fail.
+func mustJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic("profile: marshal: " + err.Error()) // unreachable: no channel, func or cyclic value in these types
+	}
+
+	return b
+}
+
+// parse validates a profile.v1 body and decodes it. It also returns the body's top-level fields, so a
+// caller can tell a field that was sent empty from one that was left out.
+func (s *Service) parse(body []byte) (Document, map[string]any, error) {
+	var payload any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return Document{}, nil, &ErrInvalid{Fields: []string{""}}
+	}
+
+	sent, ok := payload.(map[string]any)
+	if !ok {
+		return Document{}, nil, &ErrInvalid{Fields: []string{""}}
+	}
+
+	fields, err := s.schemaFields(payload, identity)
+	if err != nil {
+		return Document{}, nil, err
+	}
+
+	if len(fields) > 0 {
+		return Document{}, nil, invalid(fields)
+	}
+
+	var doc Document
+	if err = json.Unmarshal(body, &doc); err != nil {
+		return Document{}, nil, &ErrInvalid{Fields: []string{""}}
+	}
+
+	return doc, sent, nil
+}
+
+// validateWire checks a merged profile against profile.v1 and names bad fields as the client sent them.
+func (s *Service) validateWire(d Document) error {
+	var payload any
+	if err := json.Unmarshal(mustJSON(d), &payload); err != nil {
+		return fmt.Errorf("profile: %w", err)
+	}
+
+	fields, err := s.schemaFields(payload, wirePointer)
+	if err != nil {
+		return err
+	}
+
+	if len(fields) > 0 {
+		return invalid(fields)
+	}
+
+	return nil
+}
+
+func identity(p string) string { return p }
+
+// schemaFields validates payload against profile.v1 and returns the JSON pointers of its bad fields.
+func (s *Service) schemaFields(payload any, rename func(string) string) ([]string, error) {
+	err := s.v.Validate("profile.v1", payload)
+	if err == nil {
+		return nil, nil
+	}
+
+	var verr *schema.ValidationError
+	if !errors.As(err, &verr) {
+		return nil, fmt.Errorf("profile: validate: %w", err)
+	}
+
+	fields := make([]string, 0, len(verr.Fields))
+	for _, f := range verr.Fields {
+		fields = append(fields, rename(f.Pointer))
+	}
+
+	return fields, nil
+}
+
+// invalid builds an ErrInvalid from pointers: no repeats, within the error contract's limits.
+func invalid(fields []string) *ErrInvalid {
+	out := make([]string, 0, len(fields))
+
+	for _, f := range fields {
+		if len(f) > maxPointerLength {
+			f = f[:maxPointerLength]
+		}
+
+		if !slices.Contains(out, f) && len(out) < maxFields {
+			out = append(out, f)
+		}
+	}
+
+	return &ErrInvalid{Fields: out}
+}

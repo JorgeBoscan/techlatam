@@ -1,6 +1,6 @@
-// Command api is the HTTP API (docs/ARCHITECTURE.md §3). In v0 it serves a
-// real /healthz and a declared-but-not-yet-built 501 for every other
-// approved route (internal/httpapi).
+// Command api is the HTTP API (docs/ARCHITECTURE.md §3). In v0 it serves
+// /healthz, the profile, preferences and job routes, and a declared-but-not-yet-built
+// 501 for every other approved route (internal/httpapi).
 package main
 
 import (
@@ -22,8 +22,10 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
+	"github.com/JorgeBoscan/techlatam/internal/jobs"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
+	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
@@ -40,12 +42,14 @@ const (
 )
 
 // requiredSettings is everything the API reads: its log level, its port, a
-// database source (DATABASE_URL locally, DATABASE_URL_PARAMETER on AWS) and
-// the sign-in settings. The two Cognito names are listed so the Lambda gets
+// database source (DATABASE_URL locally, DATABASE_URL_PARAMETER on AWS), the
+// sign-in settings and the two profile limits (the scoring file comes from the
+// active settings set in the database). The two Cognito names are listed so the Lambda gets
 // them; config.Load makes them mandatory only when AUTH_MODE=aws. Nothing
 // else is required, so the Lambda needs no made-up values.
 var requiredSettings = []string{
 	"LOG_LEVEL", "API_PORT", "AUTH_MODE", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID", config.DatabaseSource,
+	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS",
 }
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
@@ -85,10 +89,16 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
-	opts, err := settingsOptions(cfg, pool, readParameter)
+	opts, err := serviceOptions(cfg, pool)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
+	refreshOpts, err := settingsOptions(cfg, pool, readParameter)
+	if err != nil {
+		return fmt.Errorf("api: %w", err)
+	}
+	opts = append(opts, refreshOpts...)
+
 	handler := apiHandler(store.New(pool), authn, opts...)
 
 	httpServer := &http.Server{
@@ -108,6 +118,29 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 func apiHandler(me httpapi.MeStore, authn httpapi.MiddlewareFunc, opts ...httpapi.ServerOption) http.Handler {
 	handler, _ := httpapi.NewHandler(httpapi.NewServer(me, opts...), httpapi.Middlewares(authn)...)
 	return answerPreflight(handler)
+}
+
+// serviceOptions builds the profile, job and token services. The scoring file comes from the active settings set
+// (admin load-data / refresh-config), read on the first ranking request.
+func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOption, error) {
+	validator, err := schema.New()
+	if err != nil {
+		return nil, fmt.Errorf("schemas: %w", err)
+	}
+
+	ranker := settings.NewScoring(settings.NewStore(pool, validator)).Config
+
+	profiles := profile.NewService(
+		pool, validator,
+		time.Duration(cfg.ProfileCVCooldownDays)*24*time.Hour,
+		time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,
+	)
+
+	return []httpapi.ServerOption{
+		httpapi.WithProfiles(profiles),
+		httpapi.WithJobs(jobs.NewService(store.New(pool), profiles, ranker)),
+		httpapi.WithTokens(auth.NewTokens(store.New(pool))),
+	}, nil
 }
 
 // answerPreflight answers every OPTIONS under /v1/ with 204 and no body, before authentication and routing. API

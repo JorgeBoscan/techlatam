@@ -117,6 +117,8 @@ func setEnv(t *testing.T, vars map[string]string) {
 	t.Helper()
 	clearEnv(t)
 	t.Setenv("AUTH_MODE", config.AuthModeDev)
+	t.Setenv("PROFILE_CV_COOLDOWN_DAYS", "30")
+	t.Setenv("PROFILE_CORRECTION_WINDOW_HOURS", "24")
 	for k, v := range vars {
 		t.Setenv(k, v)
 	}
@@ -326,15 +328,20 @@ func apiEnv(t *testing.T, vars map[string]string) error {
 	return err
 }
 
-// The API needs exactly LOG_LEVEL, API_PORT, AUTH_MODE and one database source; the Cognito pair only under aws.
+// The API needs exactly LOG_LEVEL, API_PORT, AUTH_MODE, one database source and the two profile
+// limits; the Cognito pair only under aws.
 func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 	good := map[string]string{
 		"LOG_LEVEL": "info", "API_PORT": "8080", "AUTH_MODE": "dev", "DATABASE_URL_PARAMETER": paramName,
+		"PROFILE_CV_COOLDOWN_DAYS": "30", "PROFILE_CORRECTION_WINDOW_HOURS": "24",
 	}
 	if err := apiEnv(t, good); err != nil {
 		t.Fatalf("Load() = %v with only the AWS settings, want nil (the API must not need anything else)", err)
 	}
-	for _, drop := range []string{"LOG_LEVEL", "API_PORT", "AUTH_MODE", "DATABASE_URL_PARAMETER"} {
+	for _, drop := range []string{
+		"LOG_LEVEL", "API_PORT", "AUTH_MODE", "DATABASE_URL_PARAMETER",
+		"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS",
+	} {
 		m := map[string]string{}
 		for k, v := range good {
 			if k != drop {
@@ -348,7 +355,8 @@ func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 	//nolint:gosec // fake fixture credentials for a test, never real (C-010)
 	both := map[string]string{
 		"LOG_LEVEL": "info", "API_PORT": "8080", "AUTH_MODE": "dev", "DATABASE_URL_PARAMETER": paramName,
-		"DATABASE_URL": "postgres://u:p@localhost/db",
+		"DATABASE_URL":             "postgres://u:p@localhost/db",
+		"PROFILE_CV_COOLDOWN_DAYS": "30", "PROFILE_CORRECTION_WINDOW_HOURS": "24",
 	}
 	if err := apiEnv(t, both); err == nil {
 		t.Error("Load() = nil with both database settings, want an error")

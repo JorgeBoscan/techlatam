@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api-client";
+import { useRouteLocale } from "@/lib/queries/jobs";
 import { type ApplicationsFilters, keys } from "@/lib/queries/keys";
 import type { components } from "@/types/api";
 
@@ -88,11 +89,12 @@ export function useApplications(filters: ApplicationsFilters = {}): Applications
   // cycle 1, finding 4): keying on filters the fetch ignores produced one
   // duplicate cache entry, and one duplicate fetch, per filter
   // combination.
+  const locale = useRouteLocale();
   const jobsQuery = useQuery({
-    queryKey: keys.applications.list(),
+    queryKey: keys.applications.list({}, locale),
     queryFn: () =>
       apiClient.request("/v1/jobs", "get", {
-        params: { query: { status: "all", limit: APPLICATIONS_FETCH_LIMIT } },
+        params: { query: { status: "all", limit: APPLICATIONS_FETCH_LIMIT, ...(locale ? { locale } : {}) } },
       }),
   });
 

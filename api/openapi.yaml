@@ -260,6 +260,11 @@ components:
       in: query
       schema: { type: string }
       description: Opaque cursor for endless scrolling (F9).
+    Locale:
+      name: locale
+      in: query
+      description: "Language of `analysis.why`: en, es or pt. Anything else gives en."
+      schema: { type: string, maxLength: 10 }
     Limit:
       name: limit
       in: query
@@ -309,6 +314,59 @@ components:
         Retry-After:
           description: Seconds to wait before retrying.
           schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RankingUnavailable:
+      description: >-
+        Temporarily unavailable. Either sign-in could not reach the sign-in
+        provider's token-signing keys (`error.code` `auth_unavailable`, retry
+        after the `Retry-After` delay), or the active settings set has no
+        usable scoring file, so jobs cannot be ranked (`error.code`
+        `scoring_unavailable`, until an admin loads valid settings).
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying (auth_unavailable only).
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    BadRequest:
+      description: >-
+        A request parameter is not valid (`error.code` `bad_request`), for
+        example a cursor this API did not give out.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidProfile:
+      description: >-
+        The body fails `profile.v1` (or the `Preferences` limits)
+        (`error.code` `invalid_profile`).
+        `error.fields` lists the JSON pointers of the bad fields, never their
+        values. Nothing is stored.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CVChangeBlocked:
+      description: >-
+        The CV part differs from the stored one while the 30-day limit runs and
+        the correction window is closed (`error.code` `cv_change_blocked`).
+        `error.next_allowed_at` is the date a change is next allowed. Nothing
+        is stored.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ProfileRequired:
+      description: >-
+        The user has no profile yet (`error.code` `profile_required`); save one
+        first.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: >-
+        No such record for this user (`error.code` `not_found`): no profile
+        yet, or an unknown or closed job id.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -489,6 +547,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PersonalTokenCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
@@ -523,7 +582,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Profile' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
     put:
@@ -533,6 +592,15 @@ paths:
         Replace the CV part. Subject to the 30-day limit and 24-hour
         correction window (§5). Never stores a CV file, raw CV text or
         contact details.
+      description: >-
+        The body is a `profile.v1` document. Preference fields in it
+        (`location`, `work_modes`, `employment_types`, `min_salary`,
+        `exclude_keywords`) are saved as sent; those it leaves out keep their
+        stored values. The CV part (`role_families`, `target_titles`,
+        `seniority`, `years_experience`, `skills`, `leadership`, `domains`,
+        `languages`) follows the 30-day rule: a CV part that differs while the
+        limit runs refuses the whole request with 409 `cv_change_blocked` and
+        stores nothing. An invalid body is a 422 with `error.fields`.
       security: [{ cognitoSession: [] }, { personalToken: [] }]
       requestBody:
         required: true
@@ -546,7 +614,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Profile' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '422': { $ref: '#/components/responses/InvalidProfile' }
+        '409': { $ref: '#/components/responses/CVChangeBlocked' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
 
@@ -566,7 +635,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Preferences' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
     put:
@@ -585,7 +654,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Preferences' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '422': { $ref: '#/components/responses/InvalidProfile' }
+        '409': { $ref: '#/components/responses/CVChangeBlocked' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
 
@@ -598,10 +668,16 @@ paths:
         The user's ranked list (Today). Tabs New / Saved / All matches are
         filters on this route, not separate routes. Every item carries a
         complete `source` object.
+      description: >-
+        v0 applies `work_mode`, `seniority`, `min_salary`, `q`, `status=saved`
+        and `sort`; `status=new` returns jobs the user has not set a status on;
+        `role_family`, `employment_type`, `language` and `application_status`
+        are accepted and not applied yet.
       security: [{ cognitoSession: [] }, { personalToken: [] }]
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Locale'
         - name: status
           in: query
           description: >-
@@ -693,9 +769,10 @@ paths:
                     nullable: true
                     description: Absent or null at the end of the list.
                 x-provisional: true
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/ProfileRequired' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/RankingUnavailable' }
 
   /v1/jobs/{id}:
     get:
@@ -708,15 +785,17 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Locale'
       responses:
         '200':
           description: The detail view renders the same shape as the card.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Job' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '409': { $ref: '#/components/responses/ProfileRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/RankingUnavailable' }
 
   /v1/jobs/{id}/status:
     patch:

@@ -2,12 +2,11 @@
 // door: the SDK's Streamable HTTP transport, exposed as a plain
 // http.Handler (docs/ARCHITECTURE.md §11).
 //
-// This work package (WP06, mission v0-01-local-foundations) wires the
-// transport only. It registers no tools, no prompts and no resources: a
-// tool appearing here would be product behaviour leaking into a
-// foundations mission (C-002). The server's capability advertisement
-// honestly reports an empty tool list and an empty prompt list; see
-// RegisterTools below for the seam a later mission fills.
+// The five tools (set_profile, get_profile, list_new_jobs, get_job and
+// update_job_status, see tools.go) are registered only when the caller gives
+// Config.Services; without it the server honestly advertises an empty tool
+// list, which is what the transport tests rely on. Sign-in is Authenticate:
+// a personal access token, verified by hash.
 //
 // Returning an http.Handler, rather than owning a net/http.Server or a
 // listener, keeps this package wrappable by a Lambda adapter later (the
@@ -16,6 +15,10 @@
 package mcpserver
 
 import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -24,6 +27,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 )
 
@@ -41,6 +45,9 @@ const maxRequestBodyBytes = 1 << 20 // 1 MiB
 // timeouts belong to cmd/mcp, which owns the net/http.Server.
 const sessionIdleTimeout = 10 * time.Minute
 
+// inactiveBody is the error.v1 body of the 403 for an account that is not active. It holds no user value.
+const inactiveBody = `{"error":{"code":"account_not_active","message":"This account is not active."}}` + "\n"
+
 // Config declares the server identity reported to a connecting client
 // during the MCP initialize handshake (docs/ARCHITECTURE.md §11).
 type Config struct {
@@ -48,19 +55,27 @@ type Config struct {
 	Name string
 	// Version is the server version a client displays.
 	Version string
+	// Services are what the tools call. Nil registers no tools.
+	Services *Services
+}
+
+// Verifier turns a presented personal access token into its owner's identity, or an error wrapping
+// auth.ErrUnauthenticated. *auth.Tokens implements it.
+type Verifier interface {
+	Verify(ctx context.Context, bearer string) (auth.Identity, error)
 }
 
 // New builds the MCP Streamable HTTP handler described by cfg.
 //
-// The returned handler registers nothing (see RegisterTools) and performs
+// The returned handler registers the tools only when cfg.Services is set, and performs
 // no authentication: the caller wraps it in Authenticate and, behind a
 // public hostname, in AcceptHostname (cmd/mcp does both).
 func New(cfg Config) http.Handler {
 	return wrap(NewServer(cfg))
 }
 
-// NewServer builds the *mcp.Server identity and runs the tool-registration
-// seam, without attaching a transport. Exported so cmd/mcp's stdio build
+// NewServer builds the *mcp.Server identity and registers the tools, without
+// attaching a transport. Exported so cmd/mcp's stdio build
 // (ARCHITECTURE §4: "stdio build for development only") can drive the same
 // server over [mcp.StdioTransport] via [mcp.Server.Run], and so tests can
 // exercise the exact same construction (including RegisterTools) and then
@@ -72,7 +87,7 @@ func NewServer(cfg Config) *mcp.Server {
 		Version: cfg.Version,
 	}, nil)
 
-	RegisterTools(server)
+	RegisterTools(server, cfg.Services)
 
 	return server
 }
@@ -90,39 +105,66 @@ func wrap(server *mcp.Server) http.Handler {
 	return handler
 }
 
-// RegisterTools is the seam where TechLatam's v0 MCP tools will be
-// registered, per kitty-specs/v0-01-local-foundations-01M8M2EM/contracts/
-// mcp-tools.md: set_profile, get_profile, list_new_jobs, get_job and
-// update_job_status. Every job object returned by any tool must carry a
-// complete `source` object (FR-008; see that contract's five invariants)
-// before a registration is added here.
-//
-// This work package registers nothing: C-002 forbids product behaviour in
-// a foundations mission, and zero registered tools is this mission's
-// correct, final state. A seam with no registrations — not a
-// commented-out block — is what lets a later mission add registrations to
-// an existing, tested server rather than building one.
-func RegisterTools(_ *mcp.Server) {
-	// Intentionally empty. See the doc comment above before adding a tool.
-}
-
-// Authenticate is the sign-in gate. Personal-access-token sign-in is not
-// built yet (docs/ARCHITECTURE.md §11), so only AUTH_MODE=dev (local runs)
-// passes requests on; every other mode, including an empty or unknown one,
-// answers 401 with `WWW-Authenticate: Bearer` to every path and method,
-// whatever Authorization header the request carries. The MCP endpoint
-// therefore stays closed on AWS until the sign-in work replaces this.
+// Authenticate is the sign-in gate. Every request must carry `Authorization: Bearer <token>` with a
+// personal access token the verifier accepts; the owner's identity (never an admin) goes into the request
+// context for the tools. A missing, malformed, unknown or revoked token answers 401 with
+// `WWW-Authenticate: Bearer`; an owner who is not active answers 403. AUTH_MODE=dev (local runs) also
+// passes requests that carry no valid token, with no identity, so the transport can be explored; the tools
+// then refuse them. Any other mode than dev and aws, including an empty one, answers 401 to everything.
 //
 // Put it outermost, outside the router, so no path or method (including
 // `OPTIONS *`) can reach a handler without it.
-func Authenticate(authMode string, next http.Handler) http.Handler {
-	if authMode == config.AuthModeDev {
-		return next
+func Authenticate(authMode string, verifier Verifier, next http.Handler) http.Handler {
+	dev := authMode == config.AuthModeDev
+	if (!dev && authMode != config.AuthModeAWS) || (!dev && verifier == nil) {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { refuse(w) })
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("WWW-Authenticate", "Bearer")
-		w.WriteHeader(http.StatusUnauthorized)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id, err := identify(r, verifier)
+
+		switch {
+		case err == nil:
+			admit(w, r, id, next)
+		case dev:
+			next.ServeHTTP(w, r)
+		case errors.Is(err, auth.ErrUnauthenticated):
+			refuse(w)
+		default:
+			// The database could not be asked: say so, and do not let the request through.
+			slog.ErrorContext(r.Context(), "mcp sign-in failed", "err", err)
+			w.Header().Set("Retry-After", "30")
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
 	})
+}
+
+// admit passes an active owner's request on with their identity, and refuses any other account.
+func admit(w http.ResponseWriter, r *http.Request, id auth.Identity, next http.Handler) {
+	if id.Status != auth.StatusActive {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, inactiveBody) // headers are sent; nothing safe left on failure
+
+		return
+	}
+
+	next.ServeHTTP(w, r.WithContext(auth.WithIdentity(r.Context(), id)))
+}
+
+// identify verifies the request's bearer token.
+func identify(r *http.Request, verifier Verifier) (auth.Identity, error) {
+	token, ok := auth.BearerFromHeader(r.Header.Get("Authorization"))
+	if !ok || verifier == nil {
+		return auth.Identity{}, auth.ErrUnauthenticated
+	}
+
+	return verifier.Verify(r.Context(), token)
+}
+
+func refuse(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	w.WriteHeader(http.StatusUnauthorized)
 }
 
 // AcceptHostname lets requests addressed to hostname (MCP_URL's hostname)

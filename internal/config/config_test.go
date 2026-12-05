@@ -1029,3 +1029,63 @@ func TestConfigString_ListsTheCognitoSettings(t *testing.T) {
 		t.Errorf("String() = %s, want the (non-secret) pool id", s)
 	}
 }
+
+func TestLoad_ProfileLimitsAreOptionalUnlessNamed(t *testing.T) {
+	if _, err := load(getenvFrom(validEnv()), alwaysExists); err != nil {
+		t.Fatalf("load() without the profile limits = %v, want nil", err)
+	}
+
+	_, err := load(
+		getenvFrom(only("LOG_LEVEL")),
+		alwaysExists,
+		"PROFILE_CV_COOLDOWN_DAYS",
+		"PROFILE_CORRECTION_WINDOW_HOURS",
+	)
+	if err == nil || !strings.Contains(err.Error(), "PROFILE_CV_COOLDOWN_DAYS") ||
+		!strings.Contains(err.Error(), "PROFILE_CORRECTION_WINDOW_HOURS") {
+		t.Fatalf("load() = %v, want an error naming both profile limits", err)
+	}
+}
+
+func TestLoad_ProfileLimits(t *testing.T) {
+	cases := []struct {
+		name, key, value string
+		want             int
+		wantErr          bool
+	}{
+		{"cooldown 30", "PROFILE_CV_COOLDOWN_DAYS", "30", 30, false},
+		{"cooldown minimum", "PROFILE_CV_COOLDOWN_DAYS", "1", 1, false},
+		{"cooldown maximum", "PROFILE_CV_COOLDOWN_DAYS", "365", 365, false},
+		{"cooldown zero", "PROFILE_CV_COOLDOWN_DAYS", "0", 0, true},
+		{"cooldown too long", "PROFILE_CV_COOLDOWN_DAYS", "366", 0, true},
+		{"cooldown not a number", "PROFILE_CV_COOLDOWN_DAYS", "soon", 0, true},
+		{"window 24", "PROFILE_CORRECTION_WINDOW_HOURS", "24", 24, false},
+		{"window zero means none", "PROFILE_CORRECTION_WINDOW_HOURS", "0", 0, false},
+		{"window maximum", "PROFILE_CORRECTION_WINDOW_HOURS", "168", 168, false},
+		{"window negative", "PROFILE_CORRECTION_WINDOW_HOURS", "-1", 0, true},
+		{"window too long", "PROFILE_CORRECTION_WINDOW_HOURS", "169", 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validEnv()
+			m[tc.key] = tc.value
+			cfg, err := load(getenvFrom(m), alwaysExists)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), tc.key) {
+					t.Fatalf("load() = %v, want an error naming %s", err, tc.key)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("load() = %v", err)
+			}
+			got := cfg.ProfileCVCooldownDays
+			if tc.key == "PROFILE_CORRECTION_WINDOW_HOURS" {
+				got = cfg.ProfileCorrectionWindowHours
+			}
+			if got != tc.want {
+				t.Errorf("%s = %d, want %d", tc.key, got, tc.want)
+			}
+		})
+	}
+}

@@ -19,6 +19,20 @@
           "minLength": 1,
           "maxLength": 500
         },
+        "fields": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": "JSON pointers of invalid fields; never values."
+        },
+        "next_allowed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When a CV-part change is next allowed (F2)."
+        },
         "details": {
           "type": "array",
           "maxItems": 50,

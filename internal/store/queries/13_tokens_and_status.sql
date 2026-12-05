@@ -1,0 +1,47 @@
+-- Mission v0-04: personal access tokens and the one write the MCP tools make to user_jobs.
+
+-- CreateToken stores a new token. Only the hash is ever passed in: the plaintext never reaches the database.
+-- name: CreateToken :one
+INSERT INTO api_tokens (id, user_id, name, hash)
+VALUES ($1, $2, $3, $4)
+RETURNING id, name, created_at;
+
+-- ListTokens returns a user's live tokens, newest first. The hash column is deliberately not selected.
+-- name: ListTokens :many
+SELECT id, name, created_at, last_used_at
+FROM api_tokens
+WHERE user_id = $1
+  AND revoked_at IS NULL
+ORDER BY created_at DESC, id;
+
+-- RevokeToken revokes one of the user's own live tokens. Zero rows means "not yours, unknown or already revoked".
+-- name: RevokeToken :execrows
+UPDATE api_tokens
+SET revoked_at = now()
+WHERE id = $1
+  AND user_id = $2
+  AND revoked_at IS NULL;
+
+-- GetTokenByHash finds a token by the hash of what a client presented, with its owner's account status.
+-- name: GetTokenByHash :one
+SELECT t.id, t.user_id, t.revoked_at, u.status AS user_status
+FROM api_tokens AS t
+JOIN users AS u ON u.id = t.user_id
+WHERE t.hash = $1;
+
+-- TouchToken records a use, at most once a minute per token.
+-- name: TouchToken :exec
+UPDATE api_tokens
+SET last_used_at = now()
+WHERE id = $1
+  AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute');
+
+-- UpsertUserJobStatus sets the user's application status for a job. It writes status, discard_reason and
+-- updated_at only; a score column is never named here (spec C-003).
+-- name: UpsertUserJobStatus :exec
+INSERT INTO user_jobs (user_id, job_id, status, discard_reason, updated_at)
+VALUES ($1, $2, $3, $4, now())
+ON CONFLICT (user_id, job_id) DO UPDATE
+SET status = EXCLUDED.status,
+    discard_reason = EXCLUDED.discard_reason,
+    updated_at = now();

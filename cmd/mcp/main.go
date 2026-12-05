@@ -17,8 +17,18 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/jobs"
 	"github.com/JorgeBoscan/techlatam/internal/mcpserver"
+	"github.com/JorgeBoscan/techlatam/internal/platform/db"
+	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
+	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 // Explicit net/http.Server timeouts: an MCP server with none of these set
@@ -65,13 +75,21 @@ const (
 )
 
 // requiredSettings is everything the MCP server reads: its port, its public
-// address (used only for the hostname) and the sign-in mode. Nothing else is
-// required, so the Lambda needs no made-up values.
-var requiredSettings = []string{"MCP_PORT", "MCP_URL", "AUTH_MODE"}
+// address (used only for the hostname), the sign-in mode, a database source
+// (DATABASE_URL locally, DATABASE_URL_PARAMETER on AWS) and the two profile
+// limits. The scoring file comes from the active settings set in the database. Nothing else is required,
+// so the Lambda needs no made-up values.
+var requiredSettings = []string{
+	"MCP_PORT", "MCP_URL", "AUTH_MODE", config.DatabaseSource,
+	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS",
+}
+
+// parameterReader fetches a decrypted parameter store value; tests pass a fake.
+type parameterReader func(ctx context.Context, name string) (string, error)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	err := run(ctx, os.Stdout)
+	err := run(ctx, os.Stdout, secrets.ReadParameter)
 	stop()
 	if err != nil {
 		slog.Error("mcp: exiting", "error", err)
@@ -79,7 +97,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, logOut io.Writer) error {
+func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) error {
 	cfg, err := config.Load(requiredSettings...)
 	if err != nil {
 		return fmt.Errorf("mcp: %w", err)
@@ -90,20 +108,22 @@ func run(ctx context.Context, logOut io.Writer) error {
 		return fmt.Errorf("mcp: invalid MCP_URL: %w", err)
 	}
 
-	mux := http.NewServeMux()
-	mux.Handle(mcpPath, mcpserver.AcceptHostname(mcpURL.Hostname(),
-		mcpserver.New(mcpserver.Config{Name: serverName, Version: serverVersion})))
-
-	srv := &http.Server{
-		Handler:           mcpserver.Authenticate(cfg.AuthMode, mux),
-		ReadHeaderTimeout: readHeaderTimeout,
-		ReadTimeout:       readTimeout,
-		WriteTimeout:      writeTimeout,
-		IdleTimeout:       idleTimeout,
-		// Otherwise Go answers `OPTIONS *` with 200 before any handler,
-		// including the sign-in gate, runs.
-		DisableGeneralOptionsHandler: true,
+	if err = resolveDatabaseURL(ctx, cfg, readParameter); err != nil {
+		return fmt.Errorf("mcp: %w", err)
 	}
+	// db.New opens the pool lazily, so a database that is down does not stop the server from starting.
+	pool, closePool, err := db.New(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("mcp: %w", err)
+	}
+	defer closePool()
+
+	services, err := newServices(cfg, pool)
+	if err != nil {
+		return fmt.Errorf("mcp: %w", err)
+	}
+
+	srv := newHTTPServer(cfg, mcpURL, services, pool)
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(listenHost, strconv.Itoa(cfg.MCPPort)))
 	if err != nil {
@@ -118,10 +138,65 @@ func run(ctx context.Context, logOut io.Writer) error {
 		"auth_mode", cfg.AuthMode,
 		"server_name", serverName,
 		"server_version", serverVersion,
-		"registered_tools", registeredToolCount,
+		"registered_tools", len(mcpserver.ToolNames()),
 	)
 
 	return serve(ctx, logger, srv, listener)
+}
+
+// newHTTPServer builds the listener's server: the sign-in gate outermost, then the hostname check and the MCP
+// handler on mcpPath only.
+func newHTTPServer(cfg *config.Config, mcpURL *url.URL, services *mcpserver.Services, pool *pgxpool.Pool) *http.Server {
+	mux := http.NewServeMux()
+	mux.Handle(mcpPath, mcpserver.AcceptHostname(mcpURL.Hostname(),
+		mcpserver.New(mcpserver.Config{Name: serverName, Version: serverVersion, Services: services})))
+
+	return &http.Server{
+		Handler:           mcpserver.Authenticate(cfg.AuthMode, auth.NewTokens(store.New(pool)), mux),
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
+		// Otherwise Go answers `OPTIONS *` with 200 before any handler,
+		// including the sign-in gate, runs.
+		DisableGeneralOptionsHandler: true,
+	}
+}
+
+// resolveDatabaseURL fetches the database address from the parameter store when DATABASE_URL_PARAMETER names
+// one. Errors never contain the address.
+func resolveDatabaseURL(ctx context.Context, cfg *config.Config, readParameter parameterReader) error {
+	if cfg.DatabaseURLParameter == "" {
+		return nil
+	}
+
+	value, err := readParameter(ctx, cfg.DatabaseURLParameter)
+	if err != nil {
+		return fmt.Errorf("database address: %w", err)
+	}
+
+	return cfg.SetDatabaseURL(value)
+}
+
+// newServices builds what the tools call. The scoring file comes from the active settings set, read on the first
+// ranking request.
+func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, error) {
+	validator, err := schema.New()
+	if err != nil {
+		return nil, fmt.Errorf("schemas: %w", err)
+	}
+
+	ranker := settings.NewScoring(settings.NewStore(pool, validator)).Config
+
+	profiles := profile.NewService(
+		pool, validator,
+		time.Duration(cfg.ProfileCVCooldownDays)*24*time.Hour,
+		time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,
+	)
+
+	return &mcpserver.Services{
+		Profiles: profiles, Jobs: jobs.NewService(store.New(pool), profiles, ranker), Schemas: validator,
+	}, nil
 }
 
 // serve runs srv on listener until ctx is cancelled, then drains with

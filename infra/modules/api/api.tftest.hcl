@@ -328,6 +328,28 @@ run "mcp_gets_no_url_unless_the_caller_passes_one" {
   }
 }
 
+# --- The mcp role's parameter statement is exactly its one ARN ---
+
+run "mcp_ssm_grant_is_the_one_parameter_arn" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition     = flatten([for st in jsondecode(output.mcp_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+    error_message = "the mcp ssm statement must name exactly the one parameter ARN, never a wildcard"
+  }
+
+  assert {
+    condition     = !anytrue([for st in jsondecode(output.mcp_policy).Statement : st.Sid == "DecryptOwnParameters" || (st.Sid == "ReadOwnParameters" && can(regex("[*]", jsonencode(st.Resource))))])
+    error_message = "the mcp role must have no wildcard in its ssm resource and no kms:Decrypt when mcp_kms_key_arn is null"
+  }
+}
+
 # --- The parameter statement is left out when a list is empty ----------------
 # An IAM statement with an empty Resource is invalid, and a role that reads
 # no parameter should not carry the statement at all. The policy text is read

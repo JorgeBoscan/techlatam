@@ -2,7 +2,9 @@
 
 import type { QueryClient, UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useParams } from "next/navigation";
 
+import { isSupportedLocale } from "@/i18n/locales";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { applicationsListPrefix, type JobListFilters, jobsListPrefix, keys } from "@/lib/queries/keys";
 import type { components, operations } from "@/types/api";
@@ -26,7 +28,18 @@ const JOB_LIST_QUERY_FIELDS = [
   "min_salary",
 ] as const satisfies readonly (keyof JobListFilters)[];
 
-function toJobListQuery(filters: JobListFilters, cursor: string | undefined): JobListQuery {
+/**
+ * The site language of the current `[locale]` route, sent as `locale` so `analysis.why` is written in it.
+ * Undefined outside a locale route (the server then answers in English).
+ */
+export function useRouteLocale(): string | undefined {
+  // Typed non-null, but null outside the app router (unit tests render hooks without it).
+  const params = useParams() as ReturnType<typeof useParams> | null;
+  const value = params?.["locale"];
+  return typeof value === "string" && isSupportedLocale(value) ? value : undefined;
+}
+
+function toJobListQuery(filters: JobListFilters, cursor: string | undefined, locale?: string): JobListQuery {
   // `exactOptionalPropertyTypes` means an optional field set to `undefined`
   // is a different (invalid) type than the field being absent, so this
   // builds the query by only assigning fields that are actually present.
@@ -42,6 +55,7 @@ function toJobListQuery(filters: JobListFilters, cursor: string | undefined): Jo
     }
   }
   if (cursor !== undefined) query["cursor"] = cursor;
+  if (locale !== undefined) query["locale"] = locale;
   return query;
 }
 
@@ -61,10 +75,11 @@ export interface JobListResult {
  * prove (T027/T028).
  */
 export function useJobList(filters: JobListFilters = {}): JobListResult {
+  const locale = useRouteLocale();
   const query = useInfiniteQuery({
-    queryKey: keys.jobs.list(filters),
+    queryKey: keys.jobs.list(filters, locale),
     queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
-      apiClient.request("/v1/jobs", "get", { params: { query: toJobListQuery(filters, pageParam) } }),
+      apiClient.request("/v1/jobs", "get", { params: { query: toJobListQuery(filters, pageParam, locale) } }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage: ListJobsResponse) => lastPage.next_cursor ?? undefined,
   });
@@ -109,9 +124,11 @@ function isRetryableJobError(error: unknown): boolean {
  */
 export function useJob(id: string): UseQueryResult<Job> {
   const queryClient = useQueryClient();
+  const locale = useRouteLocale();
   return useQuery({
-    queryKey: keys.jobs.detail(id),
-    queryFn: () => apiClient.request("/v1/jobs/{id}", "get", { params: { path: { id } } }),
+    queryKey: keys.jobs.detail(id, locale),
+    queryFn: () =>
+      apiClient.request("/v1/jobs/{id}", "get", { params: { path: { id }, ...(locale ? { query: { locale } } : {}) } }),
     initialData: () => findJobInListCaches(queryClient, id),
     retry: (count, error) => isRetryableJobError(error) && count < 3,
   });

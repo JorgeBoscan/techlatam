@@ -194,8 +194,9 @@ every input has a `description` and, where a wrong value would otherwise
 fail confusingly at apply time, a `validation` block (throttle numbers,
 port ranges, memory, timeout, the layer ARN's publisher account, the
 domain name shapes, `cors_allowed_origins` rejecting `"*"`).
-`api_parameter_arns` / `mcp_parameter_arns` (the mcp list is empty in both
-environments, since MCP reads no parameter) and the optional
+`api_parameter_arns` / `mcp_parameter_arns` (both environments pass the one
+pooled database parameter to each role; the mcp function reads it at start-up
+because it opens a Postgres pool, and neither function sits in a VPC) and the optional
 `api_kms_key_arn` / `mcp_kms_key_arn` come from WP02's `data` module
 outputs via WP09 — this module never names a parameter path or a key
 itself. `api_domain_name` / `mcp_domain_name` and `cors_allowed_origins`

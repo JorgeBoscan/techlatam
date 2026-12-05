@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JorgeBoscan/techlatam/internal/auth"
 )
 
 const (
@@ -17,6 +19,9 @@ const (
 	initBody   = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":` +
 		`{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}`
 )
+
+// rejectAll is a verifier that knows no token, so only the mode decides what passes.
+type rejectAll struct{}
 
 // postInitialize sends a valid initialize request over a real local
 // connection (never a ResponseRecorder: the library skips its host check
@@ -225,13 +230,18 @@ func TestAcceptHostname_DoesNotChangeTheCallersRequest(t *testing.T) {
 	}
 }
 
-func TestAuthenticate_OnlyDevPassesRequestsOn(t *testing.T) {
+func (rejectAll) Verify(context.Context, string) (auth.Identity, error) {
+	return auth.Identity{}, auth.ErrUnauthenticated
+}
+
+// With no valid token, only AUTH_MODE=dev passes requests on.
+func TestAuthenticate_WithoutAValidTokenOnlyDevPassesRequestsOn(t *testing.T) {
 	tests := map[string]bool{"dev": true, "aws": false, "": false, "staging": false, "DEV": false, " dev": false}
 	for mode, passes := range tests {
 		for _, authz := range []string{"", "Bearer anything", "Bearer dev", "Basic dXNlcjpwYXNz"} {
 			t.Run(fmt.Sprintf("mode=%q authorization=%q", mode, authz), func(t *testing.T) {
 				called := false
-				h := Authenticate(mode, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				h := Authenticate(mode, rejectAll{}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 					called = true
 					w.WriteHeader(http.StatusTeapot)
 				}))

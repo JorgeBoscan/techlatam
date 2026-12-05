@@ -7,3 +7,6 @@ import "time"
 const ActiveSetCheckInterval = activeSetCheckInterval
 
 func (a *AuthSource) SetClock(now func() time.Time) { a.now = now }
+
+// SetClock gives the scoring source's set check a clock the tests control.
+func (s *Scoring) SetClock(now func() time.Time) { s.sets.now = now }
