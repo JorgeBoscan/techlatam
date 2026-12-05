@@ -74,7 +74,7 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	logger := newLogger(logOut, cfg.LogLevel)
 	slog.SetDefault(logger)
 
-	if err = resolveDatabaseURL(ctx, cfg, readParameter); err != nil {
+	if err = cfg.ResolveDatabaseURL(ctx, readParameter); err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
 	// db.New opens the pool lazily, so a database that is down does not stop
@@ -213,19 +213,6 @@ func authFor(cfg *config.Config, src *settings.AuthSource) (auth.Verifier, auth.
 	default:
 		return nil, nil, nil, errors.New("unknown AUTH_MODE")
 	}
-}
-
-// resolveDatabaseURL fetches the database address from the parameter store
-// when DATABASE_URL_PARAMETER names one. Errors never contain the address.
-func resolveDatabaseURL(ctx context.Context, cfg *config.Config, readParameter parameterReader) error {
-	if cfg.DatabaseURLParameter == "" {
-		return nil
-	}
-	value, err := readParameter(ctx, cfg.DatabaseURLParameter)
-	if err != nil {
-		return fmt.Errorf("database address: %w", err)
-	}
-	return cfg.SetDatabaseURL(value)
 }
 
 // serve runs httpServer until ctx is cancelled (SIGINT/SIGTERM), then drains

@@ -22,17 +22,17 @@ func fold(s string) string {
 
 func isWordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 
-// KeywordMatches says whether keyword is in text as a whole word (or several),
+// keywordMatches says whether keyword is in text as a whole word (or several),
 // ignoring case, accents and extra white space: "intern" is not in
 // "International". A keyword edge that is punctuation needs no boundary on that
 // side (maintainer, 2026-12-05): ".net" matches "ASP.NET" but not ".network",
 // and "c++" matches "C++ developer" but not "abc++". A blank keyword never
 // matches.
-func KeywordMatches(keyword, text string) bool {
+func keywordMatches(keyword, text string) bool {
 	return wordIn(fold(keyword), fold(text))
 }
 
-// wordIn is KeywordMatches on text already folded.
+// wordIn is keywordMatches on text already folded.
 func wordIn(kw, text string) bool {
 	if kw == "" {
 		return false

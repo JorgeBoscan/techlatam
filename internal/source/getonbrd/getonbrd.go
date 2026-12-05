@@ -1,6 +1,6 @@
 // Package getonbrd adapts Get on Board's public jobs search API into
 // source.RawJob values. See docs/ARCHITECTURE.md §6.1,
-// contracts/source-adapter.md, PRD §8.3, and this mission's WP05 prompt
+// docs/source-adapter-contract.md, PRD §8.3, and this mission's WP05 prompt
 // section "Get on Board's real wire shape" (verified 2026-12-01) for the
 // envelope this file decodes. Get on Board is this mission's one
 // job-board source (kind: board): every posting links to its own page
@@ -75,9 +75,8 @@ const remoteWord = "remote"
 // one sampled request confirmed. An empty value is this adapter's own
 // choice, not a verified fact -- flagged in docs/DECISIONS.md for
 // confirmation against the live endpoint before this source collects
-// for real. sources/limits.yaml has no field for a per-source query
-// (schemas/data/sources/limits.json closes additionalProperties), so
-// this is a documented literal rather than curated configuration.
+// for real. The site settings schema has no field for a per-source query,
+// so this is a documented literal rather than curated configuration.
 const searchQuery = ""
 
 // perPage is this adapter's page size. Nothing in the verified shape
@@ -285,10 +284,10 @@ type links struct {
 
 // New builds Get on Board's source.Source from the client every source
 // task shares, plus credit: the credit wording its terms require
-// (PRD §8.3), read from sources/limits.yaml's attribution field by
-// whatever builds this adapter -- never a string literal in this
-// package, so the wording tracks the curated data file rather than
-// drifting from it (contracts/source-adapter.md, T030).
+// (PRD §8.3), read from the site's attribution setting (settings/sites/getonbrd.yaml)
+// by whatever builds this adapter -- never a string literal in this
+// package, so the wording tracks the curated settings rather than
+// drifting from them (docs/source-adapter-contract.md, T030).
 func New(c *source.Client, credit string) *Adapter {
 	return &Adapter{client: c, credit: credit, companyNames: make(map[int64]companyLookup)}
 }
@@ -567,7 +566,7 @@ func (a *Adapter) fetchCompanyName(ctx context.Context, id int64) (string, error
 
 // PrimeCompanyName seeds a's run-lifetime company-name cache for id, so
 // resolveCompanyName returns name without a request. It exists only for
-// contracts/source-adapter.md's shared contract-test harness, whose one
+// docs/source-adapter-contract.md's shared contract-test harness, whose one
 // fixture body answers every request to a source's host regardless of
 // path: a test that needs a posting's company fetch to succeed cannot
 // shape a second, different reply for the company endpoint through that

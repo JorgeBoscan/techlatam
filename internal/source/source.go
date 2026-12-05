@@ -14,14 +14,14 @@ import (
 // payload downstream is validated against
 // (schemas/mcp/list_new_jobs.output.json's job.title). An adapter clips at
 // this boundary rather than storing an untrusted, unbounded string from a
-// third-party reply (contracts/source-adapter.md obligation 6: "treat the
+// third-party reply (docs/source-adapter-contract.md obligation 6: "treat the
 // reply as untrusted").
 const MaxTitleChars = 300
 
 // Source lists the postings a single source publishes right now. An
 // implementation translates one source's reply and does nothing else: no
 // database access, no interpretation of any field, and no request other
-// than to its own configured source (contracts/source-adapter.md).
+// than to its own configured source (docs/source-adapter-contract.md).
 type Source interface {
 	// Name is the source key used in jobs.source and source_runs.source:
 	// "greenhouse", "lever", "ashby", "gem",
@@ -193,7 +193,7 @@ type Rejection struct {
 
 // ClipTitle trims surrounding whitespace and truncates s to MaxTitleChars,
 // on a rune boundary, so a title of unbounded length from an untrusted
-// reply never reaches a RawJob uncapped (contracts/source-adapter.md
+// reply never reaches a RawJob uncapped (docs/source-adapter-contract.md
 // obligation 6).
 func ClipTitle(s string) string {
 	s = strings.TrimSpace(s)

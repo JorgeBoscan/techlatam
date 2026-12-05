@@ -94,6 +94,14 @@ func TestLoad_CrossFileRules(t *testing.T) {
 		{"same (site, id) in two entries", func(t *testing.T) fstest.MapFS {
 			return edit(t, companyRel, "id: cedro-data", "id: examplelabs")
 		}, companyRel, "entry 2: match[0]", "entry 1", "examplelabs"},
+		{"task_timeout below request_timeout", func(t *testing.T) fstest.MapFS {
+			return edit(
+				t,
+				companyRel,
+				"exclude_title_keywords: [sales]",
+				"exclude_title_keywords: [sales]\n  task_timeout: 10s",
+			)
+		}, companyRel, "entry 2: task_timeout", "run.request_timeout", ""},
 		{"X and add_X", func(t *testing.T) fstest.MapFS {
 			return edit(
 				t,

@@ -115,10 +115,11 @@ func scan(root string) ([]string, error) {
 }
 
 // skipDir reports whether a directory of this name should never be walked
-// into: vendored Go (any "vendor" directory) and the website's npm tree,
-// which ships vendored Go in some packages.
+// into: vendored Go (any "vendor" directory), the website's npm tree, which
+// ships vendored Go in some packages, and .worktrees (other checkouts of this
+// repository, each scanned on its own).
 func skipDir(name string) bool {
-	return name == "vendor" || name == "node_modules"
+	return name == "vendor" || name == "node_modules" || name == ".worktrees"
 }
 
 // checkFile parses one Go file for its import declarations only (comments

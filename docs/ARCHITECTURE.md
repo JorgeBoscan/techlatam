@@ -203,7 +203,7 @@ CV content without personal details, produced by the monthly AI run (§14) and u
 ## 6. Sources and ingestion
 
 ### 6.1 Adapters
-Each source implements `Source.List(ctx, target) ([]RawJob, []Rejection, error)`. `target` is deliberately not called `board`: it names a company's board identifier for an ATS source, or the page to fetch for a job board — two different things spec.md's Domain Language warns against collapsing into one word. The second return reports a posting rejected for a stated reason (a missing link, an unparseable field) without discarding the postings that did parse (FR-025).
+Each source implements `Source.List(ctx, target) ([]RawJob, []Rejection, error)`. `target` is deliberately not called `board`: it names a company's board identifier for an ATS source, or the page to fetch for a job board — two different things spec.md's Domain Language warns against collapsing into one word. The second return reports a posting rejected for a stated reason (a missing link, an unparseable field) without discarding the postings that did parse (FR-025). The full adapter contract (RawJob fields, obligations, errors) is in [source-adapter-contract.md](source-adapter-contract.md).
 
 | Source | Endpoint |
 |---|---|

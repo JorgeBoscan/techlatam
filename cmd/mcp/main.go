@@ -108,7 +108,7 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		return fmt.Errorf("mcp: invalid MCP_URL: %w", err)
 	}
 
-	if err = resolveDatabaseURL(ctx, cfg, readParameter); err != nil {
+	if err = cfg.ResolveDatabaseURL(ctx, readParameter); err != nil {
 		return fmt.Errorf("mcp: %w", err)
 	}
 	// db.New opens the pool lazily, so a database that is down does not stop the server from starting.
@@ -161,21 +161,6 @@ func newHTTPServer(cfg *config.Config, mcpURL *url.URL, services *mcpserver.Serv
 		// including the sign-in gate, runs.
 		DisableGeneralOptionsHandler: true,
 	}
-}
-
-// resolveDatabaseURL fetches the database address from the parameter store when DATABASE_URL_PARAMETER names
-// one. Errors never contain the address.
-func resolveDatabaseURL(ctx context.Context, cfg *config.Config, readParameter parameterReader) error {
-	if cfg.DatabaseURLParameter == "" {
-		return nil
-	}
-
-	value, err := readParameter(ctx, cfg.DatabaseURLParameter)
-	if err != nil {
-		return fmt.Errorf("database address: %w", err)
-	}
-
-	return cfg.SetDatabaseURL(value)
 }
 
 // newServices builds what the tools call. The scoring file comes from the active settings set, read on the first

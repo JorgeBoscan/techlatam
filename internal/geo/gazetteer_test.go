@@ -676,8 +676,8 @@ func TestKnownCountry(t *testing.T) {
 		"EU": false,
 	}
 	for code, want := range cases {
-		if got := KnownCountry(code); got != want {
-			t.Errorf("KnownCountry(%q) = %v, want %v", code, got, want)
+		if got := knownCountry(code); got != want {
+			t.Errorf("knownCountry(%q) = %v, want %v", code, got, want)
 		}
 	}
 }

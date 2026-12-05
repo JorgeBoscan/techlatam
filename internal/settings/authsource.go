@@ -94,41 +94,38 @@ func (a *AuthSource) MaxActiveUsers(ctx context.Context) (n int, capped bool, er
 }
 
 // current is the active set, from the cache while the last check is younger
-// than activeSetCheckInterval. One caller at a time refreshes it.
+// than activeSetCheckInterval. The mutex guards the cache only, never a query:
+// callers that find it stale each ask the database, and the last answer wins.
 func (a *AuthSource) current(ctx context.Context) (*Set, error) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	if a.set != nil && a.now().Sub(a.checked) < activeSetCheckInterval {
-		return a.set, nil
+	cached, cachedID, fresh := a.set, a.id, a.set != nil && a.now().Sub(a.checked) < activeSetCheckInterval
+	a.mu.Unlock()
+	if fresh {
+		return cached, nil
 	}
-	set, err := a.refresh(ctx)
+	set, id, err := a.refresh(ctx, cached, cachedID)
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if err != nil {
 		a.set = nil // never serve the old list after an error
-
 		return nil, err
 	}
-
+	a.set, a.id, a.checked = set, id, a.now()
 	return set, nil
 }
 
-// refresh asks for the active id and reloads the set only if it changed.
-func (a *AuthSource) refresh(ctx context.Context) (*Set, error) {
+// refresh asks for the active id and reloads the set only if it changed from
+// the cached one. It takes no lock.
+func (a *AuthSource) refresh(ctx context.Context, cached *Set, cachedID pgtype.UUID) (*Set, pgtype.UUID, error) {
 	id, err := store.New(a.store.pool).GetActiveSettingsSetID(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNoActiveSet
+		return nil, pgtype.UUID{}, ErrNoActiveSet
 	}
 	if err != nil {
-		return nil, fmt.Errorf("settings: checking the active set: %w", err)
+		return nil, pgtype.UUID{}, fmt.Errorf("settings: checking the active set: %w", err)
 	}
-	if a.set == nil || id != a.id {
-		set, activeID, err := a.store.Active(ctx)
-		if err != nil {
-			return nil, err
-		}
-		a.set, a.id = set, activeID
+	if cached != nil && id == cachedID {
+		return cached, cachedID, nil
 	}
-	a.checked = a.now()
-
-	return a.set, nil
+	return a.store.Active(ctx)
 }

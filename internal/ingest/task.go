@@ -52,7 +52,7 @@ type taskErrors struct {
 	errs []string
 }
 
-// String names task for an error message: contracts/source-adapter.md and
+// String names task for an error message: docs/source-adapter-contract.md and
 // this work package's own "name it" obligation (T051 step 1) both assume
 // a task's identity is always printable, never just a bare source key.
 func (t Task) String() string {

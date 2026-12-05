@@ -7,8 +7,7 @@ private data repository.
 The real files are never in this repository. The deploy pipeline checks
 the private data repo out to `./data` (gitignored, so private data reaches the
 working tree but never version control) and runs `admin load-data ./data`.
-Local runs and public CI instead set `DATA_DIR=./data-sample` (`.env.example`
-default) and load these files.
+Local runs and public CI instead run `admin load-data ./data-sample`.
 
 Every file here is minimal but exercises every field its schema requires
 (`schemas/data/**`), and contains no real company, person or data from the

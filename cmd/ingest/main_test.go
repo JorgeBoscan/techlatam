@@ -90,7 +90,7 @@ func TestResolveDatabaseURL_NeverLogsValue(t *testing.T) {
 	buf := logCapture(t)
 	cfg := paramConfig(t)
 	read := func(context.Context, string) (string, error) { return resolvedURL, nil }
-	if err := resolveDatabaseURL(context.Background(), cfg, read); err != nil {
+	if err := cfg.ResolveDatabaseURL(context.Background(), read); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(buf.String(), "s3cr3t") || strings.Contains(buf.String(), resolvedURL) {
@@ -102,7 +102,7 @@ func TestResolveDatabaseURL_FailureNamesParameterNotValue(t *testing.T) {
 	buf := logCapture(t)
 	cfg := paramConfig(t)
 	read := func(context.Context, string) (string, error) { return resolvedURL, errors.New("boom") }
-	err := resolveDatabaseURL(context.Background(), cfg, read)
+	err := cfg.ResolveDatabaseURL(context.Background(), read)
 	if err == nil || !strings.Contains(err.Error(), "/techlatam/dev/database-url") {
 		t.Fatalf("err = %v, want it to name the parameter", err)
 	}
@@ -115,7 +115,7 @@ func TestResolveDatabaseURL_BadValueNeverLeaks(t *testing.T) {
 	buf := logCapture(t)
 	cfg := paramConfig(t)
 	read := func(context.Context, string) (string, error) { return "s3cr3t not a url", nil }
-	err := resolveDatabaseURL(context.Background(), cfg, read)
+	err := cfg.ResolveDatabaseURL(context.Background(), read)
 	if err == nil || strings.Contains(err.Error()+buf.String(), "s3cr3t") {
 		t.Fatalf("err = %v log = %s, want an error without the value", err, buf)
 	}

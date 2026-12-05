@@ -3,6 +3,7 @@ package source
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -105,8 +106,8 @@ func (ft *fakeTransport) dialCount() int {
 
 // newFixtureLimits builds a Limits value directly (this file is package
 // source, so the unexported sources/index fields are reachable) without
-// going through LoadLimits or any YAML file, per this work package's
-// "never read data-sample here, drive limits from a small fixture value".
+// going through LimitsFrom or any settings file: these tests never read
+// data-sample, they drive limits from a small fixture value.
 func newFixtureLimits(run RunLimits, sources ...SourceLimit) Limits {
 	index := make(map[string]int, len(sources))
 	for i, s := range sources {
@@ -1050,15 +1051,23 @@ func getBody(t *testing.T, n int) []byte {
 	c.httpClient.Transport = ft
 
 	body, err := c.Get(context.Background(), "getonbrd", "https://getonbrd.example.test/jobs")
-	if err != nil {
-		t.Fatalf("Get() = %v, want nil (a truncated body is not an error)", err)
+	if err != nil && !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("Get() = %v, want nil or ErrTooLarge", err)
+	}
+	if errors.Is(err, ErrTooLarge) {
+		return nil
 	}
 	return body
 }
 
-func TestGet_OverLongBodyTruncatedAtCap(t *testing.T) {
-	if body := getBody(t, maxResponseBytes+4096); len(body) != maxResponseBytes {
-		t.Errorf("len(body) = %d, want exactly %d (truncated at the cap)", len(body), maxResponseBytes)
+// A reply over the cap is an error of its own, never a truncated body that
+// later fails to decode; a reply of exactly the cap is read whole.
+func TestGet_OverLongBodyIsTooLarge(t *testing.T) {
+	if body := getBody(t, maxResponseBytes+4096); body != nil {
+		t.Errorf("len(body) = %d, want ErrTooLarge and no body", len(body))
+	}
+	if body := getBody(t, maxResponseBytes); len(body) != maxResponseBytes {
+		t.Errorf("len(body) = %d, want exactly %d", len(body), maxResponseBytes)
 	}
 }
 

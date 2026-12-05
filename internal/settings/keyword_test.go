@@ -1,10 +1,6 @@
-package settings_test
+package settings
 
-import (
-	"testing"
-
-	"github.com/JorgeBoscan/techlatam/internal/settings"
-)
+import "testing"
 
 func TestKeywordMatch(t *testing.T) {
 	tests := []struct {
@@ -33,8 +29,8 @@ func TestKeywordMatch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := settings.KeywordMatches(tt.keyword, tt.text); got != tt.want {
-				t.Fatalf("KeywordMatches(%q, %q) = %v, want %v", tt.keyword, tt.text, got, tt.want)
+			if got := keywordMatches(tt.keyword, tt.text); got != tt.want {
+				t.Fatalf("keywordMatches(%q, %q) = %v, want %v", tt.keyword, tt.text, got, tt.want)
 			}
 		})
 	}

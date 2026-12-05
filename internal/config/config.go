@@ -7,6 +7,7 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/url"
@@ -332,6 +333,24 @@ func (v *validator) checkDatabaseSource() {
 	case !hasURL && !hasParam:
 		v.errs = append(v.errs, "one of "+keyDatabaseURL+" or "+keyDatabaseURLParam+" is required but neither is set")
 	}
+}
+
+// ResolveDatabaseURL fetches the database address with read when
+// DATABASE_URL_PARAMETER names one, and stores it (SetDatabaseURL). Errors
+// name the parameter, never the address. Shared by cmd/api, cmd/mcp and
+// cmd/ingest.
+func (c *Config) ResolveDatabaseURL(ctx context.Context, read func(context.Context, string) (string, error)) error {
+	if c.DatabaseURLParameter == "" {
+		return nil
+	}
+	value, err := read(ctx, c.DatabaseURLParameter)
+	if err == nil {
+		err = c.SetDatabaseURL(value)
+	}
+	if err != nil {
+		return fmt.Errorf("database address: parameter %s: %w", c.DatabaseURLParameter, err)
+	}
+	return nil
 }
 
 // SetDatabaseURL stores a database address that was fetched at startup (from

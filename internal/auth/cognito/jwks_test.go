@@ -160,6 +160,25 @@ func TestFetchKeysEndsAtTheFetchLimitWhenTheServerNeverAnswers(t *testing.T) {
 	}
 }
 
+// cmd/api builds the verifier with no HTTPClient (the default client, which
+// has no timeout of its own): the key fetch still ends at fetchTimeout.
+func TestNilHTTPClientFetchEndsAtTheFetchLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done() // never answers
+	}))
+	t.Cleanup(srv.Close)
+	v := New(Config{Region: "us-east-1", UserPoolID: "p", AppClientID: "c", jwksURL: srv.URL})
+
+	start := time.Now()
+	_, err := v.keys.get(context.Background(), "any")
+	if elapsed := time.Since(
+		start,
+	); err == nil || elapsed < fetchTimeout-time.Second ||
+		elapsed > fetchTimeout+2*time.Second {
+		t.Fatalf("get = %v after %v, want an error at about %v", err, elapsed, fetchTimeout)
+	}
+}
+
 // A redirect is not an answer, even when its body is a valid key set.
 func TestFetchKeysRefusesRedirectStatusesWithAValidBody(t *testing.T) {
 	k := genKey(t, 2048)

@@ -187,8 +187,8 @@ func TestSet_GlobalDisabledIsFinal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if company.IsEnabled() {
-		t.Error("company enabled: true must not undo the global false")
+	if company.IsEnabled() || company.Enabled.Layer != "global" {
+		t.Errorf("company: enabled=%v layer=%q, want disabled by global", company.IsEnabled(), company.Enabled.Layer)
 	}
 	if got := s.EnabledSites(); len(got) != 0 {
 		t.Errorf("EnabledSites = %v, want none", got)

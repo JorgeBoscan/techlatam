@@ -321,6 +321,10 @@ run "no_retries_and_errors_alarm" {
     error_message = "a failed ingest invocation must never be retried"
   }
   assert {
+    condition     = aws_lambda_function_event_invoke_config.ingest.maximum_event_age_in_seconds == 3600
+    error_message = "an ingest event older than an hour must be dropped, never run late"
+  }
+  assert {
     condition     = aws_lambda_function_event_invoke_config.ingest.function_name == "tl-dev-ingest"
     error_message = "the invoke config must belong to the ingest function"
   }

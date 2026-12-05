@@ -24,6 +24,11 @@ Instructions for coding agents working on **TechLatam**: an MCP-first job feed f
 
 Run `make fmt`, `make lint` and `make test` before every commit.
 
+- A fresh clone needs `npm ci` in `web/` before `make lint` or `make test`.
+- The Makefile includes and exports `.env`, so a `TEST_DATABASE_URL` set there overrides one exported in your shell; put the per-worktree value in the worktree's `.env`.
+- `make e2e` serves on port 4310 by default (`E2E_PORT`; the real-mode server uses `E2E_REAL_PORT`, default 100 higher); set your own `E2E_PORT` in each worktree that runs e2e at the same time.
+- Terraform checks run through `infra/scripts/offline-checks.sh`.
+
 ## Linting and formatting
 - **Go:** `.golangci.yml` (golangci-lint v2). `golangci-lint fmt` (goimports + golines, 120 columns) and `golangci-lint run` with no issues. Limits: functions ≤ 50 lines, cyclomatic complexity ≤ 10 (revive) / 15 (gocyclo), cognitive complexity ≤ 15, no duplication, gosec; sqlc output excluded.
 - **TypeScript / Next.js:** see [web/AGENTS.md](web/AGENTS.md).

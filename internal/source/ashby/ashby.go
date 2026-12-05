@@ -1,5 +1,5 @@
 // Package ashby adapts Ashby's public job-board API into source.RawJob
-// values. See docs/ARCHITECTURE.md §6.1 and contracts/source-adapter.md.
+// values. See docs/ARCHITECTURE.md §6.1 and docs/source-adapter-contract.md.
 // It translates one company's reply and does nothing else: no database
 // write, no interpretation of any field. The places, work mode and salary
 // Ashby sends (includeCompensation=true adds the salary) go to RawJob.Facts
@@ -79,7 +79,7 @@ type job struct {
 
 // New builds Ashby's source.Source from the one client every source task
 // shares. It never constructs its own client and never reads the limits
-// file itself (contracts/source-adapter.md).
+// file itself (docs/source-adapter-contract.md).
 func New(c *source.Client) *Adapter {
 	return &Adapter{client: c}
 }

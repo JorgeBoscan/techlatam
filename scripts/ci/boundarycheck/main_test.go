@@ -389,3 +389,10 @@ func TestSuiteFailsIfForbiddenPatternBroken(t *testing.T) {
 		t.Fatalf("sanity: the broken pattern must NOT match, to prove the real list matters")
 	}
 }
+
+// Other checkouts under .worktrees are never part of this tree's scan.
+func TestSkipDir_Worktrees(t *testing.T) {
+	if !skipDir(".worktrees") || skipDir("internal") {
+		t.Error("skipDir: want .worktrees skipped and internal walked")
+	}
+}

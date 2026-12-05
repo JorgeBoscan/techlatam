@@ -106,7 +106,12 @@ const SOURCE_HOST: Readonly<Record<string, string>> = {
 interface SeedCompanies {
   readonly names: readonly string[];
   readonly sources: readonly string[];
+  /** Company ids that are hosts themselves (a Teamtailor career site, which may be a custom domain). */
+  readonly companyHosts: readonly string[];
 }
+
+/** Sites whose company id is the career site's host (company_hosts in the site settings). */
+const HOST_ID_SITES: ReadonlySet<string> = new Set(["teamtailor"]);
 
 /**
  * `data-sample/settings/companies/*.yaml` are flat lists of `- name: …` entries,
@@ -138,9 +143,25 @@ function sitesOnLine(line: string): string[] {
     });
 }
 
+/** The `id:` of every `{ site: <host-id site>, id: … }` entry on one `match:` line. */
+function companyHostsOnLine(line: string): string[] {
+  if (valueAfterKey(line, "match:") === undefined) {
+    return [];
+  }
+  return line
+    .split("{")
+    .slice(1)
+    .filter((entry) => sitesOnLine(`match: [{${entry}`).some((site) => HOST_ID_SITES.has(site)))
+    .flatMap((entry) => {
+      const id = entry.split("id:")[1];
+      return id === undefined ? [] : [id.slice(0, id.indexOf("}")).replaceAll('"', "").trim()];
+    });
+}
+
 function readSeedCompanies(dir: string): SeedCompanies {
   const names: string[] = [];
   const sources = new Set<string>();
+  const companyHosts = new Set<string>();
   for (const file of globSync("*.yaml", { cwd: dir }).sort((a, b) => a.localeCompare(b))) {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- file comes from globbing that same fixed directory.
     const raw = readFileSync(join(dir, file), "utf8");
@@ -155,6 +176,9 @@ function readSeedCompanies(dir: string): SeedCompanies {
       for (const site of sitesOnLine(line)) {
         sources.add(site);
       }
+      for (const host of companyHostsOnLine(line)) {
+        companyHosts.add(host);
+      }
     }
   }
   if (names.length === 0 || sources.size === 0) {
@@ -164,7 +188,7 @@ function readSeedCompanies(dir: string): SeedCompanies {
         `comment) assumes "- name:" entries with "match: [{ site: … }]" lines and the shape has drifted.`,
     );
   }
-  return { names, sources: [...sources] };
+  return { names, sources: [...sources], companyHosts: [...companyHosts] };
 }
 
 function assertSourcesMapped(sources: readonly string[]): void {
@@ -250,8 +274,8 @@ function main(): void {
     console.error("usage: check-fixture-leakage.ts <directory-of-build-output>");
     process.exit(1);
   }
-  const { names, sources } = readSeedCompanies(companiesDir);
-  const hosts = deriveConfiguredHosts(sources);
+  const { names, sources, companyHosts } = readSeedCompanies(companiesDir);
+  const hosts = [...deriveConfiguredHosts(sources), ...companyHosts];
   const { violations, filesScanned } = scanDirectory(resolve(dirArg), names, hosts);
   if (filesScanned === 0) {
     console.error(

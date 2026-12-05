@@ -55,7 +55,7 @@ func TestAshby_DescriptionPassesThroughUntouched(t *testing.T) {
 
 // TestAshby_NoBoardCreditOnATSAttribution asserts an ATS posting's
 // Attribution carries no board credit wording, since none is owed at
-// this layer (contracts/source-adapter.md obligation 5: "an adapter may
+// this layer (docs/source-adapter-contract.md obligation 5: "an adapter may
 // leave Credit empty... WP08 T044 supplies it when it builds the stored
 // object"), mirroring Greenhouse's and Lever's own, reviewed adapters
 // (docs/DECISIONS.md records why this adapter does not hardcode
@@ -112,7 +112,7 @@ func TestAshby_AbsentPostedAtLeavesZero(t *testing.T) {
 // TestAshby_AlternateAshbyHostAccepted proves the host filter does not
 // over-reject: a legitimate ashbyhq.com subdomain other than
 // jobs.ashbyhq.com must be accepted rather than silently rejected
-// (contracts/source-adapter.md obligation 4, FR-007), mirroring
+// (docs/source-adapter-contract.md obligation 4, FR-007), mirroring
 // Greenhouse's and Lever's own EU data-residency host tests.
 func TestAshby_AlternateAshbyHostAccepted(t *testing.T) {
 	client, _, cleanup := sourcetest.NewClientForFixture(t, "ashby", "testdata/alt_host.json")

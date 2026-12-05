@@ -105,7 +105,7 @@ func run(ctx context.Context, readParameter parameterReader) error {
 		return &startupError{fmt.Errorf("ingest: %w", err)}
 	}
 	slog.SetDefault(newLogger(cfg.LogLevel))
-	if err = resolveDatabaseURL(ctx, cfg, readParameter); err != nil {
+	if err = cfg.ResolveDatabaseURL(ctx, readParameter); err != nil {
 		return &startupError{fmt.Errorf("ingest: %w", err)}
 	}
 
@@ -116,24 +116,6 @@ func run(ctx context.Context, readParameter parameterReader) error {
 	defer closePool()
 
 	return execute(ctx, pool, os.Stdout)
-}
-
-// resolveDatabaseURL fetches the database address from the parameter store when DATABASE_URL_PARAMETER names one.
-// Errors name the parameter, never the address, and the address is never logged.
-// Same shape as cmd/api and cmd/mcp; one shared helper is a tracked follow-up.
-func resolveDatabaseURL(ctx context.Context, cfg *config.Config, readParameter parameterReader) error {
-	if cfg.DatabaseURLParameter == "" {
-		return nil
-	}
-	value, err := readParameter(ctx, cfg.DatabaseURLParameter)
-	if err != nil {
-		return fmt.Errorf("database address: parameter %s: %w", cfg.DatabaseURLParameter, err)
-	}
-	if err = cfg.SetDatabaseURL(value); err != nil {
-		return fmt.Errorf("database address: parameter %s: %w", cfg.DatabaseURLParameter, err)
-	}
-	slog.Info("ingest: database address read", "parameter", cfg.DatabaseURLParameter)
-	return nil
 }
 
 // openPool opens the database. The error says only that the step failed and the error type (stepFailed): the text

@@ -68,7 +68,7 @@ import (
 const maxBoardPages = 200
 
 // maxErrorChars bounds the error text FinishSourceRun writes.
-// contracts/source-adapter.md and C-006 both treat a source's reply as
+// docs/source-adapter-contract.md and C-006 both treat a source's reply as
 // untrusted; this is this file's own version of source.MaxTitleChars's
 // "clip at the boundary, never store unbounded" rule, sized generously
 // for a stack-less Go error chain while still refusing to carry a

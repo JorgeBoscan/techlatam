@@ -6,6 +6,7 @@ Read this first, then open only the document that answers your question.
 |---|---|
 | [PRD.md](PRD.md) | What are we building, for whom, which features (F1–F22), what's in v0, acceptance criteria |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How it's built: stack, repo layout, schemas, ingestion, parsing, eligibility, matching, MCP, website, AI, data model, security, testing, infrastructure |
+| [source-adapter-contract.md](source-adapter-contract.md) | What a source adapter must return (RawJob) and the obligations it keeps |
 | [design/](design/README.md) | What every screen looks like: design system, tokens, one file per page (phone and desktop). Build UI from here |
 | [DECISIONS.md](DECISIONS.md) | Why a non-obvious decision was made, and when |
 | [adr/](adr/) | The few decisions worth a page: context, options considered, decision, consequences |
