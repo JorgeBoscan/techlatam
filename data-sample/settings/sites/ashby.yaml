@@ -1,0 +1,4 @@
+key: ashby
+kind: ats
+host: api.ashbyhq.com
+rate: { requests: 10, per: 1s }

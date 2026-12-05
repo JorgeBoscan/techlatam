@@ -65,7 +65,11 @@ func TestGetOnBrd_Places(t *testing.T) {
 	sourcetest.RunFactCases(t, listWithFields, []sourcetest.FactCase{
 		{Name: "countries are names, as sent, with no code", Fields: `"countries": ["Chile", "Colombia"]`,
 			Want: source.Facts{Locations: []string{"Chile", "Colombia"}}},
-		{Name: "Remote is data", Fields: `"countries": ["Remote"]`, Want: source.Facts{Locations: []string{"Remote"}}},
+		{Name: "Remote is a work mode, not a place", Fields: `"countries": ["Remote"]`},
+		{Name: "remote in any case is not a place", Fields: `"countries": [" REMOTE ", "Chile"]`,
+			Want: source.Facts{Locations: []string{"Chile"}}},
+		{Name: "a name that merely contains Remote is a place", Fields: `"countries": ["Remote - Chile"]`,
+			Want: source.Facts{Locations: []string{"Remote - Chile"}}},
 		{Name: "missing", Fields: `"remote": true`},
 		{Name: "null", Fields: `"countries": null`},
 		{
@@ -105,23 +109,23 @@ func TestGetOnBrd_CountryTags(t *testing.T) {
 	}
 	sourcetest.RunFactCases(t, listWithFields, []sourcetest.FactCase{
 		{Name: "Remote (Chile)", Fields: remote + `"remote_modality": "remote_local", ` + tenants(chile),
-			Want: source.Facts{Locations: []string{"Remote", "Chile"}, WorkMode: "remote_local"}},
+			Want: source.Facts{Locations: []string{"Chile"}, WorkMode: "remote_local"}},
 		{Name: "several countries", Fields: remote + tenants(chile, colombia, peru),
-			Want: source.Facts{Locations: []string{"Remote", "Chile", "Colombia", "Perú"}}},
+			Want: source.Facts{Locations: []string{"Chile", "Colombia", "Perú"}}},
 		{Name: "a country plus a region, tenants before regions whatever the order sent",
 			Fields: remote + regions(central) + `, ` + tenants(chile),
-			Want:   source.Facts{Locations: []string{"Remote", "Chile", "Centroamérica"}}},
+			Want:   source.Facts{Locations: []string{"Chile", "Centroamérica"}}},
 		{Name: "a region alone", Fields: remote + regions(south),
-			Want: source.Facts{Locations: []string{"Remote", "Sudamérica"}}},
+			Want: source.Facts{Locations: []string{"Sudamérica"}}},
 		{Name: "two regions", Fields: remote + regions(south, central),
-			Want: source.Facts{Locations: []string{"Remote", "Sudamérica", "Centroamérica"}}},
+			Want: source.Facts{Locations: []string{"Sudamérica", "Centroamérica"}}},
 		{Name: "a hybrid job with no tags", Fields: `"countries": ["Chile"], "remote_modality": "no_remote"`,
 			Want: source.Facts{Locations: []string{"Chile"}, WorkMode: "no_remote"}},
-		{Name: "fully remote with no tags stays only Remote", Fields: remote + `"remote_modality": "fully_remote"`,
-			Want: source.Facts{Locations: []string{"Remote"}, WorkMode: "fully_remote"}},
-		{Name: "fully remote with empty tags stays only Remote",
+		{Name: "fully remote with no tags has no place", Fields: remote + `"remote_modality": "fully_remote"`,
+			Want: source.Facts{WorkMode: "fully_remote"}},
+		{Name: "fully remote with empty tags has no place",
 			Fields: remote + `"remote_modality": "fully_remote", ` + tenants() + `, ` + regions(),
-			Want:   source.Facts{Locations: []string{"Remote"}, WorkMode: "fully_remote"}},
+			Want:   source.Facts{WorkMode: "fully_remote"}},
 		{Name: "duplicates stay", Fields: `"countries": ["Chile"], ` + tenants(chile),
 			Want: source.Facts{Locations: []string{"Chile", "Chile"}}},
 		{Name: "no countries sent, tags alone", Fields: tenants(chile),
@@ -131,15 +135,15 @@ func TestGetOnBrd_CountryTags(t *testing.T) {
 		{
 			Name:   "a null location_tenants and location_regions",
 			Fields: remote + `"location_tenants": null, "location_regions": null`,
-			Want:   source.Facts{Locations: []string{"Remote"}},
+			Want:   source.Facts{},
 		},
 		{
 			Name:   "no data member is not sent",
 			Fields: remote + `"location_tenants": {}, "location_regions": {"data": null}`,
-			Want:   source.Facts{Locations: []string{"Remote"}},
+			Want:   source.Facts{},
 		},
 		{Name: "a null item is skipped", Fields: remote + `"location_tenants": {"data": [null, ` + chile + `, null]}`,
-			Want: source.Facts{Locations: []string{"Remote", "Chile"}}},
+			Want: source.Facts{Locations: []string{"Chile"}}},
 		{
 			Name:   "exactly the item limit",
 			Fields: tenants(lots[:source.MaxLocations]...),
@@ -222,11 +226,11 @@ func TestGetOnBrd_CountryTagsThatStopArriving(t *testing.T) {
 	})
 }
 
-// TestGetOnBrd_RequestsTheTags: the search asks for both expanded tag lists as
+// TestGetOnBrd_RequestsTheTags: the search asks for the three expanded tag lists as
 // its last parameter, in the one request, whatever the reply holds.
 func TestGetOnBrd_RequestsTheTags(t *testing.T) {
 	const want = "/api/v0/search/jobs?query=&page=1&per_page=50" +
-		"&expand=%5B%22location_tenants%22%2C%22location_regions%22%5D"
+		"&expand=%5B%22location_tenants%22%2C%22location_regions%22%2C%22location_cities%22%5D"
 	for name, postings := range map[string][]string{
 		"no jobs":           nil,
 		"jobs without tags": {posting("1", `"countries": ["Chile"]`), posting("2", "")},
@@ -251,7 +255,7 @@ func TestGetOnBrd_RequestsTheTags(t *testing.T) {
 func TestGetOnBrd_AsksForTheTargetPage(t *testing.T) {
 	_, _, uris := listPostings(t, "7", posting("1", tenants(chile)))
 	const want = "/api/v0/search/jobs?query=&page=7&per_page=50" +
-		"&expand=%5B%22location_tenants%22%2C%22location_regions%22%5D"
+		"&expand=%5B%22location_tenants%22%2C%22location_regions%22%2C%22location_cities%22%5D"
 	if len(uris) != 1 || uris[0] != want {
 		t.Errorf("requests = %q, want exactly [%q]", uris, want)
 	}
@@ -270,6 +274,7 @@ func TestGetOnBrd_TaggedJobIsOtherwiseExact(t *testing.T) {
 		RawDescription: "<p>Invented.</p>",
 		PostedAt:       time.Unix(1796069238, 0).UTC(),
 		EmployerName:   testCompanyName,
+		EmployerID:     "1001",
 		Attribution: source.Attribution{
 			Name: "Get on Board", Type: "job_board", URL: link, Credit: "Get on Board",
 		},
@@ -383,9 +388,9 @@ func TestGetOnBrd_OneBadTagLeavesTheOtherJobsAlone(t *testing.T) {
 		locations []string
 	}{
 		{"platform-engineer-1", nil},
-		{"platform-engineer-2", []string{"Remote", "Chile"}},
+		{"platform-engineer-2", []string{"Chile"}},
 		{"platform-engineer-3", nil},
-		{"platform-engineer-4", []string{"Remote", "Colombia", "Centroamérica"}},
+		{"platform-engineer-4", []string{"Colombia", "Centroamérica"}},
 		{"platform-engineer-5", []string{"Chile"}},
 		{"platform-engineer-6", nil},
 		{"platform-engineer-7", nil},
@@ -416,9 +421,9 @@ func TestGetOnBrd_TagNamesAreSentAsTheyAre(t *testing.T) {
 		{Name: "a tab inside a name stays", Fields: tenants(tag("a", "country", `Costa\tRica`)),
 			Want: source.Facts{Locations: []string{"Costa\tRica"}}},
 		{Name: "a name that is not valid UTF-8", Fields: remote + tenants(tag("a", "country", "Ch\xffile"), chile),
-			Want: source.Facts{Locations: []string{"Remote", "Ch�ile", "Chile"}}},
+			Want: source.Facts{Locations: []string{"Ch�ile", "Chile"}}},
 		{Name: "a name that is only invalid UTF-8", Fields: remote + tenants(tag("a", "country", "\xff\xfe")),
-			Want: source.Facts{Locations: []string{"Remote", "��"}}},
+			Want: source.Facts{Locations: []string{"��"}}},
 		{Name: "a name nested deep", Fields: remote + tenants(chile, `{"attributes": {"name": `+deep+`}}`)},
 		{Name: "attributes nested deep", Fields: remote + tenants(`{"attributes": `+deep+`}`)},
 		{Name: "a name an object nested deep", Fields: remote + tenants(`{"attributes": {"name": `+deepObj+`}}`)},
@@ -426,7 +431,7 @@ func TestGetOnBrd_TagNamesAreSentAsTheyAre(t *testing.T) {
 		{Name: "a list nested deep", Fields: remote + `"location_regions": ` + deep},
 		{Name: "an unread member nested deep", Fields: remote + tenants(
 			`{"id": "chile", "meta": `+deep+`, "attributes": {"name": "Chile"}}`),
-			Want: source.Facts{Locations: []string{"Remote", "Chile"}}},
+			Want: source.Facts{Locations: []string{"Chile"}}},
 		{Name: "good, bad, good", Fields: remote + tenants(chile, `{"attributes": {"name": null}}`, peru)},
 		{Name: "bad, good", Fields: tenants(`{"attributes": {"name": 5}}`, chile)},
 		{Name: "good regions, bad tenants", Fields: tenants(`{"attributes": {"name": " "}}`) + `, ` + regions(south)},

@@ -37,3 +37,7 @@ neon_endpoint_id = "example-endpoint-00000000"
 
 # --- Deploy (infra/modules/deploy-identity) ----------------------------------
 github_repository = "example-owner/example-repo"
+
+# --- Settings refresh (infra/modules/api) -----------------------------------
+settings_repo = "example-owner/example-settings"
+settings_ref  = "main"

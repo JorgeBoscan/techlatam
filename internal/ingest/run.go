@@ -36,6 +36,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/source/ashby"
 	"github.com/JorgeBoscan/techlatam/internal/source/getonbrd"
@@ -55,10 +56,9 @@ import (
 // which would still eventually stop a runaway walk but only after
 // burning the run's time budget on it.
 //
-// ponytail: a fixed ceiling, not a configured one -- sources/limits.yaml
-// has no field for it (contracts/sources-limits.md's schema closes
-// additionalProperties), and no board this mission collects from is
-// anywhere near this size. Raise it, or make it configurable, only if a
+// ponytail: a fixed ceiling, not a configured one -- the settings schema
+// has no field for it (its global and site schemas close additionalProperties),
+// and no board this mission collects from is anywhere near this size. Raise it, or make it configurable, only if a
 // real board's page count ever approaches it.
 const maxBoardPages = 200
 
@@ -93,7 +93,7 @@ type Deps struct {
 	// Validator backs Upsert's attribution validation (C-007).
 	Validator *schema.Validator
 
-	// Limits is sources/limits.yaml, already loaded: the run-wide bounds
+	// Limits is taken from the settings set (source.LimitsFrom): the run-wide bounds
 	// and the authoritative list of configured sources, enabled or not.
 	Limits source.Limits
 
@@ -111,6 +111,11 @@ type Deps struct {
 	Parser    Parser
 	Gazetteer *geo.Gazetteer
 	Evaluator geo.Evaluator
+
+	// Settings is the one settings set the whole run uses, read once at start, and SettingsSetID its id
+	// (v0-09): a set activated while the run goes changes nothing in it. Upsert reads both.
+	Settings      *settings.Set
+	SettingsSetID pgtype.UUID
 }
 
 // SourceOutcome is one enabled source's part of a run's RunResult: what
@@ -236,7 +241,7 @@ func (d Deps) parsing() Parsing {
 
 // buildAdapters wires deps.Client into one adapter per enabled source in
 // deps.Limits. The four source keys are mission-fixed (C-001; also
-// enforced by schemas/data/sources/limits.json's key enum), so this
+// enforced by schemas/data/settings/site.json's key enum), so this
 // mapping is wiring, not a business rule that belongs in configuration.
 func buildAdapters(deps Deps) (adapterSet, error) {
 	set := adapterSet{list: map[string]source.Source{}, board: map[string]*getonbrd.Adapter{}}
@@ -306,7 +311,7 @@ func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, erro
 }
 
 // startSources opens every enabled, non-skipped source's run record
-// (T053 step 1) and returns, in sources/limits.yaml's own order: the
+// (T053 step 1) and returns, in the limits' own (key) order: the
 // list of sources now active for this run, and every task belonging to
 // one of them. A skipped source's tasks are dropped entirely -- no
 // tasks, no requests (T055).
@@ -572,7 +577,8 @@ func storeOne(ctx context.Context, deps Deps, q *store.Queries, task Task, raw s
 	if err != nil {
 		return Result{}, err
 	}
-	return Upsert(ctx, deps.DB, deps.Validator, companyID, raw, deps.Limits, deps.parsing())
+	opts := []UpsertOption{WithSettings(deps.Settings, deps.SettingsSetID, deps.Now())}
+	return Upsert(ctx, deps.DB, deps.Validator, companyID, raw, deps.Limits, deps.parsing(), opts...)
 }
 
 // companyIDFor resolves the company id Upsert needs: a curated company's

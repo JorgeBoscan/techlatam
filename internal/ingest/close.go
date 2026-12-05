@@ -55,14 +55,14 @@ type ClosureStats struct {
 }
 
 // Visible is FR-012's rule for "offered to a reader": status = 'open'
-// AND missed_runs = 0, never status alone. A posting hidden by its
+// AND missed_runs = 0 AND not skipped, never status alone. A posting hidden by its
 // first miss still has status = 'open' -- a query that checks status
 // without missed_runs would show it anyway, breaking the 24-hour
 // removal promise silently. Every reader of jobs must use this
 // predicate (T062); there is deliberately only one place it is spelled
 // out.
-func Visible(status string, missedRuns int32) bool {
-	return status == "open" && missedRuns == 0
+func Visible(status string, missedRuns int32, skipped bool) bool {
+	return status == "open" && missedRuns == 0 && !skipped
 }
 
 // add folds src into the receiver, used to accumulate CloseMissed's

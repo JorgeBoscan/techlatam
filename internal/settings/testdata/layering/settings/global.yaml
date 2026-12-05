@@ -1,0 +1,29 @@
+# Invented set for the layering tests.
+run:
+  global_concurrency: 20
+  per_host_concurrency: 5
+  request_timeout: 30s
+  task_timeout: 2m
+  max_attempts: 3
+  excerpt_max_chars: 1200
+  user_agent_contact: test@example.test
+
+words:
+  remote:
+    en: [remote]
+    es: [remoto]
+    pt: [remoto]
+  separators:
+    en: [or]
+    es: [o]
+    pt: [ou]
+
+defaults:
+  max_age_days: 90
+  exclude_title_keywords: [spam]
+  exclude_description_keywords: [scam]
+  regions:
+    Andes: [CO, PE]
+
+admin_emails: [dev-admin@example.test]
+max_active_users: 500

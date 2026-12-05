@@ -1,0 +1,1018 @@
+{
+ "data": [
+  {
+   "id": "gob-01",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "fully_remote",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_only"
+  },
+  {
+   "id": "gob-02",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "fully_remote",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_only"
+  },
+  {
+   "id": "gob-03",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "fully_remote",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_only"
+  },
+  {
+   "id": "gob-04",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "fully_remote",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_only"
+  },
+  {
+   "id": "gob-05",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_with_tenants"
+  },
+  {
+   "id": "gob-06",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      },
+      {
+       "id": "colombia",
+       "type": "country",
+       "attributes": {
+        "name": "Colombia"
+       }
+      },
+      {
+       "id": "argentina",
+       "type": "country",
+       "attributes": {
+        "name": "Argentina"
+       }
+      },
+      {
+       "id": "peru",
+       "type": "country",
+       "attributes": {
+        "name": "Perú"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_with_tenants"
+  },
+  {
+   "id": "gob-07",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "mexico",
+       "type": "country",
+       "attributes": {
+        "name": "México"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_with_tenants"
+  },
+  {
+   "id": "gob-08",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_with_tenants"
+  },
+  {
+   "id": "gob-09",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "argentina",
+       "type": "country",
+       "attributes": {
+        "name": "Argentina"
+       }
+      },
+      {
+       "id": "ecuador",
+       "type": "country",
+       "attributes": {
+        "name": "Ecuador"
+       }
+      },
+      {
+       "id": "peru",
+       "type": "country",
+       "attributes": {
+        "name": "Perú"
+       }
+      },
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      },
+      {
+       "id": "mexico",
+       "type": "country",
+       "attributes": {
+        "name": "México"
+       }
+      },
+      {
+       "id": "colombia",
+       "type": "country",
+       "attributes": {
+        "name": "Colombia"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": [
+      {
+       "id": "central_america",
+       "type": "region",
+       "attributes": {
+        "name": "Centroamérica"
+       }
+      }
+     ]
+    }
+   },
+   "case": "remote_with_region"
+  },
+  {
+   "id": "gob-10",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "argentina",
+       "type": "country",
+       "attributes": {
+        "name": "Argentina"
+       }
+      },
+      {
+       "id": "peru",
+       "type": "country",
+       "attributes": {
+        "name": "Perú"
+       }
+      },
+      {
+       "id": "ecuador",
+       "type": "country",
+       "attributes": {
+        "name": "Ecuador"
+       }
+      },
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      },
+      {
+       "id": "mexico",
+       "type": "country",
+       "attributes": {
+        "name": "México"
+       }
+      },
+      {
+       "id": "colombia",
+       "type": "country",
+       "attributes": {
+        "name": "Colombia"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": [
+      {
+       "id": "central_america",
+       "type": "region",
+       "attributes": {
+        "name": "Centroamérica"
+       }
+      }
+     ]
+    }
+   },
+   "case": "remote_with_region"
+  },
+  {
+   "id": "gob-11",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "cuba",
+       "type": "country",
+       "attributes": {
+        "name": "Cuba"
+       }
+      },
+      {
+       "id": "dominican_republic",
+       "type": "country",
+       "attributes": {
+        "name": "Dominican Republic"
+       }
+      },
+      {
+       "id": "puerto_rico",
+       "type": "country",
+       "attributes": {
+        "name": "Puerto Rico"
+       }
+      },
+      {
+       "id": "mexico",
+       "type": "country",
+       "attributes": {
+        "name": "México"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": [
+      {
+       "id": "central_america",
+       "type": "region",
+       "attributes": {
+        "name": "Centroamérica"
+       }
+      },
+      {
+       "id": "south_america",
+       "type": "region",
+       "attributes": {
+        "name": "Sudamérica"
+       }
+      }
+     ]
+    }
+   },
+   "case": "remote_with_region"
+  },
+  {
+   "id": "gob-12",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "mexico",
+       "type": "country",
+       "attributes": {
+        "name": "México"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": [
+      {
+       "id": "central_america",
+       "type": "region",
+       "attributes": {
+        "name": "Centroamérica"
+       }
+      },
+      {
+       "id": "south_america",
+       "type": "region",
+       "attributes": {
+        "name": "Sudamérica"
+       }
+      }
+     ]
+    }
+   },
+   "case": "remote_with_region"
+  },
+  {
+   "id": "gob-13",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "hybrid",
+    "countries": [
+     "Chile"
+    ],
+    "location_cities": {
+     "data": [
+      {
+       "id": "1",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Santiago",
+        "country": "Chile"
+       }
+      }
+     ]
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "single_country_city"
+  },
+  {
+   "id": "gob-14",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "hybrid",
+    "countries": [
+     "Chile"
+    ],
+    "location_cities": {
+     "data": [
+      {
+       "id": "1",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Santiago",
+        "country": "Chile"
+       }
+      }
+     ]
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "single_country_city"
+  },
+  {
+   "id": "gob-15",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "hybrid",
+    "countries": [
+     "Colombia"
+    ],
+    "location_cities": {
+     "data": [
+      {
+       "id": "183",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Bogotá",
+        "country": "Colombia"
+       }
+      }
+     ]
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "single_country_city"
+  },
+  {
+   "id": "gob-16",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "hybrid",
+    "countries": [
+     "Argentina"
+    ],
+    "location_cities": {
+     "data": [
+      {
+       "id": "69",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Buenos Aires",
+        "country": "Argentina"
+       }
+      }
+     ]
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "single_country_city"
+  },
+  {
+   "id": "gob-17",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "hybrid",
+    "countries": [
+     "Chile"
+    ],
+    "location_cities": {
+     "data": [
+      {
+       "id": "1",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Santiago",
+        "country": "Chile"
+       }
+      },
+      {
+       "id": "3",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Valparaíso",
+        "country": "Chile"
+       }
+      },
+      {
+       "id": "8",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Rancagua",
+        "country": "Chile"
+       }
+      }
+     ]
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "multi_city"
+  },
+  {
+   "id": "gob-18",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "no_remote",
+    "countries": [
+     "Chile",
+     "Colombia"
+    ],
+    "location_cities": {
+     "data": [
+      {
+       "id": "183",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Bogotá",
+        "country": "Colombia"
+       }
+      },
+      {
+       "id": "1",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Santiago",
+        "country": "Chile"
+       }
+      }
+     ]
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "multi_city"
+  },
+  {
+   "id": "gob-19",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "hybrid",
+    "countries": [
+     "Chile",
+     "Uruguay"
+    ],
+    "location_cities": {
+     "data": [
+      {
+       "id": "1",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Santiago",
+        "country": "Chile"
+       }
+      },
+      {
+       "id": "272",
+       "type": "tenant_city",
+       "attributes": {
+        "name": "Montevideo",
+        "country": "Uruguay"
+       }
+      }
+     ]
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "multi_city"
+  },
+  {
+   "id": "gob-20",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "colombia",
+       "type": "country",
+       "attributes": {
+        "name": "Colombia"
+       }
+      },
+      {
+       "id": "peru",
+       "type": "country",
+       "attributes": {
+        "name": "Perú"
+       }
+      },
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      },
+      {
+       "id": "ecuador",
+       "type": "country",
+       "attributes": {
+        "name": "Ecuador"
+       }
+      },
+      {
+       "id": "bolivia",
+       "type": "country",
+       "attributes": {
+        "name": "Bolivia"
+       }
+      },
+      {
+       "id": "paraguay",
+       "type": "country",
+       "attributes": {
+        "name": "Paraguay"
+       }
+      },
+      {
+       "id": "argentina",
+       "type": "country",
+       "attributes": {
+        "name": "Argentina"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "many_tenants"
+  },
+  {
+   "id": "gob-21",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "peru",
+       "type": "country",
+       "attributes": {
+        "name": "Perú"
+       }
+      },
+      {
+       "id": "argentina",
+       "type": "country",
+       "attributes": {
+        "name": "Argentina"
+       }
+      },
+      {
+       "id": "panama",
+       "type": "country",
+       "attributes": {
+        "name": "Panama"
+       }
+      },
+      {
+       "id": "costa_rica",
+       "type": "country",
+       "attributes": {
+        "name": "Costa Rica"
+       }
+      },
+      {
+       "id": "uruguay",
+       "type": "country",
+       "attributes": {
+        "name": "Uruguay"
+       }
+      },
+      {
+       "id": "ecuador",
+       "type": "country",
+       "attributes": {
+        "name": "Ecuador"
+       }
+      },
+      {
+       "id": "mexico",
+       "type": "country",
+       "attributes": {
+        "name": "México"
+       }
+      },
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      },
+      {
+       "id": "colombia",
+       "type": "country",
+       "attributes": {
+        "name": "Colombia"
+       }
+      },
+      {
+       "id": "brasil",
+       "type": "country",
+       "attributes": {
+        "name": "Brasil"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "many_tenants"
+  },
+  {
+   "id": "gob-22",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      },
+      {
+       "id": "argentina",
+       "type": "country",
+       "attributes": {
+        "name": "Argentina"
+       }
+      },
+      {
+       "id": "colombia",
+       "type": "country",
+       "attributes": {
+        "name": "Colombia"
+       }
+      },
+      {
+       "id": "ecuador",
+       "type": "country",
+       "attributes": {
+        "name": "Ecuador"
+       }
+      },
+      {
+       "id": "mexico",
+       "type": "country",
+       "attributes": {
+        "name": "México"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": [
+      {
+       "id": "central_america",
+       "type": "region",
+       "attributes": {
+        "name": "Centroamérica"
+       }
+      }
+     ]
+    }
+   },
+   "case": "many_tenants"
+  },
+  {
+   "id": "gob-23",
+   "attributes": {
+    "remote_zone": null,
+    "remote_modality": "remote_local",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": [
+      {
+       "id": "argentina",
+       "type": "country",
+       "attributes": {
+        "name": "Argentina"
+       }
+      },
+      {
+       "id": "peru",
+       "type": "country",
+       "attributes": {
+        "name": "Perú"
+       }
+      },
+      {
+       "id": "chile",
+       "type": "country",
+       "attributes": {
+        "name": "Chile"
+       }
+      },
+      {
+       "id": "mexico",
+       "type": "country",
+       "attributes": {
+        "name": "México"
+       }
+      },
+      {
+       "id": "uruguay",
+       "type": "country",
+       "attributes": {
+        "name": "Uruguay"
+       }
+      },
+      {
+       "id": "colombia",
+       "type": "country",
+       "attributes": {
+        "name": "Colombia"
+       }
+      },
+      {
+       "id": "paraguay",
+       "type": "country",
+       "attributes": {
+        "name": "Paraguay"
+       }
+      }
+     ]
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "many_tenants"
+  },
+  {
+   "id": "gob-24",
+   "attributes": {
+    "remote_zone": "LATAM",
+    "remote_modality": "fully_remote",
+    "countries": [
+     "Remote"
+    ],
+    "location_cities": {
+     "data": []
+    },
+    "location_tenants": {
+     "data": []
+    },
+    "location_regions": {
+     "data": []
+    }
+   },
+   "case": "remote_zone_string_hand_written"
+  }
+ ]
+}

@@ -196,7 +196,7 @@ func TestCloseMissed_HidesOnFirstMissClosesOnSecond(t *testing.T) {
 	if row.ClosedAt.Valid {
 		t.Errorf("after one absence, closed_at is set (%v); one miss must never close (D-4)", row.ClosedAt)
 	}
-	if ingest.Visible(row.Status, row.MissedRuns) {
+	if ingest.Visible(row.Status, row.MissedRuns, false) {
 		t.Error("a posting at missed_runs=1 reported Visible=true; one miss must hide it (FR-012)")
 	}
 
@@ -216,7 +216,7 @@ func TestCloseMissed_HidesOnFirstMissClosesOnSecond(t *testing.T) {
 	if !row.ClosedAt.Valid || !row.ClosedAt.Time.Equal(run2Now) {
 		t.Errorf("closed_at=%v, want %v (the injected clock, not time.Now())", row.ClosedAt, run2Now)
 	}
-	if ingest.Visible(row.Status, row.MissedRuns) {
+	if ingest.Visible(row.Status, row.MissedRuns, false) {
 		t.Error("a posting at status=closed reported Visible=true; a closed posting must never be visible (FR-012)")
 	}
 }
@@ -582,14 +582,14 @@ func TestVisible_GuardsEveryReadOfJobs(t *testing.T) {
 	closeSeedPosting(ctx, t, q, company, closeGreenhouse, url)
 
 	// Positive control first: freshly stored, status=open, missed_runs=0.
-	if !ingest.Visible("open", 0) {
+	if !ingest.Visible("open", 0, false) {
 		t.Error("Visible(open, 0) = false, want true")
 	}
 	// Negative control on the OTHER half of the AND: a closed posting must
 	// never be visible, regardless of missed_runs -- without this, a mutant
 	// that drops the status check entirely goes uncaught, since every other
 	// call to Visible in this suite only ever passes status="open".
-	if ingest.Visible("closed", 0) {
+	if ingest.Visible("closed", 0, false) {
 		t.Error("Visible(closed, 0) = true, want false -- status alone must never make a closed posting visible")
 	}
 	if closeReaderVisibleCount(ctx, t, pool, url) != 1 {
@@ -606,7 +606,7 @@ func TestVisible_GuardsEveryReadOfJobs(t *testing.T) {
 		t.Fatalf("precondition: status=%q after one miss, want open (status alone would show this row)",
 			row.Status)
 	}
-	if ingest.Visible(row.Status, row.MissedRuns) {
+	if ingest.Visible(row.Status, row.MissedRuns, false) {
 		t.Error("Visible returned true for a hidden posting (status=open, missed_runs=1)")
 	}
 	if n := closeReaderVisibleCount(ctx, t, pool, url); n != 0 {

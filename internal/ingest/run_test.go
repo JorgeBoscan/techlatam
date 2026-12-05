@@ -16,6 +16,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -26,13 +27,16 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"gopkg.in/yaml.v3"
 
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -277,6 +281,15 @@ sources:
 // (WP16, T080).
 const runGetonbrdCompanyReply = `{"data":{"id":1001,"type":"company","attributes":{"name":"Acme"}}}`
 
+// fixtureSeed is one entry of the old company-list fixtures below (a name, a
+// job site and the board id there). Many tests keep that compact shape; the
+// helper turns it into a company entry of a settings set.
+type fixtureSeed struct {
+	Name   string `yaml:"name"`
+	Source string `yaml:"source"`
+	Board  string `yaml:"board"`
+}
+
 // runClock is a mutable, test-controlled clock: Deps.Now must never read
 // time.Now() inline, so resume (T055) can be driven deterministically.
 type runClock struct {
@@ -340,33 +353,135 @@ func runFreshSchema(ctx context.Context, t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// runWriteFixture writes companiesYAML and limitsYAML under a fresh
-// temporary DATA_DIR and returns the loaded Limits. Shared by
-// task_test.go (same package).
-func runWriteFixture(t *testing.T, companiesYAML, limitsYAML string) (dataDir string, lim source.Limits) {
+// runSampleFS reads /data-sample into memory, so a test can replace its settings
+// folder. The other data files stay, because Validate requires them.
+func runSampleFS(t *testing.T) fstest.MapFS {
 	t.Helper()
-	dir := t.TempDir()
-	writeFile(t, dir, "companies/seed.yaml", companiesYAML)
-	writeFile(t, dir, "sources/limits.yaml", limitsYAML)
-
-	lim, err := source.LoadLimits(dir)
+	m := fstest.MapFS{}
+	sample := os.DirFS("../../data-sample")
+	err := fs.WalkDir(sample, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(p, "settings/") {
+			return err
+		}
+		raw, readErr := fs.ReadFile(sample, p)
+		m[p] = &fstest.MapFile{Data: raw}
+		return readErr
+	})
 	if err != nil {
-		t.Fatalf("LoadLimits: %v", err)
+		t.Fatal(err)
 	}
-	return dir, lim
+	return m
 }
 
-// writeFile writes content to dir/relPath, creating relPath's parent
-// directory first. Shared by task_test.go (same package).
-func writeFile(t *testing.T, dir, relPath, content string) {
+func runPutYAML(t *testing.T, m fstest.MapFS, p string, v any) {
 	t.Helper()
-	full := filepath.Join(dir, relPath)
-	if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
-		t.Fatalf("mkdir %s: %v", filepath.Dir(full), err)
+	raw, err := yaml.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
-		t.Fatalf("write %s: %v", full, err)
+	m[p] = &fstest.MapFile{Data: raw}
+}
+
+// runLoadSet loads m as a settings set with the project's schemas.
+func runLoadSet(t *testing.T, m fstest.MapFS) (*settings.Set, error) {
+	t.Helper()
+	return settings.Load(m, runValidator(t))
+}
+
+// runBuildSet builds a settings set from a limits file in the old shape (run
+// block and a list of sources; each source becomes a job-site entry and the run
+// block goes to global.yaml) and a list of company entries in the new shape
+// (companiesYAML, empty for none). Everything else comes from /data-sample.
+// Each edit may change the global.yaml map before it is written (e.g. enabled).
+func runBuildSet(
+	t *testing.T,
+	companiesYAML, limitsYAML string,
+	edits ...func(global map[string]any),
+) (*settings.Set, error) {
+	t.Helper()
+	var old struct {
+		Run     map[string]any   `yaml:"run"`
+		Sources []map[string]any `yaml:"sources"`
 	}
+	if err := yaml.Unmarshal([]byte(limitsYAML), &old); err != nil {
+		t.Fatalf("limits fixture: %v", err)
+	}
+	m := runSampleFS(t)
+	var global map[string]any
+	if err := yaml.Unmarshal(runSampleFile(t, "settings/global.yaml"), &global); err != nil {
+		t.Fatal(err)
+	}
+	global["run"] = old.Run
+	for _, edit := range edits {
+		edit(global)
+	}
+	runPutYAML(t, m, "settings/global.yaml", global)
+	for _, site := range old.Sources {
+		key, _ := site["key"].(string) // an unknown or missing key fails the load below
+		runPutYAML(t, m, "settings/sites/"+key+".yaml", site)
+	}
+	if strings.TrimSpace(companiesYAML) != "" {
+		m["settings/companies/fixture.yaml"] = &fstest.MapFile{Data: []byte(companiesYAML)}
+	}
+	return runLoadSet(t, m)
+}
+
+func runSampleFile(t *testing.T, rel string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("../../data-sample", rel)) //nolint:gosec // a fixed sample path
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// runSeedEntries turns the compact company list (name, source, board) into
+// company entries (name and match). Every entry is kept, including one on a job
+// site that is turned off: the set loads, and the disabled site makes no company.
+func runSeedEntries(t *testing.T, seedYAML string) string {
+	t.Helper()
+	var seeds []fixtureSeed
+	if err := yaml.Unmarshal([]byte(seedYAML), &seeds); err != nil {
+		t.Fatalf("company fixture: %v", err)
+	}
+	entries := make([]map[string]any, 0, len(seeds))
+	for _, s := range seeds {
+		entries = append(entries, map[string]any{
+			"name":  s.Name,
+			"match": []map[string]string{{"site": s.Source, "id": s.Board}},
+		})
+	}
+	if len(entries) == 0 {
+		return ""
+	}
+	raw, err := yaml.Marshal(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// runFixtureSetErr is runFixtureSet for a fixture that may be invalid: it returns
+// settings.Load's error instead of failing the test.
+func runFixtureSetErr(t *testing.T, seedYAML, limitsYAML string) (*settings.Set, error) {
+	t.Helper()
+	return runBuildSet(t, runSeedEntries(t, seedYAML), limitsYAML)
+}
+
+// runFixtureSet builds the settings set for a compact company list and a limits
+// file, and the Limits taken from it. Shared by task_test.go and the other test
+// files of this package.
+func runFixtureSet(t *testing.T, seedYAML, limitsYAML string) (*settings.Set, source.Limits) {
+	t.Helper()
+	set, err := runFixtureSetErr(t, seedYAML, limitsYAML)
+	if err != nil {
+		t.Fatalf("settings.Load: %v", err)
+	}
+	lim, err := source.LimitsFrom(set)
+	if err != nil {
+		t.Fatalf("LimitsFrom: %v", err)
+	}
+	return set, lim
 }
 
 // runValidator compiles the project's schemas once per test.
@@ -748,12 +863,12 @@ func TestRunIngestion_IsolatesOneFailingSourceFromTheOthers(t *testing.T) {
   source: ashby
   board: acme-as
 `
-	dir, lim := runWriteFixture(t, companies, runFourSourcesLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runFourSourcesLimitsYAML)
 
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -846,11 +961,11 @@ func TestRunIngestion_ResumeSkipsASourceThatFinishedOkToday(t *testing.T) {
   source: ashby
   board: acme-as
 `
-	dir, lim := runWriteFixture(t, companies, runFourSourcesLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runFourSourcesLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -925,11 +1040,11 @@ func TestRunIngestion_CrashedRunIsReRequested(t *testing.T) {
   source: greenhouse
   board: acme-gh
 `
-	dir, lim := runWriteFixture(t, companies, runGreenhouseOnlyLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runGreenhouseOnlyLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -986,11 +1101,11 @@ func TestRunIngestion_PartialBoardSecondPageFails(t *testing.T) {
   source: greenhouse
   board: acme-gh
 `
-	dir, lim := runWriteFixture(t, companies, runGreenhouseAndBoardLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runGreenhouseAndBoardLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -1052,11 +1167,11 @@ func TestRunIngestion_PartialMultiCompanySourceTrustsTheCompanyThatAnswered(t *t
   source: greenhouse
   board: acme-down
 `
-	dir, lim := runWriteFixture(t, companies, runGreenhouseOnlyLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runGreenhouseOnlyLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -1111,9 +1226,10 @@ func TestRunIngestion_PartialMultiCompanySourceTrustsTheCompanyThatAnswered(t *t
 }
 
 // TestRunIngestion_DuplicatePairFailsBeforeAnyRequest is T056 step 5:
-// a curated list with the same source+board pair twice is refused by
-// Load with a message naming it, before BuildTasks or RunIngestion ever
-// runs -- so zero requests are made and no run-record row is written.
+// a curated list with the same job site and id twice is refused by
+// settings.Load with a message naming it, before CompaniesFrom, BuildTasks or
+// RunIngestion ever runs -- so zero requests are made and no run-record row is
+// written.
 func TestRunIngestion_DuplicatePairFailsBeforeAnyRequest(t *testing.T) {
 	ctx := context.Background()
 	pool := runFreshSchema(ctx, t)
@@ -1130,15 +1246,13 @@ func TestRunIngestion_DuplicatePairFailsBeforeAnyRequest(t *testing.T) {
   source: greenhouse
   board: acme-gh
 `
-	dir, lim := runWriteFixture(t, companies, runGreenhouseOnlyLimitsYAML)
 	q := store.New(pool)
-
-	_, err := ingest.Load(ctx, q, dir, lim)
+	_, err := runFixtureSetErr(t, companies, runGreenhouseOnlyLimitsYAML)
 	if err == nil {
-		t.Fatal("Load() = nil error for a duplicate source+board pair, want an error")
+		t.Fatal("settings.Load() = nil error for a duplicate site and id, want an error")
 	}
-	if !strings.Contains(err.Error(), "duplicate") || !strings.Contains(err.Error(), "acme-gh") {
-		t.Errorf("Load() error = %q, want it to name the duplicate pair once", err)
+	if !strings.Contains(err.Error(), "same job site and id") || !strings.Contains(err.Error(), "entry 2") {
+		t.Errorf("settings.Load() error = %q, want it to name the duplicate entry", err)
 	}
 
 	if got := counter.total.Load(); got != 0 {
@@ -1200,11 +1314,11 @@ func TestRunIngestion_ConcurrencyNeverExceedsConfiguredCaps(t *testing.T) {
   source: ashby
   board: as-2
 `
-	dir, lim := runWriteFixture(t, companies, runFourSourcesLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runFourSourcesLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -1279,11 +1393,11 @@ func TestRunIngestion_BoardWalkStopsAtTheBoundInsteadOfLoopingForever(t *testing
   source: greenhouse
   board: acme-gh
 `
-	dir, lim := runWriteFixture(t, companies, runGreenhouseAndBoardLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runGreenhouseAndBoardLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -1346,11 +1460,11 @@ func TestRunIngestion_CancellationStopsNewWorkPromptly(t *testing.T) {
 	for i := 1; i <= wantTasks; i++ {
 		fmt.Fprintf(&companies, "- name: GH %02d\n  source: greenhouse\n  board: gh-%02d\n", i, i)
 	}
-	dir, lim := runWriteFixture(t, companies.String(), runCancelProbeLimitsYAML)
+	set, lim := runFixtureSet(t, companies.String(), runCancelProbeLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -1417,11 +1531,11 @@ func TestRunIngestion_PerTaskTimeoutBoundsAHangingTask(t *testing.T) {
   source: greenhouse
   board: acme-gh
 `
-	dir, lim := runWriteFixture(t, companies, runShortTaskTimeoutLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runShortTaskTimeoutLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {
@@ -1479,11 +1593,11 @@ func TestRunIngestion_ErrorTextIsBoundedToMaxErrorChars(t *testing.T) {
 	for i := 1; i <= failingCompanies; i++ {
 		fmt.Fprintf(&companies, "- name: Acme %02d\n  source: greenhouse\n  board: acme-%02d\n", i, i)
 	}
-	dir, lim := runWriteFixture(t, companies.String(), runGreenhouseOnlyFastFailLimitsYAML)
+	set, lim := runFixtureSet(t, companies.String(), runGreenhouseOnlyFastFailLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {

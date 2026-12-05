@@ -15,7 +15,7 @@
 // It drives the same real Load -> BuildTasks -> RunIngestion pipeline
 // run_test.go and boundary_test.go already exercise, reusing their
 // shared setup helpers (runFreshSchema, runServer, runDialRoutes,
-// runWriteFixture, runDeps, runGreenhouseOnlyLimitsYAML) rather than
+// runFixtureSet, runDeps, runGreenhouseOnlyLimitsYAML) rather than
 // building a parallel one. The only thing it adds is a handler whose
 // description length it controls (every shared handler in run_test.go
 // and boundary_test.go fixes its content to either a two-byte stub or
@@ -176,11 +176,11 @@ func TestStorageSize_AveragePerPostingAtMost2KB(t *testing.T) {
 	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": srv.Listener.Addr().String()})
 
 	companiesYAML := storageSizeCompaniesYAML(storageSizePostingCount)
-	dir, lim := runWriteFixture(t, companiesYAML, runGreenhouseOnlyLimitsYAML)
+	set, lim := runFixtureSet(t, companiesYAML, runGreenhouseOnlyLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {

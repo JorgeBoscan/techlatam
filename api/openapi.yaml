@@ -55,6 +55,20 @@ components:
   schemas:
     Error:
       $ref: '../schemas/error.v1.json'
+    SettingsRefreshResult:
+      type: object
+      additionalProperties: false
+      required: [outcome, origin, files, jobs_skipped, jobs_unskipped, unused_job_ids]
+      properties:
+        outcome: { type: string, enum: [activated, unchanged] }
+        origin: { type: string, description: 'github:<commit sha>' }
+        files: { type: integer, minimum: 0 }
+        jobs_skipped: { type: integer, minimum: 0 }
+        jobs_unskipped: { type: integer, minimum: 0 }
+        unused_job_ids:
+          type: array
+          description: exclude_job_ids that match no stored job, as site:id.
+          items: { type: string }
     Source:
       $ref: '../schemas/source.v1.json'
     Analysis:
@@ -763,3 +777,52 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/admin/settings/refresh:
+    post:
+      tags: [admin]
+      operationId: refreshSettings
+      summary: >-
+        Fetch the settings files from the one configured private data repo,
+        validate all of them and, only if every file passes, make them the
+        active settings set (FR-017, FR-021). Takes no request body: the repo
+        and ref come from server configuration, never from the request. Every
+        attempt writes admin_audit, whatever the outcome.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '200':
+          description: >-
+            The new set is active (`activated`) or the repo had the content
+            already active (`unchanged`). Counts only: no file content.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettingsRefreshResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: >-
+            A file broke its schema or a cross-file rule. The old set stays
+            active. `error.details` lists up to 50 problems as file, path and
+            rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500':
+          description: Any other failure. The old set stays active; no detail is given.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '502':
+          description: >-
+            The data repo could not be read: unreachable, refused (token or
+            repository), over the size limits, or the token is missing. The old
+            set stays active. `error.code` says which; never the token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '504':
+          description: The refresh passed its time limit. The old set stays active.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }

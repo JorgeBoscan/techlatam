@@ -11,12 +11,14 @@ package source
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"unicode/utf8"
 )
 
 // Limits on the facts a RawJob carries (contracts/interfaces.md). Replies are
-// untrusted, so a fact past its limit is dropped, never stored. Lengths count
-// characters, not bytes.
+// untrusted, so a fact past its limit is dropped, never stored. The one
+// exception is Department, which is cut to MaxDepartmentChars instead.
+// Lengths count characters, not bytes.
 const (
 	// MaxLocations and MaxCountryCodes bound each list. MaxLocationChars and
 	// MaxCountryCodeChars bound each item. Past any of the four, both lists
@@ -31,6 +33,9 @@ const (
 	MaxWorkModeChars = 50
 	MaxCurrencyChars = 50
 	MaxIntervalChars = 50
+
+	// MaxDepartmentChars caps a department; a longer one is cut to it.
+	MaxDepartmentChars = 200
 
 	// MaxExtraTextChars bounds all extra text together. There is no limit on
 	// the number of pieces.
@@ -93,6 +98,34 @@ func shortText(raw json.RawMessage, maxChars int) string {
 // WorkMode returns the work mode as sent, or "" when it is missing, null,
 // wrongly typed or longer than MaxWorkModeChars.
 func WorkMode(raw json.RawMessage) string { return shortText(raw, MaxWorkModeChars) }
+
+// Department returns raw as a department: trimmed and cut to
+// MaxDepartmentChars characters, or "" when it is missing, null or not a
+// string.
+func Department(raw json.RawMessage) string {
+	return string(truncate([]rune(strings.TrimSpace(Text(raw))), MaxDepartmentChars))
+}
+
+func truncate(r []rune, maxChars int) []rune {
+	if len(r) > maxChars {
+		return r[:maxChars]
+	}
+	return r
+}
+
+// Language returns raw as an ISO 639-1 code in lower case, or "" (unknown)
+// when it is missing, null, not a string, or not two ASCII letters once
+// trimmed and lowered: "english", "EN-us" and a source's own "not specified"
+// marker are all unknown.
+func Language(raw json.RawMessage) string {
+	s := strings.ToLower(strings.TrimSpace(Text(raw)))
+	if len(s) == 2 && isLower(s[0]) && isLower(s[1]) {
+		return s
+	}
+	return ""
+}
+
+func isLower(b byte) bool { return b >= 'a' && b <= 'z' }
 
 // dig returns the value at keys inside the JSON object raw. A missing key or
 // a null on the way is not sent (nil, nil); a non-object on the way is an

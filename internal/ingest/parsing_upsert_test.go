@@ -52,7 +52,7 @@ func newUWorld(t *testing.T) *uWorld {
 	t.Helper()
 	ctx := context.Background()
 	q, pool := upsertFreshSchema(ctx, t)
-	_, lim := runWriteFixture(t, parsingCompaniesYAML, parsingLimitsYAML)
+	_, lim := runFixtureSet(t, parsingCompaniesYAML, parsingLimitsYAML)
 	return &uWorld{t: t, ctx: ctx, pool: pool, v: upsertValidator(t), lim: lim, company: upsertSeedCompany(ctx, t, q)}
 }
 

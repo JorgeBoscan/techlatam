@@ -249,3 +249,11 @@ encryption, Lambda code signing, a native API Gateway authorizer). None of
 these are silently accepted: `checkov -d infra/modules/api --compact`
 reports zero `FAILED` checks, and every skip is listed in its `SKIPPED`
 output with the same reason.
+
+## Settings refresh token (v0-09)
+
+Terraform creates no parameter for the GitHub token: a parameter resource would hold its value in Terraform state, which `infra/scripts/check-no-secret-reads.sh` forbids. The maintainer creates one SecureString by hand, before the first apply, under the name set in `settings_token_parameter_name` (the environment roots use `/techlatam/<env>/settings/github_token`), and its value is a read-only GitHub token for the private data repo. For example:
+
+    aws ssm put-parameter --name /techlatam/<env>/settings/github_token --type SecureString --value <token>
+
+Rotating the token is the same command with `--overwrite`; the API reads the parameter on every refresh, so nothing restarts. `settings.tf` builds the parameter's ARN from the name. Only the api role can read it (`ReadSettingsToken`, `ssm:GetParameter` on that one ARN); the function gets `SETTINGS_REPO`, `SETTINGS_REF` and `SETTINGS_TOKEN_PARAM` (the name), never the token. The mcp function and the ingest function get none of these. Written and tested offline; not applied.

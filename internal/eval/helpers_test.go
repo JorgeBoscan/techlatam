@@ -44,11 +44,11 @@ func edit(t *testing.T, dir, rel, old, replacement string) {
 
 func load(t *testing.T, dir string) (*parse.Parser, *geo.Gazetteer) {
 	t.Helper()
-	p, err := parse.Load(dir)
+	p, err := parse.Load(os.DirFS(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := geo.Load(dir)
+	g, err := geo.Load(os.DirFS(dir))
 	if err != nil {
 		t.Fatal(err)
 	}

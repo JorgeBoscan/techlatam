@@ -7,6 +7,17 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING id, url, status, first_seen_at;
 
 -- ---------------------------------------------------------------------------
+-- VISIBILITY (mission v0-09, FR-011). A job is offered to a reader only when
+--
+--     status = 'open' AND missed_runs = 0 AND skip_reason IS NULL
+--
+-- Every query that serves jobs to users, lists, searches, counts or
+-- aggregates them must carry this predicate literally. The scan test
+-- internal/store/visibility_test.go fails when a query that reads jobs lacks
+-- `skip_reason IS NULL` and is not on its allowlist (ingest upkeep, admin).
+-- ---------------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------------
 -- Mission v0-02 (WP01 T003): the ingestion write path.
 --
 -- Two scoping rules run through everything below and are not stylistic:
@@ -42,13 +53,22 @@ WITH prior AS (
 upserted AS (
     INSERT INTO jobs (id, company_id, source, external_id, url, title, summary,
                       content_hash, posted_at, status, last_seen_at, missed_runs,
-                      closed_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', now(), 0, NULL)
+                      closed_at, skip_reason, settings_set_id, department, language, employer_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', now(), 0, NULL,
+            sqlc.narg('skip_reason'), sqlc.narg('settings_set_id'),
+            sqlc.narg('department'), sqlc.narg('language'), sqlc.narg('employer_id'))
     ON CONFLICT (url) DO UPDATE
     SET title = EXCLUDED.title,
         summary = EXCLUDED.summary,
         content_hash = EXCLUDED.content_hash,
         posted_at = EXCLUDED.posted_at,
+        -- v0-09: the settings verdict is rewritten with the posting, a null
+        -- skip_reason being a real value (the job is no longer skipped).
+        skip_reason = EXCLUDED.skip_reason,
+        settings_set_id = EXCLUDED.settings_set_id,
+        department = EXCLUDED.department,
+        language = EXCLUDED.language,
+        employer_id = EXCLUDED.employer_id,
         last_seen_at = now(),
         missed_runs = 0,
         status = 'open',
@@ -111,7 +131,8 @@ ORDER BY url;
 -- GetJobByURL reads one posting by its identity.
 -- name: GetJobByURL :one
 SELECT id, company_id, source, external_id, url, title, summary, content_hash,
-       status, posted_at, first_seen_at, last_seen_at, missed_runs, closed_at
+       status, posted_at, first_seen_at, last_seen_at, missed_runs, closed_at,
+       skip_reason, settings_set_id, department, language, employer_id
 FROM jobs
 WHERE url = $1;
 

@@ -87,11 +87,11 @@ func TestSourceYield_EveryConfiguredSourceStoresAtLeastOnePosting(t *testing.T) 
   source: ashby
   board: acme-as
 `
-	dir, lim := runWriteFixture(t, companies, runFourSourcesLimitsYAML)
+	set, lim := runFixtureSet(t, companies, runFourSourcesLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {

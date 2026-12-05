@@ -287,3 +287,39 @@ func showSalary(s parse.Salary) string {
 		s.Origin,
 	)
 }
+
+// US5 #3: a site's work_mode_map says what its own work-type values mean, and
+// default_work_mode what any other value means. The same posting gets the mode
+// each site's settings select; a value no map names and no default covers falls
+// to the text rules as before. Matching is exact after trimming and case-folding.
+func TestWorkMode_FromTheSitesSettings(t *testing.T) {
+	p := testParser(t)
+	flexible := &parse.Settings{WorkModeMap: map[string]string{"Remote OK": "remote", "Flexible": "hybrid"}}
+	other := &parse.Settings{WorkModeMap: map[string]string{"Flexible": "onsite"}}
+	withDefault := &parse.Settings{WorkModeMap: map[string]string{"Flexible": "hybrid"}, DefaultWorkMode: "onsite"}
+	replacing := &parse.Settings{WorkModeMap: map[string]string{"remote": "onsite"}}
+
+	tests := []struct {
+		name, mode, want, origin string
+		settings                 *parse.Settings
+	}{
+		{"mapped value", "Flexible", "hybrid", "api", flexible},
+		{"another site maps it otherwise", "Flexible", "onsite", "api", other},
+		{"case and space are folded", "  remote ok ", "remote", "api", flexible},
+		{"the site's map wins over the base words", "remote", "onsite", "api", replacing},
+		{"a base value the site does not name keeps its meaning", "hybrid", "hybrid", "api", flexible},
+		{"an unmapped value gets the default", "Whatever", "onsite", "rule:default_work_mode", withDefault},
+		{"a mapped value beats the default", "Flexible", "hybrid", "api", withDefault},
+		{"an unmapped value with no default is unknown", "Whatever", "unknown", "", flexible},
+		{"no value at all is not given the default", "", "unknown", "", withDefault},
+		{"no settings change nothing", "Flexible", "unknown", "", nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := p.Parse(parse.Input{WorkMode: tc.mode, Settings: tc.settings}).WorkMode
+			if got.Value != tc.want || got.Origin != tc.origin {
+				t.Errorf("work mode = %+v, want %s from %q", got, tc.want, tc.origin)
+			}
+		})
+	}
+}

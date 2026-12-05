@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
@@ -13,12 +14,12 @@ import (
 // number; the alias file and broken YAML give the file only (FR-017). They never give its contents.
 // The region check (FR-020) is not run here: a region missing from the data gives unknown jobs at run time
 // (FR-021), and the run still starts.
-func loadParsing(dir string) (*parse.Parser, *geo.Gazetteer, error) {
-	p, err := parse.Load(dir)
+func loadParsing(fsys fs.FS) (*parse.Parser, *geo.Gazetteer, error) {
+	p, err := parse.Load(fsys)
 	if err != nil {
 		return nil, nil, fmt.Errorf("ingest: %w", err)
 	}
-	g, err := geo.Load(dir)
+	g, err := geo.Load(fsys)
 	if err != nil {
 		return nil, nil, fmt.Errorf("ingest: %w", err)
 	}

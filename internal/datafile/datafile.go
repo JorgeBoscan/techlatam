@@ -11,8 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
-	"path/filepath"
+	"path"
 	"sort"
 
 	"gopkg.in/yaml.v3"
@@ -37,23 +36,54 @@ var SchemaByPath = map[string]string{
 	"sources/limits.yaml":           "data/sources/limits",
 }
 
+// patternRules covers the settings files, which come in any number of files per
+// folder. SchemaByPath is looked up first, then these rules in order.
+var patternRules = []patternRule{
+	{"settings/global.yaml", "data/settings/global", 1},
+	{"settings/sites/*.yaml", "data/settings/site", 1},
+	{"settings/companies/*.yaml", "data/settings/company", 0},
+}
+
 // ignoredAtRoot lists files Validate skips rather than treating as an
 // unmapped curated data file — documentation, not data.
 var ignoredAtRoot = map[string]bool{
 	"README.md": true,
 }
 
-// Validate walks dir (expected to be DATA_DIR) and validates every file
-// against SchemaByPath using v. It reports every problem it finds rather
-// than stopping at the first: a file with no schema mapping, a file missing
-// from dir that SchemaByPath expects, and any schema validation failure —
-// each named by the file's path relative to dir.
-func Validate(dir string, v *schema.Validator) error {
-	found, errs, walkErr := walkDataDir(dir, v)
-	if walkErr != nil {
-		return fmt.Errorf("walk %s: %w", dir, walkErr)
+// patternRule maps every file matching pattern (path.Match syntax, so a "*"
+// never crosses a "/") to one schema, and says how many such files must exist.
+type patternRule struct {
+	pattern string
+	schema  string
+	min     int
+}
+
+// schemaFor returns the schema for rel: its exact entry in SchemaByPath, or the
+// first pattern rule it matches.
+func schemaFor(rel string) (string, bool) {
+	if name, ok := SchemaByPath[rel]; ok {
+		return name, true
 	}
-	errs = append(errs, missingFileErrors(dir, found)...)
+	for _, r := range patternRules {
+		if ok, _ := path.Match(r.pattern, rel); ok {
+			return r.schema, true
+		}
+	}
+	return "", false
+}
+
+// Validate walks fsys (the root of the data folder, a database snapshot or a
+// GitHub checkout) and validates every file against SchemaByPath and the
+// pattern rules using v. It reports every problem it finds rather than
+// stopping at the first: a file with no schema mapping, a required file that
+// is missing, and any schema validation failure, each named by the file's
+// slash-separated path in fsys.
+func Validate(fsys fs.FS, v *schema.Validator) error {
+	found, errs, walkErr := walkDataDir(fsys, v)
+	if walkErr != nil {
+		return fmt.Errorf("walk: %w", walkErr)
+	}
+	errs = append(errs, missingFileErrors(found)...)
 
 	if len(errs) == 0 {
 		return nil
@@ -62,31 +92,24 @@ func Validate(dir string, v *schema.Validator) error {
 	return errors.Join(errs...)
 }
 
-// walkDataDir walks dir once, returning which of SchemaByPath's files it
-// found and one error per file that either has no schema mapping or fails
-// validation.
-func walkDataDir(dir string, v *schema.Validator) (found map[string]bool, errs []error, walkErr error) {
-	found = make(map[string]bool, len(SchemaByPath))
-
-	walkErr = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+// walkDataDir walks fsys once, returning every data file it found and one
+// error per file that either has no schema mapping or fails validation.
+func walkDataDir(fsys fs.FS, v *schema.Validator) (found []string, errs []error, walkErr error) {
+	walkErr = fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
+		if d.IsDir() || ignoredAtRoot[rel] {
 			return nil
 		}
+		found = append(found, rel)
 
-		rel, relErr := filepath.Rel(dir, path)
-		if relErr != nil {
-			return relErr
-		}
-		rel = filepath.ToSlash(rel)
-		if ignoredAtRoot[rel] {
+		name, ok := schemaFor(rel)
+		if !ok {
+			errs = append(errs, fmt.Errorf("%s: no schema mapped for this file (add it to datafile.SchemaByPath)", rel))
 			return nil
 		}
-		found[rel] = true
-
-		if validateErr := validateMappedFile(path, rel, v); validateErr != nil {
+		if validateErr := validateFile(fsys, rel, name, v, true); validateErr != nil {
 			errs = append(errs, validateErr)
 		}
 		return nil
@@ -94,50 +117,54 @@ func walkDataDir(dir string, v *schema.Validator) (found map[string]bool, errs [
 	return found, errs, walkErr
 }
 
-// validateMappedFile reports a missing-schema error for rel, or validates
-// it against its mapped schema.
-func validateMappedFile(path, rel string, v *schema.Validator) error {
-	name, ok := SchemaByPath[rel]
-	if !ok {
-		return fmt.Errorf("%s: no schema mapped for this file (add it to datafile.SchemaByPath)", rel)
+// missingFileErrors reports every SchemaByPath entry absent from found, and
+// every pattern rule with fewer matching files than it requires.
+func missingFileErrors(found []string) []error {
+	have := make(map[string]int, len(found))
+	for _, rel := range found {
+		have[rel]++
 	}
-	return validateFile(path, rel, name, v, true)
-}
-
-// missingFileErrors reports every SchemaByPath entry absent from found.
-func missingFileErrors(dir string, found map[string]bool) []error {
 	var errs []error
 	for rel := range SchemaByPath {
-		if !found[rel] {
-			errs = append(errs, fmt.Errorf("%s: expected file not found under %s", rel, dir))
+		if have[rel] == 0 {
+			errs = append(errs, fmt.Errorf("%s: expected file not found", rel))
+		}
+	}
+	for _, r := range patternRules {
+		n := 0
+		for _, rel := range found {
+			if ok, _ := path.Match(r.pattern, rel); ok {
+				n++
+			}
+		}
+		if n < r.min {
+			errs = append(errs, fmt.Errorf("%s: expected at least %d file(s), found %d", r.pattern, r.min, n))
 		}
 	}
 	return errs
 }
 
-// ValidateFile validates the one YAML file at path against the named schema;
-// rel is the file's path relative to DATA_DIR, used in every message. YAML is
+// ValidateFile validates the one YAML file rel in fsys against the named schema;
+// rel is its slash-separated path in fsys, used in every message. YAML is
 // round-tripped through encoding/json so the decoded value has the exact Go
 // types internal/schema.Validate expects (the output of json.Unmarshal into
 // any) rather than yaml.v3's own type conventions.
 //
-// The files in privateFiles also get the checks in private.go, and their
+// The files in privateFiles, and every settings file, also get the checks in private.go, and their
 // errors never show what the file contains. The region check (LATAM and
 // worldwide present) is not one of them: only Validate runs it, because a
 // loader must be able to read regions that lack one (FR-021).
-func ValidateFile(path, rel, name string, v *schema.Validator) error {
-	return validateFile(path, rel, name, v, false)
+func ValidateFile(fsys fs.FS, rel, name string, v *schema.Validator) error {
+	return validateFile(fsys, rel, name, v, false)
 }
 
 // validateFile is ValidateFile, with the region check on when regionCheck is set.
-func validateFile(path, rel, name string, v *schema.Validator, regionCheck bool) error {
-	// path comes from filepath.WalkDir(dir) over a caller-controlled DATA_DIR
-	// (a local directory or CI checkout), never from untrusted user input.
-	raw, readErr := os.ReadFile(path) //nolint:gosec // path is from WalkDir(dir), not user input
+func validateFile(fsys fs.FS, rel, name string, v *schema.Validator, regionCheck bool) error {
+	raw, readErr := fs.ReadFile(fsys, rel)
 	if readErr != nil {
 		return fmt.Errorf("%s: read: %w", rel, readErr)
 	}
-	if privateFiles[rel] {
+	if isPrivate(rel) {
 		return validatePrivate(raw, rel, name, v, regionCheck)
 	}
 

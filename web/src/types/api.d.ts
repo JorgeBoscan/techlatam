@@ -233,11 +233,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/settings/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome. */
+        post: operations["refreshSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: components["schemas"]["error.v1"];
+        SettingsRefreshResult: {
+            /** @enum {string} */
+            outcome: "activated" | "unchanged";
+            /** @description github:<commit sha> */
+            origin: string;
+            files: number;
+            jobs_skipped: number;
+            jobs_unskipped: number;
+            /** @description exclude_job_ids that match no stored job, as site:id. */
+            unused_job_ids: string[];
+        };
         Source: components["schemas"]["source.v1"];
         Analysis: components["schemas"]["analysis.v1"];
         Profile: components["schemas"]["profile.v1"];
@@ -329,6 +357,12 @@ export interface components {
             error: {
                 code: string;
                 message: string;
+                /** @description Optional. One entry per problem a validation failure found (the settings refresh): the file, the path inside it and the rule broken. Never a value from the request or from the file. */
+                details?: {
+                    file: string;
+                    path: string;
+                    rule: string;
+                }[];
             };
         };
         skill: {
@@ -974,6 +1008,65 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    refreshSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new set is active (`activated`) or the repo had the content already active (`unchanged`). Counts only: no file content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsRefreshResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description A file broke its schema or a cross-file rule. The old set stays active. `error.details` lists up to 50 problems as file, path and rule. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            /** @description Any other failure. The old set stays active; no detail is given. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            /** @description The data repo could not be read: unreachable, refused (token or repository), over the size limits, or the token is missing. The old set stays active. `error.code` says which; never the token. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailable"];
+            /** @description The refresh passed its time limit. The old set stays active. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
         };
     };
 }

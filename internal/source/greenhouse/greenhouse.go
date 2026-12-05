@@ -70,6 +70,7 @@ type job struct {
 	// cannot fail the whole reply (source.Text and source.Places read them).
 	FirstPublished json.RawMessage `json:"first_published"`
 	Location       json.RawMessage `json:"location"`
+	Departments    json.RawMessage `json:"departments"`
 }
 
 // New builds Greenhouse's source.Source from the one client every source
@@ -160,13 +161,20 @@ func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejecti
 	}, nil
 }
 
-// facts passes on the one fact Greenhouse sends: location.name, as sent.
-// Its reply has no work mode or salary (research.md).
+// facts passes on what Greenhouse sends: location.name, as sent, and the
+// department. Its reply has no work mode, salary or language (research.md).
+// The department is departments[0].name, which the same ?content=true call
+// already returns; a posting in several departments reports the first.
 func facts(j job) source.Facts {
 	var p source.Places
 	p.Location(j.Location, "name")
 	locations, countryCodes := p.Result()
-	return source.Facts{Locations: locations, CountryCodes: countryCodes}
+	departments, _ := source.Items(j.Departments)
+	var department string
+	if len(departments) > 0 {
+		department = source.Department(source.Field(departments[0], "name"))
+	}
+	return source.Facts{Locations: locations, CountryCodes: countryCodes, Department: department}
 }
 
 // isEmployerPage reports whether rawURL's host is employerPageDomain

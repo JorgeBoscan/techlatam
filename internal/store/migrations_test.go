@@ -38,6 +38,8 @@ var expectedTables = []string{
 	// drift guard in both directions and the table is part of the
 	// first-release schema from mission v0-02 onward.
 	"source_runs",
+	// M10 -- stored settings sets (mission v0-09).
+	"settings_sets",
 }
 
 // columnInfo is one (table, column) pair from information_schema.

@@ -2,17 +2,22 @@ package datafile
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/schemas"
 )
 
 const (
@@ -23,6 +28,17 @@ const (
 
 	maxMessages = 20 // errors shown per file, then "and N more"
 	maxNameLen  = 40 // characters of a schema field name shown
+
+	maxTypoDistance = 2 // edits between an unknown key and a field name for a suggestion
+
+	// Settings files are private too (admin emails, alias and region names). Their
+	// messages carry a path, in which every map key that is not a schema field
+	// name is replaced by redactedKey.
+	settingsDir      = "settings/"
+	settingsSchemas  = "data/settings"
+	redactedKey      = "<key>"
+	unexpectedPrefix = "unexpected field(s)"
+	unexpectedRule   = "unexpected field(s) not allowed: "
 )
 
 // privateFiles are the files whose error messages never show what the file
@@ -40,6 +56,24 @@ var privateFiles = map[string]bool{
 	"geo/regions.yaml":       true,
 }
 
+// schemaFieldNames are the property names the settings schemas declare, read
+// from the schemas themselves so that no list lives in code.
+var schemaFieldNames = sync.OnceValue(func() map[string]bool {
+	names := map[string]bool{}
+	_ = fs.WalkDir(schemas.FS, settingsSchemas, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil //nolint:nilerr // a schema that cannot be read adds no names; every key is then redacted
+		}
+		raw, _ := schemas.FS.ReadFile(p)
+		var doc any
+		if json.Unmarshal(raw, &doc) == nil {
+			collectProperties(doc, names)
+		}
+		return nil
+	})
+	return names
+})
+
 // knownOutputs lists the outputs a rule kind allows. A kind that is not here
 // has its pattern compiled and nothing more.
 var knownOutputs = map[string][]string{
@@ -53,6 +87,31 @@ type message struct {
 	text  string
 }
 
+// isPrivate says whether rel's messages must never show its contents.
+func isPrivate(rel string) bool { return privateFiles[rel] || isSettings(rel) }
+
+func isSettings(rel string) bool { return strings.HasPrefix(rel, settingsDir) }
+
+// collectProperties adds the keys of every "properties" object in a schema.
+func collectProperties(node any, names map[string]bool) {
+	switch n := node.(type) {
+	case map[string]any:
+		if props, ok := n["properties"].(map[string]any); ok {
+			for name := range props {
+				names[name] = true
+			}
+		}
+		for _, child := range n {
+			collectProperties(child, names)
+		}
+	case []any:
+		for _, child := range n {
+			collectProperties(child, names)
+		}
+	}
+}
+
+// validatePrivate validates one private file; see privateFiles.
 func validatePrivate(raw []byte, rel, name string, v *schema.Validator, regionCheck bool) error {
 	var value any
 	if err := yaml.Unmarshal(raw, &value); err != nil {
@@ -108,12 +167,18 @@ func schemaErrors(rel string, payload any, err error) []error {
 	msgs := make([]message, 0, len(verr.Fields))
 	for _, f := range verr.Fields {
 		rule := f.Rule
-		if strings.HasPrefix(rule, "unexpected field(s)") { // names the unknown fields
-			rule = "unexpected field not allowed"
+		if strings.HasPrefix(rule, unexpectedPrefix) { // names the unknown fields
+			rule = unexpectedMessage(rule, isSettings(rel))
 		}
 		var m message
-		if isList && f.Pointer != "/" {
-			m.entry, m.text = entryPrefix(strings.Split(strings.TrimPrefix(f.Pointer, "/"), "/"))
+		if f.Pointer != "/" {
+			tokens := strings.Split(strings.TrimPrefix(f.Pointer, "/"), "/")
+			switch {
+			case isSettings(rel):
+				m.entry, m.text = settingsPrefix(payload, tokens)
+			case isList:
+				m.entry, m.text = entryPrefix(tokens)
+			}
 		}
 		m.text = rel + ": " + m.text + rule
 		msgs = append(msgs, m)
@@ -127,6 +192,110 @@ func schemaErrors(rel string, payload any, err error) []error {
 		errs[i] = errors.New(m.text)
 	}
 	return errs
+}
+
+// unexpectedMessage is the rule for unknown fields: fixed text for the old
+// private files. For settings files an unknown key is never printed (a
+// mis-indented map entry is private data); a key within maxTypoDistance edits of
+// a declared field name only gets that field's name as a suggestion.
+func unexpectedMessage(rule string, named bool) string {
+	if !named {
+		return "unexpected field not allowed"
+	}
+	fields := strings.Split(strings.TrimPrefix(rule, unexpectedRule), ", ")
+	for i, f := range fields {
+		fields[i] = redactedKey + ": unknown field"
+		if s := nearestField(f); s != "" {
+			fields[i] += " (did you mean '" + s + "'?)"
+		}
+	}
+	return strings.Join(fields, "; ")
+}
+
+// nearestField is the declared field name closest to key, "" when none is
+// within maxTypoDistance edits. Ties go to the alphabetically first name.
+func nearestField(key string) string {
+	if len(key) > maxNameLen+maxTypoDistance { // too long to be near any field name
+		return ""
+	}
+	names := slices.Sorted(maps.Keys(schemaFieldNames()))
+	best, bestDist := "", maxTypoDistance+1
+	for _, n := range names {
+		if d := editDistance(key, n); d < bestDist {
+			best, bestDist = n, d
+		}
+	}
+	return best
+}
+
+// editDistance is the Levenshtein distance between a and b.
+func editDistance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur := make([]int, len(rb)+1)
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[len(rb)]
+}
+
+// settingsPrefix gives the entry number (0 for a map file) and the dotted path
+// of a pointer into a settings file, with map keys redacted.
+func settingsPrefix(payload any, tokens []string) (int, string) {
+	entry := 0
+	if list, ok := payload.([]any); ok {
+		idx, err := strconv.Atoi(tokens[0])
+		if err != nil || idx < 0 || idx >= len(list) {
+			return 0, redactedKey + ": "
+		}
+		entry, payload, tokens = idx+1, list[idx], tokens[1:]
+	}
+	text := ""
+	if entry > 0 {
+		text = fmt.Sprintf("entry %d: ", entry)
+	}
+	if len(tokens) > 0 {
+		text += strings.Join(redactPath(payload, tokens), ".") + ": "
+	}
+	return entry, text
+}
+
+// redactPath follows tokens through node, which tells an array index (kept)
+// from a map key (kept only when it is a schema field name).
+func redactPath(node any, tokens []string) []string {
+	names := make([]string, 0, len(tokens))
+	for _, tok := range tokens {
+		switch n := node.(type) {
+		case []any:
+			idx, err := strconv.Atoi(tok)
+			if err != nil || idx < 0 || idx >= len(n) {
+				return append(names, redactedKey)
+			}
+			node = n[idx]
+			names = append(names, tok)
+		case map[string]any:
+			key := strings.ReplaceAll(strings.ReplaceAll(tok, "~1", "/"), "~0", "~")
+			node = n[key]
+			names = append(names, redactedKey)
+			if schemaFieldNames()[key] {
+				names[len(names)-1] = key
+			}
+		default:
+			return append(names, redactedKey)
+		}
+	}
+	return names
 }
 
 // entryPrefix gives the entry number and "entry N: field: " for a pointer into

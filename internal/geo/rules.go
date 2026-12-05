@@ -20,7 +20,7 @@ const (
 
 	// rulesVersion identifies this code. Change it whenever the rules below change, so that stored results are
 	// re-evaluated (the stored rule set version includes the evaluator's version).
-	rulesVersion = "rules/4"
+	rulesVersion = "rules/5"
 
 	// worldwideRegion is the name of the region that means "anywhere". FR-020 requires the data to hold it.
 	worldwideRegion = "worldwide"
@@ -34,18 +34,11 @@ var (
 	// Evaluate is the eligibility rules (FR-009, FR-021). init registers it as the evaluator Current returns.
 	Evaluate = Evaluator{Version: rulesVersion, Evaluate: evaluate}
 
-	// edgeRemote is the English word "remote" at the start or the end of a part, with the spaces and brackets
-	// touching it. It is wording about remote work, not a place: "Remote" alone says nothing about who can apply
-	// (Story 1, scenario 4, FR-022). It is taken off the ends only, never from inside a part. English is the base
-	// kept in code; the other languages' words come from the data (KindRemote, spec: words from data).
-	edgeRemote = regexp.MustCompile(`(?i)^[\s(\[]*\bremote\b[\s)\]]*|[\s(\[]*\bremote\b[\s)\]]*$`)
-
-	// separator is what always splits one location text into parts: / ; | a hyphen with a space on each side, and the
-	// English word "or", also at the very end ("Remote or": nothing after it, so nothing is recorded) (ARCHITECTURE
-	// section 8; spec: dash splits, even with no remote word). A hyphen inside a
-	// word ("Guinea-Bissau") does not split. The other languages' words come from the data (KindSeparator). Commas
-	// are handled apart, because "City, Country" needs the comma parts of one piece of text.
-	separator = regexp.MustCompile(`[/;|]|\s+-\s+|(?i:\s+or(?:\s+|$))`)
+	// separator is what always splits one location text into parts: / ; | and a hyphen with a space on each side
+	// (ARCHITECTURE section 8; spec: dash splits, even with no remote word). A hyphen inside a word ("Guinea-Bissau")
+	// does not split. The words, such as "or", come from the data (KindSeparator), in every language, English too
+	// (FR-008). Commas are handled apart, because "City, Country" needs the comma parts of one piece of text.
+	separator = regexp.MustCompile(`[/;|]|\s+-\s+`)
 
 	// startBracket and endBracket are a bracketed group at the start or the end of a part. cutMode takes it off when
 	// what is inside is only a work-mode word from the data (KindWorkMode).
@@ -387,8 +380,7 @@ func commaParts(g *Gazetteer, piece string) []string {
 // "United Remote States" stay as they are.
 func cleanPart(g *Gazetteer, part string) string {
 	for {
-		next := cutMode(g, edgeRemote.ReplaceAllString(part, ""))
-		next = trimBrackets(strings.TrimFunc(cutRemote(g, next), isEdge))
+		next := trimBrackets(strings.TrimFunc(cutRemote(g, cutMode(g, part)), isEdge))
 		if next == part {
 			return part
 		}
@@ -397,7 +389,7 @@ func cleanPart(g *Gazetteer, part string) string {
 }
 
 // cutRemote takes one remote word from the data (KindRemote) off the end or the start of the part, with the
-// brackets touching it, as edgeRemote does for English.
+// brackets touching it.
 func cutRemote(g *Gazetteer, part string) string {
 	found := g.Find(KindRemote, part)
 	if len(found) == 0 {

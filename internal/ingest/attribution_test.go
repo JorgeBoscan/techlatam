@@ -112,7 +112,7 @@ func TestBuildAttribution_ATSCreditsThePublisherViaWording(t *testing.T) {
 }
 
 // TestBuildAttribution_BoardCreditsFromConfiguration is T044 step 3: a
-// board's credit wording comes from sources/limits.yaml, never a literal.
+// board's credit wording comes from its job-site entry, never a literal.
 // The control changes that configuration and asserts the output follows,
 // so this cannot pass by coincidence if the wording were hardcoded.
 func TestBuildAttribution_BoardCreditsFromConfiguration(t *testing.T) {

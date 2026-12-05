@@ -8,10 +8,14 @@
 // employer it is for -- never Get on Board itself -- on
 // RawJob.EmployerName (D-1). This adapter never follows, inspects or
 // stores an apply link a posting carries (C-004). It passes countries,
-// remote_modality, the country and region tag names, min_salary, max_salary
-// and the text sections to RawJob.Facts as sent, and decodes none of
-// seniority, remote, category_name or tags: it must not interpret them, and the job struct
-// below has no field to receive them. A posting's attributes.company
+// remote_modality, the country, region and city names, remote_zone, min_salary,
+// max_salary and the text sections to RawJob.Facts as sent. A bare work-mode
+// word ("Remote") in countries or remote_zone is not a place: the work mode
+// is remote_modality. It maps lang to Facts.Language (only a two-letter code;
+// lang_not_specified is unknown) and category_name to Facts.Department (the
+// area Get on Board files the job under, such as Programming or Sales). It
+// decodes none of seniority, remote or tags: it must not interpret them, and
+// the job struct below has no field to receive them. A posting's attributes.company
 // names its employer by id only, with no name and no "included" block
 // (verified live, 2026-12-02), so this adapter makes one further request
 // per distinct company, through the same client every job-list request
@@ -52,12 +56,17 @@ const attributionType = "job_board"
 // is credentialed and unrelated to this one. query, page and per_page
 // are substituted, in that order, matching the documented param order. The
 // last parameter, expand (its % signs doubled for Sprintf), asks in the same
-// request for the country and region tags to carry their names: without it
-// each tag is an id and a type only (verified live, 2026-12-03). The published
-// API description does not list these two values; if they stop working, tags
-// arrive without names and the jobs are unknown.
+// request for the country, region and city tags to carry their names: without
+// it each tag is an id and a type only (verified live, 2026-12-03; the cities
+// 2026-12-04). The published API description does not list these values; if
+// they stop working, tags arrive without names and the jobs are unknown.
 const endpointTemplate = "https://www.getonbrd.com/api/v0/search/jobs?query=%s&page=%s&per_page=%d" +
-	"&expand=%%5B%%22location_tenants%%22%%2C%%22location_regions%%22%%5D"
+	"&expand=%%5B%%22location_tenants%%22%%2C%%22location_regions%%22%%2C%%22location_cities%%22%%5D"
+
+// remoteWord is the one bare work-mode word Get on Board sends where a place
+// is expected (countries: ["Remote"]). It says how the job is worked, which
+// remote_modality already carries, so it is never a place.
+const remoteWord = "remote"
 
 // searchQuery is this adapter's query parameter value. The endpoint 422s
 // when query is omitted entirely, but whether an empty-but-present value
@@ -162,10 +171,12 @@ type meta struct {
 
 // job is one JSON:API element this adapter consumes: an id (a slug
 // string, not a number), and the subset of attributes and links fields
-// this adapter maps onto RawJob. It has no field for seniority, remote,
-// category_name, tags or any apply link: this adapter derives nothing from
-// the first group (C-002) and never reads, follows or stores an apply link
-// (C-004) -- there is no field here to decode either into.
+// this adapter maps onto RawJob. category_name is decoded and used as
+// Facts.Department (the maintainer's decision, 2026-12-05: the board's
+// category is its department). It has no field for seniority, remote, tags or
+// any apply link: this adapter derives nothing from the first three (C-002)
+// and never reads, follows or stores an apply link (C-004) -- there is no
+// field here to decode either into.
 type job struct {
 	ID         string     `json:"id"`
 	Attributes attributes `json:"attributes"`
@@ -200,13 +211,22 @@ type attributes struct {
 	Benefits       json.RawMessage `json:"benefits"`
 	Desirable      json.RawMessage `json:"desirable"`
 
-	// The country and region tags (expanded by endpointTemplate), read by addTags.
+	// The country, region and city tags (expanded by endpointTemplate), read by
+	// addTags. RemoteZone was null in every job seen (2026-12-04), so its shape
+	// is unknown: it is read as a string and any other shape is ignored.
 	LocationTenants json.RawMessage `json:"location_tenants"`
 	LocationRegions json.RawMessage `json:"location_regions"`
+	LocationCities  json.RawMessage `json:"location_cities"`
+	RemoteZone      json.RawMessage `json:"remote_zone"`
+
+	// Lang and CategoryName are the language and the department.
+	Lang         json.RawMessage `json:"lang"`
+	CategoryName json.RawMessage `json:"category_name"`
 }
 
 // tagList is one expanded tag list, {"data": [{"attributes": {"name": ...}}]}.
-// Name stays raw so a wrongly typed one is seen, not a decode failure.
+// Name stays raw so a wrongly typed one is seen, not a decode failure. A
+// city tag also has a country name, which is not read: countries lists it.
 type tagList struct {
 	Data []*struct {
 		Attributes *struct {
@@ -385,6 +405,7 @@ func (a *Adapter) translateOne(ctx context.Context, j job, retrievedAt time.Time
 		PostedAt:       parseDate(j.Attributes.PublishedAt),
 		Facts:          facts(j.Attributes),
 		EmployerName:   employer,
+		EmployerID:     strconv.FormatInt(j.Attributes.Company.Data.ID, 10),
 		Attribution: source.Attribution{
 			Name:        publisherName,
 			Type:        attributionType,
@@ -396,14 +417,28 @@ func (a *Adapter) translateOne(ctx context.Context, j job, retrievedAt time.Time
 }
 
 // facts passes on what Get on Board sends beyond the description, as sent:
-// the country names (which can be "Remote"), remote_modality as the work
-// mode (remote is not read), the salary bounds, and the four text sections.
-// It sends no currency and no interval, since the source has neither.
+// the places (countries, then country, region and city tags, then remote_zone,
+// every one a name: the reply sends no country code), remote_modality as the
+// work mode (remote is not read), the salary bounds, the four text sections,
+// the language and the department. It sends no currency and no interval, since
+// the source has neither.
 func facts(a attributes) source.Facts {
 	var places source.Places
-	places.LocationList(a.Countries)
+	items, err := source.Items(a.Countries)
+	if err != nil {
+		places.Bad()
+	}
+	for _, item := range items {
+		if !isWorkModeWord(item) {
+			places.Location(item)
+		}
+	}
 	addTags(&places, a.LocationTenants)
 	addTags(&places, a.LocationRegions)
+	addTags(&places, a.LocationCities)
+	if zone := source.Text(a.RemoteZone); !isWorkModeWord(a.RemoteZone) && strings.TrimSpace(zone) != "" {
+		places.Location(a.RemoteZone)
+	}
 	locations, countryCodes := places.Result()
 
 	return source.Facts{
@@ -414,7 +449,15 @@ func facts(a attributes) source.Facts {
 		ExtraText: source.ExtraText([]string{
 			source.Text(a.Projects), source.Text(a.Functions), source.Text(a.Benefits), source.Text(a.Desirable),
 		}),
+		Department: source.Department(a.CategoryName),
+		Language:   source.Language(a.Lang),
 	}
+}
+
+// isWorkModeWord reports whether raw is the bare word "Remote" (any case, any
+// surrounding space), and nothing more: "Remote - Chile" is a place name.
+func isWorkModeWord(raw json.RawMessage) bool {
+	return strings.EqualFold(strings.TrimSpace(source.Text(raw)), remoteWord)
 }
 
 // addTags adds each tag's name as a place, as sent. A list or item that is not

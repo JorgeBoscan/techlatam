@@ -75,10 +75,12 @@ test: ## Reset the test database, then run Go (-race), integration and website t
 		DEPLOY_TEST_BUILD_DIR=web/out go tool gotestsum -- -race -count=1 -run 'RealBuild' ./scripts/deploy/...; \
 		else echo "skip: no web build to test the deploy scripts against"; fi
 
+# The eval reads the committed sample folder explicitly (-data ./data-sample, read through os.DirFS), not a data
+# folder setting: no program has one any more, and the sample is the invented data.
 eval: ## Run the parser, eligibility and ranking evals; write results as JSON
 	@mkdir -p .eval
 	@if go list ./internal/eval/... >/dev/null 2>&1; then \
-		go run ./internal/eval -data "$${DATA_DIR:-./data-sample}" -out .eval/latest.json; \
+		go run ./internal/eval -data ./data-sample -out .eval/latest.json; \
 	else echo "skip: no evals yet (fixtures arrive with the parser and ranking work)"; fi
 
 generate: ## Regenerate committed code from api/openapi.yaml and /schemas

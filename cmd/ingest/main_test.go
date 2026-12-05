@@ -22,16 +22,16 @@ func setEnv(t *testing.T, vars map[string]string) {
 func ingestEnv() map[string]string {
 	//nolint:gosec // fake fixture credentials for a test, never real (C-010)
 	return map[string]string{
-		"DATABASE_URL": "postgres://u:p@localhost:5432/db", "DATA_DIR": "./data-sample", "LOG_LEVEL": "info",
+		"DATABASE_URL": "postgres://u:p@localhost:5432/db", "LOG_LEVEL": "info",
 	}
 }
 
 func TestRequiredSettings_AreExactlyWhatIngestUses(t *testing.T) {
 	setEnv(t, ingestEnv())
 	if _, err := loadConfig(); err != nil {
-		t.Fatalf("Load() = %v with only DATABASE_URL, DATA_DIR and LOG_LEVEL, want nil", err)
+		t.Fatalf("Load() = %v with only DATABASE_URL and LOG_LEVEL, want nil", err)
 	}
-	for _, drop := range []string{"DATABASE_URL", "DATA_DIR", "LOG_LEVEL"} {
+	for _, drop := range []string{"DATABASE_URL", "LOG_LEVEL"} {
 		env := ingestEnv()
 		delete(env, drop)
 		setEnv(t, env)

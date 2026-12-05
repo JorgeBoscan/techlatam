@@ -141,3 +141,16 @@ variable "state_bucket_arn" {
   description = "ARN of the Terraform state bucket (research.md R8), once bootstrapped by hand. When set, infra/modules/deploy-identity adds an explicit Deny on every s3 action against it to the deploy role's policy. Null (the default) adds no Deny — this mission's composition does not know the bootstrapped bucket's real ARN, so it is left for the maintainer to supply once that one-time step runs (infra/RUNBOOK.md, WP12), never guessed here."
   default     = null
 }
+
+# --- Settings refresh (v0-09, infra/modules/api) ------------------------------
+
+variable "settings_repo" {
+  type        = string
+  description = "The private data repo the API's settings refresh reads, as owner/name. No default: set it in the environment's tfvars or as a GitHub environment variable, never from the data repo (FR-019)."
+}
+
+variable "settings_ref" {
+  type        = string
+  description = "The branch or tag of settings_repo the refresh reads."
+  default     = "main"
+}

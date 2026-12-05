@@ -22,7 +22,7 @@ func TestRun_DatabaseFailureIsAStartupError(t *testing.T) {
 		"DATABASE_URL": "postgres://127.0.0.1/" + quoted + "?sslmode=bogus", "SMTP_HOST": "localhost",
 		"SMTP_PORT": "1025", "MAIL_FROM": "a@example.test", "SITE_URL": "http://localhost",
 		"API_URL": "http://localhost", "MCP_URL": "http://localhost", "API_PORT": "8080", "MCP_PORT": "8081",
-		"AUTH_MODE": config.AuthModeDev, "AI_MONTHLY_BUDGET_USD": "0", "DATA_DIR": sampleData,
+		"AUTH_MODE": config.AuthModeDev, "AI_MONTHLY_BUDGET_USD": "0",
 		"BLOBSTORE_DIR": t.TempDir(), "LOG_LEVEL": "error",
 	} {
 		t.Setenv(key, value)
@@ -52,6 +52,8 @@ func TestExecute_ClosingFailureNeverCarriesDatabaseText(t *testing.T) {
 	pool := freshPool(t)
 	requests := countingSources(t)
 	seedClosingJob(ctx, t, store.New(pool), ingest.TargetTrust{Source: "greenhouse", Target: "northwind-software"})
+	// Activating a set re-checks the open jobs (an update), so it comes before the trigger that refuses updates.
+	activate(t, pool, sampleFS(t))
 	for _, sql := range []string{
 		`CREATE FUNCTION refuse_update() RETURNS trigger LANGUAGE plpgsql AS
 			$$ BEGIN RAISE EXCEPTION 'cannot update %', NEW.title; END $$`,
@@ -62,7 +64,7 @@ func TestExecute_ClosingFailureNeverCarriesDatabaseText(t *testing.T) {
 		}
 	}
 
-	err := execute(ctx, &config.Config{DataDir: sampleData}, pool, &bytes.Buffer{})
+	err := execute(ctx, pool, &bytes.Buffer{})
 
 	if err == nil || exitCode(err) != exitRunFailed {
 		t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitRunFailed)
@@ -78,7 +80,7 @@ func TestExecute_ClosingFailureNeverCarriesDatabaseText(t *testing.T) {
 	}
 }
 
-// ingest.BuildTasks can fail only on a duplicate entry, which ingest.Load refuses first, so no input reaches the
+// ingest.BuildTasks can fail only on a duplicate entry, which the settings set refuses first, so no input reaches the
 // error through execute. The source is checked instead: the one call is inside buildTasks, which words the error.
 func TestBuildTasks_OnlyCalledThroughTheWrapper(t *testing.T) {
 	var callers []string

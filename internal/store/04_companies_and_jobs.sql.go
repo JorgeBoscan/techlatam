@@ -131,7 +131,8 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (CreateJob
 
 const getJobByURL = `-- name: GetJobByURL :one
 SELECT id, company_id, source, external_id, url, title, summary, content_hash,
-       status, posted_at, first_seen_at, last_seen_at, missed_runs, closed_at
+       status, posted_at, first_seen_at, last_seen_at, missed_runs, closed_at,
+       skip_reason, settings_set_id, department, language, employer_id
 FROM jobs
 WHERE url = $1
 `
@@ -155,6 +156,11 @@ func (q *Queries) GetJobByURL(ctx context.Context, url string) (Job, error) {
 		&i.LastSeenAt,
 		&i.MissedRuns,
 		&i.ClosedAt,
+		&i.SkipReason,
+		&i.SettingsSetID,
+		&i.Department,
+		&i.Language,
+		&i.EmployerID,
 	)
 	return i, err
 }
@@ -292,6 +298,7 @@ func (q *Queries) UpsertCompany(ctx context.Context, arg UpsertCompanyParams) er
 
 const upsertJobByURL = `-- name: UpsertJobByURL :one
 
+
 WITH prior AS (
     SELECT j.url, j.status, j.content_hash
     FROM jobs AS j
@@ -300,13 +307,22 @@ WITH prior AS (
 upserted AS (
     INSERT INTO jobs (id, company_id, source, external_id, url, title, summary,
                       content_hash, posted_at, status, last_seen_at, missed_runs,
-                      closed_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', now(), 0, NULL)
+                      closed_at, skip_reason, settings_set_id, department, language, employer_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', now(), 0, NULL,
+            $10, $11,
+            $12, $13, $14)
     ON CONFLICT (url) DO UPDATE
     SET title = EXCLUDED.title,
         summary = EXCLUDED.summary,
         content_hash = EXCLUDED.content_hash,
         posted_at = EXCLUDED.posted_at,
+        -- v0-09: the settings verdict is rewritten with the posting, a null
+        -- skip_reason being a real value (the job is no longer skipped).
+        skip_reason = EXCLUDED.skip_reason,
+        settings_set_id = EXCLUDED.settings_set_id,
+        department = EXCLUDED.department,
+        language = EXCLUDED.language,
+        employer_id = EXCLUDED.employer_id,
         last_seen_at = now(),
         missed_runs = 0,
         status = 'open',
@@ -324,15 +340,20 @@ LEFT JOIN prior p ON p.url = u.url
 `
 
 type UpsertJobByURLParams struct {
-	ID          pgtype.UUID        `db:"id" json:"id"`
-	CompanyID   pgtype.UUID        `db:"company_id" json:"company_id"`
-	Source      string             `db:"source" json:"source"`
-	ExternalID  pgtype.Text        `db:"external_id" json:"external_id"`
-	Url         string             `db:"url" json:"url"`
-	Title       pgtype.Text        `db:"title" json:"title"`
-	Summary     pgtype.Text        `db:"summary" json:"summary"`
-	ContentHash pgtype.Text        `db:"content_hash" json:"content_hash"`
-	PostedAt    pgtype.Timestamptz `db:"posted_at" json:"posted_at"`
+	ID            pgtype.UUID        `db:"id" json:"id"`
+	CompanyID     pgtype.UUID        `db:"company_id" json:"company_id"`
+	Source        string             `db:"source" json:"source"`
+	ExternalID    pgtype.Text        `db:"external_id" json:"external_id"`
+	Url           string             `db:"url" json:"url"`
+	Title         pgtype.Text        `db:"title" json:"title"`
+	Summary       pgtype.Text        `db:"summary" json:"summary"`
+	ContentHash   pgtype.Text        `db:"content_hash" json:"content_hash"`
+	PostedAt      pgtype.Timestamptz `db:"posted_at" json:"posted_at"`
+	SkipReason    []byte             `db:"skip_reason" json:"skip_reason"`
+	SettingsSetID pgtype.UUID        `db:"settings_set_id" json:"settings_set_id"`
+	Department    pgtype.Text        `db:"department" json:"department"`
+	Language      pgtype.Text        `db:"language" json:"language"`
+	EmployerID    pgtype.Text        `db:"employer_id" json:"employer_id"`
 }
 
 type UpsertJobByURLRow struct {
@@ -345,6 +366,16 @@ type UpsertJobByURLRow struct {
 	PriorContentHash pgtype.Text        `db:"prior_content_hash" json:"prior_content_hash"`
 }
 
+// ---------------------------------------------------------------------------
+// VISIBILITY (mission v0-09, FR-011). A job is offered to a reader only when
+//
+//	status = 'open' AND missed_runs = 0 AND skip_reason IS NULL
+//
+// Every query that serves jobs to users, lists, searches, counts or
+// aggregates them must carry this predicate literally. The scan test
+// internal/store/visibility_test.go fails when a query that reads jobs lacks
+// `skip_reason IS NULL` and is not on its allowlist (ingest upkeep, admin).
+// ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // Mission v0-02 (WP01 T003): the ingestion write path.
 //
@@ -383,6 +414,11 @@ func (q *Queries) UpsertJobByURL(ctx context.Context, arg UpsertJobByURLParams) 
 		arg.Summary,
 		arg.ContentHash,
 		arg.PostedAt,
+		arg.SkipReason,
+		arg.SettingsSetID,
+		arg.Department,
+		arg.Language,
+		arg.EmployerID,
 	)
 	var i UpsertJobByURLRow
 	err := row.Scan(

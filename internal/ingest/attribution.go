@@ -18,7 +18,7 @@
 //     "always disclose the source ... for company job boards and job
 //     boards alike"), worded "via <Publisher>" to match the schema's own
 //     example form; a board posting's credit is whatever its terms
-//     require, read from sources/limits.yaml, never a literal in code.
+//     require, read from the job-site entry in the settings set, never a literal in code.
 package ingest
 
 import (
@@ -34,12 +34,12 @@ import (
 // (schemas/source.v1.json, with the .json suffix and directory removed).
 const sourceV1SchemaName = "source.v1"
 
-// atsType is both sources/limits.yaml's "ats" kind and
+// atsType is both the settings' "ats" kind and
 // schemas/source.v1.json's "ats" type: the one vocabulary value the two
 // happen to share, named once so it is not repeated as a bare literal.
 const atsType = "ats"
 
-// sourceTypeByKind maps sources/limits.yaml's "kind" (ats|board;
+// sourceTypeByKind maps the job-site entry's "kind" (ats|board;
 // contracts/sources-limits.md) to schemas/source.v1.json's "type" enum
 // (ats|job_board|user_added). The two vocabularies differ on purpose --
 // "kind" decides task shape and link target, "type" is what a reader of
@@ -95,7 +95,7 @@ func BuildAttribution(v *schema.Validator, raw source.RawJob, lim source.SourceL
 // credit decides the wording source.v1.attribution owes, by the
 // publisher's kind: an ATS posting's credit is always "via <Publisher>"
 // (T044 step 2; no ATS terms dictate different wording, but PRD §8.2 still
-// requires disclosure); a job board's credit is whatever sources/limits.yaml
+// requires disclosure); a job board's credit is whatever the settings set
 // configures for it, never a literal in code (T044 step 3; AGENTS.md "no
 // hardcoded behaviour").
 func credit(sourceType, publisherName, boardCredit string) string {

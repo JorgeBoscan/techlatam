@@ -1,7 +1,7 @@
-// Tests for company.go (WP07 T039-T043).
+// Tests for company.go (WP07 T039-T043, WP04 of v0-09).
 //
-// Unit tests exercise the loader's validation rules against temporary
-// DATA_DIR fixtures, never data-sample. Integration tests run against
+// The company fixtures are settings sets built from short lists by
+// runFixtureSet, never the whole /data-sample. Integration tests run against
 // TEST_DATABASE_URL, because "running the load twice changes nothing" and
 // "a company's status only moves on a real fetch" are database properties,
 // not something a mock could prove.
@@ -20,7 +20,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -71,9 +71,9 @@ sources:
 `
 
 // ashbyDisabledLimitsYAML is validLimitsYAML with ashby turned off, for
-// the "a disabled source's curated entries are skipped, not fetched"
-// case: a one-flag kill switch, so the curated entry does not also need
-// removing from companies/seed.yaml (docs/DECISIONS.md, 2026-11-30).
+// the "a disabled source's company entries are skipped, not fetched" case:
+// a one-flag kill switch, so the entries do not also need removing from the
+// company files (docs/DECISIONS.md, 2026-11-30).
 const ashbyDisabledLimitsYAML = `
 run:
   global_concurrency: 20
@@ -267,60 +267,28 @@ func countCompanyRows(ctx context.Context, t *testing.T, pool *pgxpool.Pool, com
 	return n
 }
 
-// writeFixture writes a companies/seed.yaml and a sources/limits.yaml
-// under a fresh temporary DATA_DIR and returns the loaded Limits.
-func writeFixture(t *testing.T, companiesYAML, limitsYAML string) (dataDir string, lim source.Limits) {
+// writeFixture builds the settings set and limits for a company list and the
+// all-enabled limits. It stays a thin name for runFixtureSet so these tests read as before.
+func writeFixture(t *testing.T, companiesYAML string) (*settings.Set, source.Limits) {
 	t.Helper()
-	dir := t.TempDir()
-
-	companiesDir := filepath.Join(dir, "companies")
-	if err := os.MkdirAll(companiesDir, 0o750); err != nil {
-		t.Fatalf("mkdir companies: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(companiesDir, "seed.yaml"), []byte(companiesYAML), 0o600); err != nil {
-		t.Fatalf("write companies/seed.yaml: %v", err)
-	}
-
-	sourcesDir := filepath.Join(dir, "sources")
-	if err := os.MkdirAll(sourcesDir, 0o750); err != nil {
-		t.Fatalf("mkdir sources: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(sourcesDir, "limits.yaml"), []byte(limitsYAML), 0o600); err != nil {
-		t.Fatalf("write sources/limits.yaml: %v", err)
-	}
-
-	lim, err := source.LoadLimits(dir)
-	if err != nil {
-		t.Fatalf("LoadLimits: %v", err)
-	}
-	return dir, lim
-}
-
-// rewriteCompanies replaces dir's companies/seed.yaml, simulating a data
-// change between two runs (no code change, per FR-001).
-func rewriteCompanies(t *testing.T, dir, companiesYAML string) {
-	t.Helper()
-	path := filepath.Join(dir, "companies", "seed.yaml")
-	if err := os.WriteFile(path, []byte(companiesYAML), 0o600); err != nil {
-		t.Fatalf("rewrite %s: %v", path, err)
-	}
+	return runFixtureSet(t, companiesYAML, validLimitsYAML)
 }
 
 // TestLoad_EveryValidEntryBecomesOneCompany is T039's core positive
 // control: every sample-shaped entry becomes one upserted row, and the
 // informational snapshot fields on one entry (discovered_via, note,
 // latam_jobs) are ignored rather than rejected or stored anywhere.
-func TestLoad_EveryValidEntryBecomesOneCompany(t *testing.T) {
+func TestCompaniesFrom_EveryValidEntryBecomesOneCompany(t *testing.T) {
 	ctx := context.Background()
 	q, pool := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, twoCompaniesYAML, validLimitsYAML)
+	set, lim := writeFixture(t, twoCompaniesYAML)
 
-	got, err := ingest.Load(ctx, q, dir, lim)
+	got, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	if len(got) != 2 {
-		t.Fatalf("Load() returned %d companies, want 2", len(got))
+		t.Fatalf("CompaniesFrom() returned %d companies, want 2", len(got))
 	}
 
 	for _, want := range []struct{ source, board, name string }{
@@ -343,25 +311,25 @@ func TestLoad_EveryValidEntryBecomesOneCompany(t *testing.T) {
 // TestLoad_RunningTwiceLeavesRecordsUnchanged is T039's and T042's
 // idempotency assertion: loading the same fixture twice, with no fetch in
 // between, leaves the companies table identical.
-func TestLoad_RunningTwiceLeavesRecordsUnchanged(t *testing.T) {
+func TestCompaniesFrom_RunningTwiceLeavesRecordsUnchanged(t *testing.T) {
 	ctx := context.Background()
 	q, pool := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, twoCompaniesYAML, validLimitsYAML)
+	set, lim := writeFixture(t, twoCompaniesYAML)
 
-	first, err := ingest.Load(ctx, q, dir, lim)
+	first, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("first Load() = %v, want nil", err)
+		t.Fatalf("first CompaniesFrom() = %v, want nil", err)
 	}
 	before := readCompanyRow(ctx, t, pool, "greenhouse", "northwind-software")
 
-	second, err := ingest.Load(ctx, q, dir, lim)
+	second, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("second Load() = %v, want nil", err)
+		t.Fatalf("second CompaniesFrom() = %v, want nil", err)
 	}
 	after := readCompanyRow(ctx, t, pool, "greenhouse", "northwind-software")
 
 	if len(first) != len(second) {
-		t.Fatalf("Load() returned %d companies first, %d second, want equal", len(first), len(second))
+		t.Fatalf("CompaniesFrom() returned %d companies first, %d second, want equal", len(first), len(second))
 	}
 	for i := range first {
 		if first[i] != second[i] {
@@ -382,14 +350,14 @@ func TestLoad_RunningTwiceLeavesRecordsUnchanged(t *testing.T) {
 // already-"active" row, this is the test that would catch the
 // self-contradiction (last_ok_at says fetched, status says never
 // fetched).
-func TestLoad_PromoteThenReloadLeavesActiveUnchanged(t *testing.T) {
+func TestCompaniesFrom_PromoteThenReloadLeavesActiveUnchanged(t *testing.T) {
 	ctx := context.Background()
 	q, pool := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, twoCompaniesYAML, validLimitsYAML)
+	set, lim := writeFixture(t, twoCompaniesYAML)
 
-	first, err := ingest.Load(ctx, q, dir, lim)
+	first, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("first Load() = %v, want nil", err)
+		t.Fatalf("first CompaniesFrom() = %v, want nil", err)
 	}
 
 	now := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
@@ -401,8 +369,8 @@ func TestLoad_PromoteThenReloadLeavesActiveUnchanged(t *testing.T) {
 		t.Fatalf("status after Promote = %q, want %q", afterPromote.status, ingest.StatusActive)
 	}
 
-	if _, err := ingest.Load(ctx, q, dir, lim); err != nil {
-		t.Fatalf("second Load() = %v, want nil", err)
+	if _, err := ingest.CompaniesFrom(ctx, q, set, lim); err != nil {
+		t.Fatalf("second CompaniesFrom() = %v, want nil", err)
 	}
 	afterReload := readCompanyRow(ctx, t, pool, "greenhouse", "northwind-software")
 
@@ -424,228 +392,280 @@ func TestLoad_PromoteThenReloadLeavesActiveUnchanged(t *testing.T) {
 // list, so no task is built for it on the next run. Quetzal Labs is the
 // control proving a load genuinely returns what the file has: if Load
 // returned nothing for either fixture, this test would not catch it.
-func TestLoad_RemovedCompanyIsNotReturned(t *testing.T) {
+func TestCompaniesFrom_RemovedCompanyIsNotReturned(t *testing.T) {
 	ctx := context.Background()
 	q, pool := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, twoCompaniesYAML, validLimitsYAML)
+	set, lim := writeFixture(t, twoCompaniesYAML)
 
-	if _, err := ingest.Load(ctx, q, dir, lim); err != nil {
-		t.Fatalf("first Load() = %v, want nil", err)
+	if _, err := ingest.CompaniesFrom(ctx, q, set, lim); err != nil {
+		t.Fatalf("first CompaniesFrom() = %v, want nil", err)
 	}
 	if countCompanyRows(ctx, t, pool, "lever", "quetzal-labs") != 1 {
 		t.Fatalf("Quetzal Labs was not stored by the first load")
 	}
 
-	rewriteCompanies(t, dir, oneCompanyYAML)
+	set, lim = writeFixture(t, oneCompanyYAML) // the file changes between two runs
 
-	got, err := ingest.Load(ctx, q, dir, lim)
+	got, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("second Load() = %v, want nil", err)
+		t.Fatalf("second CompaniesFrom() = %v, want nil", err)
 	}
 	if len(got) != 1 {
-		t.Fatalf("Load() after removal returned %d companies, want 1", len(got))
+		t.Fatalf("CompaniesFrom() after removal returned %d companies, want 1", len(got))
 	}
 	if got[0].Source != "greenhouse" || got[0].Board != "northwind-software" {
-		t.Errorf("Load() after removal returned %+v, want Northwind Software only", got[0])
+		t.Errorf("CompaniesFrom() after removal returned %+v, want Northwind Software only", got[0])
 	}
 }
 
 // TestLoad_AddedCompanyIsPickedUpWithNoCodeChange is FR-001's positive
 // control (T042): adding a third entry to the file is enough for it to
 // appear, with nothing in company.go changed.
-func TestLoad_AddedCompanyIsPickedUpWithNoCodeChange(t *testing.T) {
+func TestCompaniesFrom_AddedCompanyIsPickedUpWithNoCodeChange(t *testing.T) {
 	ctx := context.Background()
 	q, pool := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, twoCompaniesYAML, validLimitsYAML)
+	set, lim := writeFixture(t, twoCompaniesYAML)
 
-	if _, err := ingest.Load(ctx, q, dir, lim); err != nil {
-		t.Fatalf("first Load() = %v, want nil", err)
+	if _, err := ingest.CompaniesFrom(ctx, q, set, lim); err != nil {
+		t.Fatalf("first CompaniesFrom() = %v, want nil", err)
 	}
 
-	rewriteCompanies(t, dir, threeCompaniesYAML)
+	set, lim = writeFixture(t, threeCompaniesYAML) // the file changes between two runs
 
-	got, err := ingest.Load(ctx, q, dir, lim)
+	got, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("second Load() = %v, want nil", err)
+		t.Fatalf("second CompaniesFrom() = %v, want nil", err)
 	}
 	if len(got) != 3 {
-		t.Fatalf("Load() after addition returned %d companies, want 3", len(got))
+		t.Fatalf("CompaniesFrom() after addition returned %d companies, want 3", len(got))
 	}
 	if countCompanyRows(ctx, t, pool, "ashby", "coral-systems") != 1 {
 		t.Errorf("the added company was not stored")
 	}
 }
 
-// TestLoad_SkipsDisabledSourceButLoadsTheRest (maintainer decision,
-// docs/DECISIONS.md 2026-11-30, superseding the earlier named-rejection
-// behaviour): a curated entry whose source is configured but currently
-// disabled is skipped — logged, not an error — while an enabled
-// source's entry in the SAME fixture still loads and is stored. That
-// makes "enabled: false" a one-flag kill switch: turning a source off
-// never requires also deleting its curated companies.
-func TestLoad_SkipsDisabledSourceButLoadsTheRest(t *testing.T) {
+// A disabled job site makes no company, even for an entry that says enabled:
+// true or has no enabled field: the site's enabled: false is final across layers
+// (FR-002, the kill switch, spec.md:122), and settings.Load does not refuse such
+// a set. A company on a disabled and an enabled site keeps only the enabled one.
+func TestCompaniesFrom_DisabledSiteMakesNoCompany(t *testing.T) {
 	ctx := context.Background()
 	q, pool := companyFreshSchema(ctx, t)
-	fixture := `
+	const entries = `
 - name: Northwind Software
-  source: greenhouse
-  board: northwind-software
+  match: [{ site: greenhouse, id: northwind-software }]
 - name: Coral Systems
-  source: ashby
-  board: coral-systems
+  match: [{ site: ashby, id: coral-systems }]
+- name: Quill Co
+  match: [{ site: ashby, id: quill-co }]
+  enabled: true
+- name: Dual Co
+  match: [{ site: ashby, id: dual-co }, { site: greenhouse, id: dual-co }]
 `
-	dir, lim := writeFixture(t, fixture, ashbyDisabledLimitsYAML)
-
-	got, err := ingest.Load(ctx, q, dir, lim)
+	set, err := runBuildSet(t, entries, ashbyDisabledLimitsYAML)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil (an enabled source's entry survives)", err)
+		t.Fatalf("settings.Load: %v (a company on a disabled site is not refused)", err)
 	}
-	if len(got) != 1 || got[0].Source != "greenhouse" {
-		t.Fatalf("Load() returned %+v, want exactly the greenhouse company", got)
+	lim, err := source.LimitsFrom(set)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if countCompanyRows(ctx, t, pool, "greenhouse", "northwind-software") != 1 {
-		t.Errorf("the enabled source's company was not stored")
+
+	got, err := ingest.CompaniesFrom(ctx, q, set, lim)
+	if err != nil {
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
-	if countCompanyRows(ctx, t, pool, "ashby", "coral-systems") != 0 {
-		t.Errorf("a company at a disabled source was stored")
+	if len(got) != 2 {
+		t.Fatalf("CompaniesFrom() returned %+v, want the two greenhouse companies", got)
+	}
+	for _, want := range []string{"northwind-software", "dual-co"} {
+		if countCompanyRows(ctx, t, pool, "greenhouse", want) != 1 {
+			t.Errorf("the greenhouse company %s was not stored", want)
+		}
+	}
+	for _, board := range []string{"coral-systems", "quill-co", "dual-co"} {
+		if countCompanyRows(ctx, t, pool, "ashby", board) != 0 {
+			t.Errorf("a company at the disabled site was stored: ashby/%s", board)
+		}
+	}
+	if l, found := lim.Lookup("ashby"); !found || l.Enabled {
+		t.Errorf("ashby = %+v (found=%v), want known and disabled", l, found)
 	}
 }
 
-// TestLoad_ErrorsWhenEveryEntrySourceIsDisabled (T039 step 5, kept
-// intact by the maintainer's decision): the prohibition was always on a
-// *successful* load of zero companies, not on skipping specifically. If
-// every curated entry's source happens to be disabled, nothing survives
-// filtering, and that must still be a named error rather than a quiet
-// "nothing to collect today".
-func TestLoad_ErrorsWhenEveryEntrySourceIsDisabled(t *testing.T) {
+// A global defaults.enabled: false is final: with company entries present, nothing is a
+// company, nothing is stored, and every job site reports disabled (FR-002).
+func TestCompaniesFrom_GlobalDisabledMakesNoCompany(t *testing.T) {
 	ctx := context.Background()
-	q, _ := companyFreshSchema(ctx, t)
-	fixture := `
-- name: Coral Systems
-  source: ashby
-  board: coral-systems
+	q, pool := companyFreshSchema(ctx, t)
+	const entries = `
+- name: Northwind Software
+  match: [{ site: greenhouse, id: northwind-software }]
+- name: Quill Co
+  match: [{ site: ashby, id: quill-co }]
+  enabled: true
 `
-	dir, lim := writeFixture(t, fixture, ashbyDisabledLimitsYAML)
+	set, err := runBuildSet(t, entries, validLimitsYAML, func(g map[string]any) {
+		defaults, _ := g["defaults"].(map[string]any)
+		defaults["enabled"] = false
+	})
+	if err != nil {
+		t.Fatalf("settings.Load: %v", err)
+	}
+	lim, err := source.LimitsFrom(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range lim.Sources() {
+		if s.Enabled {
+			t.Errorf("site %s is enabled under a global enabled: false", s.Key)
+		}
+	}
 
-	_, err := ingest.Load(ctx, q, dir, lim)
-	if err == nil {
-		t.Fatal("Load() = nil error when every entry's source is disabled, want an error naming the file")
+	got, err := ingest.CompaniesFrom(ctx, q, set, lim)
+	if err != nil {
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
-	wantPath := filepath.Join(dir, "companies", "seed.yaml")
-	if !strings.Contains(err.Error(), wantPath) {
-		t.Errorf("Load() error = %q, want it to name %s", err, wantPath)
+	if len(got) != 0 {
+		t.Fatalf("CompaniesFrom() returned %+v, want none", got)
 	}
-	// The reason, not only the path. An empty file and a file whose every
-	// source is disabled are different operator mistakes with different
-	// fixes, and before this assertion existed both messages could have
-	// collapsed into one with the suite staying green. It also re-protects
-	// the len(entries) == 0 guard, which this guard now overlaps: delete
-	// that one and an empty list reports "every entry's source is
-	// disabled" about a file with no entries.
-	if !strings.Contains(err.Error(), "disabled") ||
-		!strings.Contains(err.Error(), "sources/limits.yaml") {
-		t.Errorf("Load() error = %q, want it to say the sources are disabled and name "+
-			"sources/limits.yaml, so this is distinguishable from an empty list", err)
+	if countCompanyRows(ctx, t, pool, "greenhouse", "northwind-software") != 0 ||
+		countCompanyRows(ctx, t, pool, "ashby", "quill-co") != 0 {
+		t.Errorf("a company was stored under a global enabled: false")
 	}
 }
 
-// TestLoad_RejectsDuplicatePair names the duplicate (T039). The first,
-// unduplicated entry is not asserted here because the whole file is
-// rejected together — the positive control for "duplicates are rejected"
-// is TestLoad_EveryValidEntryBecomesOneCompany, which proves a
-// duplicate-free fixture of the same shape loads cleanly.
-func TestLoad_RejectsDuplicatePair(t *testing.T) {
+// A company entry with enabled: false produces no company and no row; its
+// sibling on the same site still does (FR-004).
+func TestCompaniesFrom_DisabledEntryMakesNoCompany(t *testing.T) {
 	ctx := context.Background()
-	q, _ := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, duplicatePairYAML, validLimitsYAML)
-
-	_, err := ingest.Load(ctx, q, dir, lim)
-	if err == nil {
-		t.Fatal("Load() = nil error for a duplicate source+board pair, want an error")
+	q, pool := companyFreshSchema(ctx, t)
+	const entries = `
+- name: Northwind Software
+  match: [{ site: greenhouse, id: northwind-software }]
+- name: Paused Co
+  match: [{ site: greenhouse, id: paused-co }]
+  enabled: false
+`
+	set, err := runBuildSet(t, entries, validLimitsYAML)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), "duplicate") || !strings.Contains(err.Error(), "northwind-software") {
-		t.Errorf("Load() error = %q, want it to name the duplicate pair", err)
+	lim, err := source.LimitsFrom(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ingest.CompaniesFrom(ctx, q, set, lim)
+	if err != nil {
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
+	}
+	if len(got) != 1 || got[0].Board != "northwind-software" {
+		t.Fatalf("CompaniesFrom() returned %+v, want only the enabled entry", got)
+	}
+	if countCompanyRows(ctx, t, pool, "greenhouse", "paused-co") != 0 {
+		t.Errorf("a disabled entry was stored")
 	}
 }
 
-// TestLoad_RejectsSourceOutsideTheFour asserts T039's other named
-// rejection and, in the same fixture, the "report every problem at once"
-// requirement: an unsupported source (recruitee) and a duplicate pair
-// both surface in the one returned error.
-func TestLoad_RejectsSourceOutsideTheFour(t *testing.T) {
+// One company found on an ATS and on Get on Board gives one company, on the ATS:
+// the board is searched, not fetched per company (FR-004, FR-005), and its
+// board task is still built.
+func TestCompaniesFrom_BoardMatchMakesNoCompanyAndBoardIsStillSearched(t *testing.T) {
 	ctx := context.Background()
 	q, _ := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, unknownSourceAndDuplicateYAML, validLimitsYAML)
+	const entries = `
+- name: Example Labs
+  match: [{ site: lever, id: examplelabs }, { site: getonbrd, id: "1234" }]
+`
+	set, err := runBuildSet(t, entries, validLimitsYAML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lim, err := source.LimitsFrom(set)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	_, err := ingest.Load(ctx, q, dir, lim)
-	if err == nil {
-		t.Fatal("Load() = nil error for a source outside the four, want an error")
+	got, err := ingest.CompaniesFrom(ctx, q, set, lim)
+	if err != nil {
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
-	if !strings.Contains(err.Error(), "recruitee") {
-		t.Errorf("Load() error = %q, want it to name the unsupported source", err)
+	if len(got) != 1 || got[0].Source != "lever" || got[0].Board != "examplelabs" || got[0].Name != "Example Labs" {
+		t.Fatalf("CompaniesFrom() returned %+v, want only the lever company", got)
 	}
-	if !strings.Contains(err.Error(), "duplicate") {
-		t.Errorf("Load() error = %q, want it to ALSO name the duplicate pair (report every problem at once)", err)
+	tasks, err := ingest.BuildTasks(got, lim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var board, perCompany int
+	for _, task := range tasks {
+		if task.Source == "getonbrd" {
+			board++
+			if task.Target != "1" && task.Company.Board != "" {
+				t.Errorf("board task %+v carries a company", task)
+			}
+		} else {
+			perCompany++
+		}
+	}
+	if board != 1 || perCompany != 1 {
+		t.Errorf("tasks = %+v, want one board task and one company task", tasks)
 	}
 }
 
-// TestLoad_RejectsEmptyBoard (T039): the schema's minLength on board
-// surfaces as a named, actionable error.
-func TestLoad_RejectsEmptyBoard(t *testing.T) {
+// A set with no company entries is valid: a board still discovers its employers.
+// Nothing to collect at all is cmd/ingest's check, made before any request.
+func TestCompaniesFrom_NoEntriesIsNotAnError(t *testing.T) {
 	ctx := context.Background()
 	q, _ := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, emptyBoardYAML, validLimitsYAML)
+	set, lim := writeFixture(t, "[]\n")
 
-	_, err := ingest.Load(ctx, q, dir, lim)
-	if err == nil {
-		t.Fatal("Load() = nil error for an empty board identifier, want an error")
+	got, err := ingest.CompaniesFrom(ctx, q, set, lim)
+	if err != nil {
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
-	if !strings.Contains(err.Error(), "board") {
-		t.Errorf("Load() error = %q, want it to name the board field", err)
+	if len(got) != 0 {
+		t.Errorf("CompaniesFrom() returned %+v, want none", got)
 	}
 }
 
-// TestLoad_MissingFileNamesThePath and TestLoad_EmptyListErrors (T039)
-// assert the file-level failures never read downstream as "nothing to
-// collect today".
-func TestLoad_MissingFileNamesThePath(t *testing.T) {
+func TestCompaniesFrom_NilSetIsAnError(t *testing.T) {
 	ctx := context.Background()
 	q, _ := companyFreshSchema(ctx, t)
-	dir := t.TempDir() // no companies/seed.yaml written at all
-	_, lim := writeFixture(t, twoCompaniesYAML, validLimitsYAML)
-
-	_, err := ingest.Load(ctx, q, dir, lim)
-	if err == nil {
-		t.Fatal("Load() = nil error for a missing file, want an error")
-	}
-	wantPath := filepath.Join(dir, "companies", "seed.yaml")
-	if !strings.Contains(err.Error(), wantPath) {
-		t.Errorf("Load() error = %q, want it to name %s", err, wantPath)
+	_, lim := writeFixture(t, twoCompaniesYAML)
+	if _, err := ingest.CompaniesFrom(ctx, q, nil, lim); err == nil {
+		t.Fatal("CompaniesFrom(nil) = nil error, want one: a missing set is never read as nothing to collect")
 	}
 }
 
-func TestLoad_EmptyListErrors(t *testing.T) {
-	ctx := context.Background()
-	q, _ := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, "[]\n", validLimitsYAML)
-
-	_, err := ingest.Load(ctx, q, dir, lim)
-	if err == nil {
-		t.Fatal("Load() = nil error for an empty list, want an error naming it as nothing to collect")
+// The rules that Load applied to the list now stop the set in settings.Load, with
+// the positive control of every other test in this file: a duplicate pair, a
+// site outside the known ones, an empty id.
+func TestSettingsLoad_RefusesTheBadCompanyLists(t *testing.T) {
+	cases := []struct {
+		name, seed string
+		want       []string
+	}{
+		{"duplicate pair", duplicatePairYAML, []string{"same job site and id"}},
+		{"a site outside the known ones", unknownSourceAndDuplicateYAML, []string{"entry 1", "match.0.site"}},
+		{"empty id", emptyBoardYAML, []string{"id"}},
 	}
-	wantPath := filepath.Join(dir, "companies", "seed.yaml")
-	if !strings.Contains(err.Error(), wantPath) {
-		t.Errorf("Load() error = %q, want it to name %s", err, wantPath)
-	}
-	// The mirror of the disabled-source case: this one must say the list is
-	// empty and must NOT blame a disabled source, or an operator with an
-	// empty file goes looking in sources/limits.yaml for a cause that is
-	// not there.
-	if !strings.Contains(err.Error(), "empty") {
-		t.Errorf("Load() error = %q, want it to say the list is empty", err)
-	}
-	if strings.Contains(err.Error(), "disabled") {
-		t.Errorf("Load() error = %q, must not blame a disabled source for an empty list", err)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := runFixtureSetErr(t, twoCompaniesYAML, validLimitsYAML); err != nil {
+				t.Fatalf("control: %v", err)
+			}
+			_, err := runFixtureSetErr(t, tc.seed, validLimitsYAML)
+			if err == nil {
+				t.Fatal("settings.Load() = nil error, want one")
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not mention %q", err, want)
+				}
+			}
+		})
 	}
 }
 
@@ -656,11 +676,11 @@ func TestLoad_EmptyListErrors(t *testing.T) {
 func TestPromote_SuccessActivatesOnlyTheFetchedCompany(t *testing.T) {
 	ctx := context.Background()
 	q, pool := companyFreshSchema(ctx, t)
-	dir, lim := writeFixture(t, twoCompaniesYAML, validLimitsYAML)
+	set, lim := writeFixture(t, twoCompaniesYAML)
 
-	companies, err := ingest.Load(ctx, q, dir, lim)
+	companies, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 
 	fetched := companies[0] // greenhouse/northwind-software
@@ -714,10 +734,10 @@ func TestPromote_RefusesABoardDerivedEmployer(t *testing.T) {
 	}
 
 	// Positive control: a curated company, in the same test, DOES promote.
-	dir, lim := writeFixture(t, twoCompaniesYAML, validLimitsYAML)
-	companies, loadErr := ingest.Load(ctx, q, dir, lim)
+	set, lim := writeFixture(t, twoCompaniesYAML)
+	companies, loadErr := ingest.CompaniesFrom(ctx, q, set, lim)
 	if loadErr != nil {
-		t.Fatalf("Load() = %v, want nil", loadErr)
+		t.Fatalf("CompaniesFrom() = %v, want nil", loadErr)
 	}
 	if promoteErr := ingest.Promote(ctx, q, companies[0], now); promoteErr != nil {
 		t.Fatalf("Promote(curated) = %v, want nil (control)", promoteErr)
@@ -827,14 +847,14 @@ func TestCompanyWork_NeverRequestsADiscoveredEmployer(t *testing.T) {
   source: greenhouse
   board: other-co
 `
-	dir, lim := writeFixture(t, fixture, validLimitsYAML)
+	set, lim := writeFixture(t, fixture)
 
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	if len(curated) != 2 {
-		t.Fatalf("Load() returned %d companies, want 2", len(curated))
+		t.Fatalf("CompaniesFrom() returned %d companies, want 2", len(curated))
 	}
 
 	// A board posting naming the SAME real-world employer, carrying a

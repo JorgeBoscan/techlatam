@@ -3,6 +3,7 @@ package parse_test
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -145,7 +146,7 @@ func TestOutputIsRepeatable(t *testing.T) {
 		Salary: &parse.SalaryFact{Min: f64(1), Currency: "USD"}}
 	var first []byte
 	for i := range 100 {
-		p, err := parse.Load(dir) // a fresh load each time: map order differs between loads
+		p, err := parse.Load(os.DirFS(dir)) // a fresh load each time: map order differs between loads
 		if err != nil {
 			t.Fatal(err)
 		}

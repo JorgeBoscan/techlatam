@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 )
@@ -83,7 +84,7 @@ func TestLoadRefusesBadDataWithoutShowingIt(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := parse.Load(writeData(t, tc.rules, tc.flags))
+			_, err := parse.Load(os.DirFS(writeData(t, tc.rules, tc.flags)))
 			if err == nil {
 				t.Fatal("Load accepted bad data")
 			}
@@ -102,7 +103,7 @@ func TestLoadMissingFile(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "parsing", "red_flags.yaml")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := parse.Load(dir); err == nil || !strings.Contains(err.Error(), "parsing/red_flags.yaml") {
+	if _, err := parse.Load(os.DirFS(dir)); err == nil || !strings.Contains(err.Error(), "parsing/red_flags.yaml") {
 		t.Errorf("error = %v", err)
 	}
 }
@@ -157,7 +158,7 @@ func TestIDsFitTheSchema(t *testing.T) {
 }
 
 func TestSampleData(t *testing.T) {
-	p, err := parse.Load("../../data-sample")
+	p, err := parse.Load(os.DirFS("../../data-sample"))
 	if err != nil {
 		t.Fatalf("Load(data-sample): %v", err)
 	}
@@ -176,5 +177,28 @@ func TestSampleData(t *testing.T) {
 		if got := p.Parse(parse.Input{Text: text}).RedFlags; len(got) != 0 {
 			t.Errorf("sample red flags match the look-alike %q: %v", text, got)
 		}
+	}
+}
+
+// Load reads through an fs.FS, so an in-memory set (a settings set's files) loads without a folder.
+func TestLoad_ReadsAnInMemoryFS(t *testing.T) {
+	m := fstest.MapFS{}
+	for _, rel := range []string{"parsing/rules.yaml", "parsing/red_flags.yaml"} {
+		raw, err := os.ReadFile("../../data-sample/" + rel) //nolint:gosec // a fixed sample path
+		if err != nil {
+			t.Fatal(err)
+		}
+		m[rel] = &fstest.MapFile{Data: raw}
+	}
+	p, err := parse.Load(m)
+	if err != nil {
+		t.Fatalf("Load(MapFS): %v", err)
+	}
+	if f := p.Parse(parse.Input{Title: "Senior Engineer", Text: "A fully remote job."}); f.WorkMode.Value != "remote" {
+		t.Errorf("work mode %q, want remote", f.WorkMode.Value)
+	}
+	delete(m, "parsing/red_flags.yaml")
+	if _, err := parse.Load(m); err == nil || !strings.Contains(err.Error(), "parsing/red_flags.yaml") {
+		t.Errorf("Load without red_flags.yaml = %v, want an error naming the file", err)
 	}
 }

@@ -89,6 +89,13 @@ type RawJob struct {
 	// never something discovered from the posting text.
 	EmployerName string
 
+	// EmployerID is set by a job-board adapter only: the source's own id of the
+	// employer (Get on Board's attributes.company.data.id), kept as an opaque
+	// string so a settings company entry can match it (`getonbrd: 1234`). It is
+	// an id, not posting text, and is never derived from the name. Empty for an
+	// ATS adapter and when the board gives none.
+	EmployerID string
+
 	// Attribution carries the fields the source.v1 object
 	// (schemas/source.v1.json) needs, including the per-source credit
 	// wording its terms require.
@@ -122,6 +129,16 @@ type Facts struct {
 	// ExtraText is text a source keeps outside its description (lists,
 	// benefits and the like), in the order sent.
 	ExtraText []string
+
+	// Department is the department the source says the job belongs to:
+	// trimmed, at most MaxDepartmentChars characters, "" when the source sends
+	// none. Set it with the Department helper.
+	Department string
+
+	// Language is an ISO 639-1 code in lower case, only where the source sends
+	// one; "" means unknown (never guessed from the text). Set it with the
+	// Language helper.
+	Language string
 }
 
 // Salary is a source's pay range as sent. A nil bound was not sent.

@@ -1,0 +1,7 @@
+key: lever
+kind: ats
+host: api.lever.co
+rate: { requests: 10, per: 1s }
+allowed_work_modes: [remote]
+add_exclude_title_keywords: [intern]
+add_exclude_description_keywords: [pyramid]

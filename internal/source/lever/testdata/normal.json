@@ -15,7 +15,7 @@
     "applyUrl": "https://jobs.lever.co/invented-atlas/a2/apply",
     "createdAt": 1735800000000,
     "descriptionPlain": "Atlas Robotics sales role (invented).",
-    "categories": { "team": "Sales", "location": "Remote - Mexico", "commitment": "Full-time" }
+    "categories": { "department": "Revenue", "team": "Sales", "location": "Remote - Mexico", "commitment": "Full-time" }
   },
   {
     "id": "a2",
@@ -24,6 +24,6 @@
     "applyUrl": "https://jobs.lever.co/invented-atlas/a2/apply",
     "createdAt": 1735800000000,
     "descriptionPlain": "Atlas Robotics sales role (invented).",
-    "categories": { "team": "Sales", "location": "Remote - Mexico", "commitment": "Full-time" }
+    "categories": { "department": "Revenue", "team": "Sales", "location": "Remote - Mexico", "commitment": "Full-time" }
   }
 ]

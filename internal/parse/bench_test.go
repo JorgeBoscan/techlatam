@@ -2,6 +2,7 @@ package parse_test
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -37,7 +38,7 @@ func benchParser(b *testing.B) *parse.Parser {
 		}
 		fmt.Fprintf(&flags, "- {phrase: \"%s\", lang: %s, reason: r}\n", phrase, lang)
 	}
-	p, err := parse.Load(writeData(b, rules.String(), flags.String()))
+	p, err := parse.Load(os.DirFS(writeData(b, rules.String(), flags.String())))
 	if err != nil {
 		b.Fatal(err)
 	}

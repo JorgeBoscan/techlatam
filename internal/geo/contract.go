@@ -45,6 +45,8 @@ type Input struct {
 	Locations    []string
 	CountryCodes []string
 	WorkMode     string
+	// Settings are the choices of the job's site or company; nil means none.
+	Settings *Settings
 }
 
 // Eligibility is the stored result (schemas/eligibility.v1.json).
@@ -81,6 +83,12 @@ func Current() Evaluator { return current }
 // country, or a result with countries but not eligible); otherwise the job is unknown with reason
 // invalid_result. The work mode is always the input's. A zero Evaluator means Unknown.
 func Decide(g *Gazetteer, e Evaluator, in Input, redFlagIDs []string) Result {
+	if in.Settings != nil {
+		g = g.With(*in.Settings)
+		if in.Settings.IgnoreSourceCountryCodes {
+			in.CountryCodes = nil
+		}
+	}
 	mode, modeOK := cleanMode(in.WorkMode)
 	if len(redFlagIDs) > 0 {
 		return restricted(mode, redFlagIDs)

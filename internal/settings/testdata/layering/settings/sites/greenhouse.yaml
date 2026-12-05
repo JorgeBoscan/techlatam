@@ -1,0 +1,4 @@
+key: greenhouse
+kind: ats
+host: boards-api.greenhouse.io
+rate: { requests: 10, per: 1s }

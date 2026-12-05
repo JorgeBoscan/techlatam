@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
@@ -22,6 +23,8 @@ const (
 	testRules = "- kind: location_exclusion\n  lang: en\n" +
 		"  pattern: \"(?i)\\\\b(except|excluding)\\\\b\"\n  output: exclusion\n" +
 		"- kind: location_exclusion\n  lang: en\n  pattern: \"" + notPattern + "\"\n  output: exclusion\n" +
+		"- kind: location_remote\n  lang: en\n  pattern: \"(?i)remote\"\n  output: remote\n" +
+		"- kind: location_separator\n  lang: en\n  pattern: \"(?i)or\"\n  output: or\n" +
 		"- kind: location_remote\n  lang: es\n  pattern: \"(?i)remot[oa]\"\n  output: remote\n" +
 		"- kind: location_separator\n  lang: es\n  pattern: \"(?i)o\"\n  output: or\n" +
 		"- kind: location_separator\n  lang: pt\n  pattern: \"(?i)ou\"\n  output: or\n" +
@@ -63,7 +66,7 @@ func writeData(t *testing.T, aliases, regions, rules string) string {
 
 func load(t *testing.T, aliases, regions, rules string) *Gazetteer {
 	t.Helper()
-	g, err := Load(writeData(t, aliases, regions, rules))
+	g, err := Load(os.DirFS(writeData(t, aliases, regions, rules)))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -324,7 +327,7 @@ func TestBadDataIsRefused(t *testing.T) {
 		"regions file is bare": {testAliases, "", testRules},
 	}
 	for name, files := range bad {
-		g, err := Load(writeData(t, files[0], files[1], files[2]))
+		g, err := Load(os.DirFS(writeData(t, files[0], files[1], files[2])))
 		if err == nil || g != nil {
 			t.Errorf("%s: Load accepted the data", name)
 			continue
@@ -333,7 +336,7 @@ func TestBadDataIsRefused(t *testing.T) {
 			t.Errorf("%s: error shows file contents: %v", name, err)
 		}
 	}
-	if _, err := Load(t.TempDir()); err == nil {
+	if _, err := Load(os.DirFS(t.TempDir())); err == nil {
 		t.Error("Load accepted a folder without files")
 	}
 }
@@ -351,7 +354,7 @@ func TestOnlyTheFirstDocumentIsRead(t *testing.T) {
 }
 
 func TestSampleDataLoads(t *testing.T) {
-	g, err := Load("../../data-sample")
+	g, err := Load(os.DirFS("../../data-sample"))
 	if err != nil {
 		t.Fatalf("Load(data-sample): %v", err)
 	}
@@ -636,4 +639,45 @@ func TestExclusionWordsAreData(t *testing.T) {
 		}
 	}
 	wantFound(t, custom, KindRemote, "LATAM barring Brazil") // a rule of one kind is not found under another
+}
+
+// Load reads through an fs.FS, so an in-memory set (a settings set's files) loads without a folder.
+func TestLoad_ReadsAnInMemoryFS(t *testing.T) {
+	m := fstest.MapFS{}
+	for _, rel := range []string{aliasesFile, regionsFile, rulesFile} {
+		raw, err := os.ReadFile("../../data-sample/" + rel) //nolint:gosec // a fixed sample path
+		if err != nil {
+			t.Fatal(err)
+		}
+		m[rel] = &fstest.MapFile{Data: raw}
+	}
+	g, err := Load(m)
+	if err != nil {
+		t.Fatalf("Load(MapFS): %v", err)
+	}
+	if p := g.Lookup("Latin America"); p.Kind != RegionPlace {
+		t.Errorf("Lookup(Latin America) = %+v", p)
+	}
+	delete(m, regionsFile)
+	if _, err := Load(m); err == nil || !strings.Contains(err.Error(), regionsFile) {
+		t.Errorf("Load without %s = %v, want an error naming the file", regionsFile, err)
+	}
+}
+
+func TestKnownCountry(t *testing.T) {
+	cases := map[string]bool{
+		"CL": true,
+		"MX": true,
+		"US": true,
+		"XX": false,
+		"ZZ": false,
+		"cl": false,
+		"":   false,
+		"EU": false,
+	}
+	for code, want := range cases {
+		if got := KnownCountry(code); got != want {
+			t.Errorf("KnownCountry(%q) = %v, want %v", code, got, want)
+		}
+	}
 }

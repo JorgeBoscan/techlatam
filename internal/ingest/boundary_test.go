@@ -143,7 +143,7 @@ func boundaryGreenhouseJobHandler(absoluteURL, title, description string) http.H
 }
 
 // boundaryRunFullCollection loads companiesYAML, with every boundary
-// test's own greenhouse-only limits, into a fresh DATA_DIR, builds the
+// test's own greenhouse-only limits, into a fresh settings set, builds the
 // day's tasks and runs RunIngestion against pool -- the same Load ->
 // BuildTasks -> RunIngestion sequence `main` and task_test.go's
 // TestRunPipeline_ tests both drive, reused here so every boundary test
@@ -157,11 +157,11 @@ func boundaryRunFullCollection(
 	parsing ingest.Parsing,
 ) ingest.RunResult {
 	t.Helper()
-	dir, lim := runWriteFixture(t, companiesYAML, runGreenhouseOnlyLimitsYAML)
+	set, lim := runFixtureSet(t, companiesYAML, runGreenhouseOnlyLimitsYAML)
 	q := store.New(pool)
-	curated, err := ingest.Load(ctx, q, dir, lim)
+	curated, err := ingest.CompaniesFrom(ctx, q, set, lim)
 	if err != nil {
-		t.Fatalf("Load() = %v, want nil", err)
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
 	}
 	tasks, err := ingest.BuildTasks(curated, lim)
 	if err != nil {

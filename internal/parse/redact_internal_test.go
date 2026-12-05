@@ -23,7 +23,7 @@ const marker = "ZZQMARKERQZZ"
 // exempt types hold only the published features, a source's own salary fields,
 // or nothing at all. Every other type in the package can hold a rule pattern, a
 // red-flag phrase or job text, and must be a key of protectedValues.
-var exempt = []string{"Features", "Field", "Salary", "RedFlag", "SalaryFact", "hidden"}
+var exempt = []string{"Features", "Field", "Salary", "RedFlag", "SalaryFact", "hidden", "Settings"}
 
 // protectedValues has one value per type that can hold private text, keyed by
 // the type's name, with the marker in every field.

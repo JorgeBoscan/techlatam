@@ -66,6 +66,13 @@ resource "aws_lambda_function" "api" {
       # review — a caller setting API_PORT = "9999" used to win outright).
       var.api_environment_variables,
       {
+        # The refresh's repo, ref and the token parameter's NAME (v0-09, T054).
+        # Never SETTINGS_TOKEN: the token is read from the parameter at run time.
+        SETTINGS_REPO        = var.settings_repo
+        SETTINGS_REF         = var.settings_ref
+        SETTINGS_TOKEN_PARAM = var.settings_token_parameter_name
+      },
+      {
         AWS_LWA_PORT = tostring(var.api_port)
         API_PORT     = tostring(var.api_port)
       },
