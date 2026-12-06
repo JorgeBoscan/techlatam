@@ -75,7 +75,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): the full tool setup ([SETUP.md](SETUP.md
 
 ### More you can run
 - `go run ./cmd/admin skipped --counts`: how many jobs the settings skipped, and why.
-- `make eval`: accuracy of the parsing rules on a fixed set of invented jobs (en/es/pt), written to `.eval/latest.json`. The jobs are invented, so the numbers show regressions between rule versions, not real-world accuracy.
+- `make eval`: accuracy of the parsing rules on a fixed set of invented jobs (en/es/pt), written to `.eval/latest.json`. Run directly: `go run ./internal/eval -data ./data-sample [-out FILE]` (`-data` is required, `-out` defaults to `.eval/latest.json`). The jobs are invented, so the numbers show regressions between rule versions, not real-world accuracy.
 - `make help`: every target.
 
 The settings (sources, companies, parsing rules, places, taxonomy, scoring) are data files validated against JSON Schemas in [`/schemas`](schemas), never code. `./data-sample` holds an invented sample; the production set lives in a private repository and is loaded with `admin refresh-config`.

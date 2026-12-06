@@ -139,7 +139,6 @@ components:
         posted_at:
           type: string
           format: date-time
-          nullable: true
           description: When the source published the job; absent when it did not say.
         skills_required:
           type: array

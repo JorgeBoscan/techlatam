@@ -1,7 +1,10 @@
 {
   "index": {
     "intro": "Empleos de tecnología remotos y locales a los que puedes aplicar en cada país. Las cifras se actualizan a diario.",
-    "jobsCount": "{count} empleos disponibles",
+    "jobsCount": {
+      "one": "{count} empleo disponible",
+      "other": "{count} empleos disponibles"
+    },
     "publishSalary": "{percent} publica salario",
     "title": "Empleos de tecnología por país — TechLatam"
   },
@@ -57,7 +60,10 @@
   },
   "topCompanies": {
     "heading": "Empresas que más contratan",
-    "jobsCount": "{count} empleos",
+    "jobsCount": {
+      "one": "{count} empleo",
+      "other": "{count} empleos"
+    },
     "empty": "Todavía no hay suficientes datos."
   },
   "cta": {

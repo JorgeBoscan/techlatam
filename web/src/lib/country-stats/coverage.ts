@@ -41,19 +41,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const BOARD_KEY_RE = /^[a-z0-9-]{1,40}$/;
 const COMPANY_NAME_MAX = 120;
 
-/**
- * A job site's key in the settings data, when it differs from the name the Sources page files it under
- * (`credit` in sources-data.ts). The aggregate writes the settings key.
- */
-const SITE_KEY_CREDIT: Readonly<Record<string, string>> = { getonbrd: "getonboard" };
-
-function creditFor(key: string): string {
-  // eslint-disable-next-line security/detect-object-injection -- key is looked up in a fixed two-line table and falls back to itself; it is only compared, never used to reach anything.
-  return SITE_KEY_CREDIT[key] ?? key;
-}
-
 function boardSource(key: string): (typeof JOB_SOURCES)[number] | undefined {
-  return JOB_SOURCES.find((s) => s.kind === "board" && s.credit === creditFor(key));
+  return JOB_SOURCES.find((s) => s.kind === "board" && s.credit === key);
 }
 
 // What a file's objects may hold before validation: every field unknown, so dot access type-checks.

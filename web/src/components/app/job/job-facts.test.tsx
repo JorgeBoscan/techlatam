@@ -171,14 +171,16 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
         "Habilidades requeridas",
         "Publicada",
       ]);
-      expect(es).toContain("Contratación|Contratista a través de un empleador de registro · pago en USD");
+      expect(es).toContain("Contratación|Contratista a través de un Employer of Record (EOR) · pago en USD");
       expect(es).toContain("Idiomas|Inglés C1 obligatorio");
       expect(es).toContain("Nivel|senior (por el título)");
       expect(es.find((r) => r.startsWith("Salario"))).toMatch(/ · bruto \(según la oferta\)$/);
       expect(es).toContain("Publicada|1 dic 2026");
       const pt = rows(FULL, "pt");
       expect(pt).toContain("Idiomas|Inglês C1 obrigatório");
-      expect(pt).toContain("Contratação|Contratado PJ por meio de um employer of record · pagamento em USD");
+      expect(pt).toContain(
+        "Contratação|Prestador de serviços (PJ) por meio de um Employer of Record (EOR) · pagamento em USD",
+      );
       expect(pt).toContain("Nível|senior (pelo título)");
       expect(pt.find((r) => r.startsWith("Salário"))).toMatch(/ · bruto \(conforme a vaga\)$/);
       expect(pt).toContain("Publicada|1 de dez. de 2026");

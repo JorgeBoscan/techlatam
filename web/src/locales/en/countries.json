@@ -1,7 +1,10 @@
 {
   "index": {
     "intro": "Remote and local tech jobs people in each country can apply to. Figures update daily.",
-    "jobsCount": "{count} eligible jobs",
+    "jobsCount": {
+      "one": "{count} eligible job",
+      "other": "{count} eligible jobs"
+    },
     "publishSalary": "{percent} publish salary",
     "title": "Tech jobs by country — TechLatam"
   },
@@ -57,7 +60,10 @@
   },
   "topCompanies": {
     "heading": "Companies hiring the most",
-    "jobsCount": "{count} jobs",
+    "jobsCount": {
+      "one": "{count} job",
+      "other": "{count} jobs"
+    },
     "empty": "Not enough data yet."
   },
   "cta": {

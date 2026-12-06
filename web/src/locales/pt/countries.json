@@ -1,7 +1,10 @@
 {
   "index": {
     "intro": "Vagas de tecnologia remotas e locais para você se candidatar em cada país. Os números são atualizados diariamente.",
-    "jobsCount": "{count} vagas elegíveis",
+    "jobsCount": {
+      "one": "{count} vaga elegível",
+      "other": "{count} vagas elegíveis"
+    },
     "publishSalary": "{percent} publica salário",
     "title": "Vagas de tecnologia por país — TechLatam"
   },
@@ -57,7 +60,10 @@
   },
   "topCompanies": {
     "heading": "Empresas que mais contratam",
-    "jobsCount": "{count} vagas",
+    "jobsCount": {
+      "one": "{count} vaga",
+      "other": "{count} vagas"
+    },
     "empty": "Ainda não há dados suficientes."
   },
   "cta": {

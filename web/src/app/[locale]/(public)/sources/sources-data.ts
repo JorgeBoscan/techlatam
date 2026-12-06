@@ -31,7 +31,7 @@
 export type SourceKind = "ats" | "board";
 
 /** How the source is credited: "ats" for every company job board, one entry per job board (`sources.credits.*`). */
-export type SourceCredit = "ats" | "getonboard" | "himalayas" | "remoteok" | "jobicy" | "arbeitnow";
+export type SourceCredit = "ats" | "getonbrd" | "himalayas" | "remoteok" | "jobicy" | "arbeitnow";
 
 export interface JobSource {
   readonly name: string;
@@ -47,7 +47,7 @@ export const JOB_SOURCES: readonly JobSource[] = [
   { name: "Personio", kind: "ats", credit: "ats" },
   { name: "Workable", kind: "ats", credit: "ats" },
   { name: "Pinpoint", kind: "ats", credit: "ats" },
-  { name: "Get on Board", kind: "board", credit: "getonboard" },
+  { name: "Get on Board", kind: "board", credit: "getonbrd" },
   { name: "Himalayas", kind: "board", credit: "himalayas" },
   { name: "Remote OK", kind: "board", credit: "remoteok" },
   { name: "Jobicy", kind: "board", credit: "jobicy" },

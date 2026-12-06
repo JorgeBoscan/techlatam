@@ -7,6 +7,7 @@ import (
 	"slices"
 	"unicode"
 
+	"golang.org/x/text/unicode/norm"
 	"gopkg.in/yaml.v3"
 
 	"github.com/JorgeBoscan/techlatam/internal/datafile"
@@ -169,13 +170,17 @@ func (x skillIndex) at(rs []rune, i int) (skillTerm, bool) {
 // wordRune is what a term may not touch: a letter, a digit or a mark.
 func wordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
 
-// foldR is fold for one rune.
+// foldR is fold for one rune, with its accent taken off: "Pythón" and "python" are the same skill.
 func foldR(r rune) rune {
 	switch {
 	case 'a' <= r && r <= 'z':
 		return r - 'a' + 'A'
 	case r < 0x80:
 		return r
+	}
+	// ponytail: NFC text only; a loose combining mark in the text stays a mark.
+	if d := []rune(norm.NFD.String(string(r))); unicode.IsLetter(d[0]) {
+		r = d[0]
 	}
 	return foldRune(r)
 }

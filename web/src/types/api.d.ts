@@ -313,7 +313,7 @@ export interface components {
              * Format: date-time
              * @description When the source published the job; absent when it did not say.
              */
-            posted_at?: string | null;
+            posted_at?: string;
             /** @description Canonical skill names the posting requires, in the order found. */
             skills_required?: string[];
             /** @description Canonical skill names the posting lists as optional. */

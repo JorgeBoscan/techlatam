@@ -401,7 +401,9 @@ func TestLoadRefusesAnAliasWithNoSkill(t *testing.T) {
 }
 
 func TestLoadRefusesABadSkillsFile(t *testing.T) {
-	for name, skills := range map[string]string{"empty name": `[""]`, "duplicate": "[Go, Go]", "not a list": "{a: b}"} {
+	for name, skills := range map[string]string{
+		"empty name": `[""]`, "blank name": `["   "]`, "duplicate": "[Go, Go]", "not a list": "{a: b}",
+	} {
 		if _, err := loadData(t, factFiles("[]", skills, "")); err == nil ||
 			!strings.Contains(err.Error(), "taxonomy/skills.yaml") {
 			t.Errorf("%s: error = %v", name, err)
@@ -450,5 +452,32 @@ func TestMissingTaxonomyMeansNoSkills(t *testing.T) {
 	}
 	if got := p.Parse(parse.Input{Text: "Go"}).Skills; len(got.Required) != 0 {
 		t.Errorf("skills without a vocabulary: %+v", got)
+	}
+}
+
+// Skills ignore accents as well as case; the output is the canonical name.
+func TestSkills_IgnoreAccents(t *testing.T) {
+	for name, tc := range map[string]struct{ skills, text, want string }{
+		"accented name, plain text": {"- Pythón\n- Node.js", "we use python and NODE.JS", "Pythón,Node.js"},
+		"plain name, accented text": {"- Python\n- Node.js", "usamos PYTHÓN", "Python"},
+	} {
+		p, err := loadData(t, factFiles("[]", tc.skills, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := strings.Join(values(p.Parse(parse.Input{Text: tc.text}).Skills.Required), ",")
+		if got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestFeatures_SeniorityFromTitle(t *testing.T) {
+	p := load(t, "- {kind: seniority, lang: en, pattern: \"(?i)senior\", output: senior}\n", "[]")
+	if !p.Parse(parse.Input{Title: "Senior Dev"}).SeniorityFromTitle() {
+		t.Error("a title rule match: want true")
+	}
+	if p.Parse(parse.Input{Title: "Dev", Text: "senior"}).SeniorityFromTitle() {
+		t.Error("no match: want false")
 	}
 }

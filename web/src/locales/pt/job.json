@@ -100,9 +100,9 @@
       "restricted": "Restrito · {country}"
     },
     "hiring": {
-      "contractor": "contratado PJ",
+      "contractor": "prestador de serviços (PJ)",
       "employee": "funcionário",
-      "eor": "por meio de um employer of record",
+      "eor": "por meio de um Employer of Record (EOR)",
       "paid": "pagamento em {currency}"
     },
     "languages": {

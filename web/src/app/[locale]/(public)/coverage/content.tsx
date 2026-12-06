@@ -1,5 +1,5 @@
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
-import { t } from "@/i18n/dictionaries";
+import { t, tPlural } from "@/i18n/dictionaries";
 import { formatDate, formatNumber } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
 import { allCountries } from "@/lib/country-stats";
@@ -50,7 +50,7 @@ function BoardsCard({ locale, data }: { readonly locale: Locale; readonly data: 
           <CoverageRow
             key={board.key}
             name={data.boardName(board.key)}
-            count={t(locale, "coverage", "boards.jobsCount", { count: formatNumber(locale, board.open_jobs) })}
+            count={tPlural(locale, "coverage", "boards.jobsCount", board.open_jobs)}
           />
         ))}
       </ul>
