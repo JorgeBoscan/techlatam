@@ -33,6 +33,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
+	"github.com/JorgeBoscan/techlatam/internal/taxonomy"
 )
 
 // Schemas of the two stored documents (schemas/job_features.v1.json and
@@ -56,6 +57,9 @@ type Parsing struct {
 	Parser    Parser
 	Gazetteer *geo.Gazetteer
 	Evaluator geo.Evaluator // the zero value means geo.Unknown
+	// Vocabulary is the skills vocabulary: with it, skill terms in a posting that it does not know are counted for
+	// review (FR-002). Nil counts none.
+	Vocabulary *taxonomy.Vocabulary
 }
 
 // interpreted is what one parse gives the write: the two documents, the
@@ -65,6 +69,7 @@ type interpreted struct {
 	features, eligibility []byte
 	version               pgtype.Text
 	unresolved            []string
+	unknownSkills         []string // skill terms of the posting that the vocabulary does not know, sorted
 	crashed               bool
 	facts                 eligibilityFacts // what the skip rules read of the eligibility
 }
@@ -191,9 +196,10 @@ func (p Parsing) interpret(
 	}
 	return interpreted{
 		features: featuresJSON, eligibility: eligibilityJSON,
-		version:    pgtype.Text{String: p.version(), Valid: true},
-		unresolved: cleanPlaces(res.Unresolved),
-		facts:      factsFrom(res.WorkMode, res.Countries),
+		version:       pgtype.Text{String: p.version(), Valid: true},
+		unresolved:    cleanPlaces(res.Unresolved),
+		unknownSkills: UnknownSkillTerms(text, p.Vocabulary),
+		facts:         factsFrom(res.WorkMode, res.Countries),
 	}
 }
 

@@ -45,6 +45,24 @@ describe("JobScore (Today.dc.html's ring)", () => {
     expect(screen.queryByText(/Confidence/)).toBeNull();
   });
 
+  it.each([
+    ["en", "high", "Confidence: high"],
+    ["en", "low", "Confidence: low"],
+    ["es", "high", "Confianza: alta"],
+    ["es", "medium", "Confianza: media"],
+    ["es", "low", "Confianza: baja"],
+    ["pt", "medium", "Confiança: média"],
+    ["pt", "low", "Confiança: baixa"],
+  ] as const)("translates the %s confidence level %s", (locale, confidence, text) => {
+    render(<JobScore analysis={{ ...ANALYSIS, confidence }} locale={locale} />);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it("shows a confidence level the locale files do not know as sent", () => {
+    render(<JobScore analysis={{ ...ANALYSIS, confidence: "very high" }} locale="es" />);
+    expect(screen.getByText("Confianza: very high")).toBeTruthy();
+  });
+
   it("keeps the arc in the accent colour and the track in chip (panel on phone), through colour classes only", () => {
     const { container, unmount } = render(<JobScore analysis={ANALYSIS} locale="en" />);
     expect(container.querySelector("circle")?.getAttribute("class")).toBe("stroke-chip");

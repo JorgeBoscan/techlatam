@@ -83,6 +83,9 @@ func measure(data fs.FS) (Report, error) {
 		return Report{}, err
 	}
 	rep.Speed = &speed
+	if rep.Ranking, err = measureRanking(data, p, g); err != nil {
+		return Report{}, err
+	}
 	return rep, nil
 }
 

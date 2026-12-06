@@ -26,6 +26,8 @@ type Report struct {
 	Restricted      Restricted    `json:"restricted"`
 	Regions         []RegionStats `json:"regions"`
 	Speed           *Speed        `json:"speed,omitempty"`
+	// Ranking is P@10 and NDCG@10 per persona against the frozen labels. Reported, never enforced.
+	Ranking map[string]PersonaRanking `json:"ranking,omitempty"`
 }
 
 // EvaluatorInfo says which eligibility rules answered.

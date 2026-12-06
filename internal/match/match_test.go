@@ -183,7 +183,7 @@ type rankCase struct {
 	check        func(*testing.T, match.Analysis)
 }
 
-func loadSample(t *testing.T) *match.Config {
+func loadSample(t testing.TB) *match.Config {
 	t.Helper()
 
 	v, err := schema.New()
@@ -204,7 +204,7 @@ func ptr(f float64) *float64 { return &f }
 // baseProfile is a senior backend engineer in Chile who wants remote work.
 func baseProfile() match.Profile {
 	return match.Profile{
-		RoleFamilies: []string{"software_engineering"},
+		RoleFamilies: []string{"engineering"},
 		TargetTitles: []string{"Backend Engineer"},
 		Skills:       []string{"Go", "Postgres", "Kubernetes"},
 		WorkModes:    []string{"remote"},
@@ -321,8 +321,10 @@ func TestRank_UnknownNeverExcludes(t *testing.T) {
 	}
 }
 
+// The tests below that read the profile's own skills in the job's text run on the sample without the v0-20
+// blocks (loadLegacy): that is the scorer a deployment has until the new keys are in its data (R8).
 func TestRank_BaseJobAnalysis(t *testing.T) {
-	c := loadSample(t)
+	c := loadLegacy(t)
 	a := c.Rank(baseProfile(), baseJob())
 
 	wantPoints := map[string]int{
@@ -349,7 +351,7 @@ func TestRank_BaseJobAnalysis(t *testing.T) {
 }
 
 func TestRank_WhyIncludesSalaryWhenProfileHasAMinimum(t *testing.T) {
-	c := loadSample(t)
+	c := loadLegacy(t)
 	p := baseProfile()
 	p.Skills = []string{"Go", "Postgres"}
 	p.MinSalary = minUSD(5000, "month", "gross")
@@ -369,7 +371,7 @@ func TestRank_WhyIncludesSalaryWhenProfileHasAMinimum(t *testing.T) {
 // TestRank_WholeWords is the falsifier for substring matching: "Go" must not
 // match inside "Google".
 func TestRank_WholeWords(t *testing.T) {
-	c := loadSample(t)
+	c := loadLegacy(t)
 
 	tests := []struct {
 		name, skill, title, summary string
@@ -445,7 +447,7 @@ func TestRank_FamilyChoosesTheMaxima(t *testing.T) {
 		wantRole int
 	}{
 		{"listed family", []string{"product"}, 35},
-		{"first listed family wins", []string{"nope", "product", "software_engineering"}, 35},
+		{"first listed family wins", []string{"nope", "product", "engineering"}, 35},
 		{"unlisted family uses the default", []string{"nope"}, 25},
 		{"no family uses the default", nil, 25},
 		{"family names ignore case", []string{" Product "}, 35},
@@ -472,7 +474,7 @@ func TestRank_BreakdownSumsToScore(t *testing.T) {
 	wantKeys := match.ComponentKeys
 
 	for _, rc := range rankCases {
-		for _, family := range []string{"software_engineering", "product"} {
+		for _, family := range []string{"engineering", "product"} {
 			t.Run(rc.name+"/"+family, func(t *testing.T) {
 				p, j := baseProfile(), baseJob()
 				p.RoleFamilies = []string{family}
@@ -541,34 +543,31 @@ func TestRank_Deterministic(t *testing.T) {
 
 // TestRank_WeightsComeFromData changes the file, not the code (SC-006).
 func TestRank_WeightsComeFromData(t *testing.T) {
-	v, err := schema.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	c := loadFrom(t, sampleFS(t, func(name string, body []byte) []byte {
+		if name != "scoring/weights.yaml" {
+			return body
+		}
 
-	raw, err := os.ReadFile(dataSample + "/scoring/weights.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+		changed := strings.Replace(
+			string(body),
+			"engineering: {role_title: 25, skills: 30,",
+			"engineering: {role_title: 15, skills: 40,",
+			1,
+		)
+		if changed == string(body) {
+			t.Fatal("the sample's engineering line changed shape; update this test's fixture")
+		}
 
-	changed := strings.Replace(string(raw),
-		"software_engineering: {role_title: 25, skills: 30,", "software_engineering: {role_title: 15, skills: 40,", 1)
-	if changed == string(raw) {
-		t.Fatal("the sample's software_engineering line changed shape; update this test's fixture")
-	}
-
-	c, err := match.Load(fstest.MapFS{"scoring/weights.yaml": {Data: []byte(changed)}}, v)
-	if err != nil {
-		t.Fatal(err)
-	}
+		return []byte(changed)
+	}))
 
 	a := c.Rank(baseProfile(), baseJob())
 	if got := component(t, a, "role_title"); got.Max != 15 || got.Points != 15 {
 		t.Errorf("role_title = %+v, want max 15 and 15 points", got)
 	}
 
-	if got := component(t, a, "skills"); got.Max != 40 || got.Points != 26 { // floor(2/3 x 40)
-		t.Errorf("skills = %+v, want max 40 and 26 points", got)
+	if got := component(t, a, "skills"); got.Max != 40 || got.Points != 20 { // the job lists none: half of 40
+		t.Errorf("skills = %+v, want max 40 and 20 points", got)
 	}
 }
 
@@ -614,7 +613,7 @@ func withKeyword(p match.Profile, k string) match.Profile {
 }
 
 func TestRank_WhyIsCappedOnAWordBoundary(t *testing.T) {
-	c := loadSample(t)
+	c := loadLegacy(t)
 	p, j := baseProfile(), baseJob()
 
 	p.Skills = nil
@@ -633,7 +632,7 @@ func TestRank_WhyIsCappedOnAWordBoundary(t *testing.T) {
 }
 
 func TestRank_WhySkipsPartsItCannotState(t *testing.T) {
-	c := loadSample(t)
+	c := loadLegacy(t)
 	p, j := baseProfile(), baseJob()
 	p.Skills, p.Country = nil, ""
 	j.Features.Seniority.Value = "mid" // one level off: seniority_off
@@ -682,17 +681,17 @@ func TestLoad(t *testing.T) {
 		{
 			"family summing to 99",
 			func(s string) string { return strings.Replace(s, "role_title: 25,", "role_title: 24,", 1) },
-			"software_engineering",
+			"engineering",
 		},
 		{
 			"missing default family",
-			func(s string) string { return strings.Replace(s, "default_family: software_engineering\n", "", 1) },
+			func(s string) string { return strings.Replace(s, "default_family: engineering\n", "", 1) },
 			"default_family",
 		},
 		{
 			"default family not in families",
 			func(s string) string {
-				return strings.Replace(s, "default_family: software_engineering", "default_family: nope", 1)
+				return strings.Replace(s, "default_family: engineering", "default_family: nope", 1)
 			},
 			"default_family",
 		},
@@ -701,7 +700,7 @@ func TestLoad(t *testing.T) {
 			func(s string) string {
 				return strings.Replace(s, "languages: 10, work_mode_type: 10}", "languages: 10, extra: 10}", 1)
 			},
-			"software_engineering",
+			"engineering",
 		},
 		{
 			"medium above high",
@@ -772,7 +771,7 @@ func TestRank_DefaultFamilyComesFromData(t *testing.T) {
 	}
 
 	changed := strings.Replace(sampleYAML(t),
-		"software_engineering: {role_title: 25, skills: 30,", "software_engineering: {role_title: 15, skills: 40,", 1)
+		"engineering: {role_title: 25, skills: 30,", "engineering: {role_title: 15, skills: 40,", 1)
 
 	c, err := match.Load(fstest.MapFS{"scoring/weights.yaml": {Data: []byte(changed)}}, v)
 	if err != nil {
@@ -806,7 +805,7 @@ func TestRank_WhyNamesTheProfilesWorkModeTerm(t *testing.T) {
 // The why is written from the templates of the profile's locale, with that locale's term keys; a locale
 // without templates gives English.
 func TestRank_WhyFollowsTheProfilesLocale(t *testing.T) {
-	c := loadSample(t)
+	c := loadLegacy(t)
 
 	const (
 		en = "Matches 2/3 skills (missing: Kubernetes). Senior ✓. Remote from Chile ✓."

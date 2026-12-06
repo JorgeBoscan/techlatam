@@ -9,6 +9,14 @@ type Analysis = components["schemas"]["Analysis"];
 /** The ring's circumference, 2 * pi * 24 (Today.dc.html `stroke-dasharray`). */
 const RING_LENGTH = 150.8;
 
+/** "high" -> "alta" in es; a level the locale files do not know (the schema leaves the set open) is shown as sent. */
+function confidenceLabel(locale: Locale, level: string): string {
+  if (level === "high" || level === "medium" || level === "low") {
+    return t(locale, "job", `analysis.confidenceLevel.${level}`);
+  }
+  return level;
+}
+
 /**
  * Our ranking score as the design's ring (Today.dc.html): an `accent` arc over a track, the integer score in the
  * middle, and, on desktop, "Confidence: high" under it. `compact` is the phone card's ring (52 px, a `panel`
@@ -75,7 +83,7 @@ export function JobScore({
       </svg>
       {!compact && (
         <span className="text-xs text-muted">
-          {t(locale, "job", "analysis.confidence", { value: analysis.confidence })}
+          {t(locale, "job", "analysis.confidence", { value: confidenceLabel(locale, analysis.confidence) })}
         </span>
       )}
     </div>

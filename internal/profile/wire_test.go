@@ -11,7 +11,7 @@ func ptrTo[T any](v T) *T { return &v }
 func TestPreferencesRoundTrip_EveryField(t *testing.T) {
 	in := Preferences{
 		TargetTitles:       ptrTo([]string{"Backend Engineer", "Platform Engineer"}),
-		TargetRoleFamilies: ptrTo([]string{"software_engineering"}),
+		TargetRoleFamilies: ptrTo([]string{"engineering"}),
 		Seniority:          ptrTo("senior"),
 		Skills:             ptrTo([]string{"Go", "Postgres"}),
 		Country:            ptrTo("CL"),
@@ -35,7 +35,7 @@ func TestPreferencesRoundTrip_EveryField(t *testing.T) {
 	// Each wire field lands in the profile.v1 field the contract names.
 	checks := map[string]bool{
 		"target_titles":    reflect.DeepEqual(cv.TargetTitles, []string{"Backend Engineer", "Platform Engineer"}),
-		"role_families":    reflect.DeepEqual(cv.RoleFamilies, []string{"software_engineering"}),
+		"role_families":    reflect.DeepEqual(cv.RoleFamilies, []string{"engineering"}),
 		"seniority":        cv.Seniority == "senior",
 		"skills[].name":    len(cv.Skills) == 2 && cv.Skills[0].Name == "Go",
 		"languages[].code": len(cv.Languages) == 2 && cv.Languages[1].Code == "es",

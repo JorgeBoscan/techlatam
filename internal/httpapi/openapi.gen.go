@@ -18,6 +18,33 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AnalysisComponentsState.
+const (
+	AnalysisComponentsStateNear    AnalysisComponentsState = "near"
+	AnalysisComponentsStateNo      AnalysisComponentsState = "no"
+	AnalysisComponentsStatePartial AnalysisComponentsState = "partial"
+	AnalysisComponentsStateUnknown AnalysisComponentsState = "unknown"
+	AnalysisComponentsStateYes     AnalysisComponentsState = "yes"
+)
+
+// Valid indicates whether the value is a known member of the AnalysisComponentsState enum.
+func (e AnalysisComponentsState) Valid() bool {
+	switch e {
+	case AnalysisComponentsStateNear:
+		return true
+	case AnalysisComponentsStateNo:
+		return true
+	case AnalysisComponentsStatePartial:
+		return true
+	case AnalysisComponentsStateUnknown:
+		return true
+	case AnalysisComponentsStateYes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationStatus.
 const (
 	ApplicationStatusApplied   ApplicationStatus = "applied"
@@ -449,13 +476,31 @@ type Analysis struct {
 	// BreakdownMax Each breakdown component's maximum points, same keys as breakdown, so a bar reads '22 / 25'. Optional for older payloads.
 	BreakdownMax *map[string]int `json:"breakdown_max,omitempty"`
 
+	// Components The score's components in the scorer's fixed order (role_title, skills, seniority, salary, languages, work_mode_type), each with its points, maximum and state, so a screen can show a muted "Not stated" for an unknown one. The same numbers as breakdown and breakdown_max. Optional for older payloads.
+	Components *[]struct {
+		Key    string                  `json:"key"`
+		Max    int                     `json:"max"`
+		Points int                     `json:"points"`
+		State  AnalysisComponentsState `json:"state"`
+	} `json:"components,omitempty"`
+
 	// Confidence Share of the job's fields that are known (ARCHITECTURE §10); the matching mission decides the exact value set, so this schema only bounds the string rather than enumerating it.
 	Confidence string `json:"confidence"`
 	Score      int    `json:"score"`
 
+	// Skills How many of the job's required skills the profile holds exactly (a related skill earns points but does not count) and the ones it lacks, in the posting's order. Left out when the job lists no required skills. The names are canonical names from our own vocabulary, never job text.
+	Skills *struct {
+		Matched int      `json:"matched"`
+		Missing []string `json:"missing"`
+		Total   int      `json:"total"`
+	} `json:"skills,omitempty"`
+
 	// Why A template-generated explanation (ARCHITECTURE §10), length-capped like every other text field that could otherwise grow unbounded.
 	Why string `json:"why"`
 }
+
+// AnalysisComponentsState defines model for Analysis.Components.State.
+type AnalysisComponentsState string
 
 // ApplicationStatus The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
 type ApplicationStatus string

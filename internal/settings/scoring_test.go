@@ -14,7 +14,7 @@ func TestLoad_ScoringChecksRunAtLoad(t *testing.T) {
 		"medium above high": {
 			"confidence: {high: 0.75, medium: 0.5}", "confidence: {high: 0.5, medium: 0.75}",
 		},
-		"default family unknown": {"default_family: software_engineering", "default_family: product_design"},
+		"default family unknown": {"default_family: engineering", "default_family: product_design"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ps := problems(t, edit(t, "scoring/weights.yaml", tc[0], tc[1]))
@@ -23,7 +23,7 @@ func TestLoad_ScoringChecksRunAtLoad(t *testing.T) {
 			}
 			for _, p := range ps {
 				text := p.Rule + p.Path
-				if strings.Contains(text, "software_engineering") || strings.Contains(text, "product") {
+				if strings.Contains(text, "engineering") || strings.Contains(text, "product") {
 					t.Fatalf("the problem names a family from the file: %+v", p)
 				}
 			}

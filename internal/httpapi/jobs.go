@@ -15,6 +15,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
+	"github.com/JorgeBoscan/techlatam/internal/match"
 )
 
 // Limits of the Job schema (api/openapi.yaml). Third-party text is sanitized when it is ingested; this is the
@@ -27,6 +28,21 @@ const (
 
 	maxSeniorityRunes = 200
 	maxStatusBody     = 4 << 10 // a status and a 500-character reason
+)
+
+// analysisComponent and analysisSkills are the generated Analysis's inline types, named so they can be built.
+type (
+	analysisComponent = struct {
+		Key    string                  `json:"key"`
+		Max    int                     `json:"max"`
+		Points int                     `json:"points"`
+		State  AnalysisComponentsState `json:"state"`
+	}
+	analysisSkills = struct {
+		Matched int      `json:"matched"`
+		Missing []string `json:"missing"`
+		Total   int      `json:"total"`
+	}
 )
 
 // JobsService is what the job routes call. *jobs.Service implements it.
@@ -176,22 +192,12 @@ func toJob(it jobs.Item) (Job, bool) {
 		return Job{}, false
 	}
 
-	breakdown := make(map[string]float32, len(it.Analysis.Components))
-	breakdownMax := make(map[string]int, len(it.Analysis.Components))
-
-	for _, c := range it.Analysis.Components {
-		breakdown[c.Key], breakdownMax[c.Key] = float32(c.Points), c.Max
-	}
-
 	job := Job{
-		Id:      it.ID,
-		Title:   truncateRunes(it.Title, maxTitleRunes),
-		Company: truncateRunes(it.Company, maxCompanyRunes),
-		Source:  src,
-		Analysis: &Analysis{
-			Score: it.Analysis.Score, Breakdown: breakdown, BreakdownMax: &breakdownMax,
-			Confidence: it.Analysis.Confidence, Why: it.Analysis.Why,
-		},
+		Id:       it.ID,
+		Title:    truncateRunes(it.Title, maxTitleRunes),
+		Company:  truncateRunes(it.Company, maxCompanyRunes),
+		Source:   src,
+		Analysis: toAnalysis(it.Analysis),
 	}
 
 	addFacts(&job, it)
@@ -215,6 +221,36 @@ func toJob(it jobs.Item) (Job, bool) {
 	}
 
 	return job, true
+}
+
+// toAnalysis maps the scorer's answer to analysis.v1: the breakdown and its maxima, the six components with
+// their state, and the skills summary when the job lists required skills.
+func toAnalysis(a match.Analysis) *Analysis {
+	breakdown := make(map[string]float32, len(a.Components))
+	breakdownMax := make(map[string]int, len(a.Components))
+	components := make([]analysisComponent, len(a.Components))
+
+	for i, c := range a.Components {
+		breakdown[c.Key], breakdownMax[c.Key] = float32(c.Points), c.Max
+		components[i] = analysisComponent{
+			Key:    c.Key,
+			Max:    c.Max,
+			Points: c.Points,
+			State:  AnalysisComponentsState(c.State),
+		}
+	}
+
+	out := &Analysis{
+		Score: a.Score, Breakdown: breakdown, BreakdownMax: &breakdownMax, Components: &components,
+		Confidence: a.Confidence, Why: a.Why,
+	}
+
+	if a.Skills != nil {
+		missing := append([]string{}, a.Skills.Missing...)
+		out.Skills = &analysisSkills{Matched: a.Skills.Matched, Total: a.Skills.Total, Missing: missing}
+	}
+
+	return out
 }
 
 // addFacts copies the stored parse into the job's facts; each one is left out when unknown.

@@ -52,6 +52,7 @@ describe("check-e2e-locator-scoping", () => {
     // content one, so this is a tripwire for a NEW hit landing
     // unreviewed, not a lock on today's exact file/line set.
     const suppressorHits = result.stderr.split("\n").filter((line) => line.includes("SUPPRESSOR")).length;
-    expect(suppressorHits).toBe(12);
+    // 13: v0-20 added today.spec.ts "desktop card", which reads the first article on purpose (the ranked list's top card).
+    expect(suppressorHits).toBe(13);
   });
 });

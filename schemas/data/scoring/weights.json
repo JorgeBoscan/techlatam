@@ -69,6 +69,53 @@
           "description": "How many of each salary period make one year."
         },
         "seniority_max_distance": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "skills": {
+          "type": "object",
+          "required": ["required_share", "nice_share"],
+          "additionalProperties": false,
+          "description": "Optional. Present: skills coverage is computed from the job's parsed required and nice-to-have skills with related-skill credit; absent: the profile's skills are searched in the job's title and summary. The two shares must add up to 1 (checked by the loader).",
+          "properties": {
+            "required_share": { "$ref": "#/$defs/share", "description": "Share of skills coverage that the required skills decide." },
+            "nice_share": { "$ref": "#/$defs/share", "description": "Share that the nice-to-have skills decide." },
+            "years_step_share": { "$ref": "#/$defs/share", "description": "Optional. Share of a required skill's credit lost for each year the profile has fewer than the job asks (never below zero); absent: years are not compared. A skill whose years are unstated on either side loses nothing." }
+          }
+        },
+        "languages": {
+          "type": "object",
+          "required": ["level_step_share", "levels"],
+          "additionalProperties": false,
+          "description": "Optional. Present: the languages component is scored from the job's required languages and a required language the profile lacks filters the job; absent: languages stay neutral.",
+          "properties": {
+            "level_step_share": { "$ref": "#/$defs/share", "description": "Share of the languages maximum lost for each level the profile is below the job's required level." },
+            "levels": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$" },
+              "description": "Language levels from lowest to highest (CEFR, then native); a level's position is its rank."
+            }
+          }
+        },
+        "employment": {
+          "type": "object",
+          "required": ["hiring_model_map"],
+          "additionalProperties": false,
+          "description": "Optional. Present: the employment-type half of work_mode_type is scored and a job whose type the profile excluded is filtered; absent: that half stays neutral.",
+          "properties": {
+            "hiring_model_map": {
+              "type": "object",
+              "required": ["employee", "contractor", "eor"],
+              "additionalProperties": false,
+              "description": "The employment type of the profile that each hiring model of a job stands for.",
+              "properties": {
+                "employee": { "type": "string", "pattern": "^[a-z][a-z_]{0,29}$" },
+                "contractor": { "type": "string", "pattern": "^[a-z][a-z_]{0,29}$" },
+                "eor": { "type": "string", "pattern": "^[a-z][a-z_]{0,29}$" }
+              }
+            }
+          }
+        },
         "confidence": {
           "type": "object",
           "required": ["high", "medium"],
@@ -80,6 +127,24 @@
         }
       }
     },
+    "personalization": {
+      "type": "object",
+      "required": ["step", "floor", "cap", "reasons"],
+      "additionalProperties": false,
+      "description": "Optional. Present: each discard reason lowers the user's multiplier on its mapped component by `step` per discard, kept between `floor` and `cap`; the maxima are scaled back to 100. Absent: the maxima are the family's.",
+      "properties": {
+        "step": { "type": "number", "minimum": 0, "maximum": 1 },
+        "floor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "cap": { "type": "number", "minimum": 1, "maximum": 10 },
+        "reasons": {
+          "type": "object",
+          "maxProperties": 50,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,49}$" },
+          "additionalProperties": { "enum": ["role_title", "skills", "seniority", "salary", "languages", "work_mode_type"] },
+          "description": "Discard reason to the component it lowers; a reason not listed changes nothing."
+        }
+      }
+    },
     "why": {
       "type": "object",
       "minProperties": 1,
@@ -88,11 +153,11 @@
       "required": ["en", "es", "pt"],
       "additionalProperties": {
         "type": "object",
-        "maxProperties": 80,
+        "maxProperties": 120,
         "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9_]{0,49}$" },
         "additionalProperties": { "type": "string", "maxLength": 200 }
       },
-      "description": "Templates per locale; en, es and pt are required. Optional term keys (mode_*, level_*, country_*) name the inserted values. Placeholders are written {name}."
+      "description": "Templates per locale; en, es and pt are required. Optional keys: skills_required, languages_ok, languages_partial, reason_language and reason_employment_type (the last two are required when params.languages / params.employment are set), and the term keys (mode_*, level_*, country_*) that name inserted values. Placeholders are written {name}."
     }
   },
   "$defs": {

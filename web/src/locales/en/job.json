@@ -9,7 +9,21 @@
     "confidence": "Confidence: {value}",
     "why": "Why: {why}",
     "heading": "Our analysis",
-    "breakdownHeading": "Score breakdown"
+    "breakdownHeading": "Score breakdown",
+    "notStated": "Not stated",
+    "components": {
+      "role_title": "Role and title",
+      "skills": "Skills coverage",
+      "seniority": "Seniority",
+      "salary": "Salary",
+      "languages": "Languages",
+      "work_mode_type": "Work mode and employment type"
+    },
+    "confidenceLevel": {
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    }
   },
   "card": {
     "openPosting": "Open posting",

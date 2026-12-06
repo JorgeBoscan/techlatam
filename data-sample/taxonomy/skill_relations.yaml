@@ -1,5 +1,14 @@
 # Sample for local runs and public CI (ARCHITECTURE §19). Each symmetric pair
 # is stored once with a < b (data-model.md M3); do not add the reverse pair.
-- a: Go
-  b: Kubernetes
-  weight: 0.4
+- {a: AWS, b: Azure, weight: 0.5}
+- {a: AWS, b: GCP, weight: 0.5}
+- {a: Airflow, b: Dagster, weight: 0.6}
+- {a: BigQuery, b: Snowflake, weight: 0.6}
+- {a: Databricks, b: Spark, weight: 0.7}
+- {a: Docker, b: Kubernetes, weight: 0.4}
+- {a: Figma, b: Sketch, weight: 0.7}
+- {a: Go, b: Kubernetes, weight: 0.4}
+- {a: HubSpot, b: Salesforce, weight: 0.6}
+- {a: Java, b: Kotlin, weight: 0.7}
+- {a: JavaScript, b: TypeScript, weight: 0.8}
+- {a: MySQL, b: PostgreSQL, weight: 0.6}

@@ -30,7 +30,7 @@ const (
 	userToken    = "dev-user" // the dev verifier's bearer for an ordinary user
 )
 
-const cvPut = `{"schema":"profile.v1","role_families":["software_engineering"],"target_titles":["Backend Engineer"],` +
+const cvPut = `{"schema":"profile.v1","role_families":["engineering"],"target_titles":["Backend Engineer"],` +
 	`"seniority":"senior","skills":[{"name":"Go"},{"name":"Postgres"}]}`
 
 const fullPut = `{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Go"}],"location":{"country":"CL"},` +
@@ -271,7 +271,7 @@ func TestPutPreferences_RoutesCVFieldsThroughTheRule(t *testing.T) {
 	f := newAPI(t, 0)
 	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut)
 
-	same := `{"target_titles":["Backend Engineer"],"target_role_families":["software_engineering"],` +
+	same := `{"target_titles":["Backend Engineer"],"target_role_families":["engineering"],` +
 		`"seniority":"senior","skills":["Go","Postgres"],"country":"CL","work_modes":["remote"],` +
 		`"min_salary":{"amount":5000,"currency":"USD"},"excluded_keywords":["crypto"]}`
 	rec := f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/preferences", same)

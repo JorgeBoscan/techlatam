@@ -14,7 +14,7 @@ import (
 // verbatim. If this does not validate, the schema is wrong, not the example.
 const architectureProfileExample = `{
   "schema": "profile.v1",
-  "role_families": ["software_engineering"],
+  "role_families": ["engineering"],
   "target_titles": ["Senior Backend Engineer", "Tech Lead"],
   "seniority": "senior",
   "years_experience": 8,

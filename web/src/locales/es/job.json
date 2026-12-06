@@ -9,7 +9,21 @@
     "confidence": "Confianza: {value}",
     "why": "Por qué: {why}",
     "heading": "Nuestro análisis",
-    "breakdownHeading": "Desglose de la puntuación"
+    "breakdownHeading": "Desglose de la puntuación",
+    "notStated": "No indicado",
+    "components": {
+      "role_title": "Rol y cargo",
+      "skills": "Cobertura de habilidades",
+      "seniority": "Seniority",
+      "salary": "Salario",
+      "languages": "Idiomas",
+      "work_mode_type": "Modalidad y tipo de empleo"
+    },
+    "confidenceLevel": {
+      "high": "alta",
+      "medium": "media",
+      "low": "baja"
+    }
   },
   "card": {
     "openPosting": "Abrir la oferta",

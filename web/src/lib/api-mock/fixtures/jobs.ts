@@ -102,31 +102,46 @@ function source(index: number): Source {
   };
 }
 
-const maxPoints = (key: string): number => (key === "skills_match" ? 40 : 25);
+// The scorer's six components in its fixed order, with each one's maximum (data-sample/scoring/weights.yaml).
+const COMPONENT_MAXES: readonly (readonly [string, number])[] = [
+  ["role_title", 25],
+  ["skills", 30],
+  ["seniority", 15],
+  ["salary", 10],
+  ["languages", 10],
+  ["work_mode_type", 10],
+];
+
+type ComponentState = NonNullable<Analysis["components"]>[number]["state"];
+
+function stateOf(fraction: number): ComponentState {
+  if (fraction >= 0.9) return "yes";
+  if (fraction >= 0.6) return "near";
+  return fraction > 0 ? "partial" : "no";
+}
+
+// A job whose analysis marks the seniority component unknown (index % 7 === 3) states no seniority either:
+// the posting facts and the analysis agree. The facet on the record stays, so filtering is unchanged.
+const SENIORITY_NOT_STATED = (index: number): boolean => index % 7 === 3;
 
 function analysis(index: number, includeSalaryMatch: boolean): Analysis {
-  const breakdown: Record<string, number> = {
-    skills_match: Math.round(((index + 1) * 7) % 100) / 100,
-    location_fit: Math.round(((index + 1) * 13) % 100) / 100,
-  };
-  if (includeSalaryMatch) {
-    breakdown["salary_match"] = Math.round(((index + 1) * 17) % 100) / 100;
-  }
   const roleFamily = at(ROLE_FAMILIES, index % ROLE_FAMILIES.length);
   const seniority = at(SENIORITIES, index % SENIORITIES.length);
-  // Points over each component's maximum ("22 / 25"): `breakdown` holds the points, `breakdown_max` the ceilings.
-  const breakdownMax: Record<string, number> = Object.fromEntries(
-    Object.keys(breakdown).map((key) => [key, maxPoints(key)]),
-  );
-  const points: Record<string, number> = Object.fromEntries(
-    Object.entries(breakdown).map(([key, fraction]) => [key, Math.round(fraction * maxPoints(key))]),
-  );
+  // A job that does not publish a salary, or whose seniority is not stated, has an unknown component; two of them
+  // (job #10) make the confidence low, so the screens can show "Not stated" and a low confidence.
+  const components = COMPONENT_MAXES.map(([key, max], position) => {
+    const unknown = (key === "salary" && !includeSalaryMatch) || (key === "seniority" && SENIORITY_NOT_STATED(index));
+    const fraction = unknown ? 0.5 : (((index + 1) * (7 + position * 6)) % 100) / 100;
+    return { key, points: Math.round(fraction * max), max, state: unknown ? "unknown" : stateOf(fraction) } as const;
+  });
+  const unknowns = components.filter((component) => component.state === "unknown").length;
   return {
     // The contract's score is an integer 0 to 100 (schemas/analysis.v1.json); `breakdown` holds points out of `breakdown_max`.
     score: ((index + 1) * 11) % 101,
-    breakdown: points,
-    breakdown_max: breakdownMax,
-    confidence: index % 2 === 0 ? "high" : "medium",
+    breakdown: Object.fromEntries(components.map(({ key, points }) => [key, points])),
+    breakdown_max: Object.fromEntries(components.map(({ key, max }) => [key, max])),
+    components,
+    confidence: unknowns >= 2 ? "low" : (["high", "medium"][index % 2] ?? "high"),
     why: `Matches ${roleFamily} work at the ${seniority} level.`,
   };
 }
@@ -174,10 +189,10 @@ function buildRecord(index: number): JobRecord {
     source: source(index),
     analysis: analysis(index, hasSalary),
     work_mode: workMode === "on_site" ? "onsite" : workMode,
-    seniority,
     eligibility: at(ELIGIBILITIES, index % ELIGIBILITIES.length),
   };
   // Like the real API, a fact the posting doesn't give is absent, not empty.
+  if (!SENIORITY_NOT_STATED(index)) job.seniority = seniority;
   if (index % 6 !== 4) job.location = at(LOCATIONS, index % LOCATIONS.length);
 
   const record: JobRecord = {

@@ -555,6 +555,20 @@ export interface components {
             confidence: string;
             /** @description A template-generated explanation (ARCHITECTURE §10), length-capped like every other text field that could otherwise grow unbounded. */
             why: string;
+            /** @description The score's components in the scorer's fixed order (role_title, skills, seniority, salary, languages, work_mode_type), each with its points, maximum and state, so a screen can show a muted "Not stated" for an unknown one. The same numbers as breakdown and breakdown_max. Optional for older payloads. */
+            components?: {
+                key: string;
+                points: number;
+                max: number;
+                /** @enum {string} */
+                state: "yes" | "near" | "partial" | "no" | "unknown";
+            }[];
+            /** @description How many of the job's required skills the profile holds exactly (a related skill earns points but does not count) and the ones it lacks, in the posting's order. Left out when the job lists no required skills. The names are canonical names from our own vocabulary, never job text. */
+            skills?: {
+                matched: number;
+                total: number;
+                missing: string[];
+            };
         };
     };
     responses: {
