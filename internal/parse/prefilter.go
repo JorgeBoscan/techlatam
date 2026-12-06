@@ -26,26 +26,36 @@ const maxAlternatives = 32
 // breaks any condition cannot match, so the regexp is skipped; a text that
 // meets them all is still checked by the regexp, so results never change. A
 // pattern with no required literal always runs the regexp.
+//
+// A text that passes the test is usually a long one that contains the words (real postings do), and the regexp
+// over 20 KB is what costs. So when a match cannot run on for ever (reach), the regexp runs only on windows around
+// each place the first condition's literals occur, and finds exactly the matches of the whole text (windows.go).
 type pattern struct {
 	hidden
-	re   *regexp.Regexp
-	must [][]string
+	re    *regexp.Regexp
+	must  [][]string
+	reach reach
 }
 
-// haystack is a string and its case-folded copy, made once per job and field.
+// haystack is a string and its case-folded copy, made once per job and field. aligned is true when every rune
+// folded to as many bytes as it had, so an offset in folded is the same offset in raw.
 type haystack struct {
 	hidden
 	raw, folded string
+	aligned     bool
 }
 
-func newHaystack(s string) haystack { return haystack{raw: s, folded: fold(s)} }
+func newHaystack(s string) haystack {
+	folded, aligned := foldAligned(s)
+	return haystack{raw: s, folded: folded, aligned: aligned}
+}
 
 func newPattern(expr string) (pattern, error) {
 	re, err := regexp.Compile(expr)
 	if err != nil {
 		return pattern{}, err
 	}
-	return pattern{re: re, must: requiredLiterals(expr)}, nil
+	return pattern{re: re, must: requiredLiterals(expr), reach: reachOf(expr)}, nil
 }
 
 // newFlagPattern compiles a red-flag phrase ignoring case. A phrase that is
@@ -71,7 +81,7 @@ func (p pattern) mayMatch(t haystack) bool {
 }
 
 func (p pattern) matches(t haystack) bool {
-	return p.mayMatch(t) && p.re.MatchString(t.raw)
+	return p.index(t) >= 0
 }
 
 // fold maps every rune to the smallest member of its case-folding orbit, the
@@ -80,19 +90,31 @@ func (p pattern) matches(t haystack) bool {
 // Kelvin sign and their ASCII forms. An invalid byte becomes U+FFFD, which is
 // how the regexp reads it.
 func fold(s string) string {
+	folded, _ := foldAligned(s)
+	return folded
+}
+
+// foldAligned is fold, and whether every rune kept its length in bytes (an invalid byte does not: it becomes
+// U+FFFD).
+func foldAligned(s string) (string, bool) {
 	var b strings.Builder
 	b.Grow(len(s))
-	for _, r := range s {
+	aligned := true
+	for i, r := range s {
 		switch {
 		case 'a' <= r && r <= 'z':
 			b.WriteRune(r - 'a' + 'A') // the smallest of its orbit: upper case
 		case r < utf8.RuneSelf:
 			b.WriteRune(r)
 		default:
-			b.WriteRune(foldRune(r))
+			f := foldRune(r)
+			b.WriteRune(f)
+			if _, size := utf8.DecodeRuneInString(s[i:]); utf8.RuneLen(f) != size {
+				aligned = false // an invalid byte is 1 byte and becomes U+FFFD, 3
+			}
 		}
 	}
-	return b.String()
+	return b.String(), aligned
 }
 
 func foldRune(r rune) rune {

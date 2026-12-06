@@ -145,6 +145,24 @@ func TestLoad_Errors(t *testing.T) {
 			map[string]string{"taxonomy/skills.yaml": "- Go\n", "taxonomy/skill_aliases.yaml": "k8s: Kubernetes\n"},
 			"skill_aliases",
 		},
+		{
+			"relation naming a skill that is not listed",
+			map[string]string{
+				"taxonomy/skills.yaml": "- Go\n- Kubernetes\n- Docker\n",
+				"taxonomy/skill_relations.yaml": "- {a: Docker, b: Kubernetes, weight: 0.4}\n" +
+					"- {a: Go, b: Golang, weight: 0.9}\n",
+			},
+			"skill_relations.yaml: entry 2",
+		},
+		{
+			"relation naming an alias instead of the skill",
+			map[string]string{
+				"taxonomy/skills.yaml":          "- Kubernetes\n- Docker\n",
+				"taxonomy/skill_aliases.yaml":   "k8s: Kubernetes\n",
+				"taxonomy/skill_relations.yaml": "- {a: Docker, b: k8s, weight: 0.4}\n",
+			},
+			"skill_relations.yaml: entry 1",
+		},
 	}
 
 	for _, tc := range tests {

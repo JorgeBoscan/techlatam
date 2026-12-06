@@ -48,6 +48,7 @@ func protectedValues(t *testing.T) map[string]any {
 	}
 	return map[string]any{
 		"pattern":    pat,
+		"reach":      reach{bounded: 1, free: []rune(marker), ok: true},
 		"vocabulary": voc,
 		"aliasEntry": voc.aliases[0],
 		"skillIndex": index,

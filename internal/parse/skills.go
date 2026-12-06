@@ -23,6 +23,15 @@ const maxYears = 40
 // space or the end (so "Node.js" stays whole).
 var sentenceEnd = regexp.MustCompile(`[\n;]|\.(?:\s|$)`)
 
+// latinFolds is foldR for every rune below U+0250 (Latin-1 and Latin Extended-A and B), worked out once: the
+// accented letters of Spanish and Portuguese text are all there, and foldR runs on every letter a skill may start.
+var latinFolds = func() (t [0x250]rune) {
+	for r := range t {
+		t[r] = foldSlow(rune(r))
+	}
+	return t
+}()
+
 // aliasEntry is one line of taxonomy/skill_aliases.yaml: a name that stands for a skill.
 type aliasEntry struct {
 	hidden
@@ -181,6 +190,13 @@ func wordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) ||
 
 // foldR is fold for one rune, with its accent taken off: "Pythón" and "python" are the same skill.
 func foldR(r rune) rune {
+	if 0 <= r && r < rune(len(latinFolds)) {
+		return latinFolds[r]
+	}
+	return foldSlow(r)
+}
+
+func foldSlow(r rune) rune {
 	switch {
 	case 'a' <= r && r <= 'z':
 		return r - 'a' + 'A'
@@ -201,15 +217,13 @@ func (p *Parser) skills(doc document) Skills {
 	set := p.ruleSet()
 	cut := len(doc.text.raw)
 	for _, r := range set.kinds[kindMarker] {
-		if r.pat.mayMatch(doc.text) {
-			if loc := r.pat.re.FindStringIndex(doc.text.raw); loc != nil {
-				cut = min(cut, loc[0])
-			}
+		if at := r.pat.index(doc.text); at >= 0 {
+			cut = min(cut, at)
 		}
 	}
 	required := append(set.skills.find(doc.title.raw), set.skills.find(doc.text.raw[:cut])...)
 	out := Skills{Required: []Field{}, NiceToHave: []Field{}}
-	years := p.skillYears(doc.text.raw)
+	years := p.skillYears(doc.text)
 	have := map[string]bool{}
 	for _, h := range required {
 		if !have[h.canonical] {
@@ -233,13 +247,13 @@ func skillField(h skillHit, years map[string]int) Field {
 // skillYears attaches the number of every skill_years phrase to the first skill that follows it in the same
 // sentence. A skill two phrases give different numbers is left out (a conflict is unknown). The skill is read after
 // the phrase only: "Go: 5+ years" is not read.
-func (p *Parser) skillYears(text string) map[string]int {
+func (p *Parser) skillYears(text haystack) map[string]int {
 	set := p.ruleSet()
 	found := map[string]int{}
 	conflict := map[string]bool{}
 	for _, r := range set.kinds[kindYears] {
-		for _, m := range r.pat.re.FindAllStringSubmatchIndex(text, -1) {
-			skill, years, ok := set.skills.yearsAt(text, m)
+		for _, m := range r.pat.allSubmatches(text) {
+			skill, years, ok := set.skills.yearsAt(text.raw, m)
 			if !ok {
 				continue
 			}
