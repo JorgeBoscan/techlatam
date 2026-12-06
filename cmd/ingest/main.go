@@ -31,6 +31,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/taxonomy"
 )
 
 // Exit codes (T063 step 2). exitStartupFailed names a problem that
@@ -199,6 +200,10 @@ func loadDeps(set *settings.Set, setID pgtype.UUID, pool *pgxpool.Pool) (ingest.
 	if err != nil {
 		return ingest.Deps{}, nil, err
 	}
+	vocabulary, err := taxonomy.Load(set.FS(), validator)
+	if err != nil {
+		return ingest.Deps{}, nil, fmt.Errorf("ingest: %w", err)
+	}
 	now := time.Now().UTC()
 	deps := ingest.Deps{
 		Client:        source.NewClient(lim),
@@ -208,6 +213,7 @@ func loadDeps(set *settings.Set, setID pgtype.UUID, pool *pgxpool.Pool) (ingest.
 		Now:           func() time.Time { return now },
 		Parser:        parser,
 		Gazetteer:     gazetteer,
+		Vocabulary:    vocabulary,
 		Evaluator:     geo.Current(),
 		Settings:      set,
 		SettingsSetID: setID,

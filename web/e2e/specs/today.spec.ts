@@ -23,6 +23,13 @@ const VIEWPORTS: readonly { readonly width: number; readonly height: number; rea
   { width: 1440, height: 900, label: "1440x900 (desktop)" },
 ];
 
+/** Today.dc.html's desktop card: "Why: {explanation}" and the ring's "Confidence: {level}", in the page's language. */
+const CARD_LINES: Record<(typeof LOCALES)[number], { readonly why: RegExp; readonly confidence: RegExp }> = {
+  en: { why: /^Why: Matches /, confidence: /^Confidence: (high|medium|low)$/ },
+  es: { why: /^Por qué: Matches /, confidence: /^Confianza: (alta|media|baja)$/ },
+  pt: { why: /^Por quê: Matches /, confidence: /^Confiança: (alta|média|baixa)$/ },
+};
+
 function todayUrl(locale: string): string {
   return `/${locale}/today`;
 }
@@ -40,6 +47,16 @@ for (const locale of LOCALES) {
         expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
       });
     }
+
+    test("desktop card: 'Why: ' prefix and a translated confidence under the ring", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(todayUrl(locale));
+      const card = page.getByRole("article").first();
+      // eslint-disable-next-line security/detect-object-injection -- `locale` is one of the three constants above.
+      const lines = CARD_LINES[locale];
+      await expect(card.getByText(lines.why)).toBeVisible();
+      await expect(card.getByText(lines.confidence)).toBeVisible();
+    });
 
     test("tabs filter in place: switching tabs updates the URL without a full page load", async ({ page }) => {
       await page.goto(todayUrl(locale));

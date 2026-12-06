@@ -34,7 +34,7 @@ import (
 )
 
 const (
-	defaultProfile = `{"schema":"profile.v1","role_families":["software_engineering"],` +
+	defaultProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
 		`"target_titles":["Backend Engineer"],"seniority":"senior",` +
 		`"skills":[{"name":"Go"},{"name":"Postgres"},{"name":"Kubernetes"}],` +
 		`"location":{"country":"CL"},"work_modes":["remote"]}`
@@ -163,13 +163,19 @@ func (r *rig) user() (id uuid.UUID, token string) {
 }
 
 // seedJob stores one open, parsed, remote senior job eligible in Chile and returns its id.
-func (r *rig) seedJob(title, summary string) uuid.UUID {
+func (r *rig) seedJob(title, summary string) uuid.UUID { return r.seedJobSkills(title, summary, nil) }
+
+// seedJobSkills is seedJob for a job that lists these required skills.
+func (r *rig) seedJobSkills(title, summary string, required []parse.Field) uuid.UUID {
 	r.t.Helper()
 
 	r.seq++
 	id := uuid.New()
 	features, _ := json.Marshal(
-		parse.Features{WorkMode: parse.Field{Value: "remote"}, Seniority: parse.Field{Value: "senior"}},
+		parse.Features{
+			WorkMode: parse.Field{Value: "remote"}, Seniority: parse.Field{Value: "senior"},
+			Skills: parse.Skills{Required: required, NiceToHave: []parse.Field{}},
+		},
 	)
 	eligibility, _ := json.Marshal(geo.Eligibility{Status: geo.StatusEligible, Countries: []string{"CL"}})
 	source := `{"name":"Greenhouse","type":"ats","url":"https://example.test/` + id.String() +
@@ -978,8 +984,8 @@ func TestJobTools_WhyUsesTheProfilesLanguage(t *testing.T) {
 	tests := []struct {
 		name, languages, want string
 	}{
-		{"english then portuguese", `[{"code":"en","level":"C1"},{"code":"pt","level":"C1"}]`, "Você tem"},
-		{"spanish first", `[{"code":"fr","level":"C1"},{"code":"es","level":"C1"}]`, "Tienes"},
+		{"english then portuguese", `[{"code":"en","level":"C1"},{"code":"pt","level":"C1"}]`, "Atende"},
+		{"spanish first", `[{"code":"fr","level":"C1"},{"code":"es","level":"C1"}]`, "Cumple"},
 		{"none covered", `[{"code":"fr","level":"C1"}]`, "Matches"},
 		{"no languages", `[]`, "Matches"},
 	}
@@ -1006,7 +1012,8 @@ func TestJobTools_WhyUsesTheProfilesLanguage(t *testing.T) {
 				t.Fatalf("set_profile: %v", texts(res))
 			}
 
-			id := r.seedJob("Senior Backend Engineer", "Go and Postgres")
+			id := r.seedJobSkills("Senior Backend Engineer", "Go and Postgres",
+				[]parse.Field{{Value: "Go"}, {Value: "PostgreSQL"}})
 
 			list := r.list(s, nil)
 			if why, _ := obj(list[0]["analysis"])["why"].(string); !strings.HasPrefix(why, tc.want) {
@@ -1084,4 +1091,44 @@ func TestJobTools_FullParsingFacts(t *testing.T) {
 	if _, ok := listed[empty.String()]["posted_at"]; ok {
 		t.Error("a job with no posting date has posted_at")
 	}
+}
+
+// FR-008: both job tools return the six components with their state and the skills summary, and the output
+// schema accepts them (r.list and r.object validate); source stays complete.
+func TestJobTools_AnalysisComponentsAndSkills(t *testing.T) {
+	r := newRig(t, time.Hour)
+	_, token := r.user()
+	s := r.as(token)
+
+	args := map[string]any{}
+	if err := json.Unmarshal([]byte(defaultProfile), &args); err != nil {
+		t.Fatal(err)
+	}
+
+	if res := callTool(t, s, ToolSetProfile, args); res.IsError {
+		t.Fatalf("set_profile: %v", texts(res))
+	}
+
+	id := r.seedJobSkills("Senior Backend Engineer", "Go", []parse.Field{{Value: "Go"}, {Value: "Terraform"}})
+
+	check := func(tool string, job map[string]any) {
+		a := obj(job["analysis"])
+		comps, _ := a["components"].([]any)
+
+		if len(comps) != 6 || obj(comps[1])["key"] != "skills" {
+			t.Errorf("%s components = %v, want the six", tool, a["components"])
+		}
+
+		want := map[string]any{"matched": 1.0, "total": 2.0, "missing": []any{"Terraform"}}
+		if !reflect.DeepEqual(a["skills"], want) {
+			t.Errorf("%s skills = %v, want %v", tool, a["skills"], want)
+		}
+
+		if obj(job["source"])["attribution"] == nil {
+			t.Errorf("%s: source is not complete: %v", tool, job["source"])
+		}
+	}
+
+	check(ToolListNewJobs, r.list(s, nil)[0])
+	check(ToolGetJob, r.object(ToolGetJob, callTool(t, s, ToolGetJob, map[string]any{"id": id.String()})))
 }

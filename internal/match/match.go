@@ -40,7 +40,18 @@ type Profile struct {
 	// Locale is the language of the why line; unknown or empty: en.
 	Locale    string
 	MinSalary *Salary // nil: no minimum
+	// Languages are the languages the profile speaks, with levels; EmploymentTypes the types of hiring it accepts
+	// (empty: any). DiscardCounts is how many jobs the user discarded per reason, for personalization.
+	Languages       []Language
+	EmploymentTypes []string
+	// SkillYears are the years of experience the profile states per skill (a skill with no stated years is
+	// left out).
+	SkillYears    map[string]int
+	DiscardCounts map[string]int
 }
+
+// Language is a language of the profile and its level (CEFR, or native).
+type Language struct{ Code, Level string }
 
 // Salary is a minimum or a published pay. Period and Basis may be empty
 // (unknown).
@@ -73,12 +84,21 @@ type Analysis struct {
 	Components []Component // always six, in ComponentKeys order
 	Confidence string
 	Why        string // at most 300 characters; built from profile terms and counts, never job text
+	// Skills summarizes the job's required skills; nil when the job lists none, or the data has no skills block.
+	Skills *SkillsSummary
+}
+
+// SkillsSummary counts the job's required skills the profile holds exactly (related skills do not count), and
+// names the ones it lacks, in the posting's order.
+type SkillsSummary struct {
+	Matched, Total int
+	Missing        []string
 }
 
 // Rank filters and scores one job for one profile. It is pure: the same
 // inputs give the same result. A value that is unknown never excludes a job.
 func (c *Config) Rank(p Profile, j Job) Analysis {
-	maxima := c.weights(p)
+	maxima := c.personalized(c.weights(p), p.DiscardCounts)
 	txt := newText(j.Title, j.Summary)
 	ev := c.evaluate(p, j, txt)
 	confidence := c.confidence(ev)
@@ -99,7 +119,9 @@ func (c *Config) Rank(p Profile, j Job) Analysis {
 		score += comp.Points
 	}
 
-	return Analysis{Score: score, Components: comps, Confidence: confidence, Why: c.why(p, ev)}
+	return Analysis{
+		Score: score, Components: comps, Confidence: confidence, Why: c.why(p, ev), Skills: ev.summary(),
+	}
 }
 
 // weights returns the component maxima of the profile's family: the first of
@@ -128,4 +150,13 @@ func points(fraction float64, maximum int) int {
 	fraction = math.Min(1, math.Max(0, fraction))
 
 	return int(math.Floor(fraction*float64(maximum) + epsilon))
+}
+
+// summary is the skills summary of the analysis: the job's required skills, when it lists any.
+func (ev evaluation) summary() *SkillsSummary {
+	if !ev.fromJob || ev.total == 0 {
+		return nil
+	}
+
+	return &SkillsSummary{Matched: ev.matched, Total: ev.total, Missing: ev.missing}
 }

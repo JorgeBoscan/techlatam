@@ -1,23 +1,42 @@
 # Sample for local runs and CI (ARCHITECTURE §10, §19). The real values live in the private data repo.
 # Component maxima are integers and add up to 100 per family. A role family that is not listed uses
 # default_family. Non-engineering families weigh role and title more.
-default_family: software_engineering
+default_family: engineering
 families:
-  software_engineering: {role_title: 25, skills: 30, seniority: 15, salary: 10, languages: 10, work_mode_type: 10}
+  engineering: {role_title: 25, skills: 30, seniority: 15, salary: 10, languages: 10, work_mode_type: 10}
   product: {role_title: 35, skills: 20, seniority: 15, salary: 10, languages: 10, work_mode_type: 10}
+  data: {role_title: 30, skills: 30, seniority: 10, salary: 10, languages: 10, work_mode_type: 10}
+  design: {role_title: 40, skills: 20, seniority: 10, salary: 10, languages: 10, work_mode_type: 10}
+  sales: {role_title: 40, skills: 15, seniority: 15, salary: 10, languages: 10, work_mode_type: 10}
 # Ordered from the most junior to the most senior.
 seniority_levels: [intern, junior, mid, senior, staff, principal, lead]
 params:
   neutral_share: 0.5          # an unknown component gets this share of its maximum
-  work_mode_share: 0.5        # work_mode_type: the work-mode half; the rest is employment type (neutral in v0)
+  work_mode_share: 0.5        # work_mode_type: the work-mode half; the rest is the employment type
   salary_near_share: 0.5      # the published range reaches the minimum but starts below it
   period_factors: {year: 1, month: 12}
   seniority_max_distance: 1   # a job further than this many levels away is filtered
-  confidence: {high: 0.75, medium: 0.5}
+  confidence: {high: 0.75, medium: 0.5}   # share of the six inputs that are known
+  skills: {required_share: 0.8, nice_share: 0.2, years_step_share: 0.15}   # years_step_share: credit lost per year short of a required skill's years
+  languages:
+    level_step_share: 0.25    # share of the languages maximum lost per level below the required one
+    levels: [A1, A2, B1, B2, C1, C2, native]
+  employment:
+    hiring_model_map: {employee: employee, contractor: contractor, eor: employee}
+# Each discard of a reason lowers the multiplier of its component by step, between floor and cap; the maxima are
+# scaled back to 100. Reasons that are not listed change nothing.
+personalization:
+  step: 0.05
+  floor: 0.7
+  cap: 1.3
+  reasons: {salary: salary, role: role_title, seniority: seniority, skills: skills, location: work_mode_type}
 why:
   en:
     skills: "Matches {matched}/{total} skills{missing}."
     missing: " (missing: {list})"
+    skills_required: "Matches {matched}/{total} required skills{missing}."
+    languages_ok: "Language requirements met."
+    languages_partial: "Language level is below the requirement."
     seniority_ok: "{level} ✓."
     seniority_off: "Seniority {distance} level(s) off."
     salary_yes: "Salary within range."
@@ -32,6 +51,8 @@ why:
     reason_salary: "salary is below your minimum"
     reason_seniority: "seniority is too far from yours"
     reason_excluded_keyword: "it has a keyword you excluded"
+    reason_language: "a language it requires is not in your profile"
+    reason_employment_type: "the hiring type is one you excluded"
     mode_remote: "Remote"
     mode_hybrid: "Hybrid"
     mode_onsite: "On-site"
@@ -69,6 +90,9 @@ why:
   es:
     skills: "Tienes {matched}/{total} habilidades{missing}."
     missing: " (faltan: {list})"
+    skills_required: "Cumple {matched}/{total} habilidades requeridas{missing}."
+    languages_ok: "Cumples los idiomas requeridos."
+    languages_partial: "Tu nivel de idioma está por debajo del requerido."
     seniority_ok: "{level} ✓."
     seniority_off: "Nivel a {distance} escalón(es) del tuyo."
     salary_yes: "Salario dentro del rango."
@@ -83,6 +107,8 @@ why:
     reason_salary: "el salario está por debajo de tu mínimo"
     reason_seniority: "el nivel está muy lejos del tuyo"
     reason_excluded_keyword: "tiene una palabra clave que excluiste"
+    reason_language: "exige un idioma que no está en tu perfil"
+    reason_employment_type: "el tipo de contratación es uno que excluiste"
     mode_remote: "Remoto"
     mode_hybrid: "Híbrido"
     mode_onsite: "Presencial"
@@ -120,6 +146,9 @@ why:
   pt:
     skills: "Você tem {matched}/{total} habilidades{missing}."
     missing: " (faltam: {list})"
+    skills_required: "Atende {matched}/{total} habilidades exigidas{missing}."
+    languages_ok: "Atende aos idiomas exigidos."
+    languages_partial: "Seu nível de idioma está abaixo do exigido."
     seniority_ok: "{level} ✓."
     seniority_off: "Nível a {distance} degrau(s) do seu."
     salary_yes: "Salário dentro da faixa."
@@ -134,6 +163,8 @@ why:
     reason_salary: "o salário está abaixo do seu mínimo"
     reason_seniority: "a senioridade está longe da sua"
     reason_excluded_keyword: "tem uma palavra-chave que você excluiu"
+    reason_language: "exige um idioma que não está no seu perfil"
+    reason_employment_type: "o tipo de contratação é um que você excluiu"
     mode_remote: "Remoto"
     mode_hybrid: "Híbrido"
     mode_onsite: "Presencial"

@@ -298,8 +298,12 @@ func (s *Service) loadProfileAndConfig(
 		return match.Profile{}, nil, profile.Document{}, fmt.Errorf("%w: %w", ErrScoringUnavailable, err)
 	}
 
-	prof := toMatchProfile(res.Profile)
+	prof := MatchProfile(res.Profile)
 	prof.Locale = locale
+
+	if prof.DiscardCounts, err = s.discardCounts(ctx, userID); err != nil {
+		return match.Profile{}, nil, profile.Document{}, err
+	}
 
 	if locale == ProfileLocale {
 		prof.Locale = profileLocale(cfg, res.Profile.Languages)
@@ -319,15 +323,28 @@ func profileLocale(cfg *match.Config, languages []profile.Language) string {
 	return "en"
 }
 
-// toMatchProfile gives the scorer what it reads of a profile: no contact details, no protected attribute.
-func toMatchProfile(d profile.Document) match.Profile {
+// MatchProfile gives the scorer what it reads of a profile: no contact details, no protected attribute. The
+// discard counts are the user's, not the profile's, and are added by the service.
+func MatchProfile(d profile.Document) match.Profile {
 	p := match.Profile{
 		RoleFamilies: d.RoleFamilies, TargetTitles: d.TargetTitles, WorkModes: d.WorkModes,
-		ExcludeKeywords: d.ExcludeKeywords, Seniority: d.Seniority,
+		ExcludeKeywords: d.ExcludeKeywords, Seniority: d.Seniority, EmploymentTypes: d.EmploymentTypes,
 	}
 
 	for _, sk := range d.Skills {
 		p.Skills = append(p.Skills, sk.Name)
+
+		if sk.Years != nil {
+			if p.SkillYears == nil {
+				p.SkillYears = map[string]int{}
+			}
+
+			p.SkillYears[sk.Name] = *sk.Years
+		}
+	}
+
+	for _, l := range d.Languages {
+		p.Languages = append(p.Languages, match.Language{Code: l.Code, Level: l.Level})
 	}
 
 	if d.Location != nil && d.Location.Country != nil {
@@ -339,6 +356,21 @@ func toMatchProfile(d profile.Document) match.Profile {
 	}
 
 	return p
+}
+
+// discardCounts is how many jobs the user discarded per reason, read once per request for personalization.
+func (s *Service) discardCounts(ctx context.Context, userID uuid.UUID) (map[string]int, error) {
+	rows, err := s.q.CountDiscardsByReason(ctx, pgtype.UUID{Bytes: userID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("jobs: discard counts: %w", err)
+	}
+
+	counts := make(map[string]int, len(rows))
+	for _, r := range rows {
+		counts[r.Reason] = int(r.Discards)
+	}
+
+	return counts, nil
 }
 
 // rank decodes one stored job and scores it. ok is false when its stored data cannot be read; List skips

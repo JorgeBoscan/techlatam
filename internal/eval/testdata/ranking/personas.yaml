@@ -1,0 +1,101 @@
+# Four invented personas (ARCHITECTURE §18.2). Each `profile` is a profile.v1 document.
+- id: engineer_cl
+  profile:
+    schema: profile.v1
+    role_families: [software_engineering]
+    target_titles: [Senior Backend Engineer, Backend Engineer, Platform Engineer, Senior Software Engineer]
+    seniority: senior
+    years_experience: 8
+    skills:
+      - {name: Go, years: 5, level: expert}
+      - {name: PostgreSQL, years: 6, level: advanced}
+      - {name: Docker, years: 5, level: advanced}
+      - {name: Kubernetes, years: 3, level: intermediate}
+      - {name: AWS, years: 4, level: advanced}
+      - {name: Python, years: 3, level: intermediate}
+      - {name: gRPC, years: 2, level: intermediate}
+      - {name: Kafka, years: 2, level: intermediate}
+      - {name: Redis, years: 4, level: advanced}
+      - {name: REST, years: 8, level: expert}
+    domains: [fintech, e-commerce]
+    languages:
+      - {code: es, level: native}
+      - {code: en, level: B2}
+    location: {country: CL, city: Santiago}
+    work_modes: [remote, hybrid]
+    employment_types: [employee, contractor]
+    min_salary: {amount: 4500, currency: USD, period: month, basis: gross}
+    include_no_salary: true
+    exclude_keywords: [PHP]
+- id: designer_br
+  profile:
+    schema: profile.v1
+    role_families: [design]
+    target_titles: [Product Designer, Senior Product Designer, UX Designer, UX/UI Designer]
+    seniority: senior
+    years_experience: 6
+    skills:
+      - {name: Figma, years: 5, level: expert}
+      - {name: User Research, years: 4, level: advanced}
+      - {name: Prototyping, years: 5, level: advanced}
+      - {name: Design Systems, years: 3, level: advanced}
+      - {name: Usability Testing, years: 4, level: advanced}
+      - {name: HTML, years: 2, level: basic}
+    domains: [fintech, saas]
+    languages:
+      - {code: pt, level: native}
+      - {code: en, level: B1}
+      - {code: es, level: A2}
+    location: {country: BR, city: São Paulo}
+    work_modes: [remote, hybrid]
+    employment_types: [employee]
+    min_salary: {amount: 12000, currency: BRL, period: month, basis: gross}
+    include_no_salary: true
+- id: sales_mx
+  profile:
+    schema: profile.v1
+    role_families: [sales]
+    target_titles: [Account Executive, Senior Account Executive, Account Manager, Ejecutivo de Cuentas]
+    seniority: mid
+    years_experience: 5
+    skills:
+      - {name: Salesforce, years: 4, level: advanced}
+      - {name: HubSpot, years: 3, level: advanced}
+      - {name: B2B SaaS Sales, years: 5, level: advanced}
+      - {name: Negotiation, years: 5, level: advanced}
+      - {name: Pipeline Management, years: 4, level: advanced}
+    domains: [saas, fintech]
+    languages:
+      - {code: es, level: native}
+      - {code: en, level: C1}
+    location: {country: MX, city: Ciudad de México}
+    work_modes: [remote, hybrid]
+    employment_types: [employee]
+    min_salary: {amount: 45000, currency: MXN, period: month, basis: gross}
+    include_no_salary: true
+- id: data_engineer_co
+  profile:
+    schema: profile.v1
+    role_families: [data_engineering]
+    target_titles: [Data Engineer, Senior Data Engineer, Ingeniero de Datos]
+    seniority: senior
+    years_experience: 6
+    skills:
+      - {name: Python, years: 5, level: expert}
+      - {name: SQL, years: 6, level: expert}
+      - {name: Spark, years: 3, level: advanced}
+      - {name: Airflow, years: 3, level: advanced}
+      - {name: AWS, years: 3, level: advanced}
+      - {name: dbt, years: 2, level: intermediate}
+      - {name: Pandas, years: 4, level: advanced}
+      - {name: Kafka, years: 1, level: basic}
+      - {name: Scala, years: 1, level: basic}
+    domains: [retail, logistics]
+    languages:
+      - {code: es, level: native}
+      - {code: en, level: B2}
+    location: {country: CO, city: Medellín}
+    work_modes: [remote]
+    employment_types: [employee, contractor]
+    min_salary: {amount: 4000, currency: USD, period: month, basis: gross}
+    include_no_salary: true

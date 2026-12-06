@@ -1,0 +1,16 @@
+# Sample for local runs and public CI (ARCHITECTURE §9, §19). The key is the value a profile stores in role_families.
+- {key: engineering, labels: {en: "Engineering", es: "Ingeniería", pt: "Engenharia"}}
+- {key: data, labels: {en: "Data", es: "Datos", pt: "Dados"}}
+- {key: product, labels: {en: "Product", es: "Producto", pt: "Produto"}}
+- {key: design, labels: {en: "Design", es: "Diseño", pt: "Design"}}
+- {key: devops_sre, labels: {en: "DevOps / SRE", es: "DevOps / SRE", pt: "DevOps / SRE"}}
+- {key: security, labels: {en: "Security", es: "Seguridad", pt: "Segurança"}}
+- {key: qa, labels: {en: "QA", es: "QA", pt: "QA"}}
+- {key: it, labels: {en: "IT", es: "TI", pt: "TI"}}
+- {key: sales, labels: {en: "Sales", es: "Ventas", pt: "Vendas"}}
+- {key: marketing, labels: {en: "Marketing", es: "Marketing", pt: "Marketing"}}
+- {key: customer_success, labels: {en: "Customer success and support", es: "Éxito y soporte al cliente", pt: "Sucesso e suporte ao cliente"}}
+- {key: operations, labels: {en: "Operations", es: "Operaciones", pt: "Operações"}}
+- {key: finance, labels: {en: "Finance", es: "Finanzas", pt: "Finanças"}}
+- {key: people_hr, labels: {en: "People and HR", es: "Personas y RR. HH.", pt: "Pessoas e RH"}}
+- {key: legal, labels: {en: "Legal", es: "Legal", pt: "Jurídico"}}

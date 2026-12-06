@@ -85,6 +85,20 @@ describe("JobCard (T077)", () => {
     expect(screen.queryByText(/Confidence:/)).toBeNull();
   });
 
+  it.each([
+    ["en", "Why: ", "Confidence: "],
+    ["es", "Por qué: ", "Confianza: "],
+    ["pt", "Por quê: ", "Confiança: "],
+  ] as const)(
+    "desktop card (Today.dc.html): (%s) the explanation is prefixed '%s' and the ring says '%s…'",
+    (locale, why, confidence) => {
+      const job = fixture("00000000-0000-4000-8000-000000000006");
+      renderCard(job, false, locale);
+      expect(screen.getByText(`${why}${job.analysis?.why ?? ""}`).className).toContain("text-muted");
+      expect(screen.getByText((text) => text.startsWith(confidence))).toBeTruthy();
+    },
+  );
+
   it("T079: the adversarial fixture's markup stays inert — no script/img element reaches the DOM", () => {
     const { container } = renderCard(ADVERSARIAL_JOB);
     expect(container.querySelector("script")).toBeNull();

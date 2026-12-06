@@ -7,9 +7,23 @@
   "analysis": {
     "regionLabel": "Nossa pontuação",
     "confidence": "Confiança: {value}",
-    "why": "Motivo: {why}",
+    "why": "Por quê: {why}",
     "heading": "Nossa análise",
-    "breakdownHeading": "Detalhamento da pontuação"
+    "breakdownHeading": "Detalhamento da pontuação",
+    "notStated": "Não informado",
+    "components": {
+      "role_title": "Função e cargo",
+      "skills": "Cobertura de habilidades",
+      "seniority": "Senioridade",
+      "salary": "Salário",
+      "languages": "Idiomas",
+      "work_mode_type": "Modalidade e tipo de contratação"
+    },
+    "confidenceLevel": {
+      "high": "alta",
+      "medium": "média",
+      "low": "baixa"
+    }
   },
   "card": {
     "openPosting": "Abrir a vaga",

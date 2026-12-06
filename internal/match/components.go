@@ -17,8 +17,16 @@ type part struct {
 type evaluation struct {
 	role, skills, seniority, salary, languages, workMode part
 
-	matched, total int      // profile skills found in the job, and counted
-	missing        []string // profile skills not found, in profile order
+	// matched, total and missing are the skills line: with params.skills, the job's required skills the profile
+	// holds, the job's required count and the names not held (fromJob); without, the profile's own skills found
+	// in the job's title and summary.
+	matched, total int
+	missing        []string
+	fromJob        bool
+
+	languageMissing    bool // the job requires a language the profile does not have at all
+	employmentKnown    bool // the job's hiring model is known and maps to an employment type
+	employmentExcluded bool // ... and the profile does not accept that type
 
 	seniorityKnown bool // both the profile's level and the job's are on the ladder
 	distance       int  // levels apart, when seniorityKnown
@@ -31,10 +39,16 @@ type evaluation struct {
 func (c *Config) evaluate(p Profile, j Job, txt text) evaluation {
 	ev := evaluation{
 		role:      c.roleTitle(p, txt),
-		languages: c.neutral(), // v0 job data carries no languages
 		eligKnown: j.Eligibility.Status != "" && j.Eligibility.Status != unknownValue,
 	}
-	ev.skills, ev.matched, ev.total, ev.missing = c.skillsCoverage(p, txt)
+	if c.Params.Skills != nil {
+		ev.skills, ev.matched, ev.total, ev.missing = c.parsedSkills(p, j)
+		ev.fromJob = true
+	} else {
+		ev.skills, ev.matched, ev.total, ev.missing = c.skillsCoverage(p, txt)
+	}
+
+	ev.languages, ev.languageMissing = c.languagesFit(p, j)
 	ev.seniority, ev.seniorityKnown, ev.distance = c.seniorityFit(p, j)
 
 	ev.salary = part{c.neutralFraction(), StateUnknown}
@@ -48,7 +62,12 @@ func (c *Config) evaluate(p Profile, j Job, txt text) evaluation {
 		ev.salary = part{0, StateNo}
 	}
 
-	ev.workMode, ev.modeKnown, ev.modeTerm = c.workModeFit(p, j)
+	half, state, known, term := c.workModeFit(p, j)
+	ev.modeKnown, ev.modeTerm = known, term
+
+	empHalf, empKnown, empExcluded := c.employmentHalf(p, j)
+	ev.employmentKnown, ev.employmentExcluded = empKnown, empExcluded
+	ev.workMode = c.workModeRow(half, state, empHalf, empKnown)
 
 	return ev
 }
@@ -148,26 +167,38 @@ func (c *Config) seniorityFit(p Profile, j Job) (part, bool, int) {
 	return part{f, shareState(f)}, true, dist
 }
 
-// workModeFit: the work-mode half of work_mode_type; the employment-type half
-// is neutral in v0.
-func (c *Config) workModeFit(p Profile, j Job) (part, bool, string) {
+// workModeFit: the work-mode half of work_mode_type, its state, whether the job states a mode, and the
+// profile's own term for it.
+func (c *Config) workModeFit(p Profile, j Job) (float64, string, bool, string) {
 	mode := normalize(j.Features.WorkMode.Value)
 	known := mode != "" && mode != unknownValue
-	term := ""
-	state := StateUnknown
-	half := c.neutralFraction()
 
 	if known && len(p.WorkModes) > 0 {
 		if i := slices.IndexFunc(p.WorkModes, func(m string) bool { return normalize(m) == mode }); i >= 0 {
-			term, half, state = p.WorkModes[i], 1, StatePartial
-		} else {
-			half, state = 0, StateNo
+			return 1, StatePartial, known, p.WorkModes[i]
 		}
+
+		return 0, StateNo, known, ""
 	}
 
-	share := c.Params.WorkModeShare
+	return c.neutralFraction(), StateUnknown, known, ""
+}
 
-	return part{share*half + (1-share)*c.neutralFraction(), state}, known, term
+// workModeRow is work_mode_type: work_mode_share of the work-mode half, the rest the employment half. Without
+// the employment block the row keeps the work mode's own state; with it the state follows the share, and the row
+// is unknown only when neither half is.
+func (c *Config) workModeRow(modeHalf float64, modeState string, empHalf float64, empKnown bool) part {
+	share := c.Params.WorkModeShare
+	f := share*modeHalf + (1-share)*empHalf
+
+	switch {
+	case c.Params.Employment == nil:
+		return part{f, modeState}
+	case modeState == StateUnknown && !empKnown:
+		return part{f, StateUnknown}
+	}
+
+	return part{f, shareState(f)}
 }
 
 // level is the position of a seniority on the ladder, or -1.

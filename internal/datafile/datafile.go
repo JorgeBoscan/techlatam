@@ -43,6 +43,8 @@ var patternRules = []patternRule{
 	{"settings/sites/*.yaml", "data/settings/site", 1},
 	{"settings/companies/*.yaml", "data/settings/company", 0},
 	{"taxonomy/skills.yaml", "data/taxonomy/skills", 0},
+	{"taxonomy/skill_labels.yaml", "data/taxonomy/skill_labels", 0},
+	{"taxonomy/role_families.yaml", "data/taxonomy/role_families", 0},
 }
 
 // patternRule maps every file matching pattern (path.Match syntax, so a "*"

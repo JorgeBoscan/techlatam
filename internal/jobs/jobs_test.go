@@ -24,7 +24,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
-const defaultProfile = `{"schema":"profile.v1","role_families":["software_engineering"],` +
+const defaultProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
 	`"target_titles":["Backend Engineer"],"seniority":"senior",` +
 	`"skills":[{"name":"Go"},{"name":"Postgres"},{"name":"Kubernetes"}],` +
 	`"location":{"country":"CL"},"work_modes":["remote"]}`
@@ -40,6 +40,7 @@ type jobSpec struct {
 	eligibility    geo.Eligibility
 	salary         parse.Salary
 	postedAt       time.Time
+	features       func(*parse.Features) // more parsed facts: skills, languages, hiring model
 }
 
 type env struct {
@@ -149,9 +150,14 @@ func (e *env) seed(s jobSpec) uuid.UUID {
 		s.eligibility = geo.Eligibility{Status: geo.StatusEligible, Countries: []string{"CL"}}
 	}
 
-	features, _ := json.Marshal(parse.Features{
+	facts := parse.Features{
 		WorkMode: parse.Field{Value: s.workMode}, Seniority: parse.Field{Value: s.seniority}, Salary: s.salary,
-	})
+	}
+	if s.features != nil {
+		s.features(&facts)
+	}
+
+	features, _ := json.Marshal(facts)
 	eligibility, _ := json.Marshal(s.eligibility)
 	source := fmt.Sprintf(`{"name":"Greenhouse","type":"ats","url":"https://example.test/%s",`+
 		`"attribution":"Posted on Acme's Greenhouse job board","retrieved_at":"2026-12-05T10:00:00Z"}`, id)
@@ -422,7 +428,7 @@ func TestList_SortOrders(t *testing.T) {
 
 func TestList_Filters(t *testing.T) {
 	e := newEnv(t)
-	e.saveProfile(`{"schema":"profile.v1","role_families":["software_engineering"],"seniority":"senior"}`)
+	e.saveProfile(`{"schema":"profile.v1","role_families":["engineering"],"seniority":"senior"}`)
 
 	pay := func(a float64) parse.Salary {
 		return parse.Salary{Min: &a, Max: &a, Currency: "USD", Period: "year", Basis: "gross"}

@@ -18,6 +18,8 @@ const (
 	FilterSalary          = "salary"
 	FilterSeniority       = "seniority"
 	FilterExcludedKeyword = "excluded_keyword"
+	FilterLanguage        = "language"
+	FilterEmploymentType  = "employment_type"
 	unknownValue          = "unknown"
 )
 
@@ -32,6 +34,8 @@ func (c *Config) excluded(p Profile, j Job, txt text, ev evaluation) string {
 		{j.Discarded, FilterDiscarded},
 		{closedToCountry(p, j.Eligibility), FilterEligibility},
 		{ev.modeKnown && len(p.WorkModes) > 0 && ev.modeTerm == "", FilterWorkMode},
+		{ev.employmentExcluded, FilterEmploymentType},
+		{ev.languageMissing, FilterLanguage},
 		{ev.salary.state == StateNo, FilterSalary},
 		{ev.seniorityKnown && ev.distance > c.Params.SeniorityMaxDistance, FilterSeniority},
 		{hasExcludedKeyword(p, txt), FilterExcludedKeyword},

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/taxonomy/role_families.json",
+  "title": "taxonomy/role_families.yaml",
+  "description": "Optional. The role families (ARCHITECTURE §9) with their names in en, es and pt. The key is the value a profile stores in role_families and the name of a family in scoring/weights.yaml.",
+  "type": "array",
+  "maxItems": 200,
+  "items": {
+    "type": "object",
+    "required": ["key", "labels"],
+    "additionalProperties": false,
+    "properties": {
+      "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,49}$" },
+      "labels": {
+        "type": "object",
+        "required": ["en", "es", "pt"],
+        "additionalProperties": false,
+        "properties": {
+          "en": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "es": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "pt": { "type": "string", "minLength": 1, "maxLength": 100 }
+        }
+      }
+    }
+  }
+}

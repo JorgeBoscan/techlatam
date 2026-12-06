@@ -48,6 +48,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/source/teamtailor"
 	"github.com/JorgeBoscan/techlatam/internal/source/workday"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/taxonomy"
 )
 
 // maxBoardPages bounds how many pages run.go ever walks for one
@@ -131,6 +132,8 @@ type Deps struct {
 	Parser    Parser
 	Gazetteer *geo.Gazetteer
 	Evaluator geo.Evaluator
+	// Vocabulary is the skills vocabulary; with it, unknown skill terms of each posting are counted for review.
+	Vocabulary *taxonomy.Vocabulary
 
 	// Settings is the one settings set the whole run uses, read once at start, and SettingsSetID its id
 	// (v0-09): a set activated while the run goes changes nothing in it. Upsert reads both.
@@ -256,7 +259,7 @@ func (s storedJobs) partial(laterPageFailed bool) bool {
 
 // parsing is the part of Deps that reads a job.
 func (d Deps) parsing() Parsing {
-	return Parsing{Parser: d.Parser, Gazetteer: d.Gazetteer, Evaluator: d.Evaluator}
+	return Parsing{Parser: d.Parser, Gazetteer: d.Gazetteer, Evaluator: d.Evaluator, Vocabulary: d.Vocabulary}
 }
 
 // buildAdapters wires deps.Client into one adapter per enabled source in

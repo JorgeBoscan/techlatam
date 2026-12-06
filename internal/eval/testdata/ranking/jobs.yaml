@@ -1,0 +1,753 @@
+# Shared pool of INVENTED postings for the frozen ranking test set. No real company,
+# posting or person. Same shape as internal/eval/testdata/jobs.yaml, without `expect`.
+
+# --- Backend / platform (engineer_cl) ----------------------------------------
+- id: j001
+  lang: en
+  title: Senior Backend Engineer (Go)
+  text: >-
+    Lumbra Pay is building payment rails for small merchants. Requirements: 5+ years of backend work, Go,
+    PostgreSQL, Docker. Nice to have: Kubernetes, Kafka. English B2 or better. Fully remote, hiring anywhere
+    in Latin America as a contractor, paid in USD 5,000-7,000 per month.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j002
+  lang: es
+  title: Ingeniero/a Backend Senior
+  text: >-
+    En Cordillera Logística buscamos un/a ingeniero/a backend senior para nuestro equipo de rutas. Requisitos:
+    Go, PostgreSQL, Kafka y experiencia con microservicios. Deseable: Redis. Modalidad híbrida, dos días en
+    nuestra oficina de Las Condes. Contrato indefinido.
+  locations: ["Santiago, Chile"]
+  work_mode: hybrid
+- id: j003
+  lang: en
+  title: Senior Software Engineer, Platform
+  text: >-
+    Northwind Grid runs the internal platform for 40 product teams. Requirements: Go, Kubernetes, AWS, Docker,
+    5+ years of experience. Nice to have: Terraform. Upper-intermediate English. Remote across the Americas
+    (Canada to Chile), full-time employee through our employer of record.
+  locations: ["Remote - Americas"]
+  work_mode: remote
+  salary: {min: 72000, max: 95000, currency: USD, interval: per-year-salary}
+- id: j004
+  lang: es
+  title: Desarrollador/a Backend Senior (Python)
+  text: >-
+    Tienda Austral busca backend senior para su motor de catálogo. Requisitos: Python, Django, PostgreSQL,
+    REST. Deseable: Docker, AWS. Trabajo 100% remoto desde Chile. Contrato indefinido. Español nativo.
+  locations: ["Remote, Chile"]
+  work_mode: remote
+- id: j005
+  lang: pt
+  title: Engenheiro(a) Go Sênior
+  text: >-
+    A Vetor Digital procura uma pessoa engenheira sênior para APIs de crédito. Requisitos: Golang, Postgres,
+    gRPC, Docker. Diferencial: k8s. Inglês intermediário-avançado (B2). Vaga remota aberta para toda a América
+    Latina, contratação como prestador de serviços em dólar.
+  locations: ["Remoto - América Latina"]
+  work_mode: remote
+- id: j006
+  lang: en
+  title: Senior Site Reliability Engineer
+  text: >-
+    Kestrel Cloud keeps 200 services running. Requirements: Kubernetes, AWS, Docker, Linux, and coding in Go or
+    Python. Nice to have: Terraform. Senior level, on-call one week in six. English B2. Remote from any LATAM
+    country, contractor or employee.
+  locations: ["Remote - Latin America"]
+  work_mode: remote
+- id: j007
+  lang: es
+  title: Desarrollador Backend Go Senior
+  text: >-
+    Fintech chilena Pucará Finanzas. Requisitos: Go, PostgreSQL, Docker, AWS. Deseable: Kafka. Remoto dentro de
+    Chile. Renta CLP 4.500.000 - 5.500.000 bruto mensual. Contrato indefinido.
+  locations: ["Remoto, Chile"]
+  work_mode: remote
+- id: j008
+  lang: en
+  title: Senior Backend Engineer (Node.js)
+  text: >-
+    Brightloop Media. Requirements: Node.js, TypeScript, MongoDB, 5+ years. Nice to have: GraphQL. English B2.
+    Remote, LATAM-friendly time zones.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j009
+  lang: en
+  title: Senior Backend Engineer
+  text: >-
+    Harborline Insurance. Requirements: Go, PostgreSQL, AWS. Remote, but candidates must be authorized to work
+    in the United States; we cannot sponsor or hire through contractors.
+  locations: ["Remote, United States"]
+  work_mode: remote
+  salary: {min: 150000, max: 180000, currency: USD, interval: per-year-salary}
+- id: j010
+  lang: en
+  title: Senior Go Engineer
+  text: >-
+    Quillstack builds developer tools. Requirements: Go, PostgreSQL, Docker, Kubernetes. Fluent English (C1 or
+    above) is required: you will lead design reviews and write public RFCs daily with our US team. Remote,
+    hiring in Latin America.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j011
+  lang: es
+  title: Desarrollador Backend Junior (Go)
+  text: >-
+    Buscamos desarrollador/a junior con 0-1 años de experiencia para aprender Go y PostgreSQL con mentoría.
+    Remoto desde Chile. Sueldo CLP 1.100.000 bruto.
+  locations: ["Remoto, Chile"]
+  work_mode: remote
+- id: j012
+  lang: es
+  title: Backend Engineer Senior (Go)
+  text: >-
+    Tango Retail. Requisitos: Go, PostgreSQL, Redis. Presencial cinco días en nuestras oficinas de Palermo.
+    Solo residentes en Argentina.
+  locations: ["Buenos Aires, Argentina"]
+  work_mode: onsite
+- id: j013
+  lang: es
+  title: Ingeniero Backend Senior Go
+  text: >-
+    Ibérica Movilidad. Requisitos: Go, Kubernetes, PostgreSQL. Remoto desde España; necesitamos permiso de
+    trabajo en la Unión Europea.
+  locations: ["Remoto, España"]
+  work_mode: remote
+- id: j014
+  lang: en
+  title: Senior Backend Engineer (Java/Kotlin)
+  text: >-
+    Orchard Health. Requirements: Java, Kotlin, Spring, PostgreSQL, 6+ years with the JVM. English B2. Remote
+    from LATAM as a contractor.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j015
+  lang: en
+  title: Backend Engineer (Go)
+  text: >-
+    Pebblebox. Requirements: Go, PostgreSQL, Docker, 3+ years. Mid-level. Remote LATAM, contractor, USD
+    2,500-3,200 per month.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j016
+  lang: es
+  title: Ingeniero/a de Plataforma Senior
+  text: >-
+    Andes Seguros moderniza su infraestructura. Requisitos: Kubernetes, Docker, AWS, Terraform. Deseable: Go
+    para herramientas internas. Híbrido, un día por semana en Providencia. Inglés intermedio.
+  locations: ["Santiago, Chile"]
+  work_mode: hybrid
+- id: j017
+  lang: en
+  title: Engineering Manager, Backend
+  text: >-
+    Lead a team of 8 backend engineers working in Go and PostgreSQL. Requirements: 3+ years managing engineers,
+    hiring experience, performance reviews. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j018
+  lang: en
+  title: Senior Golang Engineer (Fintech)
+  text: >-
+    Ceiba Capital. Requirements: golang, postgres, k8s, AWS, 5+ years. Nice to have: Kafka, gRPC. English B2.
+    Remote for residents of Chile, Colombia, Mexico or Peru. Full-time employee.
+  locations: ["Remote, Chile; Remote, Colombia; Remote, Mexico; Remote, Peru"]
+  work_mode: remote
+- id: j019
+  lang: en
+  title: Senior Backend Engineer (Go)
+  text: >-
+    Rheinwerk Logistik. Requirements: Go, PostgreSQL, Kubernetes. German C1 is mandatory: all customer
+    meetings and documentation are in German. Remote worldwide.
+  locations: ["Remote - Worldwide"]
+  work_mode: remote
+- id: j020
+  lang: pt
+  title: Pessoa Desenvolvedora Backend Sênior
+  text: >-
+    Requisitos: Go, PostgreSQL, Docker. Vaga remota somente para residentes no Brasil, regime CLT.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j021
+  lang: en
+  title: Senior Distributed Systems Engineer
+  text: >-
+    Meridian Ledger builds a settlement engine. Requirements: Go, Kafka, gRPC, PostgreSQL, 6+ years. Nice to
+    have: Redis. English B2 is enough. Remote worldwide, contractor or employee via EOR.
+  locations: ["Remote - Worldwide"]
+  work_mode: remote
+  salary: {min: 70000, max: 90000, currency: USD, interval: per-year-salary}
+- id: j022
+  lang: es
+  title: DevOps Engineer Senior
+  text: >-
+    Requisitos: Terraform, AWS, Docker, Linux. Deseable: Kubernetes. Presencial cinco días en Santiago centro.
+  locations: ["Santiago, Chile"]
+  work_mode: onsite
+- id: j023
+  lang: en
+  title: Senior Fullstack Engineer
+  text: >-
+    Tidepool Studio. Requirements: TypeScript, React, Node.js, and some Go. 60% of the work is frontend.
+    English B2. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j024
+  lang: es
+  title: Backend Engineer Senior (Go / Python)
+  text: >-
+    Mercado Sur. Requisitos: Go o Python, PostgreSQL, Redis, REST. 5+ años. Remoto desde Chile, contrato
+    indefinido. Equipo hispanohablante, inglés no requerido.
+  locations: ["Remoto, Chile"]
+  work_mode: remote
+- id: j025
+  lang: en
+  title: Senior Software Engineer, APIs
+  text: >-
+    Copperline. Requirements: Go, REST, PostgreSQL, Redis, Docker, 5+ years. Nice to have: AWS. English B2.
+    Remote from Latin America, contractor paid in USD.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j026
+  lang: en
+  title: Senior Backend Engineer (Rust)
+  text: >-
+    Ferrite Labs. Requirements: Rust (3+ years in production), Linux, PostgreSQL. English B2. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j027
+  lang: en
+  title: QA Automation Engineer
+  text: >-
+    Requirements: Cypress, Playwright, TypeScript, CI pipelines. Mid-level. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j028
+  lang: en
+  title: Technical Product Manager, Platform
+  text: >-
+    Own the roadmap for our developer platform. Requirements: 4+ years of product management, technical
+    background welcome. English C1. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j029
+  lang: es
+  title: Arquitecto de Software Principal
+  text: >-
+    Requisitos: 15+ años, liderazgo técnico de varias áreas, Java, AWS. Híbrido en Santiago.
+  locations: ["Santiago, Chile"]
+  work_mode: hybrid
+
+# --- Product design (designer_br) --------------------------------------------
+- id: j030
+  lang: pt
+  title: Product Designer Sênior
+  text: >-
+    A Ipê Bank procura Product Designer sênior. Requisitos: Figma, pesquisa com usuários, prototipação, design
+    system. Remoto para todo o Brasil, regime CLT, R$ 13.000 a R$ 17.000 por mês.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j031
+  lang: pt
+  title: Product Designer
+  text: >-
+    Varanda Imóveis. Requisitos: 4+ anos em produto digital, Figma, testes de usabilidade. Híbrido, duas vezes
+    por semana no escritório da Vila Olímpia. CLT.
+  locations: ["São Paulo, Brasil"]
+  work_mode: hybrid
+- id: j032
+  lang: en
+  title: Senior Product Designer
+  text: >-
+    Orbitel SaaS. Requirements: Figma, prototyping, user research, 5+ years. Intermediate English (B1) is fine;
+    the design team works in Portuguese and Spanish. Remote across LATAM, full-time employee.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j033
+  lang: pt
+  title: UX/UI Designer Pleno/Sênior
+  text: >-
+    Requisitos: Figma, design system, prototipação. Remoto Brasil. Contratação exclusivamente PJ (prestador de
+    serviços), R$ 14.000 mensais.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j034
+  lang: en
+  title: Senior Product Designer
+  text: >-
+    Lantern Health. Requirements: Figma, user research, 6+ years. Fluent English (C1+) required: you will run
+    interviews with US patients. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j035
+  lang: es
+  title: Diseñador/a de Producto Senior
+  text: >-
+    Requisitos: Figma, investigación de usuarios. Remoto solo para residentes en México.
+  locations: ["Remoto, México"]
+  work_mode: remote
+- id: j036
+  lang: pt
+  title: UX Researcher Sênior
+  text: >-
+    Requisitos: 5+ anos conduzindo pesquisa qualitativa e quantitativa, entrevistas, análise de dados de
+    uso. Não é uma vaga de design de interface. Remoto Brasil, CLT.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j037
+  lang: pt
+  title: Designer de Produto Júnior
+  text: >-
+    Primeira experiência em produto. Requisitos: Figma básico. Remoto Brasil, CLT, R$ 4.000.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j038
+  lang: en
+  title: Head of Design
+  text: >-
+    Lead and grow a team of 10 designers. Requirements: 10+ years, 4+ managing designers. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j039
+  lang: pt
+  title: Designer Gráfico
+  text: >-
+    Criação de peças para redes sociais e campanhas. Requisitos: Photoshop, Illustrator. Presencial em São
+    Paulo.
+  locations: ["São Paulo, Brasil"]
+  work_mode: onsite
+- id: j040
+  lang: pt
+  title: Product Designer (Design System)
+  text: >-
+    A Jangada Tech busca designer para evoluir seu design system. Requisitos: Figma, design systems, tokens,
+    noções de HTML. Remoto para Brasil ou Portugal, CLT no Brasil.
+  locations: ["Remoto, Brasil; Remoto, Portugal"]
+  work_mode: remote
+- id: j041
+  lang: pt
+  title: UX Designer Sênior
+  text: >-
+    Requisitos: Figma, pesquisa, prototipação. Híbrido, três dias por semana no escritório do Centro do Rio de
+    Janeiro. CLT.
+  locations: ["Rio de Janeiro, Brasil"]
+  work_mode: hybrid
+- id: j042
+  lang: en
+  title: Senior UX/UI Designer
+  text: >-
+    Cobalt Fleet. Requirements: Figma, prototyping, usability testing. English B1 or better. Remote anywhere in
+    the Americas; in Brazil we hire as CLT employees through our local entity.
+  locations: ["Remote - Americas"]
+  work_mode: remote
+- id: j043
+  lang: pt
+  title: Product Designer Pleno
+  text: >-
+    Requisitos: Figma, prototipação, 2+ anos. Remoto Brasil, CLT, R$ 7.000 a R$ 9.000.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j044
+  lang: pt
+  title: Product Designer Sênior (Fintech)
+  text: >-
+    Arara Pagamentos. Requisitos: Figma, pesquisa com usuários, testes de usabilidade, experiência com
+    fintech. Remoto Brasil, CLT, R$ 15.000 a R$ 19.000.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j045
+  lang: pt
+  title: Lead Product Designer
+  text: >-
+    Posição de liderança técnica, sem gestão de pessoas. Requisitos: 5+ anos, Figma, design system, facilitação
+    de discovery. Remoto Brasil, CLT.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j046
+  lang: pt
+  title: Desenvolvedor(a) Frontend React
+  text: >-
+    Requisitos: React, TypeScript, JavaScript. Diferencial: noção de Figma. Remoto Brasil.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j047
+  lang: es
+  title: Product Designer
+  text: >-
+    Requisitos: Figma, prototipado, investigación. Español avanzado indispensable: trabajarás con clientes en
+    Argentina y Chile. Remoto LATAM.
+  locations: ["Remoto - Latinoamérica"]
+  work_mode: remote
+- id: j048
+  lang: pt
+  title: UX Writer
+  text: >-
+    Escrever microtextos e guias de voz. Requisitos: redação, testes de conteúdo. Remoto Brasil.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j049
+  lang: pt
+  title: Designer de Interação Sênior (Mobile)
+  text: >-
+    Requisitos: Figma, prototipação de alta fidelidade, guias de iOS e Android, testes de usabilidade. Remoto
+    Brasil, CLT.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j050
+  lang: en
+  title: Product Designer
+  text: >-
+    Requirements: Figma, user research. Remote, United States residents only.
+  locations: ["Remote, United States"]
+  work_mode: remote
+- id: j051
+  lang: pt
+  title: UX/UI Designer Sênior
+  text: >-
+    Requisitos: Figma, design system, testes de usabilidade. Híbrido, um dia por semana na Avenida Paulista.
+    CLT, R$ 14.000.
+  locations: ["São Paulo, Brasil"]
+  work_mode: hybrid
+- id: j052
+  lang: en
+  title: Senior Product Designer, B2B
+  text: >-
+    Slatehouse. Requirements: Figma, design systems, B2B SaaS experience. Intermediate English is enough. Remote
+    worldwide, full-time employee through an employer of record.
+  locations: ["Remote - Worldwide"]
+  work_mode: remote
+
+# --- Sales (sales_mx) ---------------------------------------------------------
+- id: j053
+  lang: es
+  title: Account Executive
+  text: >-
+    Nopal Software vende SaaS B2B a pymes. Requisitos: 3+ años en venta consultiva B2B, Salesforce, manejo de
+    pipeline. Híbrido, dos días en oficina en Polanco. Base MXN 50,000-65,000 mensuales más comisiones.
+  locations: ["Ciudad de México, México"]
+  work_mode: hybrid
+- id: j054
+  lang: es
+  title: Ejecutivo/a de Cuentas Senior
+  text: >-
+    Requisitos: 4+ años vendiendo software a empresas, HubSpot, negociación. Remoto desde México, nómina.
+  locations: ["Remoto, México"]
+  work_mode: remote
+- id: j055
+  lang: en
+  title: Account Executive, Mid-Market
+  text: >-
+    Halcyon CRM. Requirements: 4+ years closing B2B SaaS deals, Salesforce. Native Spanish and C1 English.
+    Remote across LATAM, full-time employee.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j056
+  lang: pt
+  title: Executivo(a) de Contas
+  text: >-
+    Requisitos: venda B2B, português fluente. Remoto Brasil, CLT.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j057
+  lang: es
+  title: Sales Development Representative (SDR)
+  text: >-
+    Prospección en frío, 0-1 años de experiencia. Remoto México. Base MXN 18,000.
+  locations: ["Remoto, México"]
+  work_mode: remote
+- id: j058
+  lang: es
+  title: Account Executive
+  text: >-
+    Requisitos: venta B2B, Salesforce. Presencial en San Pedro Garza García.
+  locations: ["Monterrey, México"]
+  work_mode: onsite
+- id: j059
+  lang: es
+  title: Key Account Manager
+  text: >-
+    Gestiona y crece 30 cuentas clave de SaaS. Requisitos: HubSpot, negociación, 4+ años. Híbrido en Ciudad de
+    México (Reforma). Inglés avanzado.
+  locations: ["Ciudad de México, México"]
+  work_mode: hybrid
+- id: j060
+  lang: en
+  title: Enterprise Account Executive
+  text: >-
+    Requirements: 8+ years enterprise sales, native English. Remote, United States only.
+  locations: ["Remote, United States"]
+  work_mode: remote
+- id: j061
+  lang: en
+  title: VP of Sales, LATAM
+  text: >-
+    Build and lead a 25-person sales organization. 12+ years, 6+ in sales leadership. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j062
+  lang: es
+  title: Customer Success Manager
+  text: >-
+    Onboarding y retención de clientes, sin cuota de ventas. Requisitos: HubSpot, 3+ años. Remoto México.
+  locations: ["Remoto, México"]
+  work_mode: remote
+- id: j063
+  lang: es
+  title: Gerente de Ventas B2B
+  text: >-
+    Requisitos: venta B2B, Salesforce. Presencial cinco días en Santa Fe, Ciudad de México.
+  locations: ["Ciudad de México, México"]
+  work_mode: onsite
+- id: j064
+  lang: es
+  title: Account Executive
+  text: >-
+    Requisitos: venta B2B, 3+ años. Remoto México. Base MXN 25,000 mensuales más comisiones.
+  locations: ["Remoto, México"]
+  work_mode: remote
+- id: j065
+  lang: en
+  title: Senior Account Executive, Spanish-speaking Markets
+  text: >-
+    Zephyr Analytics. Requirements: 5+ years B2B SaaS sales, Salesforce, native Spanish, English B2+. Remote
+    anywhere in the Americas, full-time employee via EOR.
+  locations: ["Remote - Americas"]
+  work_mode: remote
+- id: j066
+  lang: es
+  title: Ejecutivo/a Comercial SaaS
+  text: >-
+    Requisitos: venta consultiva de software, HubSpot, 3+ años. Remoto desde México o Colombia, nómina.
+  locations: ["Remoto, México; Remoto, Colombia"]
+  work_mode: remote
+- id: j067
+  lang: es
+  title: Account Executive
+  text: >-
+    Requisitos: venta B2B SaaS, Salesforce. Híbrido tres días en oficina en Zapopan.
+  locations: ["Guadalajara, México"]
+  work_mode: hybrid
+- id: j068
+  lang: en
+  title: Partnerships Manager
+  text: >-
+    Build reseller and integration partnerships; no direct sales quota. 5+ years. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j069
+  lang: es
+  title: Account Executive Mid-Market (Fintech)
+  text: >-
+    Tlaloc Pagos. Requisitos: venta B2B, Salesforce, 4+ años, experiencia en fintech deseable. Híbrido en Roma
+    Norte, Ciudad de México.
+  locations: ["Ciudad de México, México"]
+  work_mode: hybrid
+- id: j070
+  lang: es
+  title: Inside Sales Executive
+  text: >-
+    Ciclo completo de venta remota de software B2B, cuota trimestral. Requisitos: 3+ años, HubSpot. Remoto
+    México.
+  locations: ["Remoto, México"]
+  work_mode: remote
+- id: j071
+  lang: es
+  title: Marketing Manager
+  text: >-
+    Lidera campañas de generación de demanda. Requisitos: HubSpot, SEO, 5+ años. Remoto México.
+  locations: ["Remoto, México"]
+  work_mode: remote
+- id: j072
+  lang: en
+  title: Account Executive, LATAM
+  text: >-
+    Pinecrest Docs. Requirements: 3+ years B2B SaaS sales, CRM discipline (Salesforce or HubSpot), native
+    Spanish, English B2. Remote across Latin America, full-time employee.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+
+# --- Data engineering (data_engineer_co) --------------------------------------
+- id: j073
+  lang: en
+  title: Senior Data Engineer
+  text: >-
+    Caravel Retail. Requirements: Python, Spark, Airflow, AWS, SQL. Nice to have: dbt. English B2. Remote LATAM,
+    contractor paid in USD.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j074
+  lang: es
+  title: Ingeniero/a de Datos
+  text: >-
+    Requisitos: SQL, Python, Airflow, dbt, 4+ años. Remoto desde Colombia, contrato a término indefinido.
+  locations: ["Remoto, Colombia"]
+  work_mode: remote
+- id: j075
+  lang: en
+  title: Senior Data Engineer
+  text: >-
+    Requirements: Python, Spark, SQL. Remote; must be a US resident.
+  locations: ["Remote, United States"]
+  work_mode: remote
+- id: j076
+  lang: es
+  title: Data Engineer
+  text: >-
+    Requisitos: Python, SQL, Airflow, AWS. Híbrido, tres días en oficina en Bogotá (Chicó).
+  locations: ["Bogotá, Colombia"]
+  work_mode: hybrid
+- id: j077
+  lang: en
+  title: Analytics Engineer
+  text: >-
+    Requirements: SQL, dbt, Python, data modeling. English B2. Remote LATAM, employee via EOR.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j078
+  lang: en
+  title: Data Scientist
+  text: >-
+    Build demand forecasting models. Requirements: Python, statistics, scikit-learn, experimentation. Remote
+    LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j079
+  lang: en
+  title: Senior Data Engineer, Streaming
+  text: >-
+    Requirements: 4+ years of Scala in production, Spark Structured Streaming, Kafka. English B2. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j080
+  lang: en
+  title: Data Engineer
+  text: >-
+    Requirements: Python, SQL, Airflow. Fluent English (C1) required for daily client calls. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j081
+  lang: es
+  title: Analista de Datos Junior
+  text: >-
+    Reportes en Excel y SQL básico. 0-1 años. Remoto Colombia.
+  locations: ["Remoto, Colombia"]
+  work_mode: remote
+- id: j082
+  lang: pt
+  title: Engenheiro(a) de Dados Sênior
+  text: >-
+    Requisitos: Python, Spark, Airflow. Remoto, somente residentes no Brasil, CLT.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j083
+  lang: en
+  title: Data Engineer (GCP)
+  text: >-
+    Requirements: Python, SQL, Airflow, GCP (BigQuery). Experience on another cloud is fine. Senior level.
+    English B2. Remote LATAM, contractor.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j084
+  lang: en
+  title: Senior Data Platform Engineer
+  text: >-
+    Requirements: Python, Spark, Kafka, AWS. Nice to have: Kubernetes. English B2. Remote across the Americas,
+    contractor, USD 5,000-6,000 per month.
+  locations: ["Remote - Americas"]
+  work_mode: remote
+- id: j085
+  lang: en
+  title: Data Engineer
+  text: >-
+    Requirements: Python, SQL, Airflow. Remote LATAM, contractor, USD 2,000-2,800 per month.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j086
+  lang: en
+  title: Data Engineering Lead
+  text: >-
+    Manage a team of 6 data engineers. 3+ years people management required. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j087
+  lang: es
+  title: Ingeniero/a de Datos Senior
+  text: >-
+    Requisitos: Spark, Airflow, AWS Glue, Python, SQL. Remoto desde Colombia o Perú. Inglés intermedio.
+  locations: ["Remoto, Colombia; Remoto, Perú"]
+  work_mode: remote
+- id: j088
+  lang: es
+  title: Desarrollador ETL (SSIS)
+  text: >-
+    Requisitos: SSIS, T-SQL, SQL Server, 3+ años. Remoto Colombia.
+  locations: ["Remoto, Colombia"]
+  work_mode: remote
+- id: j089
+  lang: en
+  title: BI Developer (Power BI)
+  text: >-
+    Requirements: Power BI, DAX, SQL. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j090
+  lang: en
+  title: Senior Data Engineer
+  text: >-
+    Requirements: Python, Pandas, Airflow, SQL, AWS. English B2. Remote worldwide, contractor.
+  locations: ["Remote - Worldwide"]
+  work_mode: remote
+  salary: {min: 60000, max: 78000, currency: USD, interval: per-year-salary}
+- id: j091
+  lang: en
+  title: Machine Learning Engineer
+  text: >-
+    Requirements: Python, PyTorch, model serving, MLOps. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j092
+  lang: es
+  title: Data Engineer
+  text: >-
+    Requisitos: Python, SQL, Spark, Kafka. Senior o semi-senior. Remoto Colombia, contratista (prestación de
+    servicios).
+  locations: ["Remoto, Colombia"]
+  work_mode: remote
+- id: j093
+  lang: es
+  title: Senior Data Engineer
+  text: >-
+    Requisitos: Python, SQL, Airflow, AWS, dbt. Remoto LATAM, equipo en español.
+  locations: ["Remoto - Latinoamérica"]
+  work_mode: remote
+
+# --- Other roles ---------------------------------------------------------------
+- id: j094
+  lang: en
+  title: Technical Support Specialist
+  text: >-
+    Answer customer tickets, reproduce bugs. English B2. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote
+- id: j095
+  lang: es
+  title: Analista Financiero
+  text: >-
+    Presupuestos, cierres mensuales, Excel avanzado. Híbrido en Ciudad de México.
+  locations: ["Ciudad de México, México"]
+  work_mode: hybrid
+- id: j096
+  lang: pt
+  title: Analista de Marketing de Conteúdo
+  text: >-
+    Blog, SEO e newsletters. Remoto Brasil.
+  locations: ["Remoto, Brasil"]
+  work_mode: remote
+- id: j097
+  lang: en
+  title: Product Manager
+  text: >-
+    Own a checkout product area. 4+ years. English B2. Remote LATAM.
+  locations: ["Remote - LATAM"]
+  work_mode: remote

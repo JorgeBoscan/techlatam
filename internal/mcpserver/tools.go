@@ -14,6 +14,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
+	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/schemas"
@@ -115,6 +116,23 @@ type analysisOut struct {
 	BreakdownMax map[string]int `json:"breakdown_max"`
 	Confidence   string         `json:"confidence"`
 	Why          string         `json:"why"`
+	// Components are the six components in the scorer's order, with their state; Skills summarizes the job's
+	// required skills and is left out when it lists none.
+	Components []componentOut `json:"components"`
+	Skills     *skillsOut     `json:"skills,omitempty"`
+}
+
+type componentOut struct {
+	Key    string `json:"key"`
+	Points int    `json:"points"`
+	Max    int    `json:"max"`
+	State  string `json:"state"`
+}
+
+type skillsOut struct {
+	Matched int      `json:"matched"`
+	Total   int      `json:"total"`
+	Missing []string `json:"missing"`
 }
 
 type profileOut struct {
@@ -450,25 +468,37 @@ func toJobOut(it jobs.Item) (jobOut, bool) {
 		return jobOut{}, false
 	}
 
-	breakdown := make(map[string]float32, len(it.Analysis.Components))
-	breakdownMax := make(map[string]int, len(it.Analysis.Components))
-	for _, c := range it.Analysis.Components {
-		breakdown[c.Key], breakdownMax[c.Key] = float32(c.Points), c.Max
-	}
-
 	return jobOut{
 		ID: it.ID, Title: truncateRunes(it.Title, maxTitleRunes), Company: truncateRunes(it.Company, maxCompanyRunes),
 		Summary: truncateRunes(it.Summary, maxSummaryRunes), Location: truncateRunes(it.Location, maxLocationRunes),
-		Source: src,
-		Analysis: analysisOut{
-			Score:        it.Analysis.Score,
-			Breakdown:    breakdown,
-			BreakdownMax: breakdownMax,
-			Confidence:   it.Analysis.Confidence,
-			Why:          it.Analysis.Why,
-		},
-		Facts: it.Facts(),
+		Source:   src,
+		Analysis: toAnalysisOut(it.Analysis),
+		Facts:    it.Facts(),
 	}, true
+}
+
+// toAnalysisOut maps the scorer's answer to analysis.v1, the same as the HTTP API sends.
+func toAnalysisOut(a match.Analysis) analysisOut {
+	out := analysisOut{
+		Score: a.Score, Breakdown: make(map[string]float32, len(a.Components)),
+		BreakdownMax: make(map[string]int, len(a.Components)), Confidence: a.Confidence, Why: a.Why,
+		Components: make([]componentOut, len(a.Components)),
+	}
+
+	for i, c := range a.Components {
+		out.Breakdown[c.Key], out.BreakdownMax[c.Key] = float32(c.Points), c.Max
+		out.Components[i] = componentOut{Key: c.Key, Points: c.Points, Max: c.Max, State: c.State}
+	}
+
+	if a.Skills != nil {
+		out.Skills = &skillsOut{
+			Matched: a.Skills.Matched,
+			Total:   a.Skills.Total,
+			Missing: append([]string{}, a.Skills.Missing...),
+		}
+	}
+
+	return out
 }
 
 func truncateRunes(s string, limit int) string {

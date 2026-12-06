@@ -162,7 +162,7 @@ Versioned JSON schema `profile.v1`, validated server-side. Example (invented per
 ```json
 {
   "schema": "profile.v1",
-  "role_families": ["software_engineering"],
+  "role_families": ["engineering"],
   "target_titles": ["Senior Backend Engineer", "Tech Lead"],
   "seniority": "senior",
   "years_experience": 8,
@@ -284,6 +284,7 @@ Source policy and per-source conditions: PRD §8.
 - Base: **ESCO** occupations and skills (multilingual). **Check the license before importing** and record it in [DECISIONS.md](DECISIONS.md); O\*NET as fallback.
 - Tech overlay: aliases (`golang`→Go, `k8s`→Kubernetes, `postgres`→PostgreSQL) and related-skill weights (Java↔Kotlin 0.7).
 - Role families: engineering, data, product, design, devops/SRE, security, QA, IT, sales, marketing, customer success/support, operations, finance, people/HR, legal.
+- The vocabulary (skills with en/es/pt labels, aliases, related-skill weights, role families) is kept in data files and loaded in memory with the scoring data; the taxonomy tables stay unused in v0.
 
 ## 10. Matching
 
@@ -291,7 +292,7 @@ Source policy and per-source conditions: PRD §8.
 - **Score 0–100, weights in config:** role/title match, skills coverage (required > nice-to-have; partial credit via related skills; penalty when required years exceed the profile), seniority distance, salary (`yes`/`near`/`no`/`unknown`), language fit, work mode and employment type. Role/title weigh more for non-engineering families.
 - **Confidence:** share of the job's fields that are known.
 - **Explanations:** generated from templates using the breakdown.
-- **Personalization:** discard reasons adjust per-user weights within bounds.
+- **Personalization:** discard reasons adjust per-user weights within bounds; the multipliers are derived from the user's discards when a job is ranked, not stored (reason mapping, step, floor and cap are data).
 
 ## 11. MCP server
 

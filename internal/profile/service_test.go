@@ -120,7 +120,7 @@ func cvBody(skills ...string) json.RawMessage {
 	}
 
 	return json.RawMessage(fmt.Sprintf(
-		`{"schema":"profile.v1","role_families":["software_engineering"],"target_titles":["Backend Engineer"],`+
+		`{"schema":"profile.v1","role_families":["engineering"],"target_titles":["Backend Engineer"],`+
 			`"seniority":"senior","skills":[%s]}`, strings.Join(list, ",")))
 }
 
@@ -272,7 +272,7 @@ func TestPutPreferences_NeverBlockedAndUnchangedCVFieldsDoNotCount(t *testing.T)
 
 	f.now = t0.Add(2 * day)
 
-	body := json.RawMessage(`{"target_titles":["Backend Engineer"],"target_role_families":["software_engineering"],` +
+	body := json.RawMessage(`{"target_titles":["Backend Engineer"],"target_role_families":["engineering"],` +
 		`"seniority":"senior","skills":["Go","Postgres"],"country":"CL","work_modes":["remote"],` +
 		`"min_salary":{"amount":5000,"currency":"USD"},"excluded_keywords":["crypto"]}`)
 

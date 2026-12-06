@@ -153,7 +153,11 @@ for (const locale of LOCALES) {
         const expected = FACT_ROWS[locale];
         const anchorLabel = expected[3]?.[0] ?? ""; // "Hiring model": found only in this card
         // The phone keeps the rows inside the collapsed "From the posting" <details>; the desktop card is always open.
-        const card = viewport.width < 640 ? page.locator("details").filter({ hasText: anchorLabel }) : page;
+        // Matched by the exact label, not `hasText`: pt's "Work mode and employment type" row also contains "Contratação".
+        const card =
+          viewport.width < 640
+            ? page.locator("details").filter({ has: page.getByText(anchorLabel, { exact: true }) })
+            : page;
         if (viewport.width < 640) await card.locator("summary").click();
         const anchor = card.getByText(anchorLabel, { exact: true });
         await expect(anchor).toBeVisible();
@@ -262,6 +266,92 @@ for (const locale of LOCALES) {
       await page.goBack();
       await expect(page.getByRole("article").first()).toBeVisible();
       await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeGreaterThan(0);
+    });
+  });
+}
+
+// The three analysis states of the fixtures (src/lib/api-mock/fixtures/jobs.ts): #6 every component known and high
+// confidence, #5 an unknown salary (medium), #10 two unknown components and low confidence.
+const ALL_KNOWN_JOB_ID = FULL_FACTS_JOB_ID;
+const NOT_STATED_JOB_ID = A_REAL_JOB_ID;
+const LOW_CONFIDENCE_JOB_ID = "00000000-0000-4000-8000-000000000010";
+
+const ANALYSIS_TEXT: Record<
+  (typeof LOCALES)[number],
+  { readonly rows: readonly string[]; readonly notStated: string; readonly lowConfidence: string }
+> = {
+  en: {
+    rows: ["Role and title", "Skills coverage", "Seniority", "Salary", "Languages", "Work mode and employment type"],
+    notStated: "Not stated",
+    lowConfidence: "Confidence: low",
+  },
+  es: {
+    rows: ["Rol y cargo", "Cobertura de habilidades", "Seniority", "Salario", "Idiomas", "Modalidad y tipo de empleo"],
+    notStated: "No indicado",
+    lowConfidence: "Confianza: baja",
+  },
+  pt: {
+    rows: [
+      "Função e cargo",
+      "Cobertura de habilidades",
+      "Senioridade",
+      "Salário",
+      "Idiomas",
+      "Modalidade e tipo de contratação",
+    ],
+    notStated: "Não informado",
+    lowConfidence: "Confiança: baixa",
+  },
+};
+
+for (const locale of LOCALES) {
+  test.describe(`Job detail, our analysis (${locale})`, () => {
+    // eslint-disable-next-line security/detect-object-injection -- `locale` is one of the three constants above.
+    const text = ANALYSIS_TEXT[locale];
+    for (const viewport of VIEWPORTS.filter((v) => v.width !== 360)) {
+      test(`${viewport.label}: six rows in order, the explanation, no 'Not stated' when all is known`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(jobUrl(locale, ALL_KNOWN_JOB_ID));
+        const rows = page.locator("[data-row]");
+        await expect(rows).toHaveCount(6);
+        for (const [i, label] of text.rows.entries()) {
+          await expect(rows.nth(i)).toContainText(label);
+          await expect(rows.nth(i)).toContainText(/\d \/ \d/);
+        }
+        await expect(page.getByText(/work at the/)).toBeVisible();
+        await expect(page.getByText(text.notStated)).toHaveCount(0);
+        const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+        }));
+        expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      });
+
+      test(`${viewport.label}: an unknown component says it is not stated, the bar stays`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(jobUrl(locale, NOT_STATED_JOB_ID));
+        await expect(page.getByText(text.notStated)).toHaveCount(1);
+        await expect(page.locator("[data-row]").nth(3)).toContainText(text.notStated);
+        await expect(page.locator("[data-row] .bg-accent")).toHaveCount(6);
+      });
+
+      test(`${viewport.label}: low confidence is said in the page's language`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.goto(jobUrl(locale, LOW_CONFIDENCE_JOB_ID));
+        await expect(page.getByText(text.lowConfidence)).toBeVisible();
+      });
+    }
+
+    test("phone: 'Score breakdown' is open and holds the six rows; desktop has no details", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(jobUrl(locale, ALL_KNOWN_JOB_ID));
+      const details = page.locator("details").filter({ has: page.locator("[data-row]") });
+      await expect(details).toHaveJSProperty("open", true);
+      await expect(details.locator("[data-row]")).toHaveCount(6);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(page.locator("details").filter({ has: page.locator("[data-row]") })).toHaveCount(0);
     });
   });
 }

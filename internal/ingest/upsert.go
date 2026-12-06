@@ -476,6 +476,11 @@ func writeFeaturesRow(
 			return fmt.Errorf("ingest: upsert %s: count places: %w", rawURL, err)
 		}
 	}
+	if read != nil && len(read.unknownSkills) > 0 {
+		if err := txq.CountUnknownSkillTerms(ctx, read.unknownSkills); err != nil {
+			return fmt.Errorf("ingest: upsert %s: count skill terms: %w", rawURL, err)
+		}
+	}
 	return nil
 }
 

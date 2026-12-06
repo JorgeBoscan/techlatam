@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/taxonomy/skill_labels.json",
+  "title": "taxonomy/skill_labels.yaml",
+  "description": "Optional. The words people see for a skill, per language (en, es, pt), keyed by the canonical name in taxonomy/skills.yaml. A skill with no entry, or a language with no label, is shown by its canonical name. Kept in its own file so taxonomy/skills.yaml stays a plain list of names, which the parser reads.",
+  "type": "object",
+  "maxProperties": 100000,
+  "propertyNames": { "minLength": 1, "maxLength": 100 },
+  "additionalProperties": {
+    "type": "object",
+    "minProperties": 1,
+    "additionalProperties": false,
+    "properties": {
+      "en": { "type": "string", "minLength": 1, "maxLength": 100 },
+      "es": { "type": "string", "minLength": 1, "maxLength": 100 },
+      "pt": { "type": "string", "minLength": 1, "maxLength": 100 }
+    }
+  }
+}

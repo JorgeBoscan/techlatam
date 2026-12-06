@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/taxonomy"
 )
 
 const (
@@ -18,6 +20,9 @@ const (
 	weightsSchema = "data/scoring/weights"
 	maxTotal      = 100
 	englishLocale = "en"
+
+	// shareTolerance is how far two shares that must add up to 1 may be from it (float text in a data file).
+	shareTolerance = 1e-9
 )
 
 // Component keys, in the fixed order of every Analysis. They match the six
@@ -57,6 +62,39 @@ type Config struct {
 	SeniorityLevels []string                     `json:"seniority_levels"`
 	Params          Params                       `json:"params"`
 	Why             map[string]map[string]string `json:"why"`
+	// Personalization is optional: nil means the maxima are the family's for every user.
+	Personalization *Personalization `json:"personalization"`
+	// Vocab is the skills vocabulary (taxonomy/*.yaml); empty when the data has none. Never nil after Load.
+	Vocab *taxonomy.Vocabulary `json:"-"`
+}
+
+// Personalization turns a user's discards into component multipliers (FR-009): each discard of a reason lowers
+// the multiplier of the component the reason maps to by Step, kept between Floor and Cap.
+type Personalization struct {
+	Step    float64           `json:"step"`
+	Floor   float64           `json:"floor"`
+	Cap     float64           `json:"cap"`
+	Reasons map[string]string `json:"reasons"` // discard reason -> component key
+}
+
+// SkillsParams are the shares of skills coverage that the required and the nice-to-have skills decide.
+type SkillsParams struct {
+	RequiredShare float64 `json:"required_share"`
+	NiceShare     float64 `json:"nice_share"`
+	// YearsStepShare is the share of a required skill's credit lost per year the profile has fewer than the
+	// job asks; absent: years are not compared.
+	YearsStepShare *float64 `json:"years_step_share"`
+}
+
+// LanguagesParams: how much one level below the required one costs, and the levels in order.
+type LanguagesParams struct {
+	LevelStepShare float64  `json:"level_step_share"`
+	Levels         []string `json:"levels"`
+}
+
+// EmploymentParams maps a job's hiring model (employee, contractor, eor) to a profile employment type.
+type EmploymentParams struct {
+	HiringModelMap map[string]string `json:"hiring_model_map"`
 }
 
 // Params are the scorer's tunable numbers.
@@ -66,7 +104,11 @@ type Params struct {
 	SalaryNearShare      float64            `json:"salary_near_share"`
 	PeriodFactors        map[string]float64 `json:"period_factors"`
 	SeniorityMaxDistance int                `json:"seniority_max_distance"`
-	Confidence           struct {
+	// Skills, Languages and Employment are optional blocks; nil switches the feature off (today's behaviour).
+	Skills     *SkillsParams     `json:"skills"`
+	Languages  *LanguagesParams  `json:"languages"`
+	Employment *EmploymentParams `json:"employment"`
+	Confidence struct {
 		High   float64 `json:"high"`
 		Medium float64 `json:"medium"`
 	} `json:"confidence"`
@@ -110,6 +152,10 @@ func Load(fsys fs.FS, v *schema.Validator) (*Config, error) {
 		return nil, fmt.Errorf("%s: %w", weightsFile, err)
 	}
 
+	if c.Vocab, err = taxonomy.Load(fsys, v); err != nil {
+		return nil, err
+	}
+
 	return &c, nil
 }
 
@@ -141,8 +187,36 @@ func (c *Config) check() error {
 		return errors.New("params.confidence: medium is above high")
 	}
 
+	return c.checkBlocks()
+}
+
+// checkBlocks holds the rules of the optional blocks and of the templates that JSON Schema cannot express.
+func (c *Config) checkBlocks() error {
+	if sk := c.Params.Skills; sk != nil && math.Abs(sk.RequiredShare+sk.NiceShare-1) > shareTolerance {
+		return errors.New("params.skills: required_share and nice_share do not add up to 1")
+	}
+
+	if pz := c.Personalization; pz != nil && (pz.Floor > 1 || pz.Cap < 1) {
+		return errors.New("personalization: floor must be at most 1 and cap at least 1")
+	}
+
+	return c.checkTemplates()
+}
+
+// checkTemplates asks every locale for the templates the scorer needs, including the filter reasons of the
+// optional blocks that are present.
+func (c *Config) checkTemplates() error {
+	keys := slices.Clone(whyKeys)
+	if c.Params.Languages != nil {
+		keys = append(keys, "reason_"+FilterLanguage)
+	}
+
+	if c.Params.Employment != nil {
+		keys = append(keys, "reason_"+FilterEmploymentType)
+	}
+
 	for _, locale := range whyLocales {
-		for _, key := range whyKeys {
+		for _, key := range keys {
 			if strings.TrimSpace(c.Why[locale][key]) == "" {
 				return fmt.Errorf("why.%s: template %q is missing", locale, key)
 			}

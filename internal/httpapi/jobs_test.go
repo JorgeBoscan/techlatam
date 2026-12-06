@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	jobsCV = `{"schema":"profile.v1","role_families":["software_engineering"],"target_titles":["Backend Engineer"],` +
+	jobsCV = `{"schema":"profile.v1","role_families":["engineering"],"target_titles":["Backend Engineer"],` +
 		`"seniority":"senior","skills":[{"name":"Go"},{"name":"Postgres"},{"name":"Kubernetes"}]}`
 	jobsPrefs = `{"country":"CL","work_modes":["remote"]}`
 )
@@ -294,10 +294,13 @@ func TestJobs_PagesAndFilters(t *testing.T) {
 // cover, gives English.
 func TestJobs_WhyFollowsTheLocaleParameter(t *testing.T) {
 	f := newAPI(t, 24*time.Hour)
-	id := f.seedJob("Senior Backend Engineer", "Go and Postgres on AWS", "remote")
+	id := f.seedFeatures("Senior Backend Engineer", "Go and Postgres on AWS", nil, parse.Features{
+		WorkMode: parse.Field{Value: "remote"}, Seniority: parse.Field{Value: "senior"},
+		Skills: parse.Skills{Required: []parse.Field{{Value: "Go"}, {Value: "PostgreSQL"}}},
+	})
 	f.saveProfile()
 
-	want := map[string]string{"es": "Tienes", "pt": "Você tem", "fr": "Matches", "": "Matches"}
+	want := map[string]string{"es": "Cumple", "pt": "Atende", "fr": "Matches", "": "Matches"}
 
 	for locale, want := range want {
 		q := ""
@@ -671,3 +674,68 @@ func decodeRaw(t *testing.T, body []byte) []map[string]any {
 func asMap(v any) map[string]any { m, _ := v.(map[string]any); return m }
 
 func ptr[T any](v T) *T { return &v }
+
+// FR-008: the analysis carries the six components with their state, in the scorer's order, and the skills
+// summary for a job that lists required skills; a job that lists none has no skills object and its skills row is
+// unknown.
+func TestJobs_AnalysisComponentsAndSkillsSummary(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	with := f.seedFeatures("Senior Backend Engineer", "Go", nil, parse.Features{
+		WorkMode: parse.Field{Value: "remote"}, Seniority: parse.Field{Value: "senior"},
+		Skills: parse.Skills{Required: []parse.Field{{Value: "Go"}, {Value: "PostgreSQL"}, {Value: "Terraform"}}},
+	})
+	without := f.seedJob("Senior Frontend Engineer", "React", "remote")
+
+	f.saveProfile()
+
+	analysis := func(id uuid.UUID) map[string]any {
+		var one map[string]any
+		if err := json.Unmarshal(f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs/"+id.String(), "").Body.Bytes(),
+			&one); err != nil {
+			t.Fatal(err)
+		}
+
+		return asMap(one["analysis"])
+	}
+
+	a := analysis(with)
+	wantKeys := []string{"role_title", "skills", "seniority", "salary", "languages", "work_mode_type"}
+	comps, _ := a["components"].([]any)
+
+	if len(comps) != len(wantKeys) {
+		t.Fatalf("components = %v, want the six", a["components"])
+	}
+
+	points, max := 0.0, 0.0
+
+	for i, raw := range comps {
+		c := asMap(raw)
+		if c["key"] != wantKeys[i] {
+			t.Errorf("component %d is %v, want %s", i, c["key"], wantKeys[i])
+		}
+
+		pts, _ := c["points"].(float64)
+		top, _ := c["max"].(float64)
+		points, max = points+pts, max+top
+	}
+
+	if score, _ := a["score"].(float64); points != score || max != 100 {
+		t.Errorf("components add up to %v of %v, score %v", points, max, a["score"])
+	}
+
+	// The profile holds Go and Postgres (an alias of PostgreSQL), not Terraform.
+	wantSkills := map[string]any{"matched": 2.0, "total": 3.0, "missing": []any{"Terraform"}}
+	if !reflect.DeepEqual(a["skills"], wantSkills) {
+		t.Errorf("skills = %v, want %v", a["skills"], wantSkills)
+	}
+
+	b := analysis(without)
+	if _, ok := b["skills"]; ok {
+		t.Errorf("a job with no required skills has skills %v", b["skills"])
+	}
+
+	bComps, _ := b["components"].([]any)
+	if c := asMap(bComps[1]); c["key"] != "skills" || c["state"] != "unknown" {
+		t.Errorf("skills component of a job listing none = %v, want unknown", c)
+	}
+}

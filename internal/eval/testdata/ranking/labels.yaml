@@ -1,0 +1,10 @@
+# Hand labels for jobs.yaml, judged as a careful recruiter would, blind to the scorer.
+# Any job not listed for a persona is not relevant to it.
+engineer_cl:
+  relevant: [j001, j002, j003, j004, j005, j006, j007, j016, j018, j021, j024, j025]
+designer_br:
+  relevant: [j030, j031, j032, j040, j042, j044, j045, j049, j051, j052]
+sales_mx:
+  relevant: [j053, j054, j055, j059, j065, j066, j069, j070, j072]
+data_engineer_co:
+  relevant: [j073, j074, j077, j083, j084, j087, j090, j092, j093]
