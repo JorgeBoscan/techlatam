@@ -2,9 +2,10 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { t } from "@/i18n/dictionaries";
 import { formatDate } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
-import { type CountryStats, isPublished } from "@/lib/country-stats";
+import { type CountryStats, hasCountryNumbers, isPublished } from "@/lib/country-stats";
 
 import { PageMain, pageTitleClass } from "../content-page";
+import { NoNumbersCard } from "../no-numbers-card";
 import { BreakdownSection } from "./breakdown-section";
 import { CompaniesCard } from "./companies-card";
 import { CountryPageCta } from "./cta";
@@ -52,10 +53,39 @@ export function CountryPageContent({
             {paragraph}
           </p>
         ))}
-        <p className="m-0 text-[13px] leading-[1.6] text-muted">
-          {t(locale, "countries", "page.updated", { date: updatedDate })}
-        </p>
+        {hasCountryNumbers() ? (
+          <p className="m-0 text-[13px] leading-[1.6] text-muted">
+            {t(locale, "countries", "page.updated", { date: updatedDate })}
+          </p>
+        ) : null}
       </header>
+      {hasCountryNumbers() ? (
+        <CountryFigures locale={locale} country={country} />
+      ) : (
+        <>
+          <NoNumbersCard
+            heading={t(locale, "countries", "noNumbers.heading")}
+            body={t(locale, "countries", "noNumbers.body")}
+          />
+          <div className="flex flex-wrap items-start gap-4">
+            <CountryPageCta locale={locale} />
+          </div>
+        </>
+      )}
+    </PageMain>
+  );
+}
+
+/** Every figure on the page; shown only when the build has real country numbers. */
+function CountryFigures({
+  locale,
+  country,
+}: {
+  readonly locale: Locale;
+  readonly country: CountryStats;
+}): React.ReactElement {
+  return (
+    <>
       <StatCardsRow locale={locale} country={country} />
       <BreakdownSection locale={locale} country={country} />
       <div className="flex flex-wrap items-start gap-4">
@@ -63,6 +93,6 @@ export function CountryPageContent({
         <CountryPageCta locale={locale} />
       </div>
       <OtherCountries locale={locale} country={country} />
-    </PageMain>
+    </>
   );
 }

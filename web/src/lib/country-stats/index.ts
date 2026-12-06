@@ -20,10 +20,9 @@ import { formatViolations, validateConfig, validateCountriesFile } from "./valid
 
 const file = countriesData as unknown as CountriesFile;
 
-// Shape-only (no fs): this module is imported by `locale-menu.tsx`, a
-// client component (the T047 slug-mapping seam), and a `node:fs` import
-// anywhere in that graph breaks Turbopack's client bundler outright
-// ("the chunking context does not support external modules"). The
+// Shape-only (no fs). Server-only: client components import `country-routes.ts`
+// instead (slugs only), so the country numbers and company names never reach a
+// client bundle; don't import this module from a "use client" file. The
 // filesystem-dependent published-intro check (T043 step 6) runs
 // separately, build-only, in `src/app/[locale]/(public)/country/
 // route-helpers.tsx` — see validate-intro.ts's header comment.
@@ -40,11 +39,39 @@ assertValidAtModuleLoad(file);
 
 const config = file.config;
 
+export { COUNTRY_PATH_SEGMENT, mapCountrySlugForLocale } from "./country-routes";
 export type { CountryStats, TopCompany } from "./types";
 
-/** Every country in the fixture, published and unpublished (routes must still be generated for both — F19). */
+/**
+ * Whether this build has real country numbers. Not yet in a deploy build: `stats` does not write
+ * countries.json, and web/fixtures/countries.json is invented test data, so a deploy (DEPLOY_BUILD=1) builds
+ * every country with no numbers: unpublished (noindex, out of the sitemap), "No numbers yet" on its page, and
+ * no country rows on the Coverage page (maintainer, 2026-12-05). Local, test and e2e builds use the fixture.
+ */
+// ponytail: switches on DEPLOY_BUILD alone; read a COUNTRIES_STATS_FILE here once `stats countries` exists.
+export function hasCountryNumbers(): boolean {
+  return process.env.DEPLOY_BUILD !== "1";
+}
+
+function withoutNumbers(country: CountryStats): CountryStats {
+  return {
+    iso2: country.iso2,
+    names: country.names,
+    slugs: country.slugs,
+    updated: country.updated,
+    eligible_jobs: 0,
+    by_work_mode: {},
+    by_role_family: {},
+    top_companies: [],
+    salaried_jobs: 0,
+    english_required_share: 0,
+    employment_split: { employee: 0, contractor: 0 },
+  };
+}
+
+/** Every country, published and unpublished (routes must still be generated for both — F19). */
 export function allCountries(): readonly CountryStats[] {
-  return file.countries;
+  return hasCountryNumbers() ? file.countries : file.countries.map(withoutNumbers);
 }
 
 /** The day the aggregates were computed (shown as the index's "last updated"). */
@@ -64,36 +91,11 @@ export function hasSalaryRanges(country: Pick<CountryStats, "salaried_jobs" | "s
 
 /** Published countries only (the index listing, the sitemap). */
 export function publishedCountries(): readonly CountryStats[] {
-  return file.countries.filter(isPublished);
+  return allCountries().filter(isPublished);
 }
 
 /** Looks a country up by its slug in one locale. Used by route generation and the 404 path. */
 export function findBySlug(locale: Locale, slug: string): CountryStats | undefined {
   // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
-  return file.countries.find((c) => c.slugs[locale] === slug);
+  return allCountries().find((c) => c.slugs[locale] === slug);
 }
-
-/**
- * Cross-locale slug mapping (T047): given a country's slug in one
- * locale, returns its slug in another. Exported for
- * `src/components/shell/locale-menu.tsx`'s `mapPathForLocale`, which
- * left this exact seam (see that file's "Seam for WP09" comment) —
- * a string-replace of the locale prefix alone would 404 on a country
- * page, since slugs differ per locale (decision row 44).
- */
-export function mapCountrySlugForLocale(fromLocale: Locale, slug: string, toLocale: Locale): string | undefined {
-  const country = findBySlug(fromLocale, slug);
-  // eslint-disable-next-line security/detect-object-injection -- toLocale: Locale is a closed three-member union, never external input.
-  return country?.slugs[toLocale];
-}
-
-/**
- * The URL segment after the locale prefix for each locale's country
- * route (ARCHITECTURE §12.2's three shapes). Config, not a slug — see
- * country-route.ts for the folders that use it.
- */
-export const COUNTRY_PATH_SEGMENT: Record<Locale, string> = {
-  en: "tech-jobs",
-  es: "empleos-tecnologia",
-  pt: "vagas-tecnologia",
-};

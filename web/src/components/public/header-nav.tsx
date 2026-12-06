@@ -2,7 +2,7 @@ import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
-import { COUNTRY_PATH_SEGMENT } from "@/lib/country-stats";
+import { COUNTRY_PATH_SEGMENT } from "@/lib/country-stats/country-routes";
 
 export interface NavItem {
   key: "how" | "countries" | "ai" | "faq";

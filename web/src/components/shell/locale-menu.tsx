@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { t } from "@/i18n/dictionaries";
 import { readStoredLocale, storeLocale, syncStoredLocaleToAccount, useAccountLocale } from "@/i18n/locale-env";
 import { type Locale, localeNativeName, SUPPORTED_LOCALES } from "@/i18n/locales";
-import { COUNTRY_PATH_SEGMENT, mapCountrySlugForLocale } from "@/lib/country-stats";
+import { COUNTRY_PATH_SEGMENT, mapCountrySlugForLocale } from "@/lib/country-stats/country-routes";
 
 import { nameWithVisibleText } from "./accessible-name";
 import { CheckIcon, ChevronDownIcon } from "./icons";

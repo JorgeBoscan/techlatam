@@ -2,12 +2,13 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { t, tPlural } from "@/i18n/dictionaries";
 import { formatDate, formatNumber } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
-import { allCountries } from "@/lib/country-stats";
+import { allCountries, hasCountryNumbers } from "@/lib/country-stats";
 import { type Coverage, isCoverageEmpty } from "@/lib/country-stats/coverage";
 
-import { CARD_CLASS, CARD_HEADING_CLASS, PageMain, pageTitleClass } from "../content-page";
+import { PageMain, pageTitleClass } from "../content-page";
 import { CountryPageCta } from "../country/cta";
 import { StatCard } from "../country/stat-card";
+import { NoNumbersCard } from "../no-numbers-card";
 import { CompaniesCard } from "./companies-card";
 import { CountriesCard } from "./countries-card";
 import { CoverageCard, CoverageRow } from "./coverage-card";
@@ -59,12 +60,7 @@ function BoardsCard({ locale, data }: { readonly locale: Locale; readonly data: 
 }
 
 function EmptyState({ locale }: { readonly locale: Locale }): React.ReactElement {
-  return (
-    <div className={`${CARD_CLASS} gap-2`}>
-      <h2 className={CARD_HEADING_CLASS}>{t(locale, "coverage", "empty.heading")}</h2>
-      <p className="m-0 text-[14px] leading-[1.6] text-muted">{t(locale, "coverage", "empty.body")}</p>
-    </div>
-  );
+  return <NoNumbersCard heading={t(locale, "coverage", "empty.heading")} body={t(locale, "coverage", "empty.body")} />;
 }
 
 function Stats({
@@ -74,7 +70,8 @@ function Stats({
 }: {
   readonly locale: Locale;
   readonly data: Coverage;
-  readonly countries: number;
+  /** Undefined when the build has no real country numbers (a deploy, until `stats` writes countries). */
+  readonly countries: number | undefined;
 }): React.ReactElement {
   const stat = (key: "total" | "countries" | "boards" | "companies", value: number): React.ReactElement => (
     <StatCard
@@ -86,7 +83,7 @@ function Stats({
   return (
     <div className="flex flex-wrap gap-4">
       {stat("total", data.total_open_jobs)}
-      {stat("countries", countries)}
+      {countries === undefined ? null : stat("countries", countries)}
       {stat("boards", data.boards.length)}
       {stat("companies", data.companies.length)}
     </div>
@@ -106,6 +103,8 @@ export function CoveragePageContent({
   readonly data: Coverage;
 }): React.ReactElement {
   const countries = allCountries().filter((c) => c.eligible_jobs > 0);
+  // No real country numbers in this build (a deploy, until `stats` writes countries): no country stat or rows.
+  const withCountries = hasCountryNumbers();
   const empty = isCoverageEmpty(data);
   return (
     <PageMain>
@@ -121,9 +120,9 @@ export function CoveragePageContent({
         <EmptyState locale={locale} />
       ) : (
         <>
-          <Stats locale={locale} data={data} countries={countries.length} />
+          <Stats locale={locale} data={data} countries={withCountries ? countries.length : undefined} />
           <div className="flex flex-wrap items-start gap-4">
-            <CountriesCard locale={locale} countries={countries} />
+            {withCountries ? <CountriesCard locale={locale} countries={countries} /> : null}
             <BoardsCard locale={locale} data={data} />
           </div>
           <CompaniesCard locale={locale} companies={data.companies} />

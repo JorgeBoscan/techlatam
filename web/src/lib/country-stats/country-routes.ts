@@ -1,0 +1,35 @@
+// Country routes for client components (the locale menu, the header): the URL segment per locale and the
+// cross-locale slug mapping. It reads only `country-slugs.json` (iso2 and slugs, no numbers and no company
+// names), so the country statistics never reach a client bundle; `index.ts` holds those and is server-only.
+// `country-routes.test.ts` pins `country-slugs.json` to the countries file.
+import type { Locale } from "../../i18n/locales";
+import countrySlugs from "./country-slugs.json";
+
+interface CountrySlugs {
+  readonly iso2: string;
+  readonly slugs: Readonly<Record<Locale, string>>;
+}
+
+const slugs: readonly CountrySlugs[] = countrySlugs;
+
+/**
+ * The URL segment after the locale prefix for each locale's country route (ARCHITECTURE §12.2's three
+ * shapes). Config, not a slug — see country-route.ts for the folders that use it.
+ */
+export const COUNTRY_PATH_SEGMENT: Record<Locale, string> = {
+  en: "tech-jobs",
+  es: "empleos-tecnologia",
+  pt: "vagas-tecnologia",
+};
+
+/**
+ * Cross-locale slug mapping (T047): given a country's slug in one locale, returns its slug in another.
+ * Used by `src/components/shell/locale-menu.tsx`'s `mapPathForLocale`: slugs differ per locale, so a
+ * string-replace of the locale prefix alone would 404 on a country page (decision row 44).
+ */
+export function mapCountrySlugForLocale(fromLocale: Locale, slug: string, toLocale: Locale): string | undefined {
+  // eslint-disable-next-line security/detect-object-injection -- Locale is a closed three-member union, never external input.
+  const country = slugs.find((c) => c.slugs[fromLocale] === slug);
+  // eslint-disable-next-line security/detect-object-injection -- Locale is a closed three-member union, never external input.
+  return country?.slugs[toLocale];
+}

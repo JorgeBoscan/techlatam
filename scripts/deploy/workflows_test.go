@@ -19,6 +19,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// runnerTemp stands in for ${{ runner.temp }}.
+const runnerTemp = "/runner-temp"
+
 var deployEnvs = []deployEnv{
 	{"deploy-dev.yml", "DEV", "dev"},
 	{"deploy-prod.yml", "PROD", "prod"},
@@ -170,7 +173,7 @@ func deployJob(t testing.TB, w workflowFile) jobDef {
 	return j
 }
 
-// expand replaces ${{ vars.X }}, ${{ env.X }} and ${{ github.run_id }}; any
+// expand replaces ${{ vars.X }}, ${{ env.X }}, ${{ github.run_id }} and ${{ runner.temp }}; any
 // other expression fails the test, so a step cannot hide behind one.
 func expand(t testing.TB, in string, vars, env map[string]string) string {
 	t.Helper()
@@ -187,6 +190,8 @@ func expand(t testing.TB, in string, vars, env map[string]string) string {
 			return env[strings.TrimPrefix(expr, "env.")]
 		case expr == "github.run_id":
 			return "1"
+		case expr == "runner.temp":
+			return runnerTemp
 		}
 		t.Fatalf("expression %q is not one the test can evaluate", expr)
 		return ""
@@ -426,6 +431,45 @@ func TestDeployWorkflowsWebsiteBuildSeesDeployBuildAndTheThreeAddresses(t *testi
 	}
 }
 
+// The site's Coverage numbers come from this environment's database: the stats step reads the same direct
+// parameter as the migrations and writes the file the build is pointed at, so a deploy never builds from
+// the invented fixture (DEPLOY_BUILD=1 fails without COVERAGE_STATS_FILE).
+func TestDeployWorkflowsWebsiteBuildReadsThisEnvironmentsStats(t *testing.T) {
+	for _, d := range deployEnvs {
+		t.Run(d.lower, func(t *testing.T) {
+			w, _ := readWorkflow(t, d.file)
+			job := deployJob(t, w)
+			sb, _, _ := walk(t, d, deployVars, "")
+			si := job.indexOf(runContains("cmd/stats coverage"))
+			bi := job.indexOf(runContains("npm run build"))
+			mi := job.indexOf(runContains("goose"))
+			if si < 0 || bi < 0 || mi < 0 {
+				t.Fatalf("stats %d, build %d, migrate %d: a step is missing", si, bi, mi)
+			}
+			statsEnv := effectiveEnv(t, w, job, job.Steps[si], sb.githubEnv())
+			param := "/techlatam/" + d.lower + "/database_url_direct"
+			if statsEnv["DATABASE_URL_PARAMETER"] != param {
+				t.Errorf("stats reads DATABASE_URL_PARAMETER=%q, want %q", statsEnv["DATABASE_URL_PARAMETER"], param)
+			}
+			if !strings.Contains(job.Steps[mi].script(), param) {
+				t.Errorf("the migrations no longer read %s; the stats step must use the same parameter", param)
+			}
+			file := runnerTemp + "/stats/coverage.json"
+			if got := expand(t, job.Steps[si].script(), deployVars, nil); !strings.Contains(got, "-out \""+file+"\"") {
+				t.Errorf("stats does not write %s", file)
+			}
+			buildEnv := effectiveEnv(t, w, job, job.Steps[bi], sb.githubEnv())
+			if buildEnv["COVERAGE_STATS_FILE"] != file {
+				t.Errorf(
+					"the website build sees COVERAGE_STATS_FILE=%q, want %q",
+					buildEnv["COVERAGE_STATS_FILE"],
+					file,
+				)
+			}
+		})
+	}
+}
+
 func TestDeployWorkflowsWebsiteBuildSeesItsOwnEnvironmentsCognitoSettings(t *testing.T) {
 	for _, d := range deployEnvs {
 		t.Run(d.lower, func(t *testing.T) {
@@ -534,9 +578,11 @@ func TestDeployWorkflowsOrder(t *testing.T) {
 			job := deployJob(t, w)
 			idx := map[string]int{
 				"addresses": job.indexOf(runContains("scripts/deploy/addresses.sh")),
-				"build":     job.indexOf(runContains("npm run build")),
 				"creds":     job.indexOf(usesPrefix("aws-actions/configure-aws-credentials")),
 				"migrate":   job.indexOf(runContains("goose")),
+				"stats":     job.indexOf(runContains("cmd/stats coverage")),
+				"build":     job.indexOf(runContains("npm run build")),
+				"lambda":    job.indexOf(runContains("aws lambda")),
 				"upload":    job.indexOf(runContains("scripts/deploy/upload-site.sh")),
 				"check":     job.indexOf(runContains("scripts/deploy/check-services.sh")),
 			}
@@ -545,7 +591,9 @@ func TestDeployWorkflowsOrder(t *testing.T) {
 					t.Fatalf("no %s step", k)
 				}
 			}
-			order := []string{"addresses", "build", "creds", "migrate", "upload", "check"}
+			// The site is built from this environment's stats, so after credentials, migrations and the
+			// stats step, and before any code step: a build failure leaves only the schema ahead (tolerated).
+			order := []string{"addresses", "creds", "migrate", "stats", "build", "lambda", "upload", "check"}
 			for i := 1; i < len(order); i++ {
 				if idx[order[i-1]] >= idx[order[i]] {
 					t.Errorf(
@@ -599,8 +647,8 @@ func TestDeployWorkflowsLimitsAndPermissions(t *testing.T) {
 			if i < 0 {
 				t.Fatal("no credentials step")
 			}
-			if got := fmt.Sprint(job.Steps[i].With["role-duration-seconds"]); got != "900" {
-				t.Errorf("role-duration-seconds = %s, want 900", got)
+			if got := fmt.Sprint(job.Steps[i].With["role-duration-seconds"]); got != "1800" {
+				t.Errorf("role-duration-seconds = %s, want 1800 (the site build runs inside the window)", got)
 			}
 		})
 	}
