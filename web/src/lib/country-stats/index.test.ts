@@ -16,17 +16,29 @@ import type { CountryStats } from "./types";
 // publishes a thin page or hides a real salary range.
 describe("isPublished (min_jobs boundary)", () => {
   const minJobs = 20; // web/fixtures/countries.json's config.min_jobs
+  const iso2 = "MX"; // has its introduction in all three locales (content/countries/)
 
   it("is published exactly at the threshold", () => {
-    expect(isPublished({ eligible_jobs: minJobs })).toBe(true);
+    expect(isPublished({ iso2, eligible_jobs: minJobs })).toBe(true);
   });
 
   it("is not published one below the threshold", () => {
-    expect(isPublished({ eligible_jobs: minJobs - 1 })).toBe(false);
+    expect(isPublished({ iso2, eligible_jobs: minJobs - 1 })).toBe(false);
   });
 
   it("is published one above the threshold", () => {
-    expect(isPublished({ eligible_jobs: minJobs + 1 })).toBe(true);
+    expect(isPublished({ iso2, eligible_jobs: minJobs + 1 })).toBe(true);
+  });
+});
+
+// Maintainer, 2026-12-06: published needs min_jobs AND the introduction in all three locales.
+describe("isPublished (introduction)", () => {
+  it("is not published above min_jobs when the country has no introduction", () => {
+    expect(isPublished({ iso2: "HT", eligible_jobs: 500 })).toBe(false);
+  });
+
+  it("is published above min_jobs when the introduction is there in all three locales", () => {
+    expect(isPublished({ iso2: "BR", eligible_jobs: 500 })).toBe(true);
   });
 });
 

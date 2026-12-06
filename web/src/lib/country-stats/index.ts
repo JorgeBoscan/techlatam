@@ -16,12 +16,12 @@
 import type { Locale } from "../../i18n/locales";
 import { countriesFile } from "./countries-source";
 import type { CountryStats } from "./types";
+import { hasIntro } from "./validate-intro";
 
 // Server-only, and build-time: the countries file is read from disk in a deploy build (countries-source.ts).
 // Client components import `country-routes.ts` instead (slugs only), so the country numbers and company names
-// never reach a client bundle; don't import this module from a "use client" file. The filesystem-dependent
-// published-intro check (T043 step 6) runs separately, build-only, in `src/app/[locale]/(public)/country/
-// route-helpers.tsx` — see validate-intro.ts's header comment.
+// never reach a client bundle; don't import this module from a "use client" file. It reads the country
+// introductions from disk too (validate-intro.ts), since they are part of publication.
 
 export { COUNTRY_PATH_SEGMENT } from "./country-routes";
 export type { CountryStats, TopCompany } from "./types";
@@ -46,9 +46,12 @@ export function generatedDate(): string {
   return countriesFile().generated;
 }
 
-/** data-model.md invariant 3: published iff eligible_jobs >= config.min_jobs. The one and only definition. */
-export function isPublished(country: Pick<CountryStats, "eligible_jobs">): boolean {
-  return country.eligible_jobs >= countriesFile().config.min_jobs;
+/**
+ * data-model.md invariant 3: published iff eligible_jobs >= config.min_jobs AND the country has its introduction
+ * in all three locales (maintainer, 2026-12-06). The one and only definition.
+ */
+export function isPublished(country: Pick<CountryStats, "eligible_jobs" | "iso2">): boolean {
+  return country.eligible_jobs >= countriesFile().config.min_jobs && hasIntro(country.iso2);
 }
 
 /** data-model.md invariant 3: salary ranges render only when salaried_jobs >= config.min_salaried_jobs. */
