@@ -22,6 +22,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/JorgeBoscan/techlatam"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 )
 
@@ -442,6 +443,10 @@ func TestRun_DevModeCompletesAHandshake(t *testing.T) {
 	defer func() { _ = session.Close() }()
 	if got := session.InitializeResult().ServerInfo.Name; got != serverName {
 		t.Errorf("server name %q, want %q", got, serverName)
+	}
+	// One version everywhere: the MCP server reports the release in VERSION, as /healthz does.
+	if got := session.InitializeResult().ServerInfo.Version; got != techlatam.Version {
+		t.Errorf("server version %q, want the release %q from VERSION", got, techlatam.Version)
 	}
 }
 

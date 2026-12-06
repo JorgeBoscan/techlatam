@@ -17,14 +17,17 @@ package main
 import (
 	"io"
 	"log/slog"
+
+	"github.com/JorgeBoscan/techlatam"
 )
 
-// serverName and serverVersion are this mission's MCP server identity,
-// shown to a connecting client (docs/ARCHITECTURE.md §11).
-const (
-	serverName    = "techlatam-mcp"
-	serverVersion = "0.1.0-dev"
-)
+// serverName is the MCP server's name, shown to a connecting client
+// (docs/ARCHITECTURE.md §11).
+const serverName = "techlatam-mcp"
+
+// serverVersion is the release in VERSION, the same one /healthz reports: one
+// version everywhere.
+var serverVersion = techlatam.Version
 
 // newLogger returns the structured JSON logger every entrypoint in this
 // command uses (docs/ARCHITECTURE.md §17). Never log a credential or a
