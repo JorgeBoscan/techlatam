@@ -1,0 +1,3 @@
+Trinidad and Tobago has a small but growing tech community, built around freelancers and some local startups. Most of it is in Port of Spain, with some activity in San Fernando. The country uses UTC−4 all year, with no daylight saving time. English is the official language. The currency is the Trinidad and Tobago dollar.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Trinidad and Tobago can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

@@ -1,0 +1,3 @@
+Puerto Rico, territorio de Estados Unidos, tiene una comunidad tecnológica y de startups en crecimiento, concentrada en el área metropolitana de San Juan. La isla usa UTC−4 todo el año, sin horario de verano. El español y el inglés son idiomas oficiales. La moneda es el dólar estadounidense.
+
+Como Puerto Rico forma parte de Estados Unidos, las empresas estadounidenses a menudo contratan a quienes viven allí como empleados regulares; otros trabajan como independientes. Los detalles dependen de las normas tributarias y laborales locales. Esta página muestra, en cifras agregadas que se actualizan a diario, los empleos remotos en tecnología a los que pueden aplicar quienes viven en Puerto Rico. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.

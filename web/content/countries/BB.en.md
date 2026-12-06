@@ -1,0 +1,3 @@
+Barbados has a small but growing tech community, made up mostly of freelancers and small local firms. Most of it is in and around Bridgetown, the capital. The island uses UTC−4 all year, with no daylight saving time. English is the official language. The currency is the Barbadian dollar, which is pegged to the US dollar.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Barbados can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

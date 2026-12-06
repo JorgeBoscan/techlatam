@@ -1,0 +1,3 @@
+Puerto Rico, a US territory, has a growing tech and startup community, concentrated in the San Juan metropolitan area. The island uses UTC−4 all year, with no daylight saving time. Spanish and English are both official languages. The currency is the US dollar.
+
+Because Puerto Rico is part of the United States, US companies often hire people there as regular US employees; others work as independent contractors. Details depend on local tax and employment rules. This page shows the remote technology roles people living in Puerto Rico can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

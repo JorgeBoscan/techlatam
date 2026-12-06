@@ -1,0 +1,3 @@
+O Paraguai tem uma comunidade de tecnologia pequena, mas em crescimento, concentrada principalmente em Assunção e na região metropolitana. O país usa UTC−3 o ano todo. O espanhol e o guarani são oficiais e amplamente falados, e muita gente alterna entre os dois no dia a dia. A moeda é o guarani.
+
+Quem trabalha remotamente para empresas estrangeiras costuma emitir notas para elas como prestador independente ou ser contratado por meio de um employer of record; os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram no Paraguai. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

@@ -1,7 +1,8 @@
 // WP10 (T049–T052) — the mechanically checkable part of the country
 // introductions in `web/content/countries/**`. The editorial quality of
 // the prose is not checkable here; it is what C-013's maintainer
-// sign-off is for, and the files carry a draft marker saying so.
+// sign-off was for (given 2026-12-06, docs/DECISIONS.md), after which
+// the draft markers were removed.
 //
 // This file lives under `scripts/__tests__/` rather than next to the
 // content it checks because `vitest.config.ts` only collects
@@ -24,15 +25,16 @@ import { SUPPORTED_LOCALES } from "@/i18n/locales";
 import { publishedCountries } from "@/lib/country-stats";
 import { hasIntro, validateIntroSets } from "@/lib/country-stats/validate-intro";
 
-/** The draft marker every file opens with (T052). Identical in all twelve files; WP09's renderer strips it before rendering. */
-const DRAFT_MARKER =
-  "<!-- DRAFT: awaiting the maintainer sign-off required by C-013. Not reviewed, not approved for publication. -->";
+/** The signed-off files carry no draft marker or other HTML comment: each starts with its first paragraph. */
+function hasMarker(raw: string): boolean {
+  return raw.includes("DRAFT") || raw.includes("<!--") || !raw.startsWith(raw.trimStart());
+}
 
 const CONTENT_DIR = join(process.cwd(), "content/countries");
 
-/** T049 validation: "never state a figure in the prose" — any digit in the rendered prose is a violation. */
+/** T049 validation: "never state a figure in the prose" — any digit outside a UTC offset (e.g. "UTC−3") is a violation. */
 function hasDigit(prose: string): boolean {
-  return /\d/u.test(prose);
+  return /\d/u.test(prose.replace(/UTC−\d+/gu, ""));
 }
 
 function readRaw(iso2: string, locale: string): string {
@@ -50,11 +52,11 @@ describe("country introductions", () => {
   for (const country of published) {
     for (const locale of SUPPORTED_LOCALES) {
       describe(`${country.iso2}.${locale}`, () => {
-        it("opens with the draft marker", () => {
-          expect(readRaw(country.iso2, locale).startsWith(DRAFT_MARKER)).toBe(true);
+        it("carries no draft marker and starts with its first paragraph", () => {
+          expect(hasMarker(readRaw(country.iso2, locale))).toBe(false);
         });
 
-        it("has prose after the marker", () => {
+        it("has prose", () => {
           expect(countryIntroParagraphs(country.iso2, locale).join(" ").length).toBeGreaterThan(0);
         });
 
@@ -83,8 +85,16 @@ describe("positive controls (the checks above can fire)", () => {
     expect(hasDigit("Around 20 openings are usually listed here.")).toBe(true);
   });
 
-  it("the draft-marker check fails on a file that lacks it", () => {
-    expect("Some introduction without a marker.".startsWith(DRAFT_MARKER)).toBe(false);
+  it("hasDigit allows a UTC offset but still flags a figure next to one", () => {
+    expect(hasDigit("The country uses UTC−3 all year.")).toBe(false);
+    expect(hasDigit("The country uses UTC−3 and has 20 hubs.")).toBe(true);
+  });
+
+  it("the marker check flags a draft marker, any HTML comment and a leading blank line", () => {
+    expect(hasMarker("<!-- DRAFT: not approved. -->\n\nSome introduction.")).toBe(true);
+    expect(hasMarker("<!-- note -->\nSome introduction.")).toBe(true);
+    expect(hasMarker("\nSome introduction.")).toBe(true);
+    expect(hasMarker("Some introduction.\n")).toBe(false);
   });
 
   it("the country-name check fails on the wrong name", () => {

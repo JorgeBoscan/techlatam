@@ -1,0 +1,3 @@
+Cuba has a small tech community, mostly in the capital, Havana; connectivity can vary. The country uses UTC−5, moving to UTC−4 with daylight saving time in the summer months. Spanish is the official language. The currency is the Cuban peso.
+
+International sanctions and payment restrictions limit which foreign companies can hire and pay people in Cuba. Where hiring is possible, people usually work as independent contractors; details depend on local tax and employment rules. This page shows the remote technology roles people living in Cuba can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

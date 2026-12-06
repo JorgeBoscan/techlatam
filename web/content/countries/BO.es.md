@@ -1,0 +1,3 @@
+Bolivia tiene una comunidad tecnológica pequeña pero en crecimiento, sobre todo en La Paz, Santa Cruz de la Sierra y Cochabamba. El país usa UTC−4 todo el año, sin horario de verano. El español es el idioma oficial más hablado, junto con muchas lenguas indígenas que también son oficiales. La moneda es el boliviano.
+
+Quienes trabajan en remoto para empresas extranjeras suelen facturarles como independientes o estar contratados a través de un employer of record; los detalles dependen de las normas tributarias y laborales locales. Esta página muestra, en cifras agregadas que se actualizan a diario, los empleos remotos en tecnología a los que pueden aplicar quienes viven en Bolivia. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.

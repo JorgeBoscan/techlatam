@@ -1,0 +1,3 @@
+Honduras tem uma comunidade de tecnologia pequena, mas em crescimento, centrada na capital, Tegucigalpa, e em San Pedro Sula, a principal cidade industrial e de negócios do país. O país usa UTC−6 o ano todo, sem horário de verão. O idioma oficial é o espanhol. A moeda é a lempira.
+
+Quem trabalha remotamente para empresas estrangeiras costuma emitir notas para elas como prestador independente ou ser contratado por meio de um employer of record; os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram em Honduras. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

@@ -1,0 +1,3 @@
+Costa Rica hosts many nearshore service and tech teams, most of them in San José and the surrounding Central Valley. The country uses UTC−6 all year, with no daylight saving time, close to North American working hours. Spanish is the official language, and the currency is the Costa Rican colón.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Costa Rica can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

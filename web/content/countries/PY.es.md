@@ -1,0 +1,3 @@
+Paraguay tiene una comunidad tecnológica pequeña pero en crecimiento, concentrada sobre todo en Asunción y su área metropolitana. El país usa UTC−3 todo el año. El español y el guaraní son oficiales y ambos se hablan ampliamente, y mucha gente pasa de uno a otro a diario. La moneda es el guaraní.
+
+Quienes trabajan en remoto para empresas extranjeras suelen facturarles como independientes o estar contratados a través de un employer of record; los detalles dependen de las normas tributarias y laborales locales. Esta página muestra, en cifras agregadas que se actualizan a diario, los empleos remotos en tecnología a los que pueden aplicar quienes viven en Paraguay. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.

@@ -1,0 +1,3 @@
+República Dominicana tiene un grupo modesto pero en crecimiento de equipos nearshore de servicios y tecnología, sobre todo en Santo Domingo y también en Santiago de los Caballeros. El país usa UTC−4 todo el año, sin horario de verano. El idioma oficial es el español. La moneda es el peso dominicano.
+
+Quienes trabajan en remoto para empresas extranjeras suelen facturarles como independientes o estar contratados a través de un employer of record; los detalles dependen de las normas tributarias y laborales locales. Esta página muestra, en cifras agregadas que se actualizan a diario, los empleos remotos en tecnología a los que pueden aplicar quienes viven en República Dominicana. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.
