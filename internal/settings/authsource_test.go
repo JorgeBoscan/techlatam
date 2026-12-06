@@ -253,3 +253,33 @@ func TestAuthSource_ACapReadErrorRefusesNewSignUpsOnly(t *testing.T) {
 		t.Errorf("an existing user during a cap read error = %q, %v; want active", again.Status, err)
 	}
 }
+
+// Paused follows the active set's flag; no set or a failed read is not paused (a settings failure must not take
+// the service down; the provider-side caps remain the hard stop).
+func TestAuthSource_Paused(t *testing.T) {
+	s, pool := storeFor(t)
+	src, clk := sourceOn(s)
+	ctx := context.Background()
+	if src.Paused(ctx) {
+		t.Error("no active set must not be paused")
+	}
+	for _, tc := range []struct {
+		line string
+		want bool
+	}{{"paused: true\n", true}, {"paused: false\n", false}, {"paused: true\n", true}} {
+		clk.overTheInterval()
+		files := globalWith(t, "", "max_active_users: 500\n")
+		files["settings/global.yaml"].Data = []byte(
+			strings.Replace(string(files["settings/global.yaml"].Data), "paused: false\n", tc.line, 1),
+		)
+		activate(t, s, files)
+		if got := src.Paused(ctx); got != tc.want {
+			t.Errorf("flag %q: Paused = %v, want %v", tc.line, got, tc.want)
+		}
+	}
+	clk.overTheInterval()
+	pool.Close()
+	if src.Paused(ctx) {
+		t.Error("a failed read must not pause the service")
+	}
+}

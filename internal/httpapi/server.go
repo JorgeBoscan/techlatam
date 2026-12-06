@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -23,6 +24,7 @@ type Server struct {
 	jobs     JobsService
 	tokens   TokenService
 	account  AccountService
+	metrics  AdminMetricsService
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -117,11 +119,12 @@ func NewHandler(impl ServerInterface, middlewares ...MiddlewareFunc) (http.Handl
 	return handler, mux.routes
 }
 
-// Middlewares lists the middlewares in NewHandler's order, so the request
-// runs authn -> AdminGuard -> limits -> kill switch -> handler. authn is
-// auth.Middleware(...) in production.
-func Middlewares(authn MiddlewareFunc) []MiddlewareFunc {
-	return []MiddlewareFunc{KillSwitchMiddleware, LimitsMiddleware, AdminGuard, authn}
+// MiddlewaresWithPause lists the middlewares in NewHandler's order, so the request runs
+// authn -> AdminGuard -> limits -> kill switch -> handler. authn is auth.Middleware(...) in production. While paused
+// reports true, every route outside the allowlist answers 503 (KillSwitch). A nil paused is never paused: only tests
+// pass nil, production always wires the pause.
+func MiddlewaresWithPause(authn MiddlewareFunc, paused func(context.Context) bool) []MiddlewareFunc {
+	return []MiddlewareFunc{KillSwitch(paused), LimitsMiddleware, AdminGuard, authn}
 }
 
 // AdminGuard puts auth.RequireAdmin in front of every /v1/admin/* route and
@@ -151,8 +154,3 @@ func PublicRoutes() map[string]bool {
 // wires real behaviour here (ARCHITECTURE §16 "Admin exemptions" / limits
 // policy). Pass-through only — no rate limiting (C-002).
 func LimitsMiddleware(next http.Handler) http.Handler { return next }
-
-// KillSwitchMiddleware is a seam: the kill-switch mission wires the 503
-// allowlist behaviour here (ARCHITECTURE §16 "Kill switch"). Pass-through
-// only — no 503 switch (C-002).
-func KillSwitchMiddleware(next http.Handler) http.Handler { return next }

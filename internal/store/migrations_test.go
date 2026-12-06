@@ -378,3 +378,52 @@ func TestMigrations_AdminAuditInsertOnlyForApplicationRole(t *testing.T) {
 		t.Fatalf("ROLLBACK TO SAVEPOINT: %v", rbErr)
 	}
 }
+
+// TestMigrations_00015AddsANullableWebActivityColumnAndRollsBack: expand only (a nullable column, nothing
+// removed), and it goes down and up again cleanly.
+func TestMigrations_00015AddsANullableWebActivityColumnAndRollsBack(t *testing.T) {
+	dsn := testDSN(t)
+	ctx := context.Background()
+
+	if err := resetToEmpty(ctx, dsn); err != nil {
+		t.Fatalf("resetToEmpty: %v", err)
+	}
+	if out, _, err := applyMigrations(ctx, dsn); err != nil {
+		t.Fatalf("apply migrations: %v\n%s", err, out)
+	}
+
+	pool, err := newPool(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	nullable := func() (string, bool) {
+		var v string
+		err := pool.QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
+			WHERE table_name = 'users' AND column_name = 'last_web_active_at'`).Scan(&v)
+		return v, err == nil
+	}
+
+	if v, ok := nullable(); !ok || v != "YES" {
+		t.Fatalf("users.last_web_active_at: present %v, nullable %q; want a nullable column", ok, v)
+	}
+
+	// #nosec G204 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
+	down := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "migrations", "postgres", dsn, "down-to", "14")
+	if out, err := down.CombinedOutput(); err != nil {
+		t.Fatalf("goose down-to 14: %v\n%s", err, out)
+	}
+
+	if _, ok := nullable(); ok {
+		t.Fatal("users.last_web_active_at is still there after down")
+	}
+
+	if out, _, err := applyMigrations(ctx, dsn); err != nil {
+		t.Fatalf("apply again: %v\n%s", err, out)
+	}
+
+	if _, ok := nullable(); !ok {
+		t.Fatal("users.last_web_active_at is missing after up again")
+	}
+}

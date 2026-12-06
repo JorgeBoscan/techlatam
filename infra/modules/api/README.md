@@ -247,6 +247,16 @@ pool, never `"*"` (the variable's validation refuses a wildcard). The mcp role
 gets nothing from Cognito. `api.tftest.hcl` asserts exactly those two actions,
 that resource, and the mcp role unchanged.
 
+The api role also has one `ReadOwnBudget` statement when `budget_name` is set (this
+month's AWS spend, v0-21; AGENTS.md outbound exception 4): `budgets:ViewBudget` on
+`arn:aws:budgets::<account>:budget/<budget_name>`, the one budget the environment root
+takes from the cost module's `spend_budget_name` output, never `"*"` (the variable's
+validation refuses a wildcard). With the same condition the api function gets
+`AWS_BUDGET_NAME` and `AWS_ACCOUNT_ID` (the account comes from `aws_caller_identity`),
+both or neither. The mcp role and function get none of it. `DescribeBudget` is free.
+`api.tftest.hcl` asserts the statement, the resource, the env vars and their absence
+without a budget.
+
 ## Suppressed checkov findings
 
 `functions.tf` and `main.tf` carry `checkov:skip` comments, each with an

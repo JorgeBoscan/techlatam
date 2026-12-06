@@ -1,0 +1,50 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+)
+
+// pauseRetryAfter is how long a paused client is told to wait; an operator clears the flag by hand.
+const pauseRetryAfter = "3600"
+
+// pauseAllowlist is what still works while the service is paused (ARCHITECTURE §16 "Spend ceiling"): health, the
+// user's own data rights (see, change, export, delete, pause their account) and the two admin routes that are the way
+// back (the settings refresh clears the flag; the overview shows it). Keys are mux patterns, "METHOD /path".
+var pauseAllowlist = map[string]bool{
+	"GET /healthz":                    true,
+	"GET /v1/me":                      true,
+	"DELETE /v1/me":                   true,
+	"GET /v1/me/settings":             true,
+	"PATCH /v1/me/settings":           true,
+	"GET /v1/me/export":               true,
+	"POST /v1/me/pause":               true,
+	"POST /v1/admin/settings/refresh": true,
+	"GET /v1/admin/metrics":           true,
+}
+
+// KillSwitch answers 503 service_paused to every route outside pauseAllowlist while paused reports true. It never
+// reads the caller's role: an admin is paused like everyone else (AGENTS.md: the kill switch applies to everyone).
+func KillSwitch(paused func(context.Context) bool) MiddlewareFunc {
+	return pauseWhen(paused, func(r *http.Request) bool { return pauseAllowlist[r.Pattern] })
+}
+
+// PauseAll is the same switch with no allowlist, for the MCP server: while paused every request gets the 503.
+func PauseAll(paused func(context.Context) bool) MiddlewareFunc {
+	return pauseWhen(paused, func(*http.Request) bool { return false })
+}
+
+func pauseWhen(paused func(context.Context) bool, allowed func(*http.Request) bool) MiddlewareFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if paused == nil || allowed(r) || !paused(r.Context()) {
+				next.ServeHTTP(w, r)
+
+				return
+			}
+			w.Header().Set("Retry-After", pauseRetryAfter)
+			writeError(w, http.StatusServiceUnavailable, "service_paused",
+				"TechLatam is paused. Your account, settings, export and deletion still work.")
+		})
+	}
+}

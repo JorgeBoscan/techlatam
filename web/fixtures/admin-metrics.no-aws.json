@@ -1,0 +1,367 @@
+{
+  "generated_at": "2026-12-06T14:05:00Z",
+  "status": "running",
+  "jobs": {
+    "open": 18420,
+    "closed_today": 312
+  },
+  "users": {
+    "active": 187,
+    "cap": 500,
+    "waitlist": 42
+  },
+  "weekly_active": {
+    "total": 120,
+    "web": 96,
+    "mcp": 61
+  },
+  "ai_budget": {
+    "spent_usd": 1.37,
+    "budget_usd": 3
+  },
+  "aws_spend": {
+    "month_usd": null,
+    "ceiling_usd": 10,
+    "alert_usd": 5
+  },
+  "service_rating": {
+    "average": 4.6,
+    "reviews": 23
+  },
+  "job_reports": {
+    "open": 7,
+    "oldest_days": 12
+  },
+  "parse_unknown_pct": 8.4,
+  "review_queue": 31,
+  "sources": [
+    {
+      "source": "greenhouse",
+      "jobs": 9120,
+      "status": "ok",
+      "last_run_at": "2026-12-06T13:10:00Z"
+    },
+    {
+      "source": "lever",
+      "jobs": 4310,
+      "status": "ok",
+      "last_run_at": "2026-12-06T13:12:00Z"
+    },
+    {
+      "source": "ashby",
+      "jobs": 2890,
+      "status": "ok",
+      "last_run_at": "2026-12-06T13:15:00Z"
+    },
+    {
+      "source": "getonbrd",
+      "jobs": 2100,
+      "status": "partial",
+      "last_run_at": "2026-12-06T13:02:00Z"
+    }
+  ],
+  "cost_by_day": [
+    {
+      "date": "2026-11-07",
+      "ai_usd": 0.06
+    },
+    {
+      "date": "2026-11-08",
+      "ai_usd": 0.08
+    },
+    {
+      "date": "2026-11-09",
+      "ai_usd": 0.1
+    },
+    {
+      "date": "2026-11-10",
+      "ai_usd": 0.11
+    },
+    {
+      "date": "2026-11-11",
+      "ai_usd": 0.12
+    },
+    {
+      "date": "2026-11-12",
+      "ai_usd": 0.12
+    },
+    {
+      "date": "2026-11-13",
+      "ai_usd": 0.11
+    },
+    {
+      "date": "2026-11-14",
+      "ai_usd": 0.1
+    },
+    {
+      "date": "2026-11-15",
+      "ai_usd": 0.09
+    },
+    {
+      "date": "2026-11-16",
+      "ai_usd": 0.07
+    },
+    {
+      "date": "2026-11-17",
+      "ai_usd": 0.05
+    },
+    {
+      "date": "2026-11-18",
+      "ai_usd": 0.03
+    },
+    {
+      "date": "2026-11-19",
+      "ai_usd": 0.01
+    },
+    {
+      "date": "2026-11-20",
+      "ai_usd": 0
+    },
+    {
+      "date": "2026-11-21",
+      "ai_usd": 0
+    },
+    {
+      "date": "2026-11-22",
+      "ai_usd": 0
+    },
+    {
+      "date": "2026-11-23",
+      "ai_usd": 0.01
+    },
+    {
+      "date": "2026-11-24",
+      "ai_usd": 0.03
+    },
+    {
+      "date": "2026-11-25",
+      "ai_usd": 0.04
+    },
+    {
+      "date": "2026-11-26",
+      "ai_usd": 0.06
+    },
+    {
+      "date": "2026-11-27",
+      "ai_usd": 0.08
+    },
+    {
+      "date": "2026-11-28",
+      "ai_usd": 0.1
+    },
+    {
+      "date": "2026-11-29",
+      "ai_usd": 0.11
+    },
+    {
+      "date": "2026-11-30",
+      "ai_usd": 0.12
+    },
+    {
+      "date": "2026-12-01",
+      "ai_usd": 0.12
+    },
+    {
+      "date": "2026-12-02",
+      "ai_usd": 0.11
+    },
+    {
+      "date": "2026-12-03",
+      "ai_usd": 0.1
+    },
+    {
+      "date": "2026-12-04",
+      "ai_usd": 0.08
+    },
+    {
+      "date": "2026-12-05",
+      "ai_usd": 0.07
+    },
+    {
+      "date": "2026-12-06",
+      "ai_usd": 0.05
+    }
+  ],
+  "usage_by_day": [
+    {
+      "date": "2026-11-07",
+      "mcp_calls": 90,
+      "ai_runs": 7,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-08",
+      "mcp_calls": 113,
+      "ai_runs": 8,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-09",
+      "mcp_calls": 133,
+      "ai_runs": 9,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-10",
+      "mcp_calls": 149,
+      "ai_runs": 9,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-11",
+      "mcp_calls": 158,
+      "ai_runs": 9,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-12",
+      "mcp_calls": 160,
+      "ai_runs": 8,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-13",
+      "mcp_calls": 154,
+      "ai_runs": 7,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-14",
+      "mcp_calls": 141,
+      "ai_runs": 5,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-15",
+      "mcp_calls": 122,
+      "ai_runs": 4,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-16",
+      "mcp_calls": 100,
+      "ai_runs": 2,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-17",
+      "mcp_calls": 77,
+      "ai_runs": 1,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-18",
+      "mcp_calls": 55,
+      "ai_runs": 0,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-19",
+      "mcp_calls": 37,
+      "ai_runs": 0,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-20",
+      "mcp_calls": 25,
+      "ai_runs": 0,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-21",
+      "mcp_calls": 20,
+      "ai_runs": 1,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-22",
+      "mcp_calls": 23,
+      "ai_runs": 2,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-23",
+      "mcp_calls": 33,
+      "ai_runs": 3,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-24",
+      "mcp_calls": 50,
+      "ai_runs": 5,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-25",
+      "mcp_calls": 70,
+      "ai_runs": 6,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-26",
+      "mcp_calls": 94,
+      "ai_runs": 7,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-27",
+      "mcp_calls": 116,
+      "ai_runs": 8,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-28",
+      "mcp_calls": 136,
+      "ai_runs": 9,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-29",
+      "mcp_calls": 151,
+      "ai_runs": 9,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-11-30",
+      "mcp_calls": 159,
+      "ai_runs": 8,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-12-01",
+      "mcp_calls": 159,
+      "ai_runs": 8,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-12-02",
+      "mcp_calls": 152,
+      "ai_runs": 6,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-12-03",
+      "mcp_calls": 138,
+      "ai_runs": 5,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-12-04",
+      "mcp_calls": 119,
+      "ai_runs": 3,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-12-05",
+      "mcp_calls": 96,
+      "ai_runs": 2,
+      "tailorings": 0
+    },
+    {
+      "date": "2026-12-06",
+      "mcp_calls": 73,
+      "ai_runs": 1,
+      "tailorings": 0
+    }
+  ]
+}

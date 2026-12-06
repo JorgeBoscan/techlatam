@@ -1,0 +1,76 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JorgeBoscan/techlatam/internal/aibudget"
+	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/httpapi"
+	"github.com/JorgeBoscan/techlatam/internal/metrics"
+	"github.com/JorgeBoscan/techlatam/internal/platform/budgets"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+// spendTTL is how long this month's AWS total is reused: Budgets itself refreshes only a few times a day.
+const spendTTL = time.Hour
+
+// metricsOptions turns on GET /v1/admin/metrics: the admin overview with the AI budget, the pause flag and the user
+// cap from the active settings, and the AWS month total when a budget is configured.
+func metricsOptions(
+	ctx context.Context,
+	cfg *config.Config,
+	pool *pgxpool.Pool,
+	src *settings.AuthSource,
+	logger *slog.Logger,
+) (httpapi.ServerOption, error) {
+	q := store.New(pool)
+	guard, err := aibudget.New(q.AiSpendThisMonth, cfg.AIMonthlyBudgetUSD)
+	if err != nil {
+		return nil, fmt.Errorf("AI_MONTHLY_BUDGET_USD: %w", err)
+	}
+	spend, err := spendSource(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	svc, err := metrics.New(metrics.Config{
+		Store: q, AIBudget: guard, Log: logger, Paused: src.Paused, Spend: spend,
+		CeilingUSD: cfg.CostCeilingUSD, AlertUSD: cfg.CostAlertUSD, Cap: capFrom(src),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.WithAdminMetrics(svc), nil
+}
+
+// spendSource is the AWS month total from the one configured budget (AGENTS.md exception 4), or nil, so the
+// overview says "unavailable", when no budget is configured. Building the client makes no network call.
+func spendSource(ctx context.Context, cfg *config.Config) (metrics.SpendSource, error) {
+	if cfg.AWSBudgetName == "" {
+		return nil, nil //nolint:nilnil // no source is a valid answer: the overview then shows the total as unavailable
+	}
+	s, err := budgets.NewAWS(ctx, cfg.AWSAccountID, cfg.AWSBudgetName, spendTTL)
+	if err != nil {
+		return nil, fmt.Errorf("aws spend: %w", err)
+	}
+
+	return s, nil
+}
+
+// capFrom is the active user cap, nil when there is none or it cannot be read (the overview then shows no cap).
+func capFrom(src *settings.AuthSource) func(context.Context) *int {
+	return func(ctx context.Context) *int {
+		n, capped, err := src.MaxActiveUsers(ctx)
+		if err != nil || !capped {
+			return nil
+		}
+
+		return &n
+	}
+}

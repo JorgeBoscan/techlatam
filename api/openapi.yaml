@@ -69,6 +69,112 @@ components:
           type: array
           description: exclude_job_ids that match no stored job, as site:id.
           items: { type: string }
+    AdminMetrics:
+      type: object
+      additionalProperties: false
+      required: [generated_at, status, jobs, users, weekly_active, ai_budget, aws_spend, service_rating,
+                 job_reports, parse_unknown_pct, review_queue, sources, cost_by_day, usage_by_day]
+      properties:
+        generated_at: { type: string, format: date-time }
+        status: { type: string, enum: [running, paused] }
+        jobs:
+          type: object
+          additionalProperties: false
+          required: [open, closed_today]
+          properties:
+            open: { type: integer, minimum: 0 }
+            closed_today: { type: integer, minimum: 0 }
+        users:
+          type: object
+          additionalProperties: false
+          required: [active, waitlist]
+          properties:
+            active: { type: integer, minimum: 0 }
+            cap: { type: integer, nullable: true, x-omitempty: false, description: The active-user cap; null for no cap. }
+            waitlist: { type: integer, minimum: 0 }
+        weekly_active:
+          type: object
+          additionalProperties: false
+          required: [total, web, mcp]
+          properties:
+            total:
+              type: integer
+              minimum: 0
+              description: Distinct people active on either channel in 7 days (not web + mcp).
+            web: { type: integer, minimum: 0 }
+            mcp: { type: integer, minimum: 0 }
+        ai_budget:
+          type: object
+          additionalProperties: false
+          required: [spent_usd, budget_usd]
+          properties:
+            spent_usd: { type: number, format: double, minimum: 0 }
+            budget_usd: { type: number, format: double, minimum: 0 }
+        aws_spend:
+          type: object
+          additionalProperties: false
+          required: [ceiling_usd, alert_usd]
+          properties:
+            month_usd:
+              type: number
+              format: double
+              nullable: true
+              x-omitempty: false
+              description: Null when the AWS spend source is unavailable.
+            ceiling_usd: { type: number, format: double }
+            alert_usd: { type: number, format: double }
+        service_rating:
+          type: object
+          additionalProperties: false
+          required: [reviews]
+          properties:
+            average: { type: number, format: double, nullable: true, x-omitempty: false }
+            reviews: { type: integer, minimum: 0 }
+        job_reports:
+          type: object
+          additionalProperties: false
+          required: [open]
+          properties:
+            open: { type: integer, minimum: 0 }
+            oldest_days: { type: integer, minimum: 0, nullable: true, x-omitempty: false }
+        parse_unknown_pct: { type: number, format: double, minimum: 0, maximum: 100 }
+        review_queue: { type: integer, minimum: 0 }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/AdminSourceRun' }
+        cost_by_day:
+          type: array
+          description: Thirty points, oldest first, zero-filled.
+          items: { $ref: '#/components/schemas/AdminCostDay' }
+        usage_by_day:
+          type: array
+          description: Thirty points, oldest first, zero-filled.
+          items: { $ref: '#/components/schemas/AdminUsageDay' }
+    AdminSourceRun:
+      type: object
+      additionalProperties: false
+      required: [source, status, jobs]
+      properties:
+        source: { type: string }
+        jobs: { type: integer, minimum: 0, description: Open jobs now from this source, skipped ones left out. }
+        status: { type: string, description: 'The last run outcome: ok, failed or partial.' }
+        last_run_at: { type: string, format: date-time, nullable: true, x-omitempty: false }
+    AdminCostDay:
+      type: object
+      additionalProperties: false
+      required: [date, ai_usd]
+      properties:
+        date: { type: string, format: date }
+        ai_usd: { type: number, format: double }
+    AdminUsageDay:
+      type: object
+      additionalProperties: false
+      required: [date, mcp_calls, ai_runs, tailorings]
+      properties:
+        date: { type: string, format: date }
+        mcp_calls: { type: integer, minimum: 0 }
+        ai_runs: { type: integer, minimum: 0 }
+        tailorings: { type: integer, minimum: 0 }
     Source:
       $ref: '../schemas/source.v1.json'
     Analysis:
@@ -418,6 +524,36 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    AuthUnavailableOrPaused:
+      description: >-
+        Temporarily unavailable. Either sign-in could not reach the sign-in
+        provider's token-signing keys (`error.code` `auth_unavailable`), or
+        the service is paused (`error.code` `service_paused`): the operator
+        paused it, and only health, the account's own data rights and the two
+        admin routes that are the way back still work. Retry after the
+        `Retry-After` delay. Returned by every operation outside that list.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RankingUnavailableOrPaused:
+      description: >-
+        Temporarily unavailable. Either sign-in could not reach the sign-in
+        provider's token-signing keys (`error.code` `auth_unavailable`), the
+        service is paused (`error.code` `service_paused`), or the active
+        settings set has no usable scoring file, so jobs cannot be ranked
+        (`error.code` `scoring_unavailable`, until an admin loads valid
+        settings). Retry after the `Retry-After` delay for the first two.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying (auth_unavailable and service_paused only).
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     BadRequest:
       description: >-
         A request parameter is not valid (`error.code` `bad_request`), for
@@ -645,7 +781,7 @@ paths:
                 x-provisional: true
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
     post:
       tags: [account]
       operationId: createMyToken
@@ -671,7 +807,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   /v1/me/tokens/{id}:
     delete:
@@ -688,7 +824,7 @@ paths:
           description: Revoked. No content.
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   # ─── 3. profile (F2) ──────────────────────────────────────────────────────
   /v1/me/profile:
@@ -705,7 +841,7 @@ paths:
               schema: { $ref: '#/components/schemas/Profile' }
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
     put:
       tags: [profile]
       operationId: putMyProfile
@@ -738,7 +874,7 @@ paths:
         '422': { $ref: '#/components/responses/InvalidProfile' }
         '409': { $ref: '#/components/responses/CVChangeBlocked' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   # NOTE (2026-11-30): WP03 correctly omitted `GET /v1/me/preferences` here
   # (see docs/DECISIONS.md). The maintainer has since approved adding it
@@ -758,7 +894,7 @@ paths:
               schema: { $ref: '#/components/schemas/Preferences' }
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
     put:
       tags: [profile]
       operationId: putMyPreferences
@@ -778,7 +914,7 @@ paths:
         '422': { $ref: '#/components/responses/InvalidProfile' }
         '409': { $ref: '#/components/responses/CVChangeBlocked' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   # ─── 4. jobs (F7, F9) ─────────────────────────────────────────────────────
   /v1/jobs:
@@ -917,7 +1053,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/ProfileRequired' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/RankingUnavailable' }
+        '503': { $ref: '#/components/responses/RankingUnavailableOrPaused' }
 
   /v1/jobs/{id}:
     get:
@@ -940,7 +1076,7 @@ paths:
         '409': { $ref: '#/components/responses/ProfileRequired' }
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/RankingUnavailable' }
+        '503': { $ref: '#/components/responses/RankingUnavailableOrPaused' }
 
   /v1/jobs/{id}/status:
     patch:
@@ -988,7 +1124,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   # ─── 5. admin (F11) ───────────────────────────────────────────────────────
   /v1/admin/users:
@@ -1004,8 +1140,29 @@ paths:
       responses:
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/admin/metrics:
+    get:
+      tags: [admin]
+      operationId: getAdminMetrics
+      summary: >-
+        Every figure on the Admin overview: users, weekly activity, AI budget,
+        AWS spend, service rating, job reports, parse unknowns, review queue,
+        source runs and two 30-day series. Aggregates only: no email, job text
+        or review text. Admins only; every call writes admin_audit
+        (`metrics.view`). It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '200':
+          description: The figures, as of `generated_at`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMetrics' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
 
   /v1/admin/settings/refresh:
     post:

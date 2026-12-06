@@ -1,12 +1,13 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppSession, SessionContextValue } from "@/components/providers/session-provider";
 import { SessionContext } from "@/components/providers/session-provider";
+import { ApiError } from "@/lib/api-client";
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 
 import { AppShell } from "./app-shell";
@@ -66,33 +67,20 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const userSession: AppSession = { identity: { id: SESSIONS.user.id, email: SESSIONS.user.email }, role: "user" };
+const adminSession: AppSession = { identity: { id: SESSIONS.admin.id, email: SESSIONS.admin.email }, role: "admin" };
+
 /**
- * T063 — the test the reviewer is told matters most. FR-053 says the
- * session carries the role while this mission builds no admin surface;
- * the only acceptance condition non-vacuous enough for that "no-op" is
- * an equality assertion across roles, paired with proof the two
- * sessions genuinely differ. See nav-items.test.ts for the
- * data-level version of the same pairing.
+ * FR-053, v0-21: the header links, the tab bar and the account menu are the same for a user and an admin except for
+ * one item, "Admin (admins only)", in the account menu. The positive control proves the two sessions differ.
  */
-describe("AppShell renders identical navigation for a user session and an admin session (T063, FR-053, C-010)", () => {
+describe("AppShell navigation for a user session and an admin session", () => {
   it("positive control: the two sessions used below really do carry different roles", () => {
-    const userSession: AppSession = { identity: { id: SESSIONS.user.id, email: SESSIONS.user.email }, role: "user" };
-    const adminSession: AppSession = {
-      identity: { id: SESSIONS.admin.id, email: SESSIONS.admin.email },
-      role: "admin",
-    };
-    expect(userSession.role).not.toBe(adminSession.role);
     expect(userSession.role).toBe("user");
     expect(adminSession.role).toBe("admin");
   });
 
-  it("the equality assertion: header nav, tab bar and account menu are identical under both roles", async () => {
-    const userSession: AppSession = { identity: { id: SESSIONS.user.id, email: SESSIONS.user.email }, role: "user" };
-    const adminSession: AppSession = {
-      identity: { id: SESSIONS.admin.id, email: SESSIONS.admin.email },
-      role: "admin",
-    };
-
+  it("header nav and tab bar are identical; the account menu differs by exactly the Admin item", async () => {
     const userRender = renderShell(userSession);
     const underUser = await visibleNavigation();
     userRender.unmount();
@@ -104,11 +92,6 @@ describe("AppShell renders identical navigation for a user session and an admin 
     expect(underAdmin.headerLinks).toStrictEqual(underUser.headerLinks);
     expect(underAdmin.tabItems).toStrictEqual(underUser.tabItems);
     expect(underAdmin.menuButtonLabel).toBe(underUser.menuButtonLabel);
-    expect(underAdmin.accountMenuItems).toStrictEqual(underUser.accountMenuItems);
-    // Not just "equal" in content — the same four nav items F9 names, in
-    // order, under both roles. The desktop header keeps F9's longer
-    // wording; the tab bar uses F9's own shorter set for the tab bar
-    // (review cycle 1, item 5 — see nav-items.ts's tabBarItems comment).
     expect(underUser.headerLinks.map((item) => item.text)).toStrictEqual([
       "Today",
       "My applications",
@@ -122,15 +105,81 @@ describe("AppShell renders identical navigation for a user session and an admin 
       "Connect AI",
     ]);
 
-    // Pinned to the design's account-menu items so this is a real
-    // assertion, not an empty-array coincidence.
+    // Pinned to the design's account-menu items so this is a real assertion, not an empty-array coincidence.
     expect(underUser.accountMenuItems).toStrictEqual(["Settings", "Privacy center", "FAQ", "Sign out"]);
+    expect(underAdmin.accountMenuItems).toStrictEqual([
+      "Settings",
+      "Privacy center",
+      "FAQ",
+      "Admin (admins only)",
+      "Sign out",
+    ]);
+  });
 
-    // No admin-only control appeared for the admin session: the item
-    // count itself is proof, not just "no item happened to say admin".
-    expect(underAdmin.accountMenuItems).toHaveLength(underUser.accountMenuItems.length);
-    for (const item of underAdmin.accountMenuItems) {
-      expect(item.toLowerCase()).not.toContain("admin");
+  it("the phone drawer shows the Admin item to an admin and never to a user", async () => {
+    for (const [session, expected] of [
+      [userSession, false],
+      [adminSession, true],
+    ] as const) {
+      const view = renderShell(session);
+      await userEvent.setup().click(screen.getByRole("button", { name: "Open menu" }));
+      const drawer = await screen.findByRole("dialog");
+      expect(within(drawer).queryByRole("link", { name: "Admin (admins only)" }) !== null).toBe(expected);
+      view.unmount();
     }
+  });
+});
+
+describe("AppShell when the service is paused (503 service_paused)", () => {
+  let replace: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    replace = vi.fn();
+    vi.stubGlobal("location", { replace });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function failWith(error: ApiError, via: "query" | "mutation" = "query"): Promise<void> {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SessionContext.Provider value={sessionValue(userSession)}>
+          <AppShell locale="es">
+            <div>page content</div>
+          </AppShell>
+        </SessionContext.Provider>
+      </QueryClientProvider>,
+    );
+    const failing = (): Promise<never> => Promise.reject(error);
+    if (via === "mutation") {
+      await client
+        .getMutationCache()
+        .build(client, { mutationFn: failing })
+        .execute(undefined)
+        .catch(() => undefined);
+      return;
+    }
+    await client.query({ queryKey: ["any", "request"], queryFn: failing }).catch(() => undefined);
+  }
+
+  it("a request that fails with 503 service_paused sends the browser to the maintenance page", async () => {
+    await failWith(new ApiError(503, "service_paused", "paused"));
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/es/maintenance");
+    });
+  });
+
+  it("a mutation that fails with 503 service_paused sends the browser to the maintenance page too", async () => {
+    await failWith(new ApiError(503, "service_paused", "paused"), "mutation");
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/es/maintenance");
+    });
+  });
+
+  it("any other 503 stays where it is", async () => {
+    await failWith(new ApiError(503, "unavailable", "down"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(replace).not.toHaveBeenCalled();
   });
 });

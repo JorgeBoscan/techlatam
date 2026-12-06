@@ -40,7 +40,9 @@ const openAPIPath = "../../api/openapi.yaml"
 //   - 19 — POST /v1/admin/settings/refresh, the settings refresh the v0-09
 //     mission specifies (FR-017) and the maintainer approved with its spec;
 //     see docs/DECISIONS.md.
-const approvedV0Operations = 19
+//   - 20 — GET /v1/admin/metrics, the admin overview of mission v0-21 (PRD F11, "see costs and usage"),
+//     maintainer-approved with that mission's spec.
+const approvedV0Operations = 20
 
 // pathParamPattern matches an OpenAPI path-template segment such as "{id}".
 var pathParamPattern = regexp.MustCompile(`\{[^}]+\}`)

@@ -36,6 +36,8 @@ type Config struct {
 	Accounts *Accounts
 	Public   map[string]bool // r.Pattern values that need no sign-in, e.g. "GET /healthz"
 	Log      *slog.Logger
+	// Activity stamps users.last_web_active_at for website sessions (the weekly-active figure). Nil: no stamp.
+	Activity WebActivity
 }
 
 type authenticator struct {
@@ -44,6 +46,7 @@ type authenticator struct {
 	accounts accountResolver
 	public   map[string]bool
 	log      *slog.Logger
+	activity WebActivity // optional
 }
 
 // Middleware turns a bearer token into an Identity in the request context, or
@@ -55,7 +58,10 @@ func Middleware(cfg Config) (func(http.Handler) http.Handler, error) {
 		return nil, ErrIncompleteConfig
 	}
 
-	return newAuthenticator(cfg.Verifier, cfg.Admins, cfg.Accounts, cfg.Public, cfg.Log).middleware, nil
+	a := newAuthenticator(cfg.Verifier, cfg.Admins, cfg.Accounts, cfg.Public, cfg.Log)
+	a.activity = cfg.Activity
+
+	return a.middleware, nil
 }
 
 func newAuthenticator(v Verifier, ad AdminSource, ac accountResolver, public map[string]bool, log *slog.Logger,
@@ -80,8 +86,23 @@ func (a *authenticator) middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		a.touchWebActivity(r.Context(), id)
 		next.ServeHTTP(w, r.WithContext(WithIdentity(r.Context(), id)))
 	})
+}
+
+// touchWebActivity stamps a website session's account. Only a session counts: a personal access token is MCP
+// activity (api_tokens.last_used_at), and a deleted account has nothing to stamp. A failure is a warning with no
+// user and no claim in it, and never fails the request.
+// ponytail: one conditional UPDATE per request (it writes at most once an hour); batch it if the round trip shows.
+func (a *authenticator) touchWebActivity(ctx context.Context, id Identity) {
+	if a.activity == nil || id.Method != MethodSession || id.Deleted {
+		return
+	}
+
+	if err := a.activity.TouchWebActivity(ctx, toPG(id.UserID)); err != nil {
+		a.log.WarnContext(ctx, "web activity not recorded")
+	}
 }
 
 // authenticate writes the refusal itself and returns false when it fails.

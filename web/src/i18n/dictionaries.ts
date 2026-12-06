@@ -1,4 +1,5 @@
 import enAccount from "@/locales/en/account.json";
+import enAdmin from "@/locales/en/admin.json";
 import enApplications from "@/locales/en/applications.json";
 import enCommon from "@/locales/en/common.json";
 import enConnect from "@/locales/en/connect.json";
@@ -14,6 +15,7 @@ import enSettings from "@/locales/en/settings.json";
 import enToday from "@/locales/en/today.json";
 import enUi from "@/locales/en/ui.json";
 import esAccount from "@/locales/es/account.json";
+import esAdmin from "@/locales/es/admin.json";
 import esApplications from "@/locales/es/applications.json";
 import esCommon from "@/locales/es/common.json";
 import esConnect from "@/locales/es/connect.json";
@@ -29,6 +31,7 @@ import esSettings from "@/locales/es/settings.json";
 import esToday from "@/locales/es/today.json";
 import esUi from "@/locales/es/ui.json";
 import ptAccount from "@/locales/pt/account.json";
+import ptAdmin from "@/locales/pt/admin.json";
 import ptApplications from "@/locales/pt/applications.json";
 import ptCommon from "@/locales/pt/common.json";
 import ptConnect from "@/locales/pt/connect.json";
@@ -68,6 +71,7 @@ const dictionaries = {
     nav: enNav,
     landing: enLanding,
     account: enAccount,
+    admin: enAdmin,
     applications: enApplications,
     connect: enConnect,
     content: enContent,
@@ -85,6 +89,7 @@ const dictionaries = {
     nav: esNav,
     landing: esLanding,
     account: esAccount,
+    admin: esAdmin,
     applications: esApplications,
     connect: esConnect,
     content: esContent,
@@ -102,6 +107,7 @@ const dictionaries = {
     nav: ptNav,
     landing: ptLanding,
     account: ptAccount,
+    admin: ptAdmin,
     applications: ptApplications,
     connect: ptConnect,
     content: ptContent,

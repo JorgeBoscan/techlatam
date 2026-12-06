@@ -165,6 +165,7 @@ type Set struct {
 
 	adminEmails    []string // private: never exported, never logged
 	maxActiveUsers *int
+	paused         bool
 	byMatch        map[match]int // (site, id) -> index in Companies
 }
 
@@ -237,6 +238,9 @@ func (s *Set) MaxActiveUsers() (n int, capped bool) {
 	}
 	return *s.maxActiveUsers, true
 }
+
+// Paused is the manual cost pause (ARCHITECTURE §16): true only when global.yaml says `paused: true`.
+func (s *Set) Paused() bool { return s.paused }
 
 // IsAdminEmail says whether email is one of admin_emails (FR-024), ignoring
 // case and surrounding space. Absent or empty means false. The list is never

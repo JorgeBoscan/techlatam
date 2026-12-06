@@ -130,6 +130,14 @@ override_data {
   values = { region = "us-east-2" }
 }
 
+# A fake budget name, known at plan time: the real one is generated at apply (name_prefix), and an unknown value in
+# the api's environment would make every condition that reads it unreadable.
+override_resource {
+  target          = module.cost.aws_budgets_budget.this
+  override_during = plan
+  values          = { name = "tl-prod-budget-10-example" }
+}
+
 # Fake Cognito ids, known at plan time, so the api settings can be compared
 # against the auth module's outputs (never a real pool or client id).
 override_resource {
@@ -166,13 +174,13 @@ run "settings" {
   }
 
   assert {
-    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"]))
-    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"]))))}"
+    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))
+    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and the optional budget pair: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))))}"
   }
 
   assert {
-    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"])) : trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
-    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
+    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])) : trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
+    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
   }
 
   assert {
@@ -295,13 +303,19 @@ run "settings" {
         Resource = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_ExamplePoolprod"
       },
       {
+        Sid      = "ReadOwnBudget"
+        Effect   = "Allow"
+        Action   = ["budgets:ViewBudget"]
+        Resource = "arn:aws:budgets::111111111111:budget/tl-prod-budget-10-example"
+      },
+      {
         Sid      = "ReadOwnParameters"
         Effect   = "Allow"
         Action   = ["ssm:GetParameter", "ssm:GetParameters"]
         Resource = ["arn:aws:ssm:us-east-2:111111111111:parameter/techlatam/prod/database_url"]
       },
     ])
-    error_message = "the api role must hold exactly: its own log group, the one settings token parameter, the Cognito delete grant on the one pool, and read of the pooled address parameter /techlatam/prod/database_url; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
+    error_message = "the api role must hold exactly: its own log group, the one settings token parameter, the Cognito delete grant on the one pool, the read of the one budget, and read of the pooled address parameter /techlatam/prod/database_url; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
   }
 
   assert {

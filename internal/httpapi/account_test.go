@@ -57,7 +57,7 @@ func newAccountRig(t *testing.T) *accountRig {
 }
 
 func (a *accountRig) handler(authn MiddlewareFunc) http.Handler {
-	h, _ := NewHandler(NewServer(queries(a.pool), WithAccount(a.svc)), Middlewares(authn)...)
+	h, _ := NewHandler(NewServer(queries(a.pool), WithAccount(a.svc)), MiddlewaresWithPause(authn, nil)...)
 
 	return h
 }

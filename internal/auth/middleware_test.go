@@ -11,8 +11,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/store"
@@ -25,6 +27,12 @@ type verifierFunc func(context.Context, string) (Claims, error)
 type adminFunc func(context.Context, Claims) (bool, error)
 
 type resolverFunc func(context.Context, Claims) (store.User, error)
+
+// touchRecorder is a WebActivity that records the ids it was asked to stamp.
+type touchRecorder struct {
+	ids []pgtype.UUID
+	err error
+}
 
 // rig is a middleware mounted on a ServeMux so r.Pattern is set as in production.
 type rig struct {
@@ -469,5 +477,182 @@ func TestWaitlistedAccountMayOnlyReadItselfOrDelete(t *testing.T) {
 		if rec := g.do(tc.method, tc.path, "Bearer t"); rec.Code != tc.want {
 			t.Errorf("%s %s = %d, want %d", tc.method, tc.path, rec.Code, tc.want)
 		}
+	}
+}
+
+func (r *touchRecorder) TouchWebActivity(_ context.Context, id pgtype.UUID) error {
+	r.ids = append(r.ids, id)
+
+	return r.err
+}
+
+func activityRig(t *testing.T, status Status, rec *touchRecorder) (*rig, uuid.UUID) {
+	t.Helper()
+
+	id := uuid.New()
+	g := newRig(verifierFunc(func(context.Context, string) (Claims, error) { return okClaims("") }), DenyAll{},
+		fixedUser(id, status))
+	g.a.activity = rec
+
+	return g, id
+}
+
+// A website session stamps its account once per request.
+func TestWebActivity_ASessionIsStamped(t *testing.T) {
+	rec := &touchRecorder{}
+	g, id := activityRig(t, StatusActive, rec)
+
+	if r := g.do("GET", "/healthz", ""); r.Code != 204 || len(rec.ids) != 0 {
+		t.Fatalf("a public route stamped: status %d, stamps %d", r.Code, len(rec.ids))
+	}
+
+	if r := g.do("GET", "/v1/me", "Bearer tok"); r.Code != 204 {
+		t.Fatalf("status %d", r.Code)
+	}
+
+	if len(rec.ids) != 1 || rec.ids[0] != toPG(id) {
+		t.Fatalf("stamps = %v, want one for the signed-in user", rec.ids)
+	}
+}
+
+// A refused request, or a failed sign-in, stamps nothing.
+func TestWebActivity_RefusedRequestsAreNotStamped(t *testing.T) {
+	rec := &touchRecorder{}
+	g, _ := activityRig(t, StatusActive, rec)
+	g.do("GET", "/v1/me", "")
+
+	wl, _ := activityRig(t, StatusWaitlist, rec)
+	if r := wl.do("GET", "/v1/me/profile", "Bearer tok"); r.Code != 403 {
+		t.Fatalf("waitlist on /v1/me/profile: %d", r.Code)
+	}
+
+	if len(rec.ids) != 0 {
+		t.Fatalf("stamps = %v, want none", rec.ids)
+	}
+}
+
+// Only a website session is web activity: a personal access token, or an account that is gone, never is.
+func TestWebActivity_OnlyASessionCounts(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		id   Identity
+		want int
+	}{
+		{"session", Identity{UserID: uuid.New(), Method: MethodSession}, 1},
+		{"personal access token", Identity{UserID: uuid.New(), Method: MethodPersonalToken}, 0},
+		{"deleted account", Identity{Method: MethodSession, Deleted: true}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := &touchRecorder{}
+			a := &authenticator{activity: rec, log: slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil))}
+			a.touchWebActivity(context.Background(), tc.id)
+
+			if len(rec.ids) != tc.want {
+				t.Fatalf("stamps = %d, want %d", len(rec.ids), tc.want)
+			}
+		})
+	}
+}
+
+// A store error is logged without the user or any claim, and never fails the request.
+func TestWebActivity_AStoreErrorNeverFailsTheRequest(t *testing.T) {
+	rec := &touchRecorder{err: errors.New("db down")}
+	g, id := activityRig(t, StatusActive, rec)
+
+	if r := g.do("GET", "/v1/me", "Bearer tok"); r.Code != 204 || !g.reached {
+		t.Fatalf("status %d reached %v, want the request to go on", r.Code, g.reached)
+	}
+
+	logs := g.logs.String()
+	if !strings.Contains(logs, "web activity") || !strings.Contains(logs, `"level":"WARN"`) {
+		t.Fatalf("no warning logged: %s", logs)
+	}
+
+	if strings.Contains(logs, id.String()) || strings.Contains(logs, markerEmail) {
+		t.Fatalf("the warning names the user or a claim: %s", logs)
+	}
+}
+
+// Over the real database: a session stamps users.last_web_active_at (and only once an hour); a personal
+// access token verified by Tokens.Verify leaves it empty.
+func TestWebActivity_OverTheDatabase(t *testing.T) {
+	pool := accountsPool(t)
+	log := slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil))
+	v := verifierFunc(func(_ context.Context, b string) (Claims, error) {
+		return Claims{Subject: "sub-" + b, Email: "a@example.test", EmailVerified: true}, nil
+	})
+
+	mw, err := Middleware(Config{
+		Verifier: v, Admins: DenyAll{}, Accounts: NewAccounts(pool, Uncapped{}, log), Log: log,
+		Activity: store.New(pool),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle("GET /v1/me", mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })))
+
+	do := func() {
+		req := httptest.NewRequestWithContext(context.Background(), "GET", "/v1/me", nil)
+		req.Header.Set("Authorization", "Bearer one")
+		mux.ServeHTTP(httptest.NewRecorder(), req)
+	}
+
+	stamp := func() (t0 pgtype.Timestamptz) {
+		if qerr := pool.QueryRow(context.Background(), "SELECT last_web_active_at FROM users").Scan(&t0); qerr != nil {
+			t.Fatal(qerr)
+		}
+
+		return t0
+	}
+
+	do()
+
+	first := stamp()
+	if !first.Valid {
+		t.Fatal("a website session did not stamp last_web_active_at")
+	}
+
+	do() // inside the hour: the stamp stays
+
+	if again := stamp(); !again.Time.Equal(first.Time) {
+		t.Fatalf("a second request inside the hour moved the stamp: %v -> %v", first.Time, again.Time)
+	}
+
+	if _, xerr := pool.Exec(context.Background(),
+		"UPDATE users SET last_web_active_at = now() - interval '2 hours'"); xerr != nil {
+		t.Fatal(xerr)
+	}
+
+	do()
+
+	if later := stamp(); !later.Time.After(time.Now().Add(-time.Minute)) {
+		t.Fatalf("a request after the hour did not refresh the stamp: %v", later.Time)
+	}
+
+	// A personal access token: Tokens.Verify is the whole MCP sign-in, and it must not touch the web stamp.
+	if _, xerr := pool.Exec(context.Background(), "UPDATE users SET last_web_active_at = NULL"); xerr != nil {
+		t.Fatal(xerr)
+	}
+
+	var uid uuid.UUID
+	if qerr := pool.QueryRow(context.Background(), "SELECT id FROM users").Scan(&uid); qerr != nil {
+		t.Fatal(qerr)
+	}
+
+	tokens := NewTokens(store.New(pool))
+
+	created, err := tokens.Create(context.Background(), uid, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := tokens.Verify(context.Background(), created.Token); err != nil {
+		t.Fatal(err)
+	}
+
+	if stamp().Valid {
+		t.Fatal("a personal access token set last_web_active_at")
 	}
 }

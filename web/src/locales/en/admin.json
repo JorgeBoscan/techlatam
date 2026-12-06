@@ -1,0 +1,74 @@
+{
+  "title": "Overview",
+  "navLabel": "Admin",
+  "navOverview": "Overview",
+  "loading": "Loading the overview…",
+  "status": {
+    "running": "running",
+    "paused": "paused",
+    "line": "Service status: {status} · kill switch at US${ceiling}"
+  },
+  "tiles": {
+    "aws": "AWS spend this month",
+    "ai": "AI budget",
+    "users": "Active users",
+    "weekly": "Weekly active",
+    "parse": "Parse unknowns",
+    "locations": "Unresolved locations",
+    "reports": "Open job reports",
+    "rating": "Service rating"
+  },
+  "money": "US${amount}",
+  "aws": {
+    "note": "of US${ceiling} ceiling · alert at US${alert}",
+    "unavailableNote": "Not available · ceiling US${ceiling} · alert at US${alert}"
+  },
+  "aiNote": "of US${budget} this month",
+  "usersNote": "cap {cap} · waitlist {waitlist}",
+  "usersNoCap": "no cap · waitlist {waitlist}",
+  "weeklyNote": "web {web} · MCP {mcp}",
+  "parseNote": "fields marked unknown",
+  "locationsNote": "waiting in the review queue",
+  "reportsOldest": {
+    "one": "oldest {count} day",
+    "other": "oldest {count} days"
+  },
+  "reportsNone": "none yet",
+  "ratingValue": "{average} / 5",
+  "ratingNone": "None yet",
+  "ratingNote": {
+    "one": "from {count} review",
+    "other": "from {count} reviews"
+  },
+  "charts": {
+    "cost": "Cost by day",
+    "usage": "Usage",
+    "costLabel": "AI cost per day, last 30 days, in US dollars. Total {total}.",
+    "usageLabel": "Calls and runs per day, last 30 days. MCP calls {mcp}, AI runs {ai}, tailorings {tailorings}.",
+    "costTotal": "AI total {amount}",
+    "awsMonth": "AWS this month {amount}",
+    "awsMonthNone": "AWS this month not available",
+    "mcp": "MCP calls",
+    "aiRuns": "AI runs",
+    "tailorings": "Tailorings",
+    "peak": "peak {count}"
+  },
+  "ingestion": {
+    "heading": "Last ingestion run",
+    "summary": "{date} · {open} jobs open · {closed} closed today",
+    "source": "Source",
+    "lastRun": "Last run",
+    "status": "Status",
+    "never": "Never",
+    "none": "No ingestion runs yet",
+    "ok": "OK",
+    "failed": "Failed",
+    "partial": "Partial",
+    "jobs": "Jobs"
+  },
+  "error": {
+    "heading": "We couldn't load the overview",
+    "body": "Try again in a moment.",
+    "retry": "Try again"
+  }
+}

@@ -45,6 +45,9 @@ const maxRequestBodyBytes = 1 << 20 // 1 MiB
 // timeouts belong to cmd/mcp, which owns the net/http.Server.
 const sessionIdleTimeout = 10 * time.Minute
 
+// methodCallTool is the JSON-RPC method of a tool call.
+const methodCallTool = "tools/call"
+
 // inactiveBody is the error.v1 body of the 403 for an account that is not active. It holds no user value.
 const inactiveBody = `{"error":{"code":"account_not_active","message":"This account is not active."}}` + "\n"
 
@@ -57,6 +60,10 @@ type Config struct {
 	Version string
 	// Services are what the tools call. Nil registers no tools.
 	Services *Services
+	// CountCall runs once for every tool call (not for the handshake, tools/list or prompts), before the tool. It
+	// returns nothing so a failure to count cannot fail the call; it logs its own errors. Nil: no counting. The
+	// admin overview's "MCP calls per day" comes from here.
+	CountCall func(ctx context.Context)
 }
 
 // Verifier turns a presented personal access token into its owner's identity, or an error wrapping
@@ -89,7 +96,24 @@ func NewServer(cfg Config) *mcp.Server {
 
 	RegisterTools(server, cfg.Services)
 
+	if cfg.CountCall != nil {
+		server.AddReceivingMiddleware(countToolCalls(cfg.CountCall))
+	}
+
 	return server
+}
+
+// countToolCalls runs count before each tools/call and leaves every other request alone.
+func countToolCalls(count func(context.Context)) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			if method == methodCallTool {
+				count(ctx)
+			}
+
+			return next(ctx, method, req)
+		}
+	}
 }
 
 // wrap applies this package's Streamable HTTP transport settings (body

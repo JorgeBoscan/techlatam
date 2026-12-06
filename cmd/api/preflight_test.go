@@ -28,7 +28,7 @@ func preflight(h http.Handler, path string) *httptest.ResponseRecorder {
 // cors_configuration adds the CORS headers to whatever we answer, so every /v1 path answers 204 with no body,
 // before authentication and routing. Without this, GET /v1/me from the site fails (405 from the router).
 func TestAPIHandler_AnswersPreflightBeforeAuth(t *testing.T) {
-	h := apiHandler(nil, httpapi.MiddlewareFunc(refuseAll))
+	h := apiHandler(nil, httpapi.MiddlewareFunc(refuseAll), nil)
 	for _, path := range []string{"/v1/me", adminPath, "/v1/no-such-route"} {
 		rec := preflight(h, path)
 		if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
@@ -39,7 +39,7 @@ func TestAPIHandler_AnswersPreflightBeforeAuth(t *testing.T) {
 
 // Only preflight is short-circuited: a real request still goes through authentication.
 func TestAPIHandler_NonPreflightStillAuthenticates(t *testing.T) {
-	h := apiHandler(nil, httpapi.MiddlewareFunc(refuseAll))
+	h := apiHandler(nil, httpapi.MiddlewareFunc(refuseAll), nil)
 	for _, method := range []string{http.MethodGet, http.MethodDelete} {
 		if got := serveOnce(h, method, "/v1/me").Code; got != http.StatusUnauthorized {
 			t.Errorf("%s /v1/me with no token = %d, want 401", method, got)

@@ -1,0 +1,221 @@
+process.env.NEXT_PUBLIC_API_MOCK = "1";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Component, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { apiClient } from "@/lib/api-client";
+import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
+import { MOCK_ADMIN_VARIANT_KEY } from "@/lib/api-mock/admin";
+
+import { AdminOverview } from "./admin-overview";
+
+function renderOverview() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AdminOverview locale="en" />
+    </QueryClientProvider>,
+  );
+}
+
+/** Waits for the figures (the heading is there while they load). */
+async function loaded(): Promise<void> {
+  await screen.findByText(/jobs open/);
+}
+
+function tile(label: string): HTMLElement {
+  const eyebrow = screen.getByText(label);
+  const card = eyebrow.closest("[data-tile]");
+  if (!(card instanceof HTMLElement)) throw new Error(`no tile for ${label}`);
+  return card;
+}
+
+beforeEach(() => {
+  resetMockState();
+  setMockLatencyMs(0);
+  setMockRole("admin");
+  window.sessionStorage.clear();
+});
+
+afterEach(() => {
+  window.sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("AdminOverview, loaded", () => {
+  it("shows the heading, the status line, the header line and every tile with its figures", async () => {
+    renderOverview();
+    await loaded();
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeTruthy();
+    expect(screen.getByText("Service status: running · kill switch at US$10")).toBeTruthy();
+    expect(screen.getByText(/18,420 jobs open · 312 closed today/)).toBeTruthy();
+
+    expect(tile("Active users").textContent).toContain("187");
+    expect(tile("Active users").textContent).toContain("cap 500 · waitlist 42");
+    // The headline is `weekly_active.total` (distinct people, 120), never web + mcp (96 + 61 = 157).
+    expect(within(tile("Weekly active")).getByTestId("tile-value").textContent).toBe("120");
+    expect(tile("Weekly active").textContent).not.toContain("157");
+    expect(tile("Weekly active").textContent).toContain("web 96 · MCP 61");
+    expect(tile("AI budget").textContent).toContain("US$1.37");
+    expect(tile("AI budget").textContent).toContain("of US$3 this month");
+    expect(tile("AWS spend this month").textContent).toContain("US$2.84");
+    expect(tile("AWS spend this month").textContent).toContain("of US$10 ceiling · alert at US$5");
+    expect(tile("Service rating").textContent).toContain("4.6 / 5");
+    expect(tile("Service rating").textContent).toContain("from 23 reviews");
+    expect(tile("Open job reports").textContent).toContain("7");
+    expect(tile("Open job reports").textContent).toContain("oldest 12 days");
+    expect(tile("Parse unknowns").textContent).toContain("8.4%");
+    expect(tile("Unresolved locations").textContent).toContain("31");
+    expect(tile("Unresolved locations").textContent).toContain("waiting in the review queue");
+  });
+
+  it("lists the last ingestion run per source with its status", async () => {
+    renderOverview();
+    const table = await screen.findByRole("table");
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(5); // header + four sources
+    expect(within(table).getByRole("columnheader", { name: "Jobs" })).toBeTruthy();
+    const [, greenhouse, , , getonbrd] = rows.map((row) => within(row));
+    expect(greenhouse?.getByText("Greenhouse")).toBeTruthy();
+    expect(greenhouse?.getByText("OK")).toBeTruthy();
+    expect(getonbrd?.getByText("Partial")).toBeTruthy();
+    // The Jobs column is each source's `jobs`, in the row of that source.
+    expect(greenhouse?.getAllByRole("cell").at(-1)?.textContent).toBe("9,120");
+    expect(getonbrd?.getAllByRole("cell").at(-1)?.textContent).toBe("2,100");
+    expect(getonbrd?.getByText("Get on Board")).toBeTruthy(); // the id `getonbrd`, shown by its public name
+    // "Last run" never wraps at 390 px
+    expect(greenhouse?.getAllByRole("cell")[1]?.className).toContain("whitespace-nowrap");
+  });
+
+  it("draws the two charts with their series, and tailorings at 0", async () => {
+    renderOverview();
+    const cost = await screen.findByRole("img", { name: /AI cost per day/ });
+    expect(cost.getAttribute("aria-label")).toMatch(/Total US\$/);
+    const usage = screen.getByRole("img", { name: /Calls and runs per day/ });
+    expect(usage.getAttribute("aria-label")).toContain("tailorings 0");
+    expect(screen.getByRole("heading", { level: 2, name: "Cost by day" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Usage" })).toBeTruthy();
+  });
+
+  it("links only to pages that exist: the overview, and none of the admin pages not built yet", async () => {
+    renderOverview();
+    await loaded();
+    const nav = screen.getByRole("navigation", { name: "Admin" });
+    const hrefs = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(hrefs).toStrictEqual(["/en/admin"]); // positive control: the one link that is there
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.getAttribute("href")).not.toMatch(/\/admin\/(users|companies|review|reports|reviews|audit)/);
+    }
+    for (const name of [/users and waitlist/i, /companies/i, /job reports/i, /service reviews/i, /audit/i]) {
+      expect(screen.queryByRole("link", { name })).toBeNull();
+    }
+  });
+});
+
+describe("AdminOverview, other states", () => {
+  it("shows a loading note first", async () => {
+    renderOverview();
+    expect((await screen.findByRole("status")).textContent).toContain("Loading the overview");
+  });
+
+  it("empty: zeros and 'none yet' instead of failing", async () => {
+    window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "empty");
+    renderOverview();
+    await loaded();
+    expect(tile("Active users").textContent).toContain("0");
+    expect(tile("Active users").textContent).toContain("no cap · waitlist 0");
+    expect(tile("Service rating").textContent).toContain("None yet");
+    expect(tile("Service rating").textContent).toContain("from 0 reviews");
+    expect(tile("Open job reports").textContent).toContain("none yet");
+    expect(screen.getByText("No ingestion runs yet")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("AWS spend not available: no figure for the spend, only the ceiling and the alert level", async () => {
+    window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "no-aws");
+    renderOverview();
+    await loaded();
+    const aws = tile("AWS spend this month");
+    expect(aws.textContent).toContain("Not available");
+    // the value line itself holds no amount (null must never read as US$0)
+    expect(within(aws).getByTestId("tile-value").textContent).toBe("—");
+    expect(aws.textContent).not.toContain("US$0");
+    // the Cost by day caption says so too, and no US$0 appears anywhere on the page
+    const caption = screen.getByRole("heading", { level: 2, name: "Cost by day" }).parentElement?.querySelector("p");
+    expect(caption?.textContent).toContain("not available");
+    expect(document.body.textContent).not.toContain("US$0");
+  });
+
+  it("paused: the status line says so", async () => {
+    window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "paused");
+    renderOverview();
+    expect(await screen.findByText("Service status: paused · kill switch at US$10")).toBeTruthy();
+  });
+
+  it("error: says so and a retry loads the page", async () => {
+    window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "error");
+    renderOverview();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText("We couldn't load the overview")).toBeTruthy();
+    window.sessionStorage.clear();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeTruthy();
+  });
+});
+
+/** Next's `notFound()` throws; a boundary lets the test see what was thrown. */
+class Caught extends Component<{ children: ReactNode }, { error: Error | undefined }> {
+  override state = { error: undefined as Error | undefined };
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error };
+  }
+  override render(): ReactNode {
+    return this.state.error ? <p>caught: {this.state.error.message}</p> : this.props.children;
+  }
+}
+
+function renderBoundary() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Caught>
+        <AdminOverview locale="en" />
+      </Caught>
+    </QueryClientProvider>,
+  );
+}
+
+const NOT_FOUND = /caught: .*(NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND)/;
+
+describe("AdminOverview, who may see it", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  it("an admin session sees the page, not the not-found page (positive control)", async () => {
+    const request = vi.spyOn(apiClient, "request");
+    renderBoundary();
+    await loaded();
+    expect(screen.queryByText(NOT_FOUND)).toBeNull();
+    // the spy sees the metrics request, so its absence for a user session means something
+    expect(request.mock.calls.some(([call]) => JSON.stringify(call).includes("/v1/admin/metrics"))).toBe(true);
+  });
+
+  it("a user session gets the not-found page and never asks the API for the figures", async () => {
+    setMockRole("user");
+    const request = vi.spyOn(apiClient, "request");
+    renderBoundary();
+    expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
+    expect(screen.queryByText(/jobs open/)).toBeNull();
+    expect(request.mock.calls.filter(([call]) => JSON.stringify(call).includes("/v1/admin/metrics"))).toEqual([]);
+  });
+
+  it("the API refusing with 403 gets the not-found page too", async () => {
+    setMockRouteFailure("GET /v1/admin/metrics", { status: 403, code: "forbidden" });
+    renderBoundary();
+    expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
+  });
+});

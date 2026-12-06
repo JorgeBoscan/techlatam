@@ -49,9 +49,14 @@ describe("JobStatusSelect (JobDetail.dc.html select#status)", () => {
   it("can move a job back to New, and a discarded job back out of Discarded", async () => {
     const user = userEvent.setup();
     await renderSelect();
+    setMockLatencyMs(30);
     await user.selectOptions(control(), "saved");
     await waitFor(() => {
       expect(control().value).toBe("saved");
+    });
+    // The control ignores changes while a save is pending (aria-disabled); wait for it to settle first.
+    await waitFor(() => {
+      expect(control().getAttribute("aria-disabled")).toBeNull();
     });
     await user.selectOptions(control(), "new");
     await waitFor(() => {

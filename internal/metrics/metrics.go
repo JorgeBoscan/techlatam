@@ -1,0 +1,325 @@
+// Package metrics is the read model behind the admin overview (F11, "see costs and usage"). Everything it returns
+// is an aggregate: no email, job text or review text. The AI figure comes from the same guard F12 asks before a call,
+// so the page and the limit can never disagree. It reads the role of nobody: the overview is the same for any admin.
+package metrics
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/JorgeBoscan/techlatam/internal/aibudget"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+// MCPCalls is the metrics_daily metric the MCP server counts a tool call under.
+const MCPCalls = "mcp_calls"
+
+// Audit values of the one row each view writes (admin_audit: action, target_type, reason are all required).
+const (
+	auditAction = "metrics.view"
+	auditTarget = "metrics"
+	auditReason = "admin overview"
+)
+
+// features is how many parsed features a job is judged on (work mode, seniority, salary).
+const features = 3
+
+// Store is the reads the overview needs, and the audit insert. *store.Queries implements it.
+type Store interface {
+	CreateAdminAuditEntry(
+		ctx context.Context,
+		arg store.CreateAdminAuditEntryParams,
+	) (store.CreateAdminAuditEntryRow, error)
+	AdminJobCounts(ctx context.Context) (store.AdminJobCountsRow, error)
+	AdminUserCounts(ctx context.Context) (store.AdminUserCountsRow, error)
+	AdminWeeklyActive(ctx context.Context) (store.AdminWeeklyActiveRow, error)
+	AdminDailySeries(ctx context.Context) ([]store.AdminDailySeriesRow, error)
+	AdminServiceRating(ctx context.Context) (store.AdminServiceRatingRow, error)
+	AdminJobReports(ctx context.Context) (store.AdminJobReportsRow, error)
+	AdminParseUnknown(ctx context.Context) (store.AdminParseUnknownRow, error)
+	AdminReviewQueue(ctx context.Context) (int64, error)
+	AdminSourceRuns(ctx context.Context) ([]store.AdminSourceRunsRow, error)
+}
+
+// SpendSource says what AWS charged this UTC month, in USD (a Budgets adapter in production).
+type SpendSource interface {
+	MonthSpendUSD(ctx context.Context) (float64, error)
+}
+
+// Config wires a Service. Store, AIBudget and Log are required; the rest are optional.
+type Config struct {
+	Store    Store
+	AIBudget *aibudget.Guard
+	Log      *slog.Logger
+	// Paused reports the manual pause; nil means never paused.
+	Paused func(ctx context.Context) bool
+	// Spend is the AWS month total; nil means unavailable (month_usd null).
+	Spend SpendSource
+	// CeilingUSD and AlertUSD are the AWS spend limits shown beside the month total.
+	CeilingUSD, AlertUSD float64
+	// Cap is the active-user cap from the active settings; nil, or a nil result, means no cap.
+	Cap func(ctx context.Context) *int
+	// Now is the clock; nil means time.Now.
+	Now func() time.Time
+}
+
+// Service builds the overview.
+type Service struct{ cfg Config }
+
+// Source is the last run of one ingestion source.
+type Source struct {
+	Name      string
+	Status    string // the run's outcome: ok, failed or partial
+	Jobs      int    // open jobs now from this source
+	LastRunAt *time.Time
+}
+
+// Day is one UTC day of the two 30-day charts.
+type Day struct {
+	Date       time.Time
+	AIUSD      float64
+	AIRuns     int
+	Tailorings int
+	MCPCalls   int
+}
+
+// Overview is every figure of the admin overview.
+type Overview struct {
+	GeneratedAt       time.Time
+	Paused            bool
+	JobsOpen          int
+	JobsClosedToday   int
+	UsersActive       int
+	UserCap           *int
+	UsersWaitlist     int
+	WeeklyTotal       int // distinct people active on either channel
+	WeeklyWeb         int
+	WeeklyMCP         int
+	AISpentUSD        float64
+	AIBudgetUSD       float64
+	AWSMonthUSD       *float64
+	CeilingUSD        float64
+	AlertUSD          float64
+	RatingAverage     *float64
+	Reviews           int
+	ReportsOpen       int
+	ReportsOldestDays *int
+	ParseUnknownPct   float64
+	ReviewQueue       int
+	Sources           []Source
+	Days              []Day // thirty, oldest first
+}
+
+// New builds a Service.
+func New(cfg Config) (*Service, error) {
+	if cfg.Store == nil || cfg.AIBudget == nil || cfg.Log == nil {
+		return nil, errors.New("metrics: a store, an AI budget guard and a logger are required")
+	}
+
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+
+	return &Service{cfg: cfg}, nil
+}
+
+// MCPCallCounter returns the CountCall hook for the MCP server: one metrics_daily increment per tool call. A
+// failure is logged and never fails the call.
+func MCPCallCounter(q interface {
+	IncrementDailyMetric(ctx context.Context, metric string) error
+}, log *slog.Logger,
+) func(context.Context) {
+	return func(ctx context.Context) {
+		// WithoutCancel: a client that hangs up right after its call still counts.
+		if err := q.IncrementDailyMetric(context.WithoutCancel(ctx), MCPCalls); err != nil {
+			log.WarnContext(ctx, "mcp call not counted", "err", err)
+		}
+	}
+}
+
+// Overview writes the audit row of this view, then reads every figure. The audit comes first and a failed audit
+// refuses the view: an unaudited view is not allowed (ARCHITECTURE §16). A database error is an error; an AWS spend
+// that cannot be read is null.
+func (s *Service) Overview(ctx context.Context, admin uuid.UUID) (Overview, error) {
+	if err := s.audit(ctx, admin); err != nil {
+		return Overview{}, err
+	}
+
+	o := Overview{
+		GeneratedAt: s.cfg.Now().UTC(), CeilingUSD: s.cfg.CeilingUSD, AlertUSD: s.cfg.AlertUSD,
+		Paused: s.cfg.Paused != nil && s.cfg.Paused(ctx),
+	}
+	if s.cfg.Cap != nil {
+		o.UserCap = s.cfg.Cap(ctx)
+	}
+
+	for _, step := range []func(context.Context, *Overview) error{
+		s.counts, s.budget, s.feedback, s.quality, s.sources, s.series,
+	} {
+		if err := step(ctx, &o); err != nil {
+			return Overview{}, err
+		}
+	}
+
+	o.AWSMonthUSD = s.awsSpend(ctx)
+
+	return o, nil
+}
+
+func (s *Service) audit(ctx context.Context, admin uuid.UUID) error {
+	_, err := s.cfg.Store.CreateAdminAuditEntry(ctx, store.CreateAdminAuditEntryParams{
+		ID:          pgtype.UUID{Bytes: uuid.New(), Valid: true},
+		AdminUserID: pgtype.UUID{Bytes: admin, Valid: true},
+		Action:      auditAction, TargetType: auditTarget, Reason: auditReason,
+	})
+	if err != nil {
+		return fmt.Errorf("metrics: audit the view: %w", err)
+	}
+
+	return nil
+}
+
+func (s *Service) counts(ctx context.Context, o *Overview) error {
+	jobs, err := s.cfg.Store.AdminJobCounts(ctx)
+	if err != nil {
+		return err
+	}
+
+	users, err := s.cfg.Store.AdminUserCounts(ctx)
+	if err != nil {
+		return err
+	}
+
+	weekly, err := s.cfg.Store.AdminWeeklyActive(ctx)
+	if err != nil {
+		return err
+	}
+
+	o.JobsOpen, o.JobsClosedToday = int(jobs.OpenJobs), int(jobs.ClosedToday)
+	o.UsersActive, o.UsersWaitlist = int(users.ActiveUsers), int(users.WaitlistUsers)
+	o.WeeklyTotal, o.WeeklyWeb, o.WeeklyMCP = int(weekly.TotalUsers), int(weekly.WebUsers), int(weekly.McpUsers)
+
+	return nil
+}
+
+func (s *Service) budget(ctx context.Context, o *Overview) error {
+	spent, budget, err := s.cfg.AIBudget.Status(ctx)
+	o.AISpentUSD, o.AIBudgetUSD = spent, budget
+
+	return err
+}
+
+func (s *Service) feedback(ctx context.Context, o *Overview) error {
+	rating, err := s.cfg.Store.AdminServiceRating(ctx)
+	if err != nil {
+		return err
+	}
+
+	reports, err := s.cfg.Store.AdminJobReports(ctx)
+	if err != nil {
+		return err
+	}
+
+	o.Reviews = int(rating.Reviews)
+	if rating.Reviews > 0 {
+		o.RatingAverage = &rating.Average
+	}
+
+	o.ReportsOpen = int(reports.OpenReports)
+	if reports.Oldest.Valid {
+		days := int(s.cfg.Now().Sub(reports.Oldest.Time).Hours() / 24)
+		o.ReportsOldestDays = &days
+	}
+
+	return nil
+}
+
+// quality fills the parse-unknown share and the review queue.
+func (s *Service) quality(ctx context.Context, o *Overview) error {
+	parse, err := s.cfg.Store.AdminParseUnknown(ctx)
+	if err != nil {
+		return err
+	}
+
+	queue, err := s.cfg.Store.AdminReviewQueue(ctx)
+	if err != nil {
+		return err
+	}
+
+	o.ReviewQueue = int(queue)
+	o.ParseUnknownPct = unknownPct(parse)
+
+	return nil
+}
+
+func unknownPct(p store.AdminParseUnknownRow) float64 {
+	if p.ParsedJobs == 0 {
+		return 0
+	}
+
+	pct := float64(p.UnknownFields) * 100 / float64(p.ParsedJobs*features)
+
+	return math.Round(pct*10) / 10
+}
+
+func (s *Service) sources(ctx context.Context, o *Overview) error {
+	runs, err := s.cfg.Store.AdminSourceRuns(ctx)
+	if err != nil {
+		return err
+	}
+
+	o.Sources = make([]Source, 0, len(runs))
+	for _, r := range runs {
+		src := Source{Name: r.Source, Status: r.Outcome, Jobs: int(r.OpenJobs)}
+		if r.LastRunAt.Valid {
+			at := r.LastRunAt.Time.UTC()
+			src.LastRunAt = &at
+		}
+
+		o.Sources = append(o.Sources, src)
+	}
+
+	return nil
+}
+
+func (s *Service) series(ctx context.Context, o *Overview) error {
+	rows, err := s.cfg.Store.AdminDailySeries(ctx)
+	if err != nil {
+		return err
+	}
+
+	o.Days = make([]Day, 0, len(rows))
+	for _, r := range rows {
+		o.Days = append(o.Days, Day{
+			Date: dateOf(r.Day), AIUSD: r.AiUsd, AIRuns: int(r.AiRuns),
+			Tailorings: int(r.Tailorings), MCPCalls: int(r.McpCalls),
+		})
+	}
+
+	return nil
+}
+
+func dateOf(d pgtype.Date) time.Time { return d.Time.UTC() }
+
+// awsSpend is the AWS month total, or nil when there is no source or it failed (a warning, never an error).
+func (s *Service) awsSpend(ctx context.Context) *float64 {
+	if s.cfg.Spend == nil {
+		return nil
+	}
+
+	v, err := s.cfg.Spend.MonthSpendUSD(ctx)
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "aws month spend unavailable", "err", err)
+
+		return nil
+	}
+
+	return &v
+}

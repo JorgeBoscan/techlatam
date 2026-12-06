@@ -46,7 +46,7 @@ export function AccountMenu({ locale }: { readonly locale: Locale }): React.Reac
             <span className="text-[13px] break-all text-muted">{session?.identity.email}</span>
           </div>
           <div role="separator" className="mx-1 mt-1 mb-1.5 h-px bg-border" />
-          {accountMenuLinks(locale).map((item) => (
+          {accountMenuLinks(locale, session?.role ?? "user").map((item) => (
             <a key={item.key} role="menuitem" href={item.href} className={`${ITEM_CLASS} text-text`}>
               {item.label}
             </a>

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const redacted = "Claims{redacted}"
@@ -40,6 +42,12 @@ type AdminSource interface {
 // UserCap says how many active users are allowed; capped is false for no limit.
 type UserCap interface {
 	MaxActiveUsers(ctx context.Context) (n int, capped bool, err error)
+}
+
+// WebActivity records that an account used the website. *store.Queries implements it; it stamps at most once an
+// hour per user, so calling it on every request is cheap.
+type WebActivity interface {
+	TouchWebActivity(ctx context.Context, userID pgtype.UUID) error
 }
 
 // DenyAll is an AdminSource that never says yes.

@@ -7,54 +7,53 @@ import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 import { accountMenuLinks, isNavActive, navItems, tabBarItems } from "./nav-items";
 
 /**
- * T063 — FR-053/C-010's non-vacuous assertion. A test that only checks
- * "no admin item is present" passes trivially in a codebase that has no
- * admin items at all; it would still pass even if the role were never
- * read anywhere. This file pairs the real assertion — the two role's
- * nav item sets are **equal** — with a positive control that the two
- * sessions genuinely carry different roles, so the equality assertion
- * is proven non-vacuous rather than merely true by construction.
- *
- * `app-shell.test.tsx` (alongside this file) repeats the same pairing
- * one level up, rendering the real shell component tree with a user
- * session and an admin session and diffing the DOM's visible
- * navigation — this file is the unit-level proof that the data these
- * components render from never branches on role at all.
+ * The role-dependence of the nav is exactly one item: "Admin (admins only)" in the account menu and the phone drawer
+ * (Admin.dc.html). The header links and the tab bar never depend on the role. The server still refuses every
+ * `/v1/admin/*` call from a user (the menu entry is a convenience, never the guard).
  */
-describe("nav-items (T063, FR-053, C-010)", () => {
+describe("nav-items (FR-053, v0-21 admin entry)", () => {
   it("the positive control: the mock's two seeded sessions carry different roles", () => {
     expect(SESSIONS.user.role).toBe("user");
     expect(SESSIONS.admin.role).toBe("admin");
-    expect(SESSIONS.user.role).not.toBe(SESSIONS.admin.role);
   });
 
-  it("navItems takes no role parameter at all — the only way this set can be role-independent is if role is never in scope", () => {
+  it("navItems takes no role parameter: the header links and the tab bar are the same for every role", () => {
     expect(navItems).toHaveLength(1); // (locale) only
+    expect(tabBarItems("en").map((item) => item.key)).toStrictEqual([
+      "today",
+      "applications",
+      "profile",
+      "connectAi",
+      "menu",
+    ]);
   });
 
-  it("the equality assertion: navItems(locale) is the identical value regardless of which role is asking", () => {
-    // There is no "session" argument to pass a different role into —
-    // calling the same function twice with the same locale is the
-    // proof. Computed independently to rule out referential sharing.
-    const forWhoeverIsSignedInAsUser = navItems("en");
-    const forWhoeverIsSignedInAsAdmin = navItems("en");
-    expect(forWhoeverIsSignedInAsUser).toStrictEqual(forWhoeverIsSignedInAsAdmin);
-    expect(forWhoeverIsSignedInAsUser).not.toBe(forWhoeverIsSignedInAsAdmin);
-  });
-
-  it("tabBarItems is F9's five items, in order, same regardless of role", () => {
-    const items = tabBarItems("en");
-    expect(items.map((item) => item.key)).toStrictEqual(["today", "applications", "profile", "connectAi", "menu"]);
-    expect(tabBarItems("en")).toStrictEqual(items);
-  });
-
-  it("accountMenuLinks never links to a page this mission does not build (no /admin anywhere)", () => {
+  it("the account menu of a user has no Admin item", () => {
     for (const locale of ["en", "es", "pt"] as const) {
-      for (const item of accountMenuLinks(locale)) {
-        expect(item.href).not.toMatch(/\/admin(\/|$)/);
-      }
-      for (const item of navItems(locale)) {
-        expect(item.href).not.toMatch(/\/admin(\/|$)/);
+      expect(accountMenuLinks(locale, "user").map((item) => item.key)).toStrictEqual([
+        "settings",
+        "privacyCenter",
+        "faq",
+      ]);
+    }
+  });
+
+  it("the sets for a user and an admin differ by exactly the Admin item, which points at /admin", () => {
+    for (const locale of ["en", "es", "pt"] as const) {
+      const user = accountMenuLinks(locale, "user");
+      const admin = accountMenuLinks(locale, "admin");
+      const extra = admin.filter((item) => !user.some((other) => other.key === item.key));
+      expect(extra).toHaveLength(1);
+      expect(extra[0]?.key).toBe("admin");
+      expect(extra[0]?.href).toBe(`/${locale}/admin`);
+      expect(admin.filter((item) => item.key !== "admin")).toStrictEqual(user);
+    }
+  });
+
+  it("no menu link goes to an admin page that is not built (only the overview exists)", () => {
+    for (const locale of ["en", "es", "pt"] as const) {
+      for (const item of [...accountMenuLinks(locale, "admin"), ...navItems(locale)]) {
+        expect(item.href).not.toMatch(/\/admin\/./);
       }
     }
   });

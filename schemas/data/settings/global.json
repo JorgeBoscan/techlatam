@@ -271,6 +271,11 @@
       },
       "description": "Lowercase emails of the admins; absent or empty means no admins."
     },
+    "paused": {
+      "type": "boolean",
+      "default": false,
+      "description": "Manual cost pause (ARCHITECTURE §16): when true every route outside the data-rights allowlist answers 503."
+    },
     "country_pages": {
       "type": "object",
       "description": "Thresholds for the public country pages (PRD F19, ARCHITECTURE §12.2). Absent fields take 20 and 10.",

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -180,5 +181,73 @@ func TestNew_RejectsOversizedRequestBody(t *testing.T) {
 
 	if resp.StatusCode != http.StatusRequestEntityTooLarge {
 		t.Errorf("status = %d, want %d (Request Entity Too Large)", resp.StatusCode, http.StatusRequestEntityTooLarge)
+	}
+}
+
+// countingServer is a server with one throwaway tool and a CountCall hook that counts.
+func countingServer(t *testing.T) (http.Handler, *atomic.Int32) {
+	t.Helper()
+
+	var calls atomic.Int32
+
+	cfg := testConfig()
+	cfg.CountCall = func(context.Context) { calls.Add(1) }
+	server := NewServer(cfg)
+
+	type none struct{}
+	mcp.AddTool(server, &mcp.Tool{Name: "throwaway_test_only_tool", Description: "counts calls in this test"},
+		func(_ context.Context, _ *mcp.CallToolRequest, _ *none) (*mcp.CallToolResult, any, error) {
+			return &mcp.CallToolResult{}, nil, nil
+		})
+
+	return wrap(server), &calls
+}
+
+// Each tool call is counted once; listing tools, and the handshake, are not calls.
+func TestCountCall_CountsToolCallsOnly(t *testing.T) {
+	handler, calls := countingServer(t)
+
+	session, cleanup := connect(t, handler)
+	defer cleanup()
+
+	ctx := context.Background()
+
+	if _, err := session.ListTools(ctx, nil); err != nil {
+		t.Fatalf("ListTools: %v", err)
+	}
+
+	if got := calls.Load(); got != 0 {
+		t.Fatalf("after the handshake and tools/list the hook ran %d times, want 0", got)
+	}
+
+	for range 2 {
+		if _, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "throwaway_test_only_tool"}); err != nil {
+			t.Fatalf("CallTool: %v", err)
+		}
+	}
+
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("after two tool calls the hook ran %d times, want 2", got)
+	}
+}
+
+// Without a hook nothing is counted and nothing breaks.
+func TestCountCall_NilHookIsFine(t *testing.T) {
+	server := NewServer(testConfig())
+
+	type none struct{}
+	mcp.AddTool(server, &mcp.Tool{Name: "throwaway_test_only_tool", Description: "x"},
+		func(_ context.Context, _ *mcp.CallToolRequest, _ *none) (*mcp.CallToolResult, any, error) {
+			return &mcp.CallToolResult{}, nil, nil
+		})
+
+	session, cleanup := connect(t, wrap(server))
+	defer cleanup()
+
+	if _, err := session.CallTool(
+		context.Background(),
+		&mcp.CallToolParams{Name: "throwaway_test_only_tool"},
+	); err != nil {
+		t.Fatalf("CallTool: %v", err)
 	}
 }

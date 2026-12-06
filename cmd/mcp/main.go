@@ -21,8 +21,10 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
 	"github.com/JorgeBoscan/techlatam/internal/mcpserver"
+	"github.com/JorgeBoscan/techlatam/internal/metrics"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
@@ -123,14 +125,18 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		return fmt.Errorf("mcp: %w", err)
 	}
 
-	srv := newHTTPServer(cfg, mcpURL, services, pool)
+	logger := newLogger(logOut)
+	paused, err := newPauseSource(pool)
+	if err != nil {
+		return fmt.Errorf("mcp: %w", err)
+	}
+	srv := newHTTPServer(cfg, mcpURL, services, pool, paused, logger)
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(listenHost, strconv.Itoa(cfg.MCPPort)))
 	if err != nil {
 		return fmt.Errorf("mcp: %w", err)
 	}
 
-	logger := newLogger(logOut)
 	logger.Info("mcp: listening",
 		"transport", "streamable-http",
 		"addr", listener.Addr().String(),
@@ -144,15 +150,36 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	return serve(ctx, logger, srv, listener)
 }
 
-// newHTTPServer builds the listener's server: the sign-in gate outermost, then the hostname check and the MCP
-// handler on mcpPath only.
-func newHTTPServer(cfg *config.Config, mcpURL *url.URL, services *mcpserver.Services, pool *pgxpool.Pool) *http.Server {
+// newPauseSource is the manual pause flag of the active settings set (ARCHITECTURE §16), read the way the API reads it.
+func newPauseSource(pool *pgxpool.Pool) (func(context.Context) bool, error) {
+	v, err := schema.New()
+	if err != nil {
+		return nil, errors.New("the settings schemas cannot be loaded")
+	}
+
+	return settings.NewAuthSource(settings.NewStore(pool, v)).Paused, nil
+}
+
+// newHTTPServer builds the listener's server: the pause switch outermost (while paused every request gets 503, with
+// no allowlist), then the sign-in gate, the hostname check and the MCP handler on mcpPath only. Every tool call is
+// counted in metrics_daily.
+func newHTTPServer(
+	cfg *config.Config,
+	mcpURL *url.URL,
+	services *mcpserver.Services,
+	pool *pgxpool.Pool,
+	paused func(context.Context) bool,
+	logger *slog.Logger,
+) *http.Server {
 	mux := http.NewServeMux()
-	mux.Handle(mcpPath, mcpserver.AcceptHostname(mcpURL.Hostname(),
-		mcpserver.New(mcpserver.Config{Name: serverName, Version: serverVersion, Services: services})))
+	mux.Handle(mcpPath, mcpserver.AcceptHostname(mcpURL.Hostname(), mcpserver.New(mcpserver.Config{
+		Name: serverName, Version: serverVersion, Services: services,
+		CountCall: metrics.MCPCallCounter(store.New(pool), logger),
+	})))
+	gate := mcpserver.Authenticate(cfg.AuthMode, auth.NewTokens(store.New(pool)), mux)
 
 	return &http.Server{
-		Handler:           mcpserver.Authenticate(cfg.AuthMode, auth.NewTokens(store.New(pool)), mux),
+		Handler:           httpapi.PauseAll(paused)(gate),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,

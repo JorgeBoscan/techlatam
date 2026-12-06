@@ -1,0 +1,74 @@
+{
+  "title": "Visão geral",
+  "navLabel": "Administração",
+  "navOverview": "Visão geral",
+  "loading": "Carregando a visão geral…",
+  "status": {
+    "running": "em execução",
+    "paused": "em pausa",
+    "line": "Estado do serviço: {status} · interruptor de gastos em US${ceiling}"
+  },
+  "tiles": {
+    "aws": "Gasto da AWS neste mês",
+    "ai": "Orçamento de IA",
+    "users": "Usuários ativos",
+    "weekly": "Ativos por semana",
+    "parse": "Desconhecidos na análise",
+    "locations": "Localizações não resolvidas",
+    "reports": "Denúncias de vagas abertas",
+    "rating": "Avaliação do serviço"
+  },
+  "money": "US${amount}",
+  "aws": {
+    "note": "de um teto de US${ceiling} · alerta em US${alert}",
+    "unavailableNote": "Indisponível · teto US${ceiling} · alerta em US${alert}"
+  },
+  "aiNote": "de US${budget} neste mês",
+  "usersNote": "limite {cap} · lista de espera {waitlist}",
+  "usersNoCap": "sem limite · lista de espera {waitlist}",
+  "weeklyNote": "web {web} · MCP {mcp}",
+  "parseNote": "campos marcados como desconhecidos",
+  "locationsNote": "aguardando na fila de revisão",
+  "reportsOldest": {
+    "one": "a mais antiga, {count} dia",
+    "other": "a mais antiga, {count} dias"
+  },
+  "reportsNone": "nenhuma ainda",
+  "ratingValue": "{average} / 5",
+  "ratingNone": "Sem dados",
+  "ratingNote": {
+    "one": "de {count} avaliação",
+    "other": "de {count} avaliações"
+  },
+  "charts": {
+    "cost": "Custo por dia",
+    "usage": "Uso",
+    "costLabel": "Custo de IA por dia, últimos 30 dias, em dólares. Total {total}.",
+    "usageLabel": "Chamadas e execuções por dia, últimos 30 dias. Chamadas MCP {mcp}, execuções de IA {ai}, adaptações {tailorings}.",
+    "costTotal": "Total de IA {amount}",
+    "awsMonth": "AWS neste mês {amount}",
+    "awsMonthNone": "AWS neste mês indisponível",
+    "mcp": "Chamadas MCP",
+    "aiRuns": "Execuções de IA",
+    "tailorings": "Adaptações",
+    "peak": "pico {count}"
+  },
+  "ingestion": {
+    "heading": "Última execução de ingestão",
+    "summary": "{date} · {open} vagas abertas · {closed} fechadas hoje",
+    "source": "Fonte",
+    "lastRun": "Última execução",
+    "status": "Estado",
+    "never": "Nunca",
+    "none": "Ainda não há execuções de ingestão",
+    "ok": "OK",
+    "failed": "Falhou",
+    "partial": "Parcial",
+    "jobs": "Vagas"
+  },
+  "error": {
+    "heading": "Não foi possível carregar a visão geral",
+    "body": "Tente de novo em instantes.",
+    "retry": "Tentar de novo"
+  }
+}

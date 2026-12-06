@@ -30,6 +30,7 @@ export function MobileMenuPanel({
 }): React.ReactElement {
   const { session, signOut } = useAppSession();
   const email = session?.identity.email;
+  const role = session?.role ?? "user";
 
   return (
     <ShellDrawer
@@ -46,7 +47,7 @@ export function MobileMenuPanel({
         <span className="min-w-0 text-[13px] break-all text-muted">{email}</span>
       </div>
       <nav aria-label={t(locale, "nav", "header.menuLabel")} className="flex flex-col gap-0.5">
-        {accountMenuLinks(locale).map((item) => (
+        {accountMenuLinks(locale, role).map((item) => (
           <a
             key={item.key}
             href={item.href}

@@ -159,3 +159,36 @@ variable "budget_thresholds" {
     error_message = "budget_thresholds must have exactly two strictly ascending, positive entries."
   }
 }
+
+variable "ai_monthly_budget_usd" {
+  type        = number
+  description = "The global monthly AI budget in USD that every AI call checks first (ARCHITECTURE §16). The API's AI_MONTHLY_BUDGET_USD."
+  default     = 3
+
+  validation {
+    condition     = var.ai_monthly_budget_usd > 0
+    error_message = "ai_monthly_budget_usd must be positive."
+  }
+}
+
+variable "profile_cv_cooldown_days" {
+  type        = number
+  description = "Days between CV replacements (1-365; cmd/api and cmd/mcp requiredSettings: PROFILE_CV_COOLDOWN_DAYS)."
+  default     = 30
+
+  validation {
+    condition     = var.profile_cv_cooldown_days >= 1 && var.profile_cv_cooldown_days <= 365
+    error_message = "profile_cv_cooldown_days must be between 1 and 365."
+  }
+}
+
+variable "profile_correction_window_hours" {
+  type        = number
+  description = "Hours in which a profile can be corrected (0-168; PROFILE_CORRECTION_WINDOW_HOURS)."
+  default     = 24
+
+  validation {
+    condition     = var.profile_correction_window_hours >= 0 && var.profile_correction_window_hours <= 168
+    error_message = "profile_correction_window_hours must be between 0 and 168."
+  }
+}

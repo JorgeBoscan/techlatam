@@ -18,6 +18,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AdminMetricsStatus.
+const (
+	Paused  AdminMetricsStatus = "paused"
+	Running AdminMetricsStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the AdminMetricsStatus enum.
+func (e AdminMetricsStatus) Valid() bool {
+	switch e {
+	case Paused:
+		return true
+	case Running:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AnalysisComponentsState.
 const (
 	AnalysisComponentsStateNear    AnalysisComponentsState = "near"
@@ -468,6 +486,86 @@ func (e PatchMySettingsJSONBodyTheme) Valid() bool {
 	}
 }
 
+// AdminCostDay defines model for AdminCostDay.
+type AdminCostDay struct {
+	AiUsd float64            `json:"ai_usd"`
+	Date  openapi_types.Date `json:"date"`
+}
+
+// AdminMetrics defines model for AdminMetrics.
+type AdminMetrics struct {
+	AiBudget struct {
+		BudgetUsd float64 `json:"budget_usd"`
+		SpentUsd  float64 `json:"spent_usd"`
+	} `json:"ai_budget"`
+	AwsSpend struct {
+		AlertUsd   float64 `json:"alert_usd"`
+		CeilingUsd float64 `json:"ceiling_usd"`
+
+		// MonthUsd Null when the AWS spend source is unavailable.
+		MonthUsd *float64 `json:"month_usd"`
+	} `json:"aws_spend"`
+
+	// CostByDay Thirty points, oldest first, zero-filled.
+	CostByDay   []AdminCostDay `json:"cost_by_day"`
+	GeneratedAt time.Time      `json:"generated_at"`
+	JobReports  struct {
+		OldestDays *int `json:"oldest_days"`
+		Open       int  `json:"open"`
+	} `json:"job_reports"`
+	Jobs struct {
+		ClosedToday int `json:"closed_today"`
+		Open        int `json:"open"`
+	} `json:"jobs"`
+	ParseUnknownPct float64 `json:"parse_unknown_pct"`
+	ReviewQueue     int     `json:"review_queue"`
+	ServiceRating   struct {
+		Average *float64 `json:"average"`
+		Reviews int      `json:"reviews"`
+	} `json:"service_rating"`
+	Sources []AdminSourceRun   `json:"sources"`
+	Status  AdminMetricsStatus `json:"status"`
+
+	// UsageByDay Thirty points, oldest first, zero-filled.
+	UsageByDay []AdminUsageDay `json:"usage_by_day"`
+	Users      struct {
+		Active int `json:"active"`
+
+		// Cap The active-user cap; null for no cap.
+		Cap      *int `json:"cap"`
+		Waitlist int  `json:"waitlist"`
+	} `json:"users"`
+	WeeklyActive struct {
+		Mcp int `json:"mcp"`
+
+		// Total Distinct people active on either channel in 7 days (not web + mcp).
+		Total int `json:"total"`
+		Web   int `json:"web"`
+	} `json:"weekly_active"`
+}
+
+// AdminMetricsStatus defines model for AdminMetrics.Status.
+type AdminMetricsStatus string
+
+// AdminSourceRun defines model for AdminSourceRun.
+type AdminSourceRun struct {
+	// Jobs Open jobs now from this source
+	Jobs      int        `json:"jobs"`
+	LastRunAt *time.Time `json:"last_run_at"`
+	Source    string     `json:"source"`
+
+	// Status The last run outcome: ok, failed or partial.
+	Status string `json:"status"`
+}
+
+// AdminUsageDay defines model for AdminUsageDay.
+type AdminUsageDay struct {
+	AiRuns     int                `json:"ai_runs"`
+	Date       openapi_types.Date `json:"date"`
+	McpCalls   int                `json:"mcp_calls"`
+	Tailorings int                `json:"tailorings"`
+}
+
 // Analysis Our own ranking assessment of a job (ARCHITECTURE §10, §11; data-model.md §4). Always a sibling of source, never nested inside it: keeping the publisher's facts (source.v1) apart from our opinion (this schema) is what makes 'always disclose the source' a checkable invariant rather than a convention. breakdown is a bounded map rather than enumerated keys because its components are config-driven weights (ARCHITECTURE §10), not a fixed set this schema can name.
 type Analysis struct {
 	// Breakdown Per-component score contributions; component names come from config (ARCHITECTURE §10), so they are not enumerated here.
@@ -747,6 +845,9 @@ type AccountConflict = Error
 // AuthUnavailable The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type AuthUnavailable = Error
 
+// AuthUnavailableOrPaused The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type AuthUnavailableOrPaused = Error
+
 // BadRequest The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type BadRequest = Error
 
@@ -768,8 +869,8 @@ type NotImplemented = Error
 // ProfileRequired The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type ProfileRequired = Error
 
-// RankingUnavailable The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
-type RankingUnavailable = Error
+// RankingUnavailableOrPaused The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type RankingUnavailableOrPaused = Error
 
 // Unauthorized The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Unauthorized = Error
@@ -861,6 +962,9 @@ type ServerInterface interface {
 	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetAdminMetrics Every figure on the Admin overview: users, weekly activity, AI budget, AWS spend, service rating, job reports, parse unknowns, review queue, source runs and two 30-day series. Aggregates only: no email, job text or review text. Admins only; every call writes admin_audit (`metrics.view`). It stays open while the service is paused.
+	// (GET /v1/admin/metrics)
+	GetAdminMetrics(w http.ResponseWriter, r *http.Request)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(w http.ResponseWriter, r *http.Request)
@@ -931,6 +1035,20 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminMetrics operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminMetrics(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminMetrics(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1557,6 +1675,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs/{id}", wrapper.GetJob)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/jobs/{id}/status", wrapper.UpdateJobStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/metrics", wrapper.GetAdminMetrics)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
 
 	return m
@@ -1573,6 +1692,15 @@ type AuthUnavailableJSONResponse struct {
 	Headers AuthUnavailableResponseHeaders
 }
 
+type AuthUnavailableOrPausedResponseHeaders struct {
+	RetryAfter *int
+}
+type AuthUnavailableOrPausedJSONResponse struct {
+	Body Error
+
+	Headers AuthUnavailableOrPausedResponseHeaders
+}
+
 type BadRequestJSONResponse Error
 
 type CVChangeBlockedJSONResponse Error
@@ -1587,13 +1715,13 @@ type NotImplementedJSONResponse Error
 
 type ProfileRequiredJSONResponse Error
 
-type RankingUnavailableResponseHeaders struct {
+type RankingUnavailableOrPausedResponseHeaders struct {
 	RetryAfter *int
 }
-type RankingUnavailableJSONResponse struct {
+type RankingUnavailableOrPausedJSONResponse struct {
 	Body Error
 
-	Headers RankingUnavailableResponseHeaders
+	Headers RankingUnavailableOrPausedResponseHeaders
 }
 
 type UnauthorizedJSONResponse Error
@@ -1622,6 +1750,78 @@ func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMetricsRequestObject struct {
+}
+
+type GetAdminMetricsResponseObject interface {
+	VisitGetAdminMetricsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminMetrics200JSONResponse AdminMetrics
+
+func (response GetAdminMetrics200JSONResponse) VisitGetAdminMetricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMetrics401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAdminMetrics401JSONResponse) VisitGetAdminMetricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMetrics403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAdminMetrics403JSONResponse) VisitGetAdminMetricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminMetrics503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response GetAdminMetrics503JSONResponse) VisitGetAdminMetricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1803,7 +2003,9 @@ func (response AdminListUsers501JSONResponse) VisitAdminListUsersResponse(w http
 	return err
 }
 
-type AdminListUsers503JSONResponse struct{ AuthUnavailableJSONResponse }
+type AdminListUsers503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response AdminListUsers503JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
 
@@ -1910,7 +2112,9 @@ func (response ListJobs409JSONResponse) VisitListJobsResponse(w http.ResponseWri
 	return err
 }
 
-type ListJobs503JSONResponse struct{ RankingUnavailableJSONResponse }
+type ListJobs503JSONResponse struct {
+	RankingUnavailableOrPausedJSONResponse
+}
 
 func (response ListJobs503JSONResponse) VisitListJobsResponse(w http.ResponseWriter) error {
 
@@ -1998,7 +2202,9 @@ func (response GetJob409JSONResponse) VisitGetJobResponse(w http.ResponseWriter)
 	return err
 }
 
-type GetJob503JSONResponse struct{ RankingUnavailableJSONResponse }
+type GetJob503JSONResponse struct {
+	RankingUnavailableOrPausedJSONResponse
+}
 
 func (response GetJob503JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
 
@@ -2092,7 +2298,9 @@ func (response UpdateJobStatus404JSONResponse) VisitUpdateJobStatusResponse(w ht
 	return err
 }
 
-type UpdateJobStatus503JSONResponse struct{ AuthUnavailableJSONResponse }
+type UpdateJobStatus503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response UpdateJobStatus503JSONResponse) VisitUpdateJobStatusResponse(w http.ResponseWriter) error {
 
@@ -2469,7 +2677,9 @@ func (response GetMyPreferences404JSONResponse) VisitGetMyPreferencesResponse(w 
 	return err
 }
 
-type GetMyPreferences503JSONResponse struct{ AuthUnavailableJSONResponse }
+type GetMyPreferences503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response GetMyPreferences503JSONResponse) VisitGetMyPreferencesResponse(w http.ResponseWriter) error {
 
@@ -2556,7 +2766,9 @@ func (response PutMyPreferences422JSONResponse) VisitPutMyPreferencesResponse(w 
 	return err
 }
 
-type PutMyPreferences503JSONResponse struct{ AuthUnavailableJSONResponse }
+type PutMyPreferences503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response PutMyPreferences503JSONResponse) VisitPutMyPreferencesResponse(w http.ResponseWriter) error {
 
@@ -2628,7 +2840,9 @@ func (response GetMyProfile404JSONResponse) VisitGetMyProfileResponse(w http.Res
 	return err
 }
 
-type GetMyProfile503JSONResponse struct{ AuthUnavailableJSONResponse }
+type GetMyProfile503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response GetMyProfile503JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
 
@@ -2715,7 +2929,9 @@ func (response PutMyProfile422JSONResponse) VisitPutMyProfileResponse(w http.Res
 	return err
 }
 
-type PutMyProfile503JSONResponse struct{ AuthUnavailableJSONResponse }
+type PutMyProfile503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response PutMyProfile503JSONResponse) VisitPutMyProfileResponse(w http.ResponseWriter) error {
 
@@ -2934,7 +3150,9 @@ func (response ListMyTokens501JSONResponse) VisitListMyTokensResponse(w http.Res
 	return err
 }
 
-type ListMyTokens503JSONResponse struct{ AuthUnavailableJSONResponse }
+type ListMyTokens503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response ListMyTokens503JSONResponse) VisitListMyTokensResponse(w http.ResponseWriter) error {
 
@@ -3021,7 +3239,9 @@ func (response CreateMyToken501JSONResponse) VisitCreateMyTokenResponse(w http.R
 	return err
 }
 
-type CreateMyToken503JSONResponse struct{ AuthUnavailableJSONResponse }
+type CreateMyToken503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response CreateMyToken503JSONResponse) VisitCreateMyTokenResponse(w http.ResponseWriter) error {
 
@@ -3088,7 +3308,9 @@ func (response RevokeMyToken501JSONResponse) VisitRevokeMyTokenResponse(w http.R
 	return err
 }
 
-type RevokeMyToken503JSONResponse struct{ AuthUnavailableJSONResponse }
+type RevokeMyToken503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
 
 func (response RevokeMyToken503JSONResponse) VisitRevokeMyTokenResponse(w http.ResponseWriter) error {
 
@@ -3116,6 +3338,9 @@ type StrictServerInterface interface {
 	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetAdminMetrics Every figure on the Admin overview: users, weekly activity, AI budget, AWS spend, service rating, job reports, parse unknowns, review queue, source runs and two 30-day series. Aggregates only: no email, job text or review text. Admins only; every call writes admin_audit (`metrics.view`). It stays open while the service is paused.
+	// (GET /v1/admin/metrics)
+	GetAdminMetrics(ctx context.Context, request GetAdminMetricsRequestObject) (GetAdminMetricsResponseObject, error)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
@@ -3231,6 +3456,30 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminMetrics operation middleware
+func (sh *strictHandler) GetAdminMetrics(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminMetricsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminMetrics(ctx, request.(GetAdminMetricsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminMetrics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminMetricsResponseObject); ok {
+		if err := validResponse.VisitGetAdminMetricsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

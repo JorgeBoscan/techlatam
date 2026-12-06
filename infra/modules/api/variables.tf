@@ -163,3 +163,13 @@ variable "mcp_environment_variables" {
   description = "Extra mcp function env vars: AUTH_MODE, MCP_URL (the public address, of which only the hostname is used), DATABASE_URL_PARAMETER (the pooled parameter's ARN; read by the server at start-up), and the two PROFILE_* limits. Never a secret value (C-006). Merged with, and cannot override, MCP_PORT/AWS_LWA_PORT."
   default     = {}
 }
+
+variable "budget_name" {
+  type        = string
+  description = "Name of the one AWS budget the API reads this month's spend from (DescribeBudget, read-only; AGENTS.md outbound exception 4), from the cost module's output. Empty leaves out the IAM statement and the two env vars, and the admin overview shows the AWS total as unavailable. Never a wildcard."
+  default     = ""
+  validation {
+    condition     = var.budget_name == "" || (!strcontains(var.budget_name, "*") && !strcontains(var.budget_name, ":") && !strcontains(var.budget_name, "\\"))
+    error_message = "budget_name must be one budget's literal name: no wildcard, colon or backslash."
+  }
+}

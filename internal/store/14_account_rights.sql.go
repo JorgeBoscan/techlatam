@@ -73,7 +73,7 @@ UPDATE users
 SET locale = COALESCE($1, locale),
     theme = COALESCE($2, theme)
 WHERE id = $3
-RETURNING id, cognito_sub, email, locale, theme, status, created_at
+RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at
 `
 
 type UpdateUserSettingsParams struct {
@@ -94,6 +94,7 @@ func (q *Queries) UpdateUserSettings(ctx context.Context, arg UpdateUserSettings
 		&i.Theme,
 		&i.Status,
 		&i.CreatedAt,
+		&i.LastWebActiveAt,
 	)
 	return i, err
 }

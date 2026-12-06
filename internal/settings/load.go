@@ -236,10 +236,11 @@ func (s *Set) decodeSettings(rel string, raw []byte) error {
 			Global         `yaml:",inline"`
 			AdminEmails    []string `yaml:"admin_emails"`
 			MaxActiveUsers *int     `yaml:"max_active_users"`
+			Paused         bool     `yaml:"paused"`
 		}
 		err := yaml.Unmarshal(raw, &g)
 		s.Global, s.maxActiveUsers = g.Global, g.MaxActiveUsers
-		s.adminEmails = slices.Clone(g.AdminEmails)
+		s.adminEmails, s.paused = slices.Clone(g.AdminEmails), g.Paused
 		return err
 	case strings.HasPrefix(rel, sitesDir):
 		var site Site

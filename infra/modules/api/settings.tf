@@ -18,4 +18,7 @@ locals {
   # An SSM parameter ARN is arn:aws:ssm:<region>:<account>:parameter/<name>, where
   # the name's own leading slash is not repeated (the same rule as modules/data).
   settings_token_parameter_arn = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.settings_token_parameter_name, "/")}"
+
+  # A budget ARN is arn:aws:budgets::<account>:budget/<name> (no region), for the api role's one spend read (iam.tf).
+  budget_arn = "arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/${var.budget_name}"
 }
