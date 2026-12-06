@@ -54,6 +54,7 @@ const (
 var requiredSettings = []string{
 	"LOG_LEVEL", "API_PORT", "AUTH_MODE", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID", config.DatabaseSource,
 	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS", "ID_TOKEN_TTL_MINUTES",
+	"AI_MONTHLY_BUDGET_USD", "COST_CEILING_USD", "COST_ALERT_USD",
 }
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
@@ -89,16 +90,20 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	}
 	defer closePool()
 
-	authn, err := newAuthn(cfg, pool, logger)
+	src, err := newSettingsSource(pool)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
-	opts, err := allOptions(ctx, cfg, pool, readParameter, logger)
+	authn, err := newAuthn(cfg, pool, src, logger)
+	if err != nil {
+		return fmt.Errorf("api: %w", err)
+	}
+	opts, err := allOptions(ctx, cfg, pool, readParameter, src, logger)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
 
-	handler := apiHandler(store.New(pool), authn, opts...)
+	handler := apiHandler(store.New(pool), authn, src.Paused, opts...)
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.APIPort),
@@ -119,6 +124,7 @@ func allOptions(
 	cfg *config.Config,
 	pool *pgxpool.Pool,
 	readParameter parameterReader,
+	src *settings.AuthSource,
 	logger *slog.Logger,
 ) ([]httpapi.ServerOption, error) {
 	opts, err := serviceOptions(cfg, pool)
@@ -133,15 +139,24 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
-	opts = append(opts, accountOpt)
+	metricsOpt, err := metricsOptions(ctx, cfg, pool, src, logger)
+	if err != nil {
+		return nil, err
+	}
+	opts = append(opts, accountOpt, metricsOpt)
 
 	return append(opts, refreshOpts...), nil
 }
 
-// apiHandler is the one place the middleware order is chosen: httpapi.Middlewares puts authn outside
-// AdminGuard, so the guard always sees the identity authn set.
-func apiHandler(me httpapi.MeStore, authn httpapi.MiddlewareFunc, opts ...httpapi.ServerOption) http.Handler {
-	handler, _ := httpapi.NewHandler(httpapi.NewServer(me, opts...), httpapi.Middlewares(authn)...)
+// apiHandler is the one place the middleware order is chosen: httpapi.MiddlewaresWithPause puts authn outside
+// AdminGuard, so the guard always sees the identity authn set. paused is the manual pause (nil: never paused).
+func apiHandler(
+	me httpapi.MeStore,
+	authn httpapi.MiddlewareFunc,
+	paused func(context.Context) bool,
+	opts ...httpapi.ServerOption,
+) http.Handler {
+	handler, _ := httpapi.NewHandler(httpapi.NewServer(me, opts...), httpapi.MiddlewaresWithPause(authn, paused)...)
 	return answerPreflight(handler)
 }
 
@@ -266,12 +281,10 @@ func settingsOptions(
 }
 
 // newAuthn builds the sign-in middleware for the configured mode. It fails at startup, never on a request.
-func newAuthn(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) (httpapi.MiddlewareFunc, error) {
-	v, err := schema.New()
-	if err != nil {
-		return nil, errors.New("the settings schemas cannot be loaded")
-	}
-	verifier, admins, userCap, err := authFor(cfg, settings.NewAuthSource(settings.NewStore(pool, v)))
+func newAuthn(
+	cfg *config.Config, pool *pgxpool.Pool, src *settings.AuthSource, logger *slog.Logger,
+) (httpapi.MiddlewareFunc, error) {
+	verifier, admins, userCap, err := authFor(cfg, src)
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +294,19 @@ func newAuthn(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) (http
 		Accounts: authAccounts(cfg, pool, userCap, logger),
 		Public:   httpapi.PublicRoutes(),
 		Log:      logger,
+		Activity: store.New(pool),
 	})
+}
+
+// newSettingsSource is the active settings set as the API reads it: admins, the user cap and the pause flag all come
+// from this one cached source.
+func newSettingsSource(pool *pgxpool.Pool) (*settings.AuthSource, error) {
+	v, err := schema.New()
+	if err != nil {
+		return nil, errors.New("the settings schemas cannot be loaded")
+	}
+
+	return settings.NewAuthSource(settings.NewStore(pool, v)), nil
 }
 
 // authFor picks the verifier, admin source and user cap for AUTH_MODE. Dev login is built only under dev;

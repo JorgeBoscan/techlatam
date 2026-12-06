@@ -31,6 +31,7 @@
   "account": {
     "menuLabel": "Menu da conta",
     "accountLabel": "Conta",
-    "privacyCenter": "Central de privacidade"
+    "privacyCenter": "Central de privacidade",
+    "admin": "Administração (só admins)"
   }
 }

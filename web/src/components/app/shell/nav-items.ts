@@ -7,12 +7,9 @@ import { type Locale, localePath } from "@/i18n/locales";
  * share this one list (plus "Menu" on phones, added separately in
  * `tabBarItems`, since it opens a panel rather than navigating).
  *
- * Deliberately a pure function of `locale` only — **not** of role. FR-053
- * says the session carries the role while this mission builds no
- * admin-only item; the only way to prove that honestly is for nothing
- * here to ever read it. `nav-items.test.ts` renders this against both a
- * user and an admin session and asserts the two item sets are equal, with
- * a positive control that the two sessions really carry different roles.
+ * A pure function of `locale` only, not of role: the header links and the tab bar are the same for everyone. The one
+ * role-dependent item is "Admin (admins only)" in the account menu (`accountMenuLinks`); `nav-items.test.ts` asserts
+ * the user and admin sets differ by exactly that item.
  */
 export interface NavItem {
   key: string;
@@ -78,20 +75,22 @@ export interface AccountMenuItem {
 
 /**
  * The account menu's links, in the design's order (Today.dc.html): Settings,
- * Privacy center, FAQ. Sign out is an action, not a link (account-menu.tsx).
+ * Privacy center, FAQ, and for an admin "Admin (admins only)" (Admin.dc.html).
+ * Sign out is an action, not a link (account-menu.tsx).
  * Privacy center has no page of its own in this mission (only download and
  * delete ship, inside Settings): rather than omit the item or link a page that
  * doesn't exist, it points at Settings' data-rights section (documented
- * divergence). "Add a job" and "Admin (admins only)" are in the design too but
- * have no route yet, and the item set must not depend on the role
- * (nav-items.test.ts), so they are left out and listed as open in
- * docs/design/checklists/Shell.md.
+ * divergence). "Add a job" is in the design too but has no route yet. The Admin
+ * item is a convenience, never the guard: the API refuses a user on every
+ * `/v1/admin/*` call. It goes to the overview, the one admin page built.
  */
-export function accountMenuLinks(locale: Locale): AccountMenuItem[] {
+export function accountMenuLinks(locale: Locale, role: "user" | "admin"): AccountMenuItem[] {
   const root = localePath(locale);
-  return [
+  const links = [
     { key: "settings", href: `${root}/settings`, label: t(locale, "account", "accountMenu.settings") },
     { key: "privacyCenter", href: `${root}/settings#data-rights`, label: t(locale, "nav", "account.privacyCenter") },
     { key: "faq", href: `${root}#faq`, label: t(locale, "nav", "header.faq") },
   ];
+  if (role === "admin") links.push({ key: "admin", href: `${root}/admin`, label: t(locale, "nav", "account.admin") });
+  return links;
 }

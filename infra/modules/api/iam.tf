@@ -67,6 +67,14 @@ resource "aws_iam_role_policy" "api" {
           Resource = var.cognito_user_pool_arn
         },
       ],
+      # This month's AWS spend (v0-21, outbound exception 4 in AGENTS.md): one
+      # read-only action on the one budget's ARN. The mcp role gets none of it.
+      var.budget_name != "" ? [{
+        Sid      = "ReadOwnBudget"
+        Effect   = "Allow"
+        Action   = ["budgets:ViewBudget"]
+        Resource = local.budget_arn
+      }] : [],
       # An IAM statement with an empty Resource is invalid, so a role that
       # reads no parameter carries no parameter statement at all.
       length(var.api_parameter_arns) > 0 ? [{

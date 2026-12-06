@@ -38,7 +38,7 @@ func (f *fakeRefresher) Run(_ context.Context, a settings.Actor) (settings.Resul
 }
 
 func refreshHandler(f SettingsRefresher) http.Handler {
-	h, _ := NewHandler(NewServer(nil, WithSettingsRefresh(f)), Middlewares(identityAuth(adminSession))...)
+	h, _ := NewHandler(NewServer(nil, WithSettingsRefresh(f)), MiddlewaresWithPause(identityAuth(adminSession), nil)...)
 	return h
 }
 
@@ -142,7 +142,7 @@ func TestRefreshSettings_OnlyAnAdminSessionReachesTheRefresher(t *testing.T) {
 	token := adminSession
 	token.Method = auth.MethodPersonalToken
 	for name, id := range map[string]auth.Identity{"user": user, "token": token} {
-		h, _ := NewHandler(NewServer(nil, WithSettingsRefresh(f)), Middlewares(identityAuth(id))...)
+		h, _ := NewHandler(NewServer(nil, WithSettingsRefresh(f)), MiddlewaresWithPause(identityAuth(id), nil)...)
 		if rec := post(h); rec.Code != http.StatusForbidden {
 			t.Errorf("%s: status %d, want 403", name, rec.Code)
 		}
@@ -153,7 +153,7 @@ func TestRefreshSettings_OnlyAnAdminSessionReachesTheRefresher(t *testing.T) {
 }
 
 func TestRefreshSettings_WithoutARefresherIsNotImplemented(t *testing.T) {
-	h, _ := NewHandler(NewServer(nil), Middlewares(identityAuth(adminSession))...)
+	h, _ := NewHandler(NewServer(nil), MiddlewaresWithPause(identityAuth(adminSession), nil)...)
 	if rec := post(h); rec.Code != http.StatusNotImplemented {
 		t.Errorf("status %d, want 501", rec.Code)
 	}

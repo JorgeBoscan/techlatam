@@ -348,6 +348,25 @@ func TestLoad_CompanyOnDisabledSiteLoads(t *testing.T) {
 	}
 }
 
+// paused is the manual cost pause (ARCHITECTURE §16): the sample is not paused, a file can pause, and anything but a
+// boolean is a validation problem.
+func TestLoad_PausedFlag(t *testing.T) {
+	if mustLoad(t, os.DirFS("../../data-sample")).Paused() {
+		t.Error("the sample must not be paused")
+	}
+	if !mustLoad(t, edit(t, globalRel, "max_active_users", "paused: true\nmax_active_users")).Paused() {
+		t.Error("paused: true must load as paused")
+	}
+	if !has(
+		problems(t, edit(t, globalRel, "max_active_users", "paused: \"yes\"\nmax_active_users")),
+		globalRel,
+		"",
+		"paused: wrong type",
+	) {
+		t.Error("a non-boolean paused must be a validation problem")
+	}
+}
+
 // host may be left out only when the site reads its companies' hosts.
 func TestLoad_SiteHostOptionalOnlyWithCompanyHosts(t *testing.T) {
 	mustLoad(t, edit(t, leverRel, "host: api.lever.co\n", "company_hosts: true\n"))

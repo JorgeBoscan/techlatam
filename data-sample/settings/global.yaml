@@ -23,6 +23,8 @@ defaults:
   max_age_days: 90
   exclude_title_keywords: [unpaid]
 
+# Manual cost pause (ARCHITECTURE §16): true makes every route outside the data-rights allowlist answer 503.
+paused: false
 admin_emails: [dev-admin@example.test]
 max_active_users: 500
 # Public country pages (PRD F19): numbers from 20 eligible jobs, salary ranges from 10 salaried ones.

@@ -93,6 +93,22 @@ func (a *AuthSource) MaxActiveUsers(ctx context.Context) (n int, capped bool, er
 	return n, capped, nil
 }
 
+// Paused says whether the active set has the manual pause on (ARCHITECTURE §16). No active set, or a read that
+// fails, is not paused: a settings failure must not take the service down (the provider-side caps remain the
+// hard stop), so it only logs a warning.
+func (a *AuthSource) Paused(ctx context.Context) bool {
+	set, err := a.current(ctx)
+	if err != nil {
+		if !errors.Is(err, ErrNoActiveSet) {
+			slog.WarnContext(ctx, "settings: the pause flag could not be read; treating the service as not paused")
+		}
+
+		return false
+	}
+
+	return set.Paused()
+}
+
 // current is the active set, from the cache while the last check is younger
 // than activeSetCheckInterval. The mutex guards the cache only, never a query:
 // callers that find it stale each ask the database, and the last answer wins.

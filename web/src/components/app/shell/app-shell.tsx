@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -9,6 +10,7 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { PublicFooter } from "@/components/public/footer";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
+import { ApiError } from "@/lib/api-client";
 import { hasSignedInMark, takeSignedInMark } from "@/lib/auth/landing";
 import { useSession } from "@/lib/queries/me";
 
@@ -35,9 +37,36 @@ import { MobileMenuPanel } from "./mobile-menu-panel";
  * `GET /v1/me` unless a test forces a 401 via `setMockRouteFailure`, or
  * the account was deleted. Any other error (e.g. a 503 under the kill
  * switch) is a real service error, not "signed out", and is explained
- * in place instead of redirected (T059 edge case) — WP08 owns a proper
- * maintenance page; this is a minimal stand-in until it exists.
+ * in place instead of redirected (T059 edge case). The one exception is the manual pause: a 503 `service_paused`
+ * (from this request or any other, see `useMaintenanceRedirect`) sends the browser to the maintenance page.
  */
+const PAUSED_CODE = "service_paused";
+
+function isPaused(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 503 && error.code === PAUSED_CODE;
+}
+
+/**
+ * While the service is paused every route but the users' data rights and the admin's way back answers 503
+ * `service_paused`. Watching the query and mutation caches catches it from whichever request fails first, on any page.
+ */
+function useMaintenanceRedirect(locale: Locale): void {
+  const client = useQueryClient();
+  useEffect(() => {
+    const onEvent = (event: { type: string; action?: { type: string; error?: unknown } }): void => {
+      if (event.type === "updated" && event.action?.type === "error" && isPaused(event.action.error)) {
+        window.location.replace(`${localePath(locale)}/maintenance`);
+      }
+    };
+    const stopQueries = client.getQueryCache().subscribe(onEvent);
+    const stopMutations = client.getMutationCache().subscribe(onEvent);
+    return () => {
+      stopQueries();
+      stopMutations();
+    };
+  }, [client, locale]);
+}
+
 function SignedInGate({
   locale,
   children,
@@ -47,6 +76,7 @@ function SignedInGate({
 }): React.ReactElement | null {
   const { session, isLoading, error } = useAppSession();
   const pathname = usePathname();
+  useMaintenanceRedirect(locale);
 
   useEffect(() => {
     if (!isLoading && error?.status === 401) {

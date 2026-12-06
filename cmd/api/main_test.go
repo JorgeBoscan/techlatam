@@ -126,6 +126,9 @@ func setEnv(t *testing.T, vars map[string]string) {
 	t.Setenv("AUTH_MODE", config.AuthModeDev)
 	t.Setenv("PROFILE_CV_COOLDOWN_DAYS", "30")
 	t.Setenv("PROFILE_CORRECTION_WINDOW_HOURS", "24")
+	t.Setenv("AI_MONTHLY_BUDGET_USD", "3")
+	t.Setenv("COST_CEILING_USD", "10")
+	t.Setenv("COST_ALERT_USD", "5")
 	for k, v := range vars {
 		t.Setenv(k, v)
 	}
@@ -341,6 +344,7 @@ func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 	good := map[string]string{
 		"LOG_LEVEL": "info", "API_PORT": "8080", "AUTH_MODE": "dev", "DATABASE_URL_PARAMETER": paramName,
 		"PROFILE_CV_COOLDOWN_DAYS": "30", "PROFILE_CORRECTION_WINDOW_HOURS": "24",
+		"AI_MONTHLY_BUDGET_USD": "3", "COST_CEILING_USD": "10", "COST_ALERT_USD": "5",
 	}
 	if err := apiEnv(t, good); err != nil {
 		t.Fatalf("Load() = %v with only the AWS settings, want nil (the API must not need anything else)", err)
@@ -348,6 +352,7 @@ func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 	for _, drop := range []string{
 		"LOG_LEVEL", "API_PORT", "AUTH_MODE", "DATABASE_URL_PARAMETER",
 		"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS",
+		"AI_MONTHLY_BUDGET_USD", "COST_CEILING_USD", "COST_ALERT_USD",
 	} {
 		m := map[string]string{}
 		for k, v := range good {
@@ -364,6 +369,7 @@ func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 		"LOG_LEVEL": "info", "API_PORT": "8080", "AUTH_MODE": "dev", "DATABASE_URL_PARAMETER": paramName,
 		"DATABASE_URL":             "postgres://u:p@localhost/db",
 		"PROFILE_CV_COOLDOWN_DAYS": "30", "PROFILE_CORRECTION_WINDOW_HOURS": "24",
+		"AI_MONTHLY_BUDGET_USD": "3", "COST_CEILING_USD": "10", "COST_ALERT_USD": "5",
 	}
 	if err := apiEnv(t, both); err == nil {
 		t.Error("Load() = nil with both database settings, want an error")

@@ -72,10 +72,10 @@ func sweepAdmin(h http.Handler, routes []Route, cases []sweepCase) []string {
 func sweepHandlers(pool *pgxpool.Pool, withGuard bool) (session, token http.Handler, routes []Route) {
 	chain := func(authn MiddlewareFunc) []MiddlewareFunc {
 		if withGuard {
-			return Middlewares(authn)
+			return MiddlewaresWithPause(authn, nil)
 		}
 
-		return []MiddlewareFunc{KillSwitchMiddleware, LimitsMiddleware, authn}
+		return []MiddlewareFunc{KillSwitch(nil), LimitsMiddleware, authn}
 	}
 
 	session, routes = NewHandler(NewServer(queries(pool)), chain(realAuth(pool, auth.Uncapped{}))...)
@@ -229,7 +229,7 @@ func TestAdminGuard_CoversTheAdminPrefixOnly(t *testing.T) {
 // Identity. If the order flipped, even an admin would get 401.
 func TestMiddlewares_AuthenticationRunsBeforeAdminGuard(t *testing.T) {
 	admin := auth.Identity{Subject: "a", Method: auth.MethodSession, Admin: true, Status: auth.StatusActive}
-	h, _ := NewHandler(NewServer(nil), Middlewares(identityAuth(admin))...)
+	h, _ := NewHandler(NewServer(nil), MiddlewaresWithPause(identityAuth(admin), nil)...)
 
 	if rec := call(h, http.MethodGet, "/v1/admin/users", ""); rec.Code != http.StatusNotImplemented {
 		t.Fatalf("admin on an admin route = %d, want 501 (handler reached): %s", rec.Code, rec.Body)

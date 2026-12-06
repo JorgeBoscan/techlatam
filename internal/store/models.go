@@ -323,6 +323,8 @@ type User struct {
 	Theme      string             `db:"theme" json:"theme"`
 	Status     string             `db:"status" json:"status"`
 	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	// Last time the account used the website, to the hour. Set only by a website session, never by a personal access token (those stamp api_tokens.last_used_at). Feeds the weekly-active figure on the admin overview.
+	LastWebActiveAt pgtype.Timestamptz `db:"last_web_active_at" json:"last_web_active_at"`
 }
 
 type UserJob struct {

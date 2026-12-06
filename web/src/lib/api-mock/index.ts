@@ -3,6 +3,7 @@
 // runtime-level `ApiError` import below is the one that would, which is
 // why it lives in its own file instead).
 import type { Transport } from "@/lib/api-client";
+import { handleGetAdminMetrics } from "@/lib/api-mock/admin";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobById, jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import {
@@ -333,6 +334,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "PUT /v1/me/profile": (init) => handlePutMyProfile(init?.body as PutProfileBody),
   "GET /v1/me/preferences": () => handleGetMyPreferences(),
   "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
+  "GET /v1/admin/metrics": () => handleGetAdminMetrics(),
   "GET /v1/jobs": (init) => handleListJobs(init?.params?.query),
   "GET /v1/jobs/{id}": (init) => handleGetJob(requirePathId(init)),
   "PATCH /v1/jobs/{id}/status": (init) => handleUpdateJobStatus(requirePathId(init), init?.body as UpdateStatusBody),

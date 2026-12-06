@@ -778,6 +778,105 @@ run "cognito_pool_arn_must_be_a_cognito_arn" {
   ]
 }
 
+# --- This month's AWS spend (v0-21, outbound exception 4) -------------------
+# One read-only action, on exactly one budget's ARN (never "*"), on the api role only;
+# the function gets the budget's name and the account id, both or neither.
+
+run "budget_grant_is_one_read_on_the_one_budget" {
+  command = plan
+
+  variables {
+    budget_name = "tl-dev-budget-10-20261206"
+  }
+
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.api
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition = jsonencode([for st in jsondecode(output.api_policy).Statement : st if st.Sid == "ReadOwnBudget"]) == jsonencode([
+      {
+        Sid      = "ReadOwnBudget"
+        Effect   = "Allow"
+        Action   = ["budgets:ViewBudget"]
+        Resource = "arn:aws:budgets::000000000000:budget/tl-dev-budget-10-20261206"
+      },
+    ])
+    error_message = "the api role must have exactly one ReadOwnBudget statement: budgets:ViewBudget on the one budget ARN; got ${output.api_policy}"
+  }
+  assert {
+    condition     = !strcontains(output.mcp_policy, "budgets:")
+    error_message = "the mcp role must get no Budgets permission"
+  }
+  assert {
+    condition     = output.api_environment_variables["AWS_BUDGET_NAME"] == "tl-dev-budget-10-20261206" && output.api_environment_variables["AWS_ACCOUNT_ID"] == "000000000000"
+    error_message = "the api function must get the budget name and the account id together"
+  }
+  assert {
+    condition     = !contains(keys(output.mcp_environment_variables), "AWS_BUDGET_NAME")
+    error_message = "the mcp function must get no budget setting"
+  }
+}
+
+run "no_budget_means_no_grant_and_no_env" {
+  command = plan
+
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.api
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition     = !strcontains(output.api_policy, "budgets:")
+    error_message = "with no budget the api role must get no Budgets permission"
+  }
+  assert {
+    condition     = !contains(keys(output.api_environment_variables), "AWS_BUDGET_NAME") && !contains(keys(output.api_environment_variables), "AWS_ACCOUNT_ID")
+    error_message = "with no budget the api function must get neither budget setting"
+  }
+}
+
+run "budget_name_must_not_be_a_wildcard" {
+  command = plan
+
+  variables {
+    budget_name = "tl-dev-budget-*"
+  }
+
+  expect_failures = [
+    var.budget_name,
+  ]
+}
+
 # --- The settings token (v0-09, T053-T055; written, never applied) ---------
 # The token is a SecureString the maintainer creates by hand; Terraform creates
 # no parameter (a resource would hold the value in state). The api role reads it

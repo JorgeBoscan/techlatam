@@ -239,6 +239,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every figure on the Admin overview: users, weekly activity, AI budget, AWS spend, service rating, job reports, parse unknowns, review queue, source runs and two 30-day series. Aggregates only: no email, job text or review text. Admins only; every call writes admin_audit (`metrics.view`). It stays open while the service is paused. */
+        get: operations["getAdminMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/settings/refresh": {
         parameters: {
             query?: never;
@@ -271,6 +288,84 @@ export interface components {
             jobs_unskipped: number;
             /** @description exclude_job_ids that match no stored job, as site:id. */
             unused_job_ids: string[];
+        };
+        AdminMetrics: {
+            /** Format: date-time */
+            generated_at: string;
+            /** @enum {string} */
+            status: "running" | "paused";
+            jobs: {
+                open: number;
+                closed_today: number;
+            };
+            users: {
+                active: number;
+                /** @description The active-user cap; null for no cap. */
+                cap?: number | null;
+                waitlist: number;
+            };
+            weekly_active: {
+                /** @description Distinct people active on either channel in 7 days (not web + mcp). */
+                total: number;
+                web: number;
+                mcp: number;
+            };
+            ai_budget: {
+                /** Format: double */
+                spent_usd: number;
+                /** Format: double */
+                budget_usd: number;
+            };
+            aws_spend: {
+                /**
+                 * Format: double
+                 * @description Null when the AWS spend source is unavailable.
+                 */
+                month_usd?: number | null;
+                /** Format: double */
+                ceiling_usd: number;
+                /** Format: double */
+                alert_usd: number;
+            };
+            service_rating: {
+                /** Format: double */
+                average?: number | null;
+                reviews: number;
+            };
+            job_reports: {
+                open: number;
+                oldest_days?: number | null;
+            };
+            /** Format: double */
+            parse_unknown_pct: number;
+            review_queue: number;
+            sources: components["schemas"]["AdminSourceRun"][];
+            /** @description Thirty points, oldest first, zero-filled. */
+            cost_by_day: components["schemas"]["AdminCostDay"][];
+            /** @description Thirty points, oldest first, zero-filled. */
+            usage_by_day: components["schemas"]["AdminUsageDay"][];
+        };
+        AdminSourceRun: {
+            source: string;
+            /** @description Open jobs now from this source */
+            jobs: number;
+            /** @description The last run outcome: ok, failed or partial. */
+            status: string;
+            /** Format: date-time */
+            last_run_at?: string | null;
+        };
+        AdminCostDay: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            ai_usd: number;
+        };
+        AdminUsageDay: {
+            /** Format: date */
+            date: string;
+            mcp_calls: number;
+            ai_runs: number;
+            tailorings: number;
         };
         Source: components["schemas"]["source.v1"];
         Analysis: components["schemas"]["analysis.v1"];
@@ -630,6 +725,28 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
+        /** @description Temporarily unavailable. Either sign-in could not reach the sign-in provider's token-signing keys (`error.code` `auth_unavailable`), or the service is paused (`error.code` `service_paused`): the operator paused it, and only health, the account's own data rights and the two admin routes that are the way back still work. Retry after the `Retry-After` delay. Returned by every operation outside that list. */
+        AuthUnavailableOrPaused: {
+            headers: {
+                /** @description Seconds to wait before retrying. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description Temporarily unavailable. Either sign-in could not reach the sign-in provider's token-signing keys (`error.code` `auth_unavailable`), the service is paused (`error.code` `service_paused`), or the active settings set has no usable scoring file, so jobs cannot be ranked (`error.code` `scoring_unavailable`, until an admin loads valid settings). Retry after the `Retry-After` delay for the first two. */
+        RankingUnavailableOrPaused: {
+            headers: {
+                /** @description Seconds to wait before retrying (auth_unavailable and service_paused only). */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
         /** @description A request parameter is not valid (`error.code` `bad_request`), for example a cursor this API did not give out. */
         BadRequest: {
             headers: {
@@ -911,7 +1028,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
-            503: components["responses"]["AuthUnavailable"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     createMyToken: {
@@ -941,7 +1058,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
-            503: components["responses"]["AuthUnavailable"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     revokeMyToken: {
@@ -964,7 +1081,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
-            503: components["responses"]["AuthUnavailable"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     getMyProfile: {
@@ -987,7 +1104,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuthUnavailable"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     putMyProfile: {
@@ -1015,7 +1132,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["CVChangeBlocked"];
             422: components["responses"]["InvalidProfile"];
-            503: components["responses"]["AuthUnavailable"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     getMyPreferences: {
@@ -1038,7 +1155,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuthUnavailable"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     putMyPreferences: {
@@ -1066,7 +1183,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["CVChangeBlocked"];
             422: components["responses"]["InvalidProfile"];
-            503: components["responses"]["AuthUnavailable"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     listJobs: {
@@ -1128,7 +1245,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["ProfileRequired"];
-            503: components["responses"]["RankingUnavailable"];
+            503: components["responses"]["RankingUnavailableOrPaused"];
         };
     };
     getJob: {
@@ -1157,7 +1274,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ProfileRequired"];
-            503: components["responses"]["RankingUnavailable"];
+            503: components["responses"]["RankingUnavailableOrPaused"];
         };
     };
     updateJobStatus: {
@@ -1197,7 +1314,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["AuthUnavailable"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     adminListUsers: {
@@ -1212,6 +1329,29 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    getAdminMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures, as of `generated_at`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMetrics"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             503: components["responses"]["AuthUnavailable"];
         };
     };

@@ -52,7 +52,7 @@ flowchart LR
     subgraph Guard["Cost guard"]
         budgets["AWS Budgets"]
         sns["SNS"]
-        kill["Kill switch"]
+        kill["Manual pause<br/>settings flag"]
     end
 
     browser --> cf
@@ -76,9 +76,8 @@ flowchart LR
     api -. reads .-> ssm
     worker -. reads .-> ssm
 
-    budgets --> sns --> kill
-    kill -. pauses .-> App
-    kill -. pauses .-> Ingestion
+    budgets --> sns
+    kill -. 503 .-> App
 ```
 
 No VPC, NAT Gateway, load balancer, RDS or always-on compute.
@@ -130,7 +129,7 @@ Claude Code can connect to an HTTP MCP server on `localhost`, so MCP can be test
 /cmd/fx             daily exchange rates
 /cmd/stats          per-country aggregates for public country pages (F19)
 /cmd/lifecycle      inactive accounts, backups
-/cmd/killswitch     pause app Lambdas on budget breach
+/cmd/killswitch     stub, not built: the pause is manual, a settings flag (§16)
 /cmd/admin          admin CLI
 /internal/source    company ATS adapters (greenhouse, lever, ashby, gem, teamtailor, workday, recruitee, personio, workable, pinpoint) + getonbrd
 /internal/ingest    the run: tasks, the goroutine pool, upsert and attribution, freshness and closure
@@ -426,8 +425,8 @@ Source policy and per-source conditions: PRD §8.
 - **Paid resources:** SES at most one email per user per day; Neon free plan (stops at limits); AI only in F12 with caps.
 - **Added jobs (F18):** per-user daily and total limits (config); every query on `added_jobs` is scoped by `user_id`; a test asserts no endpoint or tool returns another user's added jobs.
 - **Deleted accounts:** `DELETE /v1/me` is the only route that accepts a token whose account was deleted (a remembered `deleted_subjects` subject, for one ID-token lifetime), so a failed identity deletion can be retried; every other route answers 401 `account_deleted`.
-- **No server-side fetching of user-provided URLs (SSRF):** `add_job` validates the URL's format (https, public hostname) and stores it; no code path requests it. Outbound HTTP exists only in source adapters, restricted to the configured source hosts, with three exceptions fixed by configuration: the settings refresh (one private data repo, read-only), fetching Cognito's public signing keys at sign-in, and account deletion (Cognito `AdminUserGlobalSignOut` and `AdminDeleteUser` on the one configured pool, through `internal/platform/identity`, username from the verified token) (AGENTS.md; DECISIONS 2026-12-05, exception 3).
-- **Spend ceiling:** AWS Budgets alerts at US$5 and US$10/month → SNS → email. These are alarms, not stops — the application's own response at either threshold is to alarm, and nothing in this codebase pauses anything. The real hard stop is provider-side: OpenRouter's own prepaid credit cap (US$5/month on production, US$1/month on development) and the AWS account's native spend limit (§20.4), both of which cut spending off without anything in the application running. An in-app pause behind a maintenance page — reserved concurrency dropped to 0 on the ingestion, ranking, AI, FX, stats and digest Lambdas; the SSM flag `/techlatam/paused=true`; 503 from the API for every route except an allowlist that keeps data rights and account access working (sign-in, `GET/PATCH /v1/me/settings`, `GET /v1/me/export`, `POST /v1/me/pause`, account deletion and consent changes); `make unpause` to recover — is a named post-v0 item, not built here. No part of this document describes the application stopping itself; it does not.
+- **No server-side fetching of user-provided URLs (SSRF):** `add_job` validates the URL's format (https, public hostname) and stores it; no code path requests it. Outbound HTTP exists only in source adapters, restricted to the configured source hosts, with four exceptions fixed by configuration: the settings refresh (one private data repo, read-only), fetching Cognito's public signing keys at sign-in, account deletion (Cognito `AdminUserGlobalSignOut` and `AdminDeleteUser` on the one configured pool, through `internal/platform/identity`, username from the verified token) (AGENTS.md; DECISIONS 2026-12-05, exception 3), and AWS spend (AWS Budgets `DescribeBudget`, read-only, on the one configured budget, through `internal/platform/budgets`; the API role gets `budgets:ViewBudget` on that one budget ARN; free of charge; maintainer-approved 2026-12-05, exception 4).
+- **Spend ceiling:** AWS Budgets alerts at US$5 and US$10/month → SNS → email. These are alarms, not stops, and nothing in the application trips by itself. The real hard stop is provider-side: OpenRouter's own prepaid credit cap (US$5/month on production, US$1/month on development) and the AWS account's native spend limit (§20.4), both of which cut spending off without anything in the application running. On top of that sits a **manual pause** (maintainer, 2026-12-05, Q1 a): the data-repo global settings carry `paused: true|false` (default false); the existing audited settings refresh (`POST /v1/admin/settings/refresh`) applies it, and the API reads it from the active settings set (cached, at most one query a minute). While it is true, the API answers 503 `service_paused` (with `Retry-After`) to every route except a fixed allowlist, for every role (the pause reads no role, so admins are paused too): `GET /healthz`, the user's data rights (`GET` and `DELETE /v1/me`, `GET` and `PATCH /v1/me/settings`, `GET /v1/me/export`, `POST /v1/me/pause`) and the two admin routes that are the way back (`POST /v1/admin/settings/refresh`, which clears the flag, and `GET /v1/admin/metrics`, which shows the state). The MCP server has no allowlist: while paused every request gets 503. A settings read that fails counts as not paused (a settings outage must not take the service down; the provider-side caps remain the hard stop). Unpausing is a settings change plus a refresh. Not built, and not implied by this section: reserved concurrency dropped to 0, an SSM flag, a `make unpause` command, or any automatic trip from a budget alert. The admin overview shows this month's AWS total, read from the one configured budget (below), beside the US$5 and US$10 amounts.
 - **Edge:** AWS Shield Standard (free). Check whether CloudFront's $0 flat-rate plan includes WAF/DDoS features. Paid WAF rules only with the maintainer's approval.
 - **No bypassing the front door:** S3 bucket readable only by CloudFront (Origin Access Control); API Gateway's default `execute-api` URL disabled once the custom domain works.
 - **DNS:** no records for internal or dev endpoints unless protected; no wildcard records; WHOIS privacy on at the registrar; DNSSEC optional (needs a KMS key, ~US$1/month).
@@ -436,7 +435,7 @@ Source policy and per-source conditions: PRD §8.
 - **Privacy center (F21):** `GET /v1/me/export` (all of the user's stored data as JSON), consent toggles that delete purpose-specific data, `POST /v1/me/pause` (status `paused` skips ranking, email and AI), delete account. Export and delete are in v0.
 - **Statistics (F15):** computed only over users whose latest `cv_statistics` consent is granted; any group under 20 users is suppressed.
 - **Secrets:** SSM Parameter Store (SecureString).
-- **AC:** a single-client load test gets 429s; a test budget alert triggers the kill switch in `dev`; no unauthenticated route reaches the database or the AI provider.
+- **AC:** a single-client load test gets 429s; with `paused: true` in the active settings, a `dev` API answers 503 to every route outside the allowlist for a user and an admin alike, and a settings refresh with `paused: false` brings it back; no unauthenticated route reaches the database or the AI provider.
 
 ## 17. Reliability and observability
 

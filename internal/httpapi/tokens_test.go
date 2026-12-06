@@ -30,7 +30,9 @@ func newTokenAPI(t *testing.T) *tokenAPI {
 
 	pool := testPool(t)
 	tokens := auth.NewTokens(queries(pool))
-	h, _ := NewHandler(NewServer(queries(pool), WithTokens(tokens)), Middlewares(realAuth(pool, auth.Uncapped{}))...)
+	h, _ := NewHandler(
+		NewServer(queries(pool), WithTokens(tokens)),
+		MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil)...)
 
 	return &tokenAPI{t: t, pool: pool, tokens: tokens, h: h}
 }
@@ -212,7 +214,7 @@ func TestAdminRoutes_RefuseTheIdentityOfARealToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h, routes := NewHandler(NewServer(queries(pool)), Middlewares(identityAuth(id))...)
+	h, routes := NewHandler(NewServer(queries(pool)), MiddlewaresWithPause(identityAuth(id), nil)...)
 
 	for _, f := range sweepAdmin(h, adminRoutes(t, routes), []sweepCase{{"real personal token", "", is403}}) {
 		t.Error(f)

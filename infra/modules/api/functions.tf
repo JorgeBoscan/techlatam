@@ -72,6 +72,11 @@ resource "aws_lambda_function" "api" {
         SETTINGS_REF         = var.settings_ref
         SETTINGS_TOKEN_PARAM = var.settings_token_parameter_name
       },
+      # The one budget this month's AWS spend is read from; both or neither (the API refuses one without the other).
+      var.budget_name != "" ? {
+        AWS_BUDGET_NAME = var.budget_name
+        AWS_ACCOUNT_ID  = data.aws_caller_identity.current.account_id
+      } : {},
       {
         AWS_LWA_PORT = tostring(var.api_port)
         API_PORT     = tostring(var.api_port)

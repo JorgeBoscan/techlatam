@@ -15,6 +15,7 @@ export const NAMESPACES = [
   "nav",
   "landing",
   "account",
+  "admin",
   "applications",
   "connect",
   "content",

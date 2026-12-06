@@ -1123,3 +1123,43 @@ func TestLoad_IDTokenTTL(t *testing.T) {
 		})
 	}
 }
+
+// --- AWS spend (v0-21) ---
+
+func TestLoad_CostLimitsArePositiveNumbersWhenRequired(t *testing.T) {
+	required := []string{"COST_CEILING_USD", "COST_ALERT_USD"}
+	m := validEnv()
+	m["COST_CEILING_USD"], m["COST_ALERT_USD"] = "10", "5.5"
+	cfg, err := load(getenvFrom(m), alwaysExists, required...)
+	if err != nil || cfg.CostCeilingUSD != 10 || cfg.CostAlertUSD != 5.5 {
+		t.Fatalf("load() = %+v, %v; want ceiling 10, alert 5.5", cfg, err)
+	}
+	for _, bad := range []string{"", "0", "-1", "abc", "Inf", "NaN"} {
+		m["COST_CEILING_USD"] = bad
+		_, err := load(getenvFrom(m), alwaysExists, required...)
+		if err == nil || !strings.Contains(err.Error(), "COST_CEILING_USD") {
+			t.Errorf("COST_CEILING_USD=%q: load() = %v, want an error naming the key", bad, err)
+		}
+	}
+}
+
+func TestLoad_BudgetPairIsAllOrNothing(t *testing.T) {
+	const name, account = "tl-prod-budget-10-abc", "123456789012"
+	for _, tc := range []struct {
+		budget, account string
+		ok              bool
+	}{{"", "", true}, {name, account, true}, {name, "", false}, {"", account, false}, {name, "12345", false}} {
+		m := validEnv()
+		m["AWS_BUDGET_NAME"], m["AWS_ACCOUNT_ID"] = tc.budget, tc.account
+		cfg, err := load(getenvFrom(m), alwaysExists)
+		if (err == nil) != tc.ok {
+			t.Errorf("budget %q account %q: err = %v, want ok=%v", tc.budget, tc.account, err, tc.ok)
+		}
+		if err != nil && (strings.Contains(err.Error(), account) || strings.Contains(err.Error(), name)) {
+			t.Errorf("the error repeats a value: %v", err)
+		}
+		if err == nil && (cfg.AWSBudgetName != tc.budget || cfg.AWSAccountID != tc.account) {
+			t.Errorf("the pair was not loaded: %q, %q", cfg.AWSBudgetName, cfg.AWSAccountID)
+		}
+	}
+}

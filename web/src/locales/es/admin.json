@@ -1,0 +1,74 @@
+{
+  "title": "Resumen",
+  "navLabel": "Administración",
+  "navOverview": "Resumen",
+  "loading": "Cargando el resumen…",
+  "status": {
+    "running": "en marcha",
+    "paused": "en pausa",
+    "line": "Estado del servicio: {status} · interruptor de gasto en US${ceiling}"
+  },
+  "tiles": {
+    "aws": "Gasto de AWS este mes",
+    "ai": "Presupuesto de IA",
+    "users": "Usuarios activos",
+    "weekly": "Activos por semana",
+    "parse": "Desconocidos al analizar",
+    "locations": "Ubicaciones sin resolver",
+    "reports": "Reportes de empleos abiertos",
+    "rating": "Valoración del servicio"
+  },
+  "money": "US${amount}",
+  "aws": {
+    "note": "de un tope de US${ceiling} · alerta en US${alert}",
+    "unavailableNote": "No disponible · tope US${ceiling} · alerta en US${alert}"
+  },
+  "aiNote": "de US${budget} este mes",
+  "usersNote": "tope {cap} · lista de espera {waitlist}",
+  "usersNoCap": "sin tope · lista de espera {waitlist}",
+  "weeklyNote": "web {web} · MCP {mcp}",
+  "parseNote": "campos marcados como desconocidos",
+  "locationsNote": "esperando en la cola de revisión",
+  "reportsOldest": {
+    "one": "el más antiguo, {count} día",
+    "other": "el más antiguo, {count} días"
+  },
+  "reportsNone": "ninguno todavía",
+  "ratingValue": "{average} / 5",
+  "ratingNone": "Sin datos",
+  "ratingNote": {
+    "one": "de {count} reseña",
+    "other": "de {count} reseñas"
+  },
+  "charts": {
+    "cost": "Costo por día",
+    "usage": "Uso",
+    "costLabel": "Costo de IA por día, últimos 30 días, en dólares. Total {total}.",
+    "usageLabel": "Llamadas y ejecuciones por día, últimos 30 días. Llamadas MCP {mcp}, ejecuciones de IA {ai}, adaptaciones {tailorings}.",
+    "costTotal": "Total de IA {amount}",
+    "awsMonth": "AWS este mes {amount}",
+    "awsMonthNone": "AWS este mes no disponible",
+    "mcp": "Llamadas MCP",
+    "aiRuns": "Ejecuciones de IA",
+    "tailorings": "Adaptaciones",
+    "peak": "máximo {count}"
+  },
+  "ingestion": {
+    "heading": "Última ejecución de ingesta",
+    "summary": "{date} · {open} empleos abiertos · {closed} cerrados hoy",
+    "source": "Fuente",
+    "lastRun": "Última ejecución",
+    "status": "Estado",
+    "never": "Nunca",
+    "none": "Aún no hay ejecuciones de ingesta",
+    "ok": "OK",
+    "failed": "Fallida",
+    "partial": "Parcial",
+    "jobs": "Empleos"
+  },
+  "error": {
+    "heading": "No pudimos cargar el resumen",
+    "body": "Inténtalo de nuevo en un momento.",
+    "retry": "Intentar de nuevo"
+  }
+}

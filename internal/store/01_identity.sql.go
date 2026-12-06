@@ -25,7 +25,7 @@ func (q *Queries) CountActiveUsers(ctx context.Context) (int64, error) {
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, cognito_sub, email, status) VALUES ($1, $2, $3, $4)
 ON CONFLICT DO NOTHING
-RETURNING id, cognito_sub, email, locale, theme, status, created_at
+RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at
 `
 
 type CreateUserParams struct {
@@ -53,12 +53,13 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Theme,
 		&i.Status,
 		&i.CreatedAt,
+		&i.LastWebActiveAt,
 	)
 	return i, err
 }
 
 const getUserByCognitoSub = `-- name: GetUserByCognitoSub :one
-SELECT id, cognito_sub, email, locale, theme, status, created_at FROM users WHERE cognito_sub = $1
+SELECT id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at FROM users WHERE cognito_sub = $1
 `
 
 func (q *Queries) GetUserByCognitoSub(ctx context.Context, cognitoSub pgtype.Text) (User, error) {
@@ -72,13 +73,14 @@ func (q *Queries) GetUserByCognitoSub(ctx context.Context, cognitoSub pgtype.Tex
 		&i.Theme,
 		&i.Status,
 		&i.CreatedAt,
+		&i.LastWebActiveAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
 
-SELECT id, cognito_sub, email, locale, theme, status, created_at
+SELECT id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at
 FROM users
 WHERE id = $1
 `
@@ -97,6 +99,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.Theme,
 		&i.Status,
 		&i.CreatedAt,
+		&i.LastWebActiveAt,
 	)
 	return i, err
 }

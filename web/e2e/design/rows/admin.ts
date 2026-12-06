@@ -1,0 +1,57 @@
+import { expect, type Page } from "@playwright/test";
+
+import { type AdminVariant, openAdmin } from "../lib/admin";
+import type { ScreenRow, ScreenState } from "../lib/rows";
+import { skipWhen } from "../lib/skip";
+
+// docs/design/pages/Admin.dc.html: the page (loaded) and the shell's two menu states (`acctOpen` on desktop, `menuOpen`
+// on a phone), which show the admin-only "Admin (admins only)" item. Built on top of it, from the same tiles and text
+// styles (no render draws them): empty (a fresh database), AWS spend not available, paused, and the load error.
+const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
+
+const variant = (name: string, which: AdminVariant): ScreenState => ({
+  name,
+  prepare: async (page: Page): Promise<void> => {
+    await openAdmin(page, which);
+  },
+});
+
+const row: ScreenRow = {
+  screen: "admin",
+  design: "Admin.dc.html",
+  checklist: "Admin.md",
+  reference: "Admin.png",
+  route: "/en/admin",
+  states: [
+    {
+      name: "default",
+      prepare: async (page: Page): Promise<void> => {
+        await openAdmin(page);
+      },
+    },
+    variant("empty", "empty"),
+    variant("noAws", "no-aws"),
+    variant("paused", "paused"),
+    variant("error", "error"),
+    {
+      name: "acctOpen",
+      prepare: async (page: Page): Promise<void> => {
+        skipWhen(isPhone(page), "acctOpen is the desktop menu; the phone has menuOpen");
+        await openAdmin(page);
+        await page.getByRole("button", { name: /Account menu/ }).click();
+        await expect(page.getByRole("menuitem", { name: "Admin (admins only)" })).toBeVisible();
+      },
+    },
+    {
+      name: "menuOpen",
+      prepare: async (page: Page): Promise<void> => {
+        skipWhen(!isPhone(page), "menuOpen is the phone drawer; desktop has acctOpen");
+        await openAdmin(page);
+        await page.getByRole("button", { name: "Open menu" }).first().click();
+        await expect(page.getByRole("link", { name: "Admin (admins only)" })).toBeVisible();
+      },
+    },
+  ],
+};
+
+export default row;

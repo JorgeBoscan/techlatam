@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"regexp"
@@ -52,6 +53,10 @@ const (
 	maxWindowHours                  = 168
 
 	keyIDTokenTTLMinutes     = "ID_TOKEN_TTL_MINUTES" //nolint:gosec // an environment variable name, not a credential
+	keyCostCeilingUSD        = "COST_CEILING_USD"
+	keyCostAlertUSD          = "COST_ALERT_USD"
+	keyAWSBudgetName         = "AWS_BUDGET_NAME"
+	keyAWSAccountID          = "AWS_ACCOUNT_ID"
 	defaultIDTokenTTLMinutes = 60
 	minIDTokenTTLMinutes     = 5
 	maxIDTokenTTLMinutes     = 1440 // Cognito allows ID tokens up to one day
@@ -69,6 +74,13 @@ var (
 	ssmParameterName = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)
 	ssmParameterARN  = regexp.MustCompile(
 		`^arn:aws(?:-[a-z]+)*:ssm:[a-z0-9-]+:[0-9]{12}:parameter/([A-Za-z0-9_.-][A-Za-z0-9_./-]*)$`)
+)
+
+// awsBudgetName is what AWS Budgets allows in a name (no colon or backslash); awsAccountID is twelve digits. Both are
+// formats, not secrets, but an error never repeats the value.
+var (
+	awsBudgetName = regexp.MustCompile(`^[^:\\\s][^:\\]{0,99}$`)
+	awsAccountID  = regexp.MustCompile(`^[0-9]{12}$`)
 )
 
 // settingsRepo is owner/name on GitHub; settingsRefName is a branch, tag or commit name.
@@ -126,6 +138,16 @@ var settings = []setting{
 		true,
 		func(v *validator, c *Config, k string) { c.AIMonthlyBudgetUSD = v.nonNegativeFloat(k) },
 	},
+	// AWS spend (v0-21): the ceiling and alert amounts the overview shows beside this month's AWS total, and the one
+	// budget it is read from (AGENTS.md exception 4). The budget pair is optional, but both or neither.
+	{keyCostCeilingUSD, false, func(v *validator, c *Config, k string) { c.CostCeilingUSD = v.positiveFloat(k) }},
+	{keyCostAlertUSD, false, func(v *validator, c *Config, k string) { c.CostAlertUSD = v.positiveFloat(k) }},
+	{
+		keyAWSBudgetName,
+		false,
+		func(v *validator, c *Config, k string) { c.AWSBudgetName = v.pattern(k, awsBudgetName) },
+	},
+	{keyAWSAccountID, false, func(v *validator, c *Config, k string) { c.AWSAccountID = v.pattern(k, awsAccountID) }},
 	// The settings repository (v0-09). None is required: collection reads the active set from the database; these
 	// only tell the admin refresh where to fetch a new one. Their values are never printed or put in an error.
 	{"SETTINGS_REPO", false, func(v *validator, c *Config, k string) { c.SettingsRepo = v.pattern(k, settingsRepo) }},
@@ -203,6 +225,11 @@ type Config struct {
 	// IDTokenTTLMinutes is the sign-in token lifetime (ID_TOKEN_TTL_MINUTES, default 60). Never zero after Load
 	// unless the value was invalid.
 	IDTokenTTLMinutes int
+	// CostCeilingUSD and CostAlertUSD are the AWS spend limits (COST_CEILING_USD, COST_ALERT_USD); zero when the
+	// program did not require them. AWSBudgetName and AWSAccountID name the one budget this month's spend is read
+	// from; both are set or both are empty (Load enforces it).
+	CostCeilingUSD, CostAlertUSD float64
+	AWSBudgetName, AWSAccountID  string
 	// The settings repository the admin refresh reads (v0-09). SettingsRef defaults to main.
 	SettingsRepo       string
 	SettingsRef        string
@@ -269,6 +296,7 @@ func load(getenv func(string) string, envExists func() bool, required ...string)
 		v.checkDatabaseSource()
 	}
 	v.checkAuthMode(cfg.AuthMode)
+	v.checkBudgetPair()
 
 	if len(v.errs) == 0 {
 		return cfg, nil
@@ -333,6 +361,16 @@ func (v *validator) checkAuthMode(mode string) {
 				v.errs = append(v.errs, k+" is required when AUTH_MODE=aws but not set")
 			}
 		}
+	}
+}
+
+// checkBudgetPair makes the AWS budget pair all or nothing: a name without an account (or the reverse) can never
+// work, so it is a startup error rather than a silent "unavailable". No error repeats a value.
+func (v *validator) checkBudgetPair() {
+	nameSet := strings.TrimSpace(v.getenv(keyAWSBudgetName)) != ""
+	accountSet := strings.TrimSpace(v.getenv(keyAWSAccountID)) != ""
+	if nameSet != accountSet {
+		v.errs = append(v.errs, keyAWSBudgetName+" and "+keyAWSAccountID+" must be set together")
 	}
 }
 
@@ -503,6 +541,19 @@ func (v *validator) nonNegativeFloat(key string) float64 {
 	f, err := strconv.ParseFloat(raw, 64)
 	if err != nil || f < 0 {
 		v.errs = append(v.errs, fmt.Sprintf("%s must be a non-negative number, got %q", key, raw))
+		return 0
+	}
+	return f
+}
+
+func (v *validator) positiveFloat(key string) float64 {
+	raw := v.value(key)
+	if raw == "" {
+		return 0
+	}
+	f, err := strconv.ParseFloat(raw, 64)
+	if err != nil || f <= 0 || math.IsNaN(f) || math.IsInf(f, 0) {
+		v.errs = append(v.errs, key+" must be a positive number")
 		return 0
 	}
 	return f
