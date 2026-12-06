@@ -20,8 +20,9 @@ import (
 
 const (
 	// codeVersion changes when the parser's own logic changes, so that jobs
-	// are parsed again even when the data files did not change.
-	codeVersion = "4"
+	// are parsed again even when the data files did not change. 5: the source's
+	// employment type now reaches the parser, so stored jobs are parsed again.
+	codeVersion = "5"
 
 	rulesFile     = "parsing/rules.yaml"
 	redFlagsFile  = "parsing/red_flags.yaml"

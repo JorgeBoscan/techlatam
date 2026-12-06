@@ -1,6 +1,7 @@
 package ingest_test
 
 import (
+	"encoding/json"
 	"os"
 	"slices"
 	"testing"
@@ -55,7 +56,7 @@ func TestUnknownSkillTerms(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := ingest.UnknownSkillTerms(tc.text, voc)
+			got := ingest.UnknownSkillTerms(tc.text, nil, voc)
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("UnknownSkillTerms(%q) = %q, want %q", tc.text, got, tc.want)
 			}
@@ -64,7 +65,7 @@ func TestUnknownSkillTerms(t *testing.T) {
 }
 
 func TestUnknownSkillTerms_NoVocabularyRecordsNothing(t *testing.T) {
-	if got := ingest.UnknownSkillTerms("Go, Temporal", nil); got != nil {
+	if got := ingest.UnknownSkillTerms("Go, Temporal", nil, nil); got != nil {
 		t.Errorf("with no vocabulary got %q, want nothing", got)
 	}
 }
@@ -75,7 +76,7 @@ func TestUnknownSkillTerms_IsCapped(t *testing.T) {
 		text += ", term" + string(rune('a'+i%26)) + string(rune('a'+i/26))
 	}
 
-	if got := ingest.UnknownSkillTerms(text, sampleVocabulary(t)); len(got) != 50 {
+	if got := ingest.UnknownSkillTerms(text, nil, sampleVocabulary(t)); len(got) != 50 {
 		t.Errorf("got %d terms, want the cap %d", len(got), 50)
 	}
 }
@@ -136,5 +137,82 @@ func TestParsedUpsert_UnknownSkillTermsAreCounted(t *testing.T) {
 
 	if got := skillTermCounts(w, t); got["haskell"] != 0 {
 		t.Errorf("a run with no vocabulary counted %v", got)
+	}
+}
+
+// A source's tags the vocabulary does not know are recorded like a text term: cleaned, deduplicated with the text's
+// terms, sorted and capped. A known tag or alias is not.
+func TestUnknownSkillTerms_SourceTags(t *testing.T) {
+	voc := sampleVocabulary(t)
+
+	tests := []struct {
+		name, text string
+		tags, want []string
+	}{
+		{"unknown tag, no text", "", []string{"Temporal"}, []string{"temporal"}},
+		{"known tag and alias", "", []string{"Go", "k8s", "Docker"}, nil},
+		{"cleaned", "", []string{" (Pulumi). ", "x", "a long sentence of many words"}, []string{"pulumi"}},
+		{
+			"dedup with the text", "Go, Temporal, Zig",
+			[]string{"ZIG", "temporal", "Nim"}, []string{"nim", "temporal", "zig"},
+		},
+		{"sorted", "", []string{"Zig", "Nim", "Gleam"}, []string{"gleam", "nim", "zig"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ingest.UnknownSkillTerms(tc.text, tc.tags, voc); !slices.Equal(got, tc.want) {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestUnknownSkillTerms_SourceTagsAreCapped(t *testing.T) {
+	text, tags := "Go", make([]string, 0, 60)
+	for i := range 60 {
+		text += ", term" + string(rune('a'+i%26)) + string(rune('a'+i/26))
+		tags = append(tags, "tag"+string(rune('a'+i%26))+string(rune('a'+i/26)))
+	}
+
+	if got := ingest.UnknownSkillTerms(text, tags, sampleVocabulary(t)); len(got) != 50 {
+		t.Errorf("got %d terms, want the cap 50", len(got))
+	}
+}
+
+// A tag-only unknown term (nothing in the text) is counted with kind skill; a known tag is not.
+func TestParsedUpsert_UnknownSourceTagsAreCounted(t *testing.T) {
+	w := newUWorld(t)
+	p := parsingFrom(t, parsingData(t, nil), placesEvaluator())
+	p.Vocabulary = sampleVocabulary(t)
+
+	raw := upsertGreenhouseJob(upsertJobURL, "Engineer")
+	raw.Facts.Tags = []string{"Temporal", "Go"}
+	w.upsert(raw, p)
+
+	if got := skillTermCounts(w, t); len(got) != 1 || got["temporal"] != 1 {
+		t.Errorf("counts = %v, want only temporal: 1", got)
+	}
+}
+
+// FR-009: the source's employment type reaches the parser, and a mapped one wins over the text.
+func TestParsedUpsert_SourceEmploymentTypeReachesParser(t *testing.T) {
+	w := newUWorld(t)
+	p := parsingFrom(t, parsingData(t, nil), placesEvaluator())
+
+	raw := upsertGreenhouseJob(upsertJobURL, "Engineer")
+	raw.RawDescription = "<p>This is a part-time position.</p>"
+	raw.Facts.EmploymentType = "Full-time"
+	w.upsert(raw, p)
+
+	var f struct {
+		EmploymentType struct{ Value, Origin string } `json:"employment_type"`
+	}
+	if err := json.Unmarshal(w.row(upsertJobURL).Features, &f); err != nil {
+		t.Fatal(err)
+	}
+
+	if f.EmploymentType.Value != "full_time" || f.EmploymentType.Origin != "api" {
+		t.Errorf("employment_type = %+v, want full_time from api", f.EmploymentType)
 	}
 }

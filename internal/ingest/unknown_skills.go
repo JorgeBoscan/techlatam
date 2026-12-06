@@ -28,14 +28,28 @@ var skillSeparator = regexp.MustCompile(`(?i)[,;•/]|\s(?:and|y|e)\s`)
 // UnknownSkillTerms are the items of a posting's list lines that look like skills but that the vocabulary does
 // not know, lower-cased, without repeats and in order, for the maintainer to review. It reads only lines that
 // already name a known skill ("Requirements: Go, PostgreSQL, Temporal" gives "temporal"); a term listed only
-// on lines with no known skill is missed, which a review queue can bear. text is the posting's own text, never
-// user data.
-func UnknownSkillTerms(text string, voc *taxonomy.Vocabulary) []string {
+// on lines with no known skill is missed, which a review queue can bear. tags are the source's own tags, cleaned
+// the same way and kept when unknown. text and tags are the posting's own, never user data.
+func UnknownSkillTerms(text string, tags []string, voc *taxonomy.Vocabulary) []string {
 	if voc == nil {
 		return nil
 	}
 
 	var out []string
+
+	add := func(item string) {
+		term := cleanSkillTerm(item)
+		if term == "" || slices.Contains(out, term) {
+			return
+		}
+
+		// An item that names a known skill ("We use Go") is a sentence, not a gap in the vocabulary.
+		if voc.Mentions(term) || len(out) >= maxSkillTerms {
+			return
+		}
+
+		out = append(out, term)
+	}
 
 	for _, line := range skillLine.Split(text, -1) {
 		if !voc.Mentions(line) {
@@ -43,18 +57,13 @@ func UnknownSkillTerms(text string, voc *taxonomy.Vocabulary) []string {
 		}
 
 		for _, item := range skillSeparator.Split(line, -1) {
-			term := cleanSkillTerm(item)
-			if term == "" || slices.Contains(out, term) {
-				continue
-			}
-
-			// An item that names a known skill ("We use Go") is a sentence, not a gap in the vocabulary.
-			if voc.Mentions(term) || len(out) >= maxSkillTerms {
-				continue
-			}
-
-			out = append(out, term)
+			add(item)
 		}
+	}
+
+	// A source's tags are a list on their own: no known skill is needed beside them.
+	for _, tag := range tags {
+		add(tag)
 	}
 
 	slices.Sort(out)
