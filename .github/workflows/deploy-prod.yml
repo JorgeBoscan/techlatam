@@ -130,7 +130,7 @@ jobs:
           fi
 
   deploy:
-    name: deploy-prod (credentials -> migrations -> code -> site -> verify)
+    name: deploy-prod (credentials -> migrations -> stats -> site build -> code -> site -> verify)
     needs: preflight
     if: needs.preflight.outputs.applied == 'true'
     runs-on: ubuntu-latest
@@ -178,30 +178,6 @@ jobs:
           ( cd dist/mcp && zip -X -q ../mcp.zip bootstrap )
           ( cd dist/ingest && zip -X -q ../ingest.zip bootstrap )
 
-      # --- Build: the website's static export, with the project's own
-      # build command (web/AGENTS.md: "Static export only"; web/
-      # next.config.ts: output: "export") — nothing reinvented here. ---
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version-file: ${{ env.NODE_VERSION_FILE }}
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: npm ci --ignore-scripts && npm run build (web/, static export to web/out)
-        env:
-          # Makes the build stop if one of the three addresses from the step
-          # above is missing or wrong (web/scripts/check-addresses.ts).
-          DEPLOY_BUILD: "1"
-          # Sign-in settings the website is built with. Repository variables
-          # (not secrets: both values are public in the shipped site), set
-          # from this environment's `terraform output` values; the build stops
-          # if either is missing or malformed (check-addresses.ts).
-          NEXT_PUBLIC_COGNITO_DOMAIN: ${{ vars.PROD_COGNITO_DOMAIN }}
-          NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ vars.PROD_COGNITO_CLIENT_ID }}
-        run: |
-          cd web
-          npm ci --ignore-scripts
-          npm run build
-
       # --- Credentials: federated, short-lived, no access key ----------
       - name: Configure AWS credentials (federated, role-to-assume only)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -209,7 +185,7 @@ jobs:
           role-to-assume: ${{ vars.PROD_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: deploy-prod-${{ github.run_id }}
-          role-duration-seconds: 900 # infra/modules/deploy-identity/variables.tf's max_session_duration (3600) is a ceiling, not a request; a deploy needs minutes, not an hour.
+          role-duration-seconds: 1800 # Under infra/modules/deploy-identity/variables.tf's max_session_duration (3600). The site build (npm ci + next build) now runs inside this window, after the stats step, so 900 s was too tight.
 
       # --- Migrations: strictly before any code step (FR-013,
       # ARCHITECTURE §20.6). If this step fails, the job fails here and
@@ -240,6 +216,45 @@ jobs:
         # opposite, tolerated case (expand/contract, §20.6): the schema is
         # ahead of the code, which is designed to work; do not "fix" that
         # state by rolling the migration back.
+
+      # --- Stats: the Coverage page's counts from THIS environment's database, after the migrations so the
+      # schema is current. Read through the same DIRECT parameter as the migrations (Go reads it from SSM, so
+      # the address never reaches the shell). An empty database writes an empty file and the page's empty
+      # state ships. Written outside the checkout; the committed fixtures stay test data. ---------------
+      - name: Write the Coverage counts (stats coverage, direct connection)
+        env:
+          DATABASE_URL_PARAMETER: /techlatam/prod/database_url_direct
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ runner.temp }}/stats"
+          go run ./cmd/stats coverage -out "${{ runner.temp }}/stats/coverage.json"
+
+      # --- Build: the website's static export, with the project's own build command (web/AGENTS.md:
+      # "Static export only"), after the stats step so its numbers are this environment's. A failure here
+      # leaves the schema ahead of the code: the tolerated, expand-only case described above. -------------
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci --ignore-scripts && npm run build (web/, static export to web/out)
+        env:
+          # Makes the build stop if one of the three addresses from the step
+          # "Work out the website's three addresses" is missing or wrong (web/scripts/check-addresses.ts).
+          DEPLOY_BUILD: "1"
+          # The Coverage page's counts, written by the step above. With DEPLOY_BUILD=1 the build fails without
+          # it, and never falls back to the invented test fixture (web/src/lib/country-stats/coverage-source.ts).
+          COVERAGE_STATS_FILE: ${{ runner.temp }}/stats/coverage.json
+          # Sign-in settings the website is built with. Repository variables
+          # (not secrets: both values are public in the shipped site), set
+          # from this environment's `terraform output` values; the build stops
+          # if either is missing or malformed (check-addresses.ts).
+          NEXT_PUBLIC_COGNITO_DOMAIN: ${{ vars.PROD_COGNITO_DOMAIN }}
+          NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ vars.PROD_COGNITO_CLIENT_ID }}
+        run: |
+          cd web
+          npm ci --ignore-scripts
+          npm run build
 
       # --- Code: one step per function, update then wait then publish.
       # `aws lambda wait function-updated-v2` is the official wait

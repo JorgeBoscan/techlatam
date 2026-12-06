@@ -4,10 +4,9 @@
 // so a public page cannot render one by misuse of this module. Mirrors schemas/coverage.v1.json (the Go
 // writer, cmd/stats, validates against that schema before writing); `coverage.test.ts` pins the key sets.
 //
-// Free of Node built-ins, like validate.ts, so nothing here can break a client bundle.
+// Free of Node built-ins, like validate.ts, so nothing here can break a client bundle. Which file the page
+// is built from is decided in `coverage-source.ts` (build-time only, reads the filesystem).
 
-import emptyCoverageData from "../../../fixtures/coverage.empty.json";
-import coverageData from "../../../fixtures/coverage.json";
 import { JOB_SOURCES } from "../../app/[locale]/(public)/sources/sources-data";
 import { formatViolations, type Violation } from "./validate";
 
@@ -167,12 +166,4 @@ export function loadCoverage(data: unknown): Coverage {
 /** Empty state ⇔ no boards and no companies (data-model.md invariant 3). */
 export function isCoverageEmpty(file: Pick<CoverageFile, "boards" | "companies">): boolean {
   return file.boards.length === 0 && file.companies.length === 0;
-}
-
-/**
- * The file the page is built from. `COVERAGE_FIXTURE=empty` (read at build time only) picks the empty
- * file: that is how the empty state is built and photographed.
- */
-export function coverage(): Coverage {
-  return loadCoverage(process.env["COVERAGE_FIXTURE"] === "empty" ? emptyCoverageData : coverageData);
 }

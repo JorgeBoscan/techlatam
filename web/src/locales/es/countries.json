@@ -71,5 +71,10 @@
     "body": "Inicia sesión para obtener tu lista clasificada de hoy, o conecta tu asistente de IA.",
     "signIn": "Iniciar sesión con Google",
     "connectAi": "Conecta tu IA"
+  },
+  "noNumbers": {
+    "heading": "Aún no hay cifras",
+    "body": "Todavía estamos reuniendo las cifras de este país. Vuelve después de la próxima actualización diaria.",
+    "indexBody": "Todavía estamos reuniendo las cifras por país. Vuelve después de la próxima actualización diaria."
   }
 }

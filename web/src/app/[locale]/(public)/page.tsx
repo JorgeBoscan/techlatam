@@ -58,7 +58,10 @@ export default async function LandingPage({
       <LandingHowItWorks locale={locale} />
       <LandingConnectAi locale={locale} />
       <LandingWhy locale={locale} />
-      <LandingCountriesTeaser locale={locale} countries={sortCountriesForIndex(locale, publishedCountries())} />
+      {/* No published country (a deploy build has no country numbers yet): no empty band on the landing. */}
+      {publishedCountries().length > 0 ? (
+        <LandingCountriesTeaser locale={locale} countries={sortCountriesForIndex(locale, publishedCountries())} />
+      ) : null}
       <LandingFaq locale={locale} />
       <LandingFinalCta locale={locale} />
     </>

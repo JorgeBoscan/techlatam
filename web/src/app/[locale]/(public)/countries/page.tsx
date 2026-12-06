@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import { t, tPlural } from "@/i18n/dictionaries";
 import { formatPercent } from "@/i18n/format";
 import { assertSupportedLocale, localePath } from "@/i18n/locales";
-import { COUNTRY_PATH_SEGMENT, publishedCountries } from "@/lib/country-stats";
+import { COUNTRY_PATH_SEGMENT, hasCountryNumbers, publishedCountries } from "@/lib/country-stats";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 import { PageMain, pageTitleClass } from "../content-page";
+import { NoNumbersCard } from "../no-numbers-card";
 import { sortCountriesForIndex } from "./sort-countries";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -41,6 +42,12 @@ export default async function CountriesIndexPage({
       >
         {t(locale, "coverage", "links.fromCountries")}
       </a>
+      {hasCountryNumbers() ? null : (
+        <NoNumbersCard
+          heading={t(locale, "countries", "noNumbers.heading")}
+          body={t(locale, "countries", "noNumbers.indexBody")}
+        />
+      )}
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]">
         {countries.map((country) => (
           <a

@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -72,7 +73,7 @@ func writeCoverage(ctx context.Context, out string) error {
 		return err
 	}
 	set, _, err := settings.NewStore(pool, v).Active(ctx)
-	if err != nil {
+	if set, err = activeSet(set, err); err != nil {
 		return err
 	}
 	f, err := coverage.Build(ctx, store.New(pool), set, time.Now())
@@ -80,4 +81,14 @@ func writeCoverage(ctx context.Context, out string) error {
 		return err
 	}
 	return coverage.Write(out, f, v)
+}
+
+// activeSet treats "no settings set has been loaded yet" (a fresh environment) as a set with no enabled
+// board, so the deploy writes an empty coverage file and the page's empty state ships. Any other error
+// still stops the run.
+func activeSet(set *settings.Set, err error) (*settings.Set, error) {
+	if errors.Is(err, settings.ErrNoActiveSet) {
+		return &settings.Set{}, nil
+	}
+	return set, err
 }

@@ -71,5 +71,10 @@
     "body": "Sign in to get today's ranked list for your profile, or connect your AI assistant.",
     "signIn": "Sign in with Google",
     "connectAi": "Connect your AI"
+  },
+  "noNumbers": {
+    "heading": "No numbers yet",
+    "body": "We're still gathering the numbers for this country. Check back after the next daily update.",
+    "indexBody": "We're still gathering the numbers by country. Check back after the next daily update."
   }
 }

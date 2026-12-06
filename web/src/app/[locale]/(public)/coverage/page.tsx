@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale } from "@/i18n/locales";
-import { coverage } from "@/lib/country-stats/coverage";
+import { coverage } from "@/lib/country-stats/coverage-source";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 import { CoveragePageContent } from "./content";
