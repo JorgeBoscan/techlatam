@@ -15,7 +15,8 @@ func TestRun_RefusesUnknownCommandsAndAMissingOut(t *testing.T) {
 		code int
 	}{
 		{nil, 1},
-		{[]string{"countries"}, 1},
+		{[]string{"bogus"}, 1},
+		{[]string{"countries"}, 2},
 		{[]string{"coverage"}, 2},
 		{[]string{"coverage", "-bogus"}, 2},
 	} {

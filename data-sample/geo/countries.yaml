@@ -1,0 +1,20 @@
+# Sample for local runs and public CI (ARCHITECTURE §19): the countries that get a public page (PRD F19),
+# with their names and URL slugs per language. Illustrative, not the real list.
+- iso2: MX
+  names: {en: Mexico, es: México, pt: México}
+  slugs: {en: mexico, es: mexico, pt: mexico}
+- iso2: BR
+  names: {en: Brazil, es: Brasil, pt: Brasil}
+  slugs: {en: brazil, es: brasil, pt: brasil}
+- iso2: CO
+  names: {en: Colombia, es: Colombia, pt: Colômbia}
+  slugs: {en: colombia, es: colombia, pt: colombia}
+- iso2: AR
+  names: {en: Argentina, es: Argentina, pt: Argentina}
+  slugs: {en: argentina, es: argentina, pt: argentina}
+- iso2: CL
+  names: {en: Chile, es: Chile, pt: Chile}
+  slugs: {en: chile, es: chile, pt: chile}
+- iso2: CU
+  names: {en: Cuba, es: Cuba, pt: Cuba}
+  slugs: {en: cuba, es: cuba, pt: cuba}

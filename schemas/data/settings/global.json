@@ -271,6 +271,23 @@
       },
       "description": "Lowercase emails of the admins; absent or empty means no admins."
     },
+    "country_pages": {
+      "type": "object",
+      "description": "Thresholds for the public country pages (PRD F19, ARCHITECTURE §12.2). Absent fields take 20 and 10.",
+      "properties": {
+        "min_jobs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Eligible open jobs a country needs before its page shows numbers and is listed for search engines."
+        },
+        "min_salaried_jobs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Jobs with a usable monthly salary a country needs before its page shows salary ranges."
+        }
+      },
+      "additionalProperties": false
+    },
     "max_active_users": {
       "type": "integer",
       "minimum": 0,

@@ -431,9 +431,9 @@ func TestDeployWorkflowsWebsiteBuildSeesDeployBuildAndTheThreeAddresses(t *testi
 	}
 }
 
-// The site's Coverage numbers come from this environment's database: the stats step reads the same direct
-// parameter as the migrations and writes the file the build is pointed at, so a deploy never builds from
-// the invented fixture (DEPLOY_BUILD=1 fails without COVERAGE_STATS_FILE).
+// The site's Coverage and country numbers come from this environment's database: the stats step reads the
+// same direct parameter as the migrations and writes the files the build is pointed at, so a deploy never
+// builds from the invented fixtures (DEPLOY_BUILD=1 fails without COVERAGE_STATS_FILE or COUNTRIES_STATS_FILE).
 func TestDeployWorkflowsWebsiteBuildReadsThisEnvironmentsStats(t *testing.T) {
 	for _, d := range deployEnvs {
 		t.Run(d.lower, func(t *testing.T) {
@@ -454,17 +454,19 @@ func TestDeployWorkflowsWebsiteBuildReadsThisEnvironmentsStats(t *testing.T) {
 			if !strings.Contains(job.Steps[mi].script(), param) {
 				t.Errorf("the migrations no longer read %s; the stats step must use the same parameter", param)
 			}
-			file := runnerTemp + "/stats/coverage.json"
-			if got := expand(t, job.Steps[si].script(), deployVars, nil); !strings.Contains(got, "-out \""+file+"\"") {
-				t.Errorf("stats does not write %s", file)
-			}
 			buildEnv := effectiveEnv(t, w, job, job.Steps[bi], sb.githubEnv())
-			if buildEnv["COVERAGE_STATS_FILE"] != file {
-				t.Errorf(
-					"the website build sees COVERAGE_STATS_FILE=%q, want %q",
-					buildEnv["COVERAGE_STATS_FILE"],
-					file,
-				)
+			script := expand(t, job.Steps[si].script(), deployVars, nil)
+			for _, f := range []struct{ command, name, env string }{
+				{"coverage", "coverage.json", "COVERAGE_STATS_FILE"},
+				{"countries", "countries.json", "COUNTRIES_STATS_FILE"},
+			} {
+				file := runnerTemp + "/stats/" + f.name
+				if !strings.Contains(script, "cmd/stats "+f.command+" -out \""+file+"\"") {
+					t.Errorf("the stats step does not write %s with `stats %s`", file, f.command)
+				}
+				if buildEnv[f.env] != file {
+					t.Errorf("the website build sees %s=%q, want %q", f.env, buildEnv[f.env], file)
+				}
 			}
 		})
 	}

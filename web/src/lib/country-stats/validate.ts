@@ -294,8 +294,9 @@ export function validateCountriesFile(data: unknown): Violation[] {
   if (typeof data["generated"] !== "string" || !DATE_RE.test(data["generated"])) {
     violations.push({ country: "(file)", field: "generated", message: "must be a YYYY-MM-DD date" });
   }
-  if (!Array.isArray(data["countries"]) || data["countries"].length === 0) {
-    violations.push({ country: "(file)", field: "countries", message: "must be a non-empty array" });
+  // Empty is valid: an environment with no active settings or no country list has no countries (cmd/stats countries).
+  if (!Array.isArray(data["countries"])) {
+    violations.push({ country: "(file)", field: "countries", message: "must be an array" });
     return violations;
   }
   data["countries"].forEach((raw: unknown, index: number) => {

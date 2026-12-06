@@ -209,13 +209,14 @@ jobs:
       # schema is current. Read through the same DIRECT parameter as the migrations (Go reads it from SSM, so
       # the address never reaches the shell). An empty database writes an empty file and the page's empty
       # state ships. Written outside the checkout; the committed fixtures stay test data. ---------------
-      - name: Write the Coverage counts (stats coverage, direct connection)
+      - name: Write the Coverage counts and country numbers (stats coverage and countries, direct connection)
         env:
           DATABASE_URL_PARAMETER: /techlatam/dev/database_url_direct
         run: |
           set -euo pipefail
           mkdir -p "${{ runner.temp }}/stats"
           go run ./cmd/stats coverage -out "${{ runner.temp }}/stats/coverage.json"
+          go run ./cmd/stats countries -out "${{ runner.temp }}/stats/countries.json"
 
       # --- Build: the website's static export, with the project's own build command (web/AGENTS.md:
       # "Static export only"), after the stats step so its numbers are this environment's. A failure here
@@ -233,6 +234,9 @@ jobs:
           # The Coverage page's counts, written by the step above. With DEPLOY_BUILD=1 the build fails without
           # it, and never falls back to the invented test fixture (web/src/lib/country-stats/coverage-source.ts).
           COVERAGE_STATS_FILE: ${{ runner.temp }}/stats/coverage.json
+          # The country pages' numbers, written by the same step (web/src/lib/country-stats/countries-source.ts):
+          # with DEPLOY_BUILD=1 the build fails without it, and never falls back to the invented fixture.
+          COUNTRIES_STATS_FILE: ${{ runner.temp }}/stats/countries.json
           # Sign-in settings the website is built with. Repository variables
           # (not secrets: both values are public in the shipped site), set
           # from this environment's `terraform output` values; the build stops

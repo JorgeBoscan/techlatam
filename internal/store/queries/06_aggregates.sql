@@ -37,3 +37,16 @@ FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
   AND (c.status = 'active' OR j.source = ANY(sqlc.arg('board_keys')::text[]));
+
+-- name: ListCountryStatsJobs :many
+-- Country pages (PRD F19): one row per job counted on the Coverage page (its
+-- company is active, or its source is an enabled board) whose eligibility is
+-- `eligible`. Only what the aggregates need: the company name, the eligibility
+-- and the parsed features; never a title, summary or link.
+SELECT c.name AS company, jf.eligibility_json, jf.features_json
+FROM jobs j
+JOIN job_features jf ON jf.job_id = j.id
+LEFT JOIN companies c ON c.id = j.company_id
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND (c.status = 'active' OR j.source = ANY(sqlc.arg('board_keys')::text[]))
+  AND jf.eligibility_json ->> 'status' = 'eligible';
