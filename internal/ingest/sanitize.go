@@ -120,6 +120,11 @@ func sanitizeRaw(raw source.RawJob) source.RawJob {
 	raw.EmployerID = cleanLine(raw.EmployerID)
 	raw.Facts.WorkMode = cleanLine(raw.Facts.WorkMode)
 	raw.Facts.Department = cleanLine(raw.Facts.Department)
+	raw.Facts.EmploymentType = cleanLine(raw.Facts.EmploymentType)
+	raw.Facts.Tags = slices.Clone(raw.Facts.Tags)
+	for i, t := range raw.Facts.Tags {
+		raw.Facts.Tags[i] = cleanLine(t)
+	}
 	raw.Facts.Language = cleanLine(raw.Facts.Language)
 	raw.Attribution.Name = cleanLine(raw.Attribution.Name)
 	raw.Attribution.Type = cleanLine(raw.Attribution.Type)

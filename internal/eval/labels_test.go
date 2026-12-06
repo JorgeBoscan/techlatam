@@ -27,23 +27,25 @@ func TestTestSet_LocationSaysRemote(t *testing.T) {
 	}
 }
 
-// An exclusion gives the remaining countries, and stored regions never name a region that lost a country (spec,
-// exclusions, 2026-12-04). The sample's LATAM is AR BR CL CO MX; its worldwide adds DE GB US.
-func TestTestSet_ExclusionsListTheRemainingCountries(t *testing.T) {
-	want := map[string][]string{
-		"Platform Engineer": {"AR", "CL", "CO", "MX"},
-		"Security Engineer": {"AR", "BR", "CL", "CO", "DE", "GB", "MX"},
+// An exclusion is labelled as the region minus the excluded countries, so the label follows the region's members
+// in the data under test; it never lists them (spec, exclusions, 2026-12-04).
+func TestTestSet_ExclusionsAreARegionMinusCountries(t *testing.T) {
+	want := map[string]struct{ region, except string }{
+		"Platform Engineer": {"LATAM", "BR"},
+		"Security Engineer": {"worldwide", "US"},
 	}
-	for title, countries := range want {
+	for title, w := range want {
 		got := byTitle(t, title).Expect
-		if !slices.Equal(slices.Sorted(slices.Values(got.Countries)), countries) || len(got.Regions) != 0 {
-			t.Errorf("%q: countries %v regions %v, want %v and no region", title, got.Countries, got.Regions, countries)
+		if !slices.Equal(got.Regions, []string{w.region}) || !slices.Equal(got.Except, []string{w.except}) ||
+			len(got.Countries) != 0 {
+			t.Errorf("%q: regions %v except %v countries %v, want %s except %s", title, got.Regions, got.Except,
+				got.Countries, w.region, w.except)
 		}
 	}
 	for _, j := range testJobs(t) {
 		for _, loc := range j.Locations {
-			if strings.Contains(loc, " except ") && len(j.Expect.Regions) != 0 {
-				t.Errorf("%q: an exclusion job labelled with a region", j.Title)
+			if strings.Contains(loc, " except ") && len(j.Expect.Except) == 0 {
+				t.Errorf("%q: an exclusion job labelled without except", j.Title)
 			}
 		}
 	}

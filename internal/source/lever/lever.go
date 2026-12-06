@@ -190,6 +190,8 @@ func facts(p posting) source.Facts {
 			source.Field(p.SalaryRange, "currency"), source.Field(p.SalaryRange, "interval")),
 		ExtraText:  source.ExtraText(extraText(p)),
 		Department: department(p),
+
+		EmploymentType: source.EmploymentType(source.Field(p.Categories, "commitment")),
 	}
 }
 

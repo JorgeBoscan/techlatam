@@ -3,6 +3,7 @@ package parse_test
 import (
 	"fmt"
 	"math"
+	"os"
 	"strings"
 	"testing"
 
@@ -322,4 +323,32 @@ func TestWorkMode_FromTheSitesSettings(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Regression cases, run on the committed sample rules: a bare "on-site" that is not the work mode, and a
+// language that is only the posting's own.
+func TestSampleRules_BareOnsiteAndOwnLanguageMentions(t *testing.T) {
+	p, err := parse.Load(os.DirFS("../../data-sample"))
+	if err != nil {
+		t.Fatalf("Load(data-sample): %v", err)
+	}
+	t.Run("an on-site interview does not make a remote job onsite", func(t *testing.T) {
+		got := p.Parse(parse.Input{
+			Title: "Backend Engineer", Locations: []string{"Remote - LATAM"},
+			Text: "Fully remote role. Our interview process includes an on-site interview at the end.",
+		}).WorkMode
+		if got.Value != "remote" {
+			t.Errorf("work mode = %+v, want remote", got)
+		}
+	})
+	t.Run("the posting's own language is not a requirement", func(t *testing.T) {
+		got := p.Parse(parse.Input{
+			Title: "Atendente", Text: "Vaga com atendimento em português para a região.",
+		}).Languages
+		for _, l := range got {
+			if l.Lang == "pt" && l.Required {
+				t.Errorf("languages = %+v, want no required Portuguese", got)
+			}
+		}
+	})
 }

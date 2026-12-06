@@ -70,6 +70,7 @@ func dump(f source.Facts) string {
 	}
 	return "{loc=" + quote(f.Locations) + " codes=" + quote(f.CountryCodes) + " mode=" + f.WorkMode +
 		" dept=" + strconv.Quote(f.Department) + " lang=" + strconv.Quote(f.Language) +
+		" emp=" + strconv.Quote(f.EmploymentType) + " tags=" + quote(f.Tags) +
 		" extra=" + quote(f.ExtraText) + s + "}"
 }
 

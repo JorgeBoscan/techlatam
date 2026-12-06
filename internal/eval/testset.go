@@ -46,6 +46,9 @@ type expectation struct {
 	RedFlags  []string     `yaml:"red_flags"`
 	Countries []string     `yaml:"countries"`
 	Regions   []string     `yaml:"regions"`
+	// Except leaves these countries out of the expanded regions, so a label like "LATAM except Brazil" follows
+	// the region's members in the data under test instead of listing them.
+	Except []string `yaml:"except"`
 	// What the posting states about its skills, languages, hiring and requirements. A part left out means the
 	// posting states nothing: unknown, or an empty list.
 	Skills         skillsLabel     `yaml:"skills"`

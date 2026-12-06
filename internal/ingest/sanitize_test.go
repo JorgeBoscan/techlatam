@@ -70,3 +70,15 @@ func TestLocationAndPlaces_StripHidden(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeRaw_CleansEmploymentTypeAndTagsWithoutTouchingTheCaller(t *testing.T) {
+	rtl := string(rune(0x202e))
+	in := source.RawJob{Facts: source.Facts{EmploymentType: "Full" + rtl + "-time\n", Tags: []string{"G" + rtl + "o"}}}
+	got := sanitizeRaw(in)
+	if got.Facts.EmploymentType != "Full-time" || got.Facts.Tags[0] != "Go" {
+		t.Errorf("got %q %q", got.Facts.EmploymentType, got.Facts.Tags)
+	}
+	if in.Facts.Tags[0] != "G"+rtl+"o" {
+		t.Error("sanitizeRaw changed the caller's tags slice")
+	}
+}

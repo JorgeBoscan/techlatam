@@ -57,7 +57,8 @@
   expect:
     work_mode: remote
     seniority: unknown
-    countries: [MX, CO, AR, CL]
+    regions: [LATAM]
+    except: [BR]
 - lang: en
   title: Support Engineer
   text: On-site support for our office printers and badges.
@@ -181,7 +182,8 @@
   expect:
     work_mode: remote
     seniority: unknown
-    countries: [GB, DE, MX, BR, CO, AR, CL]
+    regions: [worldwide]
+    except: [US]
 - lang: en
   title: Senior Engineer (must reside in the United States)
   text: Build the checkout service.

@@ -348,3 +348,25 @@ func TestLanguage_OnlyATwoLetterCode(t *testing.T) {
 		})
 	}
 }
+
+func TestEmploymentTypeAndTags(t *testing.T) {
+	if got := source.EmploymentType(raw(`"  Full-time "`)); got != "Full-time" {
+		t.Errorf("EmploymentType = %q", got)
+	}
+	if got := source.EmploymentType(raw(`3`)); got != "" {
+		t.Errorf("wrongly typed EmploymentType = %q, want empty", got)
+	}
+	long := strings.Repeat("é", source.MaxTagChars+5)
+	tags := source.Tags(raw(`[" Go ", "", null, 7, "` + long + `"]`))
+	if len(tags) != 2 || tags[0] != "Go" || len([]rune(tags[1])) != source.MaxTagChars {
+		t.Errorf("Tags = %q", tags)
+	}
+	if got := source.Tags(jsonStrings(source.MaxTags+10, "x")); len(got) != source.MaxTags {
+		t.Errorf("Tags kept %d, want %d", len(got), source.MaxTags)
+	}
+	for _, in := range []string{``, `null`, `"go"`, `{}`} {
+		if got := source.Tags(raw(in)); got != nil {
+			t.Errorf("Tags(%s) = %q, want nil", in, got)
+		}
+	}
+}

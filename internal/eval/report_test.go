@@ -325,3 +325,18 @@ func TestTestSet_LabelsAreWhatAReaderSays(t *testing.T) {
 		}
 	}
 }
+
+// A label "region except countries" follows the region's members in the data under test, so the same label
+// matches a data set whose LATAM lists other countries.
+func TestReport_RegionExceptFollowsTheData(t *testing.T) {
+	dir := copyData(t)
+	edit(t, dir, "geo/regions.yaml", "- name: LATAM\n  countries: [MX, CO, AR, BR, CL]\n",
+		"- name: LATAM\n  countries: [MX, CO, AR, BR]\n")
+	p, g := load(t, dir)
+	j := plain("A", nil, []string{"LATAM"})
+	j.Expect.Except = []string{"BR"}
+	r := buildReport([]job{j}, p, g, lookup(map[string][]string{"A": {"AR", "CO", "MX"}}), "test")
+	if r.CountryAccuracy == nil || *r.CountryAccuracy != 1 {
+		t.Errorf("country accuracy %s, want 1: LATAM except BR is MX, CO, AR in this data", show(r.CountryAccuracy))
+	}
+}

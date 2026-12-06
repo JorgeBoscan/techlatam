@@ -20,7 +20,7 @@ If you are a subagent working inside a worktree, this skill isn't for you: follo
 
 Getting the first right does nothing for the second. An implement transition recorded as `claude::` — tool but no profile — makes Spec Kitty's independence gate refuse the later approval outright (`REVIEW_NOT_INDEPENDENT`), because it needs a profile on **both** sides to prove the approver differs from the implementer. A genuine, independent review in hand does not help: the transition is refused, and the only ways out are re-emitting the claim with a real identity or having the maintainer record the approval. `--self-review-fallback --force` would write a false history; never use it.
 
-So: `--agent claude::implementer-ivan` (or `--agent claude --profile implementer-ivan`) on implement-side transitions, and the reviewer profile on approvals.
+So: `--agent claude::implementer-ivan` (or `--agent claude --profile implementer-ivan`) on implement-side transitions, and the reviewer profile on approvals. `spec-kitty agent action implement` in particular must get `--agent claude::<profile>`: a plain `--profile` is dropped at the claim, and the review-independence check then fails.
 
 **Set `subagent_type` and `model` on every spawn.** The table below is what the agent files declare, but frontmatter does not bind a spawn that omits the fields — an unset model inherits the orchestrator's. Measured across the v0 missions, one session spawned 63 subagents with no agent type at all and 37 of them silently ran on Opus.
 
@@ -112,11 +112,12 @@ Blanket mutation-proof-everything is too expensive and blanket read-it-and-judge
 
 A reviewer re-establishes full-rigour items **by execution, independently** — not by reading the implementer's report. If a reviewer cannot establish one by execution, it is reported unverified rather than passed.
 
-## Spec Kitty approvals: three rules
+## Spec Kitty approvals: four rules
 Each of these broke a mission's consolidate on 2026-12-04.
 1. **Approved is final.** An approval is bound to the reviewed commit; any later commit on that lane, or a WP editing an approved WP's owned files, is refused at consolidate (`LANE_MOVED_AFTER_APPROVAL`, or in `single_branch` missions `SINGLE_BRANCH_IMPLEMENTATION_MISSING`). New work goes into a WP not yet approved. If it belongs to the approved WP, reopen it the normal way: an unforced move back with `--review-feedback-file`, a new implementation commit, and a fresh independent approval.
 2. **A lane takes changes only from its own mission branch,** through Spec Kitty's sync. Never merge `main` or another mission's branch into a lane: other missions' `kitty-specs/` arrive with it, and the planning-artifact guard refuses every normal move after that. `main` enters the mission branch at the start, before the WPs that need it are claimed, and the feature branch once after consolidate.
 3. **No `--force` on a lane move.** A forced approval is not a review approval and fails at consolidate. When a guard refuses, report the exact text and stop on that WP.
+4. **Nothing but `kitty-specs/` on a lane before the WP is claimed.** Any other commit there before the claim breaks the lane's sync with its mission branch; put such work in a WP.
 Before consolidating, run `spec-kitty consolidate --dry-run --target <feature branch>` and `git merge-tree` on each pair of lanes, and fix what they find in WPs not yet approved.
 
 ## Acting on reports

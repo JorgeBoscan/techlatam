@@ -75,6 +75,7 @@ type detailReply struct {
 		Country                json.RawMessage `json:"country"`
 		JobRequisitionLocation json.RawMessage `json:"jobRequisitionLocation"`
 		RemoteType             json.RawMessage `json:"remoteType"`
+		TimeType               json.RawMessage `json:"timeType"`
 	} `json:"jobPostingInfo"`
 }
 
@@ -283,6 +284,7 @@ func (a *Adapter) detail(ctx context.Context, s site, p posting, retrievedAt tim
 		PostedAt:       parseDate(info.StartDate),
 		Facts: source.Facts{
 			Locations: locations, CountryCodes: codes, WorkMode: source.WorkMode(info.RemoteType),
+			EmploymentType: source.EmploymentType(info.TimeType),
 		},
 		Attribution: source.Attribution{Name: publisherName, Type: "ats", URL: link, RetrievedAt: retrievedAt},
 	}, nil

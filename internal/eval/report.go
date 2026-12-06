@@ -206,6 +206,9 @@ func (s *scorer) score(j job, o outcome) {
 // scoreCountries compares the label's country set with the answer's, and counts both for each region.
 func (s *scorer) scoreCountries(e expectation, res geo.Result) {
 	want := s.expand(e.Countries, e.Regions)
+	for _, c := range e.Except {
+		delete(want, c)
+	}
 	got := s.expand(res.Countries, res.Regions)
 	s.countries.add(maps.Equal(want, got), false)
 	for name, r := range s.regions {

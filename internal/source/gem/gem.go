@@ -56,6 +56,7 @@ type job struct {
 	Offices      json.RawMessage `json:"offices"`
 	LocationType json.RawMessage `json:"location_type"`
 	Departments  json.RawMessage `json:"departments"`
+	EmpType      json.RawMessage `json:"employment_type"`
 }
 
 // New builds Gem's source.Source from the one client every source task
@@ -160,6 +161,8 @@ func facts(j job) source.Facts {
 		CountryCodes: codes,
 		WorkMode:     source.WorkMode(j.LocationType),
 		Department:   department,
+
+		EmploymentType: source.EmploymentType(j.EmpType),
 	}
 }
 
