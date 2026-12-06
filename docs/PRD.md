@@ -277,9 +277,9 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - Each page shows **only aggregate numbers, refreshed daily**: open jobs the country is eligible for, split by work mode and role family; companies hiring the most; share of jobs that publish a salary, with typical ranges; share requiring English; employee vs contractor; date of the last update.
 - A short hand-written introduction per country, and a clear call to action: sign in for your ranked list, or connect your AI.
 - **No job text on public pages** (no titles, descriptions or links to individual jobs), so public pages never redistribute the sources' listings.
-- A country page is published only when it has enough data (configurable, e.g., ≥ 20 eligible jobs); salary ranges only with enough salaried jobs (e.g., ≥ 10). Below that, the page isn't listed for search engines.
+- A country page is published only when it has enough data (configurable, e.g., ≥ 20 eligible jobs) and its introduction exists in all three languages; salary ranges only with enough salaried jobs (e.g., ≥ 10). Otherwise the page still exists but isn't listed for search engines.
 - Later: pages per country × role family (e.g., "Trabajos de diseño remotos desde México"), with the same rules.
-- **AC:** pages are plain HTML readable without JavaScript; numbers match the database on the day of the update; no page contains job text; pages below the threshold are excluded from the sitemap and marked not to be indexed.
+- **AC:** pages are plain HTML readable without JavaScript; numbers match the database on the day of the update; no page contains job text; unpublished pages (below the threshold, or without their introduction in all three languages) are excluded from the sitemap and marked not to be indexed.
 
 ### F20. Reference agent (separate repository)
 - An open-source agent in its own repository (`techlatam-agent`) that runs on the user's computer, uses TechLatam only through the public MCP tools, works with several AI providers or a local model, and never submits applications. Its own PRD lives in that repository.

@@ -21,8 +21,8 @@ import { describe, expect, it } from "vitest";
 
 import { countryIntroParagraphs } from "@/app/[locale]/(public)/country/intro";
 import { SUPPORTED_LOCALES } from "@/i18n/locales";
-import { isPublished, publishedCountries } from "@/lib/country-stats";
-import { validatePublishedIntros } from "@/lib/country-stats/validate-intro";
+import { publishedCountries } from "@/lib/country-stats";
+import { hasIntro, validateIntroSets } from "@/lib/country-stats/validate-intro";
 
 /** The draft marker every file opens with (T052). Identical in all twelve files; WP09's renderer strips it before rendering. */
 const DRAFT_MARKER =
@@ -91,32 +91,46 @@ describe("positive controls (the checks above can fire)", () => {
     expect("Esta pagina trata de Mexico.").not.toContain("México");
   });
 
-  it("validatePublishedIntros reports a missing and an empty file, and nothing when all are present", () => {
+  it("hasIntro needs all three locales, each non-empty", () => {
     const dir = mkdtempSync(join(tmpdir(), "wp10-intros-"));
     try {
-      const country = publishedCountries()[0];
-      if (country === undefined) {
-        throw new Error("expected at least one published country; see the vacuity check above");
-      }
-      const iso2 = country.iso2;
-      // eslint-disable-next-line security/detect-non-literal-fs-filename -- dir is this test's own mkdtempSync result, iso2 is closed fixture data; never external input.
-      writeFileSync(join(dir, `${iso2}.en.md`), "Present and non-empty.", "utf8");
+      const write = (lang: string, text: string): void => {
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- dir is this test's own mkdtempSync result; never external input.
+        writeFileSync(join(dir, `HT.${lang}.md`), text, "utf8");
+      };
+      expect(hasIntro("HT", dir)).toBe(false);
+      write("en", "Present.");
+      write("es", "   \n");
+      expect(hasIntro("HT", dir)).toBe(false);
+      write("es", "Presente.");
+      expect(hasIntro("HT", dir)).toBe(false);
+      write("pt", "Presente.");
+      expect(hasIntro("HT", dir)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("validateIntroSets flags a half-present introduction, and nothing when it is complete or absent", () => {
+    const dir = mkdtempSync(join(tmpdir(), "wp10-intros-"));
+    try {
+      const country = { iso2: "HT" };
+      expect(validateIntroSets([country], dir)).toEqual([]);
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- dir is this test's own mkdtempSync result; never external input.
+      writeFileSync(join(dir, "HT.en.md"), "Present and non-empty.", "utf8");
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- same as above.
-      writeFileSync(join(dir, `${iso2}.es.md`), "   \n", "utf8");
-      // `${iso2}.pt.md` deliberately absent.
-      const violations = validatePublishedIntros([country], isPublished, dir);
-      expect(violations.map((v) => v.field)).toEqual([
-        `content/countries/${iso2}.es.md`,
-        `content/countries/${iso2}.pt.md`,
-      ]);
+      writeFileSync(join(dir, "HT.es.md"), "   \n", "utf8");
+      // HT.pt.md deliberately absent.
+      const violations = validateIntroSets([country], dir);
+      expect(violations.map((v) => v.field)).toEqual(["content/countries/HT.es.md", "content/countries/HT.pt.md"]);
       expect(violations[0]?.message).toContain("empty");
       expect(violations[1]?.message).toContain("missing");
 
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- same as above.
-      writeFileSync(join(dir, `${iso2}.es.md`), "Now non-empty.", "utf8");
+      writeFileSync(join(dir, "HT.es.md"), "Now non-empty.", "utf8");
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- same as above.
-      writeFileSync(join(dir, `${iso2}.pt.md`), "Now present.", "utf8");
-      expect(validatePublishedIntros([country], isPublished, dir)).toEqual([]);
+      writeFileSync(join(dir, "HT.pt.md"), "Now present.", "utf8");
+      expect(validateIntroSets([country], dir)).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

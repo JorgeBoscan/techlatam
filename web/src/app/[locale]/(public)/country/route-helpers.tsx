@@ -5,8 +5,6 @@
 // each locale gets its own folder, each a thin wrapper around this
 // module). Kept under country/ — this WP's named directory — since it
 // holds no route of its own (no page.tsx here).
-import { join } from "node:path";
-
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -21,7 +19,7 @@ import {
   mapCountrySlugForLocale,
 } from "@/lib/country-stats";
 import { formatViolations } from "@/lib/country-stats/validate";
-import { validatePublishedIntros } from "@/lib/country-stats/validate-intro";
+import { validateIntroSets } from "@/lib/country-stats/validate-intro";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 import { CountryPageContent } from "./content";
@@ -50,19 +48,14 @@ function countryPathsByLocale(locale: Locale, slug: string): Record<Locale, stri
   return result as Record<Locale, string>;
 }
 
-// T043 step 6's published-country-needs-an-introduction check, run
-// once per build. This is a server-only module (imported only by the
-// three locale page.tsx files, never by a "use client" component), so
-// its `node:fs` dependency (inside validate-intro.ts) never reaches
-// Turbopack's client bundler — unlike `src/lib/country-stats/index.ts`,
-// which locale-menu.tsx (client) also imports and which therefore must
-// stay fs-free; see that file's header comment.
-const introViolations = validatePublishedIntros(allCountries(), isPublished, join(process.cwd(), "content/countries"));
+// A half-present country introduction (some locales written, others not) fails the build; a country with no
+// introduction at all is simply unpublished (isPublished). Server-only module, so the fs read never reaches a
+// client bundle.
+const introViolations = validateIntroSets(allCountries());
 if (introViolations.length > 0) {
-  throw new Error(`published country is missing its introduction:\n${formatViolations(introViolations)}`);
+  throw new Error(`country introduction is incomplete:\n${formatViolations(introViolations)}`);
 }
 
-/** `generateStaticParams` for one locale's country route: every country, published and unpublished (F19: unpublished pages stay reachable by direct URL). */
 export function staticParamsForLocale<L extends Locale>(locale: L): { locale: L; slug: string }[] {
   // eslint-disable-next-line security/detect-object-injection -- locale: L extends Locale is a closed three-member union, never external input.
   return allCountries().map((country) => ({ locale, slug: country.slugs[locale] }));
