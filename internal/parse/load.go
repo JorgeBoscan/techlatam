@@ -21,7 +21,7 @@ import (
 const (
 	// codeVersion changes when the parser's own logic changes, so that jobs
 	// are parsed again even when the data files did not change.
-	codeVersion = "3"
+	codeVersion = "4"
 
 	rulesFile     = "parsing/rules.yaml"
 	redFlagsFile  = "parsing/red_flags.yaml"
@@ -48,11 +48,12 @@ const (
 	kindMarker     = "skills_optional_marker"
 	kindTZWindow   = "tz_window"
 	kindAuth       = "work_authorization"
+	kindYears      = "skill_years"
 )
 
 var readKinds = []string{
 	kindWorkMode, kindSeniority, kindLanguage, kindHiring, kindEOR, kindCurrency, kindEmployment, kindMarker,
-	kindTZWindow, kindAuth,
+	kindTZWindow, kindAuth, kindYears,
 }
 
 // ruleEntry and flagEntry are one entry of their data file, as parsed.
@@ -248,6 +249,9 @@ func newRule(e ruleEntry) (rule, error) {
 	r := rule{
 		id: RuleID(e.Kind, e.Lang, e.Pattern, e.Output, e.extras()...), pat: pat, output: e.Output,
 		level: e.Level, required: e.Required == nil || *e.Required,
+	}
+	if e.Kind == kindYears && pat.re.NumSubexp() != 1 {
+		return rule{}, errors.New("a skill_years pattern needs exactly one capture group")
 	}
 	if e.Kind == kindTZWindow {
 		if e.MinUTCOffset == nil || e.MaxUTCOffset == nil || *e.MinUTCOffset > *e.MaxUTCOffset {

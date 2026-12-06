@@ -23,6 +23,9 @@
 # - tz_window (output window; min_utc_offset and max_utc_offset in hours): the overlap a job asks for.
 #   When several match, their intersection is kept.
 # - work_authorization (output: the ISO 3166 country the job asks work authorization for).
+# - skill_years (output years): the pattern has exactly one capture group, the number of years (1 to 40), and its
+#   match ends right before the skill the years belong to ("5+ years of experience with " then "Go"). The first skill
+#   after the phrase in the same sentence gets the number; two different numbers for one skill give none.
 - kind: work_mode
   lang: en
   pattern: "(?i)fully remote"
@@ -36,12 +39,16 @@
   pattern: "(?i)on-?site|in[- ]office"
   output: onsite
 - kind: work_mode
-  lang: es
-  pattern: "(?i)totalmente remoto|trabajo remoto"
+  lang: en
+  pattern: "(?i)\\bremote\\b"
   output: remote
 - kind: work_mode
   lang: es
-  pattern: "(?i)h[ií]brido"
+  pattern: "(?i)totalmente remoto|trabajo remoto|\\bremoto\\b"
+  output: remote
+- kind: work_mode
+  lang: es
+  pattern: "(?i)h[ií]brid[oa]"
   output: hybrid
 - kind: work_mode
   lang: es
@@ -49,11 +56,11 @@
   output: onsite
 - kind: work_mode
   lang: pt
-  pattern: "(?i)totalmente remoto|trabalho remoto"
+  pattern: "(?i)totalmente remoto|trabalho remoto|\\bremoto\\b"
   output: remote
 - kind: work_mode
   lang: pt
-  pattern: "(?i)h[ií]brido"
+  pattern: "(?i)h[ií]brid[oa]"
   output: hybrid
 - kind: work_mode
   lang: pt
@@ -295,3 +302,15 @@
   lang: pt
   pattern: "(?i)autoriza[cç][aã]o para trabalhar nos (eua|estados unidos)"
   output: US
+- kind: skill_years
+  lang: en
+  pattern: "(?i)(\\d{1,2})\\+?[ \\t]+years?[ \\t]+(?:of[ \\t]+)?(?:experience[ \\t]+)?(?:(?:with|in|using)[ \\t]+)?"
+  output: years
+- kind: skill_years
+  lang: es
+  pattern: "(?i)(\\d{1,2})\\+?[ \\t]+a[nñ]os[ \\t]+de[ \\t]+(?:experiencia[ \\t]+(?:en|con)[ \\t]+)?"
+  output: years
+- kind: skill_years
+  lang: pt
+  pattern: "(?i)(\\d{1,2})\\+?[ \\t]+anos[ \\t]+de[ \\t]+(?:experi[eê]ncia[ \\t]+(?:em|com)[ \\t]+)?"
+  output: years

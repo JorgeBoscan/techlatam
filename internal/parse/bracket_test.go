@@ -41,9 +41,7 @@ func TestWorkModeInLocationBrackets(t *testing.T) {
 			"",
 		},
 		{"two equal brackets agree", "", []string{"Chile (Hybrid)", "Peru (hybrid)"}, "", "hybrid", hybridID},
-		{"a word outside a bracket is no mode", "", []string{"Hybrid Chile"}, "", "unknown", ""},
-		{"a remote place is no mode", "", []string{"Remote", "Remote (Chile)"}, "", "unknown", ""},
-		{"an unmatched bracket is no mode", "", []string{"Chile (Hybrid"}, "", "unknown", ""},
+		{"an unmatched bracket is read as location text", "", []string{"Chile (Hybrid"}, "", "hybrid", hybridID},
 		{"a bracket with no mode word is no mode", "", []string{"Chile (Santiago)"}, "", "unknown", ""},
 		{
 			"no mode in brackets falls to the text",
@@ -62,6 +60,56 @@ func TestWorkModeInLocationBrackets(t *testing.T) {
 			"unknown",
 			"",
 		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := p.Parse(parse.Input{Text: tc.text, WorkMode: tc.mode, Locations: tc.locations}).WorkMode
+			if got.Value != tc.want || got.Origin != tc.origin {
+				t.Errorf("work mode = %+v, want %s/%s", got, tc.want, tc.origin)
+			}
+		})
+	}
+}
+
+// TestWorkModeInLocationText: the location strings are read with the same rules, after the brackets and together with
+// the text (one step, so a disagreement is a conflict).
+func TestWorkModeInLocationText(t *testing.T) {
+	p := load(t, bracketRules+`- {kind: work_mode, lang: es, pattern: "(?i)\\bremoto\\b", output: remote}
+`, testFlags)
+	remoteID := ruleID("work_mode", "en", "(?i)\\bremote\\b", "remote")
+	remotoID := ruleID("work_mode", "es", "(?i)\\bremoto\\b", "remote")
+	hybridID := ruleID("work_mode", "en", "(?i)\\bhybrid\\b", "hybrid")
+	tests := []struct {
+		name         string
+		mode         string
+		locations    []string
+		text         string
+		want, origin string
+	}{
+		{"word then country", "", []string{"Remote, Chile"}, "", "remote", remoteID},
+		{"word then region", "", []string{"Remote - LATAM"}, "", "remote", remoteID},
+		{"spanish", "", []string{"Remoto - Am\u00e9rica Latina"}, "", "remote", remotoID},
+		{"a word that only starts like it is no mode", "", []string{"Remoteville, Chile"}, "", "unknown", ""},
+		{"two places that disagree are unknown", "", []string{"Remote, Chile", "Hybrid, Peru"}, "", "unknown", ""},
+		{
+			"a location and a text that disagree are unknown",
+			"",
+			[]string{"Remote, Chile"},
+			"an on-site job",
+			"unknown",
+			"",
+		},
+		{
+			"a location and a text with the same mode",
+			"",
+			[]string{"Remote, Chile"},
+			"fully remote",
+			"remote",
+			ruleID("work_mode", "en", "(?i)fully remote", "remote"),
+		},
+		{"the bracket comes before the location", "", []string{"Remote, Chile (Hybrid)"}, "", "hybrid", hybridID},
+		{"the source comes before the location", "onsite", []string{"Remote, Chile"}, "", "onsite", "api"},
+		{"no mode in the location falls to the text", "", []string{"Chile"}, "a hybrid role", "hybrid", hybridID},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

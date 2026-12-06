@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"regexp"
 	"slices"
+	"strconv"
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
@@ -13,6 +15,13 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/datafile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 )
+
+// maxYears bounds the number a skill_years phrase may state; anything else is ignored.
+const maxYears = 40
+
+// sentenceEnd is where the text a years phrase can reach stops: a line end, a semicolon, or a period followed by a
+// space or the end (so "Node.js" stays whole).
+var sentenceEnd = regexp.MustCompile(`[\n;]|\.(?:\s|$)`)
 
 // aliasEntry is one line of taxonomy/skill_aliases.yaml: a name that stands for a skill.
 type aliasEntry struct {
@@ -200,20 +209,66 @@ func (p *Parser) skills(doc document) Skills {
 	}
 	required := append(set.skills.find(doc.title.raw), set.skills.find(doc.text.raw[:cut])...)
 	out := Skills{Required: []Field{}, NiceToHave: []Field{}}
+	years := p.skillYears(doc.text.raw)
 	have := map[string]bool{}
 	for _, h := range required {
 		if !have[h.canonical] {
 			have[h.canonical] = true
-			out.Required = append(out.Required, skillField(h))
+			out.Required = append(out.Required, skillField(h, years))
 		}
 	}
 	for _, h := range set.skills.find(doc.text.raw[cut:]) {
 		if !have[h.canonical] {
 			have[h.canonical] = true
-			out.NiceToHave = append(out.NiceToHave, skillField(h))
+			out.NiceToHave = append(out.NiceToHave, skillField(h, years))
 		}
 	}
 	return out
 }
 
-func skillField(h skillHit) Field { return Field{Value: h.canonical, Origin: "rule:" + h.id} }
+func skillField(h skillHit, years map[string]int) Field {
+	return Field{Value: h.canonical, Origin: "rule:" + h.id, Years: years[h.canonical]}
+}
+
+// skillYears attaches the number of every skill_years phrase to the first skill that follows it in the same
+// sentence. A skill two phrases give different numbers is left out (a conflict is unknown). The skill is read after
+// the phrase only: "Go: 5+ years" is not read.
+func (p *Parser) skillYears(text string) map[string]int {
+	set := p.ruleSet()
+	found := map[string]int{}
+	conflict := map[string]bool{}
+	for _, r := range set.kinds[kindYears] {
+		for _, m := range r.pat.re.FindAllStringSubmatchIndex(text, -1) {
+			skill, years, ok := set.skills.yearsAt(text, m)
+			if !ok {
+				continue
+			}
+			if had, seen := found[skill]; seen && had != years {
+				conflict[skill] = true
+			}
+			found[skill] = years
+		}
+	}
+	for skill := range conflict {
+		delete(found, skill)
+	}
+	return found
+}
+
+// yearsAt reads one match of a skill_years pattern (the indexes of the match and of its one group): the number, and
+// the first skill after the match in its sentence. ok is false for a number out of range or no skill.
+func (x skillIndex) yearsAt(text string, m []int) (skill string, years int, ok bool) {
+	years, err := strconv.Atoi(text[m[2]:m[3]])
+	if err != nil || years < 1 || years > maxYears {
+		return "", 0, false
+	}
+	rest := text[m[1]:]
+	if end := sentenceEnd.FindStringIndex(rest); end != nil {
+		rest = rest[:end[0]]
+	}
+	hits := x.find(rest)
+	if len(hits) == 0 {
+		return "", 0, false
+	}
+	return hits[0].canonical, years, true
+}
