@@ -32,6 +32,11 @@ type Status string
 type Identity struct {
 	UserID  uuid.UUID
 	Subject string // Cognito sub, or "dev:admin" / "dev:user"
+	// Username is the sign-in provider's user name (cognito:username); only set for sessions.
+	Username string
+	// Deleted is true only on DELETE /v1/me for an account that is already gone but whose sign-in token is still
+	// valid: the caller is retrying a deletion whose identity step failed. UserID is empty then.
+	Deleted bool
 	Method  Method
 	Admin   bool // only ever true when Method == MethodSession
 	Status  Status

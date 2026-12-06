@@ -567,7 +567,7 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description Missing or invalid credentials. */
+        /** @description Missing or invalid credentials. `error.code` is `account_deleted` when the account behind a still-valid sign-in token was deleted. */
         Unauthorized: {
             headers: {
                 [name: string]: unknown;
@@ -576,7 +576,7 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route), `waitlisted` (a waitlisted account on any route except GET /v1/me) or `account_inactive` (a paused or deleted account). */
+        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route, or a personal access token on DELETE /v1/me, GET /v1/me/export or PATCH /v1/me/settings), `waitlisted` (a waitlisted account on any route except GET /v1/me and DELETE /v1/me) or `account_inactive` (a paused or deleted account). */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -752,8 +752,27 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
-            503: components["responses"]["AuthUnavailable"];
+            403: components["responses"]["Forbidden"];
+            /** @description An admin account cannot be deleted here (`error.code` `admin_cannot_delete`). Nothing changes. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            /** @description Sign-in is unavailable (`auth_unavailable`), or the data was deleted but the sign-in identity was not yet removed (`error.code` `deletion_incomplete`; retry after the `Retry-After` delay, the retry finishes the job). */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
         };
     };
     getMySettings: {
@@ -775,7 +794,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -806,8 +824,17 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            /** @description A value is not allowed (`error.code` `invalid_settings`). Nothing changes. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
+            403: components["responses"]["Forbidden"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -830,7 +857,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
+            403: components["responses"]["Forbidden"];
             503: components["responses"]["AuthUnavailable"];
         };
     };

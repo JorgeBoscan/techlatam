@@ -2099,21 +2099,42 @@ func (response DeleteMe401JSONResponse) VisitDeleteMeResponse(w http.ResponseWri
 	return err
 }
 
-type DeleteMe501JSONResponse struct{ NotImplementedJSONResponse }
+type DeleteMe403JSONResponse struct{ ForbiddenJSONResponse }
 
-func (response DeleteMe501JSONResponse) VisitDeleteMeResponse(w http.ResponseWriter) error {
+func (response DeleteMe403JSONResponse) VisitDeleteMeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type DeleteMe503JSONResponse struct{ AuthUnavailableJSONResponse }
+type DeleteMe409JSONResponse Error
+
+func (response DeleteMe409JSONResponse) VisitDeleteMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMe503ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type DeleteMe503JSONResponse struct {
+	Body    Error
+	Headers DeleteMe503ResponseHeaders
+}
 
 func (response DeleteMe503JSONResponse) VisitDeleteMeResponse(w http.ResponseWriter) error {
 
@@ -2259,16 +2280,16 @@ func (response GetMyExport401JSONResponse) VisitGetMyExportResponse(w http.Respo
 	return err
 }
 
-type GetMyExport501JSONResponse struct{ NotImplementedJSONResponse }
+type GetMyExport403JSONResponse struct{ ForbiddenJSONResponse }
 
-func (response GetMyExport501JSONResponse) VisitGetMyExportResponse(w http.ResponseWriter) error {
+func (response GetMyExport403JSONResponse) VisitGetMyExportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2707,20 +2728,6 @@ func (response GetMySettings401JSONResponse) VisitGetMySettingsResponse(w http.R
 	return err
 }
 
-type GetMySettings501JSONResponse struct{ NotImplementedJSONResponse }
-
-func (response GetMySettings501JSONResponse) VisitGetMySettingsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetMySettings503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response GetMySettings503JSONResponse) VisitGetMySettingsResponse(w http.ResponseWriter) error {
@@ -2766,6 +2773,20 @@ func (response PatchMySettings200JSONResponse) VisitPatchMySettingsResponse(w ht
 	return err
 }
 
+type PatchMySettings400JSONResponse Error
+
+func (response PatchMySettings400JSONResponse) VisitPatchMySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PatchMySettings401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response PatchMySettings401JSONResponse) VisitPatchMySettingsResponse(w http.ResponseWriter) error {
@@ -2780,16 +2801,16 @@ func (response PatchMySettings401JSONResponse) VisitPatchMySettingsResponse(w ht
 	return err
 }
 
-type PatchMySettings501JSONResponse struct{ NotImplementedJSONResponse }
+type PatchMySettings403JSONResponse struct{ ForbiddenJSONResponse }
 
-func (response PatchMySettings501JSONResponse) VisitPatchMySettingsResponse(w http.ResponseWriter) error {
+func (response PatchMySettings403JSONResponse) VisitPatchMySettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }

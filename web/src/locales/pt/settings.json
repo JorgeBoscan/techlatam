@@ -10,7 +10,7 @@
       "heading": "Idioma e tema",
       "languageLabel": "Idioma",
       "themeLabel": "Tema",
-      "hint": "Salvo na sua conta, então acompanha você em todos os dispositivos. Os e-mails também usam este idioma.",
+      "hint": "Salvo na sua conta, então acompanha você em todos os dispositivos.",
       "languageOptions": { "en": "English", "es": "Español", "pt": "Português" },
       "themeOptions": { "system": "Sistema", "light": "Claro", "dark": "Escuro" },
       "savedNotice": "Salvo.",
@@ -40,11 +40,11 @@
     },
     "delete": {
       "heading": "Excluir minha conta",
-      "body": "Exclui seu perfil, preferências, tokens e status de candidaturas agora, e encerra sua sessão em todos os lugares. Você receberá um e-mail de confirmação. Isso não pode ser desfeito.",
+      "body": "Exclui seu perfil, preferências, tokens e status de candidaturas agora, e encerra sua sessão em todos os lugares. Isso não pode ser desfeito.",
       "button": "Excluir minha conta",
       "dialog": {
         "title": "Excluir sua conta?",
-        "body": "Isso remove seu perfil, preferências, tokens e status de candidaturas, e encerra todas as sessões. Um e-mail de confirmação chega depois. Não há como desfazer.",
+        "body": "Isso remove seu perfil, preferências, tokens e status de candidaturas, e encerra todas as sessões. Não há como desfazer.",
         "confirmLabel": "Digite DELETE para confirmar",
         "confirmWord": "DELETE",
         "confirmHint": "Digite DELETE (em maiúsculas) para ativar o botão abaixo.",
@@ -52,12 +52,15 @@
         "deletingButton": "Excluindo…",
         "cancelButton": "Cancelar",
         "errorHeading": "Sua conta não foi excluída.",
-        "errorBody": "Algo deu errado e nada foi removido. Tente de novo ou escreva para privacy@techlatam.dev."
+        "errorBody": "Algo deu errado e nada foi removido. Tente de novo ou escreva para privacy@techlatam.dev.",
+        "errorAdminBody": "Contas de administrador não podem ser excluídas aqui. Peça a outro administrador para remover seu papel de administrador primeiro e tente de novo.",
+        "errorIncompleteHeading": "Sua conta foi excluída só em parte.",
+        "errorIncompleteBody": "Seus dados foram removidos, mas não terminamos de encerrar sua sessão em todos os lugares. Tente de novo."
       }
     },
     "deleted": {
       "title": "Sua conta está sendo excluída",
-      "body": "Estamos removendo seu perfil, preferências, tokens e status de candidaturas agora. Você receberá um e-mail de confirmação quando terminar. Sua sessão foi encerrada em todos os lugares.",
+      "body": "Estamos removendo seu perfil, preferências, tokens e status de candidaturas agora. Sua sessão foi encerrada em todos os lugares.",
       "home": "Voltar para o TechLatam"
     }
   },

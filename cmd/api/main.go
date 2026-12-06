@@ -18,12 +18,15 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JorgeBoscan/techlatam/internal/account"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
+	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
+	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
@@ -45,11 +48,12 @@ const (
 // database source (DATABASE_URL locally, DATABASE_URL_PARAMETER on AWS), the
 // sign-in settings and the two profile limits (the scoring file comes from the
 // active settings set in the database). The two Cognito names are listed so the Lambda gets
-// them; config.Load makes them mandatory only when AUTH_MODE=aws. Nothing
+// them; config.Load makes them mandatory only when AUTH_MODE=aws. ID_TOKEN_TTL_MINUTES is listed so the Lambda
+// gets the pool client's token lifetime (the deletion tombstone must outlive it); config.Load defaults it. Nothing
 // else is required, so the Lambda needs no made-up values.
 var requiredSettings = []string{
 	"LOG_LEVEL", "API_PORT", "AUTH_MODE", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID", config.DatabaseSource,
-	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS",
+	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS", "ID_TOKEN_TTL_MINUTES",
 }
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
@@ -89,15 +93,10 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
-	opts, err := serviceOptions(cfg, pool)
+	opts, err := allOptions(ctx, cfg, pool, readParameter, logger)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
-	refreshOpts, err := settingsOptions(cfg, pool, readParameter)
-	if err != nil {
-		return fmt.Errorf("api: %w", err)
-	}
-	opts = append(opts, refreshOpts...)
 
 	handler := apiHandler(store.New(pool), authn, opts...)
 
@@ -111,6 +110,32 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	}
 
 	return serve(ctx, httpServer, logger)
+}
+
+// allOptions is every service the API turns on: profiles, jobs, tokens, the account service and, when
+// SETTINGS_REPO is set, the settings refresh.
+func allOptions(
+	ctx context.Context,
+	cfg *config.Config,
+	pool *pgxpool.Pool,
+	readParameter parameterReader,
+	logger *slog.Logger,
+) ([]httpapi.ServerOption, error) {
+	opts, err := serviceOptions(cfg, pool)
+	if err != nil {
+		return nil, err
+	}
+	accountOpt, err := accountOptions(ctx, cfg, pool, logger)
+	if err != nil {
+		return nil, err
+	}
+	refreshOpts, err := settingsOptions(cfg, pool, readParameter)
+	if err != nil {
+		return nil, err
+	}
+	opts = append(opts, accountOpt)
+
+	return append(opts, refreshOpts...), nil
 }
 
 // apiHandler is the one place the middleware order is chosen: httpapi.Middlewares puts authn outside
@@ -156,6 +181,69 @@ func answerPreflight(next http.Handler) http.Handler {
 	})
 }
 
+// accountOptions turns on DELETE /v1/me and GET /v1/me/export.
+func accountOptions(
+	ctx context.Context,
+	cfg *config.Config,
+	pool *pgxpool.Pool,
+	logger *slog.Logger,
+) (httpapi.ServerOption, error) {
+	deleter, err := newDeleter(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.WithAccount(newAccountService(cfg, pool, deleter, newMailer(cfg), logger)), nil
+}
+
+// newAccountService is the one place the account service is built. TombstoneTTLMinutes is the sign-in token
+// lifetime (never zero after config.Load): the same value authAccounts gives the sign-in side.
+func newAccountService(
+	cfg *config.Config,
+	pool *pgxpool.Pool,
+	deleter account.IdentityDeleter,
+	m mailer.Mailer,
+	logger *slog.Logger,
+) *account.Service {
+	return account.New(account.Config{
+		Pool:                pool,
+		Deleter:             deleter,
+		Mailer:              m,
+		MailFrom:            cfg.MailFrom,
+		TombstoneTTLMinutes: cfg.IDTokenTTLMinutes,
+		Log:                 logger,
+	})
+}
+
+// authAccounts is the one place the sign-in side's accounts are built, with the same tombstone lifetime as
+// newAccountService.
+func authAccounts(cfg *config.Config, pool *pgxpool.Pool, userCap auth.UserCap, logger *slog.Logger) *auth.Accounts {
+	return auth.NewAccounts(pool, userCap, logger, auth.WithTombstoneTTL(cfg.IDTokenTTLMinutes))
+}
+
+// newDeleter picks the sign-in identity deleter: Cognito on AWS (the one pool, two actions; AGENTS.md exception 3),
+// a no-op for dev sign-in. Building the client makes no network call.
+func newDeleter(ctx context.Context, cfg *config.Config) (account.IdentityDeleter, error) {
+	if cfg.AuthMode != config.AuthModeAWS {
+		return identity.Noop{}, nil
+	}
+	d, err := identity.New(ctx, cfg.CognitoRegion(), cfg.CognitoUserPoolID)
+	if err != nil {
+		return nil, err
+	}
+
+	return d, nil
+}
+
+// newMailer is SMTP (Mailpit) when SMTP_HOST is set, otherwise a no-op: there is no email in AWS.
+func newMailer(cfg *config.Config) mailer.Mailer {
+	if cfg.SMTPHost == "" {
+		return mailer.Noop{}
+	}
+
+	return mailer.NewSMTPMailer(cfg.SMTPHost, cfg.SMTPPort)
+}
+
 // settingsOptions turns on the admin settings refresh when SETTINGS_REPO is set. The refresher reads the
 // token parameter on every run, so a rotated token needs no restart; the fetch is settings/github's.
 func settingsOptions(
@@ -190,7 +278,7 @@ func newAuthn(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) (http
 	return auth.Middleware(auth.Config{
 		Verifier: verifier,
 		Admins:   admins,
-		Accounts: auth.NewAccounts(pool, userCap, logger),
+		Accounts: authAccounts(cfg, pool, userCap, logger),
 		Public:   httpapi.PublicRoutes(),
 		Log:      logger,
 	})

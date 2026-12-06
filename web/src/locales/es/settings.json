@@ -10,7 +10,7 @@
       "heading": "Idioma y tema",
       "languageLabel": "Idioma",
       "themeLabel": "Tema",
-      "hint": "Se guarda en tu cuenta, así te sigue en cada dispositivo. Los correos también usan este idioma.",
+      "hint": "Se guarda en tu cuenta, así te sigue en cada dispositivo.",
       "languageOptions": { "en": "English", "es": "Español", "pt": "Português" },
       "themeOptions": { "system": "Sistema", "light": "Claro", "dark": "Oscuro" },
       "savedNotice": "Guardado.",
@@ -40,11 +40,11 @@
     },
     "delete": {
       "heading": "Eliminar mi cuenta",
-      "body": "Elimina tu perfil, preferencias, tokens y estados de postulación ahora, y cierra tu sesión en todas partes. Recibirás un correo de confirmación. Esto no se puede deshacer.",
+      "body": "Elimina tu perfil, preferencias, tokens y estados de postulación ahora, y cierra tu sesión en todas partes. Esto no se puede deshacer.",
       "button": "Eliminar mi cuenta",
       "dialog": {
         "title": "¿Eliminar tu cuenta?",
-        "body": "Esto elimina tu perfil, preferencias, tokens y estados de postulación, y termina todas las sesiones. Sigue un correo de confirmación. No hay vuelta atrás.",
+        "body": "Esto elimina tu perfil, preferencias, tokens y estados de postulación, y termina todas las sesiones. No hay vuelta atrás.",
         "confirmLabel": "Escribe DELETE para confirmar",
         "confirmWord": "DELETE",
         "confirmHint": "Escribe DELETE (en mayúsculas) para activar el botón de abajo.",
@@ -52,12 +52,15 @@
         "deletingButton": "Eliminando…",
         "cancelButton": "Cancelar",
         "errorHeading": "Tu cuenta no fue eliminada.",
-        "errorBody": "Algo salió mal y no se eliminó nada. Inténtalo de nuevo o escribe a privacy@techlatam.dev."
+        "errorBody": "Algo salió mal y no se eliminó nada. Inténtalo de nuevo o escribe a privacy@techlatam.dev.",
+        "errorAdminBody": "Las cuentas de administrador no se pueden eliminar aquí. Pide a otro administrador que quite tu rol de administrador primero y vuelve a intentarlo.",
+        "errorIncompleteHeading": "Tu cuenta se eliminó solo en parte.",
+        "errorIncompleteBody": "Tus datos se eliminaron, pero no terminamos de cerrar tu sesión en todas partes. Inténtalo de nuevo."
       }
     },
     "deleted": {
       "title": "Tu cuenta se está eliminando",
-      "body": "Estamos eliminando tu perfil, preferencias, tokens y estados de postulación ahora. Recibirás un correo de confirmación cuando termine. Se cerró tu sesión en todas partes.",
+      "body": "Estamos eliminando tu perfil, preferencias, tokens y estados de postulación ahora. Se cerró tu sesión en todas partes.",
       "home": "Volver a TechLatam"
     }
   },

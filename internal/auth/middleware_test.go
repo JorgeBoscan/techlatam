@@ -69,7 +69,11 @@ func (g *rig) do(method, path, authz string) *httptest.ResponseRecorder {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
-	for _, p := range []string{"GET /healthz", "GET /v1/me", "POST /v1/me", "GET /v1/me/profile", "GET /v1/admin/x"} {
+	patterns := []string{
+		"GET /healthz", "GET /v1/me", "POST /v1/me", "DELETE /v1/me", "GET /v1/me/profile", "GET /v1/admin/x",
+	}
+
+	for _, p := range patterns {
 		mux.Handle(p, h)
 	}
 
@@ -407,5 +411,63 @@ func TestMiddleware_RefusesAnIncompleteConfigAtConstruction(t *testing.T) {
 				t.Errorf("Middleware(%s) = %v, %v; want ErrIncompleteConfig and no middleware", name, mw != nil, err)
 			}
 		})
+	}
+}
+
+func deletedRig() *rig {
+	return newRig(
+		verifierFunc(func(context.Context, string) (Claims, error) {
+			return Claims{Subject: "sub-1", Username: "name-1", Email: markerEmail, EmailVerified: true}, nil
+		}),
+		adminFunc(func(context.Context, Claims) (bool, error) { return true, nil }),
+		resolverFunc(func(context.Context, Claims) (store.User, error) { return store.User{}, ErrAccountDeleted }),
+	)
+}
+
+// A token for a deleted account is refused 401 account_deleted everywhere except DELETE /v1/me.
+func TestDeletedAccountIsRefusedExceptOnDeleteMe(t *testing.T) {
+	g := deletedRig()
+
+	for _, route := range [][2]string{{"GET", "/v1/me"}, {"GET", "/v1/me/profile"}, {"POST", "/v1/me"}} {
+		rec := g.do(route[0], route[1], "Bearer t")
+		if rec.Code != 401 || g.reached || errCode(t, rec) != "account_deleted" {
+			t.Errorf("%v: status %d reached %v code %q", route, rec.Code, g.reached, errCode(t, rec))
+		}
+	}
+
+	if strings.Contains(g.logs.String(), markerEmail) {
+		t.Error("the email reached the logs")
+	}
+}
+
+// The retry after an identity-provider failure reaches the handler with a Deleted identity (no UserID, not admin).
+func TestDeletedAccountPassesThroughOnDeleteMe(t *testing.T) {
+	g := deletedRig()
+
+	rec := g.do("DELETE", "/v1/me", "Bearer t")
+	if rec.Code != 204 || !g.reached {
+		t.Fatalf("status %d reached %v, want 204 and reached", rec.Code, g.reached)
+	}
+
+	want := Identity{Subject: "sub-1", Username: "name-1", Method: MethodSession, Deleted: true}
+	if g.got != want {
+		t.Fatalf("identity = %+v, want %+v", g.got, want)
+	}
+}
+
+// A waitlisted account may delete itself (an account right) and still nothing else but reading its own session.
+func TestWaitlistedAccountMayOnlyReadItselfOrDelete(t *testing.T) {
+	g := newRig(verifierFunc(func(_ context.Context, b string) (Claims, error) { return okClaims(b) }),
+		DenyAll{}, fixedUser(uuid.New(), StatusWaitlist))
+
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{"GET", "/v1/me", 204}, {"DELETE", "/v1/me", 204}, {"POST", "/v1/me", 403}, {"GET", "/v1/me/profile", 403},
+	} {
+		if rec := g.do(tc.method, tc.path, "Bearer t"); rec.Code != tc.want {
+			t.Errorf("%s %s = %d, want %d", tc.method, tc.path, rec.Code, tc.want)
+		}
 	}
 }

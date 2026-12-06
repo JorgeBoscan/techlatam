@@ -22,6 +22,7 @@ type Server struct {
 	profiles ProfileService
 	jobs     JobsService
 	tokens   TokenService
+	account  AccountService
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -48,8 +49,11 @@ func WithJobs(j JobsService) ServerOption { return func(s *Server) { s.jobs = j 
 // WithTokens sets the service behind the personal access token routes (*auth.Tokens).
 func WithTokens(t TokenService) ServerOption { return func(s *Server) { s.tokens = t } }
 
+// WithAccount sets the service behind DELETE /v1/me and GET /v1/me/export (*account.Service).
+func WithAccount(a AccountService) ServerOption { return func(s *Server) { s.account = a } }
+
 // NewServer builds a Server. me answers GET /v1/me; *store.Queries fits.
-// Options add what the other routes need (WithProfiles, WithJobs, WithTokens, WithSettingsRefresh).
+// Options add what the other routes need (WithProfiles, WithJobs, WithTokens, WithAccount, WithSettingsRefresh).
 func NewServer(me MeStore, opts ...ServerOption) *Server {
 	s := &Server{me: me}
 	for _, o := range opts {
@@ -71,12 +75,8 @@ func (s *Server) GetHealth(w http.ResponseWriter, _ *http.Request) {
 		Encode(GetHealth200JSONResponse{Status: Ok, Version: techlatam.Version, Commit: techlatam.Commit})
 }
 
-func (s *Server) AdminListUsers(w http.ResponseWriter, _ *http.Request)  { notImplemented(w) }
-func (s *Server) DeleteMe(w http.ResponseWriter, _ *http.Request)        { notImplemented(w) }
-func (s *Server) GetMyExport(w http.ResponseWriter, _ *http.Request)     { notImplemented(w) }
-func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request)         { notImplemented(w) }
-func (s *Server) GetMySettings(w http.ResponseWriter, _ *http.Request)   { notImplemented(w) }
-func (s *Server) PatchMySettings(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
+func (s *Server) AdminListUsers(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
+func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request)        { notImplemented(w) }
 
 func (m *routeRecordingMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
 	m.routes = append(m.routes, parseMuxPattern(pattern))

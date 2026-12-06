@@ -19,6 +19,10 @@ import (
 // the cap count and the insert see the same world. Returning users never take it.
 const createLockKey int64 = 0x7465636c6174616d // arbitrary; unique to this lock
 
+// DefaultTombstoneTTLMinutes is the sign-in token lifetime assumed when WithTombstoneTTL is not used; it is the
+// default of ID_TOKEN_TTL_MINUTES.
+const DefaultTombstoneTTLMinutes = 60
+
 // ErrAccountConflict means the verified email already belongs to another
 // sign-in identity. Accounts are never merged (maps to 409).
 var ErrAccountConflict = errors.New("email already used by another account")
@@ -27,17 +31,40 @@ var ErrAccountConflict = errors.New("email already used by another account")
 // can be created (users.email is required). Maps to 401.
 var ErrNoEmail = errors.New("no email claim")
 
+// ErrAccountDeleted means the account behind a still-valid token was deleted and its subject is still
+// remembered, so it must not be re-created (maps to 401 account_deleted).
+var ErrAccountDeleted = errors.New("account deleted")
+
 // Accounts finds or creates the users row behind a verified token.
 type Accounts struct {
-	pool  *pgxpool.Pool
-	cap   UserCap
-	newID func() uuid.UUID
-	log   *slog.Logger
+	pool         *pgxpool.Pool
+	cap          UserCap
+	newID        func() uuid.UUID
+	log          *slog.Logger
+	tombstoneTTL int32 // minutes
+}
+
+// AccountsOption changes one setting of Accounts.
+type AccountsOption func(*Accounts)
+
+// WithTombstoneTTL sets how long, in minutes, a deleted account's subject is remembered: the lifetime of the
+// sign-in (ID) token, ID_TOKEN_TTL_MINUTES. A value below 1 is ignored.
+func WithTombstoneTTL(minutes int) AccountsOption {
+	return func(a *Accounts) {
+		if minutes >= 1 {
+			a.tombstoneTTL = int32(minutes) //nolint:gosec // config bounds it to 1440
+		}
+	}
 }
 
 // NewAccounts builds Accounts with random ids.
-func NewAccounts(pool *pgxpool.Pool, userCap UserCap, log *slog.Logger) *Accounts {
-	return &Accounts{pool: pool, cap: userCap, newID: uuid.New, log: log}
+func NewAccounts(pool *pgxpool.Pool, userCap UserCap, log *slog.Logger, opts ...AccountsOption) *Accounts {
+	a := &Accounts{pool: pool, cap: userCap, newID: uuid.New, log: log, tombstoneTTL: DefaultTombstoneTTLMinutes}
+	for _, o := range opts {
+		o(a)
+	}
+
+	return a
 }
 
 // Resolve returns the account for c.Subject, creating it on first sight as
@@ -51,6 +78,17 @@ func (a *Accounts) Resolve(ctx context.Context, c Claims) (store.User, error) {
 
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return store.User{}, fmt.Errorf("select user: %w", err)
+	}
+
+	// A token issued before the account was deleted must not bring it back.
+	deleted, err := store.New(a.pool).IsSubjectDeleted(
+		ctx, store.IsSubjectDeletedParams{CognitoSub: c.Subject, TtlMinutes: a.tombstoneTTL})
+	if err != nil {
+		return store.User{}, fmt.Errorf("check deleted subject: %w", err)
+	}
+
+	if deleted {
+		return store.User{}, ErrAccountDeleted
 	}
 
 	if strings.TrimSpace(c.Email) == "" {
@@ -73,6 +111,11 @@ func (a *Accounts) create(ctx context.Context, c Claims) (store.User, error) {
 
 	q := store.New(tx)
 	sub := pgtype.Text{String: c.Subject, Valid: true}
+
+	// Expired tombstones go on every creation; no scheduler exists in v0.
+	if err = q.PurgeDeletedSubjects(ctx, a.tombstoneTTL); err != nil {
+		return store.User{}, fmt.Errorf("purge deleted subjects: %w", err)
+	}
 
 	// Another request may have created it while we waited for the lock.
 	u, err := q.GetUserByCognitoSub(ctx, sub)

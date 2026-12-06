@@ -20,6 +20,7 @@ var (
 // so it never prints: String and LogValue both answer "Claims{redacted}".
 type Claims struct {
 	Subject       string
+	Username      string // cognito:username, what the identity provider's delete call needs; may be empty
 	Email         string
 	EmailVerified bool
 	Groups        []string

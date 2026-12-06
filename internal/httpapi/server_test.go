@@ -129,13 +129,14 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		)
 	}
 
-	// These routes are built (me_test.go, profile_test.go, jobs_test.go, tokens_test.go), so they no longer answer 501.
+	// These routes are built (me, profile, jobs, tokens and account tests), so they no longer answer 501.
 	built := map[string]bool{
 		"GET /healthz": true, "GET /v1/me": true,
 		"GET /v1/me/profile": true, "PUT /v1/me/profile": true,
 		"GET /v1/me/preferences": true, "PUT /v1/me/preferences": true,
 		"GET /v1/jobs": true, "GET /v1/jobs/{id}": true, "PATCH /v1/jobs/{id}/status": true,
 		"GET /v1/me/tokens": true, "POST /v1/me/tokens": true, "DELETE /v1/me/tokens/{id}": true,
+		"DELETE /v1/me": true, "GET /v1/me/export": true, "GET /v1/me/settings": true, "PATCH /v1/me/settings": true,
 	}
 	tested := 0
 	for _, route := range routes {

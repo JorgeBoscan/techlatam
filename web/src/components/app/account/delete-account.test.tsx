@@ -12,6 +12,9 @@ import {
   setMockLatencyMs,
   setMockRouteFailure,
 } from "@/lib/api-mock";
+import enSettings from "@/locales/en/settings.json";
+import esSettings from "@/locales/es/settings.json";
+import ptSettings from "@/locales/pt/settings.json";
 
 import { DeleteAccount } from "./delete-account";
 
@@ -163,5 +166,37 @@ describe("DeleteAccount (T096)", () => {
     // This is the assertion that actually catches that — a failed
     // deletion must never navigate to the farewell page.
     expect(window.location.href).not.toContain("/account-deleted");
+  });
+
+  it.each([
+    ["admin_cannot_delete", 409, /admin accounts can.t be deleted here/i, "Your account was not deleted."],
+    ["deletion_incomplete", 503, /signing you out everywhere didn.t finish/i, "Your account is only partly deleted."],
+    ["internal", 500, /nothing was removed/i, "Your account was not deleted."],
+  ])("shows the message and heading for the %s code", async (code, status, text, heading) => {
+    const user = userEvent.setup();
+    setMockRouteFailure("DELETE /v1/me", { status, code, message: "x" });
+    renderDelete(new QueryClient());
+
+    await user.click(screen.getByRole("button", { name: /delete my account/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/type delete to confirm/i), "DELETE");
+    await user.click(within(dialog).getByRole("button", { name: /delete my account/i }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(within(alert).getByText(text)).toBeTruthy();
+    expect(within(alert).getByText(heading)).toBeTruthy();
+    if (code === "deletion_incomplete") expect(within(alert).queryByText("Your account was not deleted.")).toBeNull();
+    expect(window.location.href).not.toContain("/account-deleted");
+  });
+});
+
+describe("account deletion copy", () => {
+  // The service sends no email in v0 (maintainer, 2026-12-05): the copy must not promise one.
+  it.each([
+    ["en", enSettings],
+    ["es", esSettings],
+    ["pt", ptSettings],
+  ])("%s: no settings.delete* or settings.deleted text mentions an email", (_locale, file) => {
+    expect(JSON.stringify([file.settings.delete, file.settings.deleted])).not.toMatch(/e-?mail|correo/i);
   });
 });

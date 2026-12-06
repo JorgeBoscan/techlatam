@@ -50,6 +50,11 @@ const (
 	keyProfileCorrectionWindowHours = "PROFILE_CORRECTION_WINDOW_HOURS"
 	maxCooldownDays                 = 365
 	maxWindowHours                  = 168
+
+	keyIDTokenTTLMinutes     = "ID_TOKEN_TTL_MINUTES" //nolint:gosec // an environment variable name, not a credential
+	defaultIDTokenTTLMinutes = 60
+	minIDTokenTTLMinutes     = 5
+	maxIDTokenTTLMinutes     = 1440 // Cognito allows ID tokens up to one day
 )
 
 // DATABASE_URL_PARAMETER is a parameter store name (letters, digits and _ . / -,
@@ -152,6 +157,19 @@ var settings = []setting{
 			c.ProfileCorrectionWindowHours = v.intRange(k, 0, maxWindowHours)
 		},
 	},
+	// How long a sign-in (ID) token stays valid; a deleted account's subject is remembered this long (v0-19).
+	{
+		keyIDTokenTTLMinutes,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.IDTokenTTLMinutes = v.intRangeDefault(
+				k,
+				minIDTokenTTLMinutes,
+				maxIDTokenTTLMinutes,
+				defaultIDTokenTTLMinutes,
+			)
+		},
+	},
 }
 
 // Config holds every setting the application reads from the environment.
@@ -182,6 +200,9 @@ type Config struct {
 	// time after a change in which it can still be corrected. Zero when the program did not require them.
 	ProfileCVCooldownDays        int
 	ProfileCorrectionWindowHours int
+	// IDTokenTTLMinutes is the sign-in token lifetime (ID_TOKEN_TTL_MINUTES, default 60). Never zero after Load
+	// unless the value was invalid.
+	IDTokenTTLMinutes int
 	// The settings repository the admin refresh reads (v0-09). SettingsRef defaults to main.
 	SettingsRepo       string
 	SettingsRef        string
@@ -464,6 +485,14 @@ func (v *validator) intRange(key string, lo, hi int) int {
 		return 0
 	}
 	return n
+}
+
+// intRangeDefault is intRange, but an unset key gives def.
+func (v *validator) intRangeDefault(key string, lo, hi, def int) int {
+	if strings.TrimSpace(v.getenv(key)) == "" {
+		return def
+	}
+	return v.intRange(key, lo, hi)
 }
 
 func (v *validator) nonNegativeFloat(key string) float64 {

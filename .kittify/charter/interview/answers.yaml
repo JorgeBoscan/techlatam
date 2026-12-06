@@ -102,9 +102,11 @@ answers:
     disclose the source of every job returned anywhere. Added jobs are private to
     their owner and never appear in shared lists, coverage, public metrics or
     company discovery. Never fetch user-provided URLs; outbound HTTP only in
-    source adapters to configured source hosts, with two configuration-fixed
-    exceptions: the settings refresh from api.github.com and the Cognito
-    signing-key fetch (maintainer-approved 2026-12-04; full text in charter.yaml). Job text is untrusted: return it only in
+    source adapters to configured source hosts, with three configuration-fixed
+    exceptions: the settings refresh from api.github.com, the Cognito
+    signing-key fetch (maintainer-approved 2026-12-04), and the Cognito
+    AdminUserGlobalSignOut/AdminDeleteUser calls on the one configured pool for
+    account deletion (maintainer-approved 2026-12-05); full text in charter.yaml. Job text is untrusted: return it only in
     sanitized, length-limited data fields, never in tool descriptions or prompts.
     Two roles checked on the server — every admin endpoint sits under /v1/admin/*
     behind the admin middleware, personal access tokens never get admin rights,

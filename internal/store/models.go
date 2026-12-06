@@ -110,6 +110,12 @@ type CvContent struct {
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
+// Opaque sign-in subjects of deleted accounts. Holds no email, name or other contact data. It exists only so a sign-in token issued before the deletion cannot re-create the account; a row counts for one ID-token lifetime and is purged on later deletions and sign-ups.
+type DeletedSubject struct {
+	CognitoSub string             `db:"cognito_sub" json:"cognito_sub"`
+	DeletedAt  pgtype.Timestamptz `db:"deleted_at" json:"deleted_at"`
+}
+
 type FxRate struct {
 	Date     pgtype.Date    `db:"date" json:"date"`
 	Currency string         `db:"currency" json:"currency"`

@@ -10,11 +10,15 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
-// waitlistAllowedPattern is the only route a waitlisted account may call
-// (spec FR-005): enough for the website to show its waitlist screen.
-const waitlistAllowedPattern = "GET /v1/me"
+// deleteMePattern is the one route a deleted account's still-valid token may call: the retry that finishes a
+// deletion whose identity step failed.
+const deleteMePattern = "DELETE /v1/me"
 
 const bearerPrefix = "bearer "
+
+// waitlistAllowed are the only routes a waitlisted account may call (spec FR-005): enough for the website to show
+// its waitlist screen, and to delete the account (an account right; v0-19).
+var waitlistAllowed = map[string]bool{"GET /v1/me": true, deleteMePattern: true}
 
 // ErrIncompleteConfig means Middleware was built without a part it needs.
 var ErrIncompleteConfig = errors.New("auth middleware: verifier, admins, accounts and log are all required")
@@ -72,7 +76,7 @@ func (a *authenticator) middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		if !statusAllows(w, id.Status, r.Pattern) {
+		if !id.Deleted && !statusAllows(w, id.Status, r.Pattern) {
 			return
 		}
 
@@ -107,6 +111,11 @@ func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Id
 	}
 
 	u, err := a.accounts.Resolve(ctx, claims)
+	if errors.Is(err, ErrAccountDeleted) && r.Pattern == deleteMePattern {
+		// The data is gone; the caller is retrying the identity step. No UserID, no admin, no email.
+		return Identity{Subject: claims.Subject, Username: claims.Username, Method: MethodSession, Deleted: true}, true
+	}
+
 	if err != nil {
 		a.refuseAccount(w, r, err)
 
@@ -114,17 +123,25 @@ func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Id
 	}
 
 	return Identity{
-		UserID:  toUUID(u.ID),
-		Subject: claims.Subject,
-		Method:  MethodSession,
-		Admin:   a.isAdmin(ctx, claims),
-		Status:  Status(u.Status),
+		UserID:   toUUID(u.ID),
+		Subject:  claims.Subject,
+		Username: claims.Username,
+		Method:   MethodSession,
+		Admin:    a.isAdmin(ctx, claims),
+		Status:   Status(u.Status),
 	}, true
 }
 
 func (a *authenticator) refuseAccount(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, ErrAccountConflict) {
 		writeError(w, http.StatusConflict, "account_conflict", "This email is already used by another account.")
+
+		return
+	}
+
+	if errors.Is(err, ErrAccountDeleted) {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		writeError(w, http.StatusUnauthorized, "account_deleted", "This account was deleted.")
 
 		return
 	}
@@ -162,7 +179,7 @@ func statusAllows(w http.ResponseWriter, s Status, pattern string) bool {
 	case StatusActive:
 		return true
 	case StatusWaitlist:
-		if pattern == waitlistAllowedPattern {
+		if waitlistAllowed[pattern] {
 			return true
 		}
 

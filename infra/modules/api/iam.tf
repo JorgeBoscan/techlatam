@@ -57,6 +57,15 @@ resource "aws_iam_role_policy" "api" {
           Action   = ["ssm:GetParameter"]
           Resource = local.settings_token_parameter_arn
         },
+        {
+          # Account deletion (v0-19, outbound exception 3 in AGENTS.md): the
+          # two actions below on the one pool, nothing else. The mcp role gets
+          # none of it.
+          Sid      = "DeleteOwnCognitoUser"
+          Effect   = "Allow"
+          Action   = ["cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
+          Resource = var.cognito_user_pool_arn
+        },
       ],
       # An IAM statement with an empty Resource is invalid, so a role that
       # reads no parameter carries no parameter statement at all.

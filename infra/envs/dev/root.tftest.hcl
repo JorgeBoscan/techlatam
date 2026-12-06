@@ -121,7 +121,10 @@ override_data {
 override_resource {
   target          = module.auth.aws_cognito_user_pool.this
   override_during = plan
-  values          = { id = "us-east-2_ExamplePooldev" }
+  values = {
+    id  = "us-east-2_ExamplePooldev"
+    arn = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_ExamplePooldev"
+  }
 }
 override_resource {
   target          = module.auth.aws_cognito_user_pool_client.web
@@ -230,6 +233,11 @@ run "settings" {
   }
 
   assert {
+    condition     = lookup(module.api.api_environment_variables, "ID_TOKEN_TTL_MINUTES", "") == tostring(module.auth.id_token_validity_minutes)
+    error_message = "ID_TOKEN_TTL_MINUTES must equal the pool client's id_token_validity (the deletion tombstone must outlive the ID token)"
+  }
+
+  assert {
     condition     = lookup(module.api.api_environment_variables, "API_PORT", "") == lookup(module.api.api_environment_variables, "AWS_LWA_PORT", "x")
     error_message = "the api function's API_PORT must equal AWS_LWA_PORT"
   }
@@ -267,13 +275,19 @@ run "settings" {
         Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
       },
       {
+        Sid      = "DeleteOwnCognitoUser"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
+        Resource = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_ExamplePooldev"
+      },
+      {
         Sid      = "ReadOwnParameters"
         Effect   = "Allow"
         Action   = ["ssm:GetParameter", "ssm:GetParameters"]
         Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
       },
     ])
-    error_message = "the api role must hold exactly: its own log group, the one settings token parameter, and read of the pooled address parameter /techlatam/dev/database_url; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
+    error_message = "the api role must hold exactly: its own log group, the one settings token parameter, the Cognito delete grant on the one pool, and read of the pooled address parameter /techlatam/dev/database_url; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
   }
 
   assert {
