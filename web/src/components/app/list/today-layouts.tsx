@@ -50,7 +50,12 @@ export function PhoneLayout({
   );
 }
 
-/** Desktop: a wrap row with gap 32, the filters aside beside the results (h1 34, Sort, the pill tabs, the list). */
+/**
+ * Desktop: a wrap row with gap 32, the filters aside beside the results (h1 34, Sort, the pill tabs, the list). At
+ * 1440 px the render's header row wraps: Sort and "+ Add a job from anywhere" (F18, not built) do not fit beside the
+ * title, so they sit on their own line under the summary, at the left. Without the button Sort would fit beside the
+ * title, so the header stacks it there explicitly, 12 px under the summary (the row's gap).
+ */
 export function DesktopLayout({
   locale,
   heading,
@@ -66,7 +71,7 @@ export function DesktopLayout({
       <div className="flex flex-wrap items-start gap-8">
         <FiltersDesktop locale={locale} filters={state.filters} onChange={setFilters} />
         <TodayTabs tab={state.tab} onChange={setTab} className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-col items-start gap-3">
             <div className="flex flex-col gap-1.5">
               <h1 className="m-0 font-display text-[34px] leading-[1.1] font-bold tracking-[-0.02em] text-text">
                 {heading}

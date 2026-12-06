@@ -133,6 +133,12 @@ describe("the per-route failure switch (T027)", () => {
 });
 
 describe("job fixtures (T028)", () => {
+  it("every why names the role family by its label, never its key (DevOps / SRE, not devops_sre)", () => {
+    const whys = jobRecords.flatMap((record) => (record.job.analysis === undefined ? [] : [record.job.analysis.why]));
+    expect(whys.some((why) => why.includes("DevOps / SRE"))).toBe(true);
+    for (const why of whys) expect(why).not.toMatch(/devops_sre|Matches [a-z]/);
+  });
+
   it("every analysis.score is an integer from 0 to 100, as the contract says (a 0 to 1 value fails)", () => {
     const scores = jobRecords.flatMap((record) =>
       record.job.analysis === undefined ? [] : [record.job.analysis.score],
