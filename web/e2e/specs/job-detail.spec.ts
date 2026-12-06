@@ -355,3 +355,37 @@ for (const locale of LOCALES) {
     });
   });
 }
+
+// JobDetail.dc.html, phone: the Open posting / Save bar is the last item of the page and sticks to the bottom while
+// scrolling, above the tab bar. Stuck, it must not slip under the tab bar; at the end of the page every section,
+// opened, must be reachable above it (screens backlog, 2026-12-06).
+test("390x844: the sticky action bar sits above the tab bar and every opened section scrolls clear of it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(jobUrl("en", FULL_FACTS_JOB_ID));
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  for (const name of ["From the posting", "Apply kit"]) {
+    await page.getByText(name, { exact: true }).click();
+  }
+  const bar = page.getByRole("link", { name: "Open posting", exact: true }).locator("xpath=..");
+  const tabs = page.getByRole("navigation", { name: "Primary" });
+  const box = async (locator: Locator): Promise<{ top: number; bottom: number }> => {
+    const b = await locator.boundingBox();
+    if (b === null) throw new Error("not laid out");
+    return { top: b.y, bottom: b.y + b.height };
+  };
+
+  await page.evaluate(() => {
+    window.scrollTo(0, 200);
+  });
+  expect((await box(bar)).bottom).toBeLessThanOrEqual((await box(tabs)).top + 0.5);
+
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  const lastInKit = page.getByRole("button", { name: /mark as applied/i });
+  await expect(lastInKit).toBeVisible();
+  expect((await box(lastInKit)).bottom).toBeLessThanOrEqual((await box(bar)).top);
+  expect((await box(bar)).bottom).toBeLessThanOrEqual((await box(tabs)).top + 0.5);
+});

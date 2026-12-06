@@ -19,7 +19,7 @@ Images are named `d` (default), `vS` (vSaved), `vA` (vAll), `ao` (acctOpen, desk
 |---|------|--------|-----|------|------|--------|
 | L1 | Desktop: container 1200 px, filters aside left (`flex: 1 1 240px; max-width: 300px`), list column right | page wrapper, `aside` | n/a | d-1440 | d-1440-dark | pass (aside 266 px at 1440 as in the reference; see section 11, round 2) |
 | L2 | Phone: one column, title, then three-column segmented tabs, then Filters button and Sort on one row, then the cards | `tl-only-p` block | d-390 | n/a | d-390-dark | pass |
-| L3 | Page title "Today" with Sort at the right on desktop; phone title is 28 px (the phone main's h1 has no `tl-h1` class; `.tl-h1` is on the desktop h1) | the two h1 blocks | d-390 | d-1440 | d-1440-dark | pass |
+| L3 | Page title "Today"; on desktop at 1440 the header row wraps, so Sort sits on its own line under the summary, at the left (the render's Sort and "+ Add a job from anywhere" do not fit beside the title; fixed 2026-12-06, was at the right); phone title is 28 px (the phone main's h1 has no `tl-h1` class; `.tl-h1` is on the desktop h1) | the two h1 blocks | d-390 | d-1440 | d-1440-dark | pass |
 | L4 | Cards stack with a 16 px gap (desktop) and 14 px (phone) | list wrapper | vA-390 | vA-1440 | vA-390-dark | pass |
 | L5 | Summary line "[N] new jobs for you · updated [time] · eligibility checked for [country]" under the title | subheading | d-390 | d-1440 | n/a | closed (v0-15): drawn on desktop from the list response (`today-summary.tsx`); the phone render has no summary line. A part the response lacks is left out |
 | L6 | No horizontal page scroll at 390 and 1440 | responsive rule | d-390 | d-1440 | n/a | pass (interaction test "the page never scrolls sideways") |
@@ -42,7 +42,7 @@ Images are named `d` (default), `vS` (vSaved), `vA` (vAll), `ao` (acctOpen, desk
 | C4 | Checkbox rows 36 px, 18 px box, 10 px gap, label 14 | row style | fo-390 | d-1440 | d-1440-dark | pass (44 px rows in the phone dialog: A2) |
 | C5 | Salary: "Only jobs that publish a salary" checkbox plus "Minimum (USD / month)" 13/600 label and number input | salary fieldset | fo-390 | d-1440 | n/a | pass |
 | C6 | "Reset filters" button, bordered, radius 8 | last aside child | fo-390 | d-1440 | d-1440-dark | pass |
-| C7 | Sort select with a "Sort" label (13/600) at the right of the title (desktop); label hidden, select only (phone) | sort block | d-390 | d-1440 | n/a | pass |
+| C7 | Sort select with a "Sort" label (13/600) under the summary, at the left (desktop, as the 1440 render wraps it); label hidden, select only (phone) | sort block | d-390 | d-1440 | n/a | pass |
 | C8 | Desktop card: radius 18, padding 24, title link, company, "Why:" line, source tag, score ring with "Confidence:" line, and Open posting / Save / Discard… stacked | `vNew` card | n/a | d-1440 | d-1440-dark | pass except the pills (G1) |
 | C9 | Phone card: radius 16, padding 14, title and company link, compact ring (52 px), why line, rule, source tag, bookmark and cross icon buttons | phone card | d-390 | n/a | d-390-dark | pass except the pills (G1) |
 | C10 | Score ring: viewBox 56, r 24, stroke 5, track in chip colour on desktop and `panel` on the phone, accent arc, round caps, offset 150.8 x (1 - score/100), number centred | ring SVG | d-390 | d-1440 | d-1440-dark | pass (shape); open: score values (G4) |

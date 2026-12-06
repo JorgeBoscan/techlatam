@@ -1,3 +1,4 @@
+import { t } from "@/i18n/dictionaries";
 import {
   EMPLOYMENT_TYPES,
   type EmploymentType,
@@ -124,6 +125,10 @@ function stateOf(fraction: number): ComponentState {
 // the posting facts and the analysis agree. The facet on the record stays, so filtering is unchanged.
 const SENIORITY_NOT_STATED = (index: number): boolean => index % 7 === 3;
 
+function familyLabel(family: RoleFamily): string {
+  return t("en", "today", `filters.roleFamily.${family}`);
+}
+
 function analysis(index: number, includeSalaryMatch: boolean): Analysis {
   const roleFamily = at(ROLE_FAMILIES, index % ROLE_FAMILIES.length);
   const seniority = at(SENIORITIES, index % SENIORITIES.length);
@@ -142,7 +147,8 @@ function analysis(index: number, includeSalaryMatch: boolean): Analysis {
     breakdown_max: Object.fromEntries(components.map(({ key, max }) => [key, max])),
     components,
     confidence: unknowns >= 2 ? "low" : (["high", "medium"][index % 2] ?? "high"),
-    why: `Matches ${roleFamily} work at the ${seniority} level.`,
+    // The family's label, as the Today filters show it ("DevOps / SRE"), never its key; the stand-in's text is English.
+    why: `Matches ${familyLabel(roleFamily)} work at the ${seniority} level.`,
   };
 }
 
