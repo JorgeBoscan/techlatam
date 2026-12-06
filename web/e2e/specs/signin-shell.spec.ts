@@ -64,6 +64,8 @@ for (const locale of LOCALES) {
       const googleButton = page.getByRole("link", { name: /google/i });
       await expect(googleButton).toBeVisible();
       expect(await googleButton.getAttribute("href")).toBe(`/${locale}/today`);
+      // Followed before hydration it cannot mark the sign-in, so it is not the hydrated link tests wait for.
+      expect(await googleButton.getAttribute("data-signs-in")).toBeNull();
       await context.close();
     });
   });

@@ -96,7 +96,15 @@ function GoogleButton({
   );
   if (action.kind === "link") {
     return (
-      <a href={action.href} onClick={action.signsIn ? markSignedIn : undefined} className={GOOGLE_BUTTON_CLASS}>
+      // data-signs-in: this link marks the sign-in when followed (markSignedIn), which only the hydrated card's does; the
+      // static fallback's link, followed before hydration, signs in without the mark, so a just-signed-in account with
+      // unfinished onboarding is not sent to its step. Tests wait for it before clicking (e2e/helpers/sign-in.ts).
+      <a
+        href={action.href}
+        onClick={action.signsIn ? markSignedIn : undefined}
+        data-signs-in={action.signsIn ? "" : undefined}
+        className={GOOGLE_BUTTON_CLASS}
+      >
         {content}
       </a>
     );
