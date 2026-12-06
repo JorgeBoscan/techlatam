@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/data/geo/countries.json",
+  "title": "geo/countries.yaml",
+  "description": "The countries that get a public country page (PRD F19), with their names and URL slugs per language. Optional: without it no country page has numbers. Whether a listed country's page shows numbers is decided by settings/global.yaml's country_pages thresholds.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "iso2",
+      "names",
+      "slugs"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "iso2": {
+        "type": "string",
+        "pattern": "^[A-Z]{2}$"
+      },
+      "names": {
+        "$ref": "#/$defs/names"
+      },
+      "slugs": {
+        "$ref": "#/$defs/slugs"
+      }
+    }
+  },
+  "$defs": {
+    "names": {
+      "type": "object",
+      "required": [
+        "en",
+        "es",
+        "pt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "pt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      }
+    },
+    "slugs": {
+      "type": "object",
+      "required": [
+        "en",
+        "es",
+        "pt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "en": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "es": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        },
+        "pt": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 80
+        }
+      }
+    }
+  }
+}

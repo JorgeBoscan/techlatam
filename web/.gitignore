@@ -10,3 +10,5 @@ e2e/test-results/
 
 # Design-fidelity screenshots (e2e/design): large evidence kept outside the public repo, regenerated on demand.
 e2e/design/out/
+# Generated before every build, lint and test from the countries file the build uses (scripts/write-country-slugs.ts).
+src/lib/country-stats/country-slugs.json

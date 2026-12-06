@@ -7,9 +7,7 @@ package coverage
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/schema"
@@ -85,19 +83,8 @@ func Build(ctx context.Context, q *store.Queries, set *settings.Set, today time.
 // Write validates f against coverage.v1 and only then writes it to path. An
 // invalid file is an error and nothing is written.
 func Write(path string, f File, v *schema.Validator) error {
-	raw, err := json.MarshalIndent(f, "", "  ")
-	if err != nil {
-		return fmt.Errorf("coverage: encoding: %w", err)
-	}
-	var payload any
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return fmt.Errorf("coverage: decoding for validation: %w", err)
-	}
-	if err := v.Validate(SchemaName, payload); err != nil {
-		return fmt.Errorf("coverage: refusing to write an invalid file: %w", err)
-	}
-	if err := os.WriteFile(path, append(raw, '\n'), 0o600); err != nil {
-		return fmt.Errorf("coverage: writing %s: %w", path, err)
+	if err := v.WriteJSON(path, SchemaName, f); err != nil {
+		return fmt.Errorf("coverage: %w", err)
 	}
 	return nil
 }

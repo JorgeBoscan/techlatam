@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"sort"
 	"strings"
 
@@ -288,4 +289,24 @@ func describePatternFormat(k jsonschema.ErrorKind) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+// WriteJSON encodes doc, validates it against the schema name and only then writes it to path (0600). An invalid
+// document is an error and nothing is written.
+func (v *Validator) WriteJSON(path, name string, doc any) error {
+	raw, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encoding: %w", err)
+	}
+	var payload any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return fmt.Errorf("decoding for validation: %w", err)
+	}
+	if err := v.Validate(name, payload); err != nil {
+		return fmt.Errorf("refusing to write an invalid file: %w", err)
+	}
+	if err := os.WriteFile(path, append(raw, '\n'), 0o600); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+	return nil
 }

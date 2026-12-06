@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/web/countries.v1.json",
+  "title": "Country stats file (countries.v1)",
+  "description": "Aggregates per country that the public country pages are generated from (PRD F19, ARCHITECTURE §12.2). Produced by cmd/stats from gazetteer_countries and the jobs tables; consumed at build time by the website, which fails the build on a mismatch. Contains aggregates only: no job title, description or URL may appear anywhere in this document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "generated", "countries"],
+  "properties": {
+    "version": { "const": 1 },
+    "generated": {
+      "type": "string",
+      "format": "date",
+      "description": "The day the aggregates were computed."
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Thresholds the producer applied, echoed so the build can assert agreement.",
+      "properties": {
+        "min_jobs": { "type": "integer", "minimum": 1 },
+        "min_salaried_jobs": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "countries": {
+      "type": "array",
+      "description": "The countries listed in the data's geo/countries.yaml, published or not; empty when the environment has no active settings or no country list.",
+      "items": { "$ref": "#/$defs/country" }
+    }
+  },
+  "$defs": {
+    "country": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "iso2",
+        "names",
+        "slugs",
+        "updated",
+        "eligible_jobs",
+        "by_work_mode",
+        "by_role_family",
+        "top_companies",
+        "salaried_jobs",
+        "english_required_share",
+        "employment_split"
+      ],
+      "properties": {
+        "iso2": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "names": { "$ref": "#/$defs/localizedText" },
+        "slugs": { "$ref": "#/$defs/localizedSlug" },
+        "updated": { "type": "string", "format": "date" },
+        "eligible_jobs": { "type": "integer", "minimum": 0 },
+        "by_work_mode": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "remote": { "type": "integer", "minimum": 0 },
+            "hybrid": { "type": "integer", "minimum": 0 },
+            "onsite": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "by_role_family": {
+          "type": "object",
+          "description": "Role-family key from the taxonomy to a count. Keys are data, not a fixed set.",
+          "propertyNames": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "top_companies": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "count"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "count": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "salaried_jobs": { "type": "integer", "minimum": 0 },
+        "salary_ranges": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Present only when salaried_jobs >= config.min_salaried_jobs.",
+          "required": ["currency", "p25", "p50", "p75"],
+          "properties": {
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "p25": { "type": "integer", "minimum": 0 },
+            "p50": { "type": "integer", "minimum": 0 },
+            "p75": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "english_required_share": { "type": "number", "minimum": 0, "maximum": 1 },
+        "employment_split": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["employee", "contractor"],
+          "properties": {
+            "employee": { "type": "integer", "minimum": 0 },
+            "contractor": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "localizedText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["en", "es", "pt"],
+      "properties": {
+        "en": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "es": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "pt": { "type": "string", "minLength": 1, "maxLength": 100 }
+      }
+    },
+    "localizedSlug": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["en", "es", "pt"],
+      "properties": {
+        "en": { "$ref": "#/$defs/slug" },
+        "es": { "$ref": "#/$defs/slug" },
+        "pt": { "$ref": "#/$defs/slug" }
+      }
+    },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 80 }
+  }
+}

@@ -1,7 +1,7 @@
 // Country routes for client components (the locale menu, the header): the URL segment per locale and the
 // cross-locale slug mapping. It reads only `country-slugs.json` (iso2 and slugs, no numbers and no company
 // names), so the country statistics never reach a client bundle; `index.ts` holds those and is server-only.
-// `country-routes.test.ts` pins `country-slugs.json` to the countries file.
+// The table is generated from the build's countries file (scripts/write-country-slugs.ts) and git-ignored.
 import type { Locale } from "../../i18n/locales";
 import countrySlugs from "./country-slugs.json";
 

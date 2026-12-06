@@ -123,3 +123,43 @@ func (q *Queries) GetCountryStats(ctx context.Context, arg GetCountryStatsParams
 	err := row.Scan(&i.Date, &i.Country, &i.StatsJson)
 	return i, err
 }
+
+const listCountryStatsJobs = `-- name: ListCountryStatsJobs :many
+SELECT c.name AS company, jf.eligibility_json, jf.features_json
+FROM jobs j
+JOIN job_features jf ON jf.job_id = j.id
+LEFT JOIN companies c ON c.id = j.company_id
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND (c.status = 'active' OR j.source = ANY($1::text[]))
+  AND jf.eligibility_json ->> 'status' = 'eligible'
+`
+
+type ListCountryStatsJobsRow struct {
+	Company         pgtype.Text `db:"company" json:"company"`
+	EligibilityJson []byte      `db:"eligibility_json" json:"eligibility_json"`
+	FeaturesJson    []byte      `db:"features_json" json:"features_json"`
+}
+
+// Country pages (PRD F19): one row per job counted on the Coverage page (its
+// company is active, or its source is an enabled board) whose eligibility is
+// `eligible`. Only what the aggregates need: the company name, the eligibility
+// and the parsed features; never a title, summary or link.
+func (q *Queries) ListCountryStatsJobs(ctx context.Context, boardKeys []string) ([]ListCountryStatsJobsRow, error) {
+	rows, err := q.db.Query(ctx, listCountryStatsJobs, boardKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCountryStatsJobsRow
+	for rows.Next() {
+		var i ListCountryStatsJobsRow
+		if err := rows.Scan(&i.Company, &i.EligibilityJson, &i.FeaturesJson); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

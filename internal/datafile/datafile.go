@@ -35,9 +35,10 @@ var SchemaByPath = map[string]string{
 	"scoring/weights.yaml":          "data/scoring/weights",
 }
 
-// patternRules covers the settings files, which come in any number of files per
-// folder, and the skills vocabulary, which a data folder may not have yet (taxonomy/skills.yaml, v0-17: the parser
-// treats a missing one as no vocabulary). SchemaByPath is looked up first, then these rules in order.
+// patternRules covers the settings files, which come in any number of files per folder, and files a data folder
+// may not have yet: the skills vocabulary (taxonomy/skills.yaml, v0-17: the parser treats a missing one as no
+// vocabulary), its labels and role families (v0-20), and the country-page list (geo/countries.yaml: without it no
+// country page has numbers). SchemaByPath is looked up first, then these rules in order.
 var patternRules = []patternRule{
 	{"settings/global.yaml", "data/settings/global", 1},
 	{"settings/sites/*.yaml", "data/settings/site", 1},
@@ -45,6 +46,7 @@ var patternRules = []patternRule{
 	{"taxonomy/skills.yaml", "data/taxonomy/skills", 0},
 	{"taxonomy/skill_labels.yaml", "data/taxonomy/skill_labels", 0},
 	{"taxonomy/role_families.yaml", "data/taxonomy/role_families", 0},
+	{"geo/countries.yaml", "data/geo/countries", 0}, // optional: without it no country page has numbers
 }
 
 // patternRule maps every file matching pattern (path.Match syntax, so a "*"

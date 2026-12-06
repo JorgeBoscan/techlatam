@@ -2,7 +2,7 @@
 // A deploy build must never publish the invented test data in web/fixtures/: the company names in
 // coverage.json ("Alderwood Labs", …) and in countries.json's top companies ("Northwind Labs", …) exist only
 // so local, test and e2e builds have something to show. In a deploy build (DEPLOY_BUILD=1) Coverage reads the
-// real counts `stats coverage` wrote and the country pages have no numbers until `stats` writes countries;
+// real counts `stats coverage` and `stats countries` wrote;
 // this check is the tripwire if a fixture ever reaches the export anyway, including a client JS bundle. Names
 // are read from the fixtures at check time, so they cannot drift. Outside a deploy build it does nothing:
 // those builds use the fixtures on purpose.

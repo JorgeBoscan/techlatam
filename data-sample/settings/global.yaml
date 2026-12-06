@@ -25,3 +25,7 @@ defaults:
 
 admin_emails: [dev-admin@example.test]
 max_active_users: 500
+# Public country pages (PRD F19): numbers from 20 eligible jobs, salary ranges from 10 salaried ones.
+country_pages:
+  min_jobs: 20
+  min_salaried_jobs: 10

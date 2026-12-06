@@ -24,7 +24,7 @@
     },
     "countries": {
       "type": "array",
-      "minItems": 1,
+      "description": "The countries listed in the data's geo/countries.yaml, published or not; empty when the environment has no active settings or no country list.",
       "items": { "$ref": "#/$defs/country" }
     }
   },

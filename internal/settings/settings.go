@@ -90,11 +90,18 @@ type Words struct {
 	Separators map[string][]string `yaml:"separators"`
 }
 
+// CountryPages are the public country pages' thresholds (PRD F19); a zero field is absent from the file.
+type CountryPages struct {
+	MinJobs         int `yaml:"min_jobs"`
+	MinSalariedJobs int `yaml:"min_salaried_jobs"`
+}
+
 // Global is the run-wide block and the lowest layer of attributes.
 type Global struct {
-	Run      Run   `yaml:"run"`
-	Words    Words `yaml:"words"`
-	Defaults Attrs `yaml:"defaults"`
+	Run          Run          `yaml:"run"`
+	Words        Words        `yaml:"words"`
+	Defaults     Attrs        `yaml:"defaults"`
+	CountryPages CountryPages `yaml:"country_pages"`
 }
 
 // Rate is a job site's request budget: Requests per Per.

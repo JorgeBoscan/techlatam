@@ -27,6 +27,13 @@ describe("validateCountriesFile", () => {
     expect(validateCountriesFile(validFile([validCountry()]))).toEqual([]);
   });
 
+  it("passes a file with no countries (an environment with no settings or no country list) but not a missing list", () => {
+    expect(validateCountriesFile(validFile([]))).toEqual([]);
+    const noList = validFile([]);
+    delete noList["countries"];
+    expect(validateCountriesFile(noList).some((v) => v.field === "countries")).toBe(true);
+  });
+
   it("fails when a smuggled field is added to a company entry (additionalProperties: false)", () => {
     const country = validCountry();
     country["top_companies"] = [{ name: "Acme", count: 3, job_title: "Senior Software Engineer" }];
