@@ -83,7 +83,7 @@ func Load(fsys fs.FS, v *schema.Validator) (*Vocabulary, error) {
 		return nil, err
 	}
 
-	if err = voc.addRelations(fsys, v); err != nil {
+	if err = voc.addRelations(fsys, v, skills); err != nil {
 		return nil, err
 	}
 
@@ -130,10 +130,24 @@ func (voc *Vocabulary) addAliases(fsys fs.FS, v *schema.Validator, skills []stri
 	return nil
 }
 
-func (voc *Vocabulary) addRelations(fsys fs.FS, v *schema.Validator) error {
+// addRelations reads the relations. Each names two skills of skills.yaml exactly, as an alias's target does: a name
+// that is not there (an alias, or a skill since renamed) would relate nothing, so it fails the load. The error gives
+// the entry number, not the name.
+func (voc *Vocabulary) addRelations(fsys fs.FS, v *schema.Validator, skills []string) error {
 	rels, err := readFile[[]relation](fsys, v, relationsFile, "data/taxonomy/skill_relations")
 	if err != nil {
 		return err
+	}
+
+	for i, r := range rels {
+		if !slices.Contains(skills, r.A) || !slices.Contains(skills, r.B) {
+			return fmt.Errorf(
+				"%s: entry %d: a relation names a skill that is not in %s",
+				relationsFile,
+				i+1,
+				skillsFile,
+			)
+		}
 	}
 
 	for _, r := range rels {

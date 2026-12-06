@@ -235,15 +235,12 @@ func (p *Parser) seniority(title haystack) Field {
 	var winner rule
 	conflict := false
 	for _, r := range p.ruleSet().seniorityRules {
-		var loc []int
-		if r.pat.mayMatch(title) {
-			loc = r.pat.re.FindStringIndex(title.raw)
-		}
+		at := r.pat.index(title)
 		switch {
-		case loc == nil:
-		case best == -1 || loc[0] < best:
-			best, winner, conflict = loc[0], r, false
-		case loc[0] == best && r.output != winner.output:
+		case at < 0:
+		case best == -1 || at < best:
+			best, winner, conflict = at, r, false
+		case at == best && r.output != winner.output:
 			conflict = true
 		}
 	}
