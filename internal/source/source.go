@@ -139,15 +139,12 @@ type Facts struct {
 	// EmploymentType is the source's own word for the contract kind (e.g.
 	// "Full-time"): trimmed, at most MaxDepartmentChars characters, "" when
 	// the source sends none. Set it with the EmploymentType helper.
-	// TODO(FR-009): the one-line wiring (EmploymentType: facts.EmploymentType)
-	// in internal/ingest/interpret.go, where parse.Input is built, is still to do.
 	EmploymentType string
 
 	// Tags are the skill or tag values the source sent, each trimmed and cut
 	// to MaxTagChars, at most MaxTags of them. Set them with the Tags helper.
-	// No adapter fills them yet: no recorded fixture shows such a field.
-	// TODO(FR-009): after v0-20 merges, append the source's Tags that taxonomy.Vocabulary.Canonical does not
-	// resolve to read.unknownSkills (deduplicated, sorted) so CountUnknownSkillTerms records them
+	// No adapter fills them yet: no recorded fixture shows such a field. Ingestion records the ones the
+	// vocabulary does not know as unknown skill terms.
 	Tags []string
 
 	// Language is an ISO 639-1 code in lower case, only where the source sends

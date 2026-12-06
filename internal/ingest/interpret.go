@@ -198,7 +198,7 @@ func (p Parsing) interpret(
 		features: featuresJSON, eligibility: eligibilityJSON,
 		version:       pgtype.Text{String: p.version(), Valid: true},
 		unresolved:    cleanPlaces(res.Unresolved),
-		unknownSkills: UnknownSkillTerms(text, p.Vocabulary),
+		unknownSkills: UnknownSkillTerms(text, facts.Tags, p.Vocabulary),
 		facts:         factsFrom(res.WorkMode, res.Countries),
 	}
 }
@@ -220,7 +220,7 @@ func (p Parsing) safeParse(
 	}
 	return p.Parser.Parse(parse.Input{
 		Title: title, Text: text, Locations: facts.Locations, WorkMode: facts.WorkMode, Salary: salary,
-		Settings: with,
+		EmploymentType: facts.EmploymentType, Settings: with,
 	}), true
 }
 
