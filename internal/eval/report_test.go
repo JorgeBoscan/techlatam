@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	fullyRemoteRule = "- kind: work_mode\n  lang: en\n  pattern: \"(?i)fully remote\"\n  output: remote\n"
-	usPhrase        = "(?i)must reside in the United States"
+	remoteWordRule = "- kind: work_mode\n  lang: en\n  pattern: \"(?i)\\\\bremote\\\\b\"\n  output: remote\n"
+	usPhrase       = "(?i)must reside in the United States"
 )
 
 var latam = []string{"AR", "BR", "CL", "CO", "MX"}
@@ -44,7 +44,7 @@ func TestReport_DeletingARuleLowersItsField(t *testing.T) {
 		file, rule string
 		field      func(Report) FieldStats
 	}{
-		"work mode": {"parsing/rules.yaml", fullyRemoteRule, func(r Report) FieldStats { return r.Features.WorkMode }},
+		"work mode": {"parsing/rules.yaml", remoteWordRule, func(r Report) FieldStats { return r.Features.WorkMode }},
 		"seniority": {"parsing/rules.yaml", midRule, func(r Report) FieldStats { return r.Features.Seniority }},
 		"red flags": {
 			"parsing/red_flags.yaml", spanishPhrase, func(r Report) FieldStats { return r.Features.RedFlags },
@@ -273,7 +273,7 @@ func TestReport_EveryFieldAndRegionAppears(t *testing.T) {
 	features, _ := m["features"].(map[string]any)
 	featureNames := []string{
 		"work_mode", "seniority", "salary", "red_flags",
-		"skills", "skills_nice_to_have", "languages", "hiring_model", "employment_type",
+		"skills", "skills_nice_to_have", "skill_years", "languages", "hiring_model", "employment_type",
 	}
 	for _, name := range featureNames {
 		f, _ := features[name].(map[string]any)

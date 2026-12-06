@@ -435,3 +435,30 @@
     work_mode: unknown
     seniority: unknown
     countries: [PE]
+- lang: en
+  title: Platform Engineer
+  text: We need 5+ years of experience with Go and 3 years in Kubernetes. Nice to have - 2 years of Terraform.
+  locations: ["Chile"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [CL]
+    skills: {required: [Go, Kubernetes], nice_to_have: [Terraform], years: {Go: 5, Kubernetes: 3, Terraform: 2}}
+- lang: es
+  title: Ingeniera de Backend
+  text: Buscamos 4 años de experiencia en Python y 2 años de React.
+  locations: ["Argentina"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [AR]
+    skills: {required: [Python, React], years: {Python: 4, React: 2}}
+- lang: pt
+  title: Desenvolvedor Backend
+  text: Exigimos 6 anos de experiência com Java. Conhecimento de PostgreSQL.
+  locations: ["Brasil"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [BR]
+    skills: {required: [Java, PostgreSQL], years: {Java: 6}}

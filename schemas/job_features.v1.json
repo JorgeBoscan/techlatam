@@ -146,7 +146,8 @@
         "type": "object",
         "properties": {
           "value": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "origin": { "$ref": "#/$defs/origin" }
+          "origin": { "$ref": "#/$defs/origin" },
+          "years": { "type": "integer", "minimum": 1, "maximum": 40, "description": "Years of experience in this skill the text asks for; left out when it states none." }
         },
         "required": ["value", "origin"],
         "additionalProperties": false

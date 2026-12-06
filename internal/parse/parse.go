@@ -31,7 +31,7 @@ var sourceWorkModes = map[string]string{
 
 // Input is one job as the parser sees it. Text is the full plain text,
 // already including any extra text a source sent. Locations are the places as
-// sent; the parser reads only a work-mode word in brackets from them.
+// sent; the parser reads a work-mode word from them, in brackets first.
 type Input struct {
 	Title     string
 	Text      string
@@ -65,6 +65,9 @@ type SalaryFact struct {
 type Field struct {
 	Value  string `json:"value"`
 	Origin string `json:"origin,omitempty"`
+	// Years is for a skill only: the years of experience in it the text asks for, 1 to 40. It is 0 (and left out of
+	// the JSON) when the text states none, or when two phrases state different numbers.
+	Years int `json:"years,omitempty"`
 }
 
 // Salary is the published salary. Missing parts are null or "unknown". Origin
@@ -136,7 +139,9 @@ func (d document) matchesAny(p pattern) bool {
 }
 
 // workMode: the source field wins; then a work-mode word in brackets in a
-// location ("Chile (Hybrid)"); then the text rules. In each step two different
+// location ("Chile (Hybrid)"); then one step over the locations as a whole
+// ("Remote, Chile") and the text rules, so a location that says remote and a
+// text that says hybrid are a conflict (FR-006). In each step two different
 // outputs are a conflict, so unknown.
 func (p *Parser) workMode(in Input, doc document) Field {
 	sent := strings.ToLower(strings.TrimSpace(in.WorkMode))
@@ -152,7 +157,7 @@ func (p *Parser) workMode(in Input, doc document) Field {
 	if f, found := p.modeFrom(bracketTexts(in.Locations)...); found {
 		return f
 	}
-	f, _ := p.modeFrom(doc.title, doc.text)
+	f, _ := p.modeFrom(append(locationTexts(in.Locations), doc.title, doc.text)...)
 	return f
 }
 
@@ -184,6 +189,15 @@ func bracketTexts(locations []string) []haystack {
 		for _, m := range brackets.FindAllString(loc, -1) {
 			out = append(out, newHaystack(m[1:len(m)-1]))
 		}
+	}
+	return out
+}
+
+// locationTexts is each location string as sent.
+func locationTexts(locations []string) []haystack {
+	out := make([]haystack, 0, len(locations))
+	for _, loc := range locations {
+		out = append(out, newHaystack(loc))
 	}
 	return out
 }

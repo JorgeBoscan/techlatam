@@ -59,6 +59,8 @@ type expectation struct {
 type skillsLabel struct {
 	Required   []string `yaml:"required"`
 	NiceToHave []string `yaml:"nice_to_have"`
+	// Years are the years of experience the posting asks for, by skill. Skills not named ask for none.
+	Years map[string]int `yaml:"years"`
 }
 
 // languageLabel: a level that is not given is none; required is true unless it says false.
@@ -121,7 +123,7 @@ func (j job) check() error {
 
 // parseInput is what the parser is given, built the way ingestion builds it.
 func (j job) parseInput() parse.Input {
-	in := parse.Input{Title: j.Title, Text: j.Text, WorkMode: j.WorkMode}
+	in := parse.Input{Title: j.Title, Text: j.Text, WorkMode: j.WorkMode, Locations: j.Locations}
 	if s := j.Salary; s != nil {
 		in.Salary = &parse.SalaryFact{Min: s.Min, Max: s.Max, Currency: s.Currency, Interval: s.Interval}
 	}

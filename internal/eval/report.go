@@ -36,7 +36,8 @@ type EvaluatorInfo struct {
 
 // Features is accuracy for each feature. Origin is not scored. Skills are right when the required set equals the
 // label's, NiceToHave likewise for the nice-to-have set; Languages when every language, level and required flag
-// matches; HiringModel when engagement, employer of record and pay currency all match. The unknown share is the
+// matches; SkillYears (only jobs whose label or answer has years) when every skill and its number match;
+// HiringModel when engagement, employer of record and pay currency all match. The unknown share is the
 // share of jobs where the answer states nothing (no skill, no language, nothing known about hiring).
 type Features struct {
 	WorkMode       FieldStats `json:"work_mode"`
@@ -45,6 +46,7 @@ type Features struct {
 	RedFlags       FieldStats `json:"red_flags"`
 	Skills         FieldStats `json:"skills"`
 	NiceToHave     FieldStats `json:"skills_nice_to_have"`
+	SkillYears     FieldStats `json:"skill_years"`
 	Languages      FieldStats `json:"languages"`
 	HiringModel    FieldStats `json:"hiring_model"`
 	EmploymentType FieldStats `json:"employment_type"`
@@ -85,6 +87,7 @@ type RegionStats struct {
 type scorer struct {
 	workMode, seniority, salary, redFlags, countries  tally
 	skills, niceToHave, langFacts, hiring, employment tally
+	skillYears                                        tally
 	tz, authorization                                 tally
 	restricted                                        Restricted
 	languages                                         map[string]int
@@ -171,7 +174,8 @@ func buildReport(jobs []job, p *parse.Parser, g *geo.Gazetteer, ev geo.Evaluator
 		Features: Features{
 			WorkMode: s.workMode.stats(), Seniority: s.seniority.stats(), Salary: s.salary.stats(),
 			RedFlags: FieldStats{Accuracy: ratio(s.redFlags.correct, s.redFlags.total)},
-			Skills:   s.skills.stats(), NiceToHave: s.niceToHave.stats(), Languages: s.langFacts.stats(),
+			Skills:   s.skills.stats(), NiceToHave: s.niceToHave.stats(), SkillYears: s.skillYears.stats(),
+			Languages:   s.langFacts.stats(),
 			HiringModel: s.hiring.stats(), EmploymentType: s.employment.stats(),
 		},
 		Requirements:    Requirements{TZWindow: s.tz.stats(), Authorization: s.authorization.stats()},

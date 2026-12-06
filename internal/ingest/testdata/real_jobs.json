@@ -13,16 +13,16 @@
       "id": "gh-02",
       "source_type": "greenhouse",
       "raw": { "location": { "name": "Massachusetts Remote; New Jersey Remote; New York, New York, United States; Pennsylvania Remote" } },
-      "expected": { "status": "eligible", "countries": ["US"], "work_mode": "unknown" },
-      "rule": "FR-008; edge cases Words from data (remote word stripped), Chile or Atlantis; 3 comma parts so states unresolved; no source mode, no bracket",
+      "expected": { "status": "eligible", "countries": ["US"], "work_mode": "remote" },
+      "rule": "FR-008; edge cases Words from data (remote word stripped), Chile or Atlantis; 3 comma parts so states unresolved; no source mode, no bracket; the word Remote in the location gives remote",
       "silent": false
     },
     {
       "id": "gh-03",
       "source_type": "greenhouse",
       "raw": { "location": { "name": "Remote - California" } },
-      "expected": { "status": "unknown", "countries": [], "work_mode": "unknown" },
-      "rule": "Edge case X - Remote / Story 1.1 order: remote from California, which is not a place in the data; FR-006; no source mode, no bracket",
+      "expected": { "status": "unknown", "countries": [], "work_mode": "remote" },
+      "rule": "Edge case X - Remote / Story 1.1 order: remote from California, which is not a place in the data; FR-006; no source mode, no bracket; the word Remote in the location gives remote",
       "silent": false
     },
     {
@@ -264,8 +264,8 @@
         "secondaryLocations": [],
         "workplaceType": null
       },
-      "expected": { "status": "eligible", "countries": ["AR"], "work_mode": "unknown" },
-      "rule": "FR-008; edge case two entries; addressCountry 'Argentina' is a place; 'Remote' alone is not a place and not a source mode",
+      "expected": { "status": "eligible", "countries": ["AR"], "work_mode": "remote" },
+      "rule": "FR-008; edge case two entries; addressCountry 'Argentina' is a place; 'Remote' alone is not a place and not a source mode; the word Remote in the location gives remote",
       "silent": false
     },
     {
