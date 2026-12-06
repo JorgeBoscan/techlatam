@@ -26,15 +26,24 @@
   },
   "countries": {
     "heading": "By country",
-    "jobsCount": "{count} jobs"
+    "jobsCount": {
+      "one": "{count} job",
+      "other": "{count} jobs"
+    }
   },
   "boards": {
     "heading": "By job board",
-    "jobsCount": "{count} jobs"
+    "jobsCount": {
+      "one": "{count} job",
+      "other": "{count} jobs"
+    }
   },
   "companies": {
     "heading": "By company",
-    "jobsCount": "{count} jobs",
+    "jobsCount": {
+      "one": "{count} job",
+      "other": "{count} jobs"
+    },
     "scrollLabel": "Companies with open jobs, scrollable list",
     "showAll": "Show all ({count})",
     "showFewer": "Show fewer"

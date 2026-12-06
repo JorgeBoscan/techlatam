@@ -106,6 +106,9 @@ type document struct {
 	title, text haystack
 }
 
+// SeniorityFromTitle is true when a rule read the seniority: the rules read the title only (ARCHITECTURE §7).
+func (f Features) SeniorityFromTitle() bool { return strings.HasPrefix(f.Seniority.Origin, "rule:") }
+
 // Parse reads the features of one job. It is pure and safe for concurrent use.
 func (p *Parser) Parse(in Input) Features {
 	doc := newDocument(in)

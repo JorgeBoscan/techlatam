@@ -81,6 +81,15 @@ var knownOutputs = map[string][]string{
 	"work_mode": {"remote", "hybrid", "onsite"},
 }
 
+// kindFields are the optional rule fields that belong to one kind only; every
+// other kind refuses them (schemas/data/parsing/rules.json).
+var kindFields = map[string][]string{
+	"level":          {"language"},
+	"required":       {"language"},
+	"min_utc_offset": {"tz_window"},
+	"max_utc_offset": {"tz_window"},
+}
+
 // message is one error and the entry it is about, 0 for none. Messages are
 // sorted by entry, then by text, so that the capped list is the same on every run.
 type message struct {
@@ -170,6 +179,9 @@ func schemaErrors(rel string, payload any, err error) []error {
 		rule := f.Rule
 		if strings.HasPrefix(rule, unexpectedPrefix) { // names the unknown fields
 			rule = unexpectedMessage(rule, isSettings(rel))
+		}
+		if rel == rulesFile && strings.HasPrefix(rule, "failed rule:") {
+			rule = foreignFieldMessage(payload, f.Pointer, rule)
 		}
 		var m message
 		if f.Pointer != "/" {
@@ -402,4 +414,23 @@ func regionErrors(rel string, payload any) []error {
 	sort.Strings(missing)
 	return []error{fmt.Errorf("%s: region %q lacks LATAM countries; add to its countries: %s",
 		rel, worldRegion, strings.Join(missing, ", "))}
+}
+
+// foreignFieldMessage names the field a rule entry carries that its kind does
+// not allow. Only field and kind names are printed, never a pattern or output.
+func foreignFieldMessage(payload any, pointer, fallback string) string {
+	list, _ := payload.([]any)
+	tokens := strings.Split(strings.TrimPrefix(pointer, "/"), "/")
+	i, err := strconv.Atoi(tokens[0])
+	if err != nil || i < 0 || i >= len(list) {
+		return fallback
+	}
+	entry, _ := list[i].(map[string]any)
+	kind, _ := entry["kind"].(string)
+	for _, field := range slices.Sorted(maps.Keys(kindFields)) {
+		if _, has := entry[field]; has && !slices.Contains(kindFields[field], kind) {
+			return fmt.Sprintf("field %s is not allowed for kind %s", field, shorten(kind))
+		}
+	}
+	return fallback
 }

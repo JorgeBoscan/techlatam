@@ -26,15 +26,24 @@
   },
   "countries": {
     "heading": "Por país",
-    "jobsCount": "{count} vagas"
+    "jobsCount": {
+      "one": "{count} vaga",
+      "other": "{count} vagas"
+    }
   },
   "boards": {
     "heading": "Por site de vagas",
-    "jobsCount": "{count} vagas"
+    "jobsCount": {
+      "one": "{count} vaga",
+      "other": "{count} vagas"
+    }
   },
   "companies": {
     "heading": "Por empresa",
-    "jobsCount": "{count} vagas",
+    "jobsCount": {
+      "one": "{count} vaga",
+      "other": "{count} vagas"
+    },
     "scrollLabel": "Empresas com vagas abertas, lista com rolagem",
     "showAll": "Ver todas ({count})",
     "showFewer": "Ver menos"

@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -247,7 +246,7 @@ func addFacts(job *Job, it jobs.Item) {
 		}
 	}
 
-	fromTitle := strings.HasPrefix(it.Features.Seniority.Origin, "rule:") // seniority only ever comes from the title
+	fromTitle := it.Features.SeniorityFromTitle()
 	job.SeniorityFromTitle = &fromTitle
 
 	addPosting(job, it.Facts())

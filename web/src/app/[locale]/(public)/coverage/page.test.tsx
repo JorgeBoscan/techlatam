@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { t } from "@/i18n/dictionaries";
+import { t, tPlural } from "@/i18n/dictionaries";
 import { formatNumber } from "@/i18n/format";
 import { type Locale, SUPPORTED_LOCALES } from "@/i18n/locales";
 import { allCountries, COUNTRY_PATH_SEGMENT, type CountryStats, isPublished } from "@/lib/country-stats";
@@ -63,7 +63,7 @@ describe.each(SUPPORTED_LOCALES)("CoveragePageContent in %s", (locale) => {
     const boards = within(listUnder(t(locale, "coverage", "boards.heading")));
     for (const board of data.boards) {
       const row = boards.getByText(data.boardName(board.key)).closest("li");
-      expect(row?.textContent).toContain(t(locale, "coverage", "boards.jobsCount", { count: n(board.open_jobs) }));
+      expect(row?.textContent).toContain(tPlural(locale, "coverage", "boards.jobsCount", board.open_jobs));
     }
 
     // The scroll box holds every company once (the phone list is the same names again, hidden from 641 px up).
@@ -71,7 +71,7 @@ describe.each(SUPPORTED_LOCALES)("CoveragePageContent in %s", (locale) => {
     expect(box.getAllByRole("listitem")).toHaveLength(data.companies.length);
     for (const company of data.companies) {
       const row = box.getByText(company.name).closest("li");
-      expect(row?.textContent).toContain(t(locale, "coverage", "companies.jobsCount", { count: n(company.open_jobs) }));
+      expect(row?.textContent).toContain(tPlural(locale, "coverage", "companies.jobsCount", company.open_jobs));
     }
   });
 

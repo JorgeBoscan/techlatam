@@ -1,4 +1,4 @@
-import { t } from "@/i18n/dictionaries";
+import { t, tPlural } from "@/i18n/dictionaries";
 import { formatNumber } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import type { CoverageCompany } from "@/lib/country-stats/coverage";
@@ -21,7 +21,7 @@ function Rows({
         <CoverageRow
           key={company.name}
           name={company.name}
-          count={t(locale, "coverage", "companies.jobsCount", { count: formatNumber(locale, company.open_jobs) })}
+          count={tPlural(locale, "coverage", "companies.jobsCount", company.open_jobs)}
         />
       ))}
     </ul>

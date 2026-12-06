@@ -648,3 +648,14 @@ func TestSample_ExclusionInsideWords(t *testing.T) {
 		})
 	}
 }
+
+// TestRuleFieldNotAllowedForKind: a field the kind does not allow is named,
+// with the kind, and nothing else from the entry.
+func TestRuleFieldNotAllowedForKind(t *testing.T) {
+	text := "- {kind: hiring_model, lang: en, pattern: SECRETPAT, output: employee, level: C1}\n"
+	want := rulesRel + ": entry 1: field level is not allowed for kind hiring_model"
+	got := mustFail(t, validateRaw(t, rulesRel, text), rulesRel)
+	if got != want {
+		t.Errorf("error = %q, want %q", got, want)
+	}
+}

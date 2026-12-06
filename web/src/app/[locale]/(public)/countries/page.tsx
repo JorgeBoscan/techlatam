@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { t } from "@/i18n/dictionaries";
-import { formatNumber, formatPercent } from "@/i18n/format";
+import { t, tPlural } from "@/i18n/dictionaries";
+import { formatPercent } from "@/i18n/format";
 import { assertSupportedLocale, localePath } from "@/i18n/locales";
 import { COUNTRY_PATH_SEGMENT, publishedCountries } from "@/lib/country-stats";
 import { pageMetadata } from "@/lib/seo/metadata";
@@ -52,7 +52,7 @@ export default async function CountriesIndexPage({
             {/* eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input. */}
             <strong className="text-[16px]">{country.names[locale]}</strong>
             <span className="text-[13px] text-muted">
-              {t(locale, "countries", "index.jobsCount", { count: formatNumber(locale, country.eligible_jobs) })} ·{" "}
+              {tPlural(locale, "countries", "index.jobsCount", country.eligible_jobs)} ·{" "}
               {t(locale, "countries", "index.publishSalary", {
                 percent: formatPercent(
                   locale,

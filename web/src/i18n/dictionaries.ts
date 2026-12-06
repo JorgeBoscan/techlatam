@@ -44,7 +44,8 @@ import ptSettings from "@/locales/pt/settings.json";
 import ptToday from "@/locales/pt/today.json";
 import ptUi from "@/locales/pt/ui.json";
 
-import type { Locale } from "./locales";
+import { formatNumber } from "./format";
+import { type Locale, localeToBcp47 } from "./locales";
 import type { Namespace } from "./namespaces";
 
 // Namespace -> locale -> JSON module. Add a new namespace's three
@@ -172,6 +173,33 @@ export function t<NS extends Namespace>(
     throw new Error(`i18n: "${key}" missing from ${locale}/${namespace} (check:locales should have caught this)`);
   }
   return interpolate(raw, params);
+}
+
+/** The base of every `base.other` key: a message that has plural forms (`base.one`, `base.other`). */
+export type PluralKey<NS extends Namespace> =
+  MessageKey<NS> extends infer K ? (K extends `${infer Base}.other` ? Base : never) : never;
+
+/**
+ * A message with plural forms: picks `base.<category>` for `count` by the locale's Intl.PluralRules, falling
+ * back to `base.other`, and fills `{count}` with the formatted number. Only the categories a locale's
+ * dictionary defines are used (en, es and pt need `one` and `other`).
+ */
+export function tPlural<NS extends Namespace>(
+  locale: Locale,
+  namespace: NS,
+  base: PluralKey<NS>,
+  count: number,
+): string {
+  const key: string = base;
+  const category = new Intl.PluralRules(localeToBcp47(locale)).select(count);
+  const formatted = formatNumber(locale, count);
+  // eslint-disable-next-line security/detect-object-injection -- locale: Locale and namespace: NS are closed literal-union types, not external input.
+  const dict = dictionaries[locale][namespace];
+  const raw = lookup(dict, `${key}.${category}`) ?? lookup(dict, `${key}.other`);
+  if (typeof raw !== "string") {
+    throw new Error(`i18n: "${key}.other" missing from ${locale}/${namespace}`);
+  }
+  return interpolate(raw, { count: formatted });
 }
 
 /**

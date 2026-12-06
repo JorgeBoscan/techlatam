@@ -26,15 +26,24 @@
   },
   "countries": {
     "heading": "Por país",
-    "jobsCount": "{count} empleos"
+    "jobsCount": {
+      "one": "{count} empleo",
+      "other": "{count} empleos"
+    }
   },
   "boards": {
     "heading": "Por bolsa de empleo",
-    "jobsCount": "{count} empleos"
+    "jobsCount": {
+      "one": "{count} empleo",
+      "other": "{count} empleos"
+    }
   },
   "companies": {
     "heading": "Por empresa",
-    "jobsCount": "{count} empleos",
+    "jobsCount": {
+      "one": "{count} empleo",
+      "other": "{count} empleos"
+    },
     "scrollLabel": "Empresas con empleos abiertos, lista con desplazamiento",
     "showAll": "Ver todas ({count})",
     "showFewer": "Ver menos"

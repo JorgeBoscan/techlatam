@@ -1,5 +1,4 @@
-import { t } from "@/i18n/dictionaries";
-import { formatNumber } from "@/i18n/format";
+import { t, tPlural } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { TopCompany } from "@/lib/country-stats";
 
@@ -33,7 +32,7 @@ export function CompaniesCard({
             <li key={company.name} className="flex justify-between gap-3 border-b border-border py-2.5 text-[14px]">
               <span>{company.name}</span>
               <span className="text-muted">
-                {t(locale, "countries", "topCompanies.jobsCount", { count: formatNumber(locale, company.count) })}
+                {tPlural(locale, "countries", "topCompanies.jobsCount", company.count)}
               </span>
             </li>
           ))}

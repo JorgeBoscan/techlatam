@@ -1,5 +1,4 @@
-import { t } from "@/i18n/dictionaries";
-import { formatNumber } from "@/i18n/format";
+import { t, tPlural } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import { COUNTRY_PATH_SEGMENT, type CountryStats, isPublished } from "@/lib/country-stats";
 
@@ -28,9 +27,7 @@ export function CountriesCard({
         {[...countries].sort(byCount(locale)).map((country) => {
           // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
           const name = country.names[locale];
-          const count = t(locale, "coverage", "countries.jobsCount", {
-            count: formatNumber(locale, country.eligible_jobs),
-          });
+          const count = tPlural(locale, "coverage", "countries.jobsCount", country.eligible_jobs);
           if (!isPublished(country)) {
             return <CoverageRow key={country.iso2} name={name} count={count} />;
           }

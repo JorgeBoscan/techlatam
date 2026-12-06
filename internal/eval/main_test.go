@@ -156,8 +156,8 @@ func TestRun_BadStartExitsWithTwoAndQuotesNoFile(t *testing.T) {
 		t.Errorf("the error does not name the file: %q", said)
 	}
 
-	if code := run([]string{"-data", sampleData}, &bytes.Buffer{}, &bytes.Buffer{}); code != 2 {
-		t.Errorf("missing -out: exit code %d, want 2", code)
+	if code := run(nil, &bytes.Buffer{}, &bytes.Buffer{}); code != 2 {
+		t.Errorf("missing -data: exit code %d, want 2", code)
 	}
 	if code := run([]string{"-nope"}, &bytes.Buffer{}, &bytes.Buffer{}); code != 2 {
 		t.Errorf("unknown flag: exit code %d, want 2", code)
@@ -185,5 +185,20 @@ func TestTestSet_Coverage(t *testing.T) {
 			unknown,
 			restricted,
 		)
+	}
+}
+
+// Without -out the report goes to .eval/latest.json, as `make eval` does.
+func TestRun_DefaultOut(t *testing.T) {
+	data, err := filepath.Abs(sampleData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	if code := run([]string{"-data", data}, &bytes.Buffer{}, &bytes.Buffer{}); code != 0 {
+		t.Fatalf("exit code %d, want 0", code)
+	}
+	if _, err := os.Stat(".eval/latest.json"); err != nil {
+		t.Errorf("default report: %v", err)
 	}
 }

@@ -102,7 +102,7 @@
     "hiring": {
       "contractor": "contratista",
       "employee": "empleado",
-      "eor": "a través de un empleador de registro",
+      "eor": "a través de un Employer of Record (EOR)",
       "paid": "pago en {currency}"
     },
     "languages": {

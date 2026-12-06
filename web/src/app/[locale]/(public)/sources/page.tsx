@@ -42,7 +42,7 @@ const KIND_LABEL_KEYS = { ats: "sources.kinds.ats.label", board: "sources.kinds.
 // spelled out.
 const CREDIT_KEYS = {
   ats: "sources.kinds.ats.credit",
-  getonboard: "sources.credits.getonboard",
+  getonbrd: "sources.credits.getonbrd",
   himalayas: "sources.credits.himalayas",
   remoteok: "sources.credits.remoteok",
   jobicy: "sources.credits.jobicy",

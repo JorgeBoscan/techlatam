@@ -2,8 +2,8 @@
 // share, per-region precision and recall, country accuracy and the time to read one job. It writes JSON that holds
 // no job text. The numbers show regressions between rule versions, not real-world accuracy (spec FR-018).
 //
-// Usage: go run ./internal/eval -data ./data-sample -out .eval/latest.json (the data folder is read as an fs.FS; the
-// same code reads a settings set's files in memory)
+// Usage: go run ./internal/eval -data ./data-sample [-out .eval/latest.json] (-out defaults to that path;
+// the data folder is read as an fs.FS; the same code reads a settings set's files in memory)
 package main
 
 import (
@@ -13,6 +13,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
@@ -27,6 +28,7 @@ const (
 
 	evaluatorName = "geo.Current()"
 	speedJobs     = 100
+	defaultOut    = ".eval/latest.json"
 )
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
@@ -35,12 +37,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("eval", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	data := flags.String("data", "", "folder with the data files (required)")
-	out := flags.String("out", "", "file for the JSON report (required)")
+	out := flags.String("out", defaultOut, "file for the JSON report")
 	if err := flags.Parse(args); err != nil {
 		return exitBadStart
 	}
-	if *data == "" || *out == "" {
-		_, _ = fmt.Fprintln(stderr, "eval: -data and -out are required")
+	if *data == "" {
+		_, _ = fmt.Fprintln(stderr, "eval: -data is required")
 		return exitBadStart
 	}
 	rep, err := measure(os.DirFS(*data))
@@ -88,6 +90,9 @@ func writeReport(path string, rep Report) error {
 	body, err := json.MarshalIndent(rep, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode report: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		return fmt.Errorf("write report: %w", err)
 	}
 	if err := os.WriteFile(path, append(body, '\n'), 0o600); err != nil {
 		return fmt.Errorf("write report: %w", err)
