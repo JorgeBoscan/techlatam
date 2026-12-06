@@ -1,0 +1,3 @@
+A Bolívia tem uma comunidade de tecnologia pequena, mas em crescimento, sobretudo em La Paz, Santa Cruz de la Sierra e Cochabamba. O país usa UTC−4 o ano todo, sem horário de verão. O espanhol é o idioma oficial mais falado, ao lado de muitas línguas indígenas que também são oficiais. A moeda é o boliviano.
+
+Quem trabalha remotamente para empresas estrangeiras costuma emitir notas para elas como prestador independente ou ser contratado por meio de um employer of record; os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram na Bolívia. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

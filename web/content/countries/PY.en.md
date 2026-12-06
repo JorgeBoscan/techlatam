@@ -1,0 +1,3 @@
+Paraguay has a small but growing tech community, concentrated mostly in Asunción and its surrounding area. The country uses UTC−3 all year. Spanish and Guaraní are both official and both widely spoken, and many people move between the two every day. The currency is the Paraguayan guaraní.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Paraguay can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

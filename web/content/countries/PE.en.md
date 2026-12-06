@@ -1,0 +1,3 @@
+Peru has a growing tech community, centred on Lima, with a smaller one in Arequipa. The whole country uses UTC−5 all year, with no daylight saving time. Spanish is the most widely spoken official language, and Quechua and Aymara are also official. The currency is the Peruvian sol.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Peru can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

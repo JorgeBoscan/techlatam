@@ -1,0 +1,3 @@
+O Uruguai tem um setor de exportação de software grande para o tamanho do país, com a maior parte das empresas e equipes de tecnologia em Montevidéu. O país usa UTC−3 o ano todo, sem horário de verão. O idioma oficial é o espanhol, e a moeda é o peso uruguaio.
+
+Quem trabalha remotamente para empresas estrangeiras costuma emitir notas para elas como prestador independente ou ser contratado por meio de um employer of record; os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram no Uruguai. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

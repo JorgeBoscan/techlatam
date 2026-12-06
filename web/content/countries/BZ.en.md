@@ -1,0 +1,3 @@
+Belize has a small but growing tech community, made up mostly of freelancers and small local firms, plus some nearshore service teams. Most of it is in Belize City. The country uses UTC−6 all year, with no daylight saving time. English is the official language, and Spanish and Kriol are widely spoken. The currency is the Belize dollar, which is pegged to the US dollar.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Belize can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

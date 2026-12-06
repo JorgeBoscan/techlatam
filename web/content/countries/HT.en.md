@@ -1,0 +1,3 @@
+Haiti has a small tech community of freelancers and small local firms, mostly in Port-au-Prince, the capital and largest city. Connectivity can vary. The country uses UTC−5, and in some years it has also observed daylight saving time, moving to UTC−4 in summer. French and Haitian Creole are both official languages. The currency is the gourde.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Haiti can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

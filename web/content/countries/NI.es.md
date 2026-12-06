@@ -1,0 +1,3 @@
+Nicaragua tiene una comunidad tecnológica pequeña, concentrada en la capital, Managua. El país usa UTC−6 todo el año, sin horario de verano. El idioma oficial es el español, y en la costa caribe también se hablan inglés y varias lenguas indígenas. La moneda es el córdoba.
+
+Quienes trabajan en remoto para empresas extranjeras suelen facturarles como independientes o estar contratados a través de un employer of record; los detalles dependen de las normas tributarias y laborales locales. Esta página muestra, en cifras agregadas que se actualizan a diario, los empleos remotos en tecnología a los que pueden aplicar quienes viven en Nicaragua. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.

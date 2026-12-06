@@ -1,0 +1,3 @@
+Bolivia has a small but growing tech community, spread mainly across La Paz, Santa Cruz de la Sierra and Cochabamba. The country uses UTC−4 all year, with no daylight saving time. Spanish is the most widely spoken official language, alongside many official Indigenous languages. The currency is the boliviano.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Bolivia can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

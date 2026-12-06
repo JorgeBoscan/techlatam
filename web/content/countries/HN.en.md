@@ -1,0 +1,3 @@
+Honduras has a small but growing tech community, centred on the capital, Tegucigalpa, and on San Pedro Sula, the country's main industrial and business city. The country uses UTC−6 all year, with no daylight saving time. Spanish is the official language. The currency is the lempira.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Honduras can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

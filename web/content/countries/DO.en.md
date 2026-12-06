@@ -1,0 +1,3 @@
+The Dominican Republic has a modest but growing group of nearshore service and tech teams, mostly in Santo Domingo, with more in Santiago de los Caballeros. The country uses UTC−4 all year, with no daylight saving time. Spanish is the official language. The currency is the Dominican peso.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in the Dominican Republic can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

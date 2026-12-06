@@ -34,7 +34,8 @@ describe("isPublished (min_jobs boundary)", () => {
 // Maintainer, 2026-12-06: published needs min_jobs AND the introduction in all three locales.
 describe("isPublished (introduction)", () => {
   it("is not published above min_jobs when the country has no introduction", () => {
-    expect(isPublished({ iso2: "HT", eligible_jobs: 500 })).toBe(false);
+    // Every Latin American country has an introduction now; US has none in content/countries/.
+    expect(isPublished({ iso2: "US", eligible_jobs: 500 })).toBe(false);
   });
 
   it("is published above min_jobs when the introduction is there in all three locales", () => {

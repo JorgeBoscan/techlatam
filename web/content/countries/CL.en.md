@@ -1,0 +1,3 @@
+Chile has an established startup and software-services scene, concentrated mostly in Santiago, with smaller hubs in Valparaíso and Concepción. Most of mainland Chile uses UTC−4 in winter and UTC−3 in summer, when daylight saving time applies; Easter Island keeps its own time. Spanish is the official language, and the currency is the Chilean peso.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Chile can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

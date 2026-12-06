@@ -1,0 +1,3 @@
+Venezuela has an experienced tech community, many of whom work remotely for clients abroad, with its main centres in Caracas, Maracaibo and Valencia. The country uses UTC−4 all year, with no daylight saving time. Spanish is the official language. The currency is the bolívar, and US dollars are widely used.
+
+International sanctions and payment restrictions limit which foreign companies can hire and pay people in Venezuela. Where hiring is possible, people usually work as independent contractors; details depend on local tax and employment rules. This page shows the remote technology roles people living in Venezuela can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

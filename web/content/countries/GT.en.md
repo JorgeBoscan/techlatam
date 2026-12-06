@@ -1,0 +1,3 @@
+Guatemala has a modest but growing group of nearshore service and tech teams, concentrated in Guatemala City. The country uses UTC−6 all year, with no daylight saving time. Spanish is the official language, and many Mayan languages are also widely spoken. The currency is the quetzal.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Guatemala can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

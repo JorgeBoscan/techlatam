@@ -1,0 +1,3 @@
+Guatemala tiene un grupo modesto pero en crecimiento de equipos nearshore de servicios y tecnología, concentrado en Ciudad de Guatemala. El país usa UTC−6 todo el año, sin horario de verano. El idioma oficial es el español, y también se hablan ampliamente muchos idiomas mayas. La moneda es el quetzal.
+
+Quienes trabajan en remoto para empresas extranjeras suelen facturarles como independientes o estar contratados a través de un employer of record; los detalles dependen de las normas tributarias y laborales locales. Esta página muestra, en cifras agregadas que se actualizan a diario, los empleos remotos en tecnología a los que pueden aplicar quienes viven en Guatemala. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.

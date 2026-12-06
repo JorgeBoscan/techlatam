@@ -1,0 +1,3 @@
+Panama is a regional hub for trade, logistics and banking, with a modest group of nearshore service and tech teams, most of them in Panama City. The country uses UTC−5 all year, with no daylight saving time. Spanish is the official language. The currency is the balboa, pegged at par to the US dollar, which circulates alongside it.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Panama can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

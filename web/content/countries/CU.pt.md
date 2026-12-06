@@ -1,0 +1,3 @@
+Cuba tem uma comunidade de tecnologia pequena, principalmente na capital, Havana; a conectividade pode variar. O país usa UTC−5 e passa para UTC−4 no horário de verão. O idioma oficial é o espanhol. A moeda é o peso cubano.
+
+Sanções internacionais e restrições de pagamento limitam quais empresas estrangeiras podem contratar e pagar pessoas em Cuba. Onde isso é possível, o mais comum é atuar como prestador independente; os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram em Cuba. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

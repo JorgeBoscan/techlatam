@@ -1,0 +1,3 @@
+O Peru tem uma comunidade de tecnologia em crescimento, centrada em Lima, com outra menor em Arequipa. O país inteiro usa UTC−5 o ano todo, sem horário de verão. O espanhol é o idioma oficial mais falado, e o quíchua e o aimará também são oficiais. A moeda é o sol peruano.
+
+Quem trabalha remotamente para empresas estrangeiras costuma emitir notas para elas como prestador independente ou ser contratado por meio de um employer of record; os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram no Peru. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

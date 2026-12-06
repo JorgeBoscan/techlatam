@@ -1,0 +1,3 @@
+The Bahamas has a small tech community, made up mostly of freelancers and small local firms, most of it in Nassau. The country uses UTC−5, moving to UTC−4 with daylight saving time in summer. English is the official language. The currency is the Bahamian dollar, pegged at par to the US dollar, which is also widely accepted.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in the Bahamas can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

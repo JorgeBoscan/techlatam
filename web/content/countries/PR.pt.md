@@ -1,0 +1,3 @@
+Porto Rico, território dos Estados Unidos, tem uma comunidade de tecnologia e startups em crescimento, concentrada na região metropolitana de San Juan. A ilha usa UTC−4 o ano todo, sem horário de verão. O espanhol e o inglês são idiomas oficiais. A moeda é o dólar americano.
+
+Como Porto Rico faz parte dos Estados Unidos, empresas americanas muitas vezes contratam pessoas lá como funcionários regulares; outras atuam como prestadores independentes. Os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram em Porto Rico. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

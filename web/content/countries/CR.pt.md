@@ -1,0 +1,3 @@
+A Costa Rica abriga muitas equipes nearshore de serviços e tecnologia, a maioria em San José e no restante do Vale Central. O país usa UTC−6 o ano todo, sem horário de verão, próximo do horário comercial da América do Norte. O idioma oficial é o espanhol, e a moeda é o colón costarriquenho.
+
+Quem trabalha remotamente para empresas estrangeiras costuma emitir notas para elas como prestador independente ou ser contratado por meio de um employer of record; os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram na Costa Rica. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

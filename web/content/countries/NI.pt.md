@@ -1,0 +1,3 @@
+A Nicarágua tem uma comunidade de tecnologia pequena, concentrada na capital, Manágua. O país usa UTC−6 o ano todo, sem horário de verão. O idioma oficial é o espanhol, e na costa caribenha também se falam inglês e várias línguas indígenas. A moeda é o córdoba.
+
+Quem trabalha remotamente para empresas estrangeiras costuma emitir notas para elas como prestador independente ou ser contratado por meio de um employer of record; os detalhes dependem das regras tributárias e trabalhistas locais. Esta página mostra, em números agregados atualizados diariamente, as vagas remotas em tecnologia a que podem se candidatar as pessoas que moram na Nicarágua. Entre para ver as vagas certas para você, ou conecte seu assistente de IA.

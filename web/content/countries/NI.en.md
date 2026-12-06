@@ -1,0 +1,3 @@
+Nicaragua has a small tech community, concentrated in the capital, Managua. The country uses UTC−6 all year, with no daylight saving time. Spanish is the official language, and English and several Indigenous languages are also spoken on the Caribbean coast. The currency is the córdoba.
+
+People who work remotely for foreign companies usually invoice them as independent contractors or are employed through an employer of record; details depend on local tax and employment rules. This page shows the remote technology roles people living in Nicaragua can apply to; the aggregate figures below are refreshed daily. Sign in to see the openings that fit your profile, or connect your AI assistant.

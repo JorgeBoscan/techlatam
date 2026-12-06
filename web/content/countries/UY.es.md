@@ -1,0 +1,3 @@
+Uruguay tiene un sector de exportación de software grande para el tamaño del país, con la mayoría de sus empresas y equipos de tecnología en Montevideo. El país usa UTC−3 todo el año, sin horario de verano. El idioma oficial es el español y la moneda es el peso uruguayo.
+
+Quienes trabajan en remoto para empresas extranjeras suelen facturarles como independientes o estar contratados a través de un employer of record; los detalles dependen de las normas tributarias y laborales locales. Esta página muestra, en cifras agregadas que se actualizan a diario, los empleos remotos en tecnología a los que pueden aplicar quienes viven en Uruguay. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.

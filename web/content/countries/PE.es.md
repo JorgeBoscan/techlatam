@@ -1,0 +1,3 @@
+Perú tiene una comunidad tecnológica en crecimiento, centrada en Lima, con otra más pequeña en Arequipa. Todo el país usa UTC−5 durante el año entero, sin horario de verano. El español es el idioma oficial más hablado, y el quechua y el aimara también son oficiales. La moneda es el sol.
+
+Quienes trabajan en remoto para empresas extranjeras suelen facturarles como independientes o estar contratados a través de un employer of record; los detalles dependen de las normas tributarias y laborales locales. Esta página muestra, en cifras agregadas que se actualizan a diario, los empleos remotos en tecnología a los que pueden aplicar quienes viven en Perú. Inicia sesión para ver los empleos que te quedan, o conecta tu asistente de IA.
