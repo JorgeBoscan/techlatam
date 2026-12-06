@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SUPPORTED_LOCALES } from "@/i18n/locales";
 import { resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
+import { takeSignedInMark } from "@/lib/auth/landing";
 import { challengeFor } from "@/lib/auth/pkce";
 
 import { SignInCard } from "./sign-in-card";
@@ -33,6 +34,19 @@ describe("SignInCard (T058, FR-027)", () => {
     expect(termsLink.getAttribute("href")).toBe(`/${locale}/terms`);
     const privacyLink = screen.getByRole("link", { name: /privacy|privacidad|privacidade/i });
     expect(privacyLink.getAttribute("href")).toBe(`/${locale}/privacy`);
+  });
+
+  it("once hydrated, the Google link carries data-signs-in and following it marks the sign-in", async () => {
+    render(<SignInCard locale="en" />);
+    const googleButton = await screen.findByRole("link", { name: /google/i });
+    await waitFor(() => {
+      expect(googleButton.hasAttribute("data-signs-in")).toBe(true);
+    });
+    googleButton.addEventListener("click", (event) => {
+      event.preventDefault();
+    });
+    fireEvent.click(googleButton);
+    expect(takeSignedInMark()).toBe(true); // taken, so it cannot leak into the next test
   });
 
   it("the Google mark renders unaltered from public/third-party/google/", async () => {

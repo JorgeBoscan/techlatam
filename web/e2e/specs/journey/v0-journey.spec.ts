@@ -23,6 +23,8 @@
 // spec.ts's own test, not re-asserted here.
 import { expect, test } from "@playwright/test";
 
+import { signInWithMockGoogle } from "../../helpers/sign-in";
+
 const E2E_ROLE_STORAGE_KEY = "tl.e2eRole";
 const JOB_ID = "00000000-0000-4000-8000-000000000003"; // a seeded "saved" job (USER_INITIAL_STATUSES index 3).
 
@@ -68,7 +70,7 @@ for (const viewport of VIEWPORTS) {
     // `signInLanding`, app-shell.tsx `SignInLanding`). This blank account
     // has none, so the journey lands on step one. Expecting Today here
     // passed only when the check caught the address before that redirect.
-    await page.getByRole("link", { name: /google/i }).click();
+    await signInWithMockGoogle(page);
 
     // 4. Complete onboarding's three steps.
     await expect(page).toHaveURL(/\/onboarding$/);

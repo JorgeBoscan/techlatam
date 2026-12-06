@@ -6,6 +6,8 @@
 // stand-in keeps the profile only in page memory and signing in reloads the page.
 import { expect, test } from "@playwright/test";
 
+import { signInWithMockGoogle } from "../helpers/sign-in";
+
 const E2E_ROLE_STORAGE_KEY = "tl.e2eRole";
 const MOCK_PROFILE_SAVED_KEY = "tl.mockProfileSaved.admin";
 
@@ -28,7 +30,7 @@ for (const viewport of VIEWPORTS) {
     );
 
     await page.goto("/en/sign-in");
-    await page.getByRole("link", { name: "Continue with Google" }).click();
+    await signInWithMockGoogle(page);
     await expect(page).toHaveURL(/\/en\/onboarding\/preferences$/);
     await expect(page.getByTestId("preferences-back")).toBeVisible();
 
