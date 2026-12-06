@@ -29,7 +29,7 @@
     "host": {
       "type": "string",
       "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\\.[a-zA-Z]([a-zA-Z0-9-]*[a-zA-Z0-9])?$",
-      "description": "A bare hostname, never a scheme, path, query or IP literal (the last label starts with a letter); this is the allowlist entry a run is permitted to call."
+      "description": "Optional when company_hosts is true. A bare hostname, never a scheme, path, query or IP literal (the last label starts with a letter); this is the allowlist entry a run is permitted to call."
     },
     "rate": {
       "type": "object",
@@ -174,8 +174,11 @@
   "required": [
     "key",
     "kind",
-    "host",
     "rate"
+  ],
+  "anyOf": [
+    { "required": ["host"] },
+    { "required": ["company_hosts"], "properties": { "company_hosts": { "const": true } } }
   ],
   "if": {
     "properties": {

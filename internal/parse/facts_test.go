@@ -311,6 +311,33 @@ func TestEmploymentType(t *testing.T) {
 	}
 }
 
+// A mapped source value wins over the text rules (origin api); an unmapped one falls to the text.
+func TestEmploymentTypeFromSource(t *testing.T) {
+	p := factParser(t)
+	tests := []struct{ sent, text, want, origin string }{
+		{"Full-time", "part-time role", "full_time", "api"},
+		{" PART TIME ", "", "part_time", "api"},
+		{"full_time", "", "full_time", "api"},
+		{"Full time", "", "full_time", "api"},
+		{"Contractor", "", "contract", "api"},
+		{"Intern", "", "internship", "api"},
+		{"Temporary", "", "temporary", "api"},
+		{"Freelance-ish", "a full-time position", "full_time", ruleOrigin(t, p, "a full-time position")},
+		{"", "", "unknown", ""},
+	}
+	for _, tc := range tests {
+		got := p.Parse(parse.Input{Text: tc.text, EmploymentType: tc.sent}).EmploymentType
+		if got.Value != tc.want || got.Origin != tc.origin {
+			t.Errorf("%q/%q: got %+v, want %s/%s", tc.sent, tc.text, got, tc.want, tc.origin)
+		}
+	}
+}
+
+func ruleOrigin(t *testing.T, p *parse.Parser, text string) string {
+	t.Helper()
+	return p.Parse(parse.Input{Text: text}).EmploymentType.Origin
+}
+
 func TestTZWindowAndAuthorization(t *testing.T) {
 	p := factParser(t)
 	tests := []struct {

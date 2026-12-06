@@ -198,3 +198,20 @@ func TestLever_EveryFactBadAtOnce(t *testing.T) {
 		t.Errorf("Facts = %+v, want all empty", job.Facts)
 	}
 }
+
+func TestLever_EmploymentTypeFromTheFixture(t *testing.T) {
+	for _, j := range mustListNormal(t) {
+		if got := j.Facts.EmploymentType; got != "Full-time" {
+			t.Errorf("posting %s EmploymentType = %q, want categories.commitment", j.ExternalID, got)
+		}
+	}
+}
+
+func TestLever_EmploymentType(t *testing.T) {
+	sourcetest.RunFactCases(t, listWithFields, []sourcetest.FactCase{
+		{Name: "trimmed", Fields: `"categories": {"commitment": " Part-time "}`,
+			Want: source.Facts{EmploymentType: "Part-time"}},
+		{Name: "wrongly typed", Fields: `"categories": {"commitment": 3}`, Want: source.Facts{}},
+		{Name: "null", Fields: `"categories": {"commitment": null}`, Want: source.Facts{}},
+	})
+}

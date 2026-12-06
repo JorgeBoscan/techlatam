@@ -169,6 +169,9 @@ func buildAllowlist(l Limits) map[string]map[string]bool {
 
 // hosts is every host s may call: its own, then its companies'.
 func (s SourceLimit) hosts() []string {
+	if s.Host == "" { // a site may rely on company_hosts alone
+		return s.CompanyHosts
+	}
 	return append([]string{s.Host}, s.CompanyHosts...)
 }
 

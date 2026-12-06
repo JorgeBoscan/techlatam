@@ -36,7 +36,7 @@
   output: hybrid
 - kind: work_mode
   lang: en
-  pattern: "(?i)on-?site|in[- ]office"
+  pattern: "(?i)^on-?site|on-?site (role|position|work|job|only|based|presence|required)|(fully|100%|strictly|is|are|be) on-?site|in[- ]office"
   output: onsite
 - kind: work_mode
   lang: en

@@ -12,6 +12,10 @@ const (
 	remote = "remote"
 	hybrid = "hybrid"
 	onsite = "onsite"
+
+	empContract   = "contract"
+	empInternship = "internship"
+	empTemporary  = "temporary"
 )
 
 // brackets finds the text inside round or square brackets, without nesting.
@@ -29,15 +33,36 @@ var sourceWorkModes = map[string]string{
 	"on-site":      onsite,
 }
 
+// sourceEmploymentTypes maps the employment type a source sends (lower case,
+// "_" and "-" read as a space) to ours. Anything else falls to the text rules.
+var sourceEmploymentTypes = map[string]string{
+	"full time":  "full_time",
+	"fulltime":   "full_time",
+	"part time":  "part_time",
+	"parttime":   "part_time",
+	"contract":   empContract,
+	"contractor": empContract,
+	"freelance":  empContract,
+	"intern":     empInternship,
+	"internship": empInternship,
+	"temporary":  empTemporary,
+	"temp":       empTemporary,
+	"seasonal":   empTemporary,
+}
+
+var employmentSeparators = strings.NewReplacer("_", " ", "-", " ")
+
 // Input is one job as the parser sees it. Text is the full plain text,
 // already including any extra text a source sent. Locations are the places as
 // sent; the parser reads a work-mode word from them, in brackets first.
 type Input struct {
-	Title     string
-	Text      string
-	WorkMode  string
-	Locations []string
-	Salary    *SalaryFact
+	Title    string
+	Text     string
+	WorkMode string
+	// EmploymentType is the source's own value (RawJob Facts.EmploymentType); a mapped one wins over the text rules.
+	EmploymentType string
+	Locations      []string
+	Salary         *SalaryFact
 	// Settings are the choices of the job's site or company; nil means none.
 	Settings *Settings
 }
@@ -123,7 +148,7 @@ func (p *Parser) Parse(in Input) Features {
 		Skills:         p.skills(doc),
 		Languages:      p.languages(doc),
 		HiringModel:    p.hiringModel(doc),
-		EmploymentType: p.employmentType(doc),
+		EmploymentType: p.employmentType(in, doc),
 		TZWindow:       p.tzWindow(doc),
 		Authorization:  p.authorization(doc),
 	}

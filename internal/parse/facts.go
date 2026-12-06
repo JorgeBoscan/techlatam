@@ -3,6 +3,7 @@ package parse
 import (
 	"maps"
 	"slices"
+	"strings"
 )
 
 // Skills are the skills a job names: required ones, and nice-to-have ones (after the job's optional-skills
@@ -67,7 +68,11 @@ func (p *Parser) kind(name string, doc document) []rule {
 	return matching(p.ruleSet().kinds[name], doc.title, doc.text)
 }
 
-func (p *Parser) employmentType(doc document) Field {
+func (p *Parser) employmentType(in Input, doc document) Field {
+	sent := strings.ToLower(strings.TrimSpace(employmentSeparators.Replace(in.EmploymentType)))
+	if v, ok := sourceEmploymentTypes[sent]; ok {
+		return Field{Value: v, Origin: originAPI}
+	}
 	f, _ := pick(p.kind(kindEmployment, doc))
 	return f
 }

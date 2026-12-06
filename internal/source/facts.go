@@ -37,6 +37,11 @@ const (
 	// MaxDepartmentChars caps a department; a longer one is cut to it.
 	MaxDepartmentChars = 200
 
+	// MaxTags bounds the tag list (the first ones are kept) and MaxTagChars
+	// each tag (a longer one is cut), like MaxDepartmentChars.
+	MaxTags     = MaxLocations
+	MaxTagChars = MaxDepartmentChars
+
 	// MaxExtraTextChars bounds all extra text together. There is no limit on
 	// the number of pieces.
 	MaxExtraTextChars = 100_000
@@ -104,6 +109,26 @@ func WorkMode(raw json.RawMessage) string { return shortText(raw, MaxWorkModeCha
 // string.
 func Department(raw json.RawMessage) string {
 	return string(truncate([]rune(strings.TrimSpace(Text(raw))), MaxDepartmentChars))
+}
+
+// EmploymentType returns raw as an employment type, read like Department.
+func EmploymentType(raw json.RawMessage) string { return Department(raw) }
+
+// Tags returns the strings in raw as tags: each trimmed and cut to
+// MaxTagChars, empty and wrongly typed items skipped, at most MaxTags kept.
+// nil when raw is missing, null or not a list.
+func Tags(raw json.RawMessage) []string {
+	items, err := Items(raw)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, it := range items {
+		if t := strings.TrimSpace(Text(it)); t != "" && len(out) < MaxTags {
+			out = append(out, string(truncate([]rune(t), MaxTagChars)))
+		}
+	}
+	return out
 }
 
 func truncate(r []rune, maxChars int) []rune {

@@ -73,3 +73,13 @@ func TestGem_FieldsAndFactsAsSent(t *testing.T) {
 		t.Errorf("Credit = %q, want none for an ATS", j.Attribution.Credit)
 	}
 }
+
+func TestGem_EmploymentTypeFromTheFixture(t *testing.T) {
+	jobs, _, err := list(t, "normal.json")
+	if err != nil || len(jobs) == 0 {
+		t.Fatalf("List = %d jobs, %v", len(jobs), err)
+	}
+	if got := jobs[0].Facts.EmploymentType; got != "full_time" {
+		t.Errorf("EmploymentType = %q, want employment_type as sent", got)
+	}
+}

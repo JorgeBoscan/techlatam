@@ -347,3 +347,17 @@ func TestLoad_CompanyOnDisabledSiteLoads(t *testing.T) {
 		t.Error("the company's enabled-site target must be unaffected")
 	}
 }
+
+// host may be left out only when the site reads its companies' hosts.
+func TestLoad_SiteHostOptionalOnlyWithCompanyHosts(t *testing.T) {
+	mustLoad(t, edit(t, leverRel, "host: api.lever.co\n", "company_hosts: true\n"))
+
+	ps := problems(t, edit(t, leverRel, "host: api.lever.co\n", ""))
+	if len(ps) == 0 || ps[0].File != leverRel {
+		t.Fatalf("no host and no company_hosts: want a problem at %s, got %+v", leverRel, ps)
+	}
+	ps = problems(t, edit(t, leverRel, "host: api.lever.co\n", "company_hosts: false\n"))
+	if len(ps) == 0 || ps[0].File != leverRel {
+		t.Fatalf("no host and company_hosts false: want a problem at %s, got %+v", leverRel, ps)
+	}
+}

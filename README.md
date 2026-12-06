@@ -34,11 +34,11 @@ You need **Git, Make, Docker** (running), **Go 1.27** and **Node 26** (the exact
 git clone https://github.com/JorgeBoscan/techlatam.git && cd techlatam
 cp .env.example .env
 make up                                       # Postgres + Mailpit in Docker, then migrations
-go run ./cmd/admin load-data ./data-sample    # load the sample settings
-make ingest                                   # collect jobs once (see note below)
+scripts/dev/quickstart-data.sh                # load the sample settings, without the invented companies
+make ingest                                   # collect jobs once, exits 0
 ```
 
-`make ingest` collects real, public jobs from Get on Board. The sample companies for Greenhouse, Lever and Ashby are invented, so those three sources report `failed` and the command exits 1. That is expected locally.
+`make ingest` collects real, public jobs from Get on Board. The sample companies are invented and have no career site to fetch, so `scripts/dev/quickstart-data.sh` loads the sample settings without them. To load the whole sample (for example to test settings), run `go run ./cmd/admin load-data ./data-sample`; then `make ingest` reports those companies as `failed` and exits 1, which is expected.
 
 Then, in two more terminals:
 

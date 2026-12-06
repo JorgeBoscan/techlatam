@@ -198,3 +198,13 @@ func TestWorkday_ChallengedListMakesNoDetailCall(t *testing.T) {
 		t.Errorf("%d requests, want the 2 list calls only", n)
 	}
 }
+
+func TestWorkday_EmploymentTypeFromTimeType(t *testing.T) {
+	jobs, _, err := list(t, "normal.json", "detail.json")
+	if err != nil || len(jobs) == 0 {
+		t.Fatalf("List = %d jobs, %v", len(jobs), err)
+	}
+	if got := jobs[0].Facts.EmploymentType; got != "Full time" {
+		t.Errorf("EmploymentType = %q, want timeType as sent", got)
+	}
+}
