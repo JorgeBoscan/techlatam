@@ -94,6 +94,8 @@ module "api" {
     AUTH_MODE             = "aws"
     COGNITO_USER_POOL_ID  = module.auth.user_pool_id
     COGNITO_APP_CLIENT_ID = module.auth.app_client_id
+    # The account-deletion tombstone must outlive the ID token, so it follows the pool client's lifetime.
+    ID_TOKEN_TTL_MINUTES = tostring(module.auth.id_token_validity_minutes)
     # Profile limits (cmd/api requiredSettings): cooldown 1-365 days, correction window 0-168 hours.
     PROFILE_CV_COOLDOWN_DAYS        = "30"
     PROFILE_CORRECTION_WINDOW_HOURS = "24"
@@ -122,6 +124,9 @@ module "api" {
   settings_repo                 = var.settings_repo
   settings_ref                  = var.settings_ref
   settings_token_parameter_name = "/techlatam/${var.environment}/settings/github_token"
+
+  # Account deletion (v0-19): the api role may sign out and delete users in this one pool.
+  cognito_user_pool_arn = module.auth.user_pool_arn
 
   access_log_retention_in_days = var.log_retention_in_days
   cors_allowed_origins         = ["https://${var.public_hostname}"]

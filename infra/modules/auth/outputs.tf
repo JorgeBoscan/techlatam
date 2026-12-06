@@ -13,6 +13,11 @@ output "user_pool_id" {
   value       = aws_cognito_user_pool.this.id
 }
 
+output "id_token_validity_minutes" {
+  description = "Lifetime of the app client's ID tokens, in minutes (the client's id_token_validity; its units are minutes). The API's account-deletion tombstone must outlive it (ID_TOKEN_TTL_MINUTES)."
+  value       = aws_cognito_user_pool_client.web.id_token_validity
+}
+
 output "user_pool_arn" {
   description = "ARN of the Cognito user pool."
   value       = aws_cognito_user_pool.this.arn

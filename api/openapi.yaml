@@ -367,15 +367,20 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Unauthorized:
-      description: Missing or invalid credentials.
+      description: >-
+        Missing or invalid credentials. `error.code` is `account_deleted` when
+        the account behind a still-valid sign-in token was deleted.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
       description: >-
         Authenticated but not permitted. `error.code` says why: `forbidden`
-        (a user session or any personal access token on an /v1/admin/* route),
-        `waitlisted` (a waitlisted account on any route except GET /v1/me) or
+        (a user session or any personal access token on an /v1/admin/* route,
+        or a personal access token on DELETE /v1/me, GET /v1/me/export or
+        PATCH /v1/me/settings),
+        `waitlisted` (a waitlisted account on any route except GET /v1/me and
+        DELETE /v1/me) or
         `account_inactive` (a paused or deleted account).
       content:
         application/json:
@@ -519,9 +524,28 @@ paths:
       responses:
         '204':
           description: Account deleted. No content; the website transitions to signed-out.
-        '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: >-
+            An admin account cannot be deleted here (`error.code`
+            `admin_cannot_delete`). Nothing changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: >-
+            Sign-in is unavailable (`auth_unavailable`), or the data was
+            deleted but the sign-in identity was not yet removed
+            (`error.code` `deletion_incomplete`; retry after the `Retry-After`
+            delay, the retry finishes the job).
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /v1/me/settings:
     get:
@@ -535,7 +559,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
     patch:
@@ -560,8 +583,15 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Session' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '400':
+          description: >-
+            A value is not allowed (`error.code` `invalid_settings`). Nothing
+            changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
 
   /v1/me/export:
@@ -578,8 +608,8 @@ paths:
           content:
             application/json:
               schema: {}
-        '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
 
   /v1/me/pause:

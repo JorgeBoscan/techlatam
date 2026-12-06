@@ -40,6 +40,8 @@ var expectedTables = []string{
 	"source_runs",
 	// M10 -- stored settings sets (mission v0-09).
 	"settings_sets",
+	// M14 -- remembered sign-in subjects of deleted accounts (mission v0-19).
+	"deleted_subjects",
 }
 
 // columnInfo is one (table, column) pair from information_schema.

@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -62,7 +63,7 @@ func accountsPool(t *testing.T) *pgxpool.Pool {
 		}
 	})
 
-	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
+	if _, err := pool.Exec(ctx, "TRUNCATE users, deleted_subjects CASCADE"); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 
@@ -383,5 +384,68 @@ func TestResolveWithoutEmailCreatesNothing(t *testing.T) {
 	got, err := a.Resolve(ctx, Claims{Subject: claimsFor(1).Subject})
 	if err != nil || got.ID != existing.ID {
 		t.Fatalf("returning user without email: %v id %v, want %v", err, got.ID, existing.ID)
+	}
+}
+
+func tombstone(t *testing.T, pool *pgxpool.Pool, sub string, age string) {
+	t.Helper()
+
+	_, err := pool.Exec(context.Background(),
+		"INSERT INTO deleted_subjects (cognito_sub, deleted_at) VALUES ($1, now() - $2::interval)", sub, age)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A token issued before the account was deleted re-creates no account while the tombstone is fresh.
+func TestResolveRefusesAFreshTombstone(t *testing.T) {
+	pool := accountsPool(t)
+	a, _ := newAccounts(pool, Uncapped{})
+	c := claimsFor(7)
+	tombstone(t, pool, c.Subject, "1 minute")
+
+	if _, err := a.Resolve(context.Background(), c); !errors.Is(err, ErrAccountDeleted) {
+		t.Fatalf("Resolve = %v, want ErrAccountDeleted", err)
+	}
+
+	if n := countUsers(t, pool); n != 0 {
+		t.Fatalf("%d users exist, want none", n)
+	}
+}
+
+// An expired tombstone no longer blocks sign-up, and creating an account purges expired rows (and only those).
+func TestResolveIgnoresAndPurgesExpiredTombstones(t *testing.T) {
+	pool := accountsPool(t)
+	a, _ := newAccounts(pool, Uncapped{})
+	c := claimsFor(8)
+	tombstone(t, pool, c.Subject, "2 hours")
+	tombstone(t, pool, "old-other", "3 hours")
+	tombstone(t, pool, "fresh-other", "1 minute")
+
+	if _, err := a.Resolve(context.Background(), c); err != nil {
+		t.Fatalf("Resolve = %v, want the account created", err)
+	}
+
+	var subs []string
+	rows, err := pool.Query(context.Background(), "SELECT cognito_sub FROM deleted_subjects")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	subs, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(subs) != 1 || subs[0] != "fresh-other" {
+		t.Fatalf("tombstones left = %v (%v), want only fresh-other", subs, err)
+	}
+}
+
+// The tombstone window is the configured token lifetime.
+func TestResolveHonoursTheConfiguredTombstoneTTL(t *testing.T) {
+	pool := accountsPool(t)
+	a := NewAccounts(pool, Uncapped{}, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), WithTombstoneTTL(5))
+	c := claimsFor(9)
+	tombstone(t, pool, c.Subject, "10 minutes")
+
+	if _, err := a.Resolve(context.Background(), c); err != nil {
+		t.Fatalf("Resolve = %v, want the account created after a 5-minute window", err)
 	}
 }

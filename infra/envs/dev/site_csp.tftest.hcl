@@ -96,7 +96,10 @@ override_resource {
 override_resource {
   target          = module.auth.aws_cognito_user_pool.this
   override_during = plan
-  values          = { id = "us-east-2_ExamplePooldev" }
+  values = {
+    id  = "us-east-2_ExamplePooldev"
+    arn = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_ExamplePooldev"
+  }
 }
 override_resource {
   target          = module.auth.aws_cognito_user_pool_client.web

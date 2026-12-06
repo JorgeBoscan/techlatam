@@ -54,6 +54,7 @@ variables {
   settings_repo                      = "example-owner/example-settings"
   settings_ref                       = "main"
   settings_token_parameter_name      = "/techlatam/dev/settings/github_token"
+  cognito_user_pool_arn              = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_EXAMPLE"
 }
 
 # --- Throttling (FR-003, NFR-003) -----------------------------------------
@@ -397,6 +398,12 @@ run "empty_parameter_lists_drop_the_statement" {
         Action   = ["ssm:GetParameter"]
         Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
       },
+      {
+        Sid      = "DeleteOwnCognitoUser"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
+        Resource = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_EXAMPLE"
+      },
     ])
     error_message = "with an empty api_parameter_arns the api role must hold only its own log group and the settings token read (no empty-Resource statement); got ${jsonencode(jsondecode(output.api_policy).Statement)}"
   }
@@ -452,6 +459,12 @@ run "api_list_only_keeps_its_statement_and_mcp_drops_it" {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
         Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
+      },
+      {
+        Sid      = "DeleteOwnCognitoUser"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
+        Resource = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_EXAMPLE"
       },
       {
         Sid      = "ReadOwnParameters"
@@ -510,6 +523,12 @@ run "both_lists_set_keep_both_statements" {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
         Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
+      },
+      {
+        Sid      = "DeleteOwnCognitoUser"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
+        Resource = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_EXAMPLE"
       },
       {
         Sid      = "ReadOwnParameters"
@@ -581,6 +600,12 @@ run "kms_keys_add_a_scoped_decrypt_statement" {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter"]
         Resource = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/settings/github_token"
+      },
+      {
+        Sid      = "DeleteOwnCognitoUser"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
+        Resource = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_EXAMPLE"
       },
       {
         Sid      = "ReadOwnParameters"
@@ -684,6 +709,74 @@ run "layer_publisher_rejects_wrong_account" {
 #     never the fake override (ignored — a code deploy is not drift).
 # One assertion without the other is vacuous (`ignore_changes = all`
 # passes the second half trivially); this run requires both to pass.
+
+# --- Account deletion's Cognito grant (v0-19, outbound exception 3) -------
+# Exactly two actions, on exactly the one pool ARN (never "*"), on the api role
+# only; the mcp role is unchanged. A wildcard or a malformed ARN is refused.
+
+run "cognito_grant_is_two_actions_on_the_one_pool" {
+  command = plan
+
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.api
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.mcp
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
+  }
+
+  assert {
+    condition     = length([for st in jsondecode(output.api_policy).Statement : st if try(contains(st.Action, "cognito-idp:AdminDeleteUser"), false)]) == 1
+    error_message = "the api role must have exactly one statement granting cognito-idp:AdminDeleteUser"
+  }
+  assert {
+    condition     = toset(flatten([for st in jsondecode(output.api_policy).Statement : st.Action if startswith(st.Sid, "DeleteOwnCognito")])) == toset(["cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]) && length(flatten([for st in jsondecode(output.api_policy).Statement : st.Action if startswith(st.Sid, "DeleteOwnCognito")])) == 2
+    error_message = "the Cognito statement must allow exactly AdminUserGlobalSignOut and AdminDeleteUser, no more"
+  }
+  assert {
+    condition     = [for st in jsondecode(output.api_policy).Statement : st.Resource if st.Sid == "DeleteOwnCognitoUser"] == [var.cognito_user_pool_arn] && var.cognito_user_pool_arn != "*"
+    error_message = "the Cognito statement's resource must be exactly var.cognito_user_pool_arn, a single string and not \"*\""
+  }
+  assert {
+    condition     = !strcontains(output.mcp_policy, "cognito-idp")
+    error_message = "the mcp role must get no Cognito permission"
+  }
+}
+
+run "cognito_pool_arn_must_not_be_a_wildcard" {
+  command = plan
+
+  variables {
+    cognito_user_pool_arn = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/*"
+  }
+
+  expect_failures = [
+    var.cognito_user_pool_arn,
+  ]
+}
+
+run "cognito_pool_arn_must_be_a_cognito_arn" {
+  command = plan
+
+  variables {
+    cognito_user_pool_arn = "*"
+  }
+
+  expect_failures = [
+    var.cognito_user_pool_arn,
+  ]
+}
 
 # --- The settings token (v0-09, T053-T055; written, never applied) ---------
 # The token is a SecureString the maintainer creates by hand; Terraform creates

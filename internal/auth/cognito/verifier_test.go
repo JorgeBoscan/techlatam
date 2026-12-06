@@ -51,6 +51,32 @@ func TestVerifyAcceptsGoodToken(t *testing.T) {
 	}
 }
 
+func TestVerifyUsernameComesFromCognitoUsername(t *testing.T) {
+	e := newEnv(t)
+	for _, tc := range []struct{ name, claim, want string }{
+		{"federated", "google_123", "google_123"},
+		{"native", "sub-123", "sub-123"},
+		{"absent", "", ""},
+	} {
+		tok := mint(t, e.key, "k1", func(m jwt.MapClaims) {
+			if tc.claim != "" {
+				m["cognito:username"] = tc.claim
+			}
+		})
+		got, err := e.v.Verify(context.Background(), tok)
+		if err != nil || got.Username != tc.want || got.Subject != "sub-123" {
+			t.Fatalf(
+				"%s: Username = %q (want %q), Subject = %q, err %v",
+				tc.name,
+				got.Username,
+				tc.want,
+				got.Subject,
+				err,
+			)
+		}
+	}
+}
+
 func TestVerifyEmailVerifiedForms(t *testing.T) {
 	e := newEnv(t)
 	for _, tc := range []struct {

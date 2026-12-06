@@ -86,9 +86,18 @@ variable "api_kms_key_arn" {
   default     = null
 }
 
+variable "cognito_user_pool_arn" {
+  type        = string
+  description = "ARN of the one Cognito user pool the api role may sign users out of and delete users from (account deletion, v0-19). Never a wildcard."
+  validation {
+    condition     = can(regex("^arn:aws:cognito-idp:", var.cognito_user_pool_arn)) && !strcontains(var.cognito_user_pool_arn, "*")
+    error_message = "cognito_user_pool_arn must be a Cognito user pool ARN (arn:aws:cognito-idp:...) with no wildcard."
+  }
+}
+
 variable "api_environment_variables" {
   type        = map(string)
-  description = "Extra api function env vars: LOG_LEVEL, DATABASE_URL_PARAMETER (the pooled parameter's ARN; the API reads the value itself at start-up), AUTH_MODE (always aws on Lambda), COGNITO_USER_POOL_ID and COGNITO_APP_CLIENT_ID (not secrets). Never a secret value or a connection string (C-006). Merged with, and cannot override, API_PORT/AWS_LWA_PORT."
+  description = "Extra api function env vars: LOG_LEVEL, DATABASE_URL_PARAMETER (the pooled parameter's ARN; the API reads the value itself at start-up), AUTH_MODE (always aws on Lambda), COGNITO_USER_POOL_ID, COGNITO_APP_CLIENT_ID and ID_TOKEN_TTL_MINUTES (not secrets). Never a secret value or a connection string (C-006). Merged with, and cannot override, API_PORT/AWS_LWA_PORT."
   default     = {}
 }
 

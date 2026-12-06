@@ -1089,3 +1089,37 @@ func TestLoad_ProfileLimits(t *testing.T) {
 		})
 	}
 }
+
+func TestLoad_IDTokenTTL(t *testing.T) {
+	cases := []struct {
+		name, value string
+		want        int
+		wantErr     bool
+	}{
+		{"unset gives 60", "", 60, false},
+		{"minimum", "5", 5, false},
+		{"explicit", "120", 120, false},
+		{"below minimum", "4", 0, true},
+		{"zero", "0", 0, true},
+		{"not a number", "soon", 0, true},
+		{"above a day", "1441", 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validEnv()
+			if tc.value != "" {
+				m["ID_TOKEN_TTL_MINUTES"] = tc.value
+			}
+			cfg, err := load(getenvFrom(m), alwaysExists)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "ID_TOKEN_TTL_MINUTES") {
+					t.Fatalf("load() = %v, want an error naming ID_TOKEN_TTL_MINUTES", err)
+				}
+				return
+			}
+			if err != nil || cfg.IDTokenTTLMinutes != tc.want {
+				t.Fatalf("load() = %v, %v; want ttl %d", cfg, err, tc.want)
+			}
+		})
+	}
+}

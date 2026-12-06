@@ -240,6 +240,13 @@ than collapsing them into one role — they are built from each function's
 own inputs and will diverge the moment either function needs a
 capability the other does not.
 
+The api role alone also has one `DeleteOwnCognitoUser` statement (account
+deletion, v0-19; AGENTS.md outbound exception 3): `cognito-idp:AdminUserGlobalSignOut`
+and `cognito-idp:AdminDeleteUser` on `var.cognito_user_pool_arn`, the one user
+pool, never `"*"` (the variable's validation refuses a wildcard). The mcp role
+gets nothing from Cognito. `api.tftest.hcl` asserts exactly those two actions,
+that resource, and the mcp role unchanged.
+
 ## Suppressed checkov findings
 
 `functions.tf` and `main.tf` carry `checkov:skip` comments, each with an

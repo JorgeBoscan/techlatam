@@ -23,6 +23,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
+import { ApiError } from "@/lib/api-client";
 import { useDeleteAccount } from "@/lib/queries/me";
 
 interface DeleteDialogBodyProps {
@@ -30,9 +31,24 @@ interface DeleteDialogBodyProps {
   readonly confirmText: string;
   readonly onConfirmText: (value: string) => void;
   readonly pending: boolean;
-  readonly failed: boolean;
+  readonly error: Error | null;
   readonly ready: boolean;
   readonly onConfirm: () => void;
+}
+
+/** The refusal reasons the API names; anything else gets the generic message. */
+function errorBodyText(locale: Locale, error: Error): string {
+  const code = error instanceof ApiError ? error.code : "";
+  if (code === "admin_cannot_delete") return t(locale, "settings", "settings.delete.dialog.errorAdminBody");
+  if (code === "deletion_incomplete") return t(locale, "settings", "settings.delete.dialog.errorIncompleteBody");
+  return t(locale, "settings", "settings.delete.dialog.errorBody");
+}
+
+/** The heading is "not deleted" except when the data is gone and only the sign-out is unfinished. */
+function errorHeadingText(locale: Locale, error: Error): string {
+  const incomplete = error instanceof ApiError && error.code === "deletion_incomplete";
+  const key = incomplete ? "settings.delete.dialog.errorIncompleteHeading" : "settings.delete.dialog.errorHeading";
+  return t(locale, "settings", key);
 }
 
 /** The dialog's content: title row, sentence, the typed confirmation, the error and the two buttons. */
@@ -41,7 +57,7 @@ function DeleteDialogBody({
   confirmText,
   onConfirmText,
   pending,
-  failed,
+  error,
   ready,
   onConfirm,
 }: DeleteDialogBodyProps): ReactElement {
@@ -68,10 +84,10 @@ function DeleteDialogBody({
           readOnly={pending}
         />
       </Field>
-      {failed && (
+      {error && (
         <div role="alert" className="rounded-[10px] border border-danger bg-danger-soft p-3 text-sm text-danger">
-          <p className="m-0 font-semibold">{t(locale, "settings", "settings.delete.dialog.errorHeading")}</p>
-          <p className="m-0">{t(locale, "settings", "settings.delete.dialog.errorBody")}</p>
+          <p className="m-0 font-semibold">{errorHeadingText(locale, error)}</p>
+          <p className="m-0">{errorBodyText(locale, error)}</p>
         </div>
       )}
       <DialogFooter>
@@ -177,7 +193,7 @@ export function DeleteAccount({ locale }: { readonly locale: Locale }): ReactEle
           confirmText={confirmText}
           onConfirmText={setConfirmText}
           pending={pending}
-          failed={mutation.isError}
+          error={mutation.error}
           ready={ready}
           onConfirm={handleConfirm}
         />

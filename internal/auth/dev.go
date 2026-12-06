@@ -16,9 +16,9 @@ type DevVerifier struct{}
 func (DevVerifier) Verify(_ context.Context, bearer string) (Claims, error) {
 	switch bearer {
 	case "dev-admin":
-		return Claims{Subject: "dev:admin", Email: DevAdminEmail, EmailVerified: true}, nil
+		return Claims{Subject: "dev:admin", Username: "dev:admin", Email: DevAdminEmail, EmailVerified: true}, nil
 	case "dev-user":
-		return Claims{Subject: "dev:user", Email: DevUserEmail, EmailVerified: true}, nil
+		return Claims{Subject: "dev:user", Username: "dev:user", Email: DevUserEmail, EmailVerified: true}, nil
 	default:
 		return Claims{}, ErrUnauthenticated
 	}

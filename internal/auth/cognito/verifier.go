@@ -130,7 +130,10 @@ func claimsFrom(mc jwt.MapClaims) (auth.Claims, error) {
 		return auth.Claims{}, fmt.Errorf("%w: missing subject", auth.ErrUnauthenticated)
 	}
 	email, _ := mc["email"].(string)
-	c := auth.Claims{Subject: sub, Email: email, EmailVerified: isTrue(mc["email_verified"])}
+	// cognito:username is the sub for native users and "<provider>_<id>" (google_123) for federated ones; account
+	// deletion needs it, and may be empty (the deleter refuses an empty one).
+	username, _ := mc["cognito:username"].(string)
+	c := auth.Claims{Subject: sub, Username: username, Email: email, EmailVerified: isTrue(mc["email_verified"])}
 	if groups, ok := mc["cognito:groups"].([]any); ok {
 		for _, g := range groups {
 			if s, ok := g.(string); ok {

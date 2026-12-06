@@ -15,7 +15,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
+	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 )
 
 const (
@@ -35,6 +40,8 @@ const (
 )
 
 var allMarkers = []string{markUser, markPass, markHost, closedHost, markDB, markQuery}
+
+type recordingDeleter struct{ usernames []string }
 
 // syncBuffer is a log sink the server goroutine and the test can share.
 type syncBuffer struct {
@@ -360,5 +367,115 @@ func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 	}
 	if err := apiEnv(t, both); err == nil {
 		t.Error("Load() = nil with both database settings, want an error")
+	}
+}
+
+// Dev sign-in never calls an identity provider; AWS sign-in deletes in the one configured pool. No network: the
+// client is only built.
+func TestNewDeleter_PicksByAuthMode(t *testing.T) {
+	dev, err := newDeleter(context.Background(), &config.Config{AuthMode: config.AuthModeDev})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := dev.(identity.Noop); !ok {
+		t.Fatalf("dev deleter = %T, want identity.Noop", dev)
+	}
+
+	aws, err := newDeleter(context.Background(), &config.Config{
+		AuthMode: config.AuthModeAWS, CognitoUserPoolID: "us-east-2_Example",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := aws.(*identity.Cognito); !ok {
+		t.Fatalf("aws deleter = %T, want *identity.Cognito", aws)
+	}
+}
+
+func TestNewMailer_SMTPOnlyWhenAHostIsSet(t *testing.T) {
+	if _, ok := newMailer(&config.Config{}).(mailer.Noop); !ok {
+		t.Fatal("no SMTP_HOST must give the no-op mailer")
+	}
+	if _, ok := newMailer(&config.Config{SMTPHost: "localhost", SMTPPort: 1025}).(*mailer.SMTPMailer); !ok {
+		t.Fatal("SMTP_HOST must give the SMTP mailer")
+	}
+}
+
+func (r *recordingDeleter) DeleteIdentity(_ context.Context, username string) error {
+	r.usernames = append(r.usernames, username)
+	return nil
+}
+
+func addTombstone(t *testing.T, pool *pgxpool.Pool, sub string, age time.Duration) {
+	t.Helper()
+	_, err := pool.Exec(context.Background(),
+		"INSERT INTO deleted_subjects (cognito_sub, deleted_at) VALUES ($1, now() - $2::interval)", sub, age.String())
+	if err != nil {
+		t.Fatalf("insert tombstone: %v", err)
+	}
+}
+
+func tombstoned(t *testing.T, pool *pgxpool.Pool, sub string) bool {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM deleted_subjects WHERE cognito_sub = $1", sub).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n == 1
+}
+
+// ID_TOKEN_TTL_MINUTES must reach BOTH the account service (purge) and the sign-in side (re-creation check). The
+// value 7 matches neither a zero, the sign-in default (60), nor any round literal, so a wrong wiring on either side
+// fails here.
+func TestAccountWiring_TombstoneTTLIsTheIDTokenLifetimeOnBothSides(t *testing.T) {
+	dsn := migratedTestDB(t)
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	cfg := &config.Config{IDTokenTTLMinutes: 7}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	accounts := authAccounts(cfg, pool, auth.Uncapped{}, logger)
+	deleter := &recordingDeleter{}
+	svc := newAccountService(cfg, pool, deleter, mailer.Noop{}, logger)
+
+	// Account service: the new tombstone is kept (TTL 0 would purge it in the same transaction), an 8-minute one is
+	// purged (a longer TTL keeps it) and a 6-minute one is kept (a shorter TTL purges it).
+	u, err := accounts.Resolve(ctx, auth.Claims{Subject: "sub-a", Email: "a@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addTombstone(t, pool, "old", 8*time.Minute)
+	addTombstone(t, pool, "recent", 6*time.Minute)
+	if err = svc.Delete(ctx, auth.Identity{UserID: u.ID.Bytes, Subject: "sub-a", Username: "user-a"}); err != nil {
+		t.Fatal(err)
+	}
+	if !tombstoned(t, pool, "sub-a") || tombstoned(t, pool, "old") || !tombstoned(t, pool, "recent") {
+		t.Fatalf("service TTL wrong: sub-a=%v old=%v recent=%v",
+			tombstoned(t, pool, "sub-a"), tombstoned(t, pool, "old"), tombstoned(t, pool, "recent"))
+	}
+	if len(deleter.usernames) != 1 || deleter.usernames[0] != "user-a" {
+		t.Fatalf("deleter got %v, want the token's username", deleter.usernames)
+	}
+
+	// Sign-in side: a 6-minute tombstone still blocks re-creation; a 30-minute one (past 7, within the 60 default)
+	// does not.
+	addTombstone(t, pool, "sub-c", 6*time.Minute)
+	if _, err = accounts.Resolve(
+		ctx,
+		auth.Claims{Subject: "sub-c", Email: "c@example.com"},
+	); !errors.Is(
+		err,
+		auth.ErrAccountDeleted,
+	) {
+		t.Fatalf("recent tombstone: err = %v, want ErrAccountDeleted", err)
+	}
+	addTombstone(t, pool, "sub-b", 30*time.Minute)
+	if _, err = accounts.Resolve(ctx, auth.Claims{Subject: "sub-b", Email: "b@example.com"}); err != nil {
+		t.Fatalf("expired tombstone must allow sign-up, got %v", err)
 	}
 }
