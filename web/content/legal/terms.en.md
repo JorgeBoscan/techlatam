@@ -3,19 +3,19 @@ title: Terms of use
 updated: "[PUBLICATION DATE]"
 ---
 
-# TechLatam terms of use
+# techlatam terms of use
 
 **Last updated:** [PUBLICATION DATE]
 
-By creating an account or using TechLatam (`techlatam.dev`, its API and its MCP server) you accept these terms. If you don't agree, don't use the service.
+By creating an account or using techlatam (`techlatam.dev`, its API and its MCP server) you accept these terms. If you don't agree, don't use the service.
 
 ## 1. Who provides the service
 
-TechLatam is a free personal project by **[FULL NAME]**, [CITY], Chile. Contact: **hola@techlatam.dev**.
+techlatam is a free personal project by **[FULL NAME]**, [CITY], Chile. Contact: **hola@techlatam.dev**.
 
 ## 2. What it is and what it isn't
 
-- TechLatam gathers job openings published by companies and job boards, and shows you the ones you could apply to from your country, ranked against your profile.
+- techlatam gathers job openings published by companies and job boards, and shows you the ones you could apply to from your country, ranked against your profile.
 - **We're not an employer, recruiter or agency.** We take no part in hiring processes.
 - **We don't apply for you.** You always apply on the job's original site.
 - Every job shows its source. Jobs belong to whoever published them; the information may be incomplete, out of date or wrong, and eligibility, salary and other fields are automatic estimates. **Always confirm on the original posting.**
@@ -54,7 +54,7 @@ Jobs you add are private: only you see them. We don't review them or visit their
 ## 7. Intellectual property
 
 - Job postings belong to the companies and job boards that publish them.
-- The TechLatam name and the website content belong to the service's owner. The source code, where published, is governed by its own license.
+- The techlatam name and the website content belong to the service's owner. The source code, where published, is governed by its own license.
 - Your profile is yours; you allow us to use it only to provide the service to you.
 
 ## 8. Liability

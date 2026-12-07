@@ -24,7 +24,7 @@ Evidence names: `d390`, `d1440`, `d390D`, `dDark` = `default-390.png`, `default-
 | # | Item | Source (element / inline style) | 390 | 1440 | Dark | Result |
 |---|------|---------------------------------|-----|------|------|--------|
 | 4 | h1 "We will be back soon": Space Grotesk 700, 36 px (30 at 390), 1.1, -0.02em | `h1.tl-h1` | d390 | d1440 | d390D, dDark | pass; closed (WP15): fonts load, v0-10 merged |
-| 5 | "TechLatam is paused for a while. Your data is safe, and nothing is lost.": 16 px / 1.6 `muted` | first `p` | d390 | d1440 | d390D, dDark | pass |
+| 5 | "techlatam is paused for a while. Your data is safe, and nothing is lost.": 16 px / 1.6 `muted` | first `p` | d390 | d1440 | d390D, dDark | pass |
 | 6 | "You can still manage your account from your account menu: settings, downloading your data or deleting your account.": 15 px / 1.6 `muted` | second `p` | d390 | d1440 | d390D, dDark | pass (the old "Your rights do not pause. You can still sign in..." wording is replaced by the design's; es and pt translated the same way) |
 | 7 | "Questions: hola@techlatam.dev": 14 px / 1.6 `muted`, the address included as plain `muted` text (not a link, as drawn) | third `p` | d390 | d1440 | d390D, dDark | pass: `interactions/maintenance.spec.ts` (no link inside the line) |
 

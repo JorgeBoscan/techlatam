@@ -12,7 +12,7 @@ Open-item vocabulary: `closed (WP15): WP02's shell is in the integrated build` (
 |---|------|--------|-----|------|------|--------|
 | 1 | Desktop header (sticky, logo, nav, language, account) | `header.tl-only-d` | n/a | d1440 | dDark | closed (WP15): WP02's shell is in the integrated build |
 | 2 | Phone header and bottom tab bar | `header.tl-only-p`, tab bar | d390 | n/a | d390D | closed (WP15): WP02's shell is in the integrated build |
-| 3 | Footer: "TechLatam · Free · No trackers" and links | `footer`, `.tl-foot` | d390 | d1440 | dDark | closed (WP15): WP02's shell is in the integrated build |
+| 3 | Footer: "techlatam · Free · No trackers" and links | `footer`, `.tl-foot` | d390 | d1440 | dDark | closed (WP15): WP02's shell is in the integrated build |
 
 ## Layout
 

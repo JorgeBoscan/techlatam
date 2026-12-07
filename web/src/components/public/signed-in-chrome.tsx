@@ -7,9 +7,8 @@ import { BottomTabBar } from "@/components/app/shell/bottom-tab-bar";
 import { MobileMenuPanel } from "@/components/app/shell/mobile-menu-panel";
 import { SessionContext, type SessionContextValue, signOutOf } from "@/components/providers/session-provider";
 import type { Locale } from "@/i18n/locales";
-import type { components } from "@/types/api";
 
-type Session = components["schemas"]["Session"];
+import type { HeaderSession } from "./public-session";
 
 interface MenuProps {
   readonly locale: Locale;
@@ -28,10 +27,10 @@ export function SignedInHeader({
   menuOpen,
   setMenuOpen,
   barClassName,
-}: MenuProps & { readonly session: Session; readonly barClassName: string }): React.ReactElement {
+}: MenuProps & { readonly session: HeaderSession; readonly barClassName: string }): React.ReactElement {
   const value = useMemo<SessionContextValue>(
     () => ({
-      session: { identity: { id: session.id, email: session.email }, role: session.role },
+      session: { identity: { id: session.id, email: session.email, initial: session.initial }, role: session.role },
       isLoading: false,
       error: undefined,
       signOut: () => {

@@ -79,7 +79,7 @@ test.describe("calls to action navigate", () => {
   const LINKS: readonly { name: string; scope: string; href: string }[] = [
     { name: "How we credit them", scope: '[aria-label="Where jobs come from"]', href: "/en/sources" },
     { name: "Connect your AI", scope: "#ai", href: "/en/connect" },
-    { name: "View posting", scope: '[aria-label="Why TechLatam"]', href: "/en/sign-in" },
+    { name: "View posting", scope: '[aria-label="Why techlatam"]', href: "/en/sign-in" },
     { name: "All countries", scope: "#countries", href: "/en/countries" },
     { name: "Get started free", scope: "section:last-of-type", href: "/en/sign-in" },
   ];
@@ -108,7 +108,7 @@ test("every link and summary below the hero is a 44 px target", async ({ page })
       '[aria-label="Where jobs come from"] a',
       "#how a",
       "#ai a",
-      '[aria-label="Why TechLatam"] a',
+      '[aria-label="Why techlatam"] a',
       "#countries a",
       "#faq summary",
       "section:last-of-type a",

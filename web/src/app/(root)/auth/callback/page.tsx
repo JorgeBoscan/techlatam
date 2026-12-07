@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CallbackView } from "./callback-view";
 
 export const metadata: Metadata = {
-  title: "TechLatam",
+  title: "techlatam",
   robots: { index: false, follow: false },
 };
 

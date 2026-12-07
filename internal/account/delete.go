@@ -23,9 +23,9 @@ const (
 
 // deletedNotes is the plain-text note sent after a deletion, by the user's locale. English is the fallback.
 var deletedNotes = map[string]struct{ subject, body string }{
-	"en": {"Your TechLatam account was deleted", "Your TechLatam account and its data were deleted."},
-	"es": {"Tu cuenta de TechLatam fue eliminada", "Tu cuenta de TechLatam y sus datos fueron eliminados."},
-	"pt": {"Sua conta do TechLatam foi excluida", "Sua conta do TechLatam e seus dados foram excluidos."},
+	"en": {"Your techlatam account was deleted", "Your techlatam account and its data were deleted."},
+	"es": {"Tu cuenta de techlatam fue eliminada", "Tu cuenta de techlatam y sus datos fueron eliminados."},
+	"pt": {"Sua conta do techlatam foi excluida", "Sua conta do techlatam e seus dados foram excluidos."},
 }
 
 // Delete removes the account and its sign-in identity.

@@ -28,7 +28,7 @@ export const H2_CLASS = "font-display text-[clamp(30px,6.5vw,42px)] leading-[1.1
 export const SECTION_INNER = "mx-auto box-content flex max-w-[1200px] flex-col px-6 py-14 min-[821px]:py-[88px]";
 
 /**
- * Pill with an icon (Main.dc.html "Why TechLatam" card 1): a cross for the muted, struck-through
+ * Pill with an icon (Main.dc.html "Why techlatam" card 1): a cross for the muted, struck-through
  * case and a check for the accent case. 13/600, padding 6/12, gap 8, never wraps.
  */
 export function Pill({

@@ -13,7 +13,7 @@ import {
   useAccountTheme,
 } from "@/i18n/theme";
 
-import { MoonIcon } from "./icons";
+import { MoonIcon, SunIcon } from "./icons";
 
 /** What the page shows right now: an explicit class wins, otherwise the system setting. */
 function isDark(): boolean {
@@ -115,7 +115,13 @@ export function ThemeToggle({ locale }: { readonly locale: Locale }): React.Reac
       }}
       className="flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text"
     >
-      <MoonIcon />
+      {/* Both icons in the markup; CSS shows the one for the theme on screen (globals.css), so there is no flash. */}
+      <span className="theme-icon-light">
+        <SunIcon />
+      </span>
+      <span className="theme-icon-dark">
+        <MoonIcon />
+      </span>
     </button>
   );
 }

@@ -29,7 +29,7 @@ export function initialOf(email: string | undefined): string {
  */
 export function AccountMenu({ locale }: { readonly locale: Locale }): React.ReactElement {
   const { session, signOut } = useAppSession();
-  const initial = initialOf(session?.identity.email);
+  const initial = session?.identity.initial ?? initialOf(session?.identity.email);
   const label = nameWithVisibleText(initial, t(locale, "nav", "account.menuLabel"));
   return (
     <PopoverMenu

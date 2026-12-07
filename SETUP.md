@@ -1,6 +1,6 @@
 # SETUP.md — development machine for `techlatam`
 
-Instructions for a coding agent (Claude Code) to prepare this machine for working on TechLatam. A human can follow them too.
+Instructions for a coding agent (Claude Code) to prepare this machine for working on techlatam. A human can follow them too.
 
 ## How to run this
 

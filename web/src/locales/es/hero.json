@@ -1,5 +1,5 @@
 {
-  "region": "Demostración animada de cómo funciona TechLatam",
+  "region": "Demostración animada de cómo funciona techlatam",
   "toggle": "Pausar demostración",
   "sceneAria": "{label} — Escena {n}: {title}",
   "scenes": {
@@ -43,13 +43,13 @@
     "lead": { "title": "Puesto de liderazgo (ejemplo)", "meta": "Empresa D · Remoto · LATAM" }
   },
   "ask": {
-    "question": "¿Qué hay de nuevo para mí en TechLatam hoy?",
+    "question": "¿Qué hay de nuevo para mí en techlatam hoy?",
     "intro": "Tres empleos nuevos coinciden con tu perfil:",
     "backend": { "title": "Puesto de backend (ejemplo)", "rest": ", Empresa A · puntaje 82" },
     "lead": {
       "title": "Puesto de liderazgo (ejemplo)",
       "rest": ", Empresa D · puntaje 79 · falta: Kubernetes"
     },
-    "source": "fuente: Greenhouse · vía TechLatam MCP"
+    "source": "fuente: Greenhouse · vía techlatam MCP"
   }
 }

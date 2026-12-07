@@ -1,5 +1,5 @@
 {
-  "region": "Animated demo of how TechLatam works",
+  "region": "Animated demo of how techlatam works",
   "toggle": "Pause demo",
   "sceneAria": "{label} — Scene {n}: {title}",
   "scenes": {
@@ -43,10 +43,10 @@
     "lead": { "title": "Lead role (example)", "meta": "Company D · Remote · LATAM" }
   },
   "ask": {
-    "question": "What’s new for me on TechLatam today?",
+    "question": "What’s new for me on techlatam today?",
     "intro": "Three new jobs match your profile:",
     "backend": { "title": "Backend role (example)", "rest": ", Company A · score 82" },
     "lead": { "title": "Lead role (example)", "rest": ", Company D · score 79 · missing: Kubernetes" },
-    "source": "source: Greenhouse · via TechLatam MCP"
+    "source": "source: Greenhouse · via techlatam MCP"
   }
 }

@@ -15,7 +15,7 @@ function phone(page: Page): boolean {
 
 test.beforeEach(async ({ page }) => {
   await page.goto(ROUTE);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to TechLatam");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to techlatam");
 });
 
 test("Continue with Google starts sign-in (the stand-in goes to Today)", async ({ page }) => {
@@ -36,7 +36,7 @@ test("the wordmark goes home and the header Sign in link stays on sign-in", asyn
   await expect(page).toHaveURL(/\/en\/sign-in\/?$/);
   await page
     .getByRole("banner")
-    .getByRole("link", { name: /TechLatam/ })
+    .getByRole("link", { name: /techlatam/ })
     .first()
     .click();
   await expect(page).toHaveURL(/\/en\/?$/);
@@ -51,7 +51,7 @@ test("the language control switches the page to Spanish", async ({ page }) => {
     await page.getByRole("option", { name: "Español" }).click();
   }
   await expect(page).toHaveURL(/\/es\/sign-in\/?$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inicia sesión en TechLatam");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inicia sesión en techlatam");
   await expect(page.getByRole("main").getByRole("link", { name: "Continuar con Google", exact: true })).toBeVisible();
 });
 

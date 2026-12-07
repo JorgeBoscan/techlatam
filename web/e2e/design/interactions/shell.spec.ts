@@ -84,14 +84,17 @@ test.describe("theme toggle", () => {
     });
   }
 
-  test("is one button, not a menu: no popup, a 44 px square with a moon icon", async ({ page }) => {
+  test("is one button, not a menu: no popup, a 44 px square with one visible icon (sun in light, moon in dark)", async ({
+    page,
+  }) => {
     await page.goto(PUBLIC);
     const toggle = page.getByRole("button", { name: "Switch light or dark theme" }).first();
     expect(await toggle.getAttribute("aria-haspopup")).toBeNull();
     const size = await box(toggle);
     expect(size.width).toBe(44);
     expect(size.height).toBe(44);
-    await expect(toggle.locator("svg")).toHaveCount(1);
+    await expect(toggle.locator("svg")).toHaveCount(2);
+    await expect(toggle.locator("svg:visible")).toHaveCount(1);
     await expect(toggle).toHaveText("");
   });
 
@@ -230,7 +233,7 @@ test.describe("public drawer (phone)", () => {
     await expect(dialog.getByRole("combobox", { name: "Language" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Switch light or dark theme" })).toBeVisible();
     await expect(dialog.getByRole("link", { name: "Sign in" })).toBeVisible();
-    await expect(dialog.getByRole("link", { name: "TechLatam home" })).toBeVisible();
+    await expect(dialog.getByRole("link", { name: "techlatam home" })).toBeVisible();
     // A scrim covers the page to the left of the drawer (the design's `scrim`).
     const scrim = await page.evaluate(
       () => getComputedStyle(document.elementFromPoint(20, 400) ?? document.body).backgroundColor,
@@ -345,7 +348,7 @@ test.describe("public nav and footer", () => {
   test("the footer reads as in the design and its links navigate", async ({ page }) => {
     await page.goto("/en/countries");
     const footer = page.getByRole("contentinfo");
-    await expect(footer).toContainText("TechLatam · Free · No trackers");
+    await expect(footer).toContainText("techlatam · Free · No trackers");
     await expect(footer.getByRole("link")).toHaveText([
       "Sources",
       "Coverage",
@@ -425,7 +428,7 @@ test.describe("app header and account menu (desktop)", () => {
   });
 
   test("the logo links to the landing page, not to Today", async ({ page }) => {
-    expect(await page.getByRole("banner").getByRole("link", { name: "TechLatam home" }).getAttribute("href")).toBe(
+    expect(await page.getByRole("banner").getByRole("link", { name: "techlatam home" }).getAttribute("href")).toBe(
       "/en",
     );
   });
@@ -480,7 +483,7 @@ test.describe("app header and account menu (desktop)", () => {
     await page.getByRole("button", { name: "Language" }).click();
     await expect(page.getByRole("listbox", { name: "Language" }).getByRole("option")).toHaveCount(3);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("contentinfo")).toContainText("TechLatam · Free · No trackers");
+    await expect(page.getByRole("contentinfo")).toContainText("techlatam · Free · No trackers");
   });
 });
 
@@ -497,7 +500,7 @@ test.describe("app bar, drawer and tab bar (phone)", () => {
     await expect(header.getByRole("navigation")).toBeHidden();
     await expect(header.getByRole("button", { name: "Language" })).toBeHidden();
     await expect(header.getByRole("button", { name: "Account menu" })).toBeHidden();
-    const logo = await box(header.getByRole("link", { name: "TechLatam home" }));
+    const logo = await box(header.getByRole("link", { name: "techlatam home" }));
     const toggle = await box(header.getByRole("button", { name: "Switch light or dark theme" }));
     const menu = await box(header.getByRole("button", { name: "Open menu" }));
     expect(Math.abs(logo.y + logo.height / 2 - (toggle.y + toggle.height / 2))).toBeLessThan(2);
@@ -560,10 +563,10 @@ test.describe("app bar, drawer and tab bar (phone)", () => {
   }
 
   test("the logo links to the landing page in the bar and in the drawer", async ({ page }) => {
-    const bar = page.getByRole("banner").getByRole("link", { name: "TechLatam home" });
+    const bar = page.getByRole("banner").getByRole("link", { name: "techlatam home" });
     expect(await bar.getAttribute("href")).toBe("/en");
     await page.getByRole("banner").getByRole("button", { name: "Open menu" }).click();
-    const inDrawer = page.getByRole("dialog").getByRole("link", { name: "TechLatam home" });
+    const inDrawer = page.getByRole("dialog").getByRole("link", { name: "techlatam home" });
     expect(await inDrawer.getAttribute("href")).toBe("/en");
   });
 
@@ -601,8 +604,8 @@ test.describe("geometry (1440 px)", () => {
 
   test("the logo and the footer text start at x=120, as the design's content-box inner boxes do", async ({ page }) => {
     await page.goto(PUBLIC);
-    expect((await box(page.getByRole("banner").getByRole("link", { name: "TechLatam home" }))).x).toBe(120);
-    const footerText = page.getByRole("contentinfo").getByText("TechLatam · Free · No trackers");
+    expect((await box(page.getByRole("banner").getByRole("link", { name: "techlatam home" }))).x).toBe(120);
+    const footerText = page.getByRole("contentinfo").getByText("techlatam · Free · No trackers");
     expect((await box(footerText)).x).toBe(120);
     const last = await textBox(page.getByRole("contentinfo").getByRole("link", { name: "Support" }));
     expect(Math.round(last.x + last.width)).toBe(1320);
@@ -610,7 +613,7 @@ test.describe("geometry (1440 px)", () => {
 
   test("the wordmark letter-spacing is -0.01em and the controls are the design's sizes", async ({ page }) => {
     await page.goto(PUBLIC);
-    const logo = page.getByRole("banner").getByRole("link", { name: "TechLatam home" });
+    const logo = page.getByRole("banner").getByRole("link", { name: "techlatam home" });
     expect(await logo.evaluate((a) => getComputedStyle(a).letterSpacing)).toBe("-0.22px");
     expect(await logo.evaluate((a) => getComputedStyle(a).fontSize)).toBe("22px");
     const signIn = await box(page.getByRole("banner").getByRole("link", { name: "Sign in" }));
@@ -693,7 +696,7 @@ test.describe("every width", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "TechLatam home" }).first()).toBeFocused();
+    await expect(page.getByRole("link", { name: "techlatam home" }).first()).toBeFocused();
   });
 });
 
@@ -735,10 +738,10 @@ test.describe("text contrast", () => {
       await page.goto(PUBLIC);
       const header = page.getByRole("banner");
       const targets = [
-        header.getByRole("link", { name: "TechLatam home" }).locator("span").first(),
+        header.getByRole("link", { name: "techlatam home" }).locator("span").first(),
         header.getByRole("link", { name: "Sign in" }),
         page.getByRole("contentinfo").getByRole("link", { name: "Sources" }),
-        page.getByRole("contentinfo").getByText("TechLatam · Free · No trackers"),
+        page.getByRole("contentinfo").getByText("techlatam · Free · No trackers"),
       ];
       if (!phone(page)) {
         targets.push(

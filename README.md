@@ -1,8 +1,8 @@
-# TechLatam
+# techlatam
 
 **Tech jobs you can actually take from Latin America**, ranked for you and served to your AI assistant through MCP, plus a simple website.
 
-TechLatam collects open jobs at tech companies (all roles: engineering, product, design, data, sales, support and more) from sources whose terms allow it, works out which countries can apply, and ranks them against your profile with an explainable score. Every job shows where it came from and links to the original posting.
+techlatam collects open jobs at tech companies (all roles: engineering, product, design, data, sales, support and more) from sources whose terms allow it, works out which countries can apply, and ranks them against your profile with an explainable score. Every job shows where it came from and links to the original posting.
 
 > Status: v0, launching at [techlatam.dev](https://techlatam.dev).
 
@@ -11,7 +11,7 @@ TechLatam collects open jobs at tech companies (all roles: engineering, product,
 - **Or use the website:** sign in with Google, set up your profile, see today's ranked list.
 - **Deterministic and explainable:** parsing, eligibility and ranking are rules and a formula, not AI; every score shows its breakdown.
 - **Private by design:** no CV files or contact details stored; no trackers, no third-party scripts.
-- **Never auto-applies:** TechLatam helps you apply; you send every application yourself.
+- **Never auto-applies:** techlatam helps you apply; you send every application yourself.
 
 ## Connect your AI (hosted)
 1. Sign in at [techlatam.dev](https://techlatam.dev) and fill in your profile.
@@ -89,4 +89,4 @@ The settings (sources, companies, parsing rules, places, taxonomy, scoring) are 
 - [Rules for coding agents](AGENTS.md)
 
 ## License
-[Functional Source License 1.1, Apache 2.0 future license (FSL-1.1-ALv2)](LICENSE.md). You can use, modify and share TechLatam for any purpose except offering a competing product or service; each version becomes available under the Apache License 2.0 two years after its release. The bundled fonts are under the SIL Open Font License 1.1 (`web/src/fonts/*/OFL.txt`). Curated data is not part of this repository.
+[Functional Source License 1.1, Apache 2.0 future license (FSL-1.1-ALv2)](LICENSE.md). You can use, modify and share techlatam for any purpose except offering a competing product or service; each version becomes available under the Apache License 2.0 two years after its release. The bundled fonts are under the SIL Open Font License 1.1 (`web/src/fonts/*/OFL.txt`). Curated data is not part of this repository.

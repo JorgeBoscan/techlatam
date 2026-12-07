@@ -41,7 +41,7 @@ test("opens with the intro, the five assistant tabs and YOUR_TOKEN in every bloc
     expect(text).not.toMatch(/tl_(mock|pat)_/);
     await expect(panel.getByTestId(`setup-code-${id}`)).toBeVisible();
   }
-  await expect(dialog).toContainText('Then ask your assistant: "Read my CV and set my TechLatam profile".');
+  await expect(dialog).toContainText('Then ask your assistant: "Read my CV and set my techlatam profile".');
 });
 
 test("matches the design's box: 720 wide, padding 28, radius 18, tabs and footer buttons", async ({

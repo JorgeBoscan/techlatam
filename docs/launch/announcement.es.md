@@ -1,10 +1,10 @@
 # Anuncio (borrador en español)
 
-**TechLatam: empleos tech a los que de verdad puedes postularte desde Latinoamérica, en tu asistente de IA**
+**techlatam: empleos tech a los que de verdad puedes postularte desde Latinoamérica, en tu asistente de IA**
 
-La mayoría de los empleos tech "remotos" no contratan desde Latinoamérica, y solo te enteras después de leer toda la oferta. Hice TechLatam para resolver eso.
+La mayoría de los empleos tech "remotos" no contratan desde Latinoamérica, y solo te enteras después de leer toda la oferta. Hice techlatam para resolver eso.
 
-TechLatam reúne empleos abiertos en empresas de tecnología (ingeniería, producto, diseño, datos, ventas, soporte y más) desde fuentes cuyos términos lo permiten. Determina desde qué países se puede postular y ordena los empleos según tu perfil. Cada empleo muestra de dónde viene y enlaza a la oferta original.
+techlatam reúne empleos abiertos en empresas de tecnología (ingeniería, producto, diseño, datos, ventas, soporte y más) desde fuentes cuyos términos lo permiten. Determina desde qué países se puede postular y ordena los empleos según tu perfil. Cada empleo muestra de dónde viene y enlaza a la oferta original.
 
 **Úsalo desde tu IA.** Conecta Claude, ChatGPT, Cursor o cualquier cliente MCP con un token y pregúntale "¿qué hay de nuevo para mí hoy?". Tu asistente recibe tu lista ordenada y puede guardar empleos y seguir tus postulaciones. O usa el sitio web: entra con Google, completa tu perfil y mira la lista del día.
 

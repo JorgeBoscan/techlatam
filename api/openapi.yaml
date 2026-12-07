@@ -11,7 +11,7 @@
 # feature (research.md R10); they are intentionally not fully expanded here.
 openapi: 3.1.0
 info:
-  title: TechLatam API
+  title: techlatam API
   version: 0.0.0
   description: >-
     MCP-first job feed for people in Latin America. Every route below except

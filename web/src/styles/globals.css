@@ -64,3 +64,29 @@ body {
    */
   line-height: normal;
 }
+
+/* Theme toggle: sun in light, moon in dark, chosen by CSS before hydration (no flash). Dark is an explicit
+   html.dark, or the system setting when no explicit .light is set (same rule as colors.css). */
+.theme-icon-light,
+.theme-icon-dark {
+  display: inline-flex;
+}
+
+.theme-icon-dark,
+:root.dark .theme-icon-light {
+  display: none;
+}
+
+:root.dark .theme-icon-dark {
+  display: inline-flex;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .theme-icon-light {
+    display: none;
+  }
+
+  :root:not(.light) .theme-icon-dark {
+    display: inline-flex;
+  }
+}

@@ -6,7 +6,7 @@ import type { ScreenRow, ScreenState } from "../lib/rows";
 // paused control strip (notPlaying), prefers-reduced-motion and the no-WebGL
 // fallback (glFailed). Evidence: out/landing-hero/<state>-<width>[-dark].png.
 
-const STAGE = (page: Page) => page.getByRole("region", { name: "Animated demo of how TechLatam works" });
+const STAGE = (page: Page) => page.getByRole("region", { name: "Animated demo of how techlatam works" });
 
 /** The play/pause button keeps one name; its state is `aria-pressed`. */
 const TOGGLE = "Pause demo";

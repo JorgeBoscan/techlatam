@@ -9,7 +9,7 @@ function mockEnabledAtBuildTime(): boolean {
 }
 
 // Static export: no server components needing a running server, no API
-// routes. All data comes from the TechLatam API (web/AGENTS.md).
+// routes. All data comes from the techlatam API (web/AGENTS.md).
 const nextConfig: NextConfig = {
   output: "export",
   env: {

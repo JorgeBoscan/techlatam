@@ -1,4 +1,4 @@
-// Package mcpserver builds TechLatam's MCP (Model Context Protocol) front
+// Package mcpserver builds techlatam's MCP (Model Context Protocol) front
 // door: the SDK's Streamable HTTP transport, exposed as a plain
 // http.Handler (docs/ARCHITECTURE.md §11).
 //

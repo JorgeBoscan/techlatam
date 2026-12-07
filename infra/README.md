@@ -1,6 +1,6 @@
 # infra/
 
-Terraform for TechLatam's AWS infrastructure. Rules: [AGENTS.md](AGENTS.md).
+Terraform for techlatam's AWS infrastructure. Rules: [AGENTS.md](AGENTS.md).
 
 ## What's here
 

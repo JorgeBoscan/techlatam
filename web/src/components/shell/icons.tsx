@@ -51,6 +51,15 @@ export function MoonIcon(): React.ReactElement {
   );
 }
 
+export function SunIcon(): React.ReactElement {
+  return (
+    <Icon size={18}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </Icon>
+  );
+}
+
 export function MenuIcon({ size = 20 }: { readonly size?: number }): React.ReactElement {
   return (
     <Icon size={size}>
@@ -90,6 +99,28 @@ export function ProfileTabIcon(): React.ReactElement {
     <Icon size={22}>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 21a8 8 0 0 1 16 0" />
+    </Icon>
+  );
+}
+
+const METHOD_ICON_PATHS = {
+  form: ["M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M8 8h8M8 12h8M8 16h5"],
+  paste: [
+    "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z",
+    "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2",
+  ],
+  connect: ["M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"],
+  upload: ["M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"],
+} as const;
+
+/** The onboarding profile-setup method icons (18 px, inside the 36 px tile). */
+export function MethodIcon({ name }: { readonly name: keyof typeof METHOD_ICON_PATHS }): React.ReactElement {
+  return (
+    <Icon size={18}>
+      {/* eslint-disable-next-line security/detect-object-injection -- name is a key of the fixed METHOD_ICON_PATHS map, typed by the caller; never external input. */}
+      {METHOD_ICON_PATHS[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
     </Icon>
   );
 }

@@ -1,4 +1,4 @@
-// Command mcp runs TechLatam's MCP front door (docs/ARCHITECTURE.md §11).
+// Command mcp runs techlatam's MCP front door (docs/ARCHITECTURE.md §11).
 //
 // Two transports are available:
 //   - Streamable HTTP (the default, and the deployed transport): plain

@@ -42,9 +42,9 @@
   "connectAi": {
     "eyebrow": "Para tu asistente de IA",
     "heading": "Pregunta “¿qué hay de nuevo para mí hoy?”",
-    "body": "Conecta TechLatam a Claude, ChatGPT, Codex, Cursor o cualquier asistente que soporte MCP con un solo enlace. Tu asistente lee tu CV de tu lado y envía solo tu perfil.",
+    "body": "Conecta techlatam a Claude, ChatGPT, Codex, Cursor o cualquier asistente que soporte MCP con un solo enlace. Tu asistente lee tu CV de tu lado y envía solo tu perfil.",
     "cta": "Conecta tu IA",
-    "demoPrompt": "¿Qué hay de nuevo para mí en TechLatam hoy?",
+    "demoPrompt": "¿Qué hay de nuevo para mí en techlatam hoy?",
     "demoLead": "Dos empleos nuevos coinciden con tu perfil:",
     "demoJob1Title": "1. Puesto backend",
     "demoJob1Detail": ", Empresa A · puntaje 82 · remoto, elegible desde Chile",
@@ -54,7 +54,7 @@
     "demoCommand": "claude mcp add --transport http techlatam {mcpUrl}"
   },
   "why": {
-    "eyebrow": "Por qué TechLatam",
+    "eyebrow": "Por qué techlatam",
     "heading": "Hecho para cómo funciona la contratación desde Latinoamérica.",
     "cards": {
       "card1": {
@@ -120,7 +120,7 @@
     "cta": "Empieza gratis"
   },
   "meta": {
-    "title": "TechLatam — Empleos de tecnología que realmente puedes conseguir desde Latinoamérica",
+    "title": "techlatam — Empleos de tecnología que realmente puedes conseguir desde Latinoamérica",
     "description": "Empleos remotos en todo el mundo que aceptan tu país, además de empleos locales en la región. Clasificados según tu perfil todos los días, gratis, con cada fuente indicada."
   }
 }

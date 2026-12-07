@@ -76,9 +76,9 @@ describe("JobDetailContent on desktop (JobDetail.dc.html, tl-only-d)", () => {
     }
   });
 
-  it("says TechLatam never submits applications, and offers no way to apply on the user's behalf", () => {
+  it("says techlatam never submits applications, and offers no way to apply on the user's behalf", () => {
     renderDetail(ATS, false);
-    expect(screen.getByText(/TechLatam never submits applications/)).toBeTruthy();
+    expect(screen.getByText(/techlatam never submits applications/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /submit|apply now|auto/i })).toBeNull();
   });
 

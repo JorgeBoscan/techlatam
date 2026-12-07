@@ -79,7 +79,7 @@ describe("PublicHeader", () => {
 
   it("the wordmark is a link with the fixed accessible name, not an image", () => {
     render(<PublicHeader locale="en" />);
-    const home = screen.getByRole("link", { name: "TechLatam home" });
+    const home = screen.getByRole("link", { name: "techlatam home" });
     expect(home.tagName).toBe("A");
     expect(home.querySelector("img")).toBeNull();
     expect(home.className).toContain("tracking-[-0.01em]");
@@ -143,7 +143,7 @@ describe("PublicHeader phone menu on a page (a drawer)", () => {
     for (const link of within(nav).getAllByRole("link")) {
       expect(link.className).toContain("min-h-11");
     }
-    expect(within(dialog).getByRole("link", { name: "TechLatam home" })).toBeDefined();
+    expect(within(dialog).getByRole("link", { name: "techlatam home" })).toBeDefined();
     expect(within(dialog).getByRole("button", { name: "Close menu" })).toBeDefined();
     expect(within(dialog).getByRole("combobox", { name: "Language" })).toBeDefined();
     expect(within(dialog).getByRole("button", { name: "Switch light or dark theme" })).toBeDefined();

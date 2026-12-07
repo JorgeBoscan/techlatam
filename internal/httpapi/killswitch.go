@@ -44,7 +44,7 @@ func pauseWhen(paused func(context.Context) bool, allowed func(*http.Request) bo
 			}
 			w.Header().Set("Retry-After", pauseRetryAfter)
 			writeError(w, http.StatusServiceUnavailable, "service_paused",
-				"TechLatam is paused. Your account, settings, export and deletion still work.")
+				"techlatam is paused. Your account, settings, export and deletion still work.")
 		})
 	}
 }

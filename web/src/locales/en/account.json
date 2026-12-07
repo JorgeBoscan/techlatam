@@ -1,13 +1,13 @@
 {
   "signIn": {
-    "heading": "Sign in to TechLatam",
+    "heading": "Sign in to techlatam",
     "subtitle": "Free. We only use your Google name and email for your account.",
     "continueWithGoogle": "Continue with Google",
     "consent": "By continuing you accept the {terms} and the {privacy}.",
     "termsLabel": "terms",
     "privacyLabel": "privacy policy",
     "alreadySignedIn": "You're already signed in — taking you to Today.",
-    "title": "Sign in — TechLatam",
+    "title": "Sign in — techlatam",
     "description": "Sign in with Google to get your ranked list of tech jobs you're eligible for, free.",
     "unavailable": "Sign-in isn't available right now. Please try again later.",
     "failed": "We couldn't start sign-in. Please try again."
@@ -20,7 +20,7 @@
     "accountMenuLabel": "Account",
     "mainLabel": "Main",
     "tabBarLabel": "Primary",
-    "homeLabel": "TechLatam home"
+    "homeLabel": "techlatam home"
   },
   "accountMenu": {
     "settings": "Settings",
@@ -55,7 +55,7 @@
   "waitlist": {
     "badge": "You are on the waitlist",
     "heading": "Thanks for signing up",
-    "body": "TechLatam is open to a limited number of people while it grows. We will email you at {email} as soon as your spot opens.",
+    "body": "techlatam is open to a limited number of people while it grows. We will email you at {email} as soon as your spot opens.",
     "place": "Your place",
     "placeNumber": "#{position}",
     "meanwhile": "Meanwhile you can browse the jobs by country or read how the service works.",

@@ -4,7 +4,7 @@ import { t, tPlural } from "./dictionaries";
 
 describe("t", () => {
   it("looks up a flat key", () => {
-    expect(t("en", "common", "siteName")).toBe("TechLatam");
+    expect(t("en", "common", "siteName")).toBe("techlatam");
   });
 
   it("looks up a nested key by dotted path", () => {

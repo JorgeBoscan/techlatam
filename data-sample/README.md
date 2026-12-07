@@ -1,6 +1,6 @@
 # data-sample
 
-Small, invented versions of the curated data files TechLatam loads
+Small, invented versions of the curated data files techlatam loads
 (ARCHITECTURE §19). They exist so tests and a local run work without the
 private data repository.
 

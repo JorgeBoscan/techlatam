@@ -61,7 +61,7 @@
     "deleted": {
       "title": "Your account is being deleted",
       "body": "We’re removing your profile, preferences, tokens and application statuses now. You’ve been signed out everywhere.",
-      "home": "Back to TechLatam"
+      "home": "Back to techlatam"
     }
   },
   "profile": {

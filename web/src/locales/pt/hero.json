@@ -1,5 +1,5 @@
 {
-  "region": "Demonstração animada de como o TechLatam funciona",
+  "region": "Demonstração animada de como o techlatam funciona",
   "toggle": "Pausar demonstração",
   "sceneAria": "{label} — Cena {n}: {title}",
   "scenes": {
@@ -43,13 +43,13 @@
     "lead": { "title": "Vaga de liderança (exemplo)", "meta": "Empresa D · Remoto · LATAM" }
   },
   "ask": {
-    "question": "O que há de novo para mim no TechLatam hoje?",
+    "question": "O que há de novo para mim no techlatam hoje?",
     "intro": "Três vagas novas combinam com o seu perfil:",
     "backend": { "title": "Vaga de backend (exemplo)", "rest": ", Empresa A · pontuação 82" },
     "lead": {
       "title": "Vaga de liderança (exemplo)",
       "rest": ", Empresa D · pontuação 79 · falta: Kubernetes"
     },
-    "source": "fonte: Greenhouse · via TechLatam MCP"
+    "source": "fonte: Greenhouse · via techlatam MCP"
   }
 }
