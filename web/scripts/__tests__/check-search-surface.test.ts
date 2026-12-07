@@ -52,9 +52,9 @@ function seoPage(opts: {
   return `<html><head><link rel="canonical" href="${opts.canonical}"/>${links}<title>${opts.title}</title><meta name="description" content="${opts.description}"/></head><body>ok</body></html>`;
 }
 
-const ORG = JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "TechLatam" });
-const SITE = JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", name: "TechLatam" });
-const APP = JSON.stringify({ "@context": "https://schema.org", "@type": "WebApplication", name: "TechLatam" });
+const ORG = JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "techlatam" });
+const SITE = JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", name: "techlatam" });
+const APP = JSON.stringify({ "@context": "https://schema.org", "@type": "WebApplication", name: "techlatam" });
 const JOB = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "JobPosting",

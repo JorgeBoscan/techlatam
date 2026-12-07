@@ -4,7 +4,7 @@ import { headingId, isSafeHref, parseInline, parseMarkdownDocument } from "./mar
 
 describe("parseMarkdownDocument", () => {
   it("reads the front-matter title and the first heading as a level-1 block", () => {
-    const doc = parseMarkdownDocument('---\ntitle: "Privacy policy"\n---\n\n# TechLatam privacy policy\n\nBody.\n');
+    const doc = parseMarkdownDocument('---\ntitle: "Privacy policy"\n---\n\n# techlatam privacy policy\n\nBody.\n');
     expect(doc.title).toBe("Privacy policy");
     expect(doc.blocks[0]).toMatchObject({ kind: "heading", level: 1 });
   });

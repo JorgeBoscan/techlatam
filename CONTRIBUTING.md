@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. TechLatam is a one-person project, so a short issue before a large change saves us both time.
+Thanks for helping. techlatam is a one-person project, so a short issue before a large change saves us both time.
 
 ## Before you start
 - **Bugs and ideas:** open an issue. Say what you expected, what happened, and how to reproduce it.

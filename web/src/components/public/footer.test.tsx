@@ -30,9 +30,9 @@ describe("PublicFooter", () => {
   });
 
   // docs/design/pages/NotFound.dc.html `<footer>`.
-  it("reads 'TechLatam · Free · No trackers' with Sources, Coverage, Privacy, Terms, Remove my company and Support, in that order", () => {
+  it("reads 'techlatam · Free · No trackers' with Sources, Coverage, Privacy, Terms, Remove my company and Support, in that order", () => {
     render(<PublicFooter locale="en" />);
-    expect(screen.getByText("TechLatam · Free · No trackers")).toBeDefined();
+    expect(screen.getByText("techlatam · Free · No trackers")).toBeDefined();
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Sources",
       "Coverage",
@@ -45,8 +45,8 @@ describe("PublicFooter", () => {
   });
 
   it.each([
-    ["es", "TechLatam · Gratis · Sin rastreadores"],
-    ["pt", "TechLatam · Gratuito · Sem rastreadores"],
+    ["es", "techlatam · Gratis · Sin rastreadores"],
+    ["pt", "techlatam · Gratuito · Sem rastreadores"],
   ] as const)("says the same in %s", (locale, tagline) => {
     render(<PublicFooter locale={locale} />);
     expect(screen.getByText(tagline)).toBeDefined();

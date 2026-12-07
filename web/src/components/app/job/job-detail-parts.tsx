@@ -78,7 +78,7 @@ export function JobSourceTag({
   );
 }
 
-/** The only outbound action on the page: a link to the posting. TechLatam never applies for the user. */
+/** The only outbound action on the page: a link to the posting. techlatam never applies for the user. */
 export function OpenPostingLink({
   job,
   label,

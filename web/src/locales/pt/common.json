@@ -1,7 +1,7 @@
 {
-  "siteName": "TechLatam",
+  "siteName": "techlatam",
   "rootRedirect": {
-    "heading": "TechLatam",
+    "heading": "techlatam",
     "body": "Escolha um idioma para continuar.",
     "linkLabel": "Continuar em {language}",
     "navLabel": "Idiomas"

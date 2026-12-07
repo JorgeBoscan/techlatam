@@ -341,7 +341,7 @@ test.describe("Delete my account", () => {
     await confirm.click();
     await expect(page).toHaveURL(/\/en\/account-deleted$/);
     await expect(page.getByRole("heading", { level: 1, name: "Your account is being deleted" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Back to TechLatam" })).toHaveAttribute("href", "/en");
+    await expect(page.getByRole("link", { name: "Back to techlatam" })).toHaveAttribute("href", "/en");
   });
 
   test("the dialog is the design's: 480 px panel at 72 px, or the full-screen phone surface; buttons 48 px, radius 12", async ({
@@ -528,7 +528,7 @@ test.describe("Farewell page type scale", () => {
     await page.goto("/en/account-deleted");
     const h1 = page.getByRole("heading", { level: 1 });
     await expect(h1).toBeVisible();
-    const home = page.getByRole("link", { name: "Back to TechLatam" });
+    const home = page.getByRole("link", { name: "Back to techlatam" });
     const main = page.locator("main > div").first();
     const inner = page.locator("main > div > div").first();
     const sentence = page.locator("main p");

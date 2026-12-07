@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
 import { useEffect, useId, useState } from "react";
 
+import { CheckIcon, MethodIcon } from "@/components/shell/icons";
 import { cn } from "@/components/ui/cn";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -155,52 +156,113 @@ interface MethodPickerProps {
 }
 
 /**
- * The four method cards of `Onboarding.dc.html`: a 20 px radio, a 16 / 600 title and a 14 px muted hint, in a
- * wrapping row (`flex: 1 1 200px`). The card is one label, so the whole card is the tap target; the radio is named by
- * the title alone and described by the hint. The CV upload is F12, after v0: its radio is disabled, as
- * its title says.
+ * The four method cards (maintainer, 2026-12-06, overriding `Onboarding.dc.html`'s radio cards): one row of four
+ * (2×2 under 1000 px, stacked under 600 px), each card a 36 px icon tile and the title. The whole card is the radio:
+ * the real input is visually hidden but keeps the keyboard and screen readers, and the card shows its focus. The
+ * selected card has a 2 px accent border, the accent-soft fill, an accent icon tile and a check circle; its
+ * description shows in one line under the row (aria-live). The CV upload is F12, after v0: dashed, dimmed, disabled,
+ * with a "Coming soon" chip.
  */
 function MethodPicker({ locale, groupId, method, onChange }: Readonly<MethodPickerProps>): ReactElement {
+  const selected = METHODS.find((m) => m.id === method) ?? METHODS[0];
+  const detailId = `${groupId}-detail`;
   return (
     <fieldset className="m-0 border-none p-0">
       <legend className="sr-only">{t(locale, "onboarding", "profile.methodLabel")}</legend>
-      <div className="flex flex-wrap gap-3">
-        {METHODS.map((candidate) => {
-          const inputId = `${groupId}-${candidate.id}`;
-          const disabled = candidate.id === "upload";
-          return (
-            <label
-              key={candidate.id}
-              className={cn(
-                "box-border flex min-w-[200px] flex-[1_1_200px] flex-col gap-2.5 rounded-[18px] border border-border",
-                "bg-surface p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2",
-                "has-[:focus-visible]:outline-accent-text min-[641px]:p-6",
-                disabled ? "cursor-not-allowed" : "cursor-pointer",
-              )}
-            >
-              <input
-                type="radio"
-                name={groupId}
-                checked={method === candidate.id}
-                disabled={disabled}
-                aria-labelledby={`${inputId}-title`}
-                aria-describedby={`${inputId}-hint`}
-                onChange={() => {
-                  onChange(candidate.id);
-                }}
-                className="m-0 size-5 accent-accent"
-              />
-              <span id={`${inputId}-title`} className="text-base font-semibold text-text">
-                {t(locale, "onboarding", `profile.${candidate.title}`)}
-              </span>
-              <span id={`${inputId}-hint`} className="text-sm leading-[1.6] text-muted">
-                {t(locale, "onboarding", `profile.${candidate.hint}`)}
-              </span>
-            </label>
-          );
-        })}
+      <div className="grid grid-cols-1 gap-3 min-[601px]:grid-cols-2 min-[1001px]:grid-cols-4">
+        {METHODS.map((candidate) => (
+          <MethodCard
+            key={candidate.id}
+            locale={locale}
+            groupId={groupId}
+            candidate={candidate}
+            checked={method === candidate.id}
+            detailId={detailId}
+            onChange={onChange}
+          />
+        ))}
       </div>
+      <p id={detailId} aria-live="polite" className="mt-3.5 mb-0 rounded-xl bg-chip px-4 py-3.5 text-[15px] text-text">
+        <b className="font-semibold">{t(locale, "onboarding", `profile.${selected.title}`)}:</b>{" "}
+        {t(locale, "onboarding", `profile.${selected.hint}`)}
+      </p>
     </fieldset>
+  );
+}
+
+interface MethodCardProps {
+  locale: Locale;
+  groupId: string;
+  candidate: (typeof METHODS)[number];
+  checked: boolean;
+  detailId: string;
+  onChange: (method: Method) => void;
+}
+
+function methodCardClasses(checked: boolean, disabled: boolean): string {
+  return cn(
+    "relative grid grid-cols-[36px_1fr] items-center gap-x-3 rounded-xl has-[:focus-visible]:outline-2",
+    "has-[:focus-visible]:outline-offset-[3px] has-[:focus-visible]:outline-accent-text",
+    checked
+      ? "border-2 border-accent bg-accent-soft py-[13px] pr-[43px] pl-[13px]"
+      : "border border-border py-3.5 pr-11 pl-3.5",
+    disabled ? "border-dashed bg-bg" : "cursor-pointer",
+    !checked && !disabled && "bg-surface hover:border-muted",
+  );
+}
+
+function MethodCard({
+  locale,
+  groupId,
+  candidate,
+  checked,
+  detailId,
+  onChange,
+}: Readonly<MethodCardProps>): ReactElement {
+  const disabled = candidate.id === "upload";
+  return (
+    <label className={methodCardClasses(checked, disabled)}>
+      <input
+        type="radio"
+        name={groupId}
+        checked={checked}
+        disabled={disabled}
+        aria-labelledby={`${groupId}-${candidate.id}-title`}
+        aria-describedby={detailId}
+        onChange={() => {
+          onChange(candidate.id);
+        }}
+        className={cn(
+          "absolute inset-0 m-0 size-full appearance-none opacity-0",
+          disabled ? "cursor-not-allowed" : "cursor-pointer",
+        )}
+      />
+      <span
+        className={cn(
+          "grid size-9 place-items-center rounded-[10px]",
+          disabled && "row-span-2",
+          checked ? "bg-accent text-on-accent" : "bg-chip text-muted",
+        )}
+      >
+        <MethodIcon name={candidate.id} />
+      </span>
+      <span
+        id={`${groupId}-${candidate.id}-title`}
+        className={cn("text-base leading-[1.3] font-semibold text-text", disabled && "opacity-60")}
+      >
+        {t(locale, "onboarding", `profile.${candidate.title}`)}
+      </span>
+      {checked && (
+        <span className="absolute top-1/2 right-3.5 -mt-2.5 grid size-5 place-items-center rounded-full bg-accent text-on-accent">
+          <CheckIcon className="size-3" />
+        </span>
+      )}
+      {disabled && (
+        <span className="col-start-2 mt-1 justify-self-start rounded-full bg-chip px-2.5 whitespace-nowrap py-[3px] text-xs font-semibold text-muted">
+          {t(locale, "onboarding", "profile.methodSoon")}
+        </span>
+      )}
+    </label>
   );
 }
 

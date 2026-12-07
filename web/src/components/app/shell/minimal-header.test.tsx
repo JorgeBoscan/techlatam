@@ -27,7 +27,7 @@ afterEach(() => {
 describe("MinimalHeader", () => {
   it("has the logo and the avatar menu and nothing else: no nav, language or theme control", () => {
     renderHeader();
-    expect(screen.getByRole("link", { name: "TechLatam home" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "techlatam home" })).toBeDefined();
     expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByLabelText("Language")).toBeNull();

@@ -1,4 +1,4 @@
-# TechLatam — Product Requirements
+# techlatam — Product Requirements
 
 Maintainer: Jorge Boscan · Status: Draft v6 · Last updated: 2026-11-28
 
@@ -8,7 +8,7 @@ Related documents: [Architecture](ARCHITECTURE.md) · [Agent rules](../AGENTS.md
 
 ## 1. Summary
 
-TechLatam is an **MCP-first job feed** for people in **Latin America**, plus a thin website. It collects open jobs at **tech companies, for every kind of role** (engineering, product, design, data, sales, marketing, support, operations, finance, people):
+techlatam is an **MCP-first job feed** for people in **Latin America**, plus a thin website. It collects open jobs at **tech companies, for every kind of role** (engineering, product, design, data, sales, marketing, support, operations, finance, people):
 
 - **remote jobs anywhere in the world that accept candidates from the user's country**, and
 - **local jobs in Latin America**,
@@ -229,9 +229,9 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - Then an AI re-ranks the user's top ~30 matches using the new profile and explains each one. A user who doesn't upload a CV can still run the AI ranking on their current profile.
 - Never uses age, gender, nationality, photos, marital status or any sensitive data; they aren't part of the format and aren't sent to the ranking.
 - Shown next to the regular ranking, clearly labeled as AI, with a "which is better?" vote.
-- **Service review:** after the AI ranking is shown, the user is invited (once per ranking, dismissible, never blocking) to rate TechLatam from 1 to 5 stars with an optional comment (up to 500 characters). It's a review of the service as a whole, separate from the "which is better?" vote. The user can change it during the same month. Never shown to admins (they don't review their own service). Reviews are visible to admins only; showing any review publicly would need the user's explicit permission and is not planned.
+- **Service review:** after the AI ranking is shown, the user is invited (once per ranking, dismissible, never blocking) to rate techlatam from 1 to 5 stars with an optional comment (up to 500 characters). It's a review of the service as a whole, separate from the "which is better?" vote. The user can change it during the same month. Never shown to admins (they don't review their own service). Reviews are visible to admins only; showing any review publicly would need the user's explicit permission and is not planned.
 - A global monthly AI budget (default US$3); when spent, the feature says "available again next month".
-- Consent the first time, explaining that the CV is processed by the named AI provider abroad and never stored by TechLatam; if the AI budget is spent, the form and JSON paste still work.
+- Consent the first time, explaining that the CV is processed by the named AI provider abroad and never stored by techlatam; if the AI budget is spent, the form and JSON paste still work.
 - Not available through MCP: MCP users' own AI already does this.
 - **AC:** a second request in the same month is refused; requests stop when the budget is reached; output is valid; no contact detail or raw CV text is stored; the vote is stored; the review invitation appears once per ranking, can be dismissed, and a review is stored with its ranking.
 
@@ -282,7 +282,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - **AC:** pages are plain HTML readable without JavaScript; numbers match the database on the day of the update; no page contains job text; unpublished pages (below the threshold, or without their introduction in all three languages) are excluded from the sitemap and marked not to be indexed.
 
 ### F20. Reference agent (separate repository)
-- An open-source agent in its own repository (`techlatam-agent`) that runs on the user's computer, uses TechLatam only through the public MCP tools, works with several AI providers or a local model, and never submits applications. Its own PRD lives in that repository.
+- An open-source agent in its own repository (`techlatam-agent`) that runs on the user's computer, uses techlatam only through the public MCP tools, works with several AI providers or a local model, and never submits applications. Its own PRD lives in that repository.
 - It adds nothing to the server: no new endpoints, no server-side AI.
 - **AC:** it works against the production MCP with a normal user token; any MCP change that would break it is caught by its compatibility tests.
 
@@ -403,7 +403,7 @@ Optional once the above are done, in no fixed order: a Kubernetes parity path (H
 
 ## 15. Open product decisions
 
-1. ✅ Name: **TechLatam**; domain `techlatam.dev`.
+1. ✅ Name: **techlatam**; domain `techlatam.dev`.
 2. Initial list of ~100 companies.
 3. User cap at launch.
 4. Whether to add a donation link later (donation only, unlocks nothing).

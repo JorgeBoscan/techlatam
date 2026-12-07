@@ -3,19 +3,19 @@ title: Términos de uso
 updated: "[FECHA DE PUBLICACIÓN]"
 ---
 
-# Términos de uso de TechLatam
+# Términos de uso de techlatam
 
 **Última actualización:** [FECHA DE PUBLICACIÓN]
 
-Al crear una cuenta o usar TechLatam (`techlatam.dev`, su API y su servidor MCP) aceptas estos términos. Si no estás de acuerdo, no uses el servicio.
+Al crear una cuenta o usar techlatam (`techlatam.dev`, su API y su servidor MCP) aceptas estos términos. Si no estás de acuerdo, no uses el servicio.
 
 ## 1. Quién ofrece el servicio
 
-TechLatam es un proyecto personal y gratuito de **[NOMBRE COMPLETO]**, [CIUDAD], Chile. Contacto: **hola@techlatam.dev**.
+techlatam es un proyecto personal y gratuito de **[NOMBRE COMPLETO]**, [CIUDAD], Chile. Contacto: **hola@techlatam.dev**.
 
 ## 2. Qué es y qué no es
 
-- TechLatam reúne ofertas de trabajo publicadas por empresas y portales de empleo, y te muestra las que podrías postular desde tu país, ordenadas según tu perfil.
+- techlatam reúne ofertas de trabajo publicadas por empresas y portales de empleo, y te muestra las que podrías postular desde tu país, ordenadas según tu perfil.
 - **No somos empleador, reclutador ni agencia.** No participamos en los procesos de selección.
 - **No postulamos por ti.** Siempre postulas en el sitio original de la oferta.
 - Cada oferta indica su fuente. Las ofertas pertenecen a quienes las publican; la información puede estar incompleta, desactualizada o ser incorrecta, y la elegibilidad, el salario y demás campos son estimaciones automáticas. **Confirma siempre en la oferta original.**
@@ -54,7 +54,7 @@ Las ofertas que agregas son privadas: solo tú las ves. No las revisamos ni visi
 ## 7. Propiedad intelectual
 
 - Las ofertas pertenecen a las empresas y portales que las publican.
-- La marca TechLatam y el contenido del sitio pertenecen al responsable del servicio. El código fuente, si está publicado, se rige por su propia licencia.
+- La marca techlatam y el contenido del sitio pertenecen al responsable del servicio. El código fuente, si está publicado, se rige por su propia licencia.
 - Tu perfil es tuyo; nos das permiso para usarlo solo para prestarte el servicio.
 
 ## 8. Responsabilidad

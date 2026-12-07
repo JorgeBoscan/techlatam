@@ -17,7 +17,7 @@ Standing notes for this page:
 |---|------|--------|-----|------|------|--------|
 | 1.1 | Desktop header: wordmark, four nav links (Today, My applications, Profile, Connect your AI), language menu, theme button, account avatar | `header.tl-only-d` | n/a | d-1440 | d-1440-dark | closed (WP15): WP02's shell is in the integrated build |
 | 1.2 | Phone header: wordmark, theme button, menu button; menu drawer | `header.tl-only-p`, `menuOpen` | d-390 | n/a | n/a | closed (WP15): WP02's shell is in the integrated build |
-| 1.3 | Footer: "TechLatam · Free · No trackers" and five links; stacked and centred on a phone (`.tl-foot`) | `footer` | d-390 | d-1440 | d-1440-dark | closed (WP15): WP02's shell is in the integrated build |
+| 1.3 | Footer: "techlatam · Free · No trackers" and five links; stacked and centred on a phone (`.tl-foot`) | `footer` | d-390 | d-1440 | d-1440-dark | closed (WP15): WP02's shell is in the integrated build |
 | 1.4 | Phone bottom tab bar: Today, Applications, Profile, Connect AI, Menu (Menu in `accentText`, 700) | `nav.tl-only-p` | d-390 | n/a | n/a | closed (WP15): WP02's shell is in the integrated build |
 
 ## 2. Layout

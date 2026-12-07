@@ -1,13 +1,13 @@
 {
   "signIn": {
-    "heading": "Entrar no TechLatam",
+    "heading": "Entrar no techlatam",
     "subtitle": "Gratuito. Usamos apenas seu nome e e-mail do Google para sua conta.",
     "continueWithGoogle": "Continuar com o Google",
     "consent": "Ao continuar, você aceita os {terms} e a {privacy}.",
     "termsLabel": "termos",
     "privacyLabel": "política de privacidade",
     "alreadySignedIn": "Você já entrou — levando você para Hoje.",
-    "title": "Entrar — TechLatam",
+    "title": "Entrar — techlatam",
     "description": "Entre com o Google para receber sua lista classificada de vagas de tecnologia para as quais você é elegível, de graça.",
     "unavailable": "A entrada não está disponível agora. Tente novamente mais tarde.",
     "failed": "Não conseguimos iniciar a entrada. Tente novamente."
@@ -20,7 +20,7 @@
     "accountMenuLabel": "Conta",
     "mainLabel": "Principal",
     "tabBarLabel": "Navegação principal",
-    "homeLabel": "Início do TechLatam"
+    "homeLabel": "Início do techlatam"
   },
   "accountMenu": {
     "settings": "Configurações",
@@ -55,7 +55,7 @@
   "waitlist": {
     "badge": "Você está na lista de espera",
     "heading": "Obrigado por se cadastrar",
-    "body": "O TechLatam está aberto a um número limitado de pessoas enquanto cresce. Avisaremos por e-mail em {email} assim que sua vaga abrir.",
+    "body": "O techlatam está aberto a um número limitado de pessoas enquanto cresce. Avisaremos por e-mail em {email} assim que sua vaga abrir.",
     "place": "Sua posição",
     "placeNumber": "#{position}",
     "meanwhile": "Enquanto isso, você pode explorar as vagas por país ou ler como o serviço funciona.",

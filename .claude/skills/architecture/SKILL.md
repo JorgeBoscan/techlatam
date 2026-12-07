@@ -1,8 +1,8 @@
 ---
 name: architecture
-description: TechLatam module map, data flow and where each kind of code lives (ingestion, parsing, eligibility, matching, MCP, API, website, infra). Use before exploring unfamiliar parts of the repo or deciding where new code goes.
+description: techlatam module map, data flow and where each kind of code lives (ingestion, parsing, eligibility, matching, MCP, API, website, infra). Use before exploring unfamiliar parts of the repo or deciding where new code goes.
 ---
-# TechLatam architecture (summary)
+# techlatam architecture (summary)
 
 **Flow:** daily ingestion → normalize/dedup → rule-based parsing → eligibility → Postgres → ranking per user → MCP tools, HTTP API and static website.
 

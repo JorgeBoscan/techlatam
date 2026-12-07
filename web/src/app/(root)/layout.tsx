@@ -6,8 +6,8 @@ import { fontVariableClasses } from "@/fonts/fonts";
 import { brandIcons } from "@/lib/seo/brand-icons";
 
 export const metadata: Metadata = {
-  title: "TechLatam",
-  description: "TechLatam website skeleton.",
+  title: "techlatam",
+  description: "techlatam website skeleton.",
   ...brandIcons,
 };
 

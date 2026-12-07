@@ -3,11 +3,11 @@ title: Privacy policy
 updated: "[PUBLICATION DATE]"
 ---
 
-# TechLatam privacy policy
+# techlatam privacy policy
 
 **Last updated:** [PUBLICATION DATE]
 
-TechLatam (`techlatam.dev`) is a free service that shows tech job openings to people in Latin America and ranks them against their profile. This policy explains what data we process, why, who we share it with, how long we keep it and how to use your rights.
+techlatam (`techlatam.dev`) is a free service that shows tech job openings to people in Latin America and ranks them against their profile. This policy explains what data we process, why, who we share it with, how long we keep it and how to use your rights.
 
 ## 1. Controller
 

@@ -13,7 +13,7 @@ import { blockWebGL } from "../rows/landing-hero";
 const ROUTE = "/en";
 const SCENE_MS = 5000;
 
-const stage = (page: Page): Locator => page.getByRole("region", { name: "Animated demo of how TechLatam works" });
+const stage = (page: Page): Locator => page.getByRole("region", { name: "Animated demo of how techlatam works" });
 const counter = (page: Page, n: number): Locator => stage(page).getByText(`${String(n)} / 5`);
 const chapter = (page: Page, n: number): Locator => stage(page).getByRole("button", { name: `Scene ${String(n)}:` });
 // One fixed name for both states: the state is `aria-pressed`, not the label (WCAG 4.1.2 for toggles).
@@ -23,7 +23,7 @@ const toggleButton = (page: Page): Locator => stage(page).getByRole("button", { 
 const NOT_A_JOB_LINE = /^(3 new|Name|Spanish|source:)/;
 
 /** What each scene shows, to tell the scenes apart by content and not only by the counter. */
-const SCENE_MARKERS = ["via Greenhouse", "Eligible from", "CV.pdf", "Today", "What’s new for me on TechLatam today?"];
+const SCENE_MARKERS = ["via Greenhouse", "Eligible from", "CV.pdf", "Today", "What’s new for me on techlatam today?"];
 
 /** Number of CSS animations of the stage that are running right now. */
 const runningAnimations = (page: Page): Promise<number> =>

@@ -1,11 +1,11 @@
 {
   "title": "Connect your AI",
-  "intro": "Use TechLatam from any AI assistant that supports MCP: Claude, ChatGPT, Codex, Cursor and others. Your assistant reads your CV on your side; TechLatam only receives your profile.",
+  "intro": "Use techlatam from any AI assistant that supports MCP: Claude, ChatGPT, Codex, Cursor and others. Your assistant reads your CV on your side; techlatam only receives your profile.",
   "quickStart": {
     "heading": "Quick start",
     "step1": "Create a token below. It's shown once. Already have one? Use Setup steps.",
     "step2": "Pick your assistant in the same window and copy its setup, with the token already filled in. Works with Claude Desktop, Claude Code, OpenAI ChatGPT, OpenAI Codex, Cursor and any other MCP client.",
-    "step3": "Ask: \"Read my CV and set my TechLatam profile\", then \"What's new for me today?\""
+    "step3": "Ask: \"Read my CV and set my techlatam profile\", then \"What's new for me today?\""
   },
   "tools": {
     "heading": "Tools",
@@ -65,14 +65,14 @@
     "placeholderIntro": "Pick your assistant and copy its setup. Replace YOUR_TOKEN with your token. Lost it? Revoke it and create a new one.",
     "filledIntro": "The token is already filled in below. Copy the block for your assistant.",
     "envNote": "Then set the token in your environment:",
-    "chatgptWebNote": "ChatGPT on the web connects by signing in with your TechLatam account, coming after the first release.",
-    "ask": "Then ask your assistant: \"Read my CV and set my TechLatam profile\".",
+    "chatgptWebNote": "ChatGPT on the web connects by signing in with your techlatam account, coming after the first release.",
+    "ask": "Then ask your assistant: \"Read my CV and set my techlatam profile\".",
     "copied": "Copied",
     "copyFailed": "Your browser blocked copying. The block is selected — press Ctrl+C (or Cmd+C) to copy it.",
     "close": "Close",
     "claudeDesktop": {
       "tab": "Claude Desktop",
-      "intro": "In Claude Desktop: Customize → Connectors → + Add → Add custom connector. Name it TechLatam and use:"
+      "intro": "In Claude Desktop: Customize → Connectors → + Add → Add custom connector. Name it techlatam and use:"
     },
     "claudeCode": {
       "tab": "Claude Code",

@@ -1,7 +1,7 @@
 {
   "howItWorks": {
     "title": "Cómo funciona",
-    "description": "Cómo TechLatam reúne las ofertas de empleo, decide a cuáles puedes postular y explica cada puntaje.",
+    "description": "Cómo techlatam reúne las ofertas de empleo, decide a cuáles puedes postular y explica cada puntaje.",
     "eyebrow": "Cómo funciona",
     "heading": "De las fuentes públicas a empleos a los que realmente puedes postular.",
     "intro": "Sin magia ni caja negra. Cinco pasos, todos verificables.",
@@ -20,7 +20,7 @@
       },
       "assistant": {
         "title": "Tu propio asistente hace el razonamiento",
-        "body": "Conecta TechLatam a cualquier asistente que soporte MCP. Lee tu CV de tu lado y nos envía solo tu perfil; luego nos pide tu lista cuando quieras."
+        "body": "Conecta techlatam a cualquier asistente que soporte MCP. Lee tu CV de tu lado y nos envía solo tu perfil; luego nos pide tu lista cuando quieras."
       },
       "apply": {
         "title": "Postulas tú, siempre",
@@ -45,12 +45,12 @@
   },
   "faq": {
     "title": "Preguntas y respuestas",
-    "description": "Cuánto cuesta TechLatam, qué guarda, de dónde vienen los empleos, cómo funciona el ranking y cómo eliminar tu cuenta.",
+    "description": "Cuánto cuesta techlatam, qué guarda, de dónde vienen los empleos, cómo funciona el ranking y cómo eliminar tu cuenta.",
     "heading": "Preguntas y respuestas",
     "intro": "Respuestas cortas, con un enlace a la página que lo dice completo.",
     "items": {
       "free": {
-        "question": "¿TechLatam es gratis?",
+        "question": "¿techlatam es gratis?",
         "answer": "Sí. No hay planes de pago, ni pruebas, ni pagos de ningún tipo en ninguna parte del servicio."
       },
       "data": {
@@ -88,11 +88,11 @@
   },
   "sources": {
     "title": "Fuentes",
-    "description": "Los portales de empleo y portales de empresas que TechLatam lee, cómo se acredita cada uno y qué no usamos deliberadamente.",
+    "description": "Los portales de empleo y portales de empresas que techlatam lee, cómo se acredita cada uno y qué no usamos deliberadamente.",
     "heading": "De dónde vienen nuestros empleos",
     "intro": "Solo usamos fuentes cuyos términos lo permiten. Cada empleo enlaza a la página de la que viene, y nunca republicamos descripciones completas.",
     "table": {
-      "caption": "Fuentes que lee TechLatam",
+      "caption": "Fuentes que lee techlatam",
       "source": "Fuente",
       "type": "Tipo",
       "credit": "Cómo la acreditamos"
@@ -130,8 +130,8 @@
   "legal": {
     "documentsLabel": "Documentos legales",
     "sectionsLabel": "Secciones de este documento",
-    "privacyDescription": "Cómo TechLatam recopila, usa y protege tus datos, y los derechos de privacidad disponibles para ti.",
-    "termsDescription": "Los términos de servicio para usar TechLatam: qué hace el servicio y qué nunca hace.",
+    "privacyDescription": "Cómo techlatam recopila, usa y protege tus datos, y los derechos de privacidad disponibles para ti.",
+    "termsDescription": "Los términos de servicio para usar techlatam: qué hace el servicio y qué nunca hace.",
     "tabs": {
       "privacy": "Política de privacidad",
       "terms": "Términos de uso",
@@ -150,9 +150,9 @@
   },
   "maintenance": {
     "title": "Volvemos pronto",
-    "description": "TechLatam está en pausa por un tiempo.",
+    "description": "techlatam está en pausa por un tiempo.",
     "heading": "Volvemos pronto",
-    "body": "TechLatam está en pausa por un tiempo. Tus datos están a salvo y no se pierde nada.",
+    "body": "techlatam está en pausa por un tiempo. Tus datos están a salvo y no se pierde nada.",
     "rights": "Todavía puedes gestionar tu cuenta desde el menú de tu cuenta: configuración, descargar tus datos o eliminar tu cuenta.",
     "contact": "Preguntas:",
     "headerLabel": "Mientras estamos en pausa",

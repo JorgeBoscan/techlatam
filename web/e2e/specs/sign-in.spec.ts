@@ -193,7 +193,7 @@ async function expectDisplayHeading(page: Page, size: string): Promise<void> {
 test.describe("the sign-in page follows SignIn.dc.html", () => {
   test("the card, heading and Google button match the design", async ({ page }) => {
     await page.goto("/en/sign-in");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to TechLatam");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to techlatam");
     await expectCardGeometry(page, 440);
     await expectDisplayHeading(page, "28px");
     const colors = await tokenColors(page);
@@ -380,7 +380,7 @@ async function openSignIn(page: Page, theme: (typeof THEMES)[number]): Promise<v
   }, theme);
   await page.emulateMedia({ colorScheme: theme });
   await page.goto("/en/sign-in");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to TechLatam");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to techlatam");
 }
 
 /** Lowest text contrast in `main` (WCAG 1.4.3, 4.5:1 for these sizes), over the card's own backdrop. */
@@ -536,7 +536,7 @@ for (const [path, label, waitlisted] of [
     await page.goto(path);
     // The waitlist replaces the sign-in card once the session answers, so wait for the one this case is about.
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      waitlisted ? "Thanks for signing up" : "Sign in to TechLatam",
+      waitlisted ? "Thanks for signing up" : "Sign in to techlatam",
     );
     const phone = isPhone(page);
     const width = page.viewportSize()?.width ?? 0;

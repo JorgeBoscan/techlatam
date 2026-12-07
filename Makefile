@@ -1,4 +1,4 @@
-# TechLatam — see AGENTS.md "Commands" and kitty-specs/.../quickstart.md.
+# techlatam — see AGENTS.md "Commands" and kitty-specs/.../quickstart.md.
 SHELL := /usr/bin/env bash
 
 # Load .env if present, so targets work without the caller exporting

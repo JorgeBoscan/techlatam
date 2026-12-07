@@ -21,6 +21,8 @@ type Role = components["schemas"]["Session"]["role"];
 export interface Identity {
   readonly id: string;
   readonly email: string;
+  /** Set only on a public page while the session is verified from the display hint (the email is not known yet). */
+  readonly initial?: string | undefined;
 }
 
 /**

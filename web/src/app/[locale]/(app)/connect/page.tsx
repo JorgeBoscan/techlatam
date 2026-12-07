@@ -40,7 +40,7 @@ export default async function ConnectPage({
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 py-6 min-[641px]:px-6 min-[641px]:py-8">
-      {/* WebApplication's other natural home (T057 step 1): this is where a visitor connects TechLatam as a tool. */}
+      {/* WebApplication's other natural home (T057 step 1): this is where a visitor connects techlatam as a tool. */}
       <JsonLd data={webApplicationJsonLd(`/${locale}/connect`)} />
       <div className="flex flex-wrap items-start gap-8">
         <DocsNav locale={locale} />

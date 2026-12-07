@@ -44,7 +44,7 @@ describe("AppHeader", () => {
   // Today.dc.html: the wordmark links to the landing page (Main.dc.html), not to Today.
   it("the logo links to the landing page", () => {
     renderHeader();
-    expect(screen.getByRole("link", { name: "TechLatam home" }).getAttribute("href")).toBe("/en");
+    expect(screen.getByRole("link", { name: "techlatam home" }).getAttribute("href")).toBe("/en");
   });
 
   it("the current nav item is 600 ink with an accent underline and aria-current; the others 500 muted", () => {
@@ -113,7 +113,7 @@ describe("MobileMenuPanel (the signed-in drawer)", () => {
     renderPanel();
     const dialog = screen.getByRole("dialog", { name: "Menu" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(within(dialog).getByRole("link", { name: "TechLatam home" }).getAttribute("href")).toBe("/en");
+    expect(within(dialog).getByRole("link", { name: "techlatam home" }).getAttribute("href")).toBe("/en");
     expect(within(dialog).getByRole("button", { name: "Close menu" })).toBeDefined();
     expect(within(dialog).getByText("ana@example.test")).toBeDefined();
     const nav = within(dialog).getByRole("navigation", { name: "Menu" });

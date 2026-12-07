@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { emptyProfile } from "@/app/[locale]/(app)/profile/profile-form-state";
 import { apiClient, ApiError } from "@/lib/api-client";
+import { clearSessionHint } from "@/lib/auth/session-hint";
 import { keys } from "@/lib/queries/keys";
 import type { components, operations } from "@/types/api";
 
@@ -150,6 +151,7 @@ export function useDeleteAccount(): UseMutationResult<undefined, Error, void> {
     mutationFn: () => apiClient.request("/v1/me", "delete"),
     onSuccess: () => {
       queryClient.clear();
+      clearSessionHint();
     },
   });
 }

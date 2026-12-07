@@ -23,7 +23,7 @@ test.describe("with JavaScript", () => {
     expect(new URL(page.url()).pathname).toBe("/");
     await expect(page.getByText(CHOOSER_TEXT)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^Continue in / })).toHaveCount(0);
-    expect(await page.locator("body").innerText()).not.toContain("TechLatam");
+    expect(await page.locator("body").innerText()).not.toContain("techlatam");
     release();
     await expect(page).toHaveURL(/\/es$/);
   });

@@ -42,9 +42,9 @@
   "connectAi": {
     "eyebrow": "For your AI assistant",
     "heading": "Ask “what’s new for me today?”",
-    "body": "Connect TechLatam to Claude, ChatGPT, Codex, Cursor or any assistant that supports MCP with one link. Your assistant reads your CV on your side and sends only your profile.",
+    "body": "Connect techlatam to Claude, ChatGPT, Codex, Cursor or any assistant that supports MCP with one link. Your assistant reads your CV on your side and sends only your profile.",
     "cta": "Connect your AI",
-    "demoPrompt": "What’s new for me on TechLatam today?",
+    "demoPrompt": "What’s new for me on techlatam today?",
     "demoLead": "Two new jobs match your profile:",
     "demoJob1Title": "1. Backend role",
     "demoJob1Detail": ", Company A · score 82 · remote, Chile eligible",
@@ -54,7 +54,7 @@
     "demoCommand": "claude mcp add --transport http techlatam {mcpUrl}"
   },
   "why": {
-    "eyebrow": "Why TechLatam",
+    "eyebrow": "Why techlatam",
     "heading": "Built for how hiring works from Latin America.",
     "cards": {
       "card1": {
@@ -120,7 +120,7 @@
     "cta": "Get started free"
   },
   "meta": {
-    "title": "TechLatam — Tech jobs you can actually take from Latin America",
+    "title": "techlatam — Tech jobs you can actually take from Latin America",
     "description": "Remote jobs worldwide that accept your country, plus local jobs in the region. Ranked against your profile every day, free, with every source shown."
   }
 }

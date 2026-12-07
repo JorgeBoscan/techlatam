@@ -2,6 +2,7 @@ import { setSessionToken } from "@/lib/api-client";
 
 import { type AuthConfig, readAuthConfig, tokenEndpoint } from "./config";
 import { clearPending } from "./pending";
+import { clearSessionHint } from "./session-hint";
 import { REFRESH_TOKEN_KEY } from "./stored-session";
 
 // The ID token lives in this module's memory only and is handed to the API client; the API checks the ID token, so the
@@ -98,6 +99,7 @@ export function clear(): void {
   refreshTimer = undefined;
   setSessionToken(undefined);
   sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  clearSessionHint();
   clearPending();
 }
 

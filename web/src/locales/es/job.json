@@ -50,7 +50,7 @@
     "source": "Fuente: {name} · {attribution} · obtenida {date}",
     "sourcePhone": "{name} · {attribution} · obtenida {date}",
     "applyKit": "Kit de postulación",
-    "applyKitIntro": "Prepárate aquí y luego postula en la publicación oficial. TechLatam nunca envía postulaciones.",
+    "applyKitIntro": "Prepárate aquí y luego postula en la publicación oficial. techlatam nunca envía postulaciones.",
     "openOfficialPosting": "Abrir la publicación oficial",
     "markApplied": "Marcar como postulada"
   },

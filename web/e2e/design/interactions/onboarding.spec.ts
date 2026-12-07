@@ -16,7 +16,7 @@ import {
 // cards, the tag fields, Skip for now and Continue. Reached as the blank account (see ../rows/onboarding.ts).
 const ROUTE = "/en/onboarding";
 const open = (page: Page): Promise<void> => openAsBlankAccount(page, ROUTE);
-const radio = (page: Page, name: string) => page.getByRole("radio", { name });
+const radio = (page: Page, name: string | RegExp) => page.getByRole("radio", { name });
 
 test.describe("Onboarding step 1: the method cards", () => {
   test("choosing a method moves the one selection and swaps the panel, in both directions", async ({ page }) => {
@@ -40,21 +40,27 @@ test.describe("Onboarding step 1: the method cards", () => {
 
   test("the upload card is drawn but disabled: after v0 nothing reads a CV", async ({ page }) => {
     await open(page);
-    const upload = radio(page, "Upload your CV (after v0)");
+    const upload = radio(page, /^Upload your CV/);
     await expect(upload).toBeDisabled();
     await expect(page.locator("input[type=file]")).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Profile setup method" }).getByRole("radio")).toHaveCount(4);
   });
 
-  test("the whole card is the tap area: a click on its hint text selects it, and its hit area is measured", async ({
+  test("the whole card is the tap area: a click on its corner selects it, and its hit area is measured", async ({
     page,
   }) => {
     await open(page);
     for (const name of ["Fill a short form", "Paste a profile", "Connect your AI assistant"]) {
       await expectTapArea(radio(page, name).locator("xpath=ancestor::label[1]"), 44, 160);
     }
-    await page.getByText("Ask any AI to turn your CV into a profile with our prompt, then paste it.").click();
+    await radio(page, "Paste a profile")
+      .locator("xpath=ancestor::label[1]")
+      .click({ position: { x: 20, y: 20 } });
     await expect(radio(page, "Paste a profile")).toBeChecked();
+    // Only the selected method's description shows, in one line under the cards (maintainer, 2026-12-06).
+    await expect(
+      page.getByText("Paste a profile: Ask any AI to turn your CV into a profile with our prompt, then paste it."),
+    ).toBeVisible();
   });
 
   test("arrow keys move the selection between the enabled cards, as a radio group does", async ({ page }) => {

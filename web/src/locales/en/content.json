@@ -1,7 +1,7 @@
 {
   "howItWorks": {
     "title": "How it works",
-    "description": "How TechLatam collects job openings, decides which ones you can apply to, and explains every score.",
+    "description": "How techlatam collects job openings, decides which ones you can apply to, and explains every score.",
     "eyebrow": "How it works",
     "heading": "From public job feeds to jobs you can actually take.",
     "intro": "No magic and no black box. Five steps, all of them checkable.",
@@ -20,7 +20,7 @@
       },
       "assistant": {
         "title": "Your own assistant does the reasoning",
-        "body": "Connect TechLatam to any assistant that supports MCP. It reads your CV on your side and sends us only your profile, then asks us for your list whenever you want it."
+        "body": "Connect techlatam to any assistant that supports MCP. It reads your CV on your side and sends us only your profile, then asks us for your list whenever you want it."
       },
       "apply": {
         "title": "You apply, always",
@@ -45,12 +45,12 @@
   },
   "faq": {
     "title": "Questions and answers",
-    "description": "What TechLatam costs, what it stores, where the jobs come from, how the ranking works and how to delete your account.",
+    "description": "What techlatam costs, what it stores, where the jobs come from, how the ranking works and how to delete your account.",
     "heading": "Questions and answers",
     "intro": "Short answers, with a link to the page that says it in full.",
     "items": {
       "free": {
-        "question": "Is TechLatam free?",
+        "question": "Is techlatam free?",
         "answer": "Yes. There are no paid plans, no trials and no payments of any kind anywhere in the service."
       },
       "data": {
@@ -88,11 +88,11 @@
   },
   "sources": {
     "title": "Sources",
-    "description": "The job boards and company job boards TechLatam reads, how each one is credited, and what we deliberately do not use.",
+    "description": "The job boards and company job boards techlatam reads, how each one is credited, and what we deliberately do not use.",
     "heading": "Where our jobs come from",
     "intro": "We only use sources whose terms allow it. Every job links to the page it came from, and we never republish full descriptions.",
     "table": {
-      "caption": "Sources TechLatam reads",
+      "caption": "Sources techlatam reads",
       "source": "Source",
       "type": "Type",
       "credit": "How we credit it"
@@ -130,8 +130,8 @@
   "legal": {
     "documentsLabel": "Legal documents",
     "sectionsLabel": "Sections in this document",
-    "privacyDescription": "How TechLatam collects, uses and protects your data, and the privacy rights available to you.",
-    "termsDescription": "The terms of service for using TechLatam: what the service does, and what it never does.",
+    "privacyDescription": "How techlatam collects, uses and protects your data, and the privacy rights available to you.",
+    "termsDescription": "The terms of service for using techlatam: what the service does, and what it never does.",
     "tabs": {
       "privacy": "Privacy policy",
       "terms": "Terms of use",
@@ -150,9 +150,9 @@
   },
   "maintenance": {
     "title": "We will be back soon",
-    "description": "TechLatam is paused for a while.",
+    "description": "techlatam is paused for a while.",
     "heading": "We will be back soon",
-    "body": "TechLatam is paused for a while. Your data is safe, and nothing is lost.",
+    "body": "techlatam is paused for a while. Your data is safe, and nothing is lost.",
     "rights": "You can still manage your account from your account menu: settings, downloading your data or deleting your account.",
     "contact": "Questions:",
     "headerLabel": "While we are paused",

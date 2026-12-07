@@ -1,10 +1,10 @@
-# TechLatam — Architecture
+# techlatam — Architecture
 
 Status: Draft v3 · Last updated: 2026-11-28
 
 Related documents: [PRD](PRD.md) · [Agent rules](../AGENTS.md) · [Decisions](DECISIONS.md)
 
-This document describes **how** TechLatam is built. Product scope and acceptance criteria live in the PRD; feature numbers (F1–F22) refer to it.
+This document describes **how** techlatam is built. Product scope and acceptance criteria live in the PRD; feature numbers (F1–F22) refer to it.
 
 ---
 

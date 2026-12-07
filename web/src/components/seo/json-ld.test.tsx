@@ -20,7 +20,7 @@ describe("serializeJsonLd", () => {
     const data: JsonLdObject = {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: "TechLatam",
+      name: "techlatam",
       url: "https://techlatam.dev/en",
     };
     const parsed = JSON.parse(serializeJsonLd(data).replace(/\\u003c/g, "<")) as JsonLdObject;
@@ -33,7 +33,7 @@ describe("JsonLd", () => {
     const data: JsonLdObject = {
       "@context": "https://schema.org",
       "@type": "Organization",
-      name: "TechLatam",
+      name: "techlatam",
       url: "https://techlatam.dev",
     };
     const html = renderToStaticMarkup(<JsonLd data={data} />);

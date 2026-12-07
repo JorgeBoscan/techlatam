@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for coding agents working on **TechLatam**: an MCP-first job feed for people in Latin America (Go backend and MCP server, Next.js static website, PostgreSQL on Neon, AWS via Terraform). The project-specific rules come first; the general conventions at the end are shared with the other TechLatam repositories. If the two conflict, the project-specific rules win.
+Instructions for coding agents working on **techlatam**: an MCP-first job feed for people in Latin America (Go backend and MCP server, Next.js static website, PostgreSQL on Neon, AWS via Terraform). The project-specific rules come first; the general conventions at the end are shared with the other techlatam repositories. If the two conflict, the project-specific rules win.
 
 ## Documents
 - Product scope and acceptance criteria: [docs/PRD.md](docs/PRD.md)

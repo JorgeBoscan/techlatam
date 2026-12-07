@@ -20,7 +20,7 @@ const row: ScreenRow = {
       prepare: async (page: Page): Promise<void> => {
         await page.route("**/_next/static/**/*.js", (route) => route.abort());
         await page.reload();
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to TechLatam");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to techlatam");
         await expect(page.getByRole("status")).toHaveCount(0);
       },
     },

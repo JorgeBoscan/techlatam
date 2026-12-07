@@ -18,7 +18,7 @@ export function organizationJsonLd(): JsonLdObject {
   return {
     "@context": SCHEMA_ORG,
     "@type": "Organization",
-    name: "TechLatam",
+    name: "techlatam",
     url: siteOrigin(),
   };
 }
@@ -28,7 +28,7 @@ export function webSiteJsonLd(path: string): JsonLdObject {
   return {
     "@context": SCHEMA_ORG,
     "@type": "WebSite",
-    name: "TechLatam",
+    name: "techlatam",
     url: `${siteOrigin()}${path}`,
   };
 }
@@ -45,7 +45,7 @@ export function webApplicationJsonLd(path: string): JsonLdObject {
   return {
     "@context": SCHEMA_ORG,
     "@type": "WebApplication",
-    name: "TechLatam",
+    name: "techlatam",
     url: `${siteOrigin()}${path}`,
     applicationCategory: "BusinessApplication",
     operatingSystem: "Any",

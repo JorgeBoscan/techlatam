@@ -35,7 +35,7 @@ export function AnalysisHeadline({
   );
 }
 
-/** The Apply kit's intro and actions: TechLatam never submits an application, so every action only prepares. */
+/** The Apply kit's intro and actions: techlatam never submits an application, so every action only prepares. */
 export function ApplyKitBody({ job, locale }: { readonly job: Job; readonly locale: Locale }): ReactElement {
   return (
     <>

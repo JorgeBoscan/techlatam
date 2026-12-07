@@ -8,7 +8,7 @@ Decisions behind this page (maintainer, 2026-12-05/06): links to admin pages not
 
 Standing notes:
 
-- **Shell:** header, footer and tab bar are the shell's (`docs/design/checklists/Shell.md`); the wordmark is lower-case by the brand rule (`web/AGENTS.md`), so it differs from the reference's "TechLatam".
+- **Shell:** header, footer and tab bar are the shell's (`docs/design/checklists/Shell.md`); the wordmark is lower-case by the brand rule (`web/AGENTS.md`), so it differs from the reference's "techlatam".
 - **Site line height** is `normal` (`globals.css`), as the design draws it; Tailwind's `text-xs` / `text-sm` set their own line height, so the page uses `text-[12px]` / `text-[14px]`.
 - **Fonts:** real fonts (Space Grotesk, Inter), computed family `spaceGrotesk` in the browser.
 - **Reference vs source:** the reference image draws a card 4 px shorter than the source's own arithmetic gives (padding 48 + border 2 + 2 eyebrow lines 29 + gap 6 + value 36 + gap 6 + note 41.6 = 168.6; built 169.6). The source wins.

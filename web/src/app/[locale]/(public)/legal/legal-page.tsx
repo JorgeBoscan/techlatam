@@ -277,7 +277,7 @@ function groupBlocks(blocks: readonly Block[]): { lead: Block[]; sections: Secti
     const current = sections[sections.length - 1];
     if (block.kind === "heading" && block.level === 1) {
       // The page's h1 is the document title (Legal.dc.html: "Privacy policy"), drawn above; the file's own `# ...`
-      // heading ("TechLatam privacy policy") is not repeated.
+      // heading ("techlatam privacy policy") is not repeated.
       continue;
     }
     if (isSection(block)) {

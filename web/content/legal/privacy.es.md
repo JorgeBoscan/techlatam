@@ -3,11 +3,11 @@ title: Política de privacidad
 updated: "[FECHA DE PUBLICACIÓN]"
 ---
 
-# Política de privacidad de TechLatam
+# Política de privacidad de techlatam
 
 **Última actualización:** [FECHA DE PUBLICACIÓN]
 
-TechLatam (`techlatam.dev`) es un servicio gratuito que muestra ofertas de trabajo en tecnología a personas de Latinoamérica y las ordena según su perfil. Esta política explica qué datos tratamos, para qué, con quién los compartimos, cuánto tiempo los guardamos y cómo ejercer tus derechos.
+techlatam (`techlatam.dev`) es un servicio gratuito que muestra ofertas de trabajo en tecnología a personas de Latinoamérica y las ordena según su perfil. Esta política explica qué datos tratamos, para qué, con quién los compartimos, cuánto tiempo los guardamos y cómo ejercer tus derechos.
 
 ## 1. Responsable
 

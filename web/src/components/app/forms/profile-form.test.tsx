@@ -137,7 +137,7 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
     expect(screen.getByRole("radio", { name: "Fill a short form" })).not.toBeNull();
     expect(screen.getByRole("radio", { name: "Paste a profile" })).not.toBeNull();
     expect(screen.getByRole("radio", { name: "Connect your AI assistant" })).not.toBeNull();
-    const upload = screen.getByRole("radio", { name: "Upload your CV (after v0)" });
+    const upload = screen.getByRole("radio", { name: /^Upload your CV/ });
     expect((upload as HTMLInputElement).disabled).toBe(true);
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
@@ -158,8 +158,22 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
   it("keeps the whole card as the tap target: the card is the radio's label", async () => {
     const user = userEvent.setup();
     renderForm();
-    await user.click(screen.getByText("Ask any AI to turn your CV into a profile with our prompt, then paste it."));
+    await user.click(screen.getByText("Paste a profile"));
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Paste a profile" }).checked).toBe(true);
+  });
+
+  it("shows only the selected method's description, in one live line under the cards", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    expect(screen.queryByText("Ask any AI to turn your CV into a profile with our prompt, then paste it.")).toBeNull();
+    await user.click(screen.getByText("Paste a profile"));
+    const detail = screen.getByText("Ask any AI to turn your CV into a profile with our prompt, then paste it.", {
+      exact: false,
+    });
+    expect(detail.getAttribute("aria-live")).toBe("polite");
+    expect(detail.textContent).toBe(
+      "Paste a profile: Ask any AI to turn your CV into a profile with our prompt, then paste it.",
+    );
   });
 
   it("draws languages as the design does, and says so when it cannot read one", async () => {

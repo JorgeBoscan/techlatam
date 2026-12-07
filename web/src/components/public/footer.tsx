@@ -34,7 +34,7 @@ const FOOTER_BAR = {
 
 /**
  * Footer (F9, docs/design: `<footer>` in every page): a `line` top border,
- * "TechLatam · Free · No trackers" on the left and the links on the right,
+ * "techlatam · Free · No trackers" on the left and the links on the right,
  * 14 px `muted`. Pushed to the bottom of a short page by the layout wrapper's
  * flex column (see (public)/layout.tsx), not by a fixed or 100vh height.
  *

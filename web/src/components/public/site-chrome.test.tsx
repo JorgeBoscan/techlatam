@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ApiClientModuleNs from "@/lib/api-client";
 import { ApiError } from "@/lib/api-client";
+import { readSessionHint, SESSION_HINT_KEY, writeSessionHint } from "@/lib/auth/session-hint";
 import { REFRESH_TOKEN_KEY } from "@/lib/auth/stored-session";
 
 import { SiteChrome } from "./site-chrome";
@@ -81,5 +82,46 @@ describe("SiteChrome", () => {
     render(page());
     expect(await screen.findByRole("link", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+  });
+});
+
+// The display hint (header delay fix, 2026-12-06): the signed-in header shows at once from a localStorage hint, and
+// the session is verified in the background.
+describe("SiteChrome display hint", () => {
+  it("the hint holds the signed-in flag, the initial and the role, and no email or token", async () => {
+    window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "refresh-token-value");
+    render(page());
+    await screen.findByRole("navigation", { name: "Primary" });
+    const stored = window.localStorage.getItem(SESSION_HINT_KEY) ?? "";
+    expect(JSON.parse(stored)).toEqual({ signedIn: true, initial: "A", role: "user" });
+    expect(stored).not.toContain("ana@example.test");
+    expect(stored).not.toContain("example");
+    expect(stored).not.toContain("refresh-token-value");
+  });
+
+  it("with a hint, the signed-in header renders before the session is verified", async () => {
+    window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stored");
+    writeSessionHint({ email: "ana@example.test", role: "user" });
+    restore.mockReturnValue(new Promise(() => undefined)); // the verify never finishes
+    render(page());
+    expect(await screen.findByRole("navigation", { name: "Primary" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^A/ }).textContent).toBe("A");
+  });
+
+  it("a 401 on the verify removes the hint and falls back to the public header", async () => {
+    window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stale");
+    writeSessionHint({ email: "ana@example.test", role: "user" });
+    request.mockRejectedValue(new ApiError(401, "unauthorized", "no"));
+    render(page());
+    expect(await screen.findByRole("link", { name: "Sign in" })).toBeTruthy();
+    expect(readSessionHint()).toBeUndefined();
+    expect(window.localStorage.getItem(SESSION_HINT_KEY)).toBeNull();
+  });
+
+  it("a garbled or email-carrying hint is not used", () => {
+    window.localStorage.setItem(SESSION_HINT_KEY, '{"signedIn":true,"initial":"ana@example.test","role":"user"}');
+    expect(readSessionHint()).toBeUndefined();
+    window.localStorage.setItem(SESSION_HINT_KEY, "not json");
+    expect(readSessionHint()).toBeUndefined();
   });
 });

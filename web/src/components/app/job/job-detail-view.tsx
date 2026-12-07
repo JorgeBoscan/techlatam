@@ -31,7 +31,7 @@ function errorMessage(locale: Locale, isNotFound: boolean, onRetry: () => void):
 /** Updates the browser tab title once the job is known (T078: a title for the tab and back-navigation). */
 function useJobDocumentTitle(title: string | undefined): void {
   useEffect(() => {
-    if (title) document.title = `${title} — TechLatam`;
+    if (title) document.title = `${title} — techlatam`;
   }, [title]);
 }
 

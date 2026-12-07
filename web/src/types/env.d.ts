@@ -16,7 +16,7 @@ declare namespace NodeJS {
      * C-011 check.
      */
     NEXT_PUBLIC_E2E_MOCK_BUILD?: string;
-    /** Base URL of the real TechLatam API. Required when `NEXT_PUBLIC_API_MOCK` is unset. */
+    /** Base URL of the real techlatam API. Required when `NEXT_PUBLIC_API_MOCK` is unset. */
     NEXT_PUBLIC_API_BASE_URL?: string;
     /** The site's own absolute origin (T053), used to build canonical URLs and hreflang alternates at build time. Defaults to the production domain when unset — see `lib/seo/site.ts`. */
     NEXT_PUBLIC_SITE_URL?: string;

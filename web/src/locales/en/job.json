@@ -50,7 +50,7 @@
     "source": "Source: {name} · {attribution} · retrieved {date}",
     "sourcePhone": "{name} · {attribution} · retrieved {date}",
     "applyKit": "Apply kit",
-    "applyKitIntro": "Prepare here, then apply on the official posting. TechLatam never submits applications.",
+    "applyKitIntro": "Prepare here, then apply on the official posting. techlatam never submits applications.",
     "openOfficialPosting": "Open official posting",
     "markApplied": "Mark as applied"
   },

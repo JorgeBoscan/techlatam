@@ -9,7 +9,7 @@ describe("FaqPage", () => {
     const { container } = render(page);
     expect(container.querySelectorAll("details")).toHaveLength(8);
     for (const question of [
-      "Is TechLatam free?",
+      "Is techlatam free?",
       "What do you store about me?",
       "Which countries does it cover?",
       "Where do the jobs come from?",

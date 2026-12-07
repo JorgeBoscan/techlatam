@@ -16,7 +16,7 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// siteURL is TechLatam's own site, named in every outbound request's
+// siteURL is techlatam's own site, named in every outbound request's
 // User-Agent alongside the operator contact (docs/ARCHITECTURE.md §6.1
 // "polite client"). It is fixed product identity -- like productID below
 // -- never a per-deployment setting, so it lives here rather than in
@@ -59,7 +59,7 @@ var ErrChallenge = errors.New("bot challenge page, not retried")
 // own, never a truncated body that would fail later as bad JSON or XML.
 var ErrTooLarge = errors.New("reply over the size cap")
 
-// Client is TechLatam's one outbound HTTP client for every source adapter
+// Client is techlatam's one outbound HTTP client for every source adapter
 // (docs/source-adapter-contract.md: "the client is supplied; an adapter never
 // constructs its own, never changes its limits, and never requests a URL
 // found inside a posting"). Every field is unexported and NewClient is
@@ -311,7 +311,7 @@ func (c *Client) checkRedirect(req *http.Request, via []*http.Request) error {
 // source operator (NFR-004, "0 requests exceed a source's published
 // rate"), so it must cover every request this Client ever makes,
 // including a retry after a 5xx or 429 -- a request a source still
-// receives and still counts. The two gates here are TechLatam's own
+// receives and still counts. The two gates here are techlatam's own
 // resource budget, not a promise to anyone outside it, and stay held
 // across every attempt of one Get call rather than being released and
 // re-acquired per attempt: doing that would let a retrying task lose its
@@ -357,7 +357,7 @@ func releaseSlot(gate chan struct{}) {
 	<-gate
 }
 
-// userAgent names this client, TechLatam's site, and the operator
+// userAgent names this client, techlatam's site, and the operator
 // contact Limits carries -- a request with no contact in its User-Agent
 // is impossible, because the contact comes from the same Limits every
 // Client is built from.

@@ -1,11 +1,11 @@
 {
   "title": "Conecte sua IA",
-  "intro": "Use o TechLatam a partir de qualquer assistente de IA compatível com MCP: Claude, ChatGPT, Codex, Cursor e outros. Seu assistente lê seu CV do seu lado; o TechLatam só recebe o seu perfil.",
+  "intro": "Use o techlatam a partir de qualquer assistente de IA compatível com MCP: Claude, ChatGPT, Codex, Cursor e outros. Seu assistente lê seu CV do seu lado; o techlatam só recebe o seu perfil.",
   "quickStart": {
     "heading": "Início rápido",
     "step1": "Crie um token abaixo. Ele aparece uma única vez. Já tem um? Use Passos de configuração.",
     "step2": "Escolha seu assistente na mesma janela e copie a configuração dele, com o token já preenchido. Funciona com Claude Desktop, Claude Code, OpenAI ChatGPT, OpenAI Codex, Cursor e qualquer outro cliente MCP.",
-    "step3": "Peça: «Leia meu CV e configure meu perfil no TechLatam» e depois «O que há de novo para mim hoje?»."
+    "step3": "Peça: «Leia meu CV e configure meu perfil no techlatam» e depois «O que há de novo para mim hoje?»."
   },
   "tools": {
     "heading": "Ferramentas",
@@ -65,14 +65,14 @@
     "placeholderIntro": "Escolha seu assistente e copie a configuração dele. Substitua YOUR_TOKEN pelo seu token. Perdeu? Revogue-o e crie um novo.",
     "filledIntro": "O token já está preenchido abaixo. Copie o bloco do seu assistente.",
     "envNote": "Depois defina o token no seu ambiente:",
-    "chatgptWebNote": "O ChatGPT na web se conecta entrando com sua conta do TechLatam, o que chega depois do primeiro lançamento.",
-    "ask": "Depois peça ao seu assistente: «Leia meu CV e configure meu perfil no TechLatam».",
+    "chatgptWebNote": "O ChatGPT na web se conecta entrando com sua conta do techlatam, o que chega depois do primeiro lançamento.",
+    "ask": "Depois peça ao seu assistente: «Leia meu CV e configure meu perfil no techlatam».",
     "copied": "Copiado",
     "copyFailed": "Seu navegador bloqueou a cópia. O bloco está selecionado: pressione Ctrl+C (ou Cmd+C) para copiar.",
     "close": "Fechar",
     "claudeDesktop": {
       "tab": "Claude Desktop",
-      "intro": "No Claude Desktop: Personalizar → Conectores → + Adicionar → Adicionar conector personalizado. Chame-o de TechLatam e use:"
+      "intro": "No Claude Desktop: Personalizar → Conectores → + Adicionar → Adicionar conector personalizado. Chame-o de techlatam e use:"
     },
     "claudeCode": {
       "tab": "Claude Code",
