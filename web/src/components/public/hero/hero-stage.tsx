@@ -203,10 +203,10 @@ export function HeroStage({ copy }: { readonly copy: HeroCopy }): React.ReactEle
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
         {!globeLive && <StaticGlobe />}
       </div>
-      <div className="absolute top-3.5 right-4 left-4 flex justify-center">
+      <div className="absolute top-10 right-4 left-4 flex justify-center">
         <span
           aria-live="polite"
-          className="inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-3 pl-1.5 text-[13px] font-semibold"
+          className="box-border inline-flex min-h-8 items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-3 pl-1.5 text-[13px] font-semibold"
         >
           <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent-text">
             {player.scene + 1} / {scenes.length}

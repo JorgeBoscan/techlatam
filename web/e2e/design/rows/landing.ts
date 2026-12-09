@@ -8,7 +8,7 @@ import type { ScreenRow } from "../lib/rows";
 // source's <details>).
 const row: ScreenRow = {
   screen: "landing",
-  design: "Main.dc.html",
+  design: "MainBg.dc.html",
   checklist: "Landing.md",
   reference: "Main.png",
   route: "/en",

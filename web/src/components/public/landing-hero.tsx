@@ -14,55 +14,60 @@ import { SessionLink } from "./session-link";
  */
 export function LandingHero({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <section className="overflow-hidden bg-bg">
-      <div className={`${css("hero")} mx-auto box-content max-w-[1200px] px-6 pt-14 pb-[72px]`}>
+    <section className="relative overflow-hidden bg-bg">
+      <div aria-hidden="true" className={`${css("dots")} pointer-events-none absolute inset-0`} />
+      <div className={`${css("hero")} relative z-[1] mx-auto box-content max-w-[1200px] px-6 pt-14 pb-[72px]`}>
         <div
-          className={`${css("herogrid")} ${css("herocard")} grid items-stretch overflow-hidden rounded-[18px] border border-border bg-panel`}
+          className={`${css("herogrid")} ${css("herocard")} grid items-stretch overflow-hidden rounded-[18px] border border-border`}
         >
-          <div className={`${css("htext")} box-border flex min-w-0 flex-col justify-center gap-6 px-12 py-14`}>
-            <span className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">
+          <div className={`${css("htext")} box-border flex min-w-0 flex-col px-10 pt-10`}>
+            <span className="box-border inline-flex min-h-8 items-center gap-2 self-start rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
               {t(locale, "landing", "hero.eyebrow")}
             </span>
-            <h1 className={`${css("h1")} m-0 font-display leading-[1.02] font-bold tracking-[-0.03em] text-text`}>
-              {t(locale, "landing", "hero.headingPrefix")}
-              <span className="text-accent-text">{t(locale, "landing", "hero.headingAccent")}</span>
-              {t(locale, "landing", "hero.headingSuffix")}
-            </h1>
-            <p className="m-0 max-w-[540px] text-[19px] leading-[1.55] text-muted">
-              {t(locale, "landing", "hero.body")}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <SessionLink
-                locale={locale}
-                className="box-border inline-flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-accent px-[22px] py-[15px] text-base font-semibold text-on-accent no-underline"
-                labels={{
-                  signedOut: t(locale, "landing", "hero.ctaSignIn"),
-                  signedIn: t(locale, "landing", "hero.ctaToday"),
-                }}
-                icon={
-                  <svg
-                    aria-hidden="true"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 12h8" />
-                  </svg>
-                }
-              />
-              <a
-                href="#ai"
-                className="box-border inline-flex min-h-[52px] items-center rounded-[12px] border border-border bg-surface px-[22px] py-[15px] text-base font-semibold text-text no-underline"
-              >
-                {t(locale, "landing", "hero.ctaConnectAi")}
-              </a>
+            <div className={`${css("hmid")} flex flex-1 flex-col justify-center gap-6 py-10`}>
+              <h1 className={`${css("h1")} m-0 font-display leading-[1.02] font-bold tracking-[-0.03em] text-text`}>
+                {t(locale, "landing", "hero.headingPrefix")}
+                <span className="text-accent-text">{t(locale, "landing", "hero.headingAccent")}</span>
+                {t(locale, "landing", "hero.headingSuffix")}
+              </h1>
+              <p className="m-0 max-w-[540px] text-[19px] leading-[1.55] text-muted">
+                {t(locale, "landing", "hero.body")}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <SessionLink
+                  locale={locale}
+                  className="box-border inline-flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-accent px-[22px] py-[15px] text-base font-semibold text-on-accent no-underline"
+                  labels={{
+                    signedOut: t(locale, "landing", "hero.ctaSignIn"),
+                    signedIn: t(locale, "landing", "hero.ctaToday"),
+                  }}
+                  icon={
+                    <svg
+                      aria-hidden="true"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 12h8" />
+                    </svg>
+                  }
+                />
+                <a
+                  href="#ai"
+                  className="box-border inline-flex min-h-[52px] items-center rounded-[12px] border border-border bg-surface px-[22px] py-[15px] text-base font-semibold text-text no-underline"
+                >
+                  {t(locale, "landing", "hero.ctaConnectAi")}
+                </a>
+              </div>
             </div>
-            <div className={`${css("checks")} flex flex-wrap gap-x-5 gap-y-2.5 text-sm text-muted`}>
+            <div
+              className={`${css("checks")} ${css("hfoot")} box-border flex flex-wrap content-center items-center gap-x-5 gap-y-1.5 text-sm text-muted`}
+            >
               <CheckItem text={t(locale, "landing", "hero.checkNoCv")} />
               <CheckItem text={t(locale, "landing", "hero.checkNoTrackers")} />
               <CheckItem text={t(locale, "landing", "hero.checkNoAutoApply")} />

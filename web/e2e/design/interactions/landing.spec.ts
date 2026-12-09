@@ -80,7 +80,7 @@ test.describe("calls to action navigate", () => {
     { name: "How we credit them", scope: '[aria-label="Where jobs come from"]', href: "/en/sources" },
     { name: "Connect your AI", scope: "#ai", href: "/en/connect" },
     { name: "View posting", scope: '[aria-label="Why techlatam"]', href: "/en/sign-in" },
-    { name: "All countries", scope: "#countries", href: "/en/countries" },
+    { name: "See all", scope: "#countries", href: "/en/countries" },
     { name: "Get started free", scope: "section:last-of-type", href: "/en/sign-in" },
   ];
   for (const { name, scope, href } of LINKS) {
@@ -162,7 +162,7 @@ for (const scheme of ["light", "dark"] as const) {
       "chat command": page.locator("#ai .font-mono").last(),
       "How we credit them": page.getByRole("link", { name: "How we credit them" }),
       "How it works eyebrow": page.locator("#how span").first(),
-      "All countries": page.locator("#countries").getByRole("link", { name: "All countries" }),
+      "more countries card": page.locator("#countries").getByRole("link", { name: "See all" }),
       "country card count": page.locator("#countries a span").nth(1),
       "FAQ question": page.locator("#faq summary").first(),
       "View posting": page.getByRole("link", { name: "View posting" }),

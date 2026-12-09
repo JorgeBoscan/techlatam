@@ -74,6 +74,10 @@
      --color-globe-land: the land points of the landing globe (Main.dc.html `_globePal.land`). */
   --color-scrim: rgb(20 22 26 / 45%);
   --color-globe-land: #8f8878;
+
+  /* Landing depth (MainBg.dc.html): the hero card's glow (accent at 13%) and the countries map dots (accent at 12%). */
+  --color-hero-glow: rgb(4 120 87 / 13%);
+  --color-map-dot: rgb(4 120 87 / 12%);
 }
 
 .dark {
@@ -111,6 +115,8 @@
 
   --color-scrim: rgb(0 0 0 / 60%);
   --color-globe-land: #46505f;
+  --color-hero-glow: rgb(4 120 87 / 13%);
+  --color-map-dot: rgb(4 120 87 / 12%);
 }
 
 /*
@@ -152,5 +158,7 @@
     --color-google-surface: #ffffff;
     --color-scrim: rgb(0 0 0 / 60%);
     --color-globe-land: #46505f;
+    --color-hero-glow: rgb(4 120 87 / 13%);
+    --color-map-dot: rgb(4 120 87 / 12%);
   }
 }

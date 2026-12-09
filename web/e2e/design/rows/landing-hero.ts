@@ -45,7 +45,7 @@ export async function blockWebGL(page: Page): Promise<void> {
 
 const row: ScreenRow = {
   screen: "landing-hero",
-  design: "Main.dc.html",
+  design: "MainBg.dc.html",
   checklist: "LandingHero.md",
   reference: "Main.png",
   route: "/en",

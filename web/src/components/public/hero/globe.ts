@@ -30,7 +30,7 @@ type View = readonly [number, number, number, number, number, number, number];
 const VIEWS: readonly View[] = [
   [0.62, 1, 1, -0.1, 1, -12, -60],
   [1.35, 1, 0.3, -0.55, 0.15, -14, -66],
-  [0.8, 0.32, 1, 0, 1, -18, -64],
+  [1.05, 0.4, 1, 0, 1, -18, -64],
 ];
 const START_VIEW: View = [0.74, 1, 1, 0, 1, -18, -64];
 const PHONE_MAX_PX = 640; // the design's phone breakpoint
