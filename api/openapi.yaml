@@ -232,6 +232,13 @@ components:
           type: string
           maxLength: 500
           description: The user's own discard reason; only with `discarded`, only to its owner.
+        reported_at:
+          type: string
+          format: date-time
+          description: >-
+            When the signed-in user reported this job (F14); absent when they
+            have not. One report per user per job. Only `GET /v1/jobs/{id}` and
+            the Apply kit's `job` fill it, never a list.
         # Parsed facts (job_features), each absent when unknown. location is
         # the source's own place text: third-party data, sanitized and capped.
         work_mode: { type: string, enum: [remote, hybrid, onsite] }
@@ -506,7 +513,6 @@ components:
       required: [problem]
       properties:
         problem: { $ref: '#/components/schemas/ReportProblem' }
-        note: { type: string, maxLength: 500 }
     JobReportFiled:
       type: object
       additionalProperties: false
@@ -1354,7 +1360,8 @@ paths:
       tags: [jobs]
       operationId: createJobReport
       summary: >-
-        Report a job as wrong (F14). The report keeps a copy of the job as it
+        Report a job as wrong (F14), with one of the listed reasons and no free
+        text. One report per user per job. The report keeps a copy of the job as it
         looks now. `closed` and `location` reports also hide the job from the
         reporter's own lists, and only theirs.
       security: [{ cognitoSession: [] }, { personalToken: [] }]
@@ -1377,6 +1384,14 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: >-
+            `error.code` `already_reported` when the user already reported this
+            job (one report per user per job), or `profile_required` when the
+            user has no profile yet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 

@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
-import { handleListAdminReports } from "@/lib/api-mock/reports";
+import { handleCreateReport, handleListAdminReports } from "@/lib/api-mock/reports";
 import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock/store";
 
 import { ReportJob } from "./report-dialog";
@@ -22,11 +22,11 @@ const PROBLEMS = [
   ["Other", "other"],
 ] as const;
 
-function renderReport(goToList = vi.fn()): { goToList: ReturnType<typeof vi.fn> } {
+function renderReport(goToList = vi.fn(), reportedAt?: string): { goToList: ReturnType<typeof vi.fn> } {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ReportJob jobId={JOB_ID} locale="en" goToList={goToList} />
+      <ReportJob jobId={JOB_ID} locale="en" goToList={goToList} reportedAt={reportedAt} />
     </QueryClientProvider>,
   );
   return { goToList };
@@ -58,7 +58,7 @@ describe("ReportJob (JobDetail.dc.html 'Something wrong?', ReportDialog.dc.html)
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("draws the dialog's title, intro, seven problems in order, details, note and buttons", async () => {
+  it("draws the dialog's title, intro, seven problems in order, the note and buttons, and no details field", async () => {
     const user = userEvent.setup();
     renderReport();
     await openDialog(user);
@@ -68,7 +68,8 @@ describe("ReportJob (JobDetail.dc.html 'Something wrong?', ReportDialog.dc.html)
     expect(screen.getAllByRole("radio").map((radio) => radio.parentElement?.textContent)).toEqual(
       PROBLEMS.map(([label]) => label),
     );
-    expect(screen.getByLabelText("Details (optional)")).toBeTruthy();
+    expect(screen.queryByLabelText("Details (optional)")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(
       screen.getByText("Jobs reported as closed or not eligible disappear from your list right away."),
     ).toBeTruthy();
@@ -97,15 +98,6 @@ describe("ReportJob (JobDetail.dc.html 'Something wrong?', ReportDialog.dc.html)
     });
   });
 
-  it("caps the details at 500 characters", async () => {
-    const user = userEvent.setup();
-    renderReport();
-    await openDialog(user);
-    await user.click(screen.getByLabelText("Details (optional)"));
-    await user.paste("a".repeat(600));
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Details (optional)").value).toHaveLength(500);
-  });
-
   it("goes back to the list when the report hides the job", async () => {
     const user = userEvent.setup();
     const { goToList } = renderReport();
@@ -123,9 +115,39 @@ describe("ReportJob (JobDetail.dc.html 'Something wrong?', ReportDialog.dc.html)
     await openDialog(user);
     await user.click(screen.getByRole("radio", { name: "Wrong salary" }));
     await user.click(screen.getByRole("button", { name: "Send report" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Thanks. Your report was sent.");
+    expect((await screen.findByRole("status")).textContent).toMatch(/^You reported this job on /);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Report this job" })).toHaveProperty("disabled", true);
     expect(goToList).not.toHaveBeenCalled();
+  });
+
+  it("shows the reported state, with the date and a disabled button, when the job was already reported", () => {
+    renderReport(vi.fn(), "2026-12-04T09:30:00Z");
+    expect(screen.getByRole("status").textContent).toBe("You reported this job on Dec 4, 2026.");
+    expect(screen.getByRole("button", { name: "Report this job" })).toHaveProperty("disabled", true);
+  });
+
+  it("lands in the reported state, not a raw error, when the server says it was already reported (409)", async () => {
+    const user = userEvent.setup();
+    renderReport();
+    await openDialog(user);
+    await user.click(screen.getByRole("radio", { name: "Wrong salary" }));
+    setMockRouteFailure("POST /v1/jobs/{id}/reports", { status: 409, code: "already_reported" });
+    await user.click(screen.getByRole("button", { name: "Send report" }));
+    expect((await screen.findByRole("status")).textContent).toBe("You already reported this job.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Report this job" })).toHaveProperty("disabled", true);
+  });
+
+  it("refuses a second report of the same job in the mock, like the API", async () => {
+    const user = userEvent.setup();
+    renderReport();
+    await openDialog(user);
+    await user.click(screen.getByRole("radio", { name: "Wrong salary" }));
+    await user.click(screen.getByRole("button", { name: "Send report" }));
+    await screen.findByRole("status");
+    expect(() => handleCreateReport(JOB_ID, { problem: "role" })).toThrow(/already reported/i);
   });
 
   it("shows the error and keeps the dialog open on 429, 409 and 404", async () => {

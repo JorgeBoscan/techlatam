@@ -74,7 +74,7 @@ export function JobDetailPhone({ job, locale }: { readonly job: Job; readonly lo
       <Section title={t(locale, "job", "detail.applyKit")}>
         <ApplyKitBody job={job} locale={locale} />
       </Section>
-      <ReportJob jobId={job.id} locale={locale} />
+      <ReportJob jobId={job.id} locale={locale} reportedAt={job.reported_at} />
       <div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] flex gap-2 border-t border-border bg-surface py-3">
         <OpenPostingLink job={job} label={t(locale, "job", "detail.openPosting")} size="large" tone="primary" />
         <SetStatusButton

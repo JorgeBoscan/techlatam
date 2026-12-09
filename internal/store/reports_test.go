@@ -140,10 +140,10 @@ func (r *reportsRig) job(title string) uuid.UUID {
 	return id
 }
 
-func (r *reportsRig) file(user, job uuid.UUID, problem, note string) reports.Filed {
+func (r *reportsRig) file(user, job uuid.UUID, problem string) reports.Filed {
 	r.t.Helper()
 
-	got, err := r.svc.File(context.Background(), user, job, problem, note)
+	got, err := r.svc.File(context.Background(), user, job, problem)
 	if err != nil {
 		r.t.Fatalf("File(%s): %v", problem, err)
 	}
@@ -161,7 +161,7 @@ func TestReports_SnapshotEqualsTheJobAtReportTime(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	filed := r.file(user, job, reports.ProblemSalary, "pay is wrong")
+	filed := r.file(user, job, reports.ProblemSalary)
 	if filed.Hidden {
 		t.Error("a salary report is hidden; only closed and location hide the job")
 	}
@@ -194,11 +194,11 @@ func TestReports_SnapshotEqualsTheJobAtReportTime(t *testing.T) {
 		t.Errorf("snapshot = %s", raw)
 	}
 
-	var status, note string
+	var status string
 	if err = r.pool.QueryRow(context.Background(),
-		"SELECT status, note FROM job_reports WHERE id = $1", filed.ID).Scan(&status, &note); err != nil ||
-		status != "open" || note != "pay is wrong" {
-		t.Errorf("status = %q, note = %q, err = %v", status, note, err)
+		"SELECT status FROM job_reports WHERE id = $1", filed.ID).Scan(&status); err != nil ||
+		status != "open" {
+		t.Errorf("status = %q, err = %v", status, err)
 	}
 }
 
@@ -209,10 +209,12 @@ func TestReports_GroupsCountReportsAndResolveClosesOnlyOneJob(t *testing.T) {
 	a, b := r.user(), r.user()
 	jobA, jobB := r.job("Job A"), r.job("Job B")
 
-	r.file(a, jobA, reports.ProblemSalary, "")
-	r.file(a, jobA, reports.ProblemSalary, "") // the same user twice: two reports
-	r.file(b, jobA, reports.ProblemRole, "")
-	r.file(b, jobB, reports.ProblemClosed, "")
+	c := r.user()
+
+	r.file(a, jobA, reports.ProblemSalary)
+	r.file(c, jobA, reports.ProblemSalary)
+	r.file(b, jobA, reports.ProblemRole)
+	r.file(b, jobB, reports.ProblemClosed)
 
 	groups, err := r.svc.ListGroups(ctx, true)
 	if err != nil || len(groups) != 2 {
@@ -251,7 +253,7 @@ func TestReports_ResolveAuditsInTheSameTransaction(t *testing.T) {
 	ctx := context.Background()
 	r := newReportsRig(t, 20)
 	user, job := r.user(), r.job("Job A")
-	r.file(user, job, reports.ProblemOther, "")
+	r.file(user, job, reports.ProblemOther)
 
 	// An admin id that is not a user makes the audit insert fail (foreign key): the update must roll back with it.
 	if err := r.svc.Resolve(ctx, uuid.New(), job, reports.OutcomeResolved); err == nil {
@@ -283,15 +285,16 @@ func TestReports_DailyCapAndAccountDeletion(t *testing.T) {
 	r := newReportsRig(t, 2)
 	user, other, job := r.user(), r.user(), r.job("Job A")
 
-	r.file(user, job, reports.ProblemSalary, "")
-	r.file(user, job, reports.ProblemRole, "")
+	job2, job3 := r.job("Job B"), r.job("Job C")
+
+	r.file(user, job, reports.ProblemSalary)
+	r.file(user, job2, reports.ProblemRole)
 
 	if _, err := r.svc.File(
 		context.Background(),
 		user,
-		job,
+		job3,
 		reports.ProblemOther,
-		"",
 	); !errors.Is(
 		err,
 		reports.ErrLimit,
@@ -299,12 +302,44 @@ func TestReports_DailyCapAndAccountDeletion(t *testing.T) {
 		t.Errorf("third report: %v, want ErrLimit", err)
 	}
 
-	r.file(other, job, reports.ProblemOther, "") // the cap is per user
+	r.file(other, job, reports.ProblemOther) // the cap is per user
 
 	r.exec("DELETE FROM users WHERE id = $1", user)
 
 	if n := r.count("SELECT count(*) FROM job_reports"); n != 1 {
 		t.Errorf("reports after deleting the user = %d, want only the other user's", n)
+	}
+}
+
+// One report per user per job (data integrity): the second report by the same user is refused with
+// ErrAlreadyReported by the database's unique index, a different user can still report the job, and the refused
+// one does not use up the daily cap.
+func TestReports_OnePerUserPerJob(t *testing.T) {
+	ctx := context.Background()
+	r := newReportsRig(t, 2)
+	user, other, job, job2 := r.user(), r.user(), r.job("Job A"), r.job("Job B")
+
+	r.file(user, job, reports.ProblemSalary)
+
+	if _, err := r.svc.File(ctx, user, job, reports.ProblemRole); !errors.Is(err, reports.ErrAlreadyReported) {
+		t.Fatalf("second report on the same job: %v, want ErrAlreadyReported", err)
+	}
+
+	r.file(other, job, reports.ProblemRole) // a different user reports the same job
+
+	if n := r.count("SELECT count(*) FROM job_reports WHERE job_id = $1", job); n != 2 {
+		t.Errorf("reports on the job = %d, want one per user", n)
+	}
+
+	r.file(user, job2, reports.ProblemRole) // the refused repeat used no cap: this is the user's second of 2
+
+	got, err := r.jobs.Get(ctx, user, job, "en")
+	if err != nil || got.ReportedAt == nil {
+		t.Errorf("job for the reporter: ReportedAt = %v, err = %v, want the report date", got.ReportedAt, err)
+	}
+
+	if got, err = r.jobs.Get(ctx, r.user(), job, "en"); err != nil || got.ReportedAt != nil {
+		t.Errorf("job for someone else: ReportedAt = %v, err = %v, want none", got.ReportedAt, err)
 	}
 }
 
@@ -316,7 +351,6 @@ func TestReports_UnknownJobIsNotFound(t *testing.T) {
 		r.user(),
 		uuid.New(),
 		reports.ProblemSalary,
-		"",
 	); !errors.Is(
 		err,
 		jobs.ErrNotFound,

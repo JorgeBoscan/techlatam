@@ -285,7 +285,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report a job as wrong (F14). The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs. */
+        /** Report a job as wrong (F14), with one of the listed reasons and no free text. One report per user per job. The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs. */
         post: operations["createJobReport"];
         delete?: never;
         options?: never;
@@ -503,6 +503,11 @@ export interface components {
             status?: components["schemas"]["ApplicationStatus"];
             /** @description The user's own discard reason; only with `discarded`, only to its owner. */
             discard_reason?: string;
+            /**
+             * Format: date-time
+             * @description When the signed-in user reported this job (F14); absent when they have not. One report per user per job. Only `GET /v1/jobs/{id}` and the Apply kit's `job` fill it, never a list.
+             */
+            reported_at?: string;
             /** @enum {string} */
             work_mode?: "remote" | "hybrid" | "onsite";
             seniority?: string;
@@ -649,7 +654,6 @@ export interface components {
         };
         JobReportCreate: {
             problem: components["schemas"]["ReportProblem"];
-            note?: string;
         };
         JobReportFiled: {
             /** Format: uuid */
@@ -1634,6 +1638,15 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            /** @description `error.code` `already_reported` when the user already reported this job (one report per user per job), or `profile_required` when the user has no profile yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };

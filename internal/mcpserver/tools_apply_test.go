@@ -195,14 +195,14 @@ func TestReportJob_HidesForTheReporterOnlyAndRefusesBadInput(t *testing.T) {
 	}
 
 	salary := r.object(ToolReportJob, callTool(t, b, ToolReportJob,
-		map[string]any{"job_id": id.String(), "problem": "salary", "note": "pay is off"}))
+		map[string]any{"job_id": id.String(), "problem": "salary"}))
 	if salary["hidden"] != false {
 		t.Errorf("a salary report hides the job: %v", salary)
 	}
 
 	for name, args := range map[string]map[string]any{
 		"unknown problem": {"job_id": id.String(), "problem": "spam"},
-		"long note":       {"job_id": id.String(), "problem": "role", "note": strings.Repeat("x", 501)},
+		"a note":          {"job_id": id.String(), "problem": "role", "note": "pay is off"}, // no longer an input
 		"unknown job":     {"job_id": uuid.NewString(), "problem": "role"},
 	} {
 		if res := callTool(t, b, ToolReportJob, args); !res.IsError {
@@ -210,13 +210,23 @@ func TestReportJob_HidesForTheReporterOnlyAndRefusesBadInput(t *testing.T) {
 		}
 	}
 
-	// the daily cap is 3: b has filed one, so two more fit and the next is refused
-	for range 2 {
-		r.object(ToolReportJob, callTool(t, b, ToolReportJob, map[string]any{"job_id": id.String(), "problem": "role"}))
+	// One report per user per job: b already reported this job, so the repeat is the same tool error every time.
+	if res := callTool(t, b, ToolReportJob, map[string]any{"job_id": id.String(), "problem": "role"}); !res.IsError ||
+		!strings.Contains(strings.Join(texts(res), " "), "already_reported") {
+		t.Errorf("a repeat report: %v, want already_reported", texts(res))
 	}
 
-	if res := callTool(t, b, ToolReportJob, map[string]any{"job_id": id.String(), "problem": "role"}); !res.IsError ||
-		!strings.Contains(strings.Join(texts(res), " "), "most reports allowed") {
+	// the daily cap is 3: b has filed one (the repeat used none), so two more fit and the next is refused
+	for _, title := range []string{"Job two", "Job three"} {
+		other := r.seedJob(title, "Go")
+		r.object(
+			ToolReportJob,
+			callTool(t, b, ToolReportJob, map[string]any{"job_id": other.String(), "problem": "role"}),
+		)
+	}
+
+	if res := callTool(t, b, ToolReportJob, map[string]any{"job_id": r.seedJob("Job four", "Go").String(),
+		"problem": "role"}); !res.IsError || !strings.Contains(strings.Join(texts(res), " "), "most reports allowed") {
 		t.Errorf("over the cap: %v", texts(res))
 	}
 }

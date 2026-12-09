@@ -9,12 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
@@ -34,6 +33,9 @@ const (
 	ProblemOther     = "other"
 )
 
+// uniqueViolation is PostgreSQL's SQLSTATE for a duplicate key (job_reports_user_job_key).
+const uniqueViolation = "23505"
+
 // Outcomes an admin can close a group with; they are also the stored statuses.
 const (
 	OutcomeResolved    = "resolved"
@@ -41,10 +43,9 @@ const (
 	statusOpen         = "open"
 )
 
-// Limits: the note (NFR-003), the groups one admin list returns, and the job text kept in a snapshot (the same
-// limits the API puts on a job).
+// Limits: the groups one admin list returns, and the job text kept in a snapshot (the same limits the API puts on
+// a job).
 const (
-	maxNoteRunes        = 500
 	maxGroups           = 200
 	maxSnapshotTitle    = 300
 	maxSnapshotCompany  = 200
@@ -57,10 +58,12 @@ var Problems = []string{
 }
 
 var (
-	// ErrInvalid means the problem or the note is not valid.
+	// ErrInvalid means the problem is not valid.
 	ErrInvalid = errors.New("reports: invalid report")
 	// ErrLimit means the user already filed the day's cap of reports.
 	ErrLimit = errors.New("reports: daily limit reached")
+	// ErrAlreadyReported means the user already reported this job: one report per user per job.
+	ErrAlreadyReported = errors.New("reports: job already reported by this user")
 	// ErrNoReports means the job has no open report to close.
 	ErrNoReports = errors.New("reports: no open reports on this job")
 )
@@ -152,10 +155,11 @@ func Hides(problem string) bool { return problem == ProblemClosed || problem == 
 // File stores a report with a snapshot of the job. The user needs a profile (ErrProfileRequired), the job must
 // exist and still be open (jobs.Get answers ErrNotFound for a job that is gone or already closed, so a job
 // that is closed in the database cannot be reported), and the user must be under the day's cap (settings
-// reports_per_day, default 20), the same for every role.
-func (s *Service) File(ctx context.Context, userID, jobID uuid.UUID, problem, note string) (Filed, error) {
-	note, ok := cleanNote(note)
-	if !ok || !slices.Contains(Problems, problem) {
+// reports_per_day, default 20), the same for every role. A second report by the same user on the same job is
+// ErrAlreadyReported (the unique index decides, so two racing requests cannot both get in); it stores nothing, so
+// it does not count against the cap.
+func (s *Service) File(ctx context.Context, userID, jobID uuid.UUID, problem string) (Filed, error) {
+	if !slices.Contains(Problems, problem) {
 		return Filed{}, ErrInvalid
 	}
 
@@ -175,10 +179,14 @@ func (s *Service) File(ctx context.Context, userID, jobID uuid.UUID, problem, no
 
 	id, err := store.New(s.db).CreateJobReport(ctx, store.CreateJobReportParams{
 		ID: pgtype.UUID{Bytes: uuid.New(), Valid: true}, UserID: pgtype.UUID{Bytes: userID, Valid: true},
-		JobID: pgtype.UUID{Bytes: jobID, Valid: true}, Problem: problem,
-		Note:               pgtype.Text{String: note, Valid: note != ""},
-		ParsedSnapshotJson: snap,
+		JobID: pgtype.UUID{Bytes: jobID, Valid: true}, Problem: problem, ParsedSnapshotJson: snap,
 	})
+
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+		return Filed{}, ErrAlreadyReported
+	}
+
 	if err != nil {
 		return Filed{}, fmt.Errorf("reports: storing the report: %w", err)
 	}
@@ -206,19 +214,6 @@ func (s *Service) checkCap(ctx context.Context, userID uuid.UUID) error {
 	}
 
 	return nil
-}
-
-// cleanNote drops control characters and says whether the rest fits the limit.
-func cleanNote(note string) (string, bool) {
-	note = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-
-		return r
-	}, note))
-
-	return note, len([]rune(note)) <= maxNoteRunes
 }
 
 func snapshotOf(it jobs.Item) snapshot {

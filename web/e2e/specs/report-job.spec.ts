@@ -63,14 +63,21 @@ test("reporting a job as closed sends the person to Today and the job is gone fr
   await expect(page.getByRole("article").filter({ hasText: title })).toHaveCount(0);
 });
 
-test("a report that doesn't hide the job closes the dialog and says it was sent", async ({ page }) => {
+test("a report that doesn't hide the job closes the dialog and the page shows it as reported, even after a reload", async ({
+  page,
+}) => {
   await page.goto(`/en/jobs?id=${WITHOUT_QUESTIONS}`);
   await page.getByRole("button", { name: "Report this job" }).click();
   const dialog = page.getByRole("dialog", { name: "Report this job" });
   await dialog.getByRole("radio", { name: "Wrong salary" }).check();
-  await dialog.getByLabel("Details (optional)").fill("The posting says 90k, not 60k.");
+  await expect(dialog.getByRole("textbox")).toHaveCount(0); // reasons only: no free text
   await dialog.getByRole("button", { name: "Send report" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Thanks. Your report was sent." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "You reported this job on" })).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/en\/jobs\?id=/);
+  await expect(page.getByRole("button", { name: "Report this job" })).toBeDisabled();
+
+  await page.reload(); // one report per person per job: the job page still knows
+  await expect(page.getByRole("status").filter({ hasText: "You reported this job on" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Report this job" })).toBeDisabled();
 });

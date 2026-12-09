@@ -30,8 +30,8 @@ func (q *Queries) CountUserReportsSince(ctx context.Context, arg CountUserReport
 
 const createJobReport = `-- name: CreateJobReport :one
 
-INSERT INTO job_reports (id, user_id, job_id, problem, note, parsed_snapshot_json, status)
-VALUES ($1, $2, $3, $4, $5, $6, 'open')
+INSERT INTO job_reports (id, user_id, job_id, problem, parsed_snapshot_json, status)
+VALUES ($1, $2, $3, $4, $5, 'open')
 RETURNING id
 `
 
@@ -40,19 +40,19 @@ type CreateJobReportParams struct {
 	UserID             pgtype.UUID `db:"user_id" json:"user_id"`
 	JobID              pgtype.UUID `db:"job_id" json:"job_id"`
 	Problem            string      `db:"problem" json:"problem"`
-	Note               pgtype.Text `db:"note" json:"note"`
 	ParsedSnapshotJson []byte      `db:"parsed_snapshot_json" json:"parsed_snapshot_json"`
 }
 
 // Mission v0-22: job reports (F14) and their admin review. The Apply kit itself is computed, not stored.
-// CreateJobReport stores one report with the job as it looked at that moment. status starts 'open'.
+// CreateJobReport stores one report with the job as it looked at that moment. status starts 'open'. The note
+// column is no longer written (maintainer, 2026-12-07); a second report by the same user on the same job violates
+// job_reports_user_job_key.
 func (q *Queries) CreateJobReport(ctx context.Context, arg CreateJobReportParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, createJobReport,
 		arg.ID,
 		arg.UserID,
 		arg.JobID,
 		arg.Problem,
-		arg.Note,
 		arg.ParsedSnapshotJson,
 	)
 	var id pgtype.UUID

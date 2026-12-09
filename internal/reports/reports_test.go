@@ -14,38 +14,14 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 )
 
-// An invalid problem or a note over 500 characters is refused before anything is read or stored.
-func TestFile_RefusesAnInvalidProblemOrNoteFirst(t *testing.T) {
+// An invalid problem is refused before anything is read or stored.
+func TestFile_RefusesAnInvalidProblemFirst(t *testing.T) {
 	svc := &Service{} // no database, no jobs: reaching either would panic
 
-	for name, c := range map[string]struct{ problem, note string }{
-		"unknown problem": {"spam", ""},
-		"empty problem":   {"", ""},
-		"long note":       {ProblemSalary, strings.Repeat("é", 501)},
-	} {
-		if _, err := svc.File(
-			context.Background(),
-			uuid.New(),
-			uuid.New(),
-			c.problem,
-			c.note,
-		); !errors.Is(
-			err,
-			ErrInvalid,
-		) {
-			t.Errorf("%s: err = %v, want ErrInvalid", name, err)
+	for _, problem := range []string{"spam", ""} {
+		if _, err := svc.File(context.Background(), uuid.New(), uuid.New(), problem); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%q: err = %v, want ErrInvalid", problem, err)
 		}
-	}
-}
-
-func TestCleanNote(t *testing.T) {
-	got, ok := cleanNote("  wrong\x00 pay\r\nhere ")
-	if !ok || strings.ContainsAny(got, "\x00\r\n") || got != "wrong  pay  here" {
-		t.Errorf("cleanNote = %q, %v", got, ok)
-	}
-
-	if _, ok = cleanNote(strings.Repeat("a", 500)); !ok {
-		t.Error("a 500-character note was refused")
 	}
 }
 

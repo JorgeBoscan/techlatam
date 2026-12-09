@@ -67,7 +67,7 @@ test.describe("report dialog", () => {
     await page.getByRole("button", { name: "Report this job" }).click();
   });
 
-  test("geometry: 480 card 72 px from the top on desktop, full screen on a phone; textarea three rows", async ({
+  test("geometry: 480 card 72 px from the top on desktop, full screen on a phone; no details field", async ({
     page,
   }) => {
     const dialog = page.getByRole("dialog", { name: "Report this job" });
@@ -91,8 +91,8 @@ test.describe("report dialog", () => {
       });
       expect(Math.abs(label - 543)).toBeLessThanOrEqual(2);
     }
-    const area = await box(page.getByLabel("Details (optional)"));
-    expect(Math.abs(area.height - 73)).toBeLessThanOrEqual(2);
+    // Maintainer decision 2026-12-07: reasons only, so the render's details field is not built.
+    await expect(page.getByLabel("Details (optional)")).toHaveCount(0);
     const title = await css(page.getByRole("heading", { name: "Report this job" }), "font-size", "font-weight");
     expect(title["font-size"]).toBe("24px");
     expect((await box(page.getByRole("button", { name: "Send report" }))).height).toBe(48);

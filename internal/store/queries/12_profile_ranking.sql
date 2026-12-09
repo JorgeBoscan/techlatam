@@ -84,7 +84,9 @@ SELECT j.id,
        j.application_questions_json,
        uj.status AS user_status,
        uj.discard_reason,
-       (uj.user_id IS NOT NULL)::bool AS has_user_row
+       (uj.user_id IS NOT NULL)::bool AS has_user_row,
+       -- when this user reported the job (F14); one report per user per job
+       (SELECT r.created_at FROM job_reports AS r WHERE r.user_id = $1 AND r.job_id = j.id)::timestamptz AS reported_at
 FROM jobs AS j
 JOIN job_features AS f ON f.job_id = j.id
 LEFT JOIN companies AS c ON c.id = j.company_id

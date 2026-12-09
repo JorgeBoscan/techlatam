@@ -77,7 +77,9 @@ SELECT j.id,
        j.application_questions_json,
        uj.status AS user_status,
        uj.discard_reason,
-       (uj.user_id IS NOT NULL)::bool AS has_user_row
+       (uj.user_id IS NOT NULL)::bool AS has_user_row,
+       -- when this user reported the job (F14); one report per user per job
+       (SELECT r.created_at FROM job_reports AS r WHERE r.user_id = $1 AND r.job_id = j.id)::timestamptz AS reported_at
 FROM jobs AS j
 JOIN job_features AS f ON f.job_id = j.id
 LEFT JOIN companies AS c ON c.id = j.company_id
@@ -108,6 +110,7 @@ type GetRankableJobRow struct {
 	UserStatus               pgtype.Text        `db:"user_status" json:"user_status"`
 	DiscardReason            pgtype.Text        `db:"discard_reason" json:"discard_reason"`
 	HasUserRow               bool               `db:"has_user_row" json:"has_user_row"`
+	ReportedAt               pgtype.Timestamptz `db:"reported_at" json:"reported_at"`
 }
 
 // GetRankableJob is the same row for one job id, whatever its status, so the caller can tell a closed job from
@@ -131,6 +134,7 @@ func (q *Queries) GetRankableJob(ctx context.Context, arg GetRankableJobParams) 
 		&i.UserStatus,
 		&i.DiscardReason,
 		&i.HasUserRow,
+		&i.ReportedAt,
 	)
 	return i, err
 }

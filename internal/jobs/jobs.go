@@ -114,6 +114,8 @@ type Item struct {
 	// Questions are the application questions the source published; only Get fills them (a list does not need them).
 	// Third-party text: data only.
 	Questions []Question
+	// ReportedAt is when the user reported the job (F14), nil when they have not; only Get fills it.
+	ReportedAt *time.Time
 }
 
 // Question is one application question of a posting: plain text, at most MaxQuestionRunes, and whether the
@@ -273,7 +275,7 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, lo
 		return Item{}, err
 	}
 
-	row, questions, err := s.rankableRow(ctx, userID, jobID)
+	row, extras, err := s.rankableRow(ctx, userID, jobID)
 	if err != nil {
 		return Item{}, err
 	}
@@ -283,7 +285,10 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, lo
 		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
 	}
 
-	r.item.Questions = decodeQuestions(questions)
+	r.item.Questions = decodeQuestions(extras.questions)
+	if extras.reportedAt.Valid {
+		r.item.ReportedAt = &extras.reportedAt.Time
+	}
 
 	return r.item, nil
 }
