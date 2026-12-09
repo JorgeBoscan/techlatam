@@ -61,6 +61,21 @@ function creditKey(credit: SourceCredit): (typeof CREDIT_KEYS)[SourceCredit] {
 
 const CELL_CLASS = "border-b border-border p-3";
 
+/**
+ * A board's followed link back (Remote OK's API terms ask for one without nofollow; Himalayas and Jobicy ask for a
+ * link too): a plain anchor inline after the credit, in the design's default link style, with no rel at all.
+ */
+function BoardLink({ href }: { readonly href: string }): React.ReactElement {
+  return (
+    <>
+      {" · "}
+      <a href={href} className="text-accent-text underline">
+        {new URL(href).host}
+      </a>
+    </>
+  );
+}
+
 /** The table card (Sources.dc.html): the card scrolls its table sideways on a phone, so the page never does. */
 function SourcesTable({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
@@ -88,7 +103,10 @@ function SourcesTable({ locale }: { readonly locale: Locale }): React.ReactEleme
                     {t(locale, "content", kindLabelKey(source.kind))}
                   </span>
                 </td>
-                <td className={`${CELL_CLASS} text-[14px]`}>{t(locale, "content", creditKey(source.credit))}</td>
+                <td className={`${CELL_CLASS} text-[14px]`}>
+                  {t(locale, "content", creditKey(source.credit))}
+                  {source.link === undefined ? null : <BoardLink href={source.link} />}
+                </td>
               </tr>
             ))}
           </tbody>

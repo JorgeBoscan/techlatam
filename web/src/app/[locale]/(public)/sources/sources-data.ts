@@ -37,6 +37,8 @@ export interface JobSource {
   readonly name: string;
   readonly kind: SourceKind;
   readonly credit: SourceCredit;
+  /** A board whose terms ask for a link back: a plain, followed link to its home page, beside its credit. */
+  readonly link?: string;
 }
 
 export const JOB_SOURCES: readonly JobSource[] = [
@@ -48,8 +50,8 @@ export const JOB_SOURCES: readonly JobSource[] = [
   { name: "Workable", kind: "ats", credit: "ats" },
   { name: "Pinpoint", kind: "ats", credit: "ats" },
   { name: "Get on Board", kind: "board", credit: "getonbrd" },
-  { name: "Himalayas", kind: "board", credit: "himalayas" },
-  { name: "Remote OK", kind: "board", credit: "remoteok" },
-  { name: "Jobicy", kind: "board", credit: "jobicy" },
+  { name: "Himalayas", kind: "board", credit: "himalayas", link: "https://himalayas.app" },
+  { name: "Remote OK", kind: "board", credit: "remoteok", link: "https://remoteok.com" },
+  { name: "Jobicy", kind: "board", credit: "jobicy", link: "https://jobicy.com" },
   { name: "Arbeitnow", kind: "board", credit: "arbeitnow" },
 ];

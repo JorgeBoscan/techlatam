@@ -61,7 +61,19 @@ describe("SourcesPage", () => {
       screen.getByRole("rowheader", { name }).closest("tr")?.lastElementChild?.textContent;
     expect(credit("Greenhouse")).toBe("Links to the employer's posting");
     expect(credit("Pinpoint")).toBe("Links to the employer's posting");
-    expect(credit("Remote OK")).toBe("Link back to Remote OK");
+    expect(credit("Remote OK")).toBe("Link back to Remote OK · remoteok.com");
     expect(credit("Get on Board")).toBe('"via Get on Board", apply there');
+  });
+
+  // Remote OK's API terms ask for a followed link back (no nofollow); Himalayas and Jobicy ask for a link too.
+  it.each([
+    ["remoteok.com", "https://remoteok.com"],
+    ["himalayas.app", "https://himalayas.app"],
+    ["jobicy.com", "https://jobicy.com"],
+  ])("links to %s with a plain, followed link", async (name, href) => {
+    render(await SourcesPage({ params: Promise.resolve({ locale: "en" }) }));
+    const link = screen.getByRole("link", { name });
+    expect(link.getAttribute("href")).toBe(href);
+    expect(link.getAttribute("rel")).toBeNull();
   });
 });

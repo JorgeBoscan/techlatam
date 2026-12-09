@@ -42,6 +42,9 @@ type SourceLimit struct {
 	// Concurrency caps requests in flight to each of the site's hosts; 0
 	// means the run's per-host cap, which also bounds any value.
 	Concurrency int
+	// MaxPages, for a board, walks only its newest MaxPages pages and treats
+	// them as the whole board; 0 means every page.
+	MaxPages    int
 	Attribution string
 	Enabled     bool
 }
@@ -159,6 +162,7 @@ func sourcesFrom(set *settings.Set, v *limitsValidator) ([]SourceLimit, map[stri
 			CompanyHosts: companyHosts(set, key, site.CompanyHosts),
 			Rate:         Rate{Requests: site.Rate.Requests, Per: site.Rate.Per},
 			Concurrency:  site.Concurrency,
+			MaxPages:     site.MaxPages,
 			Attribution:  site.Attribution,
 			Enabled:      eff.IsEnabled(),
 		})

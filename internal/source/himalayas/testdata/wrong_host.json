@@ -1,0 +1,51 @@
+{
+ "comments": "21/08/2026: Cursor pagination is now available and is the preferred way to page through the feed. Pass the nextCursor value from each response back as ?cursor=. It is faster than offset and will never return the same job twice. The offset parameter is deprecated and will be removed in a future release. 13/03/2026: The API has been updated to include the companySlug field in the response.",
+ "updatedAt": 1796842960,
+ "offset": 0,
+ "limit": 20,
+ "totalCount": 123047,
+ "nextCursor": "MjAyNi0xMi0wOVQxODo1NDo0MC4xMTc4MTZafDI2Mjg0ODg",
+ "jobs": [
+  {
+   "title": "Invented job linking to an ATS",
+   "excerpt": "The big picture: Axios is a growth-stage company dedicated to providing trustworthy, essential news in a format that res…",
+   "companyName": "Axios",
+   "companySlug": "axios",
+   "companyLogo": "https://cdn-images.himalayas.app/klq4l48pi9yqqaxqs1hzrdiyg98p",
+   "employmentType": "Full Time",
+   "minSalary": 75000,
+   "maxSalary": 110000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [
+    "United States"
+   ],
+   "timezoneRestrictions": [
+    -10,
+    -9,
+    -8,
+    -7,
+    -6,
+    -5,
+    14
+   ],
+   "categories": [
+    "Reporter",
+    "Local-News-Reporter",
+    "Journalist",
+    "News-Reporter"
+   ],
+   "parentCategories": [
+    "Content Creator"
+   ],
+   "description": "<p><strong>The big picture: </strong><a href=\"https://himalayas.app/companies/axios\">Axios</a> is a growth-stage company dedicated to providing trustworthy, essential news in a format that respects readers' time. We're hiring a reporter to cover Tallahassee, Florida as part of our growing local news…",
+   "pubDate": 1796842960,
+   "expiryDate": 1802026959,
+   "applicationLink": "https://boards.greenhouse.io/invented/jobs/1",
+   "guid": "https://himalayas.app/companies/axios/jobs/reporter-axios-tallahassee"
+  }
+ ]
+}

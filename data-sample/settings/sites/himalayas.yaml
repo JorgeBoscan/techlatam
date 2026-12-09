@@ -1,0 +1,11 @@
+key: himalayas
+kind: board
+host: himalayas.app
+rate: { requests: 1, per: 1s } # keyless use shares one allowance with no published number (checked 2026-12-09)
+attribution: Himalayas # the credit its API terms require (PRD §8.3)
+# 123,000+ jobs, 20 a page: walk the 25 most recently updated pages, treated as the whole board,
+# so a job that leaves them closes after two runs (v0-28; stricter than "remove expired jobs").
+max_pages: 25
+# A remote job with no place stays unknown, never Latin America.
+remote_without_place: unknown
+default_work_mode: remote # a remote-only board: every job is remote

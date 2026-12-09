@@ -19,7 +19,7 @@ import (
 // walks them one at a time, strictly in order, inside the task that runs
 // it (run.go's walkBoard) -- never as separate pool-scheduled tasks, which
 // would let two pages of the same board be requested concurrently.
-const firstBoardPage = "1"
+const firstBoardPage = source.FirstPage
 
 // Task is one unit of work: a curated company to fetch (an "ats" kind
 // source) or a board-kind source's walk, starting at its first page. It

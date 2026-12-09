@@ -48,10 +48,11 @@ The ingestion settings live in their own folder, validated by
   starts from (`defaults`), the admins' emails (`admin_emails`, lowercase, none
   when absent) and the cap on active users (`max_active_users`, no cap when absent).
 - `settings/sites/<key>.yaml`: one job site per file (greenhouse, lever, ashby, gem,
-  teamtailor, workday, getonbrd): host, kind, rate, attribution (required for a board),
+  teamtailor, workday, getonbrd, himalayas, remoteok, jobicy): host, kind, rate, attribution (required for a board),
   and any attribute. `company_hosts: true` (teamtailor, workday) means each company's
   `id` names the host its jobs are read from: a career site such as
   `careers.example.com` for Teamtailor, `<tenant>.wd<N>.myworkdayjobs.com/<site>` for Workday.
+  `max_pages: N` (a board) walks only its newest N pages and treats them as the whole board (himalayas).
 - `settings/companies/*.yaml`: companies, any grouping into files; each file is a list.
   An entry has a `name`, a non-empty `match` list of `{site, id}`, an optional `note`,
   an optional `task_timeout` (at most `10m`; replaces `run.task_timeout` for that

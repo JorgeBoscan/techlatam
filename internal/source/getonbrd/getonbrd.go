@@ -133,19 +133,8 @@ type companyLookup struct {
 	err  error
 }
 
-// Page is one page's result from ListPage: the postings and rejections
-// this adapter translated from the one page requested, plus where the
-// walk continues.
-type Page struct {
-	Jobs       []source.RawJob
-	Rejections []source.Rejection
-	// NextTarget is the target to pass to the following ListPage call,
-	// valid only when HasNext is true.
-	NextTarget string
-	// HasNext reports whether the page just requested stated a further
-	// page exists.
-	HasNext bool
-}
+// Page is one page's result from ListPage, the shape every board shares.
+type Page = source.Page
 
 // reply is the subset of Get on Board's JSON:API search response this
 // adapter consumes. Data and Meta are both pointers, mirroring

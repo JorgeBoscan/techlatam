@@ -25,7 +25,8 @@ const MaxTitleChars = 300
 type Source interface {
 	// Name is the source key used in jobs.source and source_runs.source:
 	// "greenhouse", "lever", "ashby", "gem",
-	// "teamtailor", "workday" or "getonbrd".
+	// "teamtailor", "workday", or a board: "getonbrd", "himalayas",
+	// "remoteok" or "jobicy".
 	Name() string
 
 	// List returns every posting currently published at target, split

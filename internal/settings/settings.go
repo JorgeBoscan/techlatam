@@ -138,9 +138,12 @@ type Site struct {
 	CompanyHosts bool `yaml:"company_hosts"`
 	// Concurrency, when set, caps requests in flight to each of the site's
 	// hosts below run.per_host_concurrency.
-	Concurrency int    `yaml:"concurrency"`
-	Attrs       Attrs  `yaml:",inline"`
-	File        string `yaml:"-"`
+	Concurrency int `yaml:"concurrency"`
+	// MaxPages, when set, makes a board's walk a window of its newest pages,
+	// treated as the whole board.
+	MaxPages int    `yaml:"max_pages"`
+	Attrs    Attrs  `yaml:",inline"`
+	File     string `yaml:"-"`
 }
 
 // Match is one place a company is found: the job site and its id there (the
