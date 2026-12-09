@@ -85,6 +85,7 @@ States (images): `default` (the seeded "user": a saved profile and preferences),
 | I6 | Preferences controls edit and keep their values | native | default-390 | default-1440 | n/a | pass |
 | I7 | Save profile writes the profile and the preferences and says "Saved." | button | saved-390 | saved-1440 | n/a | pass (what is stored is asserted in the unit tests through the API client; the stand-in API resets on a page load, so the browser test checks the page's own feedback) |
 | I8 | Cancel puts back what was saved | button | n/a | n/a | n/a | pass |
+| I9 | Country offers the same countries as onboarding step 2 (A8); a pasted profile with another country is refused with its reason | select, paste | default-390 | default-1440 | n/a | pass |
 
 ## 8. Motion
 
@@ -103,6 +104,7 @@ States (images): `default` (the seeded "user": a saved profile and preferences),
 | A5 | "Junior" is a seniority option | `profile.v1` allows it |
 | A6 | "Target roles" (role families) is not drawn | the design has no such field |
 | A7 | Placeholder data: "[N] years", "[date]", example tags | examples |
+| A8 | Country options are the site's own country list (the same one onboarding step 2 offers, `schemas/profile.v1.json`'s `location.country` enum), not the design's six | the design's list is an example; a pasted or MCP profile with another country is refused by the API (maintainer, 2026-12-09) |
 
 ## 10. Backend gaps
 

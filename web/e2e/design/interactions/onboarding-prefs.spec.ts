@@ -77,6 +77,16 @@ test.describe("Onboarding step 2: the fields", () => {
     await expect(page).toHaveURL(/\/onboarding\/preferences$/);
   });
 
+  test("Continue without a country explains it under the select and does not move on", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("preferences-submit").click();
+    await expect(page.getByText("Choose the country you live in.")).toBeVisible();
+    await expect(page.getByLabel("Country you live in")).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/\/onboarding\/preferences$/);
+    await page.getByLabel("Country you live in").selectOption("MX");
+    await expect(page.getByText("Choose the country you live in.")).toHaveCount(0);
+  });
+
   test("exclusions are tags: added with Enter, removed one at a time", async ({ page }) => {
     await open(page);
     await addTags(page, "Exclude jobs mentioning (optional)", ["PHP", "crypto"]);

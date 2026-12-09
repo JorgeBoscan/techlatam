@@ -5,6 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { COUNTRY_OPTIONS } from "@/components/app/forms/onboarding-options";
 import { apiClient } from "@/lib/api-client";
 import { clearMockRouteFailure, resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
 import { USER_PROFILE } from "@/lib/api-mock/fixtures/users";
@@ -260,6 +261,15 @@ describe("ProfileView (T093)", () => {
       expect(screen.getByRole("spinbutton", { name })).toBe(input);
     }
     expect(screen.getByRole("group", { name: "Leadership" })).not.toBeNull();
+  });
+
+  it("offers every country onboarding offers, from the same list", async () => {
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const select = screen.getByLabelText<HTMLSelectElement>("Country");
+    const offered = Array.from(select.options, (option) => option.value).filter((value) => value !== "");
+    expect(new Set(offered)).toEqual(new Set(COUNTRY_OPTIONS));
+    expect(offered).toHaveLength(COUNTRY_OPTIONS.length);
   });
 
   it("holds languages as tags and the preference half in the design's labels", async () => {

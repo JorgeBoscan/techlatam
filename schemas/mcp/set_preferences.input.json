@@ -35,8 +35,7 @@
       }
     },
     "country": {
-      "type": "string",
-      "pattern": "^[A-Z]{2}$"
+      "$ref": "https://techlatam.dev/schemas/profile.v1.json#/properties/location/properties/country"
     },
     "work_modes": {
       "type": "array",

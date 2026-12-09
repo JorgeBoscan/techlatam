@@ -58,6 +58,27 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     expect(screen.getByRole("group", { name: "Employment types" })).not.toBeNull();
   });
 
+  it("requires the country you live in: without one it explains why, saves nothing and does not move on", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByTestId("preferences-submit"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Choose the country you live in.");
+    expect(screen.getByLabelText("Country you live in").getAttribute("aria-invalid")).toBe("true");
+    expect(pushMock).not.toHaveBeenCalled();
+    expect((await apiClient.request("/v1/me", "get")).onboarding.has_preferences).toBe(false);
+
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "MX");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByTestId("preferences-submit"));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
+    });
+  });
+
   it("removes an exclusion by keyboard, one value at a time", async () => {
     const user = userEvent.setup();
     renderForm();
@@ -87,6 +108,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     renderForm();
 
     await user.type(screen.getByLabelText("Minimum salary"), "lots");
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
@@ -99,6 +121,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     renderForm();
 
     await user.type(screen.getByLabelText("Minimum salary"), "99999999");
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
@@ -123,6 +146,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
         expect(screen.getByRole<HTMLInputElement>("checkbox", { name: box }).checked).toBe(!expected);
       });
       await user.click(screen.getByRole("checkbox", { name: box }));
+      await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
       await user.click(screen.getByTestId("preferences-submit"));
       await waitFor(() => {
         expect(pushMock).toHaveBeenCalledTimes(1);
@@ -185,6 +209,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
 
     await user.type(screen.getByLabelText("Exclude jobs mentioning (optional)"), "PHP{Enter}crypto{Enter}");
     await user.type(screen.getByLabelText("City (for hybrid and on-site jobs)"), "Lima");
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
     await user.click(screen.getByTestId("preferences-submit"));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
@@ -199,6 +224,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     renderForm();
     setMockRouteFailure("PUT /v1/me/preferences", { status: 500, code: "internal" });
 
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
@@ -233,6 +259,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     const user = userEvent.setup();
     renderForm();
 
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
     await user.click(screen.getByTestId("preferences-submit"));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
@@ -258,6 +285,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     );
 
     renderForm();
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
     await user.click(screen.getByTestId("preferences-submit"));
 
     await waitFor(() => {

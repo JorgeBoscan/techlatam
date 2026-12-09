@@ -492,7 +492,10 @@ components:
         country:
           type: string
           pattern: '^[A-Z]{2}$'
-          description: ISO 3166-1 alpha-2 country code.
+          description: >-
+            ISO 3166-1 alpha-2 country code; one of profile.v1's
+            `location.country` list, or the request is refused with
+            422 `invalid_profile` naming `/country`.
         work_modes:
           type: array
           maxItems: 5

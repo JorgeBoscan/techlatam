@@ -53,6 +53,7 @@ interface PreferencesFieldsProps {
   state: PreferencesFieldsState;
   onChange: (patch: Partial<PreferencesFieldsState>) => void;
   salaryError?: string | undefined;
+  countryError?: string | undefined;
 }
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4";
@@ -61,11 +62,17 @@ function without<T>(list: readonly T[], value: T): T[] {
   return list.filter((item) => item !== value);
 }
 
-function LocationRow({ locale, variant, state, onChange }: Readonly<PreferencesFieldsProps>): ReactElement {
+function LocationRow({
+  locale,
+  variant,
+  state,
+  onChange,
+  countryError,
+}: Readonly<PreferencesFieldsProps>): ReactElement {
   const prefix = variant === "profile" ? "profilePage" : "preferences";
   return (
     <div className={GRID}>
-      <Field label={t(locale, "onboarding", `${prefix}.countryLabel`)}>
+      <Field label={t(locale, "onboarding", `${prefix}.countryLabel`)} error={countryError}>
         <Select
           value={state.country}
           onChange={(event) => {

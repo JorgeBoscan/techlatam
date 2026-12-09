@@ -853,7 +853,7 @@ export interface components {
             /** @description A taxonomy value, declared as a bounded string rather than an enum, so a data change does not require a contract change. */
             seniority?: string;
             skills?: string[];
-            /** @description ISO 3166-1 alpha-2 country code. */
+            /** @description ISO 3166-1 alpha-2 country code; one of profile.v1's `location.country` list, or the request is refused with 422 `invalid_profile` naming `/country`. */
             country?: string;
             work_modes?: string[];
             min_salary?: {
@@ -1061,8 +1061,11 @@ export interface components {
             domains?: string[];
             languages?: components["schemas"]["language"][];
             location?: {
-                /** @description ISO 3166-1 alpha-2 country code. */
-                country?: string;
+                /**
+                 * @description ISO 3166-1 alpha-2 code of a country the service serves: the one list the API, the MCP tools and the website's country selects use (web/src/i18n/country-locale.ts is pinned to it by a test). A profile with any other country is refused.
+                 * @enum {string}
+                 */
+                country?: "AR" | "BO" | "BR" | "CL" | "CO" | "CR" | "CU" | "DO" | "EC" | "GT" | "HN" | "MX" | "NI" | "PA" | "PE" | "PR" | "PY" | "SV" | "UY" | "VE";
                 city?: string;
             };
             work_modes?: string[];

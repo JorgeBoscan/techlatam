@@ -121,6 +121,15 @@ describe("validateProfileDocument — the shape profile.v1 accepts", () => {
     }
   });
 
+  it("refuses a country outside the list the selects offer, as the server does", () => {
+    const result = validateProfileDocument({ ...VALID_DOCUMENT, location: { country: "US" } });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toStrictEqual([{ code: "badCountry", field: "location.country" }]);
+    }
+    expect(validateProfileDocument({ ...VALID_DOCUMENT, location: { country: "CL" } }).ok).toBe(true);
+  });
+
   it("rejects a language missing its level", () => {
     const result = validateProfileDocument({ schema: "profile.v1", languages: [{ code: "en" }] });
     expect(result.ok).toBe(false);

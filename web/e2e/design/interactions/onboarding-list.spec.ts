@@ -64,6 +64,7 @@ test.describe("Onboarding step 3: the list", () => {
     await openAsBlankAccount(page, "/en/onboarding");
     await page.getByRole("radio", { name: "Connect your AI" }).check();
     await page.getByTestId("profile-submit").click();
+    await page.getByLabel("Country you live in").selectOption("CL");
     await page.getByTestId("preferences-submit").click();
     await expect(page).toHaveURL(/\/en\/onboarding\/list$/);
     await page.getByTestId("onboarding-list-back").click();
@@ -76,6 +77,7 @@ test.describe("Onboarding step 3: the list", () => {
     await openAsBlankAccount(page, "/en/onboarding");
     await page.getByRole("radio", { name: "Connect your AI" }).check();
     await page.getByTestId("profile-submit").click();
+    await page.getByLabel("Country you live in").selectOption("CL");
     await page.getByTestId("preferences-submit").click();
     await expect(page).toHaveURL(/\/en\/onboarding\/list$/);
     const notice = page.getByTestId("onboarding-limited-notice");

@@ -69,6 +69,15 @@ func TestSetPreferences_MergesAndAnswersTheStoredPreferences(t *testing.T) {
 		t.Error("an invalid country was accepted")
 	}
 
+	if res := callTool(t, s, ToolSetPreferences, map[string]any{"country": "US"}); !res.IsError {
+		t.Error("a country outside the served list was accepted")
+	}
+
+	if res := callTool(t, s, ToolSetProfile,
+		map[string]any{"schema": "profile.v1", "location": map[string]any{"country": "US"}}); !res.IsError {
+		t.Error("set_profile accepted a country outside the served list")
+	}
+
 	if res := callTool(t, s, ToolSetPreferences, map[string]any{"cv_text": "x"}); !res.IsError {
 		t.Error("an unknown field was accepted")
 	}

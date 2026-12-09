@@ -1,5 +1,7 @@
 import type { components } from "@/types/api";
 
+import { COUNTRY_OPTIONS } from "./onboarding-options";
+
 export type Profile = components["schemas"]["profile.v1"];
 
 /** The one literal every validated/built document's `schema` field carries. */
@@ -257,7 +259,7 @@ const SHAPE: Readonly<Record<string, Validator>> = {
       },
     ),
   ),
-  location: objectOf({ country: matching("badCountry", /^[A-Z]{2}$/), city: text(100) }),
+  location: objectOf({ country: oneOf("badCountry", COUNTRY_OPTIONS), city: text(100) }),
   work_modes: list(PROFILE_BOUNDS.work_modes.maxItems, text(PROFILE_BOUNDS.work_modes.maxLength)),
   employment_types: list(
     PROFILE_BOUNDS.employment_types.maxItems,

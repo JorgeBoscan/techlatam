@@ -75,7 +75,8 @@ describe("PreferencesForm inside OnboardingShell (review cycle 2, finding 1) —
     renderShellAroundPreferencesForm();
     const user = userEvent.setup();
 
-    await user.click(await screen.findByTestId("preferences-submit"));
+    await user.selectOptions(await screen.findByLabelText("Country you live in"), "CL");
+    await user.click(screen.getByTestId("preferences-submit"));
 
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
@@ -96,7 +97,8 @@ describe("OnboardingShell's announce reset (review cycle 4, finding 1) — a sta
     const { rerender } = render(shellAroundPreferencesForm(client));
     const user = userEvent.setup();
 
-    await user.click(await screen.findByTestId("preferences-submit"));
+    await user.selectOptions(await screen.findByLabelText("Country you live in"), "CL");
+    await user.click(screen.getByTestId("preferences-submit"));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
     });
