@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "id": "wrong-published-date",
+      "type": "job",
+      "attributes": {
+        "title": "Wrongly Typed Published Date",
+        "company": { "data": { "id": 1001, "type": "company" } },
+        "description": "<p>published_at is a string.</p>",
+        "published_at": "2026-01-01T00:00:00Z"
+      },
+      "links": { "public_url": "https://www.getonbrd.com/jobs/invented-wrong-date" }
+    }
+  ],
+  "meta": { "page": 1, "per_page": 50, "total_pages": 1 },
+  "links": {}
+}

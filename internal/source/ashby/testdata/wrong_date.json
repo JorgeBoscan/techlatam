@@ -1,0 +1,11 @@
+{
+  "jobs": [
+    {
+      "id": "job-7002",
+      "title": "Wrongly Typed Date",
+      "jobUrl": "https://jobs.ashbyhq.com/invented-zenith/job-7002",
+      "descriptionHtml": "<p>publishedAt is a number.</p>",
+      "publishedAt": 1735700000
+    }
+  ]
+}

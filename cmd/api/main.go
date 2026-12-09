@@ -206,7 +206,7 @@ func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOpt
 
 // newOAuth is the OAuth authorization server for MCP clients; every lifetime and limit comes from configuration.
 func newOAuth(cfg *config.Config, pool *pgxpool.Pool) *oauth.Service {
-	return oauth.New(store.New(pool), oauth.Config{
+	return oauth.New(pool, oauth.Config{
 		APIURL: cfg.APIURL, SiteURL: cfg.SiteURL, MCPURL: cfg.MCPURL,
 		AccessTTL: cfg.OAuthAccessTTL, RefreshTTL: cfg.OAuthRefreshTTL, CodeTTL: cfg.OAuthCodeTTL,
 		RequestTTL: cfg.OAuthRequestTTL, UnusedClientTTL: cfg.OAuthUnusedClientTTL,

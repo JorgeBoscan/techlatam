@@ -160,7 +160,7 @@ func apiServer(t *testing.T, pool *pgxpool.Pool, mcpURL string) *httptest.Server
 	}
 
 	q := store.New(pool)
-	svc := oauth.New(q, oauth.Config{
+	svc := oauth.New(pool, oauth.Config{
 		APIURL: apiURL, SiteURL: "https://site.example.test", MCPURL: mcpURL, AccessTTL: time.Hour,
 		RefreshTTL: 720 * time.Hour, CodeTTL: time.Minute, RequestTTL: 10 * time.Minute,
 		UnusedClientTTL: 24 * time.Hour, RegistrationsPerHour: 100,

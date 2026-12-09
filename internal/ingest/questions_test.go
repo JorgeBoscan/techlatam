@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
@@ -81,6 +83,13 @@ func (b *questionsBoard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func questionsRun(ctx context.Context, t *testing.T, pool *pgxpool.Pool, clock *runClock) ingest.SourceOutcome {
 	t.Helper()
+	return questionsRunWith(ctx, t, pool, clock, nil)
+}
+
+func questionsRunWith(
+	ctx context.Context, t *testing.T, pool *pgxpool.Pool, clock *runClock, excludeIDs []string,
+) ingest.SourceOutcome {
+	t.Helper()
 	set, lim := runFixtureSet(t, "- {name: Acme, source: greenhouse, board: acme}\n", runGreenhouseOnlyLimitsYAML)
 	curated, err := ingest.CompaniesFrom(ctx, store.New(pool), set, lim)
 	if err != nil {
@@ -90,7 +99,16 @@ func questionsRun(ctx context.Context, t *testing.T, pool *pgxpool.Pool, clock *
 	if err != nil {
 		t.Fatalf("BuildTasks() = %v", err)
 	}
-	result, err := ingest.RunIngestion(ctx, tasks, runDeps(t, lim, pool, clock.Now))
+	deps := runDeps(t, lim, pool, clock.Now)
+	if excludeIDs != nil {
+		set.Global.Defaults.ExcludeJobIDs = &excludeIDs
+		deps.Settings, deps.SettingsSetID = set, pgtype.UUID{Bytes: uuid.New(), Valid: true}
+		if _, err = pool.Exec(ctx, `INSERT INTO settings_sets (id, origin, files, loaded_by, content_hash)
+			VALUES ($1, 'local:test', '{}', 'cli:test', 'h')`, deps.SettingsSetID); err != nil {
+			t.Fatalf("insert settings set: %v", err)
+		}
+	}
+	result, err := ingest.RunIngestion(ctx, tasks, deps)
 	if err != nil {
 		t.Fatalf("RunIngestion() = %v, want nil: a fetch failure must not fail the run", err)
 	}
@@ -191,5 +209,28 @@ func TestRunIngestion_HangingQuestionsEndpointCostsOnlyQuestions(t *testing.T) {
 		if got := questionsOf(ctx, t, pool, fmt.Sprintf("https://boards.greenhouse.io/acme/jobs/%d", i)); got != nil {
 			t.Errorf("job %d questions = %q, want NULL", i, *got)
 		}
+	}
+}
+
+// A new job a setting hides still gets its questions on first sight: it is never fetched again, so a later
+// setting change that shows it would otherwise leave it without questions for good.
+func TestRunIngestion_QuestionsFetchedForNewHiddenJobs(t *testing.T) {
+	ctx := context.Background()
+	pool := runFreshSchema(ctx, t)
+	board := &questionsBoard{title: "Role"}
+	srv := runServer(t, board.ServeHTTP)
+	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": srv.Listener.Addr().String()})
+	clock := newRunClock(time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC))
+
+	questionsRunWith(ctx, t, pool, clock, []string{"1"})
+
+	var skipped bool
+	if err := pool.QueryRow(ctx, "SELECT skip_reason IS NOT NULL FROM jobs WHERE url = $1",
+		"https://boards.greenhouse.io/acme/jobs/1").Scan(&skipped); err != nil || !skipped {
+		t.Fatalf("job 1 hidden = %v (%v), want hidden by its setting", skipped, err)
+	}
+
+	if got := questionsOf(ctx, t, pool, "https://boards.greenhouse.io/acme/jobs/1"); got == nil {
+		t.Error("hidden new job 1 has no questions, want them fetched on first sight")
 	}
 }

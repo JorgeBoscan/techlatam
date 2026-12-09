@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/JorgeBoscan/techlatam"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
@@ -122,7 +124,39 @@ func NewHandler(impl ServerInterface, middlewares ...MiddlewareFunc) (http.Handl
 			writeError(w, http.StatusBadRequest, "bad_request", "A request parameter is not valid.")
 		},
 	})
-	return handler, mux.routes
+	return rejectInvalidUTF8Query(handler), mux.routes
+}
+
+// rejectInvalidUTF8Query answers 400 before any route runs when a query key or value is not valid UTF-8: Postgres
+// refuses such text, so it would otherwise surface as a 500. It sits where parameter binding does, before
+// authentication, and answers like a binding failure.
+func rejectInvalidUTF8Query(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !validUTF8(r.URL.Query()) {
+			writeError(w, http.StatusBadRequest, "bad_request", "A request parameter is not valid.")
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// validUTF8 reports whether every key and value is valid UTF-8.
+func validUTF8(values url.Values) bool {
+	for k, vs := range values {
+		if !utf8.ValidString(k) {
+			return false
+		}
+
+		for _, v := range vs {
+			if !utf8.ValidString(v) {
+				return false
+			}
+		}
+	}
+
+	return true
 }
 
 // MiddlewaresWithPause lists the middlewares in NewHandler's order, so the request runs

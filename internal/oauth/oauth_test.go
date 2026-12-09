@@ -87,7 +87,7 @@ func newEnv(t *testing.T) *env {
 
 	pool := testPool(t)
 	q := store.New(pool)
-	svc := New(q, Config{
+	svc := New(pool, Config{
 		APIURL:               testAPI + "/",
 		SiteURL:              testSite + "/",
 		MCPURL:               testMCP,

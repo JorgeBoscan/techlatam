@@ -3,6 +3,8 @@ tsconfig.tsbuildinfo
 
 # Playwright writes run artifacts next to e2e/specs; they also trip `prettier --check .`
 e2e/test-results/
+# A run from web/ (npx playwright test -c e2e/...) writes them here instead.
+test-results/
 
 # lhci (T100) writes its report dumps here; same reason as e2e/test-results/ above.
 .lighthouseci/

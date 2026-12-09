@@ -245,13 +245,14 @@ func (q *Queries) ListRankableAddedJobs(ctx context.Context, userID pgtype.UUID)
 	return items, nil
 }
 
-const lockUserForAddedJob = `-- name: LockUserForAddedJob :exec
+const lockUser = `-- name: LockUser :exec
 SELECT 1 FROM users WHERE id = $1 FOR UPDATE
 `
 
-// LockUserForAddedJob serialises one user's adds, so two parallel ones cannot both pass the limit check.
-func (q *Queries) LockUserForAddedJob(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, lockUserForAddedJob, id)
+// LockUser serialises one user's capped writes (added jobs, job reports), so two parallel ones cannot both pass a
+// limit check. Held until the transaction ends.
+func (q *Queries) LockUser(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockUser, id)
 	return err
 }
 

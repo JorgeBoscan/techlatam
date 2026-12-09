@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -333,5 +334,47 @@ func TestVerify_OAuthIsNeverAdminAndAdminSessionsGetNoAdminToken(t *testing.T) {
 	id, err := e.toks.Verify(context.Background(), tk.AccessToken)
 	if err != nil || id.Admin || id.Method != auth.MethodPersonalToken || id.UserID != admin.UserID {
 		t.Errorf("identity = %+v, %v; want the same user as a non-admin token identity", id, err)
+	}
+}
+
+// Burning the code and issuing its connection are one transaction: a replay racing the first exchange waits for
+// the link, so it always finds and revokes the connection, and no token from a replayed code stays live.
+func TestExchange_ParallelReplayNeverLeavesALiveToken(t *testing.T) {
+	const parallel = 8
+
+	e := newEnv(t)
+	c, who := e.client(t), e.user(t, "active")
+
+	for range 5 {
+		req := e.tokenReq(c, e.code(t, c, who))
+
+		var (
+			wg      sync.WaitGroup
+			mu      sync.Mutex
+			granted []Tokens
+		)
+
+		start := make(chan struct{})
+
+		for range parallel {
+			wg.Go(func() {
+				<-start
+
+				if got, err := e.exchange(req); err == nil {
+					mu.Lock()
+					granted = append(granted, got)
+					mu.Unlock()
+				}
+			})
+		}
+
+		close(start)
+		wg.Wait()
+
+		for _, g := range granted {
+			if e.verify(t, g.AccessToken) == nil {
+				t.Fatalf("%d grants from one replayed code; one still verifies", len(granted))
+			}
+		}
 	}
 }

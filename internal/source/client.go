@@ -175,22 +175,19 @@ func (s SourceLimit) hosts() []string {
 	return append([]string{s.Host}, s.CompanyHosts...)
 }
 
-// buildLimiters gives every enabled source its own token-bucket limiter,
-// sized at its published rate, then immediately drains the bucket's
-// initial burst. A fresh rate.Limiter starts full, so without this drain
-// the very first window would admit up to twice the published rate (the
-// full starting bucket plus whatever refills during that window) --
-// exactly the silent breach this work package exists to prevent. Draining
-// first means every window, including the first, sees at most the
-// configured requests.
+// buildLimiters gives every enabled source its own token-bucket limiter at its published rate, with a bucket of
+// one token, then drains that token. A bucket of one spaces requests evenly, so no window of the published length
+// ever sees more than the published requests: a bucket the size of the rate refilled during an idle pause and then
+// let that many through at once on top of the refill, double the rate in one window. Draining the starting token
+// makes the first request wait one interval too, so the first window is bounded the same way.
 func buildLimiters(l Limits) map[string]*rate.Limiter {
 	out := make(map[string]*rate.Limiter)
 	for _, s := range l.Sources() {
 		if !s.Enabled {
 			continue
 		}
-		lim := rate.NewLimiter(rate.Limit(float64(s.Rate.Requests)/s.Rate.Per.Seconds()), s.Rate.Requests)
-		lim.AllowN(time.Now(), s.Rate.Requests)
+		lim := rate.NewLimiter(rate.Limit(float64(s.Rate.Requests)/s.Rate.Per.Seconds()), 1)
+		lim.AllowN(time.Now(), 1)
 		out[s.Key] = lim
 	}
 	return out

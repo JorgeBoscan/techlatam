@@ -42,7 +42,7 @@ func newOAuthRig(t *testing.T) *oauthRig {
 	}
 
 	q := store.New(pool)
-	svc := oauth.New(q, oauth.Config{
+	svc := oauth.New(pool, oauth.Config{
 		APIURL: oAPI, SiteURL: oSite, MCPURL: oMCP, AccessTTL: time.Hour, RefreshTTL: 720 * time.Hour,
 		CodeTTL: time.Minute, RequestTTL: 10 * time.Minute, UnusedClientTTL: 24 * time.Hour, RegistrationsPerHour: 100,
 	})
@@ -405,6 +405,20 @@ func TestOAuth_RoutesAnswer501WithoutTheService(t *testing.T) {
 
 		if rec.Code != http.StatusNotImplemented {
 			t.Errorf("%s %s = %d, want 501", route.method, route.path, rec.Code)
+		}
+	}
+}
+
+// TestOAuth_InvalidUTF8FormIsInvalidRequest: a form value that is not valid UTF-8 never reaches the database.
+func TestOAuth_InvalidUTF8FormIsInvalidRequest(t *testing.T) {
+	r := newOAuthRig(t)
+	id := r.register(t)
+
+	for _, target := range []string{"/v1/oauth/token", "/v1/oauth/revoke"} {
+		form := "grant_type=authorization_code&code=%FF&token=%FF&client_id=" + id
+		rec := r.send(http.MethodPost, target, oForm, "", form)
+		if rec.Code != http.StatusBadRequest || decode(t, rec)["error"] != "invalid_request" {
+			t.Errorf("%s with invalid UTF-8 = %d %s, want 400 invalid_request", target, rec.Code, rec.Body)
 		}
 	}
 }

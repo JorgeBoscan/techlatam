@@ -17,6 +17,7 @@ const (
 var (
 	htmlTag      = regexp.MustCompile(`<[^>]*>`)
 	markdownLink = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	bareURL      = regexp.MustCompile(`(?i)^(https?://|www\.)\S*$`)
 )
 
 // Question is one application question a posting publishes: its label as plain
@@ -39,7 +40,7 @@ type QuestionFetcher interface {
 // SanitizeQuestions makes third-party question text safe to store: HTML entities decoded (Greenhouse sends
 // escaped markup), then no HTML tags
 // or markdown links, no control characters, whitespace collapsed, each label cut
-// to MaxQuestionRunes, empty ones dropped, at most MaxQuestions kept. The result
+// to MaxQuestionRunes, empty ones and bare links dropped, at most MaxQuestions kept. The result
 // is never nil.
 func SanitizeQuestions(in []Question) []Question {
 	out := make([]Question, 0, min(len(in), MaxQuestions))
@@ -56,7 +57,7 @@ func SanitizeQuestions(in []Question) []Question {
 		if r := []rune(label); len(r) > MaxQuestionRunes {
 			label = strings.TrimSpace(string(r[:MaxQuestionRunes]))
 		}
-		if label == "" {
+		if label == "" || bareURL.MatchString(label) {
 			continue
 		}
 		out = append(out, Question{Label: label, Required: q.Required})

@@ -131,7 +131,7 @@ func (s *Service) insert(ctx context.Context, userID uuid.UUID, admin bool, r ro
 
 	q, uid, now := s.q.WithTx(tx), pgtype.UUID{Bytes: userID, Valid: true}, s.now().UTC()
 
-	if err = q.LockUserForAddedJob(ctx, uid); err != nil {
+	if err = q.LockUser(ctx, uid); err != nil {
 		return uuid.Nil, fmt.Errorf("added job: lock: %w", err)
 	}
 

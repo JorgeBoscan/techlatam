@@ -82,17 +82,8 @@ func (s *Service) Exchange(ctx context.Context, req TokenRequest) (Tokens, error
 	return s.exchangeCode(ctx, req, client)
 }
 
-// codeRow burns the code. A code that was already used is a replay: the connection it issued is revoked.
-func (s *Service) codeRow(ctx context.Context, codeHash string) (store.OauthRequest, error) {
-	row, err := s.q.UseOAuthCode(ctx, store.UseOAuthCodeParams{CodeHash: text(codeHash), UsedAt: ts(s.now())})
-	if err == nil {
-		return row, nil
-	}
-
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return row, fmt.Errorf("oauth: use code: %w", err)
-	}
-
+// revokeReplay is a code that was already used: the connection it issued is revoked.
+func (s *Service) revokeReplay(ctx context.Context, codeHash string) error {
 	if used, gerr := s.q.GetOAuthRequestByCodeHash(ctx, text(codeHash)); gerr == nil && used.TokenID.Valid {
 		if rerr := s.q.RevokeTokenByID(
 			ctx,
@@ -102,7 +93,7 @@ func (s *Service) codeRow(ctx context.Context, codeHash string) (store.OauthRequ
 		}
 	}
 
-	return row, fail(CodeInvalidGrant, "The code is not valid.")
+	return fail(CodeInvalidGrant, "The code is not valid.")
 }
 
 // checkCode applies every binding of a burned code: client, redirect address, expiry and the PKCE verifier.
@@ -120,22 +111,43 @@ func (s *Service) checkCode(row store.OauthRequest, req TokenRequest) error {
 	}
 }
 
+// exchangeCode burns the code and issues its connection in one transaction. A parallel replay blocks on the burnt
+// row until the link is committed, so it always finds the connection to revoke; a server fault rolls the burn back.
+// A code refused by its checks stays burnt.
 func (s *Service) exchangeCode(ctx context.Context, req TokenRequest, client store.OauthClient) (Tokens, error) {
-	row, err := s.codeRow(ctx, auth.HashToken(req.Code))
+	codeHash := auth.HashToken(req.Code)
+
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
+		return Tokens{}, fmt.Errorf("oauth: begin: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }() // a no-op after Commit
+
+	q := s.q.WithTx(tx)
+
+	row, err := q.UseOAuthCode(ctx, store.UseOAuthCodeParams{CodeHash: text(codeHash), UsedAt: ts(s.now())})
+	if errors.Is(err, pgx.ErrNoRows) {
+		_ = tx.Rollback(ctx)
+
+		return Tokens{}, s.revokeReplay(ctx, codeHash)
+	}
+
+	if err != nil {
+		return Tokens{}, fmt.Errorf("oauth: use code: %w", err)
+	}
+
+	tokens, err := s.grant(ctx, q, row, req, client)
+
+	var refused *Error
+	if err != nil && !errors.As(err, &refused) {
 		return Tokens{}, err
 	}
 
-	if err = s.checkCode(row, req); err != nil {
-		return Tokens{}, err
-	}
-	// The account may have been paused or deleted since the user approved.
-	user, err := s.q.GetUserByID(ctx, row.UserID)
-	if err != nil || user.Status != string(auth.StatusActive) {
-		return Tokens{}, fail(CodeInvalidGrant, "The code is not valid.")
+	if cerr := tx.Commit(ctx); cerr != nil {
+		return Tokens{}, fmt.Errorf("oauth: commit: %w", cerr)
 	}
 
-	tokens, err := s.issue(ctx, row, client)
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -148,6 +160,22 @@ func (s *Service) exchangeCode(ctx context.Context, req TokenRequest, client sto
 	}
 
 	return tokens.pair, nil
+}
+
+// grant checks a burnt code and its owner, then issues the connection, inside the exchange's transaction.
+func (s *Service) grant(
+	ctx context.Context, q *store.Queries, row store.OauthRequest, req TokenRequest, client store.OauthClient,
+) (issued, error) {
+	if err := s.checkCode(row, req); err != nil {
+		return issued{}, err
+	}
+	// The account may have been paused or deleted since the user approved.
+	user, err := q.GetUserByID(ctx, row.UserID)
+	if err != nil || user.Status != string(auth.StatusActive) {
+		return issued{}, fail(CodeInvalidGrant, "The code is not valid.")
+	}
+
+	return s.issue(ctx, q, row, client)
 }
 
 // newPair makes an access token and a refresh token, with the hashes to store.
@@ -170,7 +198,9 @@ func (s *Service) newPair() (pair Tokens, accessHash, refreshHash string, err er
 
 // issue creates the connection: one api_tokens row holding the hashes of both tokens, linked to the request
 // that was approved (in the same statement, so a failed link leaves no orphan row).
-func (s *Service) issue(ctx context.Context, req store.OauthRequest, client store.OauthClient) (issued, error) {
+func (s *Service) issue(
+	ctx context.Context, q *store.Queries, req store.OauthRequest, client store.OauthClient,
+) (issued, error) {
 	pair, accessHash, refreshHash, err := s.newPair()
 	if err != nil {
 		return issued{}, err
@@ -179,7 +209,7 @@ func (s *Service) issue(ctx context.Context, req store.OauthRequest, client stor
 	now := s.now()
 	id := uuid.New()
 
-	err = s.q.CreateOAuthToken(ctx, store.CreateOAuthTokenParams{
+	err = q.CreateOAuthToken(ctx, store.CreateOAuthTokenParams{
 		ID: pgUUID(
 			id,
 		),

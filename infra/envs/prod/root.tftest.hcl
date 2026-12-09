@@ -159,35 +159,36 @@ run "settings" {
 
   # --- api: the names come from cmd/api/main.go ---
   assert {
-    condition     = length(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))) == 1 && length(module.api.api_environment_variables) > 0
+    condition     = length(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))) == 1 && length(module.api.api_environment_variables) > 0
     error_message = "cmd/api/main.go must contain exactly one `var requiredSettings = []string{...}` list"
   }
 
-  # The capture above stops at the first `}`; one inside a // comment would end the list early and silently drop
-  # the names after it, so a `}` followed by an indented line (more of the list) is refused.
+  # Every read of a main.go drops its // comments first, so a comment in the list can neither end it early with a `}`
+  # nor add a quoted name. The capture still stops at the first `}`, so one in code followed by an indented line
+  # (more of the list) is refused.
   assert {
-    condition     = length(regexall("var requiredSettings = \\[\\]string\\{[^}]*\\}\\n\\t", file("../../../cmd/api/main.go"))) == 0 && length(module.api.api_environment_variables) > 0
-    error_message = "cmd/api/main.go: a `}` inside the requiredSettings list (probably in a // comment) ends the list early; remove it"
+    condition     = length(regexall("var requiredSettings = \\[\\]string\\{[^}]*\\}\\n\\t", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))) == 0 && length(module.api.api_environment_variables) > 0
+    error_message = "cmd/api/main.go: a `}` inside the requiredSettings list ends the list early; remove it"
   }
 
   assert {
-    condition     = length([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]]) >= 1 && length(module.api.api_environment_variables) > 0
+    condition     = length([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]]) >= 1 && length(module.api.api_environment_variables) > 0
     error_message = "the api list in cmd/api/main.go gave no setting names, so nothing was compared"
   }
 
   assert {
-    condition     = replace(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "/\"[A-Z][A-Z0-9_]*\"|config\\.DatabaseSource|\\/\\/[^\\n]*|[,\\s]/", "") == "" && length(module.api.api_environment_variables) > 0
-    error_message = "every entry in the api list must be a quoted name or exactly config.DatabaseSource; anything else (another constant) cannot be compared; a // comment is ignored"
+    condition     = replace(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "/\"[A-Z][A-Z0-9_]*\"|config\\.DatabaseSource|\\/\\/[^\\n]*|[,\\s]/", "") == "" && length(module.api.api_environment_variables) > 0
+    error_message = "every entry in the api list must be a quoted name or exactly config.DatabaseSource; anything else (another constant) cannot be compared; // comments are ignored"
   }
 
   assert {
-    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))
-    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and the optional budget pair: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))))}"
+    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))
+    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and the optional budget pair: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))))}"
   }
 
   assert {
-    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])) : trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
-    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
+    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])) : trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
+    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/api/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
   }
 
   assert {
@@ -202,35 +203,36 @@ run "settings" {
 
   # --- mcp: the names come from cmd/mcp/main.go ---
   assert {
-    condition     = length(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))) == 1 && length(module.api.mcp_environment_variables) > 0
+    condition     = length(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))) == 1 && length(module.api.mcp_environment_variables) > 0
     error_message = "cmd/mcp/main.go must contain exactly one `var requiredSettings = []string{...}` list"
   }
 
-  # The capture above stops at the first `}`; one inside a // comment would end the list early and silently drop
-  # the names after it, so a `}` followed by an indented line (more of the list) is refused.
+  # Every read of a main.go drops its // comments first, so a comment in the list can neither end it early with a `}`
+  # nor add a quoted name. The capture still stops at the first `}`, so one in code followed by an indented line
+  # (more of the list) is refused.
   assert {
-    condition     = length(regexall("var requiredSettings = \\[\\]string\\{[^}]*\\}\\n\\t", file("../../../cmd/mcp/main.go"))) == 0 && length(module.api.mcp_environment_variables) > 0
-    error_message = "cmd/mcp/main.go: a `}` inside the requiredSettings list (probably in a // comment) ends the list early; remove it"
+    condition     = length(regexall("var requiredSettings = \\[\\]string\\{[^}]*\\}\\n\\t", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))) == 0 && length(module.api.mcp_environment_variables) > 0
+    error_message = "cmd/mcp/main.go: a `}` inside the requiredSettings list ends the list early; remove it"
   }
 
   assert {
-    condition     = length([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]]) >= 1 && length(module.api.mcp_environment_variables) > 0
+    condition     = length([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]]) >= 1 && length(module.api.mcp_environment_variables) > 0
     error_message = "the mcp list in cmd/mcp/main.go gave no setting names, so nothing was compared"
   }
 
   assert {
-    condition     = replace(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "/\"[A-Z][A-Z0-9_]*\"|config\\.DatabaseSource|\\/\\/[^\\n]*|[,\\s]/", "") == "" && length(module.api.mcp_environment_variables) > 0
-    error_message = "every entry in the mcp list must be a quoted name or exactly config.DatabaseSource; anything else (another constant) cannot be compared; a // comment is ignored"
+    condition     = replace(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "/\"[A-Z][A-Z0-9_]*\"|config\\.DatabaseSource|\\/\\/[^\\n]*|[,\\s]/", "") == "" && length(module.api.mcp_environment_variables) > 0
+    error_message = "every entry in the mcp list must be a quoted name or exactly config.DatabaseSource; anything else (another constant) cannot be compared; // comments are ignored"
   }
 
   assert {
-    condition     = toset(keys(module.api.mcp_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))
-    error_message = "the mcp function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])), keys(module.api.mcp_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.mcp_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))))}"
+    condition     = toset(keys(module.api.mcp_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))
+    error_message = "the mcp function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])), keys(module.api.mcp_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.mcp_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"]))))}"
   }
 
   assert {
-    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : trimspace(lookup(module.api.mcp_environment_variables, k, "")) != ""])
-    error_message = "every required mcp setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : k if trimspace(lookup(module.api.mcp_environment_variables, k, "")) == ""])}"
+    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : trimspace(lookup(module.api.mcp_environment_variables, k, "")) != ""])
+    error_message = "every required mcp setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", replace(file("../../../cmd/mcp/main.go"), "/\\/\\/[^\\n]*/", ""))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT"])) : k if trimspace(lookup(module.api.mcp_environment_variables, k, "")) == ""])}"
   }
 
   assert {

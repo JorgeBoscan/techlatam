@@ -128,6 +128,25 @@ func TestGetOnBrd_AbsentPublishedAtLeavesZero(t *testing.T) {
 	}
 }
 
+// TestGetOnBrd_WrongTypedPublishedAtLeavesZero: a wrongly typed date drops only the date, never the job or the reply.
+func TestGetOnBrd_WrongTypedPublishedAtLeavesZero(t *testing.T) {
+	client, _, cleanup := sourcetest.NewClientForFixture(t, "getonbrd", "testdata/wrong_date.json")
+	defer cleanup()
+
+	adapter := getonbrd.New(client, "Get on Board")
+	adapter.PrimeCompanyName(testCompanyID, testCompanyName)
+	jobs, _, err := adapter.List(t.Context(), "1")
+	if err != nil {
+		t.Fatalf("List() = %v, want nil", err)
+	}
+	if len(jobs) != 1 {
+		t.Fatalf("len(jobs) = %d, want 1", len(jobs))
+	}
+	if !jobs[0].PostedAt.IsZero() {
+		t.Errorf("PostedAt = %s, want the zero value for a posting with no published_at", jobs[0].PostedAt)
+	}
+}
+
 // TestGetOnBrd_ZeroOrNegativePublishedAtLeavesZero proves a posting
 // stating published_at: 0 or a negative integer leaves PostedAt at its
 // zero value -- "the source states no date" -- rather than the

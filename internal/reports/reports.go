@@ -168,52 +168,70 @@ func (s *Service) File(ctx context.Context, userID, jobID uuid.UUID, problem str
 		return Filed{}, err
 	}
 
-	if err = s.checkCap(ctx, userID); err != nil {
-		return Filed{}, err
-	}
-
 	snap, err := json.Marshal(snapshotOf(item))
 	if err != nil {
 		return Filed{}, fmt.Errorf("reports: encoding the snapshot: %w", err)
 	}
 
-	id, err := store.New(s.db).CreateJobReport(ctx, store.CreateJobReportParams{
+	id, err := s.insertUnderCap(ctx, store.CreateJobReportParams{
 		ID: pgtype.UUID{Bytes: uuid.New(), Valid: true}, UserID: pgtype.UUID{Bytes: userID, Valid: true},
 		JobID: pgtype.UUID{Bytes: jobID, Valid: true}, Problem: problem, ParsedSnapshotJson: snap,
 	})
-
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
-		return Filed{}, ErrAlreadyReported
-	}
-
 	if err != nil {
-		return Filed{}, fmt.Errorf("reports: storing the report: %w", err)
+		return Filed{}, err
 	}
 
-	return Filed{ID: id.Bytes, Hidden: Hides(problem)}, nil
+	return Filed{ID: id, Hidden: Hides(problem)}, nil
 }
 
-// checkCap refuses a report when the user filed the day's cap in the last 24 hours.
-func (s *Service) checkCap(ctx context.Context, userID uuid.UUID) error {
+// insertUnderCap counts and inserts in one transaction holding a lock on the user's row, so two reports of one user
+// at the cap cannot both pass: the user must have filed fewer than the day's cap in the last 24 hours.
+func (s *Service) insertUnderCap(ctx context.Context, p store.CreateJobReportParams) (uuid.UUID, error) {
 	g, err := s.settings.ActiveGlobal(ctx)
 	if err != nil {
-		return fmt.Errorf("reports: reading the daily cap: %w", err)
+		return uuid.Nil, fmt.Errorf("reports: reading the daily cap: %w", err)
 	}
 
-	n, err := store.New(s.db).CountUserReportsSince(ctx, store.CountUserReportsSinceParams{
-		UserID:    pgtype.UUID{Bytes: userID, Valid: true},
-		CreatedAt: pgtype.Timestamptz{Time: s.now().Add(-24 * time.Hour), Valid: true},
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("reports: begin: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }() // a no-op after Commit
+
+	q := store.New(tx)
+
+	if err = q.LockUser(ctx, p.UserID); err != nil {
+		return uuid.Nil, fmt.Errorf("reports: locking the user: %w", err)
+	}
+
+	n, err := q.CountUserReportsSince(ctx, store.CountUserReportsSinceParams{
+		UserID: p.UserID, CreatedAt: pgtype.Timestamptz{Time: s.now().Add(-24 * time.Hour), Valid: true},
 	})
 	if err != nil {
-		return fmt.Errorf("reports: counting the day's reports: %w", err)
+		return uuid.Nil, fmt.Errorf("reports: counting the day's reports: %w", err)
 	}
 
 	if int(n) >= g.ReportCap() {
-		return ErrLimit
+		return uuid.Nil, ErrLimit
 	}
 
-	return nil
+	id, err := q.CreateJobReport(ctx, p)
+
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+		return uuid.Nil, ErrAlreadyReported
+	}
+
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("reports: storing the report: %w", err)
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return uuid.Nil, fmt.Errorf("reports: commit: %w", err)
+	}
+
+	return id.Bytes, nil
 }
 
 func snapshotOf(it jobs.Item) snapshot {
