@@ -28,7 +28,8 @@ var ErrInvalidStatus = errors.New("jobs: invalid status")
 // SetStatus stores the user's application status for a job. `new` deletes the user's own row (no status); any
 // other status upserts it. The optional reason is kept only with `discarded` and cleared otherwise. It writes
 // the user's own user_jobs row and nothing else: never a score (spec C-003).
-// A closed job can still be given a status; an unknown or unparsed one is ErrNotFound.
+// A closed job can still be given a status; an unknown or unparsed one is ErrNotFound. An id that is not a shared job
+// is tried as one of the user's own added jobs (F18), whose status is stored on the added job itself.
 func (s *Service) SetStatus(ctx context.Context, userID, jobID uuid.UUID, status string, reason *string) error {
 	if !slices.Contains(ApplicationStatuses, status) {
 		return ErrInvalidStatus
@@ -37,8 +38,8 @@ func (s *Service) SetStatus(ctx context.Context, userID, jobID uuid.UUID, status
 	_, err := s.q.GetRankableJob(ctx, store.GetRankableJobParams{
 		UserID: pgtype.UUID{Bytes: userID, Valid: true}, ID: pgtype.UUID{Bytes: jobID, Valid: true},
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
+	if errors.Is(err, pgx.ErrNoRows) { // not a shared job: one of the caller's own added jobs, or nothing
+		return s.setAddedStatus(ctx, userID, jobID, status, reason)
 	}
 
 	if err != nil {

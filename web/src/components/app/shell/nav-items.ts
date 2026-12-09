@@ -80,7 +80,7 @@ export interface AccountMenuItem {
  * Privacy center has no page of its own in this mission (only download and
  * delete ship, inside Settings): rather than omit the item or link a page that
  * doesn't exist, it points at Settings' data-rights section (documented
- * divergence). "Add a job" is in the design too but has no route yet. The Admin
+ * divergence). The Admin
  * item is a convenience, never the guard: the API refuses a user on every
  * `/v1/admin/*` call. It goes to the overview, the one admin page built.
  */
@@ -93,4 +93,22 @@ export function accountMenuLinks(locale: Locale, role: "user" | "admin"): Accoun
   ];
   if (role === "admin") links.push({ key: "admin", href: `${root}/admin`, label: t(locale, "nav", "account.admin") });
   return links;
+}
+
+/**
+ * The phone drawer's links: the account menu's plus "Add a job" after Privacy center, as Today.dc.html's drawer draws
+ * it (the account dropdown on desktop does not have it: the page's own button is there). The link says which page
+ * the drawer was opened on (`pathname`), so closing the dialog returns there: Applications, else Today.
+ */
+export function drawerMenuLinks(locale: Locale, role: "user" | "admin", pathname = ""): AccountMenuItem[] {
+  const links = accountMenuLinks(locale, role);
+  const applications = { key: "applications", href: `${localePath(locale)}/applications` };
+  const from = isNavActive(pathname, locale, applications) ? "applications" : "today";
+  const addJob = {
+    key: "addJob",
+    href: `${localePath(locale)}/add-job?from=${from}`,
+    label: t(locale, "add-job", "entry.menu"),
+  };
+  const at = links.findIndex((item) => item.key === "privacyCenter") + 1;
+  return [...links.slice(0, at), addJob, ...links.slice(at)];
 }

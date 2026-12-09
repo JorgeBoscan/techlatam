@@ -1124,6 +1124,45 @@ func TestLoad_IDTokenTTL(t *testing.T) {
 	}
 }
 
+// --- Added-job limits (v0-24) ---
+
+func TestLoad_AddedJobsLimits(t *testing.T) {
+	cases := []struct {
+		key, value         string
+		wantDaily, wantAll int
+		wantErr            bool
+	}{
+		{"", "", 10, 200, false},
+		{"ADDED_JOBS_DAILY_LIMIT", "1", 1, 200, false},
+		{"ADDED_JOBS_DAILY_LIMIT", "1000", 1000, 200, false},
+		{"ADDED_JOBS_DAILY_LIMIT", "0", 0, 0, true},
+		{"ADDED_JOBS_DAILY_LIMIT", "1001", 0, 0, true},
+		{"ADDED_JOBS_DAILY_LIMIT", "many", 0, 0, true},
+		{"ADDED_JOBS_TOTAL_LIMIT", "1", 10, 1, false},
+		{"ADDED_JOBS_TOTAL_LIMIT", "100000", 10, 100000, false},
+		{"ADDED_JOBS_TOTAL_LIMIT", "0", 0, 0, true},
+		{"ADDED_JOBS_TOTAL_LIMIT", "100001", 0, 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			m := validEnv()
+			if tc.key != "" {
+				m[tc.key] = tc.value
+			}
+			cfg, err := load(getenvFrom(m), alwaysExists)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), tc.key) {
+					t.Fatalf("load() = %v, want an error naming %s", err, tc.key)
+				}
+				return
+			}
+			if err != nil || cfg.AddedJobsDailyLimit != tc.wantDaily || cfg.AddedJobsTotalLimit != tc.wantAll {
+				t.Fatalf("load() = %+v, %v; want daily %d, total %d", cfg, err, tc.wantDaily, tc.wantAll)
+			}
+		})
+	}
+}
+
 // --- AWS spend (v0-21) ---
 
 func TestLoad_CostLimitsArePositiveNumbersWhenRequired(t *testing.T) {

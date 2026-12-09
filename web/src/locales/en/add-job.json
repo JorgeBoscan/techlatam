@@ -1,0 +1,34 @@
+{
+  "heading": "Add a job from anywhere",
+  "close": "Close",
+  "intro": "Found a job somewhere else? Add it to your private list. Only you will see it, and we never open the link.",
+  "fields": {
+    "url": "Link to the posting",
+    "company": "Company",
+    "title": "Job title",
+    "location": "Location (optional)",
+    "salary": "Salary (optional)",
+    "notes": "Notes (optional)"
+  },
+  "counter": {
+    "allowed": "Only add jobs you're allowed to use.",
+    "today": "{today} of {limit} added today.",
+    "dailyReached": "You've added {today} of {limit} today. You can add more after {time}.",
+    "totalReached": "You've reached the limit of {limit} added jobs."
+  },
+  "errors": {
+    "required": "This field is required.",
+    "invalidUrl": "Enter a full https link, like https://example.org.",
+    "tooLong": "Keep this to {max} characters or fewer.",
+    "server": "We couldn't add this job. Check your connection and try again."
+  },
+  "cancel": "Cancel",
+  "submit": "Add to my list",
+  "submitting": "Adding…",
+  "entry": {
+    "desktop": "+ Add a job from anywhere",
+    "phone": "+ Add job",
+    "phoneLabel": "Add a job from anywhere",
+    "menu": "Add a job"
+  }
+}

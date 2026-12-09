@@ -2,12 +2,12 @@
 // door: the SDK's Streamable HTTP transport, exposed as a plain
 // http.Handler (docs/ARCHITECTURE.md §11).
 //
-// The nine tools (set_profile, set_preferences, get_profile, list_new_jobs,
-// search_jobs, get_job, update_job_status, get_apply_kit and report_job, see
-// tools.go) and the two prompts (profile_from_cv and draft_application, see
-// prompts.go) are registered only when the caller gives Config.Services;
-// without it the server honestly advertises empty lists, which is what the
-// transport tests rely on. Sign-in is Authenticate:
+// The ten tools (set_profile, set_preferences, get_profile, list_new_jobs,
+// search_jobs, get_job, update_job_status, get_apply_kit, report_job and
+// add_job, see tools.go) and the two prompts (profile_from_cv and
+// draft_application, see prompts.go) are registered only when the caller gives
+// Config.Services; without it the server honestly advertises empty lists,
+// which is what the transport tests rely on. Sign-in is Authenticate:
 // a personal access token, verified by hash.
 //
 // Returning an http.Handler, rather than owning a net/http.Server or a

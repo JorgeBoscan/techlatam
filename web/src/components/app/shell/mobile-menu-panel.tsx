@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
 import { useAppSession } from "@/components/providers/session-provider";
@@ -10,7 +11,7 @@ import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 
 import { initialOf } from "./account-menu";
-import { accountMenuLinks } from "./nav-items";
+import { drawerMenuLinks } from "./nav-items";
 
 /**
  * The phone drawer of the signed-in shell (docs/design/pages/Today.dc.html
@@ -31,6 +32,7 @@ export function MobileMenuPanel({
   const { session, signOut } = useAppSession();
   const email = session?.identity.email;
   const role = session?.role ?? "user";
+  const pathname = usePathname();
 
   return (
     <ShellDrawer
@@ -47,7 +49,7 @@ export function MobileMenuPanel({
         <span className="min-w-0 text-[13px] break-all text-muted">{email}</span>
       </div>
       <nav aria-label={t(locale, "nav", "header.menuLabel")} className="flex flex-col gap-0.5">
-        {accountMenuLinks(locale, role).map((item) => (
+        {drawerMenuLinks(locale, role, pathname).map((item) => (
           <a
             key={item.key}
             href={item.href}

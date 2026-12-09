@@ -190,6 +190,25 @@ components:
       x-go-type: json.RawMessage
       x-go-type-import:
         path: encoding/json
+    AddJobRequest:
+      type: object
+      additionalProperties: false
+      required: [url, company, title]
+      properties:
+        url: { type: string, maxLength: 2000 }
+        company: { type: string, minLength: 1, maxLength: 200 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        location: { type: string, maxLength: 200 }
+        salary: { type: string, maxLength: 200 }
+        notes: { type: string, maxLength: 2000 }
+    AddedJobsUsage:
+      type: object
+      required: [today, total]
+      properties:
+        today: { type: integer }
+        total: { type: integer }
+        daily_limit: { type: integer, nullable: true, x-omitempty: false, description: The daily limit; null for an admin (no limit). }
+        total_limit: { type: integer, nullable: true, x-omitempty: false, description: The total limit; null for an admin (no limit). }
     Job:
       type: object
       additionalProperties: false
@@ -1030,6 +1049,67 @@ paths:
               schema: { $ref: '#/components/schemas/Preferences' }
         '422': { $ref: '#/components/responses/InvalidProfile' }
         '409': { $ref: '#/components/responses/CVChangeBlocked' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  # ─── 3b. added jobs (F18) ────────────────────────────────────────────────
+  /v1/me/added-jobs:
+    post:
+      tags: [jobs]
+      operationId: addJob
+      summary: >-
+        Add one job found elsewhere to the caller's private list (F18). The
+        link is stored and never fetched.
+      description: >-
+        Stores one job for the caller only; it is never returned to anyone
+        else, never mixed into shared lists, coverage or metrics. The link is
+        kept as text and the server never opens it. The response is the same
+        `Job` that `GET /v1/jobs/{id}` returns, with `source.type`
+        `user_added`. A field problem is a 400 whose `error.code` is the
+        field's code (`invalid_url`, `required`, `too_long`) and whose
+        `error.fields` names the field as a JSON pointer, never its value. At
+        the daily or total limit the answer is a 429 with `error.code` `daily_limit_reached` or `total_limit_reached`; the daily one also carries `error.next_allowed_at`, the next UTC midnight, and an admin has neither limit.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddJobRequest' }
+      responses:
+        '201':
+          description: The stored job, as the caller's ranked Job with source.type user_added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '400':
+          description: >-
+            A field fails: `error.code` is `invalid_url`, `required` or
+            `too_long`, and `error.fields` holds the field's JSON pointer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: >-
+            The daily or total limit is reached (`error.code` `daily_limit_reached`
+            or `total_limit_reached`). `error.next_allowed_at` is the next UTC
+            midnight for the daily limit and absent for the total. Admins have none.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+  /v1/me/added-jobs/usage:
+    get:
+      tags: [jobs]
+      operationId: getAddedJobsUsage
+      summary: How many jobs the caller added today and in total, and the limits.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      responses:
+        '200':
+          description: The counter for the add-a-job dialog.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddedJobsUsage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 

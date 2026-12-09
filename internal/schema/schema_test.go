@@ -45,9 +45,9 @@ func TestNew_CompilesEverySchema(t *testing.T) {
 	}
 }
 
-// TestNew_ExactlyNineToolPairs asserts the MCP surface is exactly the nine tool pairs declared so far
-// (the five of v0 plus set_preferences, search_jobs, get_apply_kit and report_job) — no tenth.
-func TestNew_ExactlyNineToolPairs(t *testing.T) {
+// TestNew_ExactlyTheDeclaredToolPairs asserts the MCP surface is exactly the ten tool pairs declared so far
+// (the five of v0 plus set_preferences, search_jobs, get_apply_kit, report_job and add_job, F18) — no more.
+func TestNew_ExactlyTheDeclaredToolPairs(t *testing.T) {
 	v, err := schema.New()
 	if err != nil {
 		t.Fatalf("New() = %v, want nil", err)
@@ -55,9 +55,8 @@ func TestNew_ExactlyNineToolPairs(t *testing.T) {
 
 	wantTools := []string{
 		"set_profile", "set_preferences", "get_profile", "list_new_jobs", "search_jobs", "get_job",
-		"update_job_status", "get_apply_kit", "report_job",
+		"update_job_status", "get_apply_kit", "report_job", "add_job",
 	}
-	laterTools := []string{"add_job"}
 
 	names := v.Names()
 	var mcpNames []string
@@ -66,17 +65,12 @@ func TestNew_ExactlyNineToolPairs(t *testing.T) {
 			mcpNames = append(mcpNames, n)
 		}
 	}
-	if len(mcpNames) != 18 {
-		t.Fatalf("got %d mcp schemas (%v), want exactly 18 (9 tools x input/output)", len(mcpNames), mcpNames)
+	if len(mcpNames) != 20 {
+		t.Fatalf("got %d mcp schemas (%v), want exactly 20 (10 tools x input/output)", len(mcpNames), mcpNames)
 	}
 	for _, tool := range wantTools {
 		if !containsPrefix(mcpNames, "mcp/"+tool+".") {
 			t.Errorf("missing schema pair for tool %q", tool)
-		}
-	}
-	for _, tool := range laterTools {
-		if containsPrefix(mcpNames, "mcp/"+tool+".") {
-			t.Errorf("tool %q is marked Later in PRD §12.1 and must not be declared (C-003)", tool)
 		}
 	}
 }

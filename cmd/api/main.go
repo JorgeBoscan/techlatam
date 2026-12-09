@@ -19,12 +19,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/account"
+	"github.com/JorgeBoscan/techlatam/internal/addedjobs"
 	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
+	"github.com/JorgeBoscan/techlatam/internal/limits"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
 	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
@@ -179,11 +181,16 @@ func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOpt
 	)
 
 	jobsSvc := jobs.NewService(store.New(pool), profiles, ranker)
+	added := addedjobs.New(
+		pool, jobsSvc, limits.NewPolicy(cfg.AddedJobsDailyLimit, cfg.AddedJobsTotalLimit),
+		addedjobs.SettingsParsing(pool, validator), validator,
+	)
 	global := settings.NewAuthSource(settings.NewStore(pool, validator)) // the active set's checklist and report cap
 
 	return []httpapi.ServerOption{
 		httpapi.WithProfiles(profiles),
 		httpapi.WithJobs(jobsSvc),
+		httpapi.WithAddedJobs(added),
 		httpapi.WithTokens(auth.NewTokens(store.New(pool))),
 		httpapi.WithApplyKit(applykit.NewService(jobsSvc, global)),
 		httpapi.WithReports(

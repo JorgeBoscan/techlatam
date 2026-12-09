@@ -168,6 +168,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/added-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add one job found elsewhere to the caller's private list (F18). The link is stored and never fetched.
+         * @description Stores one job for the caller only; it is never returned to anyone else, never mixed into shared lists, coverage or metrics. The link is kept as text and the server never opens it. The response is the same `Job` that `GET /v1/jobs/{id}` returns, with `source.type` `user_added`. A field problem is a 400 whose `error.code` is the field's code (`invalid_url`, `required`, `too_long`) and whose `error.fields` names the field as a JSON pointer, never its value. At the daily or total limit the answer is a 429 with `error.code` `daily_limit_reached` or `total_limit_reached`; the daily one also carries `error.next_allowed_at`, the next UTC midnight, and an admin has neither limit.
+         */
+        post: operations["addJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/added-jobs/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many jobs the caller added today and in total, and the limits. */
+        get: operations["getAddedJobsUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs": {
         parameters: {
             query?: never;
@@ -438,6 +475,22 @@ export interface components {
         Source: components["schemas"]["source.v1"];
         Analysis: components["schemas"]["analysis.v1"];
         Profile: components["schemas"]["profile.v1"];
+        AddJobRequest: {
+            url: string;
+            company: string;
+            title: string;
+            location?: string;
+            salary?: string;
+            notes?: string;
+        };
+        AddedJobsUsage: {
+            today: number;
+            total: number;
+            /** @description The daily limit; null for an admin (no limit). */
+            daily_limit?: number | null;
+            /** @description The total limit; null for an admin (no limit). */
+            total_limit?: number | null;
+        };
         /** @description A job as returned anywhere. `source` is REQUIRED (FR-008). All third-party text is data only, sanitized and length-limited. */
         Job: {
             /** Format: uuid */
@@ -1325,6 +1378,72 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["CVChangeBlocked"];
             422: components["responses"]["InvalidProfile"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    addJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddJobRequest"];
+            };
+        };
+        responses: {
+            /** @description The stored job, as the caller's ranked Job with source.type user_added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description A field fails: `error.code` is `invalid_url`, `required` or `too_long`, and `error.fields` holds the field's JSON pointer. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The daily or total limit is reached (`error.code` `daily_limit_reached` or `total_limit_reached`). `error.next_allowed_at` is the next UTC midnight for the daily limit and absent for the total. Admins have none. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    getAddedJobsUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counter for the add-a-job dialog. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedJobsUsage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };

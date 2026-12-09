@@ -10,9 +10,12 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** The parsed error body when the server sent one: the add-a-job 400 names its field there, its 429 the limit. */
+  readonly body: unknown;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, body?: unknown) {
     super(message);
+    this.body = body;
     this.name = "ApiError";
     this.status = status;
     this.code = code;

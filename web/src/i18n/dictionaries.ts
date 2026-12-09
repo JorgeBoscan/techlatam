@@ -1,4 +1,5 @@
 import enAccount from "@/locales/en/account.json";
+import enAddJob from "@/locales/en/add-job.json";
 import enAdmin from "@/locales/en/admin.json";
 import enApplications from "@/locales/en/applications.json";
 import enCommon from "@/locales/en/common.json";
@@ -15,6 +16,7 @@ import enSettings from "@/locales/en/settings.json";
 import enToday from "@/locales/en/today.json";
 import enUi from "@/locales/en/ui.json";
 import esAccount from "@/locales/es/account.json";
+import esAddJob from "@/locales/es/add-job.json";
 import esAdmin from "@/locales/es/admin.json";
 import esApplications from "@/locales/es/applications.json";
 import esCommon from "@/locales/es/common.json";
@@ -31,6 +33,7 @@ import esSettings from "@/locales/es/settings.json";
 import esToday from "@/locales/es/today.json";
 import esUi from "@/locales/es/ui.json";
 import ptAccount from "@/locales/pt/account.json";
+import ptAddJob from "@/locales/pt/add-job.json";
 import ptAdmin from "@/locales/pt/admin.json";
 import ptApplications from "@/locales/pt/applications.json";
 import ptCommon from "@/locales/pt/common.json";
@@ -71,6 +74,7 @@ const dictionaries = {
     nav: enNav,
     landing: enLanding,
     account: enAccount,
+    "add-job": enAddJob,
     admin: enAdmin,
     applications: enApplications,
     connect: enConnect,
@@ -89,6 +93,7 @@ const dictionaries = {
     nav: esNav,
     landing: esLanding,
     account: esAccount,
+    "add-job": esAddJob,
     admin: esAdmin,
     applications: esApplications,
     connect: esConnect,
@@ -107,6 +112,7 @@ const dictionaries = {
     nav: ptNav,
     landing: ptLanding,
     account: ptAccount,
+    "add-job": ptAddJob,
     admin: ptAdmin,
     applications: ptApplications,
     connect: ptConnect,

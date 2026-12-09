@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/add_job.output.json",
+  "title": "add_job output",
+  "description": "The stored job: one job object, the same shape get_job returns (shared by absolute $ref to list_new_jobs.output.json's item, so the two cannot drift apart). source.type is user_added and source.attribution is \"Added by you\". When the user has no profile yet, analysis is empty (score 0): the job is ranked once they have one.",
+  "$ref": "https://techlatam.dev/schemas/mcp/list_new_jobs.output.json#/$defs/job"
+}

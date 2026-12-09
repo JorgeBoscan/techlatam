@@ -186,6 +186,7 @@ async function throwForFailedResponse(response: Response): Promise<never> {
     response.status,
     errorBody?.error.code ?? `http_${String(response.status)}`,
     errorBody?.error.message ?? response.statusText,
+    errorBody,
   );
 }
 

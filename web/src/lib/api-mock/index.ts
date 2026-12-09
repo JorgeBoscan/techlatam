@@ -3,9 +3,10 @@
 // runtime-level `ApiError` import below is the one that would, which is
 // why it lives in its own file instead).
 import type { Transport } from "@/lib/api-client";
+import { addedRecords, handleAddJob, handleGetAddedJobsUsage } from "@/lib/api-mock/added-jobs";
 import { handleGetAdminMetrics } from "@/lib/api-mock/admin";
 import { ApiError } from "@/lib/api-mock/errors";
-import { jobById, jobRecords } from "@/lib/api-mock/fixtures/jobs";
+import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import {
   handleCreateReport,
   handleGetApplyKit,
@@ -46,6 +47,16 @@ const MOCK_JOBS_UPDATED_AT = "2026-12-04T09:00:00.000Z";
 type ListJobsQuery = NonNullable<operations["listJobs"]["parameters"]["query"]>;
 type ListJobsResponse = operations["listJobs"]["responses"][200]["content"]["application/json"];
 type JobRecord = (typeof jobRecords)[number];
+type AddJobBody = operations["addJob"]["requestBody"]["content"]["application/json"];
+
+/** The fixture jobs and the ones this user added (newest first, as they would rank). */
+function allRecords(): JobRecord[] {
+  return [...addedRecords(), ...jobRecords];
+}
+
+function findRecord(id: string): JobRecord | undefined {
+  return allRecords().find((record) => record.job.id === id);
+}
 
 function matchesArrayFilter(value: string, filter: string[] | undefined): boolean {
   return !filter || filter.length === 0 || filter.includes(value);
@@ -116,7 +127,7 @@ function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
   const state = currentUserState();
   // Preferences.include_no_salary off hides the jobs that publish no salary (DECISIONS 2026-12-05).
   const hideUnsalaried = state.preferences.include_no_salary === false;
-  const inScope = jobRecords
+  const inScope = allRecords()
     .filter((record) => !hideUnsalaried || record.job.salary !== undefined)
     .filter((record) => !isHiddenByReport(record.job.id))
     .filter((record) => matchesWithoutTab(record, query, state.statuses.get(record.job.id)));
@@ -155,7 +166,7 @@ function withDiscardReason(job: JobRecord["job"], state: ReturnType<typeof curre
 }
 
 function handleGetJob(id: string): operations["getJob"]["responses"][200]["content"]["application/json"] {
-  const record = jobById(id);
+  const record = findRecord(id);
   if (!record) {
     throw new ApiError(404, "not_found", "Job not found.");
   }
@@ -175,7 +186,7 @@ type UpdateStatusBody = operations["updateJobStatus"]["requestBody"]["content"][
 type UpdateStatusResponse = operations["updateJobStatus"]["responses"][200]["content"]["application/json"];
 
 function handleUpdateJobStatus(id: string, body: UpdateStatusBody): UpdateStatusResponse {
-  if (!jobById(id)) {
+  if (!findRecord(id)) {
     throw new ApiError(404, "not_found", "Job not found.");
   }
   const state = currentUserState();
@@ -352,6 +363,8 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "GET /v1/me/preferences": () => handleGetMyPreferences(),
   "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
   "GET /v1/admin/metrics": () => handleGetAdminMetrics(),
+  "POST /v1/me/added-jobs": (init) => handleAddJob(init?.body as AddJobBody),
+  "GET /v1/me/added-jobs/usage": () => handleGetAddedJobsUsage(),
   "GET /v1/jobs": (init) => handleListJobs(init?.params?.query),
   "GET /v1/jobs/{id}": (init) => handleGetJob(requirePathId(init)),
   "PATCH /v1/jobs/{id}/status": (init) => handleUpdateJobStatus(requirePathId(init), init?.body as UpdateStatusBody),

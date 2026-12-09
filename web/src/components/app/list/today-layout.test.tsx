@@ -263,3 +263,31 @@ describe("NoNewMatches (TodayEmpty.dc.html, State: no new matches today)", () =>
     expect(seeAll).toHaveBeenCalledOnce();
   });
 });
+
+describe("the add-a-job entry points (Today.dc.html, F18)", () => {
+  it("desktop: the secondary button links to the dialog and sits on the line under the summary, with Sort", async () => {
+    renderList(false);
+    await loaded();
+
+    const button = screen.getByRole("link", { name: "+ Add a job from anywhere" });
+    expect(button.getAttribute("href")).toBe("/en/add-job?from=today");
+    expect(button.className).toContain("min-h-12");
+    expect(button.previousElementSibling?.contains(screen.getByRole("combobox", { name: "Sort" }))).toBe(true);
+  });
+
+  it('phone: the compact "+ Add job" link is named "Add a job from anywhere" and shares the title\'s row', async () => {
+    renderList(true);
+    await loaded();
+
+    const link = screen.getByRole("link", { name: "Add a job from anywhere" });
+    expect(link.textContent).toBe("+ Add job");
+    expect(link.getAttribute("href")).toBe("/en/add-job?from=today");
+    expect(link.parentElement).toBe(screen.getByRole("heading", { level: 1 }).parentElement);
+  });
+
+  it("never offers the AI ranking link (F12, not this mission)", async () => {
+    renderList(false);
+    await loaded();
+    expect(screen.queryByText(/AI ranking/i)).toBeNull();
+  });
+});

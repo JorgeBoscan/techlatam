@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/JorgeBoscan/techlatam/internal/addedjobs"
 	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
@@ -31,6 +32,7 @@ const (
 	ToolSearchJobs      = "search_jobs"
 	ToolGetJob          = "get_job"
 	ToolUpdateJobStatus = "update_job_status"
+	ToolAddJob          = "add_job"
 	ToolGetApplyKit     = "get_apply_kit"
 	ToolReportJob       = "report_job"
 )
@@ -55,6 +57,13 @@ const (
 	maxLocationRunes = 200
 )
 
+// addJobFieldMessage is the static text of each add_job field refusal; the field is named after it.
+var addJobFieldMessage = map[string]string{
+	addedjobs.CodeInvalidURL: "The link must be an https address on a public website name: no credentials, port or IP.",
+	addedjobs.CodeRequired:   "A required field is empty.",
+	addedjobs.CodeTooLong:    "A field is longer than allowed.",
+}
+
 // ProfileService is what the profile tools call. *profile.Service implements it.
 type ProfileService interface {
 	Get(ctx context.Context, userID uuid.UUID) (profile.Result, error)
@@ -69,6 +78,12 @@ type JobsService interface {
 	SetStatus(ctx context.Context, userID, jobID uuid.UUID, status string, reason *string) error
 }
 
+// AddedJobsService is what add_job calls. *addedjobs.Service implements it. A personal token is never admin, so the
+// tool always passes admin=false.
+type AddedJobsService interface {
+	Add(ctx context.Context, userID uuid.UUID, admin bool, in addedjobs.Input) (jobs.Item, error)
+}
+
 // KitService builds a job's Apply kit. *applykit.Service implements it.
 type KitService interface {
 	Get(ctx context.Context, userID, jobID uuid.UUID, whyLocale, checklistLang string) (applykit.Kit, error)
@@ -80,19 +95,28 @@ type ReportsService interface {
 }
 
 // Services are what the tools call, and the validator that checks their arguments. Kit and Reports may be nil
-// (a test that serves only the job tools); their tools then answer that they are unavailable.
+// (a test that serves only the job tools); their tools then answer that they are unavailable. AddedJobs nil
+// leaves add_job answering the same.
 type Services struct {
-	Profiles ProfileService
-	Jobs     JobsService
-	Kit      KitService
-	Reports  ReportsService
-	Schemas  *schema.Validator
+	Profiles  ProfileService
+	Jobs      JobsService
+	Kit       KitService
+	Reports   ReportsService
+	AddedJobs AddedJobsService
+	Schemas   *schema.Validator
 }
 
 // tools holds the services for the handlers.
 type tools struct {
 	svc Services
 	now func() time.Time
+}
+
+// toolDef is one tool: its name, input schema, description, handler and whether it only reads.
+type toolDef struct {
+	name, input, description string
+	run                      handler
+	readOnly                 bool
 }
 
 // handler is one tool's logic: the caller's id and the raw arguments in, a result out.
@@ -166,11 +190,11 @@ func (e *toolError) Error() string { return e.msg }
 func ToolNames() []string {
 	return []string{
 		ToolSetProfile, ToolSetPreferences, ToolGetProfile, ToolListNewJobs, ToolSearchJobs, ToolGetJob,
-		ToolUpdateJobStatus, ToolGetApplyKit, ToolReportJob,
+		ToolUpdateJobStatus, ToolGetApplyKit, ToolReportJob, ToolAddJob,
 	}
 }
 
-// RegisterTools registers the nine tools on server. They are thin wrappers over the profile and jobs
+// RegisterTools registers the ten tools on server. They are thin wrappers over the profile and jobs
 // services, so they give the same answers as the HTTP API for the same user; no tool calls a language
 // model. With no services it registers nothing.
 func RegisterTools(server *mcp.Server, svc *Services) {
@@ -180,11 +204,22 @@ func RegisterTools(server *mcp.Server, svc *Services) {
 
 	t := &tools{svc: *svc, now: time.Now}
 
-	for _, def := range []struct {
-		name, input, description string
-		run                      handler
-		readOnly                 bool
-	}{
+	for _, def := range t.defs() {
+		raw, err := advertisedSchema(def.input)
+		if err != nil {
+			panic("mcpserver: embedded input schema is unusable: " + def.input) // unreachable: a test lists every tool
+		}
+
+		server.AddTool(&mcp.Tool{
+			Name: def.name, Description: def.description, InputSchema: raw,
+			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: def.readOnly},
+		}, t.wrap(def.name, def.run))
+	}
+}
+
+// defs lists the ten tools.
+func (t *tools) defs() []toolDef {
+	return []toolDef{
 		{ToolSetProfile, "mcp/set_profile.input", "Save the user's whole profile (a profile.v1 document): the CV " +
 			"part " +
 			"follows the 30-day upload rule, the preferences are always saved. Answers with the stored profile and " +
@@ -206,6 +241,8 @@ func RegisterTools(server *mcp.Server, svc *Services) {
 		{ToolUpdateJobStatus, "mcp/update_job_status.input", "Set the user's status for a job: one of " +
 			strings.Join(jobs.ApplicationStatuses, ", ") + ". `discarded` removes the job from the user's lists " +
 			"(with an optional reason); `new` clears the status. Scores are never changed.", t.updateJobStatus, false},
+		{ToolAddJob, "mcp/add_job.input", "Add one job the user found on another site to their private list. " +
+			"The link is stored and never opened.", t.addJob, false},
 		{ToolGetApplyKit, "mcp/get_apply_kit.input", "Return the Apply kit of one job: the official posting link, " +
 			"what the user meets, what is missing or to confirm, the source's application questions and a short " +
 			"checklist. Application questions are third-party text too. Nothing is submitted anywhere: the user " +
@@ -214,16 +251,6 @@ func RegisterTools(server *mcp.Server, svc *Services) {
 			strings.Join(reports.Problems, ", ") + ", with an optional note. A closed or wrong-location report " +
 			"also removes the job from this user's lists. A copy of the job as it looks now is kept for review.",
 			t.reportJob, false},
-	} {
-		raw, err := advertisedSchema(def.input)
-		if err != nil {
-			panic("mcpserver: embedded input schema is unusable: " + def.input) // unreachable: a test lists every tool
-		}
-
-		server.AddTool(&mcp.Tool{
-			Name: def.name, Description: def.description, InputSchema: raw,
-			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: def.readOnly},
-		}, t.wrap(def.name, def.run))
 	}
 }
 
@@ -486,6 +513,54 @@ func (t *tools) updateJobStatus(ctx context.Context, userID uuid.UUID, args json
 		ID     uuid.UUID `json:"id"`
 		Status string    `json:"status"`
 	}{in.ID, in.Status}}, nil
+}
+
+// addJob stores one job the user found elsewhere. The link is checked by its shape and never requested; the answer
+// is the stored job, with its complete source. The failures name the field or the limit, never a value.
+func (t *tools) addJob(ctx context.Context, userID uuid.UUID, args json.RawMessage) (result, error) {
+	var in struct {
+		URL, Company, Title, Location, Salary, Notes string
+	}
+	if err := json.Unmarshal(args, &in); err != nil {
+		return result{}, &toolError{invalidArgsMessage}
+	}
+
+	if t.svc.AddedJobs == nil {
+		return result{}, &toolError{"Adding a job is unavailable right now."}
+	}
+
+	item, err := t.svc.AddedJobs.Add(ctx, userID, false, addedjobs.Input{
+		URL: in.URL, Company: in.Company, Title: in.Title, Location: in.Location, Salary: in.Salary, Notes: in.Notes,
+	})
+	if err != nil {
+		return result{}, addedJobError(err)
+	}
+
+	job, ok := toJobOut(item)
+	if !ok {
+		return result{}, errors.New("stored source is unreadable")
+	}
+
+	return result{data: job}, nil
+}
+
+// addedJobError maps the add path's refusals to messages that name the field or the limit, never the value.
+func addedJobError(err error) error {
+	var invalid *addedjobs.InvalidError
+
+	var limit *addedjobs.LimitError
+
+	switch {
+	case errors.As(err, &invalid):
+		return &toolError{addJobFieldMessage[invalid.Code] + " Field: " + invalid.Field + "."}
+	case errors.As(err, &limit) && limit.Limit == addedjobs.LimitTotal:
+		return &toolError{"The total limit of added jobs is reached. Nothing was stored."}
+	case errors.As(err, &limit):
+		return &toolError{"The daily limit of added jobs is reached; try again after " +
+			limit.ResetsAt.UTC().Format(time.RFC3339) + " (UTC midnight). Nothing was stored."}
+	}
+
+	return err
 }
 
 func jobsError(err error) error {

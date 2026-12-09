@@ -1,3 +1,4 @@
+import { clearStoredAddedJobs } from "@/lib/api-mock/added-jobs";
 import {
   EMPTY_PREFERENCES,
   EMPTY_PROFILE,
@@ -210,6 +211,7 @@ let world = freshWorld();
 export function resetMockState(): void {
   clearStoredStatuses();
   clearStoredTokens();
+  clearStoredAddedJobs();
   resetMockReports();
   world = freshWorld();
   resetMockRole();

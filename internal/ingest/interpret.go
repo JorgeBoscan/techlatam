@@ -203,6 +203,36 @@ func (p Parsing) interpret(
 	}
 }
 
+// InterpretUserFields reads a job the user typed in (F18, "add a job from anywhere") with the rules that read a
+// posting: the title, the place as the posting's place, and the salary and notes as its text. It returns the two
+// documents to store; a parser that is missing, crashes or gives an invalid result gives the same unknown
+// fallback as a posting, so an add never fails here. No settings are applied: an added job has no site or company
+// of its own.
+func (p Parsing) InterpretUserFields(
+	v *schema.Validator, title, location, salary, notes string,
+) (features, eligibility []byte) {
+	if !p.active() || p.Gazetteer == nil {
+		r := p.fallback(v, nil)
+		return r.features, r.eligibility
+	}
+
+	var facts source.Facts
+	if location != "" {
+		facts.Locations = []string{location}
+	}
+
+	var text []string
+	for _, piece := range []string{salary, notes} {
+		if piece != "" {
+			text = append(text, piece)
+		}
+	}
+
+	r := p.interpret(v, title, strings.Join(text, "\n"), facts)
+
+	return r.features, r.eligibility
+}
+
 // safeParse calls the parser. The Input is built inside the call and goes
 // nowhere else. A panic is recovered and its value is never read.
 func (p Parsing) safeParse(

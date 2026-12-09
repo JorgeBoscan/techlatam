@@ -551,6 +551,7 @@ test.describe("app bar, drawer and tab bar (phone)", () => {
       await expect(dialog.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText([
         "Settings",
         "Privacy center",
+        "Add a job", // Today.dc.html's drawer draws it after Privacy center (v0-24)
         "FAQ",
       ]);
       await expect(dialog.getByRole("button", { name: "Sign out" })).toBeVisible();

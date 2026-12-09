@@ -1,0 +1,34 @@
+{
+  "heading": "Adicione uma vaga de qualquer lugar",
+  "close": "Fechar",
+  "intro": "Encontrou uma vaga em outro site? Adicione-a à sua lista privada. Só você a verá e nunca abrimos o link.",
+  "fields": {
+    "url": "Link da vaga",
+    "company": "Empresa",
+    "title": "Cargo",
+    "location": "Localização (opcional)",
+    "salary": "Salário (opcional)",
+    "notes": "Notas (opcional)"
+  },
+  "counter": {
+    "allowed": "Adicione apenas vagas que você possa usar.",
+    "today": "{today} de {limit} adicionadas hoje.",
+    "dailyReached": "Hoje você adicionou {today} de {limit}. Você poderá adicionar mais depois das {time}.",
+    "totalReached": "Você atingiu o limite de {limit} vagas adicionadas."
+  },
+  "errors": {
+    "required": "Este campo é obrigatório.",
+    "invalidUrl": "Informe um link https completo, como https://example.org.",
+    "tooLong": "Use no máximo {max} caracteres.",
+    "server": "Não conseguimos adicionar esta vaga. Verifique sua conexão e tente novamente."
+  },
+  "cancel": "Cancelar",
+  "submit": "Adicionar à minha lista",
+  "submitting": "Adicionando…",
+  "entry": {
+    "desktop": "+ Adicione uma vaga de qualquer lugar",
+    "phone": "+ Adicionar vaga",
+    "phoneLabel": "Adicione uma vaga de qualquer lugar",
+    "menu": "Adicionar uma vaga"
+  }
+}

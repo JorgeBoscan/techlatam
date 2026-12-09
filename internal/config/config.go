@@ -52,6 +52,14 @@ const (
 	maxCooldownDays                 = 365
 	maxWindowHours                  = 168
 
+	keyAddedJobsDailyLimit = "ADDED_JOBS_DAILY_LIMIT"
+	keyAddedJobsTotalLimit = "ADDED_JOBS_TOTAL_LIMIT"
+	maxAddedJobsDaily      = 1000
+	maxAddedJobsTotal      = 100000
+
+	defaultAddedJobsDailyLimit = 10
+	defaultAddedJobsTotalLimit = 200
+
 	keyIDTokenTTLMinutes     = "ID_TOKEN_TTL_MINUTES" //nolint:gosec // an environment variable name, not a credential
 	keyCostCeilingUSD        = "COST_CEILING_USD"
 	keyCostAlertUSD          = "COST_ALERT_USD"
@@ -192,6 +200,21 @@ var settings = []setting{
 			)
 		},
 	},
+	// Added-job limits per user (F18); admins have none (internal/limits).
+	{
+		keyAddedJobsDailyLimit,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.AddedJobsDailyLimit = v.intRangeDefault(k, 1, maxAddedJobsDaily, defaultAddedJobsDailyLimit)
+		},
+	},
+	{
+		keyAddedJobsTotalLimit,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.AddedJobsTotalLimit = v.intRangeDefault(k, 1, maxAddedJobsTotal, defaultAddedJobsTotalLimit)
+		},
+	},
 }
 
 // Config holds every setting the application reads from the environment.
@@ -225,6 +248,9 @@ type Config struct {
 	// IDTokenTTLMinutes is the sign-in token lifetime (ID_TOKEN_TTL_MINUTES, default 60). Never zero after Load
 	// unless the value was invalid.
 	IDTokenTTLMinutes int
+	// AddedJobsDailyLimit and AddedJobsTotalLimit cap how many jobs one user adds (ADDED_JOBS_DAILY_LIMIT, default
+	// 10; ADDED_JOBS_TOTAL_LIMIT, default 200). Admins are exempt through internal/limits.
+	AddedJobsDailyLimit, AddedJobsTotalLimit int
 	// CostCeilingUSD and CostAlertUSD are the AWS spend limits (COST_CEILING_USD, COST_ALERT_USD); zero when the
 	// program did not require them. AWSBudgetName and AWSAccountID name the one budget this month's spend is read
 	// from; both are set or both are empty (Load enforces it).
