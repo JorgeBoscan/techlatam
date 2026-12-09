@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -131,7 +132,7 @@ func seedWorld(t *testing.T, pool *pgxpool.Pool) {
 	s.jobs(acme, "greenhouse", "closed", 1, 0, nil)
 	s.jobs(acme, "greenhouse", "open", 1, 1, nil)
 	s.jobs(acme, "greenhouse", "open", 1, 0, `{"setting":"exclude_departments"}`)
-	// A discovered board employer on an enabled board: counted under boards
+	// A discovered board employer on an enabled board: counted under its source
 	// and the total, never listed under companies.
 	employer := s.company("Board Employer Co", "getonbrd", "discovered")
 	s.jobs(employer, "getonbrd", "open", 2, 0, nil)
@@ -160,8 +161,10 @@ func TestBuild_CountsOnlyEnabledVisibleOpenJobs(t *testing.T) {
 		Version:       1,
 		Generated:     "2026-12-05",
 		TotalOpenJobs: 4,
-		Boards:        []coverage.Board{{Key: "getonbrd", OpenJobs: 2}},
-		Companies:     []coverage.Company{{Name: "Acme Robotics", OpenJobs: 2}},
+		// Every source with a counted job, ATS sites included; Acme's jobs count
+		// under greenhouse and under Acme, and once in the total.
+		Boards:    []coverage.Board{{Key: "getonbrd", OpenJobs: 2}, {Key: "greenhouse", OpenJobs: 2}},
+		Companies: []coverage.Company{{Name: "Acme Robotics", OpenJobs: 2}},
 	}
 	gotJSON, _ := json.Marshal(got)
 	wantJSON, _ := json.Marshal(want)
@@ -182,8 +185,9 @@ func TestBuild_ADisabledBoardAppearsNowhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Boards) != 0 || got.TotalOpenJobs != 2 || len(got.Companies) != 1 {
-		t.Errorf("coverage = %+v, want no boards, total 2, one company", got)
+	want := []coverage.Board{{Key: "greenhouse", OpenJobs: 2}}
+	if !reflect.DeepEqual(got.Boards, want) || got.TotalOpenJobs != 2 || len(got.Companies) != 1 {
+		t.Errorf("coverage = %+v, want only greenhouse as a source, total 2, one company", got)
 	}
 }
 

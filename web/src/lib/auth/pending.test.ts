@@ -17,6 +17,11 @@ describe("pending sign-in record", () => {
     expect(sessionStorage).toHaveLength(0);
   });
 
+  it("keeps when the sign-in started", () => {
+    savePending({ ...pending, startedAt: 1234 });
+    expect(readPending()?.startedAt).toBe(1234);
+  });
+
   it.each(["not json", '{"verifier":"v"}', '{"verifier":"v","state":"s","returnPath":"/x","locale":"xx"}'])(
     "treats %s as nothing stored",
     (raw) => {

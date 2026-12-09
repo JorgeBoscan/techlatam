@@ -2,11 +2,12 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { apiClient } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
 import { keys } from "@/lib/queries/keys";
-import { useCreateToken, useDeleteAccount } from "@/lib/queries/me";
+import { useCreateToken, useDeleteAccount, useUpdateProfile } from "@/lib/queries/me";
 
 function renderWithClient<T>(hook: () => T, client: QueryClient) {
   return renderHook(hook, {
@@ -77,5 +78,24 @@ describe("useDeleteAccount (T030)", () => {
     await result.current.mutateAsync();
 
     expect(client.getQueryCache().getAll()).toHaveLength(0);
+  });
+});
+
+describe("useUpdateProfile (v0-27)", () => {
+  it("never sends the generated type's $defs block: profile.v1 refuses it at the root", async () => {
+    const request = vi.spyOn(apiClient, "request");
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const { result } = renderWithClient(() => useUpdateProfile(), client);
+    const profile = {
+      schema: "profile.v1" as const,
+      $defs: { skill: {}, language: { code: "en", level: "A1" as const }, leadership: {} },
+      target_titles: ["Engineer"],
+    };
+    await result.current
+      .mutateAsync(profile as Parameters<typeof result.current.mutateAsync>[0])
+      .catch(() => undefined);
+    const options = request.mock.calls[0]?.[2] as { body: Record<string, unknown> } | undefined;
+    expect(options?.body).toEqual({ schema: "profile.v1", target_titles: ["Engineer"] });
+    request.mockRestore();
   });
 });

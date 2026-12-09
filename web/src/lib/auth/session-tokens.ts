@@ -1,7 +1,6 @@
 import { setSessionToken } from "@/lib/api-client";
 
 import { type AuthConfig, readAuthConfig, tokenEndpoint } from "./config";
-import { clearPending } from "./pending";
 import { clearSessionHint } from "./session-hint";
 import { REFRESH_TOKEN_KEY } from "./stored-session";
 
@@ -17,7 +16,14 @@ const MIN_REFRESH_DELAY_MS = 5_000;
 const NETWORK_RETRY_DELAY_MS = 2_000;
 
 /** The token endpoint could not be reached (fetch rejected). The only failure a refresh retries. */
-class TokenNetworkError extends Error {}
+export class TokenNetworkError extends Error {}
+
+/** The token endpoint answered with an error status. Only the status is kept: the body can echo codes and tokens. */
+export class TokenHttpError extends Error {
+  constructor(readonly status: number) {
+    super("token request failed");
+  }
+}
 
 export interface TokenSet {
   readonly id_token: string;
@@ -58,7 +64,7 @@ export async function requestTokens(config: AuthConfig, params: Record<string, s
   }).catch(() => {
     throw new TokenNetworkError("token request failed");
   });
-  if (!response.ok) throw new Error("token request failed");
+  if (!response.ok) throw new TokenHttpError(response.status);
   const body: unknown = await response.json();
   if (!isTokenSet(body)) throw new Error("token response malformed");
   return body;
@@ -93,14 +99,17 @@ export function adopt(tokens: TokenSet): void {
   scheduleRefresh(tokens.expires_in);
 }
 
-/** Forgets everything: the timer, the in-memory token, the stored refresh token and any unfinished sign-in. */
+/**
+ * Forgets the session: the timer, the in-memory token and the stored refresh token. Not an unfinished sign-in: a
+ * signed-out visitor's session check answers 401 and lands here, sometimes after "Continue with Google" was clicked, and
+ * deleting the pending entry then made the callback fail (v0-27). Sign-out deletes it itself.
+ */
 export function clear(): void {
   clearTimeout(refreshTimer);
   refreshTimer = undefined;
   setSessionToken(undefined);
   sessionStorage.removeItem(REFRESH_TOKEN_KEY);
   clearSessionHint();
-  clearPending();
 }
 
 /** One refresh call; a network error (and only that) is tried once more. Any other failure is Cognito's answer. */

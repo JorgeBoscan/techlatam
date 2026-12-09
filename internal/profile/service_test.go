@@ -184,6 +184,30 @@ func TestPutCV_FirstSaveStoresDatesAndHistory(t *testing.T) {
 	}
 }
 
+// The website's generated profile.v1 type carries the schema's $defs block as data, and a client built
+// before v0-27 sends it on every save (onboarding step 1 failed on dev with 422 "/"). The server drops a
+// top-level "$defs" before validation, on PUT /v1/me/profile and on set_profile alike.
+func TestPutCVAndSetProfile_IgnoreATopLevelDefsBlock(t *testing.T) {
+	body := json.RawMessage(`{"schema":"profile.v1","$defs":{"skill":{},"language":{"code":"en","level":"A1"},` +
+		`"leadership":{}},"target_titles":["Engineer"],"seniority":"senior","years_experience":12,` +
+		`"skills":[{"name":"Java"}],"languages":[{"code":"en","level":"C1"}]}`)
+
+	f := newFixture(t)
+	if _, err := f.svc.PutCV(context.Background(), f.user, body); err != nil {
+		t.Fatalf("PutCV with $defs: %v", err)
+	}
+
+	stored, err := f.svc.Get(context.Background(), f.user)
+	if err != nil || len(stored.Profile.Languages) != 1 || stored.Profile.Seniority != "senior" {
+		t.Fatalf("Get after PutCV = %+v, %v", stored, err)
+	}
+
+	g := newFixture(t)
+	if _, err = g.svc.SetProfile(context.Background(), g.user, body); err != nil {
+		t.Fatalf("SetProfile with $defs: %v", err)
+	}
+}
+
 // US1 scenario 2: day 2, window closed, different CV part: refused with the date, nothing changes.
 func TestPutCV_BlockedOutsideTheWindow(t *testing.T) {
 	f := newFixture(t)

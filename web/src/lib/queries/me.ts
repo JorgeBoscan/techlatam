@@ -59,10 +59,21 @@ export function useTokens(): UseQueryResult<Tokens> {
   });
 }
 
+/**
+ * The generated `profile.v1` type turns the schema's `$defs` keyword into a required property, but it is not profile
+ * data: the schema's root refuses it, so every save with it failed with 422 "/" (v0-27). Every profile PUT goes
+ * through here, so this is the one place it is dropped. The cast only satisfies the generated type.
+ */
+function withoutDefs(profile: Profile): Profile {
+  const body: Partial<Profile> = { ...profile };
+  delete body.$defs;
+  return body as Profile;
+}
+
 export function useUpdateProfile(): UseMutationResult<Profile, Error, Profile> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (profile: Profile) => apiClient.request("/v1/me/profile", "put", { body: profile }),
+    mutationFn: (profile: Profile) => apiClient.request("/v1/me/profile", "put", { body: withoutDefs(profile) }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.me.profile() });
       void queryClient.invalidateQueries({ queryKey: keys.me.session() });

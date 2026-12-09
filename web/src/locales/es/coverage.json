@@ -1,23 +1,23 @@
 {
-  "title": "Cobertura: países, bolsas de empleo y empresas que leemos",
-  "description": "Cuántos empleos tech abiertos tiene techlatam hoy, por país, bolsa de empleo y empresa. Solo cifras, actualizadas a diario.",
+  "title": "Cobertura: países, fuentes y empresas que leemos",
+  "description": "Cuántos empleos tech abiertos tiene techlatam hoy, por país, fuente y empresa. Solo cifras, actualizadas a diario.",
   "breadcrumb": "Cobertura",
   "heading": "Qué cubrimos",
-  "intro": "Los países, bolsas de empleo y empresas de las que leemos ofertas, con cuántas ofertas abiertas tiene cada una hoy.",
+  "intro": "Los países, fuentes y empresas de las que leemos ofertas, con cuántas ofertas abiertas tiene cada una hoy.",
   "updated": "Actualizado a diario · última actualización {date} · solo cifras, sin ofertas",
   "updatedNoDate": "Actualizado a diario · solo cifras, sin ofertas",
   "stats": {
     "total": {
       "label": "Empleos abiertos",
-      "note": "Contados una sola vez, entre las bolsas y empresas de abajo"
+      "note": "Contados una sola vez, entre las fuentes y empresas de abajo"
     },
     "countries": {
       "label": "Países",
       "note": "Con al menos un empleo al que se puede postular desde allí"
     },
     "boards": {
-      "label": "Bolsas de empleo",
-      "note": "Las bolsas que leemos ahora mismo"
+      "label": "Fuentes",
+      "note": "Bolsas de empleo y sitios de empleo de empresas que leemos ahora mismo"
     },
     "companies": {
       "label": "Empresas",
@@ -32,7 +32,7 @@
     }
   },
   "boards": {
-    "heading": "Por bolsa de empleo",
+    "heading": "Por fuente",
     "jobsCount": {
       "one": "{count} empleo",
       "other": "{count} empleos"
@@ -53,7 +53,7 @@
     "body": "Todavía estamos reuniendo la cobertura. Vuelve después de la próxima actualización diaria."
   },
   "links": {
-    "fromSources": "Ver los empleos abiertos de cada bolsa y empresa",
-    "fromCountries": "Ver todos los países, bolsas y empresas que cubrimos"
+    "fromSources": "Ver los empleos abiertos de cada fuente y empresa",
+    "fromCountries": "Ver todos los países, fuentes y empresas que cubrimos"
   }
 }

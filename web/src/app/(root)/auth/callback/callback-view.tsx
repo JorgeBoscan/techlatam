@@ -14,7 +14,8 @@ import { readPending } from "@/lib/auth/pending";
 export function CallbackView(): React.ReactElement {
   // The language saved when sign-in started: known before the exchange, so "signing you in" is already in it.
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
-  const [failed, setFailed] = useState(false);
+  // Why sign-in failed: a short fixed reason code (never a code, state or verifier), shown so a failure can be traced.
+  const [failure, setFailure] = useState<string | undefined>(undefined);
   // The effect runs twice under React Strict Mode in development; the code can only be used once.
   const started = useRef(false);
 
@@ -28,7 +29,7 @@ export function CallbackView(): React.ReactElement {
       if (outcome.ok) {
         window.location.replace(outcome.returnPath);
       } else {
-        setFailed(true);
+        setFailure(outcome.reason);
       }
     });
   }, []);
@@ -38,7 +39,7 @@ export function CallbackView(): React.ReactElement {
       lang={locale}
       className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg p-8 text-center text-text"
     >
-      {!failed ? (
+      {failure === undefined ? (
         <p role="status" className="text-muted">
           {t(locale, "account", "callback.signingIn")}
         </p>
@@ -52,6 +53,7 @@ export function CallbackView(): React.ReactElement {
           >
             {t(locale, "account", "callback.tryAgain")}
           </a>
+          <p className="text-sm text-muted">{t(locale, "account", "callback.reason", { code: failure })}</p>
         </>
       )}
     </main>

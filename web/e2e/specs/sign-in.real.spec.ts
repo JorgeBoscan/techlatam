@@ -146,6 +146,23 @@ test("signs in through the hosted page: PKCE, the code exchange, the ID token on
   expect(stored).toEqual([REFRESH_KEY]);
 });
 
+test("a double click on Continue with Google starts one authorize redirect, and sign-in finishes (v0-27)", async ({
+  page,
+}) => {
+  const seen = newSeen();
+  await fakeApi(page, seen);
+  await fakeCognito(page, seen, ["ok", "ok"]);
+  const authorizes: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(`${COGNITO}/oauth2/authorize`)) authorizes.push(request.url());
+  });
+  await page.goto("/en/sign-in?return=%2Fen%2Fsettings");
+  await page.getByRole("button", { name: "Continue with Google" }).dblclick();
+  await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
+  expect(authorizes).toHaveLength(1);
+  expect(grants(seen)[0]).toBe("authorization_code");
+});
+
 test("a reload stays signed in by refreshing the stored refresh token", async ({ page }) => {
   const seen = newSeen();
   await fakeApi(page, seen);

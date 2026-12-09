@@ -68,3 +68,76 @@ export function formatLanguageTag(locale: Locale, entry: LanguageEntry): string 
   const level = entry.level === "native" ? t(locale, "onboarding", "languageTag.native") : entry.level;
   return `${name.charAt(0).toLocaleUpperCase(localeToBcp47(locale))}${name.slice(1)} (${level})`;
 }
+
+/** Lower case without accents, so "Inglés" and "ingles" match. */
+function fold(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
+// Every language's names in every supported locale, folded: what typed text is matched against.
+let foldedNames: ReadonlyMap<string, readonly string[]> | undefined;
+
+function namesByCode(): ReadonlyMap<string, readonly string[]> {
+  if (foldedNames) return foldedNames;
+  const byCode = new Map<string, string[]>();
+  for (const [name, code] of languageNameIndex()) byCode.set(code, [...(byCode.get(code) ?? []), fold(name)]);
+  foldedNames = byCode;
+  return byCode;
+}
+
+/** The order levels are offered in: native first, then CEFR from the top. */
+const LEVEL_ORDER: readonly LanguageEntry["level"][] = ["native", "C2", "C1", "B2", "B1", "A2", "A1"];
+/** Offered first, in this order, among the languages that match. */
+const COMMON = ["es", "en", "pt"];
+const SUGGESTION_CAP = 8;
+
+/** The levels a typed word can stand for: a CEFR level or a word for "native", or the start of one. */
+function levelsStartingWith(word: string): LanguageEntry["level"][] {
+  return LEVEL_ORDER.filter((level) =>
+    level === "native" ? [...NATIVE_WORDS].some((w) => w.startsWith(word)) : fold(level).startsWith(word),
+  );
+}
+
+function languagesStartingWith(name: string): string[] {
+  if (name === "") return [];
+  return [...namesByCode()].filter(([, names]) => names.some((n) => n.startsWith(name))).map(([code]) => code);
+}
+
+/** Readings of the typed text: all of it a name (any level), or a name then a level after any separator. */
+function readings(text: string): { codes: string[]; levels: LanguageEntry["level"][] }[] {
+  const words = fold(text)
+    .split(/[\s\-\u2013\u2014:,/()]+/)
+    .filter(Boolean);
+  const out = [{ codes: languagesStartingWith(words.join(" ")), levels: [...LEVEL_ORDER] }];
+  if (words.length > 1) {
+    out.push({
+      codes: languagesStartingWith(words.slice(0, -1).join(" ")),
+      levels: levelsStartingWith(words.at(-1) ?? ""),
+    });
+  }
+  return out;
+}
+
+/**
+ * The language and level pairs that match what was typed, for the Languages autocomplete. Case and accents are
+ * ignored, a name in any supported locale matches, and a level may follow after a space, "-", "–", ":", "," or "/".
+ * Spanish, English and Portuguese come first, then the rest by their name in the page's locale. A word that is not a
+ * level (fluent, advanced) matches nothing: no level is guessed.
+ */
+export function suggestLanguages(locale: Locale, text: string, cap = SUGGESTION_CAP): LanguageEntry[] {
+  const names = new Intl.DisplayNames([localeToBcp47(locale)], { type: "language", fallback: "code" });
+  const rank = (code: string): string =>
+    COMMON.includes(code) ? String(COMMON.indexOf(code)) : `9${fold(names.of(code) ?? code)}`;
+  const found: LanguageEntry[] = [];
+  for (const { codes, levels } of readings(text)) {
+    for (const code of codes) for (const level of levels) found.push({ code, level });
+  }
+  const unique = found.filter((e, i) => found.findIndex((o) => o.code === e.code && o.level === e.level) === i);
+  unique.sort(
+    (a, b) => rank(a.code).localeCompare(rank(b.code)) || LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level),
+  );
+  return unique.slice(0, cap);
+}

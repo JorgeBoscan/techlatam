@@ -76,7 +76,13 @@ const GOOGLE_BUTTON_CLASS =
  */
 type GoogleAction =
   | { readonly kind: "link"; readonly href: string; readonly signsIn?: boolean }
-  | { readonly kind: "start"; readonly onStart?: () => void; readonly disabled?: boolean };
+  | {
+      readonly kind: "start";
+      readonly onStart?: () => void;
+      readonly disabled?: boolean;
+      /** Clicked: the browser is on its way to the hosted sign-in. Off, and says "Redirecting…" (v0-27). */
+      readonly redirecting?: boolean;
+    };
 
 function GoogleButton({
   locale,
@@ -91,7 +97,9 @@ function GoogleButton({
         {/* eslint-disable-next-line @next/next/no-img-element -- next/image's optimizer is disabled in this static export (next.config.ts: images.unoptimized) and this is Google's unaltered mark, not a candidate for optimization anyway. */}
         <img src="/third-party/google/google-g.svg" alt="" width={18} height={18} aria-hidden="true" />
       </span>
-      {t(locale, "account", "signIn.continueWithGoogle")}
+      {action.kind === "start" && action.redirecting
+        ? t(locale, "account", "signIn.redirecting")
+        : t(locale, "account", "signIn.continueWithGoogle")}
     </>
   );
   if (action.kind === "link") {
@@ -110,7 +118,13 @@ function GoogleButton({
     );
   }
   return (
-    <button type="button" onClick={action.onStart} disabled={action.disabled} className={GOOGLE_BUTTON_CLASS}>
+    <button
+      type="button"
+      onClick={action.onStart}
+      disabled={action.disabled}
+      aria-busy={action.redirecting === true || undefined}
+      className={GOOGLE_BUTTON_CLASS}
+    >
       {content}
     </button>
   );
@@ -181,16 +195,20 @@ function RealSignInBody({
 }): React.ReactElement {
   const config = readAuthConfig();
   const [failed, setFailed] = useState(false);
+  // Off once clicked: the browser is leaving for the hosted UI, and a second start would race the first.
+  const [redirecting, setRedirecting] = useState(false);
   const onStart = (): void => {
-    if (config === undefined) return;
+    if (config === undefined || redirecting) return;
+    setRedirecting(true);
     startSignIn(config, { returnPath, locale }).catch(() => {
+      setRedirecting(false);
       setFailed(true);
     });
   };
   let status: StatusNote | undefined;
   if (config === undefined) status = { text: t(locale, "account", "signIn.unavailable"), tone: "warning" };
   else if (failed) status = { text: t(locale, "account", "signIn.failed"), tone: "danger" };
-  const action: GoogleAction = { kind: "start", onStart, disabled: config === undefined };
+  const action: GoogleAction = { kind: "start", onStart, disabled: config === undefined || redirecting, redirecting };
   return <SignInCardBody locale={locale} action={action} {...(status !== undefined && { status })} />;
 }
 

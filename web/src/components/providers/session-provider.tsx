@@ -8,6 +8,7 @@ import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
 import { ApiError, isMockMode } from "@/lib/api-client";
 import { logoutUrl, readAuthConfig } from "@/lib/auth/config";
+import { clearPending } from "@/lib/auth/pending";
 import { clear, restore, setOnSessionLost } from "@/lib/auth/session-tokens";
 import { keys } from "@/lib/queries/keys";
 import { useSession as useSessionQuery } from "@/lib/queries/me";
@@ -75,6 +76,7 @@ function redirectToSignIn(locale: Locale): void {
 export function signOutOf(queryClient: QueryClient | undefined, locale: Locale): void {
   queryClient?.clear();
   clear();
+  clearPending();
   // The profile draft is the user's unsaved profile: the next person on this tab must not find it either.
   clearProfileDraft();
   const config = isMockMode() ? undefined : readAuthConfig();

@@ -87,7 +87,6 @@ function ClosingRow({ locale, state, onChange }: Readonly<CardProps>): ReactElem
         locale={locale}
         label={t(locale, "onboarding", "profilePage.languagesLabel")}
         description={t(locale, "onboarding", "profilePage.languagesHint")}
-        placeholder={tagPlaceholder(locale)}
         value={state.languages}
         onChange={(languages) => {
           onChange({ languages });

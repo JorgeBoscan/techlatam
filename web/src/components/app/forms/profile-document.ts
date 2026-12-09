@@ -85,6 +85,8 @@ export type IssueCode =
   | "badLevel"
   | "badEmploymentType"
   | "badBasis"
+  | "serverRefused"
+  | "serverRefusedRoot"
   | "missingLanguageField";
 
 export interface ProfileIssue {
@@ -441,4 +443,22 @@ export function profileFromForm(values: ProfileFormValues): ProfileValidation {
   if (languages.length > 0) document["languages"] = languages;
   if (issues.length > 0) return { ok: false, issues };
   return validateProfileDocument(document);
+}
+
+/**
+ * The fields a 422 `invalid_profile` names (JSON Pointers, error.v1's `fields`), as issues the form lists the way it
+ * lists its own: "/languages/0/level" reads "languages[0].level"; "/" or "" is the document as a whole. `undefined`
+ * for any other error, which keeps the generic message.
+ */
+export function serverIssues(body: unknown): ProfileIssue[] | undefined {
+  const fields = isRecord(body) && isRecord(body["error"]) ? body["error"]["fields"] : undefined;
+  if (!Array.isArray(fields) || fields.length === 0) return undefined;
+  return fields
+    .filter((pointer): pointer is string => typeof pointer === "string")
+    .map((pointer) => {
+      const parts = pointer.split("/").filter(Boolean);
+      if (parts.length === 0) return { code: "serverRefusedRoot", field: "" };
+      const field = parts.map((part) => (/^\d+$/.test(part) ? `[${part}]` : `.${part}`)).join("");
+      return { code: "serverRefused", field: field.replace(/^\./, "") };
+    });
 }

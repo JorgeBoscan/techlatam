@@ -10,7 +10,8 @@
     "title": "Entrar — techlatam",
     "description": "Entre com o Google para receber sua lista classificada de vagas de tecnologia para as quais você é elegível, de graça.",
     "unavailable": "A entrada não está disponível agora. Tente novamente mais tarde.",
-    "failed": "Não conseguimos iniciar a entrada. Tente novamente."
+    "failed": "Não conseguimos iniciar a entrada. Tente novamente.",
+    "redirecting": "Redirecionando…"
   },
   "nav": {
     "today": "Hoje",
@@ -50,7 +51,8 @@
     "signingIn": "Entrando na sua conta…",
     "errorHeading": "Não conseguimos fazer sua entrada",
     "errorBody": "A entrada não foi concluída ou o link expirou. Nada foi salvo. Tente novamente.",
-    "tryAgain": "Tentar de novo"
+    "tryAgain": "Tentar de novo",
+    "reason": "Código: {code}"
   },
   "waitlist": {
     "badge": "Você está na lista de espera",

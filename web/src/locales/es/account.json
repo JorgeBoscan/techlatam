@@ -10,7 +10,8 @@
     "title": "Iniciar sesión — techlatam",
     "description": "Inicia sesión con Google para obtener tu lista clasificada de empleos de tecnología a los que puedes aplicar, gratis.",
     "unavailable": "El inicio de sesión no está disponible ahora. Inténtalo de nuevo más tarde.",
-    "failed": "No pudimos iniciar el proceso. Inténtalo de nuevo."
+    "failed": "No pudimos iniciar el proceso. Inténtalo de nuevo.",
+    "redirecting": "Redirigiendo…"
   },
   "nav": {
     "today": "Hoy",
@@ -50,7 +51,8 @@
     "signingIn": "Iniciando tu sesión…",
     "errorHeading": "No pudimos iniciar tu sesión",
     "errorBody": "El inicio de sesión no terminó o el enlace había caducado. No se guardó nada. Inténtalo de nuevo.",
-    "tryAgain": "Intentar de nuevo"
+    "tryAgain": "Intentar de nuevo",
+    "reason": "Código: {code}"
   },
   "waitlist": {
     "badge": "Estás en la lista de espera",
