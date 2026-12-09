@@ -1,16 +1,12 @@
-// Reads the hand-written per-country introduction (data-model.md's
-// CountryIntro). WP10 hasn't landed yet (not a WP09 dependency), so
-// web/content/countries/{iso2}.{lang}.md today holds a clearly-marked
-// placeholder this WP wrote only so the build (and T043's
-// published-country-needs-an-introduction check) can pass — see this
-// WP's handover note. The page must not inline real prose here, which
-// WP10 would then have to duplicate or fight (T045 step 4).
+// Reads the hand-written per-country introduction (data-model.md's CountryIntro) from
+// web/content/countries/{iso2}.{lang}.md, one file per published country and language. The build's
+// published-country-needs-an-introduction check fails if one is missing; the page never inlines the prose.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Locale } from "@/i18n/locales";
 
-/** Strips a leading HTML comment block (used by the placeholder files to mark themselves), then trims. */
+/** Strips a leading HTML comment block (an editor's note at the top of a file is never shown), then trims. */
 function stripLeadingComment(markdown: string): string {
   return markdown.replace(/^\s*<!--[\s\S]*?-->\s*/u, "").trim();
 }

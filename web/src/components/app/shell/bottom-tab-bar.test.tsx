@@ -1,10 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BottomTabBar } from "./bottom-tab-bar";
 
+const route = vi.hoisted(() => ({ path: "/en/applications" }));
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/en/applications",
+  usePathname: () => route.path,
 }));
 
 /**
@@ -15,6 +17,10 @@ vi.mock("next/navigation", () => ({
  * directly since it does no layout).
  */
 describe("BottomTabBar (T061)", () => {
+  afterEach(() => {
+    route.path = "/en/applications";
+  });
+
   it("renders F9's five items in order", () => {
     render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
     const nav = screen.getByRole("navigation", { name: "Primary" });
@@ -97,5 +103,24 @@ describe("BottomTabBar (T061)", () => {
   it("the Menu tab announces a dialog", () => {
     render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Menu — Open menu" }).getAttribute("aria-haspopup")).toBe("dialog");
+  });
+
+  it.each(["/en/admin", "/en/admin/reports", "/en/settings"])(
+    "on a page the drawer leads to (%s), Menu is the current tab, as the Admin*, Settings and Privacy renders draw it",
+    (path) => {
+      route.path = path;
+      render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
+      const menu = screen.getByRole("button", { name: "Menu — Open menu" });
+      expect(menu.getAttribute("aria-current")).toBe("page");
+      expect(menu.className.split(" ")).toEqual(expect.arrayContaining(["font-bold", "text-accent-text"]));
+      expect(screen.getAllByRole("link").every((link) => link.getAttribute("aria-current") === null)).toBe(true);
+    },
+  );
+
+  it("elsewhere Menu is not the current tab", () => {
+    render(<BottomTabBar locale="en" menuOpen={false} onOpenMenu={vi.fn()} />);
+    const menu = screen.getByRole("button", { name: "Menu — Open menu" });
+    expect(menu.getAttribute("aria-current")).toBeNull();
+    expect(menu.className.split(" ")).toContain("font-medium");
   });
 });

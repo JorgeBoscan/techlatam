@@ -14,6 +14,18 @@ describe("TodaySummary (Today.dc.html)", () => {
     expect(screen.getByText("1 oferta nueva para ti")).toBeTruthy();
   });
 
+  it("on the phone is the short line, '[N] new · updated [time]', without the eligibility part", () => {
+    const meta = { ...counts(3), updated_at: "2026-12-09T10:00:00Z", country: "CL" };
+    const { container, unmount } = render(<TodaySummary locale="en" meta={meta} phone />);
+    const line = container.querySelector("p");
+    expect(line?.textContent).toMatch(/^3 new · updated .+$/u);
+    expect(line?.textContent).not.toContain("eligibility");
+    expect(line?.className.split(" ")).toContain("text-[13px]");
+    unmount();
+    render(<TodaySummary locale="pt" meta={counts(1)} phone />);
+    expect(screen.getByText("1 nova")).toBeTruthy();
+  });
+
   it("draws nothing without data", () => {
     const { container } = render(<TodaySummary locale="en" meta={{}} />);
     expect(container.innerHTML).toBe("");
