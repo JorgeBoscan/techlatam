@@ -131,10 +131,10 @@ test("the footer sits at the bottom of the viewport on a short page, with no ver
   // WP02's fixtures/ are not in this lane to build a real short fixture
   // from, but the flex-column wrapper in (public)/layout.tsx must behave
   // the same way regardless of which page is short, so this still
-  // exercises the real mechanism. 7000px clears the measured content
-  // height of every locale (en 6418px, pt 6679px, the tallest) with
+  // exercises the real mechanism. 8000px clears the measured content
+  // height of every locale (about 7.3k px at 390 after the 0.6 landing) with
   // margin, so the viewport — not the content — sets scrollHeight here.
-  await page.setViewportSize({ width: 390, height: 7000 });
+  await page.setViewportSize({ width: 390, height: 8000 });
   await page.goto("/en");
   const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   const clientHeight = await page.evaluate(() => document.documentElement.clientHeight);
@@ -142,7 +142,7 @@ test("the footer sits at the bottom of the viewport on a short page, with no ver
   // its content plus the viewport fill, never taller.
   expect(scrollHeight).toBeLessThanOrEqual(clientHeight + 1);
   const footerBottom = await page.locator("footer").evaluate((el) => el.getBoundingClientRect().bottom);
-  expect(Math.abs(footerBottom - 7000)).toBeLessThan(2);
+  expect(Math.abs(footerBottom - 8000)).toBeLessThan(2);
 });
 
 // NFR-005: nothing on the landing moves while it loads and hydrates. The server-rendered header has
