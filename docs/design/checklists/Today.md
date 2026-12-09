@@ -21,7 +21,7 @@ Images are named `d` (default), `vS` (vSaved), `vA` (vAll), `ao` (acctOpen, desk
 | L2 | Phone: one column, title, then three-column segmented tabs, then Filters button and Sort on one row, then the cards | `tl-only-p` block | d-390 | n/a | d-390-dark | pass |
 | L3 | Page title "Today"; on desktop at 1440 the header row wraps, so Sort sits on its own line under the summary, at the left (the render's Sort and "+ Add a job from anywhere" do not fit beside the title; fixed 2026-12-06, was at the right); phone title is 28 px (the phone main's h1 has no `tl-h1` class; `.tl-h1` is on the desktop h1) | the two h1 blocks | d-390 | d-1440 | d-1440-dark | pass |
 | L4 | Cards stack with a 16 px gap (desktop) and 14 px (phone) | list wrapper | vA-390 | vA-1440 | vA-390-dark | pass |
-| L5 | Summary line "[N] new jobs for you · updated [time] · eligibility checked for [country]" under the title | subheading | d-390 | d-1440 | n/a | closed (v0-15): drawn on desktop from the list response (`today-summary.tsx`); the phone render has no summary line. A part the response lacks is left out |
+| L5 | Summary line under the title. Desktop: "[N] new jobs for you · updated [time] · eligibility checked for [country]" (14 px, gap 6). Phone: "[N] new · updated [time]" (13 px, gap 4; `Today.dc.html` phone block) | subheading | d-390 | d-1440 | d-390-dark | pass (ui-followups, 2026-12-09): drawn on both from the list response (`today-summary.tsx`, `phone` gives the short line); a part the response lacks is left out. Was: "the phone render has no summary line", which misread the phone block |
 | L6 | No horizontal page scroll at 390 and 1440 | responsive rule | d-390 | d-1440 | n/a | pass (interaction test "the page never scrolls sideways") |
 
 ## 3. Typography

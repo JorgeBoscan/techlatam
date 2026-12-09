@@ -30,11 +30,14 @@ export function navItems(locale: Locale): NavItem[] {
 /**
  * Whether an item is the current one. The job page and the onboarding steps are part of Today: JobDetail.dc.html and
  * the three Onboarding*.dc.html draw Today as the current item (2 px accent underline in the header, accent tab on a
- * phone) on those pages.
+ * phone) on those pages. The phone's Menu tab (`key: "menu"`, no page of its own) is current on the pages the drawer
+ * leads to, settings (with the privacy center) and admin, as Settings, Privacy and every Admin*.dc.html draw it.
  */
-export function isNavActive(pathname: string, locale: Locale, item: { key: string; href: string }): boolean {
+export function isNavActive(pathname: string, locale: Locale, item: { key: string; href?: string }): boolean {
   const under = (href: string): boolean => pathname === href || pathname.startsWith(`${href}/`);
   const root = localePath(locale);
+  if (item.key === "menu") return under(`${root}/settings`) || under(`${root}/admin`);
+  if (item.href === undefined) return false;
   return under(item.href) || (item.key === "today" && (under(`${root}/jobs`) || under(`${root}/onboarding`)));
 }
 

@@ -20,13 +20,14 @@ export interface TodayLayoutProps {
   readonly setSort: (sort: TodaySort) => void;
   readonly setFilters: (filters: TodayFacetFilters) => void;
   readonly body: ReactNode;
-  /** From the list response: the tab counts and the summary line (desktop only, as drawn). */
+  /** From the list response: the tab counts and the summary line (short on the phone, as drawn). */
   readonly meta: JobListMeta;
 }
 
 /**
  * Phone and desktop are two trees, as in Today.dc.html (`tl-only-p` and `tl-only-d` mains), and only one is mounted
- * (`use-is-phone.ts`). Phone: h1 28 with the compact "+ Add job" link at its right (44 px high; drawn 40, the touch-target rule), the
+ * (`use-is-phone.ts`). Phone: h1 28 and the short summary line
+ * (13 px, gap 4) with the compact "+ Add job" link at its right (44 px high; drawn 40, the touch-target rule), the
  * segmented tabs, the Filters button and Sort, then the list.
  */
 export function PhoneLayout({
@@ -37,13 +38,17 @@ export function PhoneLayout({
   setSort,
   setFilters,
   body,
+  meta,
 }: TodayLayoutProps): ReactElement {
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-3.5 p-4">
       <div className="flex items-start justify-between gap-3">
-        <h1 className="m-0 min-w-0 font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-text">
-          {heading}
-        </h1>
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="m-0 font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-text">
+            {heading}
+          </h1>
+          <TodaySummary locale={locale} meta={meta} phone />
+        </div>
         <a
           href={`${localePath(locale)}/add-job?from=today`}
           aria-label={t(locale, "add-job", "entry.phoneLabel")}

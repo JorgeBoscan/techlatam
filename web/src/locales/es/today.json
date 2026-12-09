@@ -120,6 +120,8 @@
     "updated": "actualizado {time}",
     "eligibility": "elegibilidad verificada para {country}",
     "newJobsOne": "{count} oferta nueva para ti",
-    "newJobsOther": "{count} ofertas nuevas para ti"
+    "newJobsOther": "{count} ofertas nuevas para ti",
+    "newShortOne": "{count} nueva",
+    "newShortOther": "{count} nuevas"
   }
 }

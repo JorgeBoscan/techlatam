@@ -130,7 +130,7 @@ export function DialogContent({
 
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-(--color-scrim)" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-(--color-scrim)" />
       <DialogPrimitive.Content
         className={cn(
           // Phone (<= 640 px): full screen, surface fill, no radius, border or shadow, padding 16.

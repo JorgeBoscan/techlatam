@@ -119,6 +119,20 @@ describe("DialogContent", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
   });
+
+  it("covers the sticky app header: the scrim and the panel share its z-50 layer and are portaled after it", async () => {
+    const user = userEvent.setup();
+    render(<BasicDialog />);
+
+    await user.click(screen.getByRole("button", { name: "Open dialog" }));
+
+    const panel = screen.getByRole("dialog");
+    const scrim = panel.previousElementSibling;
+    expect(scrim?.className).toContain("bg-(--color-scrim)");
+    // The headers (app, minimal, public) are `sticky z-50`; a lower scrim (z-40) left the header uncovered.
+    expect(scrim?.className.split(" ")).toContain("z-50");
+    expect(panel.className.split(" ")).toContain("z-50");
+  });
 });
 
 describe("DialogContent look (TokenCreate.dc.html, DiscardDialog.dc.html)", () => {

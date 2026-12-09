@@ -282,7 +282,8 @@ describe("the add-a-job entry points (Today.dc.html, F18)", () => {
     const link = screen.getByRole("link", { name: "Add a job from anywhere" });
     expect(link.textContent).toBe("+ Add job");
     expect(link.getAttribute("href")).toBe("/en/add-job?from=today");
-    expect(link.parentElement).toBe(screen.getByRole("heading", { level: 1 }).parentElement);
+    // The row holds the title block (h1 and the short summary line) and the link, as Today.dc.html draws it.
+    expect(link.parentElement).toBe(screen.getByRole("heading", { level: 1 }).parentElement?.parentElement);
   });
 
   it("never offers the AI ranking link (F12, not this mission)", async () => {

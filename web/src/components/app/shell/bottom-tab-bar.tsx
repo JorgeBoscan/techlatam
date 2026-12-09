@@ -25,7 +25,7 @@ const TAB_CLASS = "flex min-h-14 min-w-0 flex-[1_1_0] flex-col items-center gap-
  * bottom, `surface`, a `line` top border, five equal tabs (Today, Applications,
  * Profile, Connect AI, Menu), each an icon above a 12 px label, at least 56 px
  * high. The tab of the current route is 700 `accentText`, the others 500
- * `muted`; Menu opens the drawer. Hidden above 640 px, where the header's links
+ * `muted`; Menu opens the drawer, and is the current tab on the pages it leads to (settings, admin). Hidden above 640 px, where the header's links
  * take over: one breakpoint, not two that could drift apart. Sits above the
  * safe-area inset on devices that have one.
  */
@@ -48,6 +48,8 @@ export function BottomTabBar({
     >
       {items.map((item) => {
         const icon = TAB_ICONS[item.key];
+        const isActive = isNavActive(pathname, locale, item);
+        const tone = isActive ? "font-bold text-accent-text" : "font-medium text-muted";
         if (item.href === undefined) {
           return (
             <button
@@ -56,21 +58,21 @@ export function BottomTabBar({
               onClick={onOpenMenu}
               aria-haspopup="dialog"
               aria-expanded={menuOpen}
+              aria-current={isActive ? "page" : undefined}
               aria-label={nameWithVisibleText(item.label, t(locale, "nav", "header.openMenu"))}
-              className={cn(TAB_CLASS, "font-medium text-muted")}
+              className={cn(TAB_CLASS, tone)}
             >
               {icon}
               {item.label}
             </button>
           );
         }
-        const isActive = isNavActive(pathname, locale, { key: item.key, href: item.href });
         return (
           <a
             key={item.key}
             href={item.href}
             aria-current={isActive ? "page" : undefined}
-            className={cn(TAB_CLASS, isActive ? "font-bold text-accent-text" : "font-medium text-muted")}
+            className={cn(TAB_CLASS, tone)}
           >
             {icon}
             {item.label}
