@@ -6,8 +6,9 @@ import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
+import { ApiError } from "@/lib/api-client";
 
-import type { ProfileIssue } from "./profile-document";
+import { type ProfileIssue, serverIssues } from "./profile-document";
 
 /**
  * The form pieces WP13 builds on top of WP05's primitives, kept here
@@ -138,6 +139,17 @@ export function IssueList({ locale, title, issues }: Readonly<IssueListProps>): 
       </ul>
     </div>
   );
+}
+
+/** A form card's heading (Onboarding.dc.html "Your profile"): display font, 20 px, bold. */
+export const CARD_HEADING = "m-0 font-display text-xl font-bold leading-[1.2] tracking-[-0.01em] text-text";
+
+/**
+ * A failed profile save as issues, when the server named the refused fields (422 `invalid_profile`); `undefined` for
+ * any other failure, which keeps the page's own "try again". Shared by onboarding step 1 and the Profile page.
+ */
+export function refusedFields(error: unknown): ProfileIssue[] | undefined {
+  return error instanceof ApiError && error.code === "invalid_profile" ? serverIssues(error.body) : undefined;
 }
 
 export interface TagMessages {

@@ -14,7 +14,7 @@ State (images): `default`, the seeded "user" (a profile and preferences), whose 
 
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
-| S2 | Current nav item: Today (`aria-current="page"`, 2 px accent underline in the header, accent tab on a phone) | header `nav` first `a`, `nav.tl-only-p` first `a` | default-390 | default-1440 | n/a | pass (WP15): `isNavActive` counts `/onboarding` as Today; asserted in `interactions/onboarding-list.spec.ts` and `nav-items.test.ts` |
+| S2 | Current nav item: Profile, not the render's Today (maintainer, 2026-12-09, v0-29; every onboarding step) (`aria-current="page"`, 2 px accent underline in the header, accent tab on a phone) | header `nav` Profile `a`, `nav.tl-only-p` Profile `a` | default-390 | default-1440 | n/a | pass (WP15): `isNavActive` counts `/onboarding` as Today; asserted in `interactions/onboarding-list.spec.ts` and `nav-items.test.ts` |
 | L1 | `main` 1200 max, padding 40 / 24 (24 / 16); column 900 max, gap 24 | `tl-main`, first div | default-390 | default-1440 | n/a | pass (measured in the built page by `expectColumnPaddingSwitch`: the page column pads 16 sideways and 24 on top up to 640 px, 24 and 40 from 641 px; mutation: moving the switch to `min-[700px]` fails it) |
 | L2 | Progress group "Your first list", "Step 3 of 3", all three segments in accent | progress block | default-390 | default-1440 | default-390-dark | pass |
 | L3 | Job cards: the design's desktop card (radius 18, padding 24, gap 20, wrapping row) with the score ring and the three stacked buttons | `tl-card` list | default-390 | default-1440 | default-1440-dark | pass (cards measure radius 18, padding 24, gap 20 at both widths; WP07's card, used as it is) |
@@ -77,6 +77,7 @@ State (images): `default`, the seeded "user" (a profile and preferences), whose 
 | A1 | The lead says "We found 20 jobs" or "20+ jobs" (when more pages exist): a count of what loaded, not a total | closed (v0-15): the lead reads `total` from the list response; an older payload without one falls back to the loaded count |
 | A2 | The jobs are the stand-in's, with their long and adversarial titles | placeholder data |
 | A3 | The phone uses the same card as the desktop (the design draws one card layout for this page) | design |
+| A4 | Profile, not Today, is the current nav item on every onboarding step (header and tab bar) | maintainer, 2026-12-09 (v0-29): the steps build the profile; the render draws Today |
 
 ## 10. Backend gaps
 

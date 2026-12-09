@@ -60,7 +60,8 @@ describe("SourcesPage", () => {
     const credit = (name: string): string | null | undefined =>
       screen.getByRole("rowheader", { name }).closest("tr")?.lastElementChild?.textContent;
     expect(credit("Greenhouse")).toBe("Links to the employer's posting");
-    expect(credit("Pinpoint")).toBe("Links to the employer's posting");
+    expect(credit("Workday")).toBe("Links to the employer's posting");
+    expect(screen.queryByRole("rowheader", { name: "Pinpoint" })).toBeNull();
     expect(credit("Remote OK")).toBe("Link back to Remote OK · remoteok.com");
     expect(credit("Get on Board")).toBe('"via Get on Board", apply there');
   });

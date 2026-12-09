@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { emptyProfile } from "@/app/[locale]/(app)/profile/profile-form-state";
 import { apiClient, ApiError } from "@/lib/api-client";
-import { clearSessionHint } from "@/lib/auth/session-hint";
+import { clear } from "@/lib/auth/session-tokens";
 import { keys } from "@/lib/queries/keys";
 import type { components, operations } from "@/types/api";
 
@@ -162,7 +162,8 @@ export function useDeleteAccount(): UseMutationResult<undefined, Error, void> {
     mutationFn: () => apiClient.request("/v1/me", "delete"),
     onSuccess: () => {
       queryClient.clear();
-      clearSessionHint();
+      // The account is gone: forget the stored refresh token too (shared by every tab since v0-29), with the hint.
+      clear();
     },
   });
 }

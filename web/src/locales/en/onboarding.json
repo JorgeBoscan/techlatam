@@ -199,5 +199,12 @@
     "excludedLabel": "Exclude jobs mentioning",
     "save": "Save profile",
     "cancel": "Cancel"
+  },
+  "promptBox": {
+    "title": "Ask your AI to build it",
+    "intro": "Paste this prompt into the AI that has your CV. It writes the profile below for you to paste here; the CV stays in that conversation.",
+    "copy": "Copy prompt",
+    "copied": "Copied",
+    "failed": "Your browser blocked copying. The prompt is selected: select and copy it with Ctrl+C (or Cmd+C)."
   }
 }

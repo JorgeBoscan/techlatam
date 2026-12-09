@@ -140,10 +140,11 @@ test("signs in through the hosted page: PKCE, the code exchange, the ID token on
   await expect.poll(() => seen.apiAuthorization.includes(`Bearer ${ID_TOKEN}`)).toBe(true);
   // Every API call after the exchange carries the ID token; the only call without one is the first, signed-out read.
   expect(seen.apiAuthorization.filter((value) => value !== undefined && value !== `Bearer ${ID_TOKEN}`)).toEqual([]);
-  // The one-time code and state are gone from the address, and only the refresh token is kept in the tab.
+  // The one-time code and state are gone from the address; the refresh token is kept in localStorage, for every tab
+  // (v0-29), and nothing of the sign-in is left in the tab's sessionStorage.
   expect(page.url()).not.toMatch(/code=|state=/);
-  const stored = await page.evaluate(() => Object.keys(sessionStorage));
-  expect(stored).toEqual([REFRESH_KEY]);
+  expect(await page.evaluate((key) => localStorage.getItem(key), REFRESH_KEY)).toBe("fake-refresh-token");
+  expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual([]);
 });
 
 test("a double click on Continue with Google starts one authorize redirect, and sign-in finishes (v0-27)", async ({
@@ -202,5 +203,49 @@ test("a refresh the sign-in service refuses signs out at once, with no retry", a
   await expect(page).toHaveURL(/\/en\/sign-in\?return=/);
   // One refusal is the 3rd token call. A retry would come before the sign-out, so none can follow it.
   expect(grants(seen)).toEqual(["authorization_code", "refresh_token", "refresh_token"]);
-  expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual([]);
+  expect(await page.evaluate((key) => localStorage.getItem(key), REFRESH_KEY)).toBeNull();
+});
+
+/** A second tab of the same browser, with the same fakes. */
+async function secondTab(page: Page, seen: Seen, answers: TokenAnswer[]): Promise<Page> {
+  const other = await page.context().newPage();
+  await fakeApi(other, seen);
+  await fakeCognito(other, seen, answers);
+  return other;
+}
+
+test("a new tab is signed in: the refresh token is shared by every tab (v0-29)", async ({ page }) => {
+  const seen = newSeen();
+  await fakeApi(page, seen);
+  await fakeCognito(page, seen, ["ok", "ok", "next"]);
+  await signIn(page, seen);
+
+  const other = await secondTab(page, seen, ["ok", "ok", "next"]);
+  await other.goto("/en/settings");
+
+  await expect.poll(() => grants(seen)).toEqual(["authorization_code", "refresh_token", "refresh_token"]);
+  await expect.poll(() => seen.apiAuthorization.includes(`Bearer ${NEXT_ID_TOKEN}`)).toBe(true);
+  await expect(other).toHaveURL(`${BASE_URL}/en/settings`);
+});
+
+test("signing out in one tab signs out the others (v0-29)", async ({ page }, testInfo) => {
+  const seen = newSeen();
+  await fakeApi(page, seen);
+  await fakeCognito(page, seen, ["ok"]);
+  await signIn(page, seen);
+  const other = await secondTab(page, seen, ["ok"]);
+  await other.route(`${COGNITO}/logout*`, (route) => route.fulfill({ status: 200, body: "signed out" }));
+  await other.goto("/en/settings");
+  await expect.poll(() => grants(seen).length).toBe(3);
+
+  if (testInfo.project.name === "phone") {
+    await other.getByRole("button", { name: "Open menu", exact: true }).click();
+    await other.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
+  } else {
+    await other.getByRole("button", { name: /Account menu/ }).click();
+    await other.getByRole("menuitem", { name: "Sign out" }).click();
+  }
+
+  await expect(page).toHaveURL(/\/en\/sign-in\?return=/);
+  expect(await page.evaluate((key) => localStorage.getItem(key), REFRESH_KEY)).toBeNull();
 });

@@ -69,14 +69,14 @@ describe("isNavActive (JobDetail.dc.html: Today is current on the job page)", ()
     expect(isNavActive("/en/jobs/abc", "en", applications)).toBe(false);
   });
 
-  it("Today is current on every onboarding step; Profile is not", () => {
-    for (const path of ["/en/onboarding", "/en/onboarding/preferences", "/en/onboarding/list"]) {
-      expect(isNavActive(path, "en", today)).toBe(true);
-    }
+  it("Profile is current on every onboarding step; Today is not (maintainer, v0-29)", () => {
     const profile = navItems("en").find((item) => item.key === "profile");
     if (profile === undefined) throw new Error("no profile item");
-    expect(isNavActive("/en/onboarding/list", "en", profile)).toBe(false);
-    expect(isNavActive("/en/onboardingx", "en", today)).toBe(false);
+    for (const path of ["/en/onboarding", "/en/onboarding/preferences", "/en/onboarding/list"]) {
+      expect(isNavActive(path, "en", profile)).toBe(true);
+      expect(isNavActive(path, "en", today)).toBe(false);
+    }
+    expect(isNavActive("/en/onboardingx", "en", profile)).toBe(false);
   });
 
   it("only Today claims the job page, and only in its own locale", () => {

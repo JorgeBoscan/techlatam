@@ -5,7 +5,11 @@
 // so the three locale files carry two sentences instead of one per
 // source (`content.json`'s `sources.kinds.*`).
 //
-// Every entry is from PRD §8.1 ("Allowed sources") and nothing else.
+// Every entry is a source the service actually reads: one per adapter in
+// `internal/source`, by its settings key (`sources-data.test.ts` pins the
+// two together, v0-29). Allowed by PRD §8.1 is not enough: a source with
+// no adapter would be a public claim the product does not keep. Coverage
+// names its rows from this same list.
 // §8.4's sources (not used until terms are confirmed) and §8.5's
 // not-used list are deliberately absent: presenting either as a source
 // we read would be a public claim that does not match the product.
@@ -31,9 +35,11 @@
 export type SourceKind = "ats" | "board";
 
 /** How the source is credited: "ats" for every company job board, one entry per job board (`sources.credits.*`). */
-export type SourceCredit = "ats" | "getonbrd" | "himalayas" | "remoteok" | "jobicy" | "arbeitnow";
+export type SourceCredit = "ats" | "getonbrd" | "himalayas" | "remoteok" | "jobicy";
 
 export interface JobSource {
+  /** The site's settings key (`settings/sites/<key>.yaml`), as `stats coverage` and job `source` objects name it. */
+  readonly key: string;
   readonly name: string;
   readonly kind: SourceKind;
   readonly credit: SourceCredit;
@@ -42,16 +48,14 @@ export interface JobSource {
 }
 
 export const JOB_SOURCES: readonly JobSource[] = [
-  { name: "Greenhouse", kind: "ats", credit: "ats" },
-  { name: "Lever", kind: "ats", credit: "ats" },
-  { name: "Ashby", kind: "ats", credit: "ats" },
-  { name: "Recruitee", kind: "ats", credit: "ats" },
-  { name: "Personio", kind: "ats", credit: "ats" },
-  { name: "Workable", kind: "ats", credit: "ats" },
-  { name: "Pinpoint", kind: "ats", credit: "ats" },
-  { name: "Get on Board", kind: "board", credit: "getonbrd" },
-  { name: "Himalayas", kind: "board", credit: "himalayas", link: "https://himalayas.app" },
-  { name: "Remote OK", kind: "board", credit: "remoteok", link: "https://remoteok.com" },
-  { name: "Jobicy", kind: "board", credit: "jobicy", link: "https://jobicy.com" },
-  { name: "Arbeitnow", kind: "board", credit: "arbeitnow" },
+  { key: "greenhouse", name: "Greenhouse", kind: "ats", credit: "ats" },
+  { key: "lever", name: "Lever", kind: "ats", credit: "ats" },
+  { key: "ashby", name: "Ashby", kind: "ats", credit: "ats" },
+  { key: "gem", name: "Gem", kind: "ats", credit: "ats" },
+  { key: "teamtailor", name: "Teamtailor", kind: "ats", credit: "ats" },
+  { key: "workday", name: "Workday", kind: "ats", credit: "ats" },
+  { key: "getonbrd", name: "Get on Board", kind: "board", credit: "getonbrd" },
+  { key: "himalayas", name: "Himalayas", kind: "board", credit: "himalayas", link: "https://himalayas.app" },
+  { key: "remoteok", name: "Remote OK", kind: "board", credit: "remoteok", link: "https://remoteok.com" },
+  { key: "jobicy", name: "Jobicy", kind: "board", credit: "jobicy", link: "https://jobicy.com" },
 ];

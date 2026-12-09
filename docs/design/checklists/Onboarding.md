@@ -95,6 +95,8 @@ The design source has one `<sc-if>` set, the shell's (`acctOpen`, `langOpen`, `m
 | A2 | "Connect your AI assistant" opens a short panel with a link to Connect your AI | the design shows a card with no panel; a selectable card needs a result. Decided 2026-12-05 (maintainer). |
 | A3 | Language tags are written "Spanish (native)"; the stored value is the schema's code and level | design wording over `profile.v1`'s `{code, level}` |
 | A6 | The Languages tag field suggests language and level options as the user types and adds only a picked one | the design draws a plain tag input; maintainer decision 2026-12-09 (v0-27), built from the menus' list style |
+| A7 | Profile, not Today, is the current nav item on every onboarding step (header and tab bar) | maintainer, 2026-12-09 (v0-29): the steps build the profile; the render draws Today |
+| A8 | "Paste a profile" shows a prompt box above the paste card: the MCP `profile_from_cv` prompt in the design's dark code block, a primary "Copy prompt" button that reads "Copied" for 2 s, and "select and copy" text when the clipboard is blocked | v0-29 (maintainer): not drawn; built from the card, code block and the token's copy button |
 | A4 | "Target roles" (role families) is not drawn | the design has no such field |
 | A5 | Placeholder data: [N] and example tags | the design's values are examples |
 

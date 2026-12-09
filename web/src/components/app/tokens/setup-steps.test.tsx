@@ -83,6 +83,23 @@ describe("SetupSteps (T088)", () => {
     expect(screen.getByTestId("setup-env-cursor").textContent).toContain(`'tl_mock_o'\\''brien$x'`);
   });
 
+  it.each([
+    ["en", TOKEN_PLACEHOLDER],
+    ["es", TOKEN_PLACEHOLDER],
+    ["pt", TOKEN_PLACEHOLDER],
+    ["en", REAL_TOKEN],
+  ] as const)(
+    "Claude Desktop (%s) points to claude.ai/customize/connectors as a link, in both modes (v0-29)",
+    (locale, token) => {
+      render(<SetupSteps locale={locale} token={token} className="gap-3" />);
+      const link = screen.getByRole("link", { name: "claude.ai/customize/connectors" });
+      expect(link.getAttribute("href")).toBe("https://claude.ai/customize/connectors");
+      const text = link.closest("p")?.textContent ?? "";
+      expect(text).toContain("techlatam");
+      expect(text).not.toMatch(/^In Claude Desktop: Customize/);
+    },
+  );
+
   it("opens on Sign in for the placeholder variant and on Use a token for a real token (FR-016)", () => {
     const { unmount } = render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Sign in (URL only)" }).checked).toBe(true);

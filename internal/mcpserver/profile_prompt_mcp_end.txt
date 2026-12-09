@@ -1,0 +1,1 @@
+Then call the set_profile tool with that document. The CV itself never leaves this conversation: do not send it anywhere, and do not paste it into any tool.

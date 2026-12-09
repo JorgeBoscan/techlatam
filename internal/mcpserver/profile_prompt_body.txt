@@ -1,0 +1,1 @@
+Build the user's techlatam profile from the CV you already hold. Write a document in the profile.v1 format with skills, languages, seniority, role families, target titles and work preferences. Leave out every contact detail (name, email, phone, address, links) and every protected attribute (age, gender, nationality, marital status, photo, health, religion).

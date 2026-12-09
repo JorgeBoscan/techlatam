@@ -40,20 +40,9 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const BOARD_KEY_RE = /^[a-z0-9-]{1,40}$/;
 const COMPANY_NAME_MAX = 120;
 
-/** Public names of the ATS sites by their settings key (the Sources page credits them all as "ats"). */
-const ATS_NAMES: ReadonlyMap<string, string> = new Map([
-  ["greenhouse", "Greenhouse"],
-  ["lever", "Lever"],
-  ["ashby", "Ashby"],
-  ["gem", "Gem"],
-  ["teamtailor", "Teamtailor"],
-  ["workday", "Workday"],
-]);
-
-/** The public name of a source the Go aggregate writes: a job board from the Sources page, or an ATS site. */
+/** The public name of a source the Go aggregate writes, from the Sources page's list (one source of truth). */
 function sourceName(key: string): string | undefined {
-  const board = JOB_SOURCES.find((s) => s.kind === "board" && s.credit === key);
-  return board?.name ?? ATS_NAMES.get(key);
+  return JOB_SOURCES.find((s) => s.key === key)?.name;
 }
 
 // What a file's objects may hold before validation: every field unknown, so dot access type-checks.

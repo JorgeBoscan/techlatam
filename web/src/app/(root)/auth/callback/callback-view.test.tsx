@@ -42,6 +42,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://e2e.test");
   vi.stubGlobal("fetch", fetchMock);
   sessionStorage.clear();
+  localStorage.clear();
   fetchMock.mockReset();
   replace.mockReset();
   vi.mocked(setSessionToken).mockClear();
@@ -72,9 +73,10 @@ describe("auth callback page", () => {
     expect(body.get("code_verifier")).toBe("the-verifier");
     expect(body.get("redirect_uri")).toBe("https://e2e.test/auth/callback");
     expect(setSessionToken).toHaveBeenCalledWith("id-token-secret");
-    // Only the refresh token and the one-time sign-in mark remain in sessionStorage: no verifier, no state.
-    expect(sessionStorage).toHaveLength(2);
-    expect(sessionStorage.getItem("techlatam.refresh_token")).toBe("refresh-token-secret");
+    // The refresh token is in localStorage (v0-29); only the one-time sign-in mark remains in sessionStorage: no
+    // verifier, no state.
+    expect(localStorage.getItem("techlatam.refresh_token")).toBe("refresh-token-secret");
+    expect(sessionStorage).toHaveLength(1);
     expect(sessionStorage.getItem("techlatam.just-signed-in")).toBe("1");
     expect(JSON.stringify(sessionStorage)).not.toMatch(/the-verifier|the-state/);
     expect(replaceState).toHaveBeenCalledWith(null, "", "/auth/callback");

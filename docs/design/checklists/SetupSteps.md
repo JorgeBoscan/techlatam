@@ -86,3 +86,4 @@ Without a token the code shows `YOUR_TOKEN`, as the design does. `closed (WP15):
 - **A2: buttons** measure 50.5 px until WP15 (items 17, 18).
 - **A3: no per-block Copy button.** The design draws none in this dialog; the token copy lives in TokenShown.
 - **A4: the setup code is built from the MCP URL setting** (`NEXT_PUBLIC_MCP_URL`, ending in `/mcp`).
+- **A5: Claude Desktop steps (v0-29).** Both modes say "Open claude.ai/customize/connectors (or, in Claude Desktop, Plugins in the left sidebar; Customize in some versions) → + Add → Add custom connector", with the address as a link in the design's inline link style (`accent-text`, underlined), en/es/pt. The menu name varies by app version, so the web address leads. Checked against claude.com/docs/connectors/custom/add-unlisted on 2026-12-09.

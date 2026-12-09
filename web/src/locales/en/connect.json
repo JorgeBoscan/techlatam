@@ -71,7 +71,7 @@
     "close": "Close",
     "claudeDesktop": {
       "tab": "Claude Desktop",
-      "intro": "In Claude Desktop: Customize → Connectors → + Add → Add custom connector. Name it techlatam and use:"
+      "intro": "Open claude.ai/customize/connectors (or, in Claude Desktop, Plugins in the left sidebar; Customize in some versions) → + Add → Add custom connector. Name it techlatam and use:"
     },
     "claudeCode": {
       "tab": "Claude Code",
@@ -97,7 +97,7 @@
       "token": "Use a token"
     },
     "signIn": {
-      "claudeDesktop": "In Claude Desktop: Customize → Connectors → + Add → Add custom connector. Name it techlatam and use this URL. Leave the authentication fields empty; Claude opens techlatam's sign-in when you connect.",
+      "claudeDesktop": "Open claude.ai/customize/connectors (or, in Claude Desktop, Plugins in the left sidebar; Customize in some versions) → + Add → Add custom connector. Name it techlatam and use this URL. Leave the authentication fields empty; Claude opens techlatam's sign-in when you connect.",
       "codex": "In ChatGPT on the web, or any client that supports sign-in: add a custom connector or app, paste this URL and choose OAuth or sign in when asked.",
       "other": "Any client that supports MCP sign-in (OAuth): paste this URL.",
       "note": "You'll approve access on techlatam; the connection then appears under Your tokens."

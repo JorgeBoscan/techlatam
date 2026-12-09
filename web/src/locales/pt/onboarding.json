@@ -199,5 +199,12 @@
     "excludedLabel": "Excluir vagas que mencionem",
     "save": "Salvar perfil",
     "cancel": "Cancelar"
+  },
+  "promptBox": {
+    "title": "Peça à sua IA para montá-lo",
+    "intro": "Cole este prompt na IA que tem o seu CV. Ela escreve o perfil para você colar aqui; o CV fica nessa conversa.",
+    "copy": "Copiar prompt",
+    "copied": "Copiado",
+    "failed": "Seu navegador bloqueou a cópia. O prompt está selecionado: selecione e copie com Ctrl+C (ou Cmd+C)."
   }
 }

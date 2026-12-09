@@ -3,10 +3,10 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COUNTRY_OPTIONS } from "@/components/app/forms/onboarding-options";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, ApiError } from "@/lib/api-client";
 import { clearMockRouteFailure, resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
 import { USER_PROFILE } from "@/lib/api-mock/fixtures/users";
 
@@ -84,6 +84,27 @@ describe("ProfileView (T093)", () => {
     expect(alert.textContent).toBe("We couldn’t save your changes. Your edits are still here — try again.");
     expect(screen.queryByText(/^saved\.$/i)).toBeNull();
     expect((years as HTMLInputElement).value).toBe("9");
+  });
+
+  it("names the refused field when the server answers 422 invalid_profile (v0-29), as onboarding does", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const real = apiClient.request.bind(apiClient);
+    const body = { error: { code: "invalid_profile", message: "x", fields: ["/languages/0/level"] } };
+    const spy = vi
+      .spyOn(apiClient, "request")
+      .mockImplementation(((path: string, method: string, ...rest: unknown[]) =>
+        method === "put" && path === "/v1/me/profile"
+          ? Promise.reject(new ApiError(422, "invalid_profile", "x", body))
+          : (real as (...a: unknown[]) => unknown)(path, method, ...rest)) as typeof apiClient.request);
+
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+
+    const issues = await screen.findByTestId("profile-issues");
+    expect(issues.textContent).toContain("languages[0].level");
+    expect(screen.queryByText(/Your edits are still here/)).toBeNull();
+    spy.mockRestore();
   });
 
   // The draft is the user's unsaved profile: it lives in this tab only and never in localStorage.
@@ -170,6 +191,7 @@ describe("ProfileView (T093)", () => {
     expect(screen.queryByTestId("profile-paste-card")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Paste JSON" }));
     expect(screen.getByTestId("profile-paste-card")).not.toBeNull();
+    expect(screen.getByTestId("prompt-box")).not.toBeNull();
   });
 
   it("loads a pasted profile into the form without saving it", async () => {
