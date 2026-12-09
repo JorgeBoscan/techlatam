@@ -127,6 +127,6 @@ describe("a deploy build with no eligible jobs yet has no country numbers", () =
     render(<CoveragePageContent locale="en" data={loadCoverage(coverageFixture)} />);
     expect(screen.queryByText("Countries")).toBeNull();
     expect(screen.queryByRole("heading", { name: "By country" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "By job board" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "By source" })).toBeTruthy();
   });
 });

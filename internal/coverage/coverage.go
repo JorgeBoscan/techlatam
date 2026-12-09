@@ -1,5 +1,5 @@
 // Package coverage computes the public coverage aggregate (PRD F9): open-job
-// counts per enabled job board and per active company, and a total. It reads
+// counts per source (ATS site or enabled job board) and per active company, and a total. It reads
 // only the shared jobs and companies tables, never added_jobs (F18), and its
 // output has no field for a title, link, id or anything about a user (F19):
 // the file is validated against schema coverage.v1 before it is written.
@@ -18,7 +18,8 @@ import (
 // SchemaName is the schema every written file must satisfy.
 const SchemaName = "coverage.v1"
 
-// Board is one enabled job board with its open-job count.
+// Board is one source (an ATS site or an enabled job board) with its open-job
+// count. The JSON field keeps the name "boards" (coverage.v1).
 type Board struct {
 	Key      string `json:"key"`
 	OpenJobs int    `json:"open_jobs"`
@@ -62,9 +63,9 @@ func Build(ctx context.Context, q *store.Queries, set *settings.Set, today time.
 	}
 	f.TotalOpenJobs = int(total)
 
-	boards, err := q.CountCoverageByBoard(ctx, keys)
+	boards, err := q.CountCoverageBySource(ctx, keys)
 	if err != nil {
-		return File{}, fmt.Errorf("coverage: counting boards: %w", err)
+		return File{}, fmt.Errorf("coverage: counting sources: %w", err)
 	}
 	for _, b := range boards {
 		f.Boards = append(f.Boards, Board{Key: b.Source, OpenJobs: int(b.OpenJobs)})

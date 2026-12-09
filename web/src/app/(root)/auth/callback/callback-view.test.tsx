@@ -137,6 +137,44 @@ describe("auth callback page", () => {
     expect(replaceState).toHaveBeenCalledWith(null, "", "/auth/callback");
   });
 
+  it.each([
+    ["the state does not match", true, "?code=the-code&state=another-state", "state_mismatch"],
+    ["this tab stored nothing", false, "?code=the-code&state=the-state", "missing_pending"],
+    ["no code came back", true, "?state=the-state", "missing_code"],
+    ["the provider returned an error", true, "?error=access_denied&state=the-state", "provider_error:access_denied"],
+    [
+      "the provider error is not a plain code",
+      true,
+      "?error=%3Cb%3Ex%3C%2Fb%3E&state=the-state",
+      "provider_error:other",
+    ],
+  ])("shows a reason code when %s", async (_name, stored, search, code) => {
+    if (stored) pending();
+    setQuery(search);
+    render(<CallbackView />);
+    // The saved language is es; with nothing saved the page is in English.
+    expect(await screen.findByText(`${stored ? "Código" : "Code"}: ${code}`)).not.toBeNull();
+  });
+
+  it("shows the HTTP status, and nothing secret, when the token exchange is refused", async () => {
+    pending();
+    setQuery("?code=the-code&state=the-state");
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }));
+    render(<CallbackView />);
+    const reason = await screen.findByText("Código: exchange_failed:400");
+    expect(reason.className).toContain("text-muted");
+    expect(reason.className).toContain("text-sm");
+    for (const secret of SECRETS) expect(document.body.textContent).not.toContain(secret);
+  });
+
+  it("says exchange_failed:network when the token endpoint cannot be reached", async () => {
+    pending();
+    setQuery("?code=the-code&state=the-state");
+    fetchMock.mockRejectedValue(new TypeError("offline"));
+    render(<CallbackView />);
+    expect(await screen.findByText("Código: exchange_failed:network")).not.toBeNull();
+  });
+
   it("does not follow a return path that points off the site", async () => {
     pending("https://evil.example/steal");
     setQuery("?code=the-code&state=the-state");

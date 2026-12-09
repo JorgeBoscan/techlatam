@@ -78,6 +78,17 @@ func TestSetPreferences_MergesAndAnswersTheStoredPreferences(t *testing.T) {
 		t.Error("set_profile accepted a country outside the served list")
 	}
 
+	// A top-level "$defs" (the schema's definitions block, sent as data by a client's generated type) is dropped,
+	// not refused (v0-27).
+	withDefs := map[string]any{
+		"schema":        "profile.v1",
+		"$defs":         map[string]any{"skill": map[string]any{}},
+		"target_titles": []string{"Engineer"},
+	}
+	if res := callTool(t, s, ToolSetProfile, withDefs); res.IsError {
+		t.Errorf("set_profile refused a document with $defs: %v", texts(res))
+	}
+
 	if res := callTool(t, s, ToolSetPreferences, map[string]any{"cv_text": "x"}); !res.IsError {
 		t.Error("an unknown field was accepted")
 	}

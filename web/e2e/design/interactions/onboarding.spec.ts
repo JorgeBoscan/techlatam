@@ -87,16 +87,38 @@ test.describe("Onboarding step 1: tags, Skip for now, Continue", () => {
     await expect(page.getByText("already")).toBeVisible();
   });
 
-  test("a language is typed the way the design draws it, kept as a tag, and one that cannot be read is named", async ({
+  test("a language is picked from the suggestions as it is typed; text that matches none never becomes a tag", async ({
     page,
   }) => {
     await open(page);
-    await addTags(page, "Languages", ["Spanish (native)", "English (C1)"]);
+    await addTags(page, "Languages", ["Spanish (native)", "English C1"]);
     await expect(page.getByRole("button", { name: "Remove Spanish (native)" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove English (C1)" })).toBeVisible();
     await addTags(page, "Languages", ["Klingon (native)"]);
-    await expect(page.getByRole("alert").filter({ hasText: "Klingon" })).toContainText("was not understood");
+    await expect(page.getByText("Pick a language from the list")).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove Klingon (native)" })).toHaveCount(0);
+  });
+
+  test("the language suggestions work from the keyboard: arrows, Enter, Escape, and a new level replaces the tag", async ({
+    page,
+  }) => {
+    await open(page);
+    const input = page.getByRole("combobox", { name: "Languages" });
+    await input.pressSequentially("ingles");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(page.getByRole("option").first()).toHaveText("English (native)");
+    await input.press("ArrowDown");
+    await input.press("ArrowDown");
+    await expect(input).toHaveAttribute("aria-activedescendant", /option-2$/);
+    await input.press("Enter");
+    await expect(page.getByRole("button", { name: "Remove English (C1)" })).toBeVisible();
+    await input.pressSequentially("english b2");
+    await input.press("Enter");
+    await expect(page.getByRole("button", { name: "Remove English (B2)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove English (C1)" })).toHaveCount(0);
+    await input.pressSequentially("por");
+    await input.press("Escape");
+    await expect(input).toHaveAttribute("aria-expanded", "false");
   });
 
   test("Continue saves the profile and goes to step 2; the saved titles are what step 2 reads back", async ({

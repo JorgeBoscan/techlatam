@@ -139,6 +139,19 @@ test.describe("Profile: the form", () => {
     await expect(page.getByRole("button", { name: "Remove Healthtech" })).toBeVisible();
   });
 
+  test("languages are picked from the suggestions with the keyboard; unmatched text is not added", async ({ page }) => {
+    await open(page);
+    const input = page.getByRole("combobox", { name: "Languages" });
+    await input.pressSequentially("portugues");
+    await input.press("ArrowDown");
+    await input.press("Enter");
+    await expect(page.getByRole("button", { name: "Remove Portuguese (C2)" })).toBeVisible();
+    await input.pressSequentially("english fluent");
+    await input.press("Enter");
+    await expect(page.getByText("Pick a language from the list")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Remove English/ })).toHaveCount(0);
+  });
+
   test("Country offers the same countries as onboarding step 2", async ({ page }) => {
     await open(page, "admin"); // the blank account: step 2 is still open to it
     const profileCountries = await page.getByLabel("Country", { exact: true }).locator("option").allTextContents();

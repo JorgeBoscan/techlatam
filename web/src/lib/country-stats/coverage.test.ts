@@ -45,9 +45,8 @@ describe("validateCoverageFile", () => {
     expect(fields({ ...valid, boards: [{ key: "himalayas", open_jobs: 0 }] })).toContain("boards[0].open_jobs");
   });
 
-  it("rejects a board key the Sources page does not list, and a company or board with the wrong shape", () => {
-    expect(fields({ ...valid, boards: [{ key: "not-a-board", open_jobs: 1 }] })).toContain("boards[0].key");
-    expect(fields({ ...valid, boards: [{ key: "greenhouse", open_jobs: 1 }] })).toContain("boards[0].key");
+  it("rejects a source key it cannot name, and a company or source with the wrong shape", () => {
+    expect(fields({ ...valid, boards: [{ key: "not-a-source", open_jobs: 1 }] })).toContain("boards[0].key");
     expect(fields({ ...valid, companies: [{ name: "", open_jobs: 1 }] })).toContain("companies[0].name");
     expect(fields({ ...valid, generated: "5 December" })).toContain("generated");
     expect(fields({ ...valid, version: 2 })).toContain("version");
@@ -57,6 +56,20 @@ describe("validateCoverageFile", () => {
     const file = { ...valid, boards: [{ key: "getonbrd", open_jobs: 2 }] };
     expect(validateCoverageFile(file)).toEqual([]);
     expect(loadCoverage(file).boardName("getonbrd")).toBe("Get on Board");
+  });
+
+  it("accepts and names every ATS source the Go aggregate writes", () => {
+    const names = {
+      greenhouse: "Greenhouse",
+      lever: "Lever",
+      ashby: "Ashby",
+      gem: "Gem",
+      teamtailor: "Teamtailor",
+      workday: "Workday",
+    };
+    const file = { ...valid, boards: Object.keys(names).map((key) => ({ key, open_jobs: 1 })) };
+    expect(validateCoverageFile(file)).toEqual([]);
+    for (const [key, name] of Object.entries(names)) expect(loadCoverage(file).boardName(key)).toBe(name);
   });
 });
 

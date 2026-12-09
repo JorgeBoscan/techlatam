@@ -77,7 +77,7 @@ The design source has one `<sc-if>` set, the shell's (`acctOpen`, `langOpen`, `m
 | I1 | Choosing a card moves the one selection and swaps the panel, in both directions; arrow keys move it between the enabled cards | native radio group | pasteSelected-390 | pasteSelected-1440 | n/a | pass (`onboarding.spec.ts`: choosing a method; arrow keys) |
 | I2 | The whole card is the tap area (the card is the radio's label) | label | default-390 | default-1440 | n/a | pass (`elementFromPoint` at the centre and 8 px inside each corner answers the card, 358 x 142 at 390 and 216 x 205 at 1440) |
 | I3 | Tags: Enter adds, the cross removes one, a duplicate is refused with a message | tag field | filled-390 | filled-1440 | n/a | pass |
-| I4 | Languages typed as "Spanish (native)"; one that cannot be read is named in an alert and not stored | built | filled-390 | filled-1440 | n/a | pass |
+| I4 | Languages are picked from a suggestion list as they are typed (combobox: arrows, Enter, click, Escape); typed text that matches no option is not added and "Pick a language from the list" shows; a language picked at a new level replaces its tag (v0-27, maintainer) | built | filled-390 | filled-1440 | n/a | pass |
 | I5 | Continue saves and goes to step 2 | `<a href="OnboardingPrefs…">` | n/a | n/a | n/a | pass |
 | I6 | Skip for now leaves for Today, saving nothing | `<a href="TodayEmpty…">` | n/a | n/a | n/a | pass |
 
@@ -94,6 +94,7 @@ The design source has one `<sc-if>` set, the shell's (`acctOpen`, `langOpen`, `m
 | A1 | The "Upload your CV" card is drawn disabled, with "(after v0)" in its name | F12 is after v0; nothing reads a CV (guardrail). Decided 2026-12-05 (maintainer). A test (`no-cv-handling.test.tsx`) proves no CV code path exists behind it: disabled, no file input, no request, picker or navigation on click, Enter or Space, and no `type="file"`, FormData or upload import in the sources |
 | A2 | "Connect your AI assistant" opens a short panel with a link to Connect your AI | the design shows a card with no panel; a selectable card needs a result. Decided 2026-12-05 (maintainer). |
 | A3 | Language tags are written "Spanish (native)"; the stored value is the schema's code and level | design wording over `profile.v1`'s `{code, level}` |
+| A6 | The Languages tag field suggests language and level options as the user types and adds only a picked one | the design draws a plain tag input; maintainer decision 2026-12-09 (v0-27), built from the menus' list style |
 | A4 | "Target roles" (role families) is not drawn | the design has no such field |
 | A5 | Placeholder data: [N] and example tags | the design's values are examples |
 

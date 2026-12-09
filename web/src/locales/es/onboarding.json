@@ -23,7 +23,7 @@
     "skillsLabel": "Habilidades",
     "skillsHint": "Una habilidad por etiqueta. Pulsa Enter o una coma después de cada una.",
     "languagesLabel": "Idiomas",
-    "languagesHint": "Un idioma por etiqueta, con tu nivel. Pulsa Enter después de cada uno.",
+    "languagesHint": "Escribe un idioma y elígelo con tu nivel en la lista, como Inglés (C1).",
     "pasteLabel": "Tu perfil en JSON",
     "pasteHint": "Un documento profile.v1, de hasta {max} caracteres. Lo revisamos aquí para tu comodidad; la API lo vuelve a revisar al guardarlo.",
     "pastePlaceholder": "{\"schema\": \"profile.v1\", \"target_titles\": [\"Backend Engineer\"]}",
@@ -44,8 +44,10 @@
     "connectBody": "Tu asistente arma el perfil de tu lado y lo envía a techlatam. Conéctalo desde la página Conecta tu IA y vuelve para continuar.",
     "connectLink": "Conecta tu IA",
     "cardHeading": "Tu perfil",
-    "languageUnreadable": "No entendimos “{value}”. Escribe un idioma y su nivel, como Español (nativo) o en:C1.",
-    "tagPlaceholder": "Escribe y pulsa Enter"
+    "languagePick": "Elige un idioma de la lista",
+    "languageSuggestions": "Idiomas y niveles",
+    "tagPlaceholder": "Escribe y pulsa Enter",
+    "languagesPlaceholder": "Escribe un idioma"
   },
   "preferences": {
     "heading": "¿Dónde y cómo quieres trabajar?",
@@ -147,7 +149,9 @@
     "badLevel": "“{field}” debe ser A1, A2, B1, B2, C1, C2 o native.",
     "badEmploymentType": "“{field}” debe ser employee o contractor.",
     "badBasis": "“{field}” debe ser gross o net.",
-    "missingLanguageField": "Cada idioma en “{field}” necesita un código y un nivel, como es:native."
+    "missingLanguageField": "Cada idioma en “{field}” necesita un código y un nivel, como es:native.",
+    "serverRefused": "El servidor rechazó {field}. Revísalo y vuelve a guardar.",
+    "serverRefusedRoot": "El servidor rechazó el perfil completo. Inténtalo de nuevo."
   },
   "languageTag": {
     "native": "nativo"
@@ -182,7 +186,7 @@
     "skillLevel": "Nivel",
     "skillNoLevel": "Sin nivel",
     "languagesLabel": "Idiomas",
-    "languagesHint": "Un idioma por etiqueta, con tu nivel. Pulsa Enter después de cada uno.",
+    "languagesHint": "Escribe un idioma y elígelo con tu nivel en la lista, como Inglés (C1).",
     "domainsLabel": "Sectores",
     "domainsHint": "Industrias en las que has trabajado. Pulsa Enter después de cada una.",
     "leadershipLabel": "Liderazgo",

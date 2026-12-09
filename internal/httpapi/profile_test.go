@@ -187,6 +187,15 @@ func TestPutProfile_RoundTripsAndNeverCaches(t *testing.T) {
 	}
 }
 
+// The body onboarding step 1 sent on dev 0.6.3 (website builds up to then add the schema's "$defs" block):
+// saved through the real profile.v1 validator, not refused with 422 "/".
+func TestPutProfile_AFormBuiltBodyWithDefsSaves(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", `{"schema":"profile.v1","$defs":{"skill":{},`+
+		`"language":{"code":"en","level":"A1"},"leadership":{}},"target_titles":["Engineer"],"seniority":"senior",`+
+		`"years_experience":12,"skills":[{"name":"Java"}],"languages":[{"code":"en","level":"C1"}]}`)
+}
+
 func TestPutProfile_InvalidIs422WithFieldPointers(t *testing.T) {
 	f := newAPI(t, 24*time.Hour)
 

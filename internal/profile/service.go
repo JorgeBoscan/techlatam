@@ -350,6 +350,11 @@ func (s *Service) parse(body []byte) (Document, map[string]any, error) {
 		return Document{}, nil, &ErrInvalid{Fields: []string{""}}
 	}
 
+	// A top-level "$defs" is the schema's own definitions block, not profile data: website builds up to 0.6.3
+	// sent it on every save (their generated type turned the keyword into a property). Dropped, not refused, so a
+	// cached old client can still save; Document has no such field, so it is never stored.
+	delete(sent, "$defs")
+
 	fields, err := s.schemaFields(payload, identity)
 	if err != nil {
 		return Document{}, nil, err

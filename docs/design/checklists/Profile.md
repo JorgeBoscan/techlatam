@@ -86,6 +86,7 @@ States (images): `default` (the seeded "user": a saved profile and preferences),
 | I7 | Save profile writes the profile and the preferences and says "Saved." | button | saved-390 | saved-1440 | n/a | pass (what is stored is asserted in the unit tests through the API client; the stand-in API resets on a page load, so the browser test checks the page's own feedback) |
 | I8 | Cancel puts back what was saved | button | n/a | n/a | n/a | pass |
 | I9 | Country offers the same countries as onboarding step 2 (A8); a pasted profile with another country is refused with its reason | select, paste | default-390 | default-1440 | n/a | pass |
+| I10 | Languages are picked from a suggestion list as they are typed, as on onboarding step 1 (Onboarding I4, A6); unmatched text is not added | built | n/a | n/a | n/a | pass |
 
 ## 8. Motion
 

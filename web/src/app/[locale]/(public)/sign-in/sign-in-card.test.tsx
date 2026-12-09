@@ -1,6 +1,6 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SUPPORTED_LOCALES } from "@/i18n/locales";
@@ -145,6 +145,73 @@ describe("SignInCard in real mode (hosted sign-in, authorization code with PKCE)
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("code_challenge")).toBe(await challengeFor(saved["verifier"] ?? ""));
     expect(url.searchParams.get("code_challenge")).not.toBe(saved["verifier"]);
+  });
+
+  it("disables the button once clicked, so a second click cannot start another sign-in", async () => {
+    render(<SignInCard locale="en" />);
+    await clickGoogle();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(1);
+    });
+    const button = screen.getByRole("button", { name: "Redirecting…" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(button);
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the pending sign-in when the signed-out session check answers 401 after the click (cold API)", async () => {
+    let answer401: () => void = () => undefined;
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer401 = () => {
+            resolve(new Response(JSON.stringify({ error: { code: "no_session", message: "no" } }), { status: 401 }));
+          };
+        }),
+    );
+    render(<SignInCard locale="en" />);
+    await clickGoogle();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(1);
+    });
+    const saved = sessionStorage.getItem("techlatam.pending_sign_in");
+    expect(saved).not.toBeNull();
+    answer401();
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sessionStorage.getItem("techlatam.pending_sign_in")).toBe(saved);
+  });
+
+  it("a second start within a minute reuses the pending state instead of overwriting it", async () => {
+    render(<SignInCard locale="en" />);
+    await clickGoogle();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(1);
+    });
+    const first = sessionStorage.getItem("techlatam.pending_sign_in");
+    cleanup();
+    render(<SignInCard locale="en" />);
+    await clickGoogle();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(2);
+    });
+    expect(sessionStorage.getItem("techlatam.pending_sign_in")).toBe(first);
+    const states = assign.mock.calls.map((c) => new URL(String(c[0])).searchParams.get("state"));
+    expect(states[1]).toBe(states[0]);
+  });
+
+  it("starts afresh when the pending sign-in is over a minute old", async () => {
+    const old = { verifier: "old-verifier", state: "old-state", returnPath: "/en/today", locale: "en" };
+    sessionStorage.setItem("techlatam.pending_sign_in", JSON.stringify({ ...old, startedAt: Date.now() - 61_000 }));
+    render(<SignInCard locale="en" />);
+    await clickGoogle();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(1);
+    });
+    expect(new URL(String(assign.mock.calls[0]?.[0])).searchParams.get("state")).not.toBe("old-state");
   });
 
   it.each(["https://evil.example/x", "//evil.example", "/es/today", "javascript:alert(1)"])(

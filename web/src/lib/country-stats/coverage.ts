@@ -40,8 +40,20 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const BOARD_KEY_RE = /^[a-z0-9-]{1,40}$/;
 const COMPANY_NAME_MAX = 120;
 
-function boardSource(key: string): (typeof JOB_SOURCES)[number] | undefined {
-  return JOB_SOURCES.find((s) => s.kind === "board" && s.credit === key);
+/** Public names of the ATS sites by their settings key (the Sources page credits them all as "ats"). */
+const ATS_NAMES: ReadonlyMap<string, string> = new Map([
+  ["greenhouse", "Greenhouse"],
+  ["lever", "Lever"],
+  ["ashby", "Ashby"],
+  ["gem", "Gem"],
+  ["teamtailor", "Teamtailor"],
+  ["workday", "Workday"],
+]);
+
+/** The public name of a source the Go aggregate writes: a job board from the Sources page, or an ATS site. */
+function sourceName(key: string): string | undefined {
+  const board = JOB_SOURCES.find((s) => s.kind === "board" && s.credit === key);
+  return board?.name ?? ATS_NAMES.get(key);
 }
 
 // What a file's objects may hold before validation: every field unknown, so dot access type-checks.
@@ -90,8 +102,8 @@ function checkBoard(out: Violation[], field: string, board: unknown): void {
   }
   checkShape(out, field, board, BOARD_REQUIRED);
   const b: RawBoard = board;
-  if (typeof b.key !== "string" || !BOARD_KEY_RE.test(b.key) || boardSource(b.key) === undefined) {
-    out.push({ country: WHERE, field: `${field}.key`, message: "must be the key of a job board on the Sources page" });
+  if (typeof b.key !== "string" || !BOARD_KEY_RE.test(b.key) || sourceName(b.key) === undefined) {
+    out.push({ country: WHERE, field: `${field}.key`, message: "must be the key of a job board or ATS site we read" });
   }
   if (!isCount(b.open_jobs, 1)) {
     out.push({ country: WHERE, field: `${field}.open_jobs`, message: MIN_ONE });
@@ -159,7 +171,7 @@ export function loadCoverage(data: unknown): Coverage {
   const file = data as CoverageFile;
   return {
     ...file,
-    boardName: (key) => boardSource(key)?.name ?? key,
+    boardName: (key) => sourceName(key) ?? key,
   };
 }
 

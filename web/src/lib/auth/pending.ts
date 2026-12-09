@@ -9,6 +9,8 @@ export interface PendingSignIn {
   readonly state: string;
   readonly returnPath: string;
   readonly locale: Locale;
+  /** When sign-in started (ms since the epoch), so a second start soon after reuses this entry. */
+  readonly startedAt?: number;
 }
 
 export function savePending(pending: PendingSignIn): void {
@@ -21,7 +23,7 @@ export function readPending(): PendingSignIn | undefined {
   if (raw === null) return undefined;
   try {
     const value = JSON.parse(raw) as Partial<Record<keyof PendingSignIn, unknown>>;
-    const { verifier, state, returnPath, locale } = value;
+    const { verifier, state, returnPath, locale, startedAt } = value;
     if (
       typeof verifier === "string" &&
       typeof state === "string" &&
@@ -29,7 +31,7 @@ export function readPending(): PendingSignIn | undefined {
       typeof locale === "string" &&
       isSupportedLocale(locale)
     ) {
-      return { verifier, state, returnPath, locale };
+      return { verifier, state, returnPath, locale, ...(typeof startedAt === "number" && { startedAt }) };
     }
   } catch {
     // Not JSON: treated as nothing stored.

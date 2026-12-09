@@ -8,6 +8,10 @@
       "open_jobs": 142
     },
     {
+      "key": "greenhouse",
+      "open_jobs": 96
+    },
+    {
       "key": "himalayas",
       "open_jobs": 87
     },
@@ -16,12 +20,32 @@
       "open_jobs": 64
     },
     {
+      "key": "lever",
+      "open_jobs": 58
+    },
+    {
+      "key": "ashby",
+      "open_jobs": 41
+    },
+    {
       "key": "jobicy",
       "open_jobs": 31
     },
     {
       "key": "arbeitnow",
       "open_jobs": 18
+    },
+    {
+      "key": "workday",
+      "open_jobs": 17
+    },
+    {
+      "key": "teamtailor",
+      "open_jobs": 9
+    },
+    {
+      "key": "gem",
+      "open_jobs": 6
     }
   ],
   "companies": [

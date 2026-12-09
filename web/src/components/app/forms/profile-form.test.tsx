@@ -5,7 +5,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiClient } from "@/lib/api-client";
+import { apiClient, ApiError } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
 
 import { ProfileForm } from "./profile-form";
@@ -48,6 +48,32 @@ describe("ProfileForm (T065) save failure", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("We could not save your profile. Please try again.");
     expect(pushMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProfileForm — a 422 invalid_profile names the refused fields (v0-27)", () => {
+  it.each([
+    ["/languages/0/level", "languages[0].level"],
+    ["/", "the profile as a whole"],
+  ])("shows %s as %s instead of the generic error", async (pointer, shown) => {
+    const user = userEvent.setup();
+    renderForm();
+    const body = { error: { code: "invalid_profile", message: "x", fields: [pointer] } };
+    const real = apiClient.request.bind(apiClient);
+    const spy = vi
+      .spyOn(apiClient, "request")
+      .mockImplementation(((path: string, method: string, ...rest: unknown[]) =>
+        method === "put"
+          ? Promise.reject(new ApiError(422, "invalid_profile", "x", body))
+          : (real as (...a: unknown[]) => unknown)(path, method, ...rest)) as typeof apiClient.request);
+
+    await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
+    await user.click(screen.getByTestId("profile-submit"));
+
+    const alert = await screen.findByTestId("profile-issues");
+    expect(alert.textContent).toContain(shown);
+    expect(alert.textContent).not.toContain("We could not save your profile");
+    spy.mockRestore();
   });
 });
 
@@ -176,17 +202,38 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
     );
   });
 
-  it("draws languages as the design does, and says so when it cannot read one", async () => {
+  it("adds a language only by picking it from the list, and a new level replaces the old tag", async () => {
     const user = userEvent.setup();
     renderForm();
-    const languages = screen.getByLabelText("Languages");
-    await user.type(languages, "Spanish (native){Enter}");
-    expect(screen.getByText("Spanish (native)")).not.toBeNull();
-    await user.type(languages, "en:C1{Enter}");
-    expect(screen.getByText("English (C1)")).not.toBeNull();
+    const languages = screen.getByRole("combobox", { name: "Languages" });
+
+    // "eng" lists every English level, native first; the arrow keys move the highlight and Enter picks it.
+    await user.type(languages, "eng");
+    const options = screen.getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toContain("English (C1)");
+    expect(languages.getAttribute("aria-expanded")).toBe("true");
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    expect(screen.getByRole("button", { name: /English \(C1\)/ })).not.toBeNull();
+
+    // An exact spelling with any separator narrows to one option, which Enter picks.
+    await user.type(languages, "español - nativo{Enter}");
+    expect(screen.getByRole("button", { name: /Spanish \(native\)/ })).not.toBeNull();
+
+    // A click picks too; English at B2 replaces English at C1.
+    await user.type(languages, "english b2");
+    await user.click(screen.getByRole("option", { name: "English (B2)" }));
+    expect(screen.getByRole("button", { name: /English \(B2\)/ })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /English \(C1\)/ })).toBeNull();
+
+    // Text that matches no option never becomes a tag.
     await user.type(languages, "Klingon (native){Enter}");
-    expect((await screen.findByRole("alert")).textContent).toContain("Klingon (native)");
-    expect(screen.queryByText("Klingon (native)", { selector: "span" })).toBeNull();
+    expect(screen.getByText("Pick a language from the list")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /Klingon/ })).toBeNull();
+
+    // Escape closes the list.
+    await user.clear(languages);
+    await user.type(languages, "por{Escape}");
+    expect(languages.getAttribute("aria-expanded")).toBe("false");
   });
 
   // Same pairing as above, against the same mutation: a render-nothing

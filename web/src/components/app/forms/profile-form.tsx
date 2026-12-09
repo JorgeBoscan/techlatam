@@ -13,6 +13,7 @@ import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
+import { ApiError } from "@/lib/api-client";
 import { useProfile, useUpdateProfile } from "@/lib/queries/me";
 
 import {
@@ -41,6 +42,7 @@ import {
   profileFromForm,
   type ProfileIssue,
   profileToForm,
+  serverIssues,
 } from "./profile-document";
 
 type Method = "form" | "paste" | "connect" | "upload";
@@ -128,7 +130,6 @@ function SkillFields({ locale, values, field }: Readonly<FieldsProps>): ReactEle
         locale={locale}
         label={t(locale, "onboarding", "profile.languagesLabel")}
         description={t(locale, "onboarding", "profile.languagesHint")}
-        placeholder={tagPlaceholder(locale)}
         value={entries}
         onChange={(next) => {
           field(
@@ -326,6 +327,19 @@ function ConnectPanel({ locale }: Readonly<{ locale: Locale }>): ReactElement {
  *
  * "The first profile is never blocked" (PRD F2): this component never renders a cooldown or 30-day message.
  */
+/**
+ * A failed save. A 422 `invalid_profile` names the refused fields in the same list the paste's own check uses; any
+ * other failure keeps the generic "try again".
+ */
+function SaveError({ locale, error }: Readonly<{ locale: Locale; error: Error | null }>): ReactElement | null {
+  if (error === null) return null;
+  const issues = error instanceof ApiError && error.code === "invalid_profile" ? serverIssues(error.body) : undefined;
+  if (issues !== undefined) {
+    return <IssueList locale={locale} title={t(locale, "onboarding", "profile.issuesTitle")} issues={issues} />;
+  }
+  return <SubmitError>{t(locale, "onboarding", "profile.submitError")}</SubmitError>;
+}
+
 export function ProfileForm({ locale }: Readonly<ProfileFormProps>): ReactElement {
   const router = useRouter();
   const existing = useProfile();
@@ -401,7 +415,7 @@ export function ProfileForm({ locale }: Readonly<ProfileFormProps>): ReactElemen
       {method === "connect" && <ConnectPanel locale={locale} />}
 
       <IssueList locale={locale} title={t(locale, "onboarding", "profile.issuesTitle")} issues={issues} />
-      {mutation.isError && <SubmitError>{t(locale, "onboarding", "profile.submitError")}</SubmitError>}
+      <SaveError locale={locale} error={mutation.error} />
 
       <StepActions>
         <ButtonLink tone="secondary" href={todayPath(locale)} data-testid="profile-skip">

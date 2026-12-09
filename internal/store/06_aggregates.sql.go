@@ -11,42 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countCoverageByBoard = `-- name: CountCoverageByBoard :many
-SELECT j.source, count(*) AS open_jobs
-FROM jobs j
-WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
-  AND j.source = ANY($1::text[])
-GROUP BY j.source
-ORDER BY open_jobs DESC, j.source
-`
-
-type CountCoverageByBoardRow struct {
-	Source   string `db:"source" json:"source"`
-	OpenJobs int64  `db:"open_jobs" json:"open_jobs"`
-}
-
-// No company-status filter: a board's postings belong to `discovered`
-// board-employer companies (RecordBoardEmployer), so counting is by source.
-func (q *Queries) CountCoverageByBoard(ctx context.Context, boardKeys []string) ([]CountCoverageByBoardRow, error) {
-	rows, err := q.db.Query(ctx, countCoverageByBoard, boardKeys)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CountCoverageByBoardRow
-	for rows.Next() {
-		var i CountCoverageByBoardRow
-		if err := rows.Scan(&i.Source, &i.OpenJobs); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const countCoverageByCompany = `-- name: CountCoverageByCompany :many
 
 SELECT c.name, count(*) AS open_jobs
@@ -77,6 +41,43 @@ func (q *Queries) CountCoverageByCompany(ctx context.Context) ([]CountCoverageBy
 	for rows.Next() {
 		var i CountCoverageByCompanyRow
 		if err := rows.Scan(&i.Name, &i.OpenJobs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countCoverageBySource = `-- name: CountCoverageBySource :many
+SELECT j.source, count(*) AS open_jobs
+FROM jobs j
+LEFT JOIN companies c ON c.id = j.company_id
+WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
+  AND (c.status = 'active' OR j.source = ANY($1::text[]))
+GROUP BY j.source
+ORDER BY open_jobs DESC, j.source
+`
+
+type CountCoverageBySourceRow struct {
+	Source   string `db:"source" json:"source"`
+	OpenJobs int64  `db:"open_jobs" json:"open_jobs"`
+}
+
+// Every source (ATS site or board) with a job counted in the total, so the
+// rows sum to it. A job under an ATS source is also counted under its company.
+func (q *Queries) CountCoverageBySource(ctx context.Context, boardKeys []string) ([]CountCoverageBySourceRow, error) {
+	rows, err := q.db.Query(ctx, countCoverageBySource, boardKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCoverageBySourceRow
+	for rows.Next() {
+		var i CountCoverageBySourceRow
+		if err := rows.Scan(&i.Source, &i.OpenJobs); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

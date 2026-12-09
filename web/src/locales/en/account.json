@@ -10,7 +10,8 @@
     "title": "Sign in — techlatam",
     "description": "Sign in with Google to get your ranked list of tech jobs you're eligible for, free.",
     "unavailable": "Sign-in isn't available right now. Please try again later.",
-    "failed": "We couldn't start sign-in. Please try again."
+    "failed": "We couldn't start sign-in. Please try again.",
+    "redirecting": "Redirecting…"
   },
   "nav": {
     "today": "Today",
@@ -50,7 +51,8 @@
     "signingIn": "Signing you in…",
     "errorHeading": "We couldn't sign you in",
     "errorBody": "Sign-in didn't finish, or the link had expired. Nothing was saved. Please try again.",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "reason": "Code: {code}"
   },
   "waitlist": {
     "badge": "You are on the waitlist",
