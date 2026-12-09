@@ -21,26 +21,26 @@ const radio = (page: Page, name: string | RegExp) => page.getByRole("radio", { n
 test.describe("Onboarding step 1: the method cards", () => {
   test("choosing a method moves the one selection and swaps the panel, in both directions", async ({ page }) => {
     await open(page);
-    await expect(radio(page, "Fill a short form")).toBeChecked();
+    await expect(radio(page, "Short form")).toBeChecked();
     await expect(page.getByLabel("Target titles", { exact: true })).toBeVisible();
 
     await radio(page, "Paste a profile").check();
     await expect(radio(page, "Paste a profile")).toBeChecked();
-    await expect(radio(page, "Fill a short form")).not.toBeChecked();
+    await expect(radio(page, "Short form")).not.toBeChecked();
     await expect(page.getByLabel("Your profile as JSON")).toBeVisible();
     await expect(page.getByLabel("Target titles", { exact: true })).toHaveCount(0);
 
-    await radio(page, "Connect your AI assistant").check();
+    await radio(page, "Connect your AI").check();
     await expect(page.getByTestId("profile-connect-link")).toHaveAttribute("href", "/en/connect");
     await expect(page.getByLabel("Your profile as JSON")).toHaveCount(0);
 
-    await radio(page, "Fill a short form").check();
+    await radio(page, "Short form").check();
     await expect(page.getByLabel("Target titles", { exact: true })).toBeVisible();
   });
 
   test("the upload card is drawn but disabled: after v0 nothing reads a CV", async ({ page }) => {
     await open(page);
-    const upload = radio(page, /^Upload your CV/);
+    const upload = radio(page, "Upload CV");
     await expect(upload).toBeDisabled();
     await expect(page.locator("input[type=file]")).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Profile setup method" }).getByRole("radio")).toHaveCount(4);
@@ -50,7 +50,7 @@ test.describe("Onboarding step 1: the method cards", () => {
     page,
   }) => {
     await open(page);
-    for (const name of ["Fill a short form", "Paste a profile", "Connect your AI assistant"]) {
+    for (const name of ["Short form", "Paste a profile", "Connect your AI"]) {
       await expectTapArea(radio(page, name).locator("xpath=ancestor::label[1]"), 44, 160);
     }
     await radio(page, "Paste a profile")
@@ -65,7 +65,7 @@ test.describe("Onboarding step 1: the method cards", () => {
 
   test("arrow keys move the selection between the enabled cards, as a radio group does", async ({ page }) => {
     await open(page);
-    await radio(page, "Fill a short form").focus();
+    await radio(page, "Short form").focus();
     await page.keyboard.press("ArrowDown");
     await expect(radio(page, "Paste a profile")).toBeChecked();
     await expectFocusRing(page, radio(page, "Paste a profile"));
@@ -174,7 +174,7 @@ test.describe("Onboarding step 1: measured", () => {
 
   test("no horizontal scroll, in any method", async ({ page }) => {
     await open(page);
-    for (const name of ["Fill a short form", "Paste a profile", "Connect your AI assistant"]) {
+    for (const name of ["Short form", "Paste a profile", "Connect your AI"]) {
       await radio(page, name).check();
       await expectNoHorizontalScroll(page);
     }

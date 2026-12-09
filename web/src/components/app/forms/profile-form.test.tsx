@@ -134,10 +134,10 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
   // throws).
   it("draws the design's four method cards; the CV upload is disabled and reads nothing", () => {
     renderForm();
-    expect(screen.getByRole("radio", { name: "Fill a short form" })).not.toBeNull();
+    expect(screen.getByRole("radio", { name: "Short form" })).not.toBeNull();
     expect(screen.getByRole("radio", { name: "Paste a profile" })).not.toBeNull();
-    expect(screen.getByRole("radio", { name: "Connect your AI assistant" })).not.toBeNull();
-    const upload = screen.getByRole("radio", { name: /^Upload your CV/ });
+    expect(screen.getByRole("radio", { name: "Connect your AI" })).not.toBeNull();
+    const upload = screen.getByRole("radio", { name: "Upload CV" });
     expect((upload as HTMLInputElement).disabled).toBe(true);
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
@@ -145,12 +145,12 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
   it("selecting a method moves the choice and swaps the card below it", async () => {
     const user = userEvent.setup();
     renderForm();
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Fill a short form" }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Short form" }).checked).toBe(true);
     expect(screen.getByLabelText("Target titles")).not.toBeNull();
 
-    await user.click(screen.getByRole("radio", { name: "Connect your AI assistant" }));
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Connect your AI assistant" }).checked).toBe(true);
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Fill a short form" }).checked).toBe(false);
+    await user.click(screen.getByRole("radio", { name: "Connect your AI" }));
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Connect your AI" }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Short form" }).checked).toBe(false);
     expect(screen.queryByLabelText("Target titles")).toBeNull();
     expect(screen.getByTestId("profile-connect-link").getAttribute("href")).toBe("/en/connect");
   });
