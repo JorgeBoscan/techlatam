@@ -159,15 +159,16 @@ test.describe("Onboarding step 3: measured", () => {
   });
 });
 
-// OnboardingList.dc.html draws Today as the current item: `aria-current="page"` and a 2 px accent underline in the
-// header (1440), the accent tab on a phone (390). Only Today is current.
-test("Today is the current item in the header and the tab bar", async ({ page }) => {
+// OnboardingList.dc.html draws Today as the current item, but the maintainer moved onboarding under Profile (v0-29,
+// an approved deviation): `aria-current="page"` and a 2 px accent underline in the header (1440), the accent tab on a
+// phone (390). Only Profile is current.
+test("Profile is the current item in the header and the tab bar", async ({ page }) => {
   await page.goto(ROUTE);
   const phone = isPhone(page);
   const nav = page.getByRole("navigation", { name: phone ? "Primary" : "Main", exact: true });
   const current = nav.locator('[aria-current="page"]');
   await expect(current).toHaveCount(1);
-  await expect(current).toHaveText(/^Today$/);
+  await expect(current).toHaveText(/^Profile$/);
   if (!phone) {
     const underline = await current.locator("span").evaluate((e) => getComputedStyle(e).borderBottomWidth);
     expect(underline).toBe("2px");

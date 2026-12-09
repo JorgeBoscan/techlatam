@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setSessionToken } from "@/lib/api-client";
 
-import { adopt, clear, exchangeCode, restore, setOnSessionLost } from "./session-tokens";
+import { adopt, clear, exchangeCode, followOtherTabs, restore, setOnSessionLost } from "./session-tokens";
 
 vi.mock("@/lib/api-client", () => ({ setSessionToken: vi.fn() }));
 
@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_COGNITO_CLIENT_ID", "exampleclientid");
   vi.stubGlobal("fetch", fetchMock);
   sessionStorage.clear();
+  localStorage.clear();
   vi.mocked(setSessionToken).mockClear();
   fetchMock.mockReset();
   setOnSessionLost(undefined);
@@ -37,15 +38,15 @@ afterEach(() => {
 });
 
 describe("adopt", () => {
-  it("hands the ID token to the API client and keeps only the refresh token in sessionStorage", () => {
+  it("hands the ID token to the API client and keeps only the refresh token, in localStorage (v0-29)", () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     adopt({ id_token: "id-1", refresh_token: "refresh-1", expires_in: 3600 });
     expect(setSessionToken).toHaveBeenCalledWith("id-1");
-    expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-1");
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-1");
     // Nothing else is persisted, in either storage area: the ID token is memory-only.
     expect(setItem).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(sessionStorage)).not.toContain("id-1");
-    expect(JSON.stringify(localStorage)).toBe("{}");
+    expect(JSON.stringify(localStorage)).not.toContain("id-1");
+    expect(JSON.stringify(sessionStorage)).toBe("{}");
     expect(document.cookie).toBe("");
   });
 
@@ -65,7 +66,7 @@ describe("adopt", () => {
       client_id: "exampleclientid",
     });
     expect(setSessionToken).toHaveBeenLastCalledWith("id-2");
-    expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-1");
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-1");
   });
 
   it("schedules the next refresh from the new token's expiry", async () => {
@@ -82,9 +83,53 @@ describe("clear", () => {
     adopt({ id_token: "id-1", refresh_token: "refresh-1", expires_in: 3600 });
     clear();
     expect(setSessionToken).toHaveBeenLastCalledWith(undefined);
-    expect(sessionStorage).toHaveLength(0);
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
     await vi.advanceTimersByTimeAsync(7200_000);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("clear", () => {
+  it("leaves an unfinished sign-in alone (the pending PKCE entry stays in sessionStorage)", () => {
+    sessionStorage.setItem("techlatam.pending_sign_in", "{}");
+    adopt({ id_token: "id-1", refresh_token: "refresh-1", expires_in: 3600 });
+    clear();
+    expect(sessionStorage.getItem("techlatam.pending_sign_in")).toBe("{}");
+  });
+});
+
+describe("stay signed in across tabs (v0-29)", () => {
+  it("moves a refresh token an older build left in sessionStorage to localStorage, once", async () => {
+    sessionStorage.setItem(REFRESH_KEY, "refresh-old");
+    fetchMock.mockResolvedValue(tokenResponse({ id_token: "id-9", expires_in: 3600 }));
+    await restore();
+    expect(lastBody().get("refresh_token")).toBe("refresh-old");
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-old");
+    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+  });
+
+  it("follows a sign-out in another tab: forgets the session here and reports it lost", async () => {
+    adopt({ id_token: "id-1", refresh_token: "refresh-1", expires_in: 3600 });
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    const stop = followOtherTabs();
+    localStorage.removeItem(REFRESH_KEY);
+    window.dispatchEvent(new StorageEvent("storage", { key: REFRESH_KEY, oldValue: "refresh-1", newValue: null }));
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(setSessionToken).toHaveBeenLastCalledWith(undefined);
+    await vi.advanceTimersByTimeAsync(7200_000);
+    expect(fetchMock).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("ignores other keys and another tab signing in", () => {
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    const stop = followOtherTabs();
+    window.dispatchEvent(new StorageEvent("storage", { key: "other", newValue: null }));
+    window.dispatchEvent(new StorageEvent("storage", { key: REFRESH_KEY, newValue: "refresh-2" }));
+    expect(lost).not.toHaveBeenCalled();
+    stop();
   });
 });
 
@@ -96,7 +141,7 @@ describe("restore", () => {
   });
 
   it("refreshes a stored refresh token before the first API call and adopts the result", async () => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
     fetchMock.mockResolvedValue(tokenResponse({ id_token: "id-9", expires_in: 3600 }));
     await restore();
     expect(lastBody().get("grant_type")).toBe("refresh_token");
@@ -104,7 +149,7 @@ describe("restore", () => {
   });
 
   it("runs one refresh for two calls made together", async () => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
     fetchMock.mockResolvedValue(tokenResponse({ id_token: "id-9", expires_in: 3600 }));
     await Promise.all([restore(), restore()]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -115,14 +160,14 @@ describe("restore", () => {
     ["two network failures in a row", () => fetchMock.mockRejectedValue(new TypeError("offline"))],
     ["a response without an ID token", () => fetchMock.mockResolvedValue(tokenResponse({ expires_in: 3600 }))],
   ])("clears everything and reports the lost session after %s", async (_name, arrange) => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
     const lost = vi.fn();
     setOnSessionLost(lost);
     arrange();
     const done = restore();
     await vi.advanceTimersByTimeAsync(10_000);
     await done;
-    expect(sessionStorage).toHaveLength(0);
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
     expect(setSessionToken).toHaveBeenLastCalledWith(undefined);
     expect(lost).toHaveBeenCalledTimes(1);
   });
@@ -134,7 +179,7 @@ describe("restore", () => {
     fetchMock.mockResolvedValue(tokenResponse({}, 401));
     await vi.advanceTimersByTimeAsync(3540_000);
     expect(lost).toHaveBeenCalledTimes(1);
-    expect(sessionStorage).toHaveLength(0);
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
   });
 });
 
@@ -148,7 +193,7 @@ describe("refresh after a network error (FR-014, SC-007)", () => {
   }
 
   beforeEach(() => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
   });
 
   it("waits 2 s before the one retry, and makes no third call", async () => {
@@ -171,7 +216,7 @@ describe("refresh after a network error (FR-014, SC-007)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(lost).not.toHaveBeenCalled();
     expect(setSessionToken).toHaveBeenLastCalledWith("id-9");
-    expect(sessionStorage.getItem(REFRESH_KEY)).toBe("refresh-1");
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-1");
   });
 
   it("makes exactly two token calls, then signs out, when the network keeps failing", async () => {
@@ -181,7 +226,7 @@ describe("refresh after a network error (FR-014, SC-007)", () => {
     await restoreAndWait();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(lost).toHaveBeenCalledTimes(1);
-    expect(sessionStorage).toHaveLength(0);
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
   });
 
   it.each([400, 401])("signs out at once, with one token call, on a definitive %i", async (status) => {
@@ -191,7 +236,7 @@ describe("refresh after a network error (FR-014, SC-007)", () => {
     await restoreAndWait();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(lost).toHaveBeenCalledTimes(1);
-    expect(sessionStorage).toHaveLength(0);
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
   });
 
   it("signs out without a retry when the network works on the retry but Cognito then refuses", async () => {
@@ -204,7 +249,7 @@ describe("refresh after a network error (FR-014, SC-007)", () => {
   });
 
   it("retries a scheduled refresh once too", async () => {
-    sessionStorage.clear();
+    localStorage.clear();
     adopt({ id_token: "id-1", refresh_token: "refresh-1", expires_in: 3600 });
     fetchMock.mockRejectedValueOnce(new TypeError("offline")).mockResolvedValue(fresh());
     await vi.advanceTimersByTimeAsync(3540_000 + 10_000);

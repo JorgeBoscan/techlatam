@@ -1,0 +1,1 @@
+Reply with only that JSON document, nothing else, so it can be pasted into techlatam. The CV itself never leaves this conversation: do not send it anywhere.

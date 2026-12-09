@@ -14,3 +14,5 @@ test-results/
 e2e/design/out/
 # Generated before every build, lint and test from the countries file the build uses (scripts/write-country-slugs.ts).
 src/lib/country-stats/country-slugs.json
+# Generated before every build, lint and test from internal/mcpserver/profile_from_cv.txt (scripts/write-mcp-prompt.ts).
+src/lib/mcp-prompt.json

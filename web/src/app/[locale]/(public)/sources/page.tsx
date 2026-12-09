@@ -46,7 +46,6 @@ const CREDIT_KEYS = {
   himalayas: "sources.credits.himalayas",
   remoteok: "sources.credits.remoteok",
   jobicy: "sources.credits.jobicy",
-  arbeitnow: "sources.credits.arbeitnow",
 } as const;
 
 function kindLabelKey(kind: SourceKind): (typeof KIND_LABEL_KEYS)[SourceKind] {

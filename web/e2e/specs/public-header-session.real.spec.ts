@@ -55,7 +55,7 @@ async function open(page: Page, path: string, visitor: Visitor): Promise<void> {
   });
   if (visitor !== "out") {
     await page.addInitScript((key) => {
-      window.sessionStorage.setItem(key, "e2e-refresh-token");
+      window.localStorage.setItem(key, "e2e-refresh-token");
     }, REFRESH_KEY);
   }
   await page.goto(path);

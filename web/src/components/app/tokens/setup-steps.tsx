@@ -22,11 +22,33 @@ export type Mode = "signIn" | "token";
 /** The clients that can connect by signing in. Claude Code and Cursor stay token-only (follow-up A8). */
 const SIGN_IN_CLIENTS: ReadonlySet<ClientId> = new Set<ClientId>(["claudeDesktop", "codex", "other"]);
 
+// Where Claude's custom connectors are added, on the web; the desktop and mobile apps share them (v0-29, checked against
+// claude.com/docs/connectors/custom/add-unlisted on 2026-12-09). The step text names it; it is drawn as a link.
+const CLAUDE_CONNECTORS = "claude.ai/customize/connectors";
+
+/** A step's text, with the Claude connectors address (when it names it) as a link. */
+function StepText({ text }: { readonly text: string }): ReactElement {
+  const [before, after] = text.split(CLAUDE_CONNECTORS);
+  return (
+    <p className="m-0 text-sm leading-[1.6] text-muted">
+      {before}
+      {after !== undefined && (
+        <>
+          <a href={`https://${CLAUDE_CONNECTORS}`} className="text-accent-text underline">
+            {CLAUDE_CONNECTORS}
+          </a>
+          {after}
+        </>
+      )}
+    </p>
+  );
+}
+
 /** The token instructions: unchanged from before the sign-in option, so the two variants stay identical by construction. */
 function TokenContent({ locale, setup }: { readonly locale: Locale; readonly setup: ClientSetup }): ReactElement {
   return (
     <>
-      <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "connect", `setup.${setup.id}.intro`)}</p>
+      <StepText text={t(locale, "connect", `setup.${setup.id}.intro`)} />
       <CodeBlock code={setup.code} testId={`setup-code-${setup.id}`} />
       {setup.envCode !== undefined && (
         <>
@@ -42,7 +64,7 @@ function TokenContent({ locale, setup }: { readonly locale: Locale; readonly set
 function SignInContent({ locale, id }: { readonly locale: Locale; readonly id: ClientId }): ReactElement {
   return (
     <>
-      <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "connect", `setup.signIn.${signInKey(id)}`)}</p>
+      <StepText text={t(locale, "connect", `setup.signIn.${signInKey(id)}`)} />
       <CodeBlock code={MCP_SERVER_URL} testId={`setup-url-${id}`} />
       <p className="m-0 text-[13px] leading-[1.6] text-muted">{t(locale, "connect", "setup.signIn.note")}</p>
     </>

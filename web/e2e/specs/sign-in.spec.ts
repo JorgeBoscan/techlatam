@@ -39,7 +39,7 @@ async function expectSettledAndClean(page: Page): Promise<void> {
   const stored = await page.evaluate(
     (keys: { pending: string; refresh: string }) => [
       sessionStorage.getItem(keys.pending),
-      sessionStorage.getItem(keys.refresh),
+      localStorage.getItem(keys.refresh),
     ],
     { pending: PENDING_KEY, refresh: REFRESH_KEY },
   );

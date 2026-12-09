@@ -37,8 +37,7 @@ function statusChip(locale: Locale, status: string): ReactElement {
  * list. An id that list does not know keeps the id, capitalised.
  */
 function sourceName(source: string): string {
-  const plain = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, "");
-  const known = JOB_SOURCES.find((s) => plain(s.name) === source || s.credit === source);
+  const known = JOB_SOURCES.find((s) => s.key === source);
   return known?.name ?? source.charAt(0).toUpperCase() + source.slice(1);
 }
 

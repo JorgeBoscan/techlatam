@@ -97,6 +97,7 @@ The design source has only the shell's `<sc-if>` set (`acctOpen`, `langOpen`, `m
 | A4 | Placeholder data: "[amount]" | example |
 | A5 | Country options are the site's own country list, sorted by name in the page's language, not the design's eight | countries are data, not code (AGENTS.md); the design's list is an example. The list is `schemas/profile.v1.json`'s `location.country` enum, which the API and MCP tools enforce; `web/src/i18n/country-locale.ts` is pinned to it by a test |
 | A6 | The country is required: Continue without one shows a message under the select (C10) | maintainer, 2026-12-09; the design draws no required marker, so none is drawn |
+| A7 | Profile, not Today, is the current nav item on every onboarding step (header and tab bar) | maintainer, 2026-12-09 (v0-29): the steps build the profile; the render draws Today |
 
 ## 10. Backend gaps
 

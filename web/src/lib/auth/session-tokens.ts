@@ -2,11 +2,13 @@ import { setSessionToken } from "@/lib/api-client";
 
 import { type AuthConfig, readAuthConfig, tokenEndpoint } from "./config";
 import { clearSessionHint } from "./session-hint";
-import { REFRESH_TOKEN_KEY } from "./stored-session";
+import { readRefreshToken, REFRESH_TOKEN_KEY } from "./stored-session";
 
 // The ID token lives in this module's memory only and is handed to the API client; the API checks the ID token, so the
-// access token is never read. The refresh token is the one thing kept: sessionStorage, this tab only, so a reload stays
-// signed in (maintainer decision, 2026-12-04). Nothing here ever reaches a log, a cookie or a URL.
+// access token is never read. The refresh token is the one thing kept: localStorage, shared by every tab, so a new tab
+// and a later visit stay signed in for Cognito's 30 days (maintainer decision, 2026-12-09, v0-29; it was sessionStorage,
+// per tab, from 2026-12-04). Signing out in one tab signs out the others (`followOtherTabs`). Nothing here ever reaches
+// a log, a cookie or a URL.
 /** The ID token is renewed this long before it expires. */
 const REFRESH_LEAD_MS = 60_000;
 /** A floor, so a very short `expires_in` cannot turn the renewal into a tight loop. */
@@ -94,7 +96,7 @@ function scheduleRefresh(expiresInSeconds: number): void {
 export function adopt(tokens: TokenSet): void {
   setSessionToken(tokens.id_token);
   if (tokens.refresh_token !== undefined) {
-    sessionStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token);
+    localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token);
   }
   scheduleRefresh(tokens.expires_in);
 }
@@ -105,11 +107,33 @@ export function adopt(tokens: TokenSet): void {
  * deleting the pending entry then made the callback fail (v0-27). Sign-out deletes it itself.
  */
 export function clear(): void {
+  forget();
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  clearSessionHint();
+}
+
+/** This tab's part of the session: the renewal timer and the in-memory ID token. */
+function forget(): void {
   clearTimeout(refreshTimer);
   refreshTimer = undefined;
   setSessionToken(undefined);
-  sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-  clearSessionHint();
+}
+
+/**
+ * Another tab signed out (or its refresh failed): the shared refresh token is gone, so this tab forgets its ID token and
+ * reports the session lost, which shows the signed-out state. Returns the unsubscribe.
+ */
+export function followOtherTabs(): () => void {
+  const onStorage = (event: StorageEvent): void => {
+    if ((event.key === REFRESH_TOKEN_KEY || event.key === null) && event.newValue === null) {
+      forget();
+      onSessionLost?.();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 /** One refresh call; a network error (and only that) is tried once more. Any other failure is Cognito's answer. */
@@ -125,7 +149,7 @@ async function requestRefresh(config: AuthConfig, refreshToken: string): Promise
 }
 
 async function refresh(): Promise<void> {
-  const refreshToken = sessionStorage.getItem(REFRESH_TOKEN_KEY);
+  const refreshToken = readRefreshToken();
   const config = readAuthConfig();
   if (refreshToken === null || config === undefined) return;
   try {

@@ -3,9 +3,17 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
 
-import { FormCard, PAGE_TITLE_CLASSES, PrimaryButton, SecondaryButton } from "@/components/app/forms/form-kit";
+import {
+  FormCard,
+  IssueList,
+  PAGE_TITLE_CLASSES,
+  PrimaryButton,
+  refusedFields,
+  SecondaryButton,
+} from "@/components/app/forms/form-kit";
 import { PreferencesFields } from "@/components/app/forms/preferences-fields";
 import type { Profile } from "@/components/app/forms/profile-document";
+import { PromptBox } from "@/components/app/forms/prompt-box";
 import { actionClass, EmptyCard } from "@/components/app/list/empty-states/empty-card";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
@@ -39,7 +47,8 @@ interface ProfileFormController {
   retryLoad: () => void;
   showingDraft: boolean;
   saved: boolean;
-  saveError: boolean;
+  /** The failed save's error, or `undefined`: a 422 `invalid_profile` names its refused fields (v0-29). */
+  saveError: unknown;
   saving: boolean;
   salaryAmountError: string | undefined;
   handleChange: (patch: Partial<ProfileFormState>) => void;
@@ -66,7 +75,7 @@ function useProfileForm(locale: Locale): ProfileFormController {
   const [loadedFromServer, setLoadedFromServer] = useState(false);
   const [showingDraft, setShowingDraft] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState<unknown>(undefined);
 
   useEffect(() => {
     if (loadedFromServer || !profileQuery.data || !preferencesQuery.data) return;
@@ -92,7 +101,7 @@ function useProfileForm(locale: Locale): ProfileFormController {
 
   function handleSave(): void {
     if (salaryAmountError) return;
-    setSaveError(false);
+    setSaveError(undefined);
     void Promise.all([
       updateProfile.mutateAsync(toProfileBody(state)),
       updatePreferences.mutateAsync(toPreferencesBody(state)),
@@ -102,8 +111,8 @@ function useProfileForm(locale: Locale): ProfileFormController {
         setShowingDraft(false);
         setSaved(true);
       })
-      .catch(() => {
-        setSaveError(true);
+      .catch((error: unknown) => {
+        setSaveError(error ?? new Error("save failed"));
       });
   }
 
@@ -186,6 +195,19 @@ function StatusBanner({
   );
 }
 
+/** A failed save: the refused fields when the server named them, as onboarding step 1 lists them, else "try again". */
+function SaveError({ locale, error }: Readonly<{ locale: Locale; error: unknown }>): ReactElement {
+  const issues = refusedFields(error);
+  if (issues !== undefined) {
+    return <IssueList locale={locale} title={t(locale, "onboarding", "profile.issuesTitle")} issues={issues} />;
+  }
+  return (
+    <p role="alert" className="m-0 text-sm text-danger">
+      {t(locale, "settings", "profile.errorNotice")}
+    </p>
+  );
+}
+
 export function ProfileView({ locale }: { readonly locale: Locale }): ReactElement {
   const form = useProfileForm(locale);
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -231,13 +253,16 @@ export function ProfileView({ locale }: { readonly locale: Locale }): ReactEleme
         }}
       />
       {pasteOpen && (
-        <PasteCard
-          locale={locale}
-          onApply={loadPasted}
-          onClose={() => {
-            setPasteOpen(false);
-          }}
-        />
+        <>
+          <PromptBox locale={locale} />
+          <PasteCard
+            locale={locale}
+            onApply={loadPasted}
+            onClose={() => {
+              setPasteOpen(false);
+            }}
+          />
+        </>
       )}
       <CvCard locale={locale} state={form.state} onChange={form.handleChange} />
       <FormCard className="flex flex-col gap-4">
@@ -251,11 +276,7 @@ export function ProfileView({ locale }: { readonly locale: Locale }): ReactEleme
           salaryError={form.salaryAmountError}
         />
       </FormCard>
-      {form.saveError && (
-        <p role="alert" className="m-0 text-sm text-danger">
-          {t(locale, "settings", "profile.errorNotice")}
-        </p>
-      )}
+      {form.saveError !== undefined && <SaveError locale={locale} error={form.saveError} />}
       <div className="flex gap-3">
         <PrimaryButton type="button" disabled={form.saving} onClick={form.handleSave}>
           {t(locale, "onboarding", "profilePage.save")}

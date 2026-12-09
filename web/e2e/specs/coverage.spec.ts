@@ -10,7 +10,7 @@ import { expectNoHorizontalPageScroll } from "../helpers";
 const COMPANIES = 30;
 const FIRST_COMPANY = "Alderwood Labs";
 const LAST_COMPANY = "Dunmore Cloud";
-const TOTAL = "569";
+const TOTAL = "551";
 const SCROLL_BOX = "Companies with open jobs, scrollable list";
 
 // The two Playwright projects are the two viewports under test: phone is 390x844, desktop 1440x900.

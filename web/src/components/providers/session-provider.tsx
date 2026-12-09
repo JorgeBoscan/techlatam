@@ -9,7 +9,7 @@ import { localePath } from "@/i18n/locales";
 import { ApiError, isMockMode } from "@/lib/api-client";
 import { logoutUrl, readAuthConfig } from "@/lib/auth/config";
 import { clearPending } from "@/lib/auth/pending";
-import { clear, restore, setOnSessionLost } from "@/lib/auth/session-tokens";
+import { clear, followOtherTabs, restore, setOnSessionLost } from "@/lib/auth/session-tokens";
 import { keys } from "@/lib/queries/keys";
 import { useSession as useSessionQuery } from "@/lib/queries/me";
 import type { components } from "@/types/api";
@@ -133,6 +133,8 @@ function useRestoredSession(locale: Locale): boolean {
     setOnSessionLost(() => {
       redirectToSignIn(locale);
     });
+    // The refresh token is shared by every tab (v0-29): when another tab signs out, this one follows.
+    const stopFollowing = followOtherTabs();
     const stopQueries = queryClient.getQueryCache().subscribe((event) => {
       if (event.type === "updated" && event.action.type === "error") {
         react(event.action.error, hashKey(event.query.queryKey as QueryKey) === hashKey(keys.me.session()));
@@ -146,6 +148,7 @@ function useRestoredSession(locale: Locale): boolean {
     });
     return () => {
       setOnSessionLost(undefined);
+      stopFollowing();
       stopQueries();
       stopMutations();
     };

@@ -118,6 +118,14 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
     expect(viaForm).toStrictEqual(viaPaste);
   });
 
+  it("shows the prompt box with the paste method only (v0-29)", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    expect(screen.queryByTestId("prompt-box")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: /paste a profile/i }));
+    expect(screen.getByTestId("prompt-box")).not.toBeNull();
+  });
+
   it("refuses a paste carrying a contact field, with an explanation, rather than silently dropping it", async () => {
     const user = userEvent.setup();
     renderForm();

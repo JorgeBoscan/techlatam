@@ -13,14 +13,15 @@ import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
-import { ApiError } from "@/lib/api-client";
 import { useProfile, useUpdateProfile } from "@/lib/queries/me";
 
 import {
   ButtonLink,
+  CARD_HEADING,
   FormCard,
   IssueList,
   PrimaryButton,
+  refusedFields,
   StepActions,
   StepIntro,
   SubmitError,
@@ -42,8 +43,8 @@ import {
   profileFromForm,
   type ProfileIssue,
   profileToForm,
-  serverIssues,
 } from "./profile-document";
+import { PromptBox } from "./prompt-box";
 
 type Method = "form" | "paste" | "connect" | "upload";
 
@@ -58,7 +59,6 @@ interface FieldsProps {
 }
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4";
-const CARD_HEADING = "m-0 font-display text-xl font-bold leading-[1.2] tracking-[-0.01em] text-text";
 
 /** Target titles, seniority and years: the first row of `Onboarding.dc.html`'s profile card. */
 function IdentityFields({ locale, values, field }: Readonly<FieldsProps>): ReactElement {
@@ -281,29 +281,35 @@ interface PastePanelProps {
   onChange: (next: string) => void;
 }
 
-/** The JSON-paste twin of the form (T065): a `profile.v1` document, checked client-side for convenience only. */
+/**
+ * The JSON-paste twin of the form (T065): a `profile.v1` document, checked client-side for convenience only. The prompt
+ * box above it gives the user the prompt that writes that document (v0-29).
+ */
 function PastePanel({ locale, id, value, onChange }: Readonly<PastePanelProps>): ReactElement {
   return (
-    <FormCard className="flex flex-col gap-4">
-      <h2 className={CARD_HEADING}>{t(locale, "onboarding", "profile.cardHeading")}</h2>
-      <Field
-        id={id}
-        label={t(locale, "onboarding", "profile.pasteLabel")}
-        description={t(locale, "onboarding", "profile.pasteHint", { max: MAX_PASTE_CHARS })}
-      >
-        <Textarea
+    <>
+      <PromptBox locale={locale} />
+      <FormCard className="flex flex-col gap-4">
+        <h2 className={CARD_HEADING}>{t(locale, "onboarding", "profile.cardHeading")}</h2>
+        <Field
           id={id}
-          rows={10}
-          maxLength={MAX_PASTE_CHARS}
-          placeholder={t(locale, "onboarding", "profile.pastePlaceholder")}
-          value={value}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
-          className="font-mono"
-        />
-      </Field>
-    </FormCard>
+          label={t(locale, "onboarding", "profile.pasteLabel")}
+          description={t(locale, "onboarding", "profile.pasteHint", { max: MAX_PASTE_CHARS })}
+        >
+          <Textarea
+            id={id}
+            rows={10}
+            maxLength={MAX_PASTE_CHARS}
+            placeholder={t(locale, "onboarding", "profile.pastePlaceholder")}
+            value={value}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+            className="font-mono"
+          />
+        </Field>
+      </FormCard>
+    </>
   );
 }
 
@@ -333,7 +339,7 @@ function ConnectPanel({ locale }: Readonly<{ locale: Locale }>): ReactElement {
  */
 function SaveError({ locale, error }: Readonly<{ locale: Locale; error: Error | null }>): ReactElement | null {
   if (error === null) return null;
-  const issues = error instanceof ApiError && error.code === "invalid_profile" ? serverIssues(error.body) : undefined;
+  const issues = refusedFields(error);
   if (issues !== undefined) {
     return <IssueList locale={locale} title={t(locale, "onboarding", "profile.issuesTitle")} issues={issues} />;
   }
