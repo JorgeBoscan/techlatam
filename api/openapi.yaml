@@ -70,6 +70,80 @@ components:
           type: array
           description: exclude_job_ids that match no stored job, as site:id.
           items: { type: string }
+    AdminUserRow:
+      type: object
+      additionalProperties: false
+      description: One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
+      required: [id, email, status, signed_up_at, saved_count, applied_count]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        status: { type: string, enum: [active, waitlist, paused, banned] }
+        signed_up_at: { type: string, format: date-time }
+        last_active_at: { type: string, format: date-time, nullable: true, x-omitempty: false, description: null until the account used the website. }
+        saved_count: { type: integer, minimum: 0 }
+        applied_count: { type: integer, minimum: 0 }
+    AdminUserList:
+      type: object
+      additionalProperties: false
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUserRow' }
+        next_cursor: { type: string, nullable: true, x-omitempty: false, description: null on the last page. }
+        counts:
+          type: object
+          additionalProperties: false
+          description: Accounts per tab, whatever the email search.
+          required: [all, active, waitlist, paused, banned]
+          properties:
+            all: { type: integer, minimum: 0 }
+            active: { type: integer, minimum: 0 }
+            waitlist: { type: integer, minimum: 0 }
+            paused: { type: integer, minimum: 0 }
+            banned: { type: integer, minimum: 0 }
+    AdminUserSuggestions:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, email]
+            properties:
+              id: { type: string, format: uuid }
+              email: { type: string }
+    AdminUserReason:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          description: Why. Required, 1 to 500 characters after trimming. Written to admin_audit.
+    AdminBanResult:
+      type: object
+      additionalProperties: false
+      required: [user, tokens_revoked, signed_out]
+      properties:
+        user: { $ref: '#/components/schemas/AdminUserRow' }
+        tokens_revoked: { type: integer, minimum: 0 }
+        signed_out:
+          type: boolean
+          description: >-
+            False when the identity provider sign-out did not happen (no user name recorded yet, or the provider
+            failed). The ban holds either way: the server-side check refuses every request from the account.
+    AdminUnbanResult:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user: { $ref: '#/components/schemas/AdminUserRow' }
     AdminMetrics:
       type: object
       additionalProperties: false
@@ -735,8 +809,27 @@ components:
         or a personal access token on DELETE /v1/me, GET /v1/me/export or
         PATCH /v1/me/settings),
         `waitlisted` (a waitlisted account on any route except GET /v1/me and
-        DELETE /v1/me) or
+        DELETE /v1/me),
+        `account_suspended` (a banned account, on every route; on
+        `POST /v1/admin/users/{id}/ban` the code `cannot_ban_admin` means the
+        target is the caller or an admin) or
         `account_inactive` (a paused or deleted account).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: >-
+        The request conflicts with the account's state (`error.code` `conflict`): banning an account that is already
+        banned, or unbanning one that is not.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequestsRetryAfter:
+      description: Too many requests from this caller (`error.code` `rate_limited`). Retry after `Retry-After`.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema: { type: integer }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1690,16 +1783,115 @@ paths:
       tags: [admin]
       operationId: adminListUsers
       summary: >-
-        Email, status and activity counts only — never profiles (F11). The
-        one v0 admin route: it exists so the admin scheme has something to
-        apply to and the "personal tokens never reach admin" test has a
-        target.
+        The Users and waitlist table: email, status, dates and activity counts only, never profiles (F11). Newest
+        first, 50 per page, filtered by status and an email prefix. Every call writes admin_audit (`users.list`).
+        It stays open while the service is paused.
       security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, active, waitlist, paused, banned], default: all }
+        - name: q
+          in: query
+          description: Email prefix, case-insensitive.
+          schema: { type: string, maxLength: 254 }
+        - $ref: '#/components/parameters/Cursor'
       responses:
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '200':
+          description: One page and the per-tab counts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/users/suggest:
+    get:
+      tags: [admin]
+      operationId: adminSuggestUserEmails
+      summary: >-
+        Email suggestions for the search box: a case-insensitive prefix of at least 2 characters, at most 10 results
+        (configurable), ids and emails only. Rate limited per admin. Every call writes admin_audit (`users.suggest`).
+        It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - name: q
+          in: query
+          description: >-
+            The email prefix, at least 2 characters after trimming (400 below that). Optional in the contract only so
+            that a missing value is refused after sign-in, like a short one, and never ahead of it.
+          schema: { type: string, minLength: 2, maxLength: 254 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserSuggestions' }
+          description: The matching accounts.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/users/{id}/ban:
+    post:
+      tags: [admin]
+      operationId: adminBanUser
+      summary: >-
+        Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is
+        revoked, the person is signed out at the identity provider, and every later request is refused with
+        `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403
+        `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserReason' }
+      responses:
+        '200':
+          description: The account is banned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminBanResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/users/{id}/unban:
+    post:
+      tags: [admin]
+      operationId: adminUnbanUser
+      summary: >-
+        Unban an account with a reason: it returns to the status it had before the ban. Revoked tokens stay revoked.
+        Writes admin_audit (`user.unban`). It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserReason' }
+      responses:
+        '200':
+          description: The account is back to its previous status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUnbanResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
 
   /v1/admin/metrics:
     get:

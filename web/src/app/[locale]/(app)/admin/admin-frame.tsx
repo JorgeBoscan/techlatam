@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 
-type AdminPage = "overview" | "reports";
+type AdminPage = "overview" | "users" | "reports";
 
 /**
  * The admin menu's links, in the render's order (Admin.dc.html `nav aria-label="Admin"`). Only the pages that exist are
@@ -12,9 +12,10 @@ type AdminPage = "overview" | "reports";
 const PAGES: readonly {
   readonly page: AdminPage;
   readonly path: string;
-  readonly label: "navOverview" | "navReports";
+  readonly label: "navOverview" | "navUsers" | "navReports";
 }[] = [
   { page: "overview", path: "/admin", label: "navOverview" },
+  { page: "users", path: "/admin/users", label: "navUsers" },
   { page: "reports", path: "/admin/reports", label: "navReports" },
 ];
 

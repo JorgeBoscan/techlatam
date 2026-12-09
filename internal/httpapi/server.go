@@ -31,6 +31,7 @@ type Server struct {
 	rulesURL  string
 	metrics   AdminMetricsService
 	oauth     *oauth.Service
+	users     *adminUsers
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -83,8 +84,7 @@ func (s *Server) GetHealth(w http.ResponseWriter, _ *http.Request) {
 		Encode(GetHealth200JSONResponse{Status: Ok, Version: techlatam.Version, Commit: techlatam.Commit})
 }
 
-func (s *Server) AdminListUsers(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
-func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request)        { notImplemented(w) }
+func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
 
 func (m *routeRecordingMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
 	m.routes = append(m.routes, parseMuxPattern(pattern))

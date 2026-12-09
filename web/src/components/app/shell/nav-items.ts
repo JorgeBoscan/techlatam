@@ -85,7 +85,7 @@ export interface AccountMenuItem {
  * doesn't exist, it points at Settings' data-rights section (documented
  * divergence). The Admin
  * item is a convenience, never the guard: the API refuses a user on every
- * `/v1/admin/*` call. It goes to the overview, the one admin page built.
+ * `/v1/admin/*` call. It goes to the overview; the other admin pages built are reached from the admin side nav.
  */
 export function accountMenuLinks(locale: Locale, role: "user" | "admin"): AccountMenuItem[] {
   const root = localePath(locale);

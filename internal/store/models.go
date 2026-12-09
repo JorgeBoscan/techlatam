@@ -367,6 +367,11 @@ type User struct {
 	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	// Last time the account used the website, to the hour. Set only by a website session, never by a personal access token (those stamp api_tokens.last_used_at). Feeds the weekly-active figure on the admin overview.
 	LastWebActiveAt pgtype.Timestamptz `db:"last_web_active_at" json:"last_web_active_at"`
+	// The status the account had when it was banned; an unban restores it. NULL unless the account is banned.
+	StatusBeforeBan pgtype.Text        `db:"status_before_ban" json:"status_before_ban"`
+	BannedAt        pgtype.Timestamptz `db:"banned_at" json:"banned_at"`
+	// The identity provider user name (cognito:username) as read from the account's own verified sign-in token. An opaque id, not contact data. The ban sign-out is the only reader. NULL until the account signs in again.
+	CognitoUsername pgtype.Text `db:"cognito_username" json:"cognito_username"`
 }
 
 type UserJob struct {

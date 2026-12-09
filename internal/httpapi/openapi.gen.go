@@ -20,16 +20,16 @@ import (
 
 // Defines values for AdminMetricsStatus.
 const (
-	Paused  AdminMetricsStatus = "paused"
-	Running AdminMetricsStatus = "running"
+	AdminMetricsStatusPaused  AdminMetricsStatus = "paused"
+	AdminMetricsStatusRunning AdminMetricsStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the AdminMetricsStatus enum.
 func (e AdminMetricsStatus) Valid() bool {
 	switch e {
-	case Paused:
+	case AdminMetricsStatusPaused:
 		return true
-	case Running:
+	case AdminMetricsStatusRunning:
 		return true
 	default:
 		return false
@@ -51,6 +51,30 @@ func (e AdminReportGroupStatus) Valid() bool {
 	case AdminReportGroupStatusOpen:
 		return true
 	case AdminReportGroupStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserRowStatus.
+const (
+	AdminUserRowStatusActive   AdminUserRowStatus = "active"
+	AdminUserRowStatusBanned   AdminUserRowStatus = "banned"
+	AdminUserRowStatusPaused   AdminUserRowStatus = "paused"
+	AdminUserRowStatusWaitlist AdminUserRowStatus = "waitlist"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserRowStatus enum.
+func (e AdminUserRowStatus) Valid() bool {
+	switch e {
+	case AdminUserRowStatusActive:
+		return true
+	case AdminUserRowStatusBanned:
+		return true
+	case AdminUserRowStatusPaused:
+		return true
+	case AdminUserRowStatusWaitlist:
 		return true
 	default:
 		return false
@@ -467,16 +491,16 @@ func (e SessionRole) Valid() bool {
 
 // Defines values for SessionStatus.
 const (
-	Active   SessionStatus = "active"
-	Waitlist SessionStatus = "waitlist"
+	SessionStatusActive   SessionStatus = "active"
+	SessionStatusWaitlist SessionStatus = "waitlist"
 )
 
 // Valid indicates whether the value is a known member of the SessionStatus enum.
 func (e SessionStatus) Valid() bool {
 	switch e {
-	case Active:
+	case SessionStatusActive:
 		return true
-	case Waitlist:
+	case SessionStatusWaitlist:
 		return true
 	default:
 		return false
@@ -570,6 +594,33 @@ func (e AdminListReportsParamsStatus) Valid() bool {
 	case AdminListReportsParamsStatusOpen:
 		return true
 	case AdminListReportsParamsStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminListUsersParamsStatus.
+const (
+	AdminListUsersParamsStatusActive   AdminListUsersParamsStatus = "active"
+	AdminListUsersParamsStatusAll      AdminListUsersParamsStatus = "all"
+	AdminListUsersParamsStatusBanned   AdminListUsersParamsStatus = "banned"
+	AdminListUsersParamsStatusPaused   AdminListUsersParamsStatus = "paused"
+	AdminListUsersParamsStatusWaitlist AdminListUsersParamsStatus = "waitlist"
+)
+
+// Valid indicates whether the value is a known member of the AdminListUsersParamsStatus enum.
+func (e AdminListUsersParamsStatus) Valid() bool {
+	switch e {
+	case AdminListUsersParamsStatusActive:
+		return true
+	case AdminListUsersParamsStatusAll:
+		return true
+	case AdminListUsersParamsStatusBanned:
+		return true
+	case AdminListUsersParamsStatusPaused:
+		return true
+	case AdminListUsersParamsStatusWaitlist:
 		return true
 	default:
 		return false
@@ -681,6 +732,16 @@ type AddedJobsUsage struct {
 	TotalLimit *int `json:"total_limit"`
 }
 
+// AdminBanResult defines model for AdminBanResult.
+type AdminBanResult struct {
+	// SignedOut False when the identity provider sign-out did not happen (no user name recorded yet, or the provider failed). The ban holds either way: the server-side check refuses every request from the account.
+	SignedOut     bool `json:"signed_out"`
+	TokensRevoked int  `json:"tokens_revoked"`
+
+	// User One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
+	User AdminUserRow `json:"user"`
+}
+
 // AdminCostDay defines model for AdminCostDay.
 type AdminCostDay struct {
 	AiUsd float64            `json:"ai_usd"`
@@ -779,12 +840,64 @@ type AdminSourceRun struct {
 	Status string `json:"status"`
 }
 
+// AdminUnbanResult defines model for AdminUnbanResult.
+type AdminUnbanResult struct {
+	// User One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
+	User AdminUserRow `json:"user"`
+}
+
 // AdminUsageDay defines model for AdminUsageDay.
 type AdminUsageDay struct {
 	AiRuns     int                `json:"ai_runs"`
 	Date       openapi_types.Date `json:"date"`
 	McpCalls   int                `json:"mcp_calls"`
 	Tailorings int                `json:"tailorings"`
+}
+
+// AdminUserList defines model for AdminUserList.
+type AdminUserList struct {
+	// Counts Accounts per tab, whatever the email search.
+	Counts struct {
+		Active   int `json:"active"`
+		All      int `json:"all"`
+		Banned   int `json:"banned"`
+		Paused   int `json:"paused"`
+		Waitlist int `json:"waitlist"`
+	} `json:"counts"`
+	Items []AdminUserRow `json:"items"`
+
+	// NextCursor null on the last page.
+	NextCursor *string `json:"next_cursor"`
+}
+
+// AdminUserReason defines model for AdminUserReason.
+type AdminUserReason struct {
+	// Reason Why. Required, 1 to 500 characters after trimming. Written to admin_audit.
+	Reason string `json:"reason"`
+}
+
+// AdminUserRow One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
+type AdminUserRow struct {
+	AppliedCount int                `json:"applied_count"`
+	Email        string             `json:"email"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// LastActiveAt null until the account used the website.
+	LastActiveAt *time.Time         `json:"last_active_at"`
+	SavedCount   int                `json:"saved_count"`
+	SignedUpAt   time.Time          `json:"signed_up_at"`
+	Status       AdminUserRowStatus `json:"status"`
+}
+
+// AdminUserRowStatus defines model for AdminUserRow.Status.
+type AdminUserRowStatus string
+
+// AdminUserSuggestions defines model for AdminUserSuggestions.
+type AdminUserSuggestions struct {
+	Items []struct {
+		Email string             `json:"email"`
+		Id    openapi_types.UUID `json:"id"`
+	} `json:"items"`
 }
 
 // Analysis Our own ranking assessment of a job (ARCHITECTURE §10, §11; data-model.md §4). Always a sibling of source, never nested inside it: keeping the publisher's facts (source.v1) apart from our opinion (this schema) is what makes 'always disclose the source' a checkable invariant rather than a convention. breakdown is a bounded map rather than enumerated keys because its components are config-driven weights (ARCHITECTURE §10), not a fixed set this schema can name.
@@ -1217,6 +1330,9 @@ type BadRequest = Error
 // CVChangeBlocked The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type CVChangeBlocked = Error
 
+// Conflict The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type Conflict = Error
+
 // Forbidden The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Forbidden = Error
 
@@ -1238,6 +1354,9 @@ type RankingUnavailableOrPaused = Error
 // TooManyRequests The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type TooManyRequests = Error
 
+// TooManyRequestsRetryAfter The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type TooManyRequestsRetryAfter = Error
+
 // Unauthorized The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Unauthorized = Error
 
@@ -1251,6 +1370,26 @@ type AdminListReportsParams struct {
 
 // AdminListReportsParamsStatus defines parameters for AdminListReports.
 type AdminListReportsParamsStatus string
+
+// AdminListUsersParams defines parameters for AdminListUsers.
+type AdminListUsersParams struct {
+	Status *AdminListUsersParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Q Email prefix, case-insensitive.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor Opaque cursor for endless scrolling (F9).
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AdminListUsersParamsStatus defines parameters for AdminListUsers.
+type AdminListUsersParamsStatus string
+
+// AdminSuggestUserEmailsParams defines parameters for AdminSuggestUserEmails.
+type AdminSuggestUserEmailsParams struct {
+	// Q The email prefix, at least 2 characters after trimming (400 below that). Optional in the contract only so that a missing value is refused after sign-in, like a short one, and never ahead of it.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
 
 // ListJobsParams defines parameters for ListJobs.
 type ListJobsParams struct {
@@ -1356,6 +1495,12 @@ type OauthTokenFormdataBody struct {
 // AdminResolveReportsJSONRequestBody defines body for AdminResolveReports for application/json ContentType.
 type AdminResolveReportsJSONRequestBody = ReportResolve
 
+// AdminBanUserJSONRequestBody defines body for AdminBanUser for application/json ContentType.
+type AdminBanUserJSONRequestBody = AdminUserReason
+
+// AdminUnbanUserJSONRequestBody defines body for AdminUnbanUser for application/json ContentType.
+type AdminUnbanUserJSONRequestBody = AdminUserReason
+
 // CreateJobReportJSONRequestBody defines body for CreateJobReport for application/json ContentType.
 type CreateJobReportJSONRequestBody = JobReportCreate
 
@@ -1406,9 +1551,18 @@ type ServerInterface interface {
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(w http.ResponseWriter, r *http.Request)
-	// AdminListUsers Email, status and activity counts only — never profiles (F11). The one v0 admin route: it exists so the admin scheme has something to apply to and the "personal tokens never reach admin" test has a target.
+	// AdminListUsers The Users and waitlist table: email, status, dates and activity counts only, never profiles (F11). Newest first, 50 per page, filtered by status and an email prefix. Every call writes admin_audit (`users.list`). It stays open while the service is paused.
 	// (GET /v1/admin/users)
-	AdminListUsers(w http.ResponseWriter, r *http.Request)
+	AdminListUsers(w http.ResponseWriter, r *http.Request, params AdminListUsersParams)
+	// AdminSuggestUserEmails Email suggestions for the search box: a case-insensitive prefix of at least 2 characters, at most 10 results (configurable), ids and emails only. Rate limited per admin. Every call writes admin_audit (`users.suggest`). It stays open while the service is paused.
+	// (GET /v1/admin/users/suggest)
+	AdminSuggestUserEmails(w http.ResponseWriter, r *http.Request, params AdminSuggestUserEmailsParams)
+	// AdminBanUser Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
+	// (POST /v1/admin/users/{id}/ban)
+	AdminBanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AdminUnbanUser Unban an account with a reason: it returns to the status it had before the ban. Revoked tokens stay revoked. Writes admin_audit (`user.unban`). It stays open while the service is paused.
+	// (POST /v1/admin/users/{id}/unban)
+	AdminUnbanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListJobs The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
 	// (GET /v1/jobs)
 	ListJobs(w http.ResponseWriter, r *http.Request, params ListJobsParams)
@@ -1619,8 +1773,138 @@ func (siw *ServerInterfaceWrapper) RefreshSettings(w http.ResponseWriter, r *htt
 // AdminListUsers operation middleware
 func (siw *ServerInterfaceWrapper) AdminListUsers(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListUsersParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AdminListUsers(w, r)
+		siw.Handler.AdminListUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminSuggestUserEmails operation middleware
+func (siw *ServerInterfaceWrapper) AdminSuggestUserEmails(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminSuggestUserEmailsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminSuggestUserEmails(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminBanUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminBanUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminBanUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminUnbanUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminUnbanUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminUnbanUser(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2571,6 +2855,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs/{id}/apply-kit", wrapper.GetJobApplyKit)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/jobs/{id}/reports", wrapper.CreateJobReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users/suggest", wrapper.AdminSuggestUserEmails)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/ban", wrapper.AdminBanUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/unban", wrapper.AdminUnbanUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/metrics", wrapper.GetAdminMetrics)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reports", wrapper.AdminListReports)
@@ -2603,6 +2890,8 @@ type BadRequestJSONResponse Error
 
 type CVChangeBlockedJSONResponse Error
 
+type ConflictJSONResponse Error
+
 type ForbiddenJSONResponse Error
 
 type InvalidProfileJSONResponse Error
@@ -2625,6 +2914,15 @@ type RankingUnavailableOrPausedJSONResponse struct {
 }
 
 type TooManyRequestsJSONResponse Error
+
+type TooManyRequestsRetryAfterResponseHeaders struct {
+	RetryAfter *int
+}
+type TooManyRequestsRetryAfterJSONResponse struct {
+	Body Error
+
+	Headers TooManyRequestsRetryAfterResponseHeaders
+}
 
 type UnauthorizedJSONResponse Error
 
@@ -3090,10 +3388,39 @@ func (response RefreshSettings504JSONResponse) VisitRefreshSettingsResponse(w ht
 }
 
 type AdminListUsersRequestObject struct {
+	Params AdminListUsersParams
 }
 
 type AdminListUsersResponseObject interface {
 	VisitAdminListUsersResponse(w http.ResponseWriter) error
+}
+
+type AdminListUsers200JSONResponse AdminUserList
+
+func (response AdminListUsers200JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListUsers400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminListUsers400JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type AdminListUsers401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -3124,25 +3451,353 @@ func (response AdminListUsers403JSONResponse) VisitAdminListUsersResponse(w http
 	return err
 }
 
-type AdminListUsers501JSONResponse struct{ NotImplementedJSONResponse }
+type AdminListUsers503JSONResponse struct{ AuthUnavailableJSONResponse }
 
-func (response AdminListUsers501JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+func (response AdminListUsers503JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type AdminListUsers503JSONResponse struct {
-	AuthUnavailableOrPausedJSONResponse
+type AdminSuggestUserEmailsRequestObject struct {
+	Params AdminSuggestUserEmailsParams
 }
 
-func (response AdminListUsers503JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+type AdminSuggestUserEmailsResponseObject interface {
+	VisitAdminSuggestUserEmailsResponse(w http.ResponseWriter) error
+}
+
+type AdminSuggestUserEmails200JSONResponse AdminUserSuggestions
+
+func (response AdminSuggestUserEmails200JSONResponse) VisitAdminSuggestUserEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuggestUserEmails400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminSuggestUserEmails400JSONResponse) VisitAdminSuggestUserEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuggestUserEmails401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminSuggestUserEmails401JSONResponse) VisitAdminSuggestUserEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuggestUserEmails403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminSuggestUserEmails403JSONResponse) VisitAdminSuggestUserEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuggestUserEmails429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response AdminSuggestUserEmails429JSONResponse) VisitAdminSuggestUserEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuggestUserEmails503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminSuggestUserEmails503JSONResponse) VisitAdminSuggestUserEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUserRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminBanUserJSONRequestBody
+}
+
+type AdminBanUserResponseObject interface {
+	VisitAdminBanUserResponse(w http.ResponseWriter) error
+}
+
+type AdminBanUser200JSONResponse AdminBanResult
+
+func (response AdminBanUser200JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminBanUser400JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminBanUser401JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminBanUser403JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminBanUser404JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminBanUser409JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminBanUser503JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminUnbanUserRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminUnbanUserJSONRequestBody
+}
+
+type AdminUnbanUserResponseObject interface {
+	VisitAdminUnbanUserResponse(w http.ResponseWriter) error
+}
+
+type AdminUnbanUser200JSONResponse AdminUnbanResult
+
+func (response AdminUnbanUser200JSONResponse) VisitAdminUnbanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminUnbanUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminUnbanUser400JSONResponse) VisitAdminUnbanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminUnbanUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminUnbanUser401JSONResponse) VisitAdminUnbanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminUnbanUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminUnbanUser403JSONResponse) VisitAdminUnbanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminUnbanUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminUnbanUser404JSONResponse) VisitAdminUnbanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminUnbanUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminUnbanUser409JSONResponse) VisitAdminUnbanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminUnbanUser503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminUnbanUser503JSONResponse) VisitAdminUnbanUserResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5370,9 +6025,18 @@ type StrictServerInterface interface {
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
-	// AdminListUsers Email, status and activity counts only — never profiles (F11). The one v0 admin route: it exists so the admin scheme has something to apply to and the "personal tokens never reach admin" test has a target.
+	// AdminListUsers The Users and waitlist table: email, status, dates and activity counts only, never profiles (F11). Newest first, 50 per page, filtered by status and an email prefix. Every call writes admin_audit (`users.list`). It stays open while the service is paused.
 	// (GET /v1/admin/users)
 	AdminListUsers(ctx context.Context, request AdminListUsersRequestObject) (AdminListUsersResponseObject, error)
+	// AdminSuggestUserEmails Email suggestions for the search box: a case-insensitive prefix of at least 2 characters, at most 10 results (configurable), ids and emails only. Rate limited per admin. Every call writes admin_audit (`users.suggest`). It stays open while the service is paused.
+	// (GET /v1/admin/users/suggest)
+	AdminSuggestUserEmails(ctx context.Context, request AdminSuggestUserEmailsRequestObject) (AdminSuggestUserEmailsResponseObject, error)
+	// AdminBanUser Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
+	// (POST /v1/admin/users/{id}/ban)
+	AdminBanUser(ctx context.Context, request AdminBanUserRequestObject) (AdminBanUserResponseObject, error)
+	// AdminUnbanUser Unban an account with a reason: it returns to the status it had before the ban. Revoked tokens stay revoked. Writes admin_audit (`user.unban`). It stays open while the service is paused.
+	// (POST /v1/admin/users/{id}/unban)
+	AdminUnbanUser(ctx context.Context, request AdminUnbanUserRequestObject) (AdminUnbanUserResponseObject, error)
 	// ListJobs The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
 	// (GET /v1/jobs)
 	ListJobs(ctx context.Context, request ListJobsRequestObject) (ListJobsResponseObject, error)
@@ -5654,8 +6318,10 @@ func (sh *strictHandler) RefreshSettings(w http.ResponseWriter, r *http.Request)
 }
 
 // AdminListUsers operation middleware
-func (sh *strictHandler) AdminListUsers(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) AdminListUsers(w http.ResponseWriter, r *http.Request, params AdminListUsersParams) {
 	var request AdminListUsersRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.AdminListUsers(ctx, request.(AdminListUsersRequestObject))
@@ -5670,6 +6336,98 @@ func (sh *strictHandler) AdminListUsers(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminListUsersResponseObject); ok {
 		if err := validResponse.VisitAdminListUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminSuggestUserEmails operation middleware
+func (sh *strictHandler) AdminSuggestUserEmails(w http.ResponseWriter, r *http.Request, params AdminSuggestUserEmailsParams) {
+	var request AdminSuggestUserEmailsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminSuggestUserEmails(ctx, request.(AdminSuggestUserEmailsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminSuggestUserEmails")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminSuggestUserEmailsResponseObject); ok {
+		if err := validResponse.VisitAdminSuggestUserEmailsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminBanUser operation middleware
+func (sh *strictHandler) AdminBanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AdminBanUserRequestObject
+
+	request.Id = id
+
+	var body AdminBanUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminBanUser(ctx, request.(AdminBanUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminBanUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminBanUserResponseObject); ok {
+		if err := validResponse.VisitAdminBanUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminUnbanUser operation middleware
+func (sh *strictHandler) AdminUnbanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AdminUnbanUserRequestObject
+
+	request.Id = id
+
+	var body AdminUnbanUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminUnbanUser(ctx, request.(AdminUnbanUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminUnbanUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminUnbanUserResponseObject); ok {
+		if err := validResponse.VisitAdminUnbanUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

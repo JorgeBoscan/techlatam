@@ -1,9 +1,9 @@
 "use client";
 
-import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { InfiniteData, UseInfiniteQueryResult, UseMutationResult, UseQueryResult } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiClient } from "@/lib/api-client";
+import { apiClient, ApiError } from "@/lib/api-client";
 import type { operations } from "@/types/api";
 
 export type AdminMetrics = operations["getAdminMetrics"]["responses"][200]["content"]["application/json"];
@@ -17,6 +17,86 @@ export function useAdminMetrics(enabled: boolean): UseQueryResult<AdminMetrics> 
     retry: false,
     staleTime: 0,
     gcTime: 0,
+  });
+}
+
+export type AdminUserList = operations["adminListUsers"]["responses"][200]["content"]["application/json"];
+export type AdminUserRow = AdminUserList["items"][number];
+export type AdminUserSuggestions =
+  operations["adminSuggestUserEmails"]["responses"][200]["content"]["application/json"];
+export type AdminBanResult = operations["adminBanUser"]["responses"][200]["content"]["application/json"];
+export type UserTab = NonNullable<NonNullable<operations["adminListUsers"]["parameters"]["query"]>["status"]>;
+
+/** Fewer characters than this and the server answers 400 (and writes no suggestion for it). */
+export const SUGGEST_MIN_CHARS = 2;
+
+/**
+ * `GET /v1/admin/users`, one tab and one email prefix, paged by `next_cursor`. Every call is audited (`users.list`), so
+ * no automatic retries or refetches; the previous page of results stays on screen while the next tab loads.
+ */
+export function useAdminUsers(
+  status: UserTab,
+  q: string,
+  enabled: boolean,
+): UseInfiniteQueryResult<InfiniteData<AdminUserList, string | undefined>> {
+  return useInfiniteQuery({
+    queryKey: ["admin", "users", "list", status, q],
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+      apiClient.request("/v1/admin/users", "get", {
+        params: { query: { status, ...(q ? { q } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: AdminUserList) => last.next_cursor ?? undefined,
+    enabled,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * `GET /v1/admin/users/suggest`: ids and emails only. Each request is audited and rate limited (429), so the caller
+ * debounces; an answer is reused for a minute and nothing is retried.
+ */
+export function useAdminUserSuggestions(prefix: string): UseQueryResult<AdminUserSuggestions> {
+  const q = prefix.trim();
+  return useQuery({
+    queryKey: ["admin", "users", "suggest", q.toLowerCase()],
+    queryFn: () => apiClient.request("/v1/admin/users/suggest", "get", { params: { query: { q } } }),
+    enabled: q.length >= SUGGEST_MIN_CHARS,
+    retry: false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** What the dialog sends and which action it is for. */
+export interface BanVariables {
+  readonly id: string;
+  readonly reason: string;
+  readonly action: "ban" | "unban";
+}
+
+const USERS_LIST_KEY = ["admin", "users", "list"] as const;
+
+/** `POST /v1/admin/users/{id}/ban` or `/unban`; the list (rows and tab counts) is read again afterwards. */
+export function useBanAction(): UseMutationResult<AdminBanResult | { user: AdminUserRow }, Error, BanVariables> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason, action }: BanVariables) =>
+      apiClient.request(action === "ban" ? "/v1/admin/users/{id}/ban" : "/v1/admin/users/{id}/unban", "post", {
+        params: { path: { id } },
+        body: { reason },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_LIST_KEY }),
+    // 409: the account's status already changed (another admin got there first); the dialog says so and the list is
+    // read again, so the row and the tab counts show the server's current state.
+    onError: (error) =>
+      error instanceof ApiError && error.status === 409
+        ? queryClient.invalidateQueries({ queryKey: USERS_LIST_KEY })
+        : undefined,
   });
 }
 

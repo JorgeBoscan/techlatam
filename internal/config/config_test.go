@@ -1125,6 +1125,43 @@ func TestLoad_IDTokenTTL(t *testing.T) {
 	}
 }
 
+// --- admin email suggestions (v0-25) ---
+
+func TestLoad_AdminSuggestLimitsDefaultAndAreBounded(t *testing.T) {
+	cases := []struct {
+		name, key, value    string
+		wantLimit, wantRate int
+		wantErr             bool
+	}{
+		{"unset gives 10 and 30", "", "", 10, 30, false},
+		{"limit explicit", "ADMIN_SUGGEST_LIMIT", "25", 25, 30, false},
+		{"limit zero", "ADMIN_SUGGEST_LIMIT", "0", 0, 0, true},
+		{"limit above 50", "ADMIN_SUGGEST_LIMIT", "51", 0, 0, true},
+		{"limit not a number", "ADMIN_SUGGEST_LIMIT", "many", 0, 0, true},
+		{"rate explicit", "ADMIN_SUGGEST_PER_MINUTE", "60", 10, 60, false},
+		{"rate zero", "ADMIN_SUGGEST_PER_MINUTE", "0", 0, 0, true},
+		{"rate above 600", "ADMIN_SUGGEST_PER_MINUTE", "601", 0, 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validEnv()
+			if tc.key != "" {
+				m[tc.key] = tc.value
+			}
+			cfg, err := load(getenvFrom(m), alwaysExists)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), tc.key) {
+					t.Fatalf("load() = %v, want an error naming %s", err, tc.key)
+				}
+				return
+			}
+			if err != nil || cfg.AdminSuggestLimit != tc.wantLimit || cfg.AdminSuggestPerMinute != tc.wantRate {
+				t.Fatalf("load() = %+v, %v; want limit %d, rate %d", cfg, err, tc.wantLimit, tc.wantRate)
+			}
+		})
+	}
+}
+
 // --- OAuth for MCP clients (v0-23) ---
 
 func TestLoad_OAuthDefaultsAndValidation(t *testing.T) {

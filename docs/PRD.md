@@ -218,7 +218,8 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - Manage companies and sources, review unknown terms and unresolved locations, manage the user cap and waitlist, handle job reports (F14), see costs and usage, and read service reviews (F12).
 - Admins see users' email, status and activity counts, not their profiles; opening a user's profile for support requires entering a reason.
 - Every admin action is recorded (who, what, when, reason) and can't be edited.
-- **AC:** every admin action appears in the audit record; profile access without a reason is refused.
+- **Ban and unban a user.** On the Users and waitlist page an admin finds an account by typing part of its email (suggestions from 2 characters) and bans it with a required reason. The account is signed out everywhere, its personal tokens are revoked, every request it makes is refused as "account suspended", signing in again shows the suspended message, and the same email can't open a new account. The data is kept. An admin can unban with a required reason: the account returns to the status it had, with its data; revoked tokens stay revoked and the person creates new ones. An admin can't ban themselves or another admin.
+- **AC:** every admin action appears in the audit record; profile access without a reason is refused. A ban or unban without a reason is refused and changes nothing; after a ban, every API and MCP request from the account is refused and the ban and its reason are in the audit record; after an unban the account's data is unchanged.
 
 ### F12. Monthly AI run (website only)
 - **Once per user per calendar month** (admins: no limit), the user can upload their CV (PDF, DOCX or text). One AI call reads it and returns, in a fixed format:

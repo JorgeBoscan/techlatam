@@ -2,6 +2,7 @@
   "title": "Visão geral",
   "navLabel": "Administração",
   "navOverview": "Visão geral",
+  "navUsers": "Usuários e lista de espera",
   "loading": "Carregando a visão geral…",
   "status": {
     "running": "em execução",
@@ -70,6 +71,81 @@
     "heading": "Não foi possível carregar a visão geral",
     "body": "Tente de novo em instantes.",
     "retry": "Tentar de novo"
+  },
+  "users": {
+    "title": "Usuários e lista de espera",
+    "search": "Buscar por e-mail",
+    "suggestions": "Sugestões de e-mail",
+    "suggestionsCount": {
+      "one": "{count} sugestão",
+      "other": "{count} sugestões"
+    },
+    "tabsLabel": "Filtrar por status",
+    "tabs": {
+      "all": "Todos",
+      "active": "Ativos",
+      "waitlist": "Lista de espera",
+      "paused": "Pausados",
+      "banned": "Banidos"
+    },
+    "tabWithCount": "{label} ({count})",
+    "columns": {
+      "email": "E-mail",
+      "status": "Status",
+      "signedUp": "Cadastro",
+      "lastActive": "Última atividade",
+      "savedApplied": "Salvas / candidaturas",
+      "actions": "Ações"
+    },
+    "tableLabel": "Usuários",
+    "status": {
+      "active": "Ativo",
+      "waitlist": "Lista de espera",
+      "paused": "Pausado",
+      "banned": "Banido"
+    },
+    "none": "—",
+    "savedApplied": "{saved} / {applied}",
+    "actions": "Ações",
+    "actionsFor": "Ações para {email}",
+    "actionsCard": "Ações do usuário",
+    "ban": "Banir",
+    "unban": "Desbanir",
+    "loading": "Carregando usuários…",
+    "empty": "Nenhum usuário encontrado.",
+    "shown": {
+      "one": "Mostrando 1 usuário",
+      "other": "Mostrando {count} usuários"
+    },
+    "loadingMore": "Carregando mais usuários…",
+    "error": {
+      "heading": "Não conseguimos carregar os usuários",
+      "body": "Tente de novo em instantes.",
+      "retry": "Tentar de novo"
+    },
+    "dialog": {
+      "banTitle": "Banir esta conta?",
+      "unbanTitle": "Desbanir esta conta?",
+      "banBody": "{email} é desconectado e bloqueado em toda requisição, e seus tokens pessoais são revogados. Os dados dele são mantidos. O motivo vai para o registro de auditoria.",
+      "unbanBody": "{email} volta ao status que tinha antes do banimento. Tokens revogados continuam revogados. O motivo vai para o registro de auditoria.",
+      "reason": "Motivo",
+      "reasonHint": "Obrigatório, até 500 caracteres.",
+      "reasonRequired": "Digite um motivo",
+      "confirmBan": "Banir",
+      "confirmUnban": "Desbanir",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "errors": {
+        "cannotBanAdmin": "Contas de administrador, inclusive a sua, não podem ser banidas.",
+        "conflict": "O status desta conta mudou. A lista foi atualizada; confira e tente de novo.",
+        "generic": "Não funcionou. Tente de novo em instantes."
+      }
+    },
+    "result": {
+      "banned": "{email} foi banido.",
+      "unbanned": "{email} foi desbanido.",
+      "signOutFailed": "Não foi possível encerrar a sessão no provedor de identidade, mas a conta continua bloqueada."
+    }
   },
   "navReports": "Denúncias de vagas",
   "reports": {

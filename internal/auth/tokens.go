@@ -155,8 +155,9 @@ func (t *Tokens) refusedOAuth(row store.GetTokenByHashRow) bool {
 
 // Verify turns a presented token into the owner's identity, or ErrUnauthenticated for a malformed, unknown or
 // revoked or expired token, an OAuth connection for another resource, or an owner who is paused or deleted. The
-// identity is never an admin. A waitlisted owner is
-// returned with StatusWaitlist, so the caller applies its own waitlist rule.
+// identity is never an admin. A waitlisted or banned owner is returned with StatusWaitlist or StatusBanned, so the
+// caller applies its own rule (a ban revokes the tokens, so a live token of a banned owner is a race; it is refused
+// as suspended, not as unauthenticated).
 func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	if !strings.HasPrefix(bearer, TokenPrefix) {
 		return Identity{}, ErrUnauthenticated
@@ -172,7 +173,8 @@ func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	}
 
 	status := Status(row.UserStatus)
-	if row.RevokedAt.Valid || (status != StatusActive && status != StatusWaitlist) || t.refusedOAuth(row) {
+	if row.RevokedAt.Valid || (status != StatusActive && status != StatusWaitlist && status != StatusBanned) ||
+		t.refusedOAuth(row) {
 		return Identity{}, ErrUnauthenticated
 	}
 

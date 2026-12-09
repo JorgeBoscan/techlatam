@@ -51,7 +51,11 @@ const openAPIPath = "../../api/openapi.yaml"
 //   - 34 — the eight OAuth operations of mission v0-23 (authorization server metadata, client registration,
 //     authorize, token, revoke, and the three consent-request operations), maintainer-approved with that
 //     mission's spec. Five of them (all but the consent-request ones) are public: they carry their own checks.
-const approvedV0Operations = 34
+//   - 37 — GET /v1/admin/users/suggest, POST /v1/admin/users/{id}/ban and POST /v1/admin/users/{id}/unban, the
+//     ban-a-user mission v0-25, three operations on top of v0-23's 34 (PRD F11, admin tools), approved with the
+//     maintainer's decisions of 2026-12-07.
+//     GET /v1/admin/users, the long-standing stub, becomes real in the same mission.
+const approvedV0Operations = 37
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

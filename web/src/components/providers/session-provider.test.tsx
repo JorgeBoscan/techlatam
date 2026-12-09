@@ -341,4 +341,50 @@ describe("SessionProvider in real mode", () => {
     expect(await screen.findByRole("heading", { name: "Thanks for signing up" })).not.toBeNull();
     expect(screen.queryByText("the app")).toBeNull();
   });
+
+  it("shows the suspended notice, and nothing of the app, when the session answers 403 account_suspended", async () => {
+    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    // After a few reads the stand-in stops answering, so a loop of re-reads fails the count below instead of exhausting memory.
+    fetchMock.mockImplementation((url) => {
+      if (requestUrl(url).endsWith("/oauth2/token"))
+        return Promise.resolve(json({ id_token: "id-fresh", expires_in: 3600 }));
+      if (calls("/v1/me").length > 3) return new Promise<Response>(() => undefined);
+      return Promise.resolve(json({ error: { code: "account_suspended", message: "suspended" } }, 403));
+    });
+    renderApp(new QueryClient(), <p>the app</p>);
+    expect(await screen.findByRole("heading", { name: "This account is suspended" })).not.toBeNull();
+    expect(screen.queryByText("the app")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(calls("/v1/me")).toHaveLength(1); // the refusal is the answer; it is not read again
+    // Signed out in this browser: no refresh token is kept, and no sign-in redirect hides the notice.
+    await waitFor(() => {
+      expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("main").textContent).not.toContain("marker@example.test");
+  });
+
+  it("reads the session again, and shows the notice, when another route refuses with 403 account_suspended", async () => {
+    let meCalls = 0;
+    fetchMock.mockImplementation((url) => {
+      if (requestUrl(url).endsWith("/v1/me")) {
+        meCalls += 1;
+        // After a few reads the stand-in stops answering, so a loop of re-reads fails the count below, not the memory.
+        if (meCalls > 3) return new Promise<Response>(() => undefined);
+        return Promise.resolve(
+          meCalls === 1 ? json(me) : json({ error: { code: "account_suspended", message: "suspended" } }, 403),
+        );
+      }
+      return Promise.resolve(json({ error: { code: "account_suspended", message: "suspended" } }, 403));
+    });
+    function Probe(): React.ReactElement {
+      useProfile();
+      return <p>the app</p>;
+    }
+    renderApp(new QueryClient({ defaultOptions: { queries: { retry: false } } }), <Probe />);
+    expect(await screen.findByRole("heading", { name: "This account is suspended" })).not.toBeNull();
+    expect(screen.queryByText("the app")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(meCalls).toBe(2); // the first read, then the one re-read; the refusal is the answer and is not read again
+  });
 });

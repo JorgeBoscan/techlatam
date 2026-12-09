@@ -168,9 +168,11 @@ func TestAdminMetrics_EmptyDatabase(t *testing.T) {
 
 	body, raw := getMetrics(t, m.session)
 
-	if body.Status != Running || body.Users.Active != 1 || body.Users.Waitlist != 0 || body.Jobs.Open != 0 ||
+	if body.Status != AdminMetricsStatusRunning || body.Users.Active != 1 || body.Users.Waitlist != 0 ||
+		body.Jobs.Open != 0 ||
 		body.AiBudget.BudgetUsd != 3 || body.AiBudget.SpentUsd != 0 || body.ServiceRating.Reviews != 0 ||
-		body.JobReports.Open != 0 || body.ParseUnknownPct != 0 || body.ReviewQueue != 0 || len(body.Sources) != 0 {
+		body.JobReports.Open != 0 || body.ParseUnknownPct != 0 || body.ReviewQueue != 0 ||
+		len(body.Sources) != 0 {
 		t.Fatalf("body = %+v", body)
 	}
 

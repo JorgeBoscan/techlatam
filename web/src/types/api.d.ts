@@ -439,10 +439,61 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Email, status and activity counts only — never profiles (F11). The one v0 admin route: it exists so the admin scheme has something to apply to and the "personal tokens never reach admin" test has a target. */
+        /** The Users and waitlist table: email, status, dates and activity counts only, never profiles (F11). Newest first, 50 per page, filtered by status and an email prefix. Every call writes admin_audit (`users.list`). It stays open while the service is paused. */
         get: operations["adminListUsers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Email suggestions for the search box: a case-insensitive prefix of at least 2 characters, at most 10 results (configurable), ids and emails only. Rate limited per admin. Every call writes admin_audit (`users.suggest`). It stays open while the service is paused. */
+        get: operations["adminSuggestUserEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/ban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused. */
+        post: operations["adminBanUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/unban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unban an account with a reason: it returns to the status it had before the ban. Revoked tokens stay revoked. Writes admin_audit (`user.unban`). It stays open while the service is paused. */
+        post: operations["adminUnbanUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -532,6 +583,56 @@ export interface components {
             jobs_unskipped: number;
             /** @description exclude_job_ids that match no stored job, as site:id. */
             unused_job_ids: string[];
+        };
+        /** @description One account as an admin sees it. Email, status, dates and counts only, never a profile (F11). */
+        AdminUserRow: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            /** @enum {string} */
+            status: "active" | "waitlist" | "paused" | "banned";
+            /** Format: date-time */
+            signed_up_at: string;
+            /**
+             * Format: date-time
+             * @description null until the account used the website.
+             */
+            last_active_at?: string | null;
+            saved_count: number;
+            applied_count: number;
+        };
+        AdminUserList: {
+            items: components["schemas"]["AdminUserRow"][];
+            /** @description null on the last page. */
+            next_cursor?: string | null;
+            /** @description Accounts per tab, whatever the email search. */
+            counts: {
+                all: number;
+                active: number;
+                waitlist: number;
+                paused: number;
+                banned: number;
+            };
+        };
+        AdminUserSuggestions: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                email: string;
+            }[];
+        };
+        AdminUserReason: {
+            /** @description Why. Required, 1 to 500 characters after trimming. Written to admin_audit. */
+            reason: string;
+        };
+        AdminBanResult: {
+            user: components["schemas"]["AdminUserRow"];
+            tokens_revoked: number;
+            /** @description False when the identity provider sign-out did not happen (no user name recorded yet, or the provider failed). The ban holds either way: the server-side check refuses every request from the account. */
+            signed_out: boolean;
+        };
+        AdminUnbanResult: {
+            user: components["schemas"]["AdminUserRow"];
         };
         AdminMetrics: {
             /** Format: date-time */
@@ -1089,9 +1190,29 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route, or a personal access token on DELETE /v1/me, GET /v1/me/export or PATCH /v1/me/settings), `waitlisted` (a waitlisted account on any route except GET /v1/me and DELETE /v1/me) or `account_inactive` (a paused or deleted account). */
+        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route, or a personal access token on DELETE /v1/me, GET /v1/me/export or PATCH /v1/me/settings), `waitlisted` (a waitlisted account on any route except GET /v1/me and DELETE /v1/me), `account_suspended` (a banned account, on every route; on `POST /v1/admin/users/{id}/ban` the code `cannot_ban_admin` means the target is the caller or an admin) or `account_inactive` (a paused or deleted account). */
         Forbidden: {
             headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description The request conflicts with the account's state (`error.code` `conflict`): banning an account that is already banned, or unbanning one that is not. */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description Too many requests from this caller (`error.code` `rate_limited`). Retry after `Retry-After`. */
+        TooManyRequestsRetryAfter: {
+            headers: {
+                /** @description Seconds to wait before retrying. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -2086,17 +2207,124 @@ export interface operations {
     };
     adminListUsers: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: "all" | "active" | "waitlist" | "paused" | "banned";
+                /** @description Email prefix, case-insensitive. */
+                q?: string;
+                /** @description Opaque cursor for endless scrolling (F9). */
+                cursor?: components["parameters"]["Cursor"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description One page and the per-tab counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            501: components["responses"]["NotImplemented"];
-            503: components["responses"]["AuthUnavailableOrPaused"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminSuggestUserEmails: {
+        parameters: {
+            query?: {
+                /** @description The email prefix, at least 2 characters after trimming (400 below that). Optional in the contract only so that a missing value is refused after sign-in, like a short one, and never ahead of it. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matching accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserSuggestions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminBanUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserReason"];
+            };
+        };
+        responses: {
+            /** @description The account is banned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBanResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminUnbanUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserReason"];
+            };
+        };
+        responses: {
+            /** @description The account is back to its previous status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUnbanResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     getAdminMetrics: {

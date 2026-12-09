@@ -146,4 +146,45 @@ func TestNoop_DoesNothing(t *testing.T) {
 	if err := (Noop{}).DeleteIdentity(context.Background(), "u"); err != nil {
 		t.Fatalf("err = %v", err)
 	}
+
+	if err := (Noop{}).SignOut(context.Background(), "u"); err != nil {
+		t.Fatalf("SignOut err = %v", err)
+	}
+}
+
+func TestSignOut_SignsOutOnlyInTheConfiguredPool(t *testing.T) {
+	f := &fakeClient{}
+	if err := NewCognito(f, "us-east-2_POOL").SignOut(context.Background(), "google_123"); err != nil {
+		t.Fatalf("SignOut: %v", err)
+	}
+
+	if !equal(f.calls, []string{"signout"}) || !equal(f.pools, []string{"us-east-2_POOL"}) ||
+		!equal(f.users, []string{"google_123"}) || !f.deadlines[0] {
+		t.Fatalf("calls %v pools %v users %v deadlines %v; want one bounded sign-out and no delete",
+			f.calls, f.pools, f.users, f.deadlines)
+	}
+}
+
+func TestSignOut_EmptyUsernameIsAnErrorAndCallsNothing(t *testing.T) {
+	f := &fakeClient{}
+	if err := NewCognito(
+		f,
+		"p",
+	).SignOut(context.Background(), ""); !errors.Is(err, ErrNoUsername) ||
+		len(f.calls) != 0 {
+		t.Fatalf("err = %v calls = %v, want ErrNoUsername and no call", err, f.calls)
+	}
+}
+
+func TestSignOut_UserNotFoundIsSuccessAndOtherErrorsCarryNoText(t *testing.T) {
+	if err := NewCognito(&fakeClient{signOutErr: &types.UserNotFoundException{}}, "p").
+		SignOut(context.Background(), "u"); err != nil {
+		t.Fatalf("not found: err = %v, want nil", err)
+	}
+
+	err := NewCognito(&fakeClient{signOutErr: errors.New("User google_123 throttled")}, "p").
+		SignOut(context.Background(), "google_123")
+	if !errors.Is(err, ErrSignOut) || strings.Contains(err.Error(), "google_123") {
+		t.Fatalf("err = %v, want ErrSignOut without the username", err)
+	}
 }

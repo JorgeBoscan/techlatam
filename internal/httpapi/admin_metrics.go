@@ -53,10 +53,10 @@ func adminMetricsBody(o metrics.Overview) AdminMetrics {
 	var b AdminMetrics
 
 	b.GeneratedAt = o.GeneratedAt
-	b.Status = Running
+	b.Status = AdminMetricsStatusRunning
 
 	if o.Paused {
-		b.Status = Paused
+		b.Status = AdminMetricsStatusPaused
 	}
 
 	b.Jobs.Open, b.Jobs.ClosedToday = o.JobsOpen, o.JobsClosedToday

@@ -1,6 +1,6 @@
 "use client";
 
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { hashKey, type QueryClient, type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 
 import { clearProfileDraft, dropLegacyDraft } from "@/app/[locale]/(app)/profile/profile-form-state";
@@ -13,6 +13,7 @@ import { keys } from "@/lib/queries/keys";
 import { useSession as useSessionQuery } from "@/lib/queries/me";
 import type { components } from "@/types/api";
 
+import { SuspendedNotice } from "./suspended-notice";
 import { WaitlistNotice } from "./waitlist-notice";
 
 type Role = components["schemas"]["Session"]["role"];
@@ -84,10 +85,27 @@ function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
+/** 403 `account_suspended`: the account is banned (v0-25). The server answers it on every route. */
+function isSuspended(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && error.code === "account_suspended";
+}
+
+/**
+ * A banned account: forget this browser's sign-in (tokens, the profile draft, and every cached answer but the session
+ * itself, which is what shows the notice), without the redirect to the hosted sign-out: the notice stays on screen.
+ */
+function forgetSuspendedAccount(queryClient: QueryClient): void {
+  const keep = hashKey(keys.me.session());
+  queryClient.removeQueries({ predicate: (query) => hashKey(query.queryKey) !== keep });
+  clear();
+  clearProfileDraft();
+}
+
 /**
  * Real mode only. Before the first `GET /v1/me`, a stored refresh token is turned into an ID token (`restore`), so
  * that call carries it; the returned flag says that has finished. Any 401 afterwards, from a query or a mutation,
- * means the token is no longer accepted: forget it and go to sign-in; a 403 `waitlisted` re-reads the session. A refresh that fails does the same.
+ * means the token is no longer accepted: forget it and go to sign-in; a 403 `waitlisted` or `account_suspended` re-reads
+ * the session. A refresh that fails does the same.
  */
 function useRestoredSession(locale: Locale): boolean {
   const queryClient = useQueryClient();
@@ -97,11 +115,16 @@ function useRestoredSession(locale: Locale): boolean {
     if (isMockMode()) return;
     // A route other than GET /v1/me refusing with 403 `waitlisted` means the account was waitlisted after the session
     // was cached: read the status again, and the notice replaces the app.
-    const react = (error: unknown): void => {
+    // The same for `account_suspended`, except when the session read itself is what was refused: that error is already
+    // the answer, and reading again would ask for it forever.
+    const react = (error: unknown, fromSession = false): void => {
       if (isUnauthorized(error)) {
         clear();
         redirectToSignIn(locale);
-      } else if (error instanceof ApiError && error.status === 403 && error.code === "waitlisted") {
+      } else if (
+        (isSuspended(error) && !fromSession) ||
+        (error instanceof ApiError && error.status === 403 && error.code === "waitlisted")
+      ) {
         void queryClient.invalidateQueries({ queryKey: keys.me.session() });
       }
     };
@@ -109,7 +132,9 @@ function useRestoredSession(locale: Locale): boolean {
       redirectToSignIn(locale);
     });
     const stopQueries = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === "updated" && event.action.type === "error") react(event.action.error);
+      if (event.type === "updated" && event.action.type === "error") {
+        react(event.action.error, hashKey(event.query.queryKey as QueryKey) === hashKey(keys.me.session()));
+      }
     });
     const stopMutations = queryClient.getMutationCache().subscribe((event) => {
       if (event.type === "updated" && event.action.type === "error") react(event.action.error);
@@ -143,9 +168,12 @@ interface ProviderProps {
 function ResolvedSessionProvider({ locale, insideMain = false, children }: ProviderProps): React.ReactElement {
   const queryClient = useQueryClient();
   // A 4xx here is an answer ("not signed in", "waitlisted"), not a hiccup: retrying it would hold the page blank for
-  // several seconds before the sign-in redirect. Set before the query starts, real mode only.
+  // several seconds before the sign-in redirect. Set before the query starts, real mode only; the e2e build of the
+  // stand-in (in memory, nothing to retry) never retries, so the suspended notice does not wait for three retries.
   useState(() => {
     if (!isMockMode()) queryClient.setQueryDefaults(keys.me.session(), { retry: retryUnlessClientError });
+    else if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD === "1")
+      queryClient.setQueryDefaults(keys.me.session(), { retry: false });
   });
   const query = useSessionQuery();
   // An older build kept the profile draft in localStorage, readable by every tab and later visit: remove it at start.
@@ -165,22 +193,26 @@ function ResolvedSessionProvider({ locale, insideMain = false, children }: Provi
     };
   }, [query.data, query.isLoading, query.error, queryClient, locale]);
 
-  const waitlisted = query.data?.status === "waitlist";
-  return (
-    <SessionContext.Provider value={value}>
-      {waitlisted ? (
-        <WaitlistNotice
-          locale={locale}
-          email={query.data?.email ?? ""}
-          position={query.data?.waitlist_position}
-          onSignOut={value.signOut}
-          insideMain={insideMain}
-        />
-      ) : (
-        children
-      )}
-    </SessionContext.Provider>
-  );
+  const suspended = isSuspended(query.error);
+  useEffect(() => {
+    if (suspended) forgetSuspendedAccount(queryClient);
+  }, [suspended, queryClient]);
+
+  let body: ReactNode = children;
+  if (query.data?.status === "waitlist") {
+    body = (
+      <WaitlistNotice
+        locale={locale}
+        email={query.data.email}
+        position={query.data.waitlist_position}
+        onSignOut={value.signOut}
+        insideMain={insideMain}
+      />
+    );
+  }
+  // A banned account shows the notice and nothing else, whatever else the session says.
+  if (suspended) body = <SuspendedNotice locale={locale} insideMain={insideMain} />;
+  return <SessionContext.Provider value={value}>{body}</SessionContext.Provider>;
 }
 
 export function SessionProvider(props: ProviderProps): React.ReactElement {

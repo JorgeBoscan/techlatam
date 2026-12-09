@@ -70,6 +70,13 @@ const (
 	minIDTokenTTLMinutes     = 5
 	maxIDTokenTTLMinutes     = 1440 // Cognito allows ID tokens up to one day
 
+	// Admin email suggestions (v0-25): results per request and requests per admin per minute.
+	keyAdminSuggestLimit     = "ADMIN_SUGGEST_LIMIT"
+	keyAdminSuggestPerMinute = "ADMIN_SUGGEST_PER_MINUTE"
+	defaultSuggestLimit      = 10
+	maxSuggestLimit          = 50
+	defaultSuggestPerMinute  = 30
+	maxSuggestPerMinute      = 600
 	// OAuth for MCP clients (v0-23). Every key is optional; the defaults are the ones research R6 decided.
 	keyOAuthAccessTTL     = "OAUTH_ACCESS_TTL"
 	keyOAuthRefreshTTL    = "OAUTH_REFRESH_TTL"
@@ -211,6 +218,22 @@ var settings = []setting{
 			)
 		},
 	},
+	// Admin email suggestions (v0-25): how many results one request returns, and how many requests an admin may make a
+	// minute.
+	{
+		keyAdminSuggestLimit,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.AdminSuggestLimit = v.intRangeDefault(k, 1, maxSuggestLimit, defaultSuggestLimit)
+		},
+	},
+	{
+		keyAdminSuggestPerMinute,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.AdminSuggestPerMinute = v.intRangeDefault(k, 1, maxSuggestPerMinute, defaultSuggestPerMinute)
+		},
+	},
 	oauthDuration(keyOAuthAccessTTL, time.Hour, func(c *Config, d time.Duration) { c.OAuthAccessTTL = d }),
 	oauthDuration(keyOAuthRefreshTTL, 720*time.Hour, func(c *Config, d time.Duration) { c.OAuthRefreshTTL = d }),
 	oauthDuration(keyOAuthCodeTTL, time.Minute, func(c *Config, d time.Duration) { c.OAuthCodeTTL = d }),
@@ -271,6 +294,9 @@ type Config struct {
 	// IDTokenTTLMinutes is the sign-in token lifetime (ID_TOKEN_TTL_MINUTES, default 60). Never zero after Load
 	// unless the value was invalid.
 	IDTokenTTLMinutes int
+	// AdminSuggestLimit is the most emails one suggestion request returns (ADMIN_SUGGEST_LIMIT, default 10);
+	// AdminSuggestPerMinute is the most requests an admin may make a minute (ADMIN_SUGGEST_PER_MINUTE, default 30).
+	AdminSuggestLimit, AdminSuggestPerMinute int
 	// OAuth lifetimes and the registration cap (OAUTH_*): access token, refresh token (idle), authorization code,
 	// consent request, unused client, and registrations an hour. Never zero after Load unless a value was invalid.
 	OAuthAccessTTL, OAuthRefreshTTL, OAuthCodeTTL, OAuthRequestTTL, OAuthUnusedClientTTL time.Duration

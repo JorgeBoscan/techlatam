@@ -18,5 +18,12 @@
   },
   "localePage": {
     "placeholder": "Site skeleton — not built yet."
+  },
+  "suspended": {
+    "badge": "Account suspended",
+    "heading": "This account is suspended",
+    "body": "techlatam has suspended this account, so it can't be used right now. Your data is kept.",
+    "support": "If you think this is a mistake, write to us:",
+    "home": "Back to home"
   }
 }

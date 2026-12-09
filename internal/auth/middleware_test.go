@@ -247,6 +247,8 @@ func TestResolveFailures(t *testing.T) {
 	}{
 		{"conflict", ErrAccountConflict, 409, "account_conflict"},
 		{"wrapped conflict", fmt.Errorf("x: %w", ErrAccountConflict), 409, "account_conflict"},
+		{"suspended email", ErrAccountSuspended, 403, "account_suspended"},
+		{"wrapped suspended email", fmt.Errorf("x: %w", ErrAccountSuspended), 403, "account_suspended"},
 		{"no email claim", ErrNoEmail, 401, "unauthorized"},
 		{"database error", errors.New(dbText), 500, "internal"},
 	}
@@ -287,6 +289,13 @@ func TestStatusRules(t *testing.T) {
 		{StatusWaitlist, "GET", "/v1/me/profile", 403, "waitlisted"},
 		{StatusWaitlist, "POST", "/v1/me", 403, "waitlisted"},
 		{StatusWaitlist, "GET", "/v1/admin/x", 403, "waitlisted"},
+		{StatusActive, "GET", "/v1/me", 204, ""},
+		{StatusActive, "DELETE", "/v1/me", 204, ""},
+		{StatusBanned, "GET", "/v1/me", 403, "account_suspended"},
+		{StatusBanned, "DELETE", "/v1/me", 403, "account_suspended"},
+		{StatusBanned, "GET", "/v1/me/profile", 403, "account_suspended"},
+		{StatusBanned, "POST", "/v1/me", 403, "account_suspended"},
+		{StatusBanned, "GET", "/v1/admin/x", 403, "account_suspended"},
 		{"paused", "GET", "/v1/me", 403, "account_inactive"},
 		{"deleted", "GET", "/v1/me", 403, "account_inactive"},
 		{"something-new", "GET", "/v1/me", 403, "account_inactive"},

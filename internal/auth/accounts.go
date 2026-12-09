@@ -35,6 +35,10 @@ var ErrNoEmail = errors.New("no email claim")
 // remembered, so it must not be re-created (maps to 401 account_deleted).
 var ErrAccountDeleted = errors.New("account deleted")
 
+// ErrAccountSuspended means the verified email belongs to a banned account, so no new account is created for it
+// (maps to 403 account_suspended).
+var ErrAccountSuspended = errors.New("account suspended")
+
 // Accounts finds or creates the users row behind a verified token.
 type Accounts struct {
 	pool         *pgxpool.Pool
@@ -73,7 +77,7 @@ func NewAccounts(pool *pgxpool.Pool, userCap UserCap, log *slog.Logger, opts ...
 func (a *Accounts) Resolve(ctx context.Context, c Claims) (store.User, error) {
 	u, err := store.New(a.pool).GetUserByCognitoSub(ctx, pgtype.Text{String: c.Subject, Valid: true})
 	if err == nil {
-		return u, nil
+		return a.stampUsername(ctx, u, c), nil
 	}
 
 	if !errors.Is(err, pgx.ErrNoRows) {
@@ -95,7 +99,33 @@ func (a *Accounts) Resolve(ctx context.Context, c Claims) (store.User, error) {
 		return store.User{}, ErrNoEmail
 	}
 
-	return a.create(ctx, c)
+	u, err = a.create(ctx, c)
+	if err != nil {
+		return store.User{}, err
+	}
+
+	return a.stampUsername(ctx, u, c), nil
+}
+
+// stampUsername records the identity provider user name from the verified claims, which the ban sign-out needs
+// (for a Google sign-in it is not the subject). It writes only when the name changed, never from a request value,
+// and a failure is a warning that never fails the request.
+func (a *Accounts) stampUsername(ctx context.Context, u store.User, c Claims) store.User {
+	if c.Username == "" || u.CognitoUsername.String == c.Username {
+		return u
+	}
+
+	err := store.New(a.pool).SetCognitoUsername(ctx,
+		store.SetCognitoUsernameParams{ID: u.ID, CognitoUsername: pgtype.Text{String: c.Username, Valid: true}})
+	if err != nil {
+		a.log.WarnContext(ctx, "identity user name not recorded")
+
+		return u
+	}
+
+	u.CognitoUsername = pgtype.Text{String: c.Username, Valid: true}
+
+	return u
 }
 
 func (a *Accounts) create(ctx context.Context, c Claims) (store.User, error) {
@@ -137,8 +167,9 @@ func (a *Accounts) create(ctx context.Context, c Claims) (store.User, error) {
 		store.CreateUserParams{ID: toPG(a.newID()), CognitoSub: sub, Email: c.Email, Status: status},
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// The sub is new (we checked under the lock), so the email is taken.
-		return store.User{}, ErrAccountConflict
+		// The sub is new (we checked under the lock), so the email is taken: by a banned account, which says so,
+		// or by another sign-in identity.
+		return store.User{}, a.emailClash(ctx, q, c.Email)
 	}
 
 	if err != nil {
@@ -146,6 +177,16 @@ func (a *Accounts) create(ctx context.Context, c Claims) (store.User, error) {
 	}
 
 	return u, tx.Commit(ctx)
+}
+
+// emailClash says why a new account could not take c's email.
+func (a *Accounts) emailClash(ctx context.Context, q *store.Queries, email string) error {
+	status, err := q.GetUserStatusByEmail(ctx, email)
+	if err == nil && status == string(StatusBanned) {
+		return ErrAccountSuspended
+	}
+
+	return ErrAccountConflict
 }
 
 // newStatus is waitlist when the cap is reached, active otherwise. A seam

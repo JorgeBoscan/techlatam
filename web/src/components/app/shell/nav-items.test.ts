@@ -50,7 +50,7 @@ describe("nav-items (FR-053, v0-21 admin entry)", () => {
     }
   });
 
-  it("no menu link goes to an admin page that is not built (only the overview exists)", () => {
+  it("no menu link goes to an admin sub-page (the overview is the one entry; the side nav reaches the rest)", () => {
     for (const locale of ["en", "es", "pt"] as const) {
       for (const item of [...accountMenuLinks(locale, "admin"), ...navItems(locale)]) {
         expect(item.href).not.toMatch(/\/admin\/./);

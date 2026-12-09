@@ -2,6 +2,7 @@
   "title": "Overview",
   "navLabel": "Admin",
   "navOverview": "Overview",
+  "navUsers": "Users and waitlist",
   "loading": "Loading the overview…",
   "status": {
     "running": "running",
@@ -70,6 +71,81 @@
     "heading": "We couldn't load the overview",
     "body": "Try again in a moment.",
     "retry": "Try again"
+  },
+  "users": {
+    "title": "Users and waitlist",
+    "search": "Search by email",
+    "suggestions": "Email suggestions",
+    "suggestionsCount": {
+      "one": "{count} suggestion",
+      "other": "{count} suggestions"
+    },
+    "tabsLabel": "Filter by status",
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "waitlist": "Waitlist",
+      "paused": "Paused",
+      "banned": "Banned"
+    },
+    "tabWithCount": "{label} ({count})",
+    "columns": {
+      "email": "Email",
+      "status": "Status",
+      "signedUp": "Signed up",
+      "lastActive": "Last active",
+      "savedApplied": "Saved / applied",
+      "actions": "Actions"
+    },
+    "tableLabel": "Users",
+    "status": {
+      "active": "Active",
+      "waitlist": "Waitlist",
+      "paused": "Paused",
+      "banned": "Banned"
+    },
+    "none": "—",
+    "savedApplied": "{saved} / {applied}",
+    "actions": "Actions",
+    "actionsFor": "Actions for {email}",
+    "actionsCard": "User actions",
+    "ban": "Ban",
+    "unban": "Unban",
+    "loading": "Loading users…",
+    "empty": "No users match.",
+    "shown": {
+      "one": "Showing 1 user",
+      "other": "Showing {count} users"
+    },
+    "loadingMore": "Loading more users…",
+    "error": {
+      "heading": "We couldn't load the users",
+      "body": "Try again in a moment.",
+      "retry": "Try again"
+    },
+    "dialog": {
+      "banTitle": "Ban this account?",
+      "unbanTitle": "Unban this account?",
+      "banBody": "{email} is signed out and blocked on every request, and their personal tokens are revoked. Their data is kept. The reason is written to the audit log.",
+      "unbanBody": "{email} returns to the status they had before the ban. Revoked tokens stay revoked. The reason is written to the audit log.",
+      "reason": "Reason",
+      "reasonHint": "Required, up to 500 characters.",
+      "reasonRequired": "Enter a reason",
+      "confirmBan": "Ban",
+      "confirmUnban": "Unban",
+      "cancel": "Cancel",
+      "close": "Close",
+      "errors": {
+        "cannotBanAdmin": "Admin accounts, including your own, can't be banned.",
+        "conflict": "This account's status changed. The list was refreshed; check it and try again.",
+        "generic": "That didn't work. Try again in a moment."
+      }
+    },
+    "result": {
+      "banned": "{email} is banned.",
+      "unbanned": "{email} is unbanned.",
+      "signOutFailed": "Signing them out at the identity provider failed, but the account is still blocked."
+    }
   },
   "navReports": "Job reports",
   "reports": {
