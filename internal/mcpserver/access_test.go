@@ -460,3 +460,78 @@ func TestAddJob_RefusesABadLinkNamingTheField(t *testing.T) {
 		t.Errorf("%d jobs stored after refusals, want 0", n)
 	}
 }
+
+// post sends the MCP handshake with the token and returns the status, the error code of a JSON body, and the
+// WWW-Authenticate header.
+func post(t *testing.T, url, token string) (status int, code, authenticate string) {
+	t.Helper()
+
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, url, strings.NewReader(initBody))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = resp.Body.Close() }()
+
+	var body struct{ Error struct{ Code string } }
+	if resp.Header.Get("Content-Type") == "application/json" {
+		_ = json.NewDecoder(resp.Body).Decode(&body)
+	}
+
+	return resp.StatusCode, body.Error.Code, resp.Header.Get("WWW-Authenticate")
+}
+
+// A banned owner's token that was not revoked (a ban racing a token created at the same moment) is refused as
+// suspended, in aws and in dev mode; revoked, it is refused as unauthenticated. The active owner, same fixture,
+// is the positive control (NFR-001, FR-004).
+func TestAuthenticate_BannedOwner(t *testing.T) {
+	r := newRig(t, time.Hour)
+	owner, token := r.user()
+
+	if status, _, _ := post(t, r.url, token); status != http.StatusOK {
+		t.Fatalf("active owner: status %d, want 200", status)
+	}
+
+	r.exec("UPDATE users SET status = 'banned', status_before_ban = 'active', banned_at = now() WHERE id = $1", owner)
+
+	if status, code, _ := post(t, r.url, token); status != http.StatusForbidden || code != "account_suspended" {
+		t.Fatalf("banned owner, live token: status %d code %q, want 403 account_suspended", status, code)
+	}
+
+	dev := httptest.NewServer(Authenticate("dev", r.tokens, New(Config{Name: "t", Version: "0"})))
+	t.Cleanup(dev.Close)
+
+	if status, code, _ := post(t, dev.URL, token); status != http.StatusForbidden || code != "account_suspended" {
+		t.Fatalf("banned owner in dev mode: status %d code %q, want 403 account_suspended", status, code)
+	}
+
+	r.exec("UPDATE api_tokens SET revoked_at = now() WHERE user_id = $1", owner)
+
+	if status, _, authn := post(t, r.url, token); status != http.StatusUnauthorized || authn != "Bearer" {
+		t.Fatalf("banned owner, revoked token: status %d, want 401", status)
+	}
+}
+
+// A paused owner keeps getting 401 and a waitlisted one 403 account_not_active: banning widened nothing else.
+func TestAuthenticate_OtherStatusesAreUnchanged(t *testing.T) {
+	r := newRig(t, time.Hour)
+
+	paused, pausedToken := r.user()
+	r.exec("UPDATE users SET status = 'paused' WHERE id = $1", paused)
+
+	if status, _, _ := post(t, r.url, pausedToken); status != http.StatusUnauthorized {
+		t.Fatalf("paused owner: status %d, want 401", status)
+	}
+
+	waiting, waitingToken := r.user()
+	r.exec("UPDATE users SET status = 'waitlist' WHERE id = $1", waiting)
+
+	if status, code, _ := post(t, r.url, waitingToken); status != http.StatusForbidden || code != "account_not_active" {
+		t.Fatalf("waitlisted owner: status %d code %q, want 403 account_not_active", status, code)
+	}
+}

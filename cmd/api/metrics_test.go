@@ -68,7 +68,7 @@ func TestApiHandler_PauseAnswers503ExceptHealthAndTheWayBack(t *testing.T) {
 	}{
 		{http.MethodGet, "/v1/jobs", http.StatusServiceUnavailable},
 		{http.MethodGet, "/v1/me/tokens", http.StatusServiceUnavailable},
-		{http.MethodGet, adminPath, http.StatusServiceUnavailable}, // an admin is paused like everyone else
+		{http.MethodGet, adminPath, http.StatusNotImplemented}, // reached (the Users routes stay open): no service here
 		{http.MethodGet, "/healthz", http.StatusOK},
 		{http.MethodPost, "/v1/admin/settings/refresh", http.StatusNotImplemented}, // reached: no refresher here
 	} {

@@ -53,6 +53,9 @@ const methodCallTool = "tools/call"
 // inactiveBody is the error.v1 body of the 403 for an account that is not active. It holds no user value.
 const inactiveBody = `{"error":{"code":"account_not_active","message":"This account is not active."}}` + "\n"
 
+// suspendedBody is the same for a banned account.
+const suspendedBody = `{"error":{"code":"account_suspended","message":"This account is suspended."}}` + "\n"
+
 // Config declares the server identity reported to a connecting client
 // during the MCP initialize handshake (docs/ARCHITECTURE.md §11).
 type Config struct {
@@ -178,12 +181,18 @@ func Authenticate(authMode string, verifier Verifier, next http.Handler, opts ..
 	})
 }
 
-// admit passes an active owner's request on with their identity, and refuses any other account.
+// admit passes an active owner's request on with their identity, and refuses any other account: a banned one as
+// suspended, the rest as not active.
 func admit(w http.ResponseWriter, r *http.Request, id auth.Identity, next http.Handler) {
 	if id.Status != auth.StatusActive {
+		body := inactiveBody
+		if id.Status == auth.StatusBanned {
+			body = suspendedBody
+		}
+
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
-		_, _ = io.WriteString(w, inactiveBody) // headers are sent; nothing safe left on failure
+		_, _ = io.WriteString(w, body) // headers are sent; nothing safe left on failure
 
 		return
 	}

@@ -1,6 +1,6 @@
 import { ApiError } from "@/lib/api-mock/errors";
 import { getMockRole } from "@/lib/api-mock/role";
-import type { operations } from "@/types/api";
+import type { components, operations } from "@/types/api";
 
 import emptyMetrics from "../../../fixtures/admin-metrics.empty.json";
 import loadedMetrics from "../../../fixtures/admin-metrics.json";
@@ -33,4 +33,161 @@ export function handleGetAdminMetrics(): AdminMetrics {
   const name = variantName();
   if (name === "error") throw new ApiError(500, "internal", "Induced mock failure.");
   return VARIANTS.get(name ?? "") ?? (loadedMetrics as AdminMetrics);
+}
+
+// ---- Users (`/v1/admin/users*`) ----------------------------------------------------------------------------------
+
+type AdminUserRow = components["schemas"]["AdminUserRow"];
+type UserTab = NonNullable<NonNullable<operations["adminListUsers"]["parameters"]["query"]>["status"]>;
+type ListQuery = NonNullable<operations["adminListUsers"]["parameters"]["query"]>;
+type Reason = components["schemas"]["AdminUserReason"];
+type AdminUserList = components["schemas"]["AdminUserList"];
+
+/** The row plus what only the server keeps: the status before a ban, whether the account is an admin's, and whether the identity provider can sign it out. */
+interface MockUser {
+  row: AdminUserRow;
+  before?: Exclude<AdminUserRow["status"], "banned">;
+  admin?: boolean;
+  /** No identity-provider user name recorded yet: a ban answers `signed_out: false`. */
+  noSignOut?: boolean;
+}
+
+/** Small on purpose: three pages of it exercise the cursor, and one row of each status exercises every state. */
+const PAGE_SIZE = 8;
+const MAX_REASON = 500;
+
+interface SeedOptions extends Partial<Omit<MockUser, "row">> {
+  /** [saved, applied]; `null` for an account that has not used the website. */
+  counts?: [number, number] | null;
+}
+
+function seedUser(n: number, email: string, status: AdminUserRow["status"], options: SeedOptions = {}): MockUser {
+  const { counts = [12, 3], ...extra } = options;
+  const day = String(30 - n).padStart(2, "0");
+  return {
+    row: {
+      id: `00000000-0000-4000-8000-0000000002${String(n).padStart(2, "0")}`,
+      email,
+      status,
+      signed_up_at: `2026-11-${day}T10:00:00.000Z`,
+      last_active_at: counts === null ? null : `2026-12-0${String((n % 8) + 1)}T09:30:00.000Z`,
+      saved_count: counts?.[0] ?? 0,
+      applied_count: counts?.[1] ?? 0,
+    },
+    ...extra,
+  };
+}
+
+function seedUsers(): MockUser[] {
+  return [
+    seedUser(1, "valentina.rojas@example.test", "active"),
+    seedUser(2, "diego.martinez@example.test", "waitlist", { counts: null }),
+    seedUser(3, "mateo.silva@example.test", "banned", { before: "active" }),
+    seedUser(4, "admin.sample@example.test", "active", { admin: true }),
+    seedUser(5, "camila.ortiz@example.test", "active", { noSignOut: true }),
+    seedUser(6, "andres.perez@example.test", "paused", { counts: [4, 1] }),
+    seedUser(7, "ana.sample@example.test", "active"),
+    seedUser(8, "lucia.fernandez@example.test", "waitlist", { counts: null }),
+    seedUser(9, "andrea.gomez@example.test", "active", { counts: [30, 9] }),
+    seedUser(10, "sofia.herrera@example.test", "paused", { counts: [0, 0] }),
+    seedUser(11, "tomas.castro@example.test", "active"),
+    seedUser(12, "julia.barros@example.test", "waitlist", { counts: null }),
+  ];
+}
+
+let users = seedUsers();
+
+/** Back to the seed. `resetMockState` calls it, so a test or an e2e page load starts from the same twelve accounts. */
+export function resetMockAdminUsers(): void {
+  users = seedUsers();
+}
+
+function requireAdmin(): void {
+  if (getMockRole() !== "admin") throw new ApiError(403, "forbidden", "Admins only.");
+}
+
+function countsOf(): AdminUserList["counts"] {
+  const count = (status: AdminUserRow["status"]): number => users.filter((u) => u.row.status === status).length;
+  return {
+    all: users.length,
+    active: count("active"),
+    waitlist: count("waitlist"),
+    paused: count("paused"),
+    banned: count("banned"),
+  };
+}
+
+function inTab(user: MockUser, tab: UserTab | undefined): boolean {
+  return tab === undefined || tab === "all" || user.row.status === tab;
+}
+
+/** `GET /v1/admin/users`: one page of a tab, the email-prefix filter applied, counts over every account. */
+export function handleListAdminUsers(query: ListQuery | undefined): AdminUserList {
+  requireAdmin();
+  const prefix = (query?.q ?? "").trim().toLowerCase();
+  const matches = users.filter((u) => inTab(u, query?.status) && u.row.email.toLowerCase().startsWith(prefix));
+  const start = query?.cursor ? Number.parseInt(query.cursor, 10) : 0;
+  const offset = Number.isFinite(start) ? start : 0;
+  const next = offset + PAGE_SIZE;
+  return {
+    items: matches.slice(offset, next).map((u) => u.row),
+    next_cursor: next < matches.length ? String(next) : null,
+    counts: countsOf(),
+  };
+}
+
+/** `GET /v1/admin/users/suggest`: ids and emails only; under two characters is a 400, as on the server. */
+export function handleSuggestAdminUsers(
+  query: { q?: string } | undefined,
+): operations["adminSuggestUserEmails"]["responses"][200]["content"]["application/json"] {
+  requireAdmin();
+  const prefix = (query?.q ?? "").trim().toLowerCase();
+  if (prefix.length < 2) throw new ApiError(400, "bad_request", "Type at least 2 characters.");
+  const items = users
+    .filter((u) => u.row.email.toLowerCase().startsWith(prefix))
+    .slice(0, 10)
+    .map((u) => ({ id: u.row.id, email: u.row.email }));
+  return { items };
+}
+
+function validReason(body: Reason | undefined): void {
+  const reason = body?.reason.trim() ?? "";
+  if (reason.length < 1 || reason.length > MAX_REASON) {
+    throw new ApiError(400, "bad_request", "A reason of 1 to 500 characters is required.");
+  }
+}
+
+function findUser(id: string): MockUser {
+  const user = users.find((u) => u.row.id === id);
+  if (!user) throw new ApiError(404, "not_found", "User not found.");
+  return user;
+}
+
+/** `POST /v1/admin/users/{id}/ban`: never an admin, never a banned account twice; the previous status is kept. */
+export function handleBanAdminUser(
+  id: string,
+  body: Reason | undefined,
+): operations["adminBanUser"]["responses"][200]["content"]["application/json"] {
+  requireAdmin();
+  validReason(body);
+  const user = findUser(id);
+  if (user.admin) throw new ApiError(403, "cannot_ban_admin", "An admin account cannot be banned.");
+  if (user.row.status === "banned") throw new ApiError(409, "conflict", "This account is already banned.");
+  user.before = user.row.status;
+  user.row = { ...user.row, status: "banned" };
+  return { user: user.row, tokens_revoked: 2, signed_out: user.noSignOut !== true };
+}
+
+/** `POST /v1/admin/users/{id}/unban`: back to the status the account had before the ban. */
+export function handleUnbanAdminUser(
+  id: string,
+  body: Reason | undefined,
+): operations["adminUnbanUser"]["responses"][200]["content"]["application/json"] {
+  requireAdmin();
+  validReason(body);
+  const user = findUser(id);
+  if (user.row.status !== "banned") throw new ApiError(409, "conflict", "This account is not banned.");
+  user.row = { ...user.row, status: user.before ?? "active" };
+  delete user.before;
+  return { user: user.row };
 }

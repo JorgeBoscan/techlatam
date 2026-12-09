@@ -18,5 +18,12 @@
   },
   "localePage": {
     "placeholder": "Esqueleto do site — ainda não construído."
+  },
+  "suspended": {
+    "badge": "Conta suspensa",
+    "heading": "Esta conta está suspensa",
+    "body": "O techlatam suspendeu esta conta, então ela não pode ser usada por enquanto. Seus dados são mantidos.",
+    "support": "Se você acha que foi um engano, escreva para nós:",
+    "home": "Voltar ao início"
   }
 }

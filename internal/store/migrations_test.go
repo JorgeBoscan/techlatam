@@ -497,3 +497,70 @@ func TestMigrations_00019OAuthExpandsAPITokensAndRollsBack(t *testing.T) {
 		t.Fatalf("after up again: %d columns, %d tables", cols, tables)
 	}
 }
+
+// TestMigrations_00020WidensStatusAddsBanColumnsAndRollsBack: expand only (a wider CHECK, three nullable columns and an
+// index), 'banned' is accepted and nothing else is, and the down migration refuses to run over a banned account.
+func TestMigrations_00020WidensStatusAddsBanColumnsAndRollsBack(t *testing.T) {
+	dsn := testDSN(t)
+	ctx := context.Background()
+
+	if err := resetToEmpty(ctx, dsn); err != nil {
+		t.Fatalf("resetToEmpty: %v", err)
+	}
+	if out, _, err := applyMigrations(ctx, dsn); err != nil {
+		t.Fatalf("apply migrations: %v\n%s", err, out)
+	}
+
+	pool, err := newPool(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	for _, col := range []string{"status_before_ban", "banned_at", "cognito_username"} {
+		var nullable string
+		if err = pool.QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
+			WHERE table_name = 'users' AND column_name = $1`, col).Scan(&nullable); err != nil || nullable != "YES" {
+			t.Fatalf("users.%s: nullable %q, %v; want a nullable column", col, nullable, err)
+		}
+	}
+
+	insert := func(status, before string) error {
+		_, insertErr := pool.Exec(ctx, `INSERT INTO users (id, email, status, status_before_ban)
+			VALUES (gen_random_uuid(), gen_random_uuid()::text || '@example.test', $1, NULLIF($2, ''))`, status, before)
+		return insertErr
+	}
+
+	if err = insert("banned", "waitlist"); err != nil {
+		t.Fatalf("a banned account was refused: %v", err)
+	}
+	for name, args := range map[string][2]string{
+		"unknown status":        {"suspended", ""},
+		"before-ban of deleted": {"banned", "deleted"},
+		"before-ban of banned":  {"banned", "banned"},
+	} {
+		if err = insert(args[0], args[1]); err == nil {
+			t.Errorf("%s was accepted, want a CHECK violation", name)
+		}
+	}
+
+	// #nosec G204 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
+	down := func() ([]byte, error) {
+		return exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "migrations", "postgres", dsn, "down-to", "19").
+			CombinedOutput()
+	}
+
+	if _, err = down(); err == nil {
+		t.Fatal("down-to 19 over a banned account succeeded, want it refused")
+	}
+
+	if _, err = pool.Exec(ctx, "DELETE FROM users"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := down(); err != nil {
+		t.Fatalf("goose down-to 19: %v\n%s", err, out)
+	}
+	if out, _, err := applyMigrations(ctx, dsn); err != nil {
+		t.Fatalf("apply again: %v\n%s", err, out)
+	}
+}

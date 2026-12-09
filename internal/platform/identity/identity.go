@@ -1,7 +1,8 @@
 // Package identity removes a user's sign-in identity (docs/ARCHITECTURE.md §3). The AWS implementation is the
-// one outbound call account deletion makes (AGENTS.md, exception 3): it signs the user out everywhere and
-// deletes that one Cognito user, in the one configured pool, with two actions and nothing else. The username
-// comes from the verified token, never from a request body, and no URL is ever fetched.
+// one outbound call account deletion and a ban make (AGENTS.md, exception 3): it signs the user out everywhere
+// and, for a deletion, deletes that one Cognito user, in the one configured pool, with two actions and nothing
+// else. The username comes from a verified sign-in token (the caller's own for a deletion, the one recorded at
+// the target's own sign-in for a ban), never from a request body, and no URL is ever fetched.
 package identity
 
 import (
@@ -71,24 +72,37 @@ func (c *Cognito) DeleteIdentity(ctx context.Context, username string) error {
 	if username == "" {
 		return ErrNoUsername
 	}
-	pool, user := c.poolID, username
-
-	signOutCtx, cancel := context.WithTimeout(ctx, callTimeout)
-	_, err := c.client.AdminUserGlobalSignOut(signOutCtx, &cognitoidentityprovider.AdminUserGlobalSignOutInput{
-		UserPoolId: &pool, Username: &user,
-	})
-	cancel()
-	if err != nil && !isGone(err) {
-		return ErrSignOut
+	if err := c.SignOut(ctx, username); err != nil {
+		return err
 	}
+	pool, user := c.poolID, username
 
 	deleteCtx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	_, err = c.client.AdminDeleteUser(deleteCtx, &cognitoidentityprovider.AdminDeleteUserInput{
+	_, err := c.client.AdminDeleteUser(deleteCtx, &cognitoidentityprovider.AdminDeleteUserInput{
 		UserPoolId: &pool, Username: &user,
 	})
 	if err != nil && !isGone(err) {
 		return ErrDeleteUser
+	}
+	return nil
+}
+
+// SignOut ends every session of the user at the identity provider (account ban). A user that is already gone is
+// success. The username is the one the service recorded from the user's own verified sign-in, never a request value.
+func (c *Cognito) SignOut(ctx context.Context, username string) error {
+	if username == "" {
+		return ErrNoUsername
+	}
+	pool, user := c.poolID, username
+
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	_, err := c.client.AdminUserGlobalSignOut(ctx, &cognitoidentityprovider.AdminUserGlobalSignOutInput{
+		UserPoolId: &pool, Username: &user,
+	})
+	if err != nil && !isGone(err) {
+		return ErrSignOut
 	}
 	return nil
 }
@@ -100,3 +114,6 @@ func isGone(err error) bool {
 
 // DeleteIdentity does nothing.
 func (Noop) DeleteIdentity(context.Context, string) error { return nil }
+
+// SignOut does nothing.
+func (Noop) SignOut(context.Context, string) error { return nil }

@@ -79,6 +79,8 @@ export const ROUTES: Route[] = [
   { path: "/add-job?from=today", access: "app" },
   // Admin overview: needs the admin session ("admin" seed); a user session gets the not-found page.
   { path: "/admin", access: "app", seedRole: "admin" },
+  // Users and waitlist (v0-25): same admin session.
+  { path: "/admin/users", access: "app", seedRole: "admin" },
   { path: "/admin/reports", access: "app", seedRole: "admin" },
   // jobId(5) (api-mock/fixtures/jobs.ts), the same deterministic
   // short-title fixture job-detail.spec.ts uses as its "ordinary" case.

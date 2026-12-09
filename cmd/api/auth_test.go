@@ -194,7 +194,7 @@ func TestRun_DevModeSignsInTheDevBearers(t *testing.T) {
 		{"/v1/me", "", http.StatusUnauthorized},
 		{"/v1/me", "dev-nobody", http.StatusUnauthorized},
 		{adminPath, "dev-user", http.StatusForbidden},
-		{adminPath, "dev-admin", http.StatusNotImplemented},
+		{adminPath, "dev-admin", http.StatusOK},
 		{adminPath, "", http.StatusUnauthorized},
 		{"/healthz", "", http.StatusOK},
 	} {

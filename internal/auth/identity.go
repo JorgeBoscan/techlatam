@@ -19,6 +19,7 @@ const (
 const (
 	StatusActive   Status = "active"
 	StatusWaitlist Status = "waitlist"
+	StatusBanned   Status = "banned"
 )
 
 // Method is how a request proved who it is. The zero value is invalid on

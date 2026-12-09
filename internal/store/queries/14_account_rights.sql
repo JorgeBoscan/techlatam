@@ -27,4 +27,5 @@ UPDATE users
 SET locale = COALESCE(sqlc.narg(locale), locale),
     theme = COALESCE(sqlc.narg(theme), theme)
 WHERE id = @id
-RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at;
+RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at,
+       status_before_ban, banned_at, cognito_username;

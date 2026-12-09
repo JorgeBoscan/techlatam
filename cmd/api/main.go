@@ -138,7 +138,7 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
-	accountOpt, err := accountOptions(ctx, cfg, pool, logger)
+	accountOpts, err := accountOptions(ctx, cfg, pool, src, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,8 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
-	opts = append(opts, accountOpt, metricsOpt)
+	opts = append(opts, metricsOpt)
+	opts = append(opts, accountOpts...)
 
 	return append(opts, refreshOpts...), nil
 }
@@ -226,19 +227,39 @@ func answerPreflight(next http.Handler) http.Handler {
 	})
 }
 
-// accountOptions turns on DELETE /v1/me and GET /v1/me/export.
+// accountOptions turns on DELETE /v1/me, GET /v1/me/export and the admin Users routes (list, suggestions, ban and
+// unban). One identity provider client serves the deletion and the ban sign-out.
 func accountOptions(
 	ctx context.Context,
 	cfg *config.Config,
 	pool *pgxpool.Pool,
+	src *settings.AuthSource,
 	logger *slog.Logger,
-) (httpapi.ServerOption, error) {
-	deleter, err := newDeleter(ctx, cfg)
+) ([]httpapi.ServerOption, error) {
+	idp, err := newIdentity(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
 
-	return httpapi.WithAccount(newAccountService(cfg, pool, deleter, newMailer(cfg), logger)), nil
+	users := account.NewAdminUsers(
+		account.AdminUsersConfig{Pool: pool, Admins: adminSource(cfg, src), Signer: idp, Log: logger},
+	)
+	limits := httpapi.AdminUsersLimits{SuggestLimit: cfg.AdminSuggestLimit, SuggestPerMinute: cfg.AdminSuggestPerMinute}
+
+	return []httpapi.ServerOption{
+		httpapi.WithAccount(newAccountService(cfg, pool, idp, newMailer(cfg), logger)),
+		httpapi.WithAdminUsers(users, limits),
+	}, nil
+}
+
+// adminSource is the one admin decision: authFor gives it to the sign-in middleware and accountOptions to the ban, so
+// both refuse the same admins. Dev has the one fixed address; on AWS the admins come from the active settings set.
+func adminSource(cfg *config.Config, src *settings.AuthSource) auth.AdminSource {
+	if cfg.AuthMode == config.AuthModeDev {
+		return auth.NewEmailAdmins(auth.DevAdminEmail)
+	}
+
+	return src
 }
 
 // newAccountService is the one place the account service is built. TombstoneTTLMinutes is the sign-in token
@@ -266,9 +287,14 @@ func authAccounts(cfg *config.Config, pool *pgxpool.Pool, userCap auth.UserCap, 
 	return auth.NewAccounts(pool, userCap, logger, auth.WithTombstoneTTL(cfg.IDTokenTTLMinutes))
 }
 
-// newDeleter picks the sign-in identity deleter: Cognito on AWS (the one pool, two actions; AGENTS.md exception 3),
-// a no-op for dev sign-in. Building the client makes no network call.
+// newDeleter picks the sign-in identity deleter: see newIdentity.
 func newDeleter(ctx context.Context, cfg *config.Config) (account.IdentityDeleter, error) {
+	return newIdentity(ctx, cfg)
+}
+
+// newIdentity picks the identity provider client: Cognito on AWS (the one pool; sign-out for a ban, sign-out and delete
+// for an account deletion; AGENTS.md exception 3), a no-op for dev sign-in. Building the client makes no network call.
+func newIdentity(ctx context.Context, cfg *config.Config) (account.Identity, error) {
 	if cfg.AuthMode != config.AuthModeAWS {
 		return identity.Noop{}, nil
 	}
@@ -345,14 +371,14 @@ func newSettingsSource(pool *pgxpool.Pool) (*settings.AuthSource, error) {
 func authFor(cfg *config.Config, src *settings.AuthSource) (auth.Verifier, auth.AdminSource, auth.UserCap, error) {
 	switch cfg.AuthMode {
 	case config.AuthModeDev:
-		return auth.DevVerifier{}, auth.NewEmailAdmins(auth.DevAdminEmail), auth.Uncapped{}, nil
+		return auth.DevVerifier{}, adminSource(cfg, src), auth.Uncapped{}, nil
 	case config.AuthModeAWS:
 		verifier := cognito.New(cognito.Config{
 			Region:      cfg.CognitoRegion(),
 			UserPoolID:  cfg.CognitoUserPoolID,
 			AppClientID: cfg.CognitoAppClientID,
 		})
-		return verifier, src, src, nil
+		return verifier, adminSource(cfg, src), src, nil
 	default:
 		return nil, nil, nil, errors.New("unknown AUTH_MODE")
 	}

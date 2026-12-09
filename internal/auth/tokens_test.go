@@ -219,6 +219,37 @@ func TestVerify_ReportsAWaitlistedOwnerSoTheCallerCanRefuseIt(t *testing.T) {
 	}
 }
 
+// A live token of a banned owner is reported with StatusBanned, so the MCP door answers account_suspended; once the
+// ban has revoked it, it is simply unauthenticated.
+func TestVerify_ReportsABannedOwnerAndRefusesItsRevokedToken(t *testing.T) {
+	pool := accountsPool(t)
+	user := tokenUser(t, pool, "active")
+	tokens := newTokens(pool)
+
+	created, err := tokens.Create(context.Background(), user, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = pool.Exec(context.Background(),
+		"UPDATE users SET status = 'banned', status_before_ban = 'active' WHERE id = $1", user); err != nil {
+		t.Fatal(err)
+	}
+
+	id, err := tokens.Verify(context.Background(), created.Token)
+	if err != nil || id.Status != StatusBanned || id.Admin {
+		t.Fatalf("Verify = %+v, %v; want a non-admin banned identity", id, err)
+	}
+
+	if _, err = pool.Exec(context.Background(), "UPDATE api_tokens SET revoked_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = tokens.Verify(context.Background(), created.Token); !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("revoked token of a banned owner: err = %v, want ErrUnauthenticated", err)
+	}
+}
+
 // Mutation proof 4 (NFR-006): a token identity is never an admin, even for a user an admin session would
 // make one, and RequireAdmin refuses it.
 func TestVerify_NeverReturnsAnAdminIdentity(t *testing.T) {

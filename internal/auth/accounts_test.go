@@ -449,3 +449,116 @@ func TestResolveHonoursTheConfiguredTombstoneTTL(t *testing.T) {
 		t.Fatalf("Resolve = %v, want the account created after a 5-minute window", err)
 	}
 }
+
+// A banned account keeps its row and its email, so a new sign-in identity with that email (any case) is refused as
+// suspended and creates nothing. A fresh email from the same fixture still signs up; another account's email is
+// still a plain conflict (FR-008).
+func TestResolveRefusesABannedEmail(t *testing.T) {
+	pool := accountsPool(t)
+	a, _ := newAccounts(pool, Uncapped{})
+	ctx := context.Background()
+
+	banned, other := claimsFor(1), claimsFor(2)
+
+	for _, c := range []Claims{banned, other} {
+		if _, err := a.Resolve(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE users SET status = 'banned', status_before_ban = 'active', banned_at = now()
+		WHERE email = $1`, banned.Email); err != nil {
+		t.Fatal(err)
+	}
+
+	again := Claims{Subject: "sub-new", Email: strings.ToUpper(banned.Email), EmailVerified: true}
+	if _, err := a.Resolve(ctx, again); !errors.Is(err, ErrAccountSuspended) {
+		t.Fatalf("banned email, new subject: err = %v, want ErrAccountSuspended", err)
+	}
+
+	if _, err := a.Resolve(ctx, Claims{Subject: "sub-new", Email: other.Email}); !errors.Is(err, ErrAccountConflict) {
+		t.Fatalf("another account's email: err = %v, want ErrAccountConflict", err)
+	}
+
+	if _, err := a.Resolve(ctx, Claims{Subject: "sub-new", Email: "fresh@example.test"}); err != nil {
+		t.Fatalf("fresh email, same fixture: %v", err)
+	}
+
+	if n := countUsers(t, pool); n != 3 {
+		t.Fatalf("users = %d, want 3 (the refused sign-up created no row)", n)
+	}
+}
+
+// Resolve records the identity provider user name from the verified claims, and writes again only when it changes.
+func TestResolveStampsTheUsernameOnce(t *testing.T) {
+	pool := accountsPool(t)
+	a, _ := newAccounts(pool, Uncapped{})
+	ctx := context.Background()
+
+	read := func() (name, version string) {
+		t.Helper()
+
+		var n *string
+		if err := pool.QueryRow(ctx, "SELECT cognito_username, xmin::text FROM users").Scan(&n, &version); err != nil {
+			t.Fatal(err)
+		}
+
+		if n != nil {
+			name = *n
+		}
+
+		return name, version
+	}
+
+	c := claimsFor(1)
+	if _, err := a.Resolve(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+
+	if name, _ := read(); name != "" {
+		t.Fatalf("no username in the claims: stored %q, want none", name)
+	}
+
+	c.Username = "google_123"
+	if _, err := a.Resolve(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+
+	name, v1 := read()
+	if name != "google_123" {
+		t.Fatalf("stored username = %q, want google_123", name)
+	}
+
+	if _, err := a.Resolve(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, v2 := read(); v2 != v1 {
+		t.Fatal("a second sign-in with the same username wrote the row again")
+	}
+
+	c.Username = "google_456"
+	if _, err := a.Resolve(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+
+	if name, _ := read(); name != "google_456" {
+		t.Fatalf("changed username: stored %q, want google_456", name)
+	}
+
+	// A first sign-in carries the name too.
+	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+
+	fresh := claimsFor(9)
+	fresh.Username = "google_9"
+
+	if _, err := a.Resolve(ctx, fresh); err != nil {
+		t.Fatal(err)
+	}
+
+	if name, _ := read(); name != "google_9" {
+		t.Fatalf("first sign-in: stored %q, want google_9", name)
+	}
+}

@@ -21,6 +21,8 @@ var wantAllowed = map[string]bool{
 	"GET /healthz": true, "GET /v1/me": true, "DELETE /v1/me": true, "GET /v1/me/settings": true,
 	"PATCH /v1/me/settings": true, "GET /v1/me/export": true, "POST /v1/me/pause": true,
 	"POST /v1/admin/settings/refresh": true, "GET /v1/admin/metrics": true,
+	"GET /v1/admin/users": true, "GET /v1/admin/users/suggest": true, "POST /v1/admin/users/{id}/ban": true,
+	"POST /v1/admin/users/{id}/unban": true,
 }
 
 // pauseChain is the real router, the real AdminGuard and the real KillSwitch, with a handler that only answers

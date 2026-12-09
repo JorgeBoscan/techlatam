@@ -2,6 +2,7 @@
   "title": "Resumen",
   "navLabel": "Administración",
   "navOverview": "Resumen",
+  "navUsers": "Usuarios y lista de espera",
   "loading": "Cargando el resumen…",
   "status": {
     "running": "en marcha",
@@ -70,6 +71,81 @@
     "heading": "No pudimos cargar el resumen",
     "body": "Inténtalo de nuevo en un momento.",
     "retry": "Intentar de nuevo"
+  },
+  "users": {
+    "title": "Usuarios y lista de espera",
+    "search": "Buscar por correo",
+    "suggestions": "Sugerencias de correo",
+    "suggestionsCount": {
+      "one": "{count} sugerencia",
+      "other": "{count} sugerencias"
+    },
+    "tabsLabel": "Filtrar por estado",
+    "tabs": {
+      "all": "Todos",
+      "active": "Activos",
+      "waitlist": "Lista de espera",
+      "paused": "Pausados",
+      "banned": "Bloqueados"
+    },
+    "tabWithCount": "{label} ({count})",
+    "columns": {
+      "email": "Correo",
+      "status": "Estado",
+      "signedUp": "Registro",
+      "lastActive": "Última actividad",
+      "savedApplied": "Guardados / postulados",
+      "actions": "Acciones"
+    },
+    "tableLabel": "Usuarios",
+    "status": {
+      "active": "Activo",
+      "waitlist": "Lista de espera",
+      "paused": "Pausado",
+      "banned": "Bloqueado"
+    },
+    "none": "—",
+    "savedApplied": "{saved} / {applied}",
+    "actions": "Acciones",
+    "actionsFor": "Acciones para {email}",
+    "actionsCard": "Acciones del usuario",
+    "ban": "Bloquear",
+    "unban": "Desbloquear",
+    "loading": "Cargando usuarios…",
+    "empty": "Ningún usuario coincide.",
+    "shown": {
+      "one": "Mostrando 1 usuario",
+      "other": "Mostrando {count} usuarios"
+    },
+    "loadingMore": "Cargando más usuarios…",
+    "error": {
+      "heading": "No pudimos cargar los usuarios",
+      "body": "Inténtalo de nuevo en un momento.",
+      "retry": "Reintentar"
+    },
+    "dialog": {
+      "banTitle": "¿Bloquear esta cuenta?",
+      "unbanTitle": "¿Desbloquear esta cuenta?",
+      "banBody": "{email} se desconecta y se bloquea en cada solicitud, y sus tokens personales se revocan. Sus datos se conservan. El motivo queda en el registro de auditoría.",
+      "unbanBody": "{email} vuelve al estado que tenía antes del bloqueo. Los tokens revocados siguen revocados. El motivo queda en el registro de auditoría.",
+      "reason": "Motivo",
+      "reasonHint": "Obligatorio, hasta 500 caracteres.",
+      "reasonRequired": "Escribe un motivo",
+      "confirmBan": "Bloquear",
+      "confirmUnban": "Desbloquear",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "errors": {
+        "cannotBanAdmin": "Las cuentas de administrador, incluida la tuya, no se pueden bloquear.",
+        "conflict": "El estado de esta cuenta cambió. La lista se actualizó; revísala e inténtalo de nuevo.",
+        "generic": "No funcionó. Inténtalo de nuevo en un momento."
+      }
+    },
+    "result": {
+      "banned": "{email} está bloqueado.",
+      "unbanned": "{email} está desbloqueado.",
+      "signOutFailed": "No se pudo cerrar su sesión en el proveedor de identidad, pero la cuenta sigue bloqueada."
+    }
   },
   "navReports": "Reportes de empleos",
   "reports": {

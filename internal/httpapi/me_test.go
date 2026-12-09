@@ -79,7 +79,7 @@ func TestGetMe_ReturnsExactlyTheContractFieldsAndOnlyTheOwnEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if string(s.Email) != auth.DevUserEmail || s.Role != User || s.Status != Active {
+	if string(s.Email) != auth.DevUserEmail || s.Role != User || s.Status != SessionStatusActive {
 		t.Fatalf("session = %+v", s)
 	}
 
@@ -181,7 +181,7 @@ func TestGetMe_WaitlistedAccountSeesItsStatusAndNothingElse(t *testing.T) {
 		t.Fatalf("status %d err %v body %s", rec.Code, err, rec.Body)
 	}
 
-	if s.Status != Waitlist {
+	if s.Status != SessionStatusWaitlist {
 		t.Fatalf("status = %q, want waitlist", s.Status)
 	}
 
@@ -274,7 +274,7 @@ func TestGetMe_WaitlistedAccountGetsItsLivePlaceAndNothingAboutOthers(t *testing
 		t.Fatalf("status %d err %v body %s", rec.Code, err, rec.Body)
 	}
 
-	if s.Status != Waitlist || s.WaitlistPosition == nil || *s.WaitlistPosition != 3 {
+	if s.Status != SessionStatusWaitlist || s.WaitlistPosition == nil || *s.WaitlistPosition != 3 {
 		t.Fatalf("status %q position %v, want waitlist and 3 (two ahead)", s.Status, s.WaitlistPosition)
 	}
 

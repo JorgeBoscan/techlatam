@@ -4,7 +4,14 @@
 // why it lives in its own file instead).
 import type { Transport } from "@/lib/api-client";
 import { addedRecords, handleAddJob, handleGetAddedJobsUsage } from "@/lib/api-mock/added-jobs";
-import { handleGetAdminMetrics } from "@/lib/api-mock/admin";
+import {
+  handleBanAdminUser,
+  handleGetAdminMetrics,
+  handleListAdminUsers,
+  handleSuggestAdminUsers,
+  handleUnbanAdminUser,
+  resetMockAdminUsers,
+} from "@/lib/api-mock/admin";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { isHangingOauthRequest, oauthRedirect, oauthRequest } from "@/lib/api-mock/fixtures/oauth";
@@ -23,6 +30,7 @@ import {
   getMockRouteFailure,
   persistStatuses,
   persistTokens,
+  resetMockState as resetMockStore,
 } from "@/lib/api-mock/store";
 import type { operations } from "@/types/api";
 
@@ -32,7 +40,6 @@ export {
   clearMockRouteFailure,
   getMockLatencyMs,
   getMockRole,
-  resetMockState,
   setMockLatencyMs,
   setMockRole,
   setMockRouteFailure,
@@ -42,6 +49,12 @@ export {
 // return type from `operations[...]`, so a shape the contract does not
 // declare is a compile error — the generic dispatcher at the bottom is
 // the one unavoidable untyped boundary, and it stays untyped only there.
+
+/** The stand-in's world back to its seed: the signed-in user's data and the admin's user list. */
+export function resetMockState(): void {
+  resetMockStore();
+  resetMockAdminUsers();
+}
 
 const JOBS_PAGE_SIZE = 20;
 const MOCK_JOBS_UPDATED_AT = "2026-12-04T09:00:00.000Z";
@@ -208,16 +221,17 @@ function handleUpdateJobStatus(id: string, body: UpdateStatusBody): UpdateStatus
 export const MOCK_WAITLIST_POSITION = 7;
 
 /**
- * `localStorage.tl.e2eWaitlisted = "1"`, written by a Playwright init script, makes the stand-in answer `GET /v1/me`
- * with a waitlisted account (waitlist.spec.ts). Only in the e2e build, like `tl.e2eRole` (role.ts); the real API is
- * what decides this in production.
+ * `localStorage.tl.e2eWaitlisted = "1"` (waitlist.spec.ts) or `tl.e2eSuspended = "1"` (admin-users.spec.ts), written by
+ * a Playwright init script, makes the stand-in answer `GET /v1/me` as a waitlisted account, or with 403
+ * `account_suspended`. Only in the e2e build, like `tl.e2eRole` (role.ts); the real API is what decides this in
+ * production.
  */
-function isE2eWaitlisted(): boolean {
+function isE2eFlag(key: "tl.e2eWaitlisted" | "tl.e2eSuspended"): boolean {
   if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD !== "1") return false;
   try {
-    return window.localStorage.getItem("tl.e2eWaitlisted") === "1";
+    return window.localStorage.getItem(key) === "1";
   } catch {
-    return false; // blocked storage: the safe direction is "not waitlisted"
+    return false; // blocked storage: the safe direction is "not waitlisted, not suspended"
   }
 }
 
@@ -235,9 +249,10 @@ function isE2eSignedOut(): boolean {
 }
 
 function sessionResponse(): operations["getMe"]["responses"][200]["content"]["application/json"] {
+  if (isE2eFlag("tl.e2eSuspended")) throw new ApiError(403, "account_suspended", "This account is suspended.");
   if (isE2eSignedOut()) throw new ApiError(401, "unauthorized", "Sign in first.");
   const state = currentUserState();
-  const status = isE2eWaitlisted() ? "waitlist" : state.session.status;
+  const status = isE2eFlag("tl.e2eWaitlisted") ? "waitlist" : state.session.status;
   // Like the real API: a place only while waitlisted, never for an active account.
   const place = status === "waitlist" ? { waitlist_position: MOCK_WAITLIST_POSITION } : {};
   return {
@@ -330,6 +345,7 @@ function handleGetMyPreferences(): operations["getMyPreferences"]["responses"][2
   return state.preferences;
 }
 
+type AdminReason = operations["adminBanUser"]["requestBody"]["content"]["application/json"];
 type PutPreferencesBody = operations["putMyPreferences"]["requestBody"]["content"]["application/json"];
 
 function handlePutMyPreferences(
@@ -379,6 +395,10 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "GET /v1/me/preferences": () => handleGetMyPreferences(),
   "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
   "GET /v1/admin/metrics": () => handleGetAdminMetrics(),
+  "GET /v1/admin/users": (init) => handleListAdminUsers(init?.params?.query),
+  "GET /v1/admin/users/suggest": (init) => handleSuggestAdminUsers(init?.params?.query),
+  "POST /v1/admin/users/{id}/ban": (init) => handleBanAdminUser(requirePathId(init), init?.body as AdminReason),
+  "POST /v1/admin/users/{id}/unban": (init) => handleUnbanAdminUser(requirePathId(init), init?.body as AdminReason),
   "GET /v1/oauth/requests/{id}": (init) => oauthRequest(requirePathId(init)),
   "POST /v1/oauth/requests/{id}/approve": (init) => oauthRedirect(requirePathId(init), "approve"),
   "POST /v1/oauth/requests/{id}/deny": (init) => oauthRedirect(requirePathId(init), "deny"),

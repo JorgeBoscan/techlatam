@@ -16,9 +16,16 @@ const deleteMePattern = "DELETE /v1/me"
 
 const bearerPrefix = "bearer "
 
+const suspendedMessage = "This account is suspended."
+
 // waitlistAllowed are the only routes a waitlisted account may call (spec FR-005): enough for the website to show
 // its waitlist screen, and to delete the account (an account right; v0-19).
 var waitlistAllowed = map[string]bool{"GET /v1/me": true, deleteMePattern: true}
+
+// bannedAllowed are the routes a banned account may still call. None: a ban refuses every route. Whether a banned
+// person may still export or delete their account (GET/DELETE /v1/me) is an open product question; the answer is
+// one line here, e.g. "GET /v1/me": true, deleteMePattern: true.
+var bannedAllowed = map[string]bool{}
 
 // ErrIncompleteConfig means Middleware was built without a part it needs.
 var ErrIncompleteConfig = errors.New("auth middleware: verifier, admins, accounts and log are all required")
@@ -160,6 +167,12 @@ func (a *authenticator) refuseAccount(w http.ResponseWriter, r *http.Request, er
 		return
 	}
 
+	if errors.Is(err, ErrAccountSuspended) {
+		writeError(w, http.StatusForbidden, "account_suspended", suspendedMessage)
+
+		return
+	}
+
 	if errors.Is(err, ErrAccountDeleted) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		writeError(w, http.StatusUnauthorized, "account_deleted", "This account was deleted.")
@@ -205,6 +218,12 @@ func statusAllows(w http.ResponseWriter, s Status, pattern string) bool {
 		}
 
 		writeError(w, http.StatusForbidden, "waitlisted", "Your account is on the waitlist.")
+	case StatusBanned:
+		if bannedAllowed[pattern] {
+			return true
+		}
+
+		writeError(w, http.StatusForbidden, "account_suspended", suspendedMessage)
 	default: // paused, deleted, or anything unknown: closed
 		writeError(w, http.StatusForbidden, "account_inactive", "This account is not active.")
 	}
