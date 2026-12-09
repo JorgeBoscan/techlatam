@@ -1,9 +1,11 @@
 -- Mission v0-22: job reports (F14) and their admin review. The Apply kit itself is computed, not stored.
 
--- CreateJobReport stores one report with the job as it looked at that moment. status starts 'open'.
+-- CreateJobReport stores one report with the job as it looked at that moment. status starts 'open'. The note
+-- column is no longer written (maintainer, 2026-12-07); a second report by the same user on the same job violates
+-- job_reports_user_job_key.
 -- name: CreateJobReport :one
-INSERT INTO job_reports (id, user_id, job_id, problem, note, parsed_snapshot_json, status)
-VALUES ($1, $2, $3, $4, $5, $6, 'open')
+INSERT INTO job_reports (id, user_id, job_id, problem, parsed_snapshot_json, status)
+VALUES ($1, $2, $3, $4, $5, 'open')
 RETURNING id;
 
 -- CountUserReportsSince counts one user's reports from a moment on; the daily cap reads it.

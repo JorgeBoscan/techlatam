@@ -22,7 +22,6 @@ export function useApplyKit(jobId: string): UseQueryResult<ApplyKit> {
 
 interface ReportInput {
   problem: ReportProblem;
-  note?: string;
 }
 
 /**

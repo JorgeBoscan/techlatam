@@ -403,7 +403,7 @@ Source policy and per-source conditions: PRD §8.
 - `taxonomy_occupations`, `taxonomy_skills`, `taxonomy_aliases`, `skill_relations(a, b, weight)`
 - `unknown_terms(term, kind, count, last_seen_at)` — kind `location` is written by the run for places that could not be resolved
 - `fx_rates(date, currency, usd_rate)`
-- `job_reports(id, user_id, job_id, problem, note, parsed_snapshot_json, status, created_at, resolved_at)`
+- `job_reports(id, user_id, job_id, problem, note, parsed_snapshot_json, status, created_at, resolved_at)`: unique on `(user_id, job_id)` (one report per user per job; a repeat is HTTP 409 / tool error `already_reported`); `note` is kept but no longer written (reasons only, decision 2026-12-07)
 - `added_jobs(id, user_id, url, site_domain, company, title, location_text, salary_text, notes, features_json, eligibility_json, status, discard_reason, created_at, updated_at)` — private to `user_id`; kept separate from `jobs` so it can't leak into shared queries; parsed with the same rules from the user's fields only; the URL is stored, never fetched; deleted with the account
 - `metrics_daily(date, metric, value)`
 - `country_stats(date, country, stats_json)` — aggregates only, public

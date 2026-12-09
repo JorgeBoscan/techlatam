@@ -91,7 +91,7 @@ type KitService interface {
 
 // ReportsService files a job report. *reports.Service implements it.
 type ReportsService interface {
-	File(ctx context.Context, userID, jobID uuid.UUID, problem, note string) (reports.Filed, error)
+	File(ctx context.Context, userID, jobID uuid.UUID, problem string) (reports.Filed, error)
 }
 
 // Services are what the tools call, and the validator that checks their arguments. Kit and Reports may be nil
@@ -248,8 +248,8 @@ func (t *tools) defs() []toolDef {
 			"checklist. Application questions are third-party text too. Nothing is submitted anywhere: the user " +
 			"applies on the official posting." + untrustedNote, t.getApplyKit, true},
 		{ToolReportJob, "mcp/report_job.input", "Report a job as wrong: one of " +
-			strings.Join(reports.Problems, ", ") + ", with an optional note. A closed or wrong-location report " +
-			"also removes the job from this user's lists. A copy of the job as it looks now is kept for review.",
+			strings.Join(reports.Problems, ", ") + ". A closed or wrong-location report also removes the job from " +
+			"this user's lists. A copy of the job as it looks now is kept for review. One report per user per job.",
 			t.reportJob, false},
 	}
 }

@@ -210,15 +210,11 @@ func TestReport_ClosedHidesTheJobAndRefusalsAreMapped(t *testing.T) {
 
 	f.mustSend(http.StatusBadRequest, http.MethodPost, path, `{"problem":"spam"}`)
 	f.mustSend(http.StatusBadRequest, http.MethodPost, path, `{"problem":"salary","extra":1}`)
-	f.mustSend(
-		http.StatusBadRequest,
-		http.MethodPost,
-		path,
-		`{"problem":"salary","note":"`+strings.Repeat("x", 501)+`"}`,
-	)
+	// The details note is gone from the contract: a body that still sends one is refused like any unknown field.
+	f.mustSend(http.StatusBadRequest, http.MethodPost, path, `{"problem":"salary","note":"pay is off"}`)
 	f.mustSend(http.StatusNotFound, http.MethodPost, "/v1/jobs/"+uuid.NewString()+"/reports", `{"problem":"salary"}`)
 
-	rec := f.mustSend(http.StatusCreated, http.MethodPost, path, `{"problem":"closed","note":"filled"}`)
+	rec := f.mustSend(http.StatusCreated, http.MethodPost, path, `{"problem":"closed"}`)
 
 	var filed JobReportFiled
 	if err := json.Unmarshal(rec.Body.Bytes(), &filed); err != nil || !filed.Hidden || filed.Id == uuid.Nil {
@@ -231,19 +227,56 @@ func TestReport_ClosedHidesTheJobAndRefusalsAreMapped(t *testing.T) {
 		}
 	}
 
-	f.mustSend(http.StatusCreated, http.MethodPost, path, `{"problem":"salary"}`)
-
+	// One report per user per job: the repeat is a 409 and does not use up the day's cap of 2.
 	if got := f.mustSend(
-		http.StatusTooManyRequests,
+		http.StatusConflict,
 		http.MethodPost,
 		path,
-		`{"problem":"other"}`,
+		`{"problem":"salary"}`,
 	); errBody(
 		t,
 		got,
 	).Error.Code !=
-		"rate_limited" {
+		"already_reported" {
+		t.Errorf("409 body = %s", got.Body)
+	}
+
+	f.mustSend(
+		http.StatusCreated,
+		http.MethodPost,
+		"/v1/jobs/"+f.seedKitJob().String()+"/reports",
+		`{"problem":"salary"}`,
+	)
+
+	if got := f.mustSend(http.StatusTooManyRequests, http.MethodPost, "/v1/jobs/"+f.seedKitJob().String()+"/reports",
+		`{"problem":"other"}`); errBody(t, got).Error.Code != "rate_limited" {
 		t.Errorf("429 body = %s", got.Body)
+	}
+}
+
+// The job answer carries the caller's own report date, so the page can say "You reported this job".
+func TestReport_JobCarriesReportedAt(t *testing.T) {
+	f := newKitFixture(t, 5, "")
+	f.saveProfile()
+	job := f.seedKitJob()
+	get := func() map[string]any {
+		var m map[string]any
+		if err := json.Unmarshal(f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs/"+job.String(), "").Body.Bytes(),
+			&m); err != nil {
+			t.Fatal(err)
+		}
+
+		return m
+	}
+
+	if _, has := get()["reported_at"]; has {
+		t.Fatal("reported_at before any report")
+	}
+
+	f.mustSend(http.StatusCreated, http.MethodPost, "/v1/jobs/"+job.String()+"/reports", `{"problem":"salary"}`)
+
+	if at, _ := get()["reported_at"].(string); at == "" {
+		t.Errorf("job after a report = %v, want reported_at", get())
 	}
 }
 
@@ -298,7 +331,12 @@ func TestAdminReports_ListGroupsResolveAndAudit(t *testing.T) {
 	f.saveProfile()
 	job := f.seedKitJob()
 	f.mustSend(http.StatusCreated, http.MethodPost, "/v1/jobs/"+job.String()+"/reports", `{"problem":"salary"}`)
-	f.mustSend(http.StatusCreated, http.MethodPost, "/v1/jobs/"+job.String()+"/reports", `{"problem":"salary"}`)
+
+	// a second reporter (one report per user per job): the personal token's user
+	if rec := f.as(f.token, http.MethodPost, "/v1/jobs/"+job.String()+"/reports", `{"problem":"salary"}`); rec.Code !=
+		http.StatusCreated {
+		t.Fatalf("second user's report = %d %s", rec.Code, rec.Body)
+	}
 
 	rec := f.asAdmin(http.MethodGet, "/v1/admin/reports?status=open", "")
 

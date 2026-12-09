@@ -13,6 +13,7 @@ import {
   handleListAdminReports,
   handleResolveReports,
   isHiddenByReport,
+  withReportedAt,
 } from "@/lib/api-mock/reports";
 import {
   currentUserState,
@@ -170,7 +171,7 @@ function handleGetJob(id: string): operations["getJob"]["responses"][200]["conte
   if (!record) {
     throw new ApiError(404, "not_found", "Job not found.");
   }
-  return withDiscardReason(record.job, currentUserState());
+  return withReportedAt(withDiscardReason(record.job, currentUserState()));
 }
 
 type CreateReportBody = operations["createJobReport"]["requestBody"]["content"]["application/json"];

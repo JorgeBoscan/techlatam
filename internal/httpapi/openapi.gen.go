@@ -819,6 +819,9 @@ type Job struct {
 	// PostedAt When the source published the job; absent when it did not say.
 	PostedAt *time.Time `json:"posted_at,omitempty"`
 
+	// ReportedAt When the signed-in user reported this job (F14); absent when they have not. One report per user per job. Only `GET /v1/jobs/{id}` and the Apply kit's `job` fill it, never a list.
+	ReportedAt *time.Time `json:"reported_at,omitempty"`
+
 	// Salary Present only when the posting publishes a minimum or a maximum.
 	Salary *struct {
 		// Basis Whether the published amount is before or after tax; `unknown` when the source does not say.
@@ -891,8 +894,6 @@ type JobLanguageLevel string
 
 // JobReportCreate defines model for JobReportCreate.
 type JobReportCreate struct {
-	Note *string `json:"note,omitempty"`
-
 	// Problem What is wrong with a job (F14). `closed` and `location` also hide the job from the reporter's own lists.
 	Problem ReportProblem `json:"problem"`
 }
@@ -1227,7 +1228,7 @@ type ServerInterface interface {
 	// GetJobApplyKit The Apply kit for one job (F13): what the person meets, what is missing or to confirm, the source's application questions and a short checklist, with the official posting's link. Submits nothing anywhere.
 	// (GET /v1/jobs/{id}/apply-kit)
 	GetJobApplyKit(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetJobApplyKitParams)
-	// CreateJobReport Report a job as wrong (F14). The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs.
+	// CreateJobReport Report a job as wrong (F14), with one of the listed reasons and no free text. One report per user per job. The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs.
 	// (POST /v1/jobs/{id}/reports)
 	CreateJobReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// UpdateJobStatus Set the user's status for a job (F9), from the website or a personal token. Writes only the caller's own row.
@@ -2991,6 +2992,20 @@ func (response CreateJobReport404JSONResponse) VisitCreateJobReportResponse(w ht
 	return err
 }
 
+type CreateJobReport409JSONResponse Error
+
+func (response CreateJobReport409JSONResponse) VisitCreateJobReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateJobReport429JSONResponse struct{ TooManyRequestsJSONResponse }
 
 func (response CreateJobReport429JSONResponse) VisitCreateJobReportResponse(w http.ResponseWriter) error {
@@ -4314,7 +4329,7 @@ type StrictServerInterface interface {
 	// GetJobApplyKit The Apply kit for one job (F13): what the person meets, what is missing or to confirm, the source's application questions and a short checklist, with the official posting's link. Submits nothing anywhere.
 	// (GET /v1/jobs/{id}/apply-kit)
 	GetJobApplyKit(ctx context.Context, request GetJobApplyKitRequestObject) (GetJobApplyKitResponseObject, error)
-	// CreateJobReport Report a job as wrong (F14). The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs.
+	// CreateJobReport Report a job as wrong (F14), with one of the listed reasons and no free text. One report per user per job. The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs.
 	// (POST /v1/jobs/{id}/reports)
 	CreateJobReport(ctx context.Context, request CreateJobReportRequestObject) (CreateJobReportResponseObject, error)
 	// UpdateJobStatus Set the user's status for a job (F9), from the website or a personal token. Writes only the caller's own row.

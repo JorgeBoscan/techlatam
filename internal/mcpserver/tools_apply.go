@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	unavailableMessage = "This tool is not available right now."
-	limitMessage       = "You have sent the most reports allowed today."
-	badReportMessage   = "The problem or the note is not valid."
+	unavailableMessage     = "This tool is not available right now."
+	limitMessage           = "You have sent the most reports allowed today."
+	alreadyReportedMessage = "already_reported: you already reported this job."
+	badReportMessage       = "The problem is not valid."
 )
 
 // kitOut is the Apply kit as get_apply_kit returns it (schemas/mcp/get_apply_kit.output.json).
@@ -123,7 +124,6 @@ func (t *tools) reportJob(ctx context.Context, userID uuid.UUID, args json.RawMe
 	var in struct {
 		JobID   uuid.UUID `json:"job_id"`
 		Problem string    `json:"problem"`
-		Note    string    `json:"note"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return result{}, &toolError{invalidArgsMessage}
@@ -133,10 +133,12 @@ func (t *tools) reportJob(ctx context.Context, userID uuid.UUID, args json.RawMe
 		return result{}, &toolError{unavailableMessage}
 	}
 
-	filed, err := t.svc.Reports.File(ctx, userID, in.JobID, in.Problem, in.Note)
+	filed, err := t.svc.Reports.File(ctx, userID, in.JobID, in.Problem)
 	switch {
 	case errors.Is(err, reports.ErrInvalid):
 		return result{}, &toolError{badReportMessage}
+	case errors.Is(err, reports.ErrAlreadyReported):
+		return result{}, &toolError{alreadyReportedMessage}
 	case errors.Is(err, reports.ErrLimit):
 		return result{}, &toolError{limitMessage}
 	case err != nil:

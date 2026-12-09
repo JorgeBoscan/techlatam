@@ -68,7 +68,7 @@ export function JobDetailDesktop({ job, locale }: { readonly job: Job; readonly 
           <ApplyKitBody job={job} locale={locale} />
         </div>
       </DetailCard>
-      <ReportJob jobId={job.id} locale={locale} />
+      <ReportJob jobId={job.id} locale={locale} reportedAt={job.reported_at} />
     </div>
   );
 }

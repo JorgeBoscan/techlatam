@@ -76,6 +76,23 @@ const row: ScreenRow = {
         await expect(page.locator("details[open]")).toHaveCount(3);
       },
     },
+    {
+      // One report per person per job (maintainer, 2026-12-07): after a report that keeps the job in the lists, the
+      // row says "You reported this job on [date]" and the button is disabled. Not drawn in the render.
+      name: "reported",
+      prepare: async (page: Page): Promise<void> => {
+        await page.goto(NO_QUESTIONS_ROUTE);
+        const reportButton = page.getByRole("button", { name: "Report this job" });
+        // The dark capture runs this again in the same session, where the report is already filed.
+        if (await reportButton.isEnabled()) {
+          await reportButton.click();
+          await page.getByRole("radio", { name: "Wrong salary" }).check();
+          await page.getByRole("button", { name: "Send report" }).click();
+        }
+        await expect(page.getByRole("status").filter({ hasText: "You reported this job on" })).toBeVisible();
+        await expect(reportButton).toBeDisabled();
+      },
+    },
   ],
 };
 

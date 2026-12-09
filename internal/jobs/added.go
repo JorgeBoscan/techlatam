@@ -23,6 +23,12 @@ type candidate struct {
 	added bool
 }
 
+// sharedExtras is what only a shared job carries: its stored application questions and when the caller reported it.
+type sharedExtras struct {
+	questions  []byte
+	reportedAt pgtype.Timestamptz
+}
+
 // candidates are the shared jobs and the caller's added jobs.
 func (s *Service) candidates(ctx context.Context, userID uuid.UUID) ([]candidate, error) {
 	uid := pgtype.UUID{Bytes: userID, Valid: true}
@@ -49,11 +55,11 @@ func (s *Service) candidates(ctx context.Context, userID uuid.UUID) ([]candidate
 	return out, nil
 }
 
-// rankableRow reads one job for the caller: a shared open job with its stored application questions, or else one
-// of their own added jobs (which have none). A job that is neither is ErrNotFound, whoever owns it.
+// rankableRow reads one job for the caller: a shared open job with its extras, or else one of their own added
+// jobs (which have none). A job that is neither is ErrNotFound, whoever owns it.
 func (s *Service) rankableRow(
 	ctx context.Context, userID, jobID uuid.UUID,
-) (store.ListRankableJobsRow, []byte, error) {
+) (store.ListRankableJobsRow, sharedExtras, error) {
 	uid, jid := pgtype.UUID{Bytes: userID, Valid: true}, pgtype.UUID{Bytes: jobID, Valid: true}
 
 	row, err := s.q.GetRankableJob(ctx, store.GetRankableJobParams{UserID: uid, ID: jid})
@@ -65,16 +71,16 @@ func (s *Service) rankableRow(
 			FirstSeenAt: row.FirstSeenAt, CompanyName: row.CompanyName, FeaturesJson: row.FeaturesJson,
 			EligibilityJson: row.EligibilityJson, SourcesJson: row.SourcesJson, UserStatus: row.UserStatus,
 			DiscardReason: row.DiscardReason, HasUserRow: row.HasUserRow,
-		}, row.ApplicationQuestionsJson, nil
+		}, sharedExtras{questions: row.ApplicationQuestionsJson, reportedAt: row.ReportedAt}, nil
 	case err == nil:
-		return store.ListRankableJobsRow{}, nil, ErrNotFound // a closed job
+		return store.ListRankableJobsRow{}, sharedExtras{}, ErrNotFound // a closed job
 	case errors.Is(err, pgx.ErrNoRows):
 		added, addErr := s.addedRow(ctx, userID, jobID)
 
-		return added, nil, addErr
+		return added, sharedExtras{}, addErr
 	}
 
-	return store.ListRankableJobsRow{}, nil, fmt.Errorf("jobs: get: %w", err)
+	return store.ListRankableJobsRow{}, sharedExtras{}, fmt.Errorf("jobs: get: %w", err)
 }
 
 // addedRow reads one of the caller's added jobs.

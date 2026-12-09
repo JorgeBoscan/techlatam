@@ -24,10 +24,6 @@
         "duplicate",
         "other"
       ]
-    },
-    "note": {
-      "type": "string",
-      "maxLength": 500
     }
   }
 }

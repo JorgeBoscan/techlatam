@@ -243,7 +243,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - **AC:** no code path submits an application; drafts in the test set contain no unsupported claims.
 
 ### F14. Report a wrong job
-- A button and an MCP tool to report wrong location, salary, seniority, role, closed, duplicate or other.
+- A button and an MCP tool to report wrong location, salary, seniority, role, closed, duplicate or other. A report is a reason only, with no free text, and each person can report a job once; the job page then says "You reported this job on [date]" and the button is off (decision 2026-12-07).
 - **AC:** reports are stored with what the job looked like at that moment; reported closed or ineligible jobs disappear for that user.
 
 ### F15. Product metrics (privacy-friendly)

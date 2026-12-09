@@ -18,6 +18,8 @@ interface StoredReport {
   jobId: string;
   problem: Problem;
   at: string;
+  /** Filed by the signed-in user (the seed reports are other people's). */
+  mine?: boolean;
 }
 
 interface ReportsState {
@@ -88,6 +90,11 @@ export function isHiddenByReport(jobId: string): boolean {
   return load().hidden.includes(jobId);
 }
 
+/** When the signed-in user reported this job (`Job.reported_at`), undefined when they have not. */
+export function myReportedAt(jobId: string): string | undefined {
+  return load().reports.find((r) => r.mine === true && r.jobId === jobId)?.at;
+}
+
 function requireJob(id: string): NonNullable<ReturnType<typeof jobById>> {
   const record = jobById(id);
   if (!record) throw new ApiError(404, "not_found", "Job not found.");
@@ -102,7 +109,7 @@ export function handleGetApplyKit(id: string): ApplyKit {
   const record = requireJob(id);
   const hasQuestions = jobRecords.indexOf(record) % 2 === 1;
   return {
-    job: record.job,
+    job: withReportedAt(record.job),
     official_url: record.job.source.url,
     meets: [
       { kind: "skill", label: "Go, PostgreSQL, AWS, gRPC, Terraform" },
@@ -124,15 +131,23 @@ export function handleGetApplyKit(id: string): ApplyKit {
   };
 }
 
+/** A job as the signed-in user sees it: with `reported_at` once they reported it. */
+export function withReportedAt<T extends Job>(job: T): T {
+  const at = myReportedAt(job.id);
+  return at ? { ...job, reported_at: at } : job;
+}
+
 /** `POST /v1/jobs/{id}/reports`: a new report reopens a closed group, like the real API. */
 export function handleCreateReport(id: string, body: CreateBody): ReportFiled {
   requireJob(id);
   const current = load();
+  // One report per user per job, as the API's unique index says.
+  if (myReportedAt(id)) throw new ApiError(409, "already_reported", "You already reported this job.");
   const hidden = HIDING_PROBLEMS.includes(body.problem);
   const outcomes = { ...current.outcomes };
   Reflect.deleteProperty(outcomes, id);
   save({
-    reports: [...current.reports, { jobId: id, problem: body.problem, at: new Date().toISOString() }],
+    reports: [...current.reports, { jobId: id, problem: body.problem, at: new Date().toISOString(), mine: true }],
     hidden: hidden && !current.hidden.includes(id) ? [...current.hidden, id] : current.hidden,
     outcomes,
   });

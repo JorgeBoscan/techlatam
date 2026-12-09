@@ -97,6 +97,7 @@ The render has two separate layouts: `tl-only-d` (desktop, above 640 px) and `tl
 |---|------|---------------------------------|-----|------|------|--------|
 | 49 | No transitions or animations are declared | no `transition` or `@keyframes` in the source | n/a | n/a | n/a | pass |
 | 50 | Current item: Today is `aria-current="page"` with a 2 px `accent` underline and 600 weight in the header (1440), and the accent-text tab on a phone, while the job page is open | `nav aria-label="Main"` first `a` (`font-weight:600; border-bottom:2px solid accent`); `nav.tl-only-p` first `a` | d390 | d1440 | d390D, dDark | pass (WP15): `isNavActive` makes Today current on `/jobs`; header underline measured 2 px accent at weight 600, phone tab colour equal to `text-accent-text`, exactly one current item (`interactions/job-detail.spec.ts`, unit test in `nav-items.test.ts`) |
+| 51 | Reported state under the card: "You reported this job on [date]" (date per locale, 14 px, `accent-text`) and the "Report this job" button disabled | not drawn | `reported-390` | `reported-1440` | `reported-390-dark`, `reported-1440-dark` | added element, built from the existing "Something wrong?" row (maintainer decision 2026-12-07: one report per person per job); pass: screenshots checked 2026-12-09 (390 and 1440, light and dark) |
 
 ## Allowed differences
 

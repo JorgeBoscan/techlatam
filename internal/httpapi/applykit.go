@@ -15,7 +15,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 )
 
-// maxReportBody caps a report or resolve request: a problem and a 500-character note.
+// maxReportBody caps a report or resolve request: a problem or an outcome.
 const maxReportBody = 4 << 10
 
 // KitService builds a job's Apply kit. *applykit.Service implements it.
@@ -25,7 +25,7 @@ type KitService interface {
 
 // ReportsService files and reviews job reports. *reports.Service implements it.
 type ReportsService interface {
-	File(ctx context.Context, userID, jobID uuid.UUID, problem, note string) (reports.Filed, error)
+	File(ctx context.Context, userID, jobID uuid.UUID, problem string) (reports.Filed, error)
 	ListGroups(ctx context.Context, open bool) ([]reports.Group, error)
 	Resolve(ctx context.Context, adminID, jobID uuid.UUID, outcome string) error
 }
@@ -110,7 +110,7 @@ func (s *Server) CreateJobReport(w http.ResponseWriter, r *http.Request, jobID o
 		return
 	}
 
-	filed, err := s.reports.File(r.Context(), id.UserID, jobID, string(body.Problem), deref(body.Note))
+	filed, err := s.reports.File(r.Context(), id.UserID, jobID, string(body.Problem))
 	if err != nil {
 		writeReportError(w, r, err)
 
@@ -140,7 +140,9 @@ func decodeBody(w http.ResponseWriter, r *http.Request, into any) bool {
 func writeReportError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, reports.ErrInvalid):
-		writeError(w, http.StatusBadRequest, "bad_request", "The problem or the note is not valid.")
+		writeError(w, http.StatusBadRequest, "bad_request", "The problem is not valid.")
+	case errors.Is(err, reports.ErrAlreadyReported):
+		writeError(w, http.StatusConflict, "already_reported", "You already reported this job.")
 	case errors.Is(err, reports.ErrLimit):
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "You have sent the most reports allowed today.")
 	case errors.Is(err, reports.ErrNoReports):

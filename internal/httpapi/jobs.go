@@ -220,6 +220,8 @@ func toJob(it jobs.Item) (Job, bool) {
 		job.DiscardReason = &it.Reason
 	}
 
+	job.ReportedAt = it.ReportedAt
+
 	return job, true
 }
 
