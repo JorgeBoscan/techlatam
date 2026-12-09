@@ -268,7 +268,8 @@ test("the layout follows the source: h1 size and tracking, order, grid, 44 px co
   } else {
     expect(stageBox.x).toBeGreaterThan(h1Box.x);
     expect(stageBox.height).toBeGreaterThanOrEqual(600);
-    const text = await h1.evaluate((el) => el.parentElement?.getBoundingClientRect().width ?? 0);
+    // The text column is the h1's grandparent: the h1 sits in the column's middle wrapper (MainBg.dc.html .tl-hmid).
+    const text = await h1.evaluate((el) => el.parentElement?.parentElement?.getBoundingClientRect().width ?? 0);
     expect(text / stageBox.width).toBeCloseTo(1.05, 1);
   }
   const play = await toggleButton(page).boundingBox();

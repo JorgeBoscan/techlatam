@@ -12,7 +12,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { webApplicationJsonLd } from "@/components/seo/structured-data";
 import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale } from "@/i18n/locales";
-import { publishedCountries } from "@/lib/country-stats";
+import { allCountries, publishedCountries } from "@/lib/country-stats";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 import { sortCountriesForIndex } from "./countries/sort-countries";
@@ -60,7 +60,11 @@ export default async function LandingPage({
       <LandingWhy locale={locale} />
       {/* No published country (a deploy build has no country numbers yet): no empty band on the landing. */}
       {publishedCountries().length > 0 ? (
-        <LandingCountriesTeaser locale={locale} countries={sortCountriesForIndex(locale, publishedCountries())} />
+        <LandingCountriesTeaser
+          locale={locale}
+          countries={sortCountriesForIndex(locale, publishedCountries())}
+          total={allCountries().length}
+        />
       ) : null}
       <LandingFaq locale={locale} />
       <LandingFinalCta locale={locale} />

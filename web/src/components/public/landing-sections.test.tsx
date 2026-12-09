@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { type Locale, SUPPORTED_LOCALES as LOCALES } from "@/i18n/locales";
-import { publishedCountries } from "@/lib/country-stats";
+import { allCountries, publishedCountries } from "@/lib/country-stats";
 
 import { LandingConnectAi } from "./landing-connect-ai";
 import { LandingCountriesTeaser } from "./landing-countries";
@@ -36,7 +36,7 @@ function landingMarkup(locale: Locale): string {
       <LandingHowItWorks locale={locale} />
       <LandingConnectAi locale={locale} />
       <LandingWhy locale={locale} />
-      <LandingCountriesTeaser locale={locale} countries={publishedCountries()} />
+      <LandingCountriesTeaser locale={locale} countries={publishedCountries()} total={allCountries().length} />
       <LandingFaq locale={locale} />
       <LandingFinalCta locale={locale} />
     </>,

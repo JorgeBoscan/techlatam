@@ -18,7 +18,7 @@ const ITEMS = {
 
 export function LandingFaq({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <section id="faq" className="scroll-mt-[84px] bg-bg">
+    <section id="faq" className="scroll-mt-[84px] border-y border-border bg-panel">
       <div className="mx-auto box-content flex max-w-[820px] flex-col gap-5 px-6 py-14 min-[821px]:py-[88px]">
         <h2 className={H2_CLASS}>{t(locale, "landing", "faq.heading")}</h2>
         {ITEM_KEYS.map((key) => (

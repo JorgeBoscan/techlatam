@@ -80,7 +80,27 @@
 
 .htext {
   grid-area: text;
-  align-self: center;
+  align-self: stretch;
+}
+
+/* MainBg.dc.html: dot grid behind the hero card, faded towards the edges (currentColor is opaque). */
+.dots {
+  background-image: radial-gradient(var(--color-pattern-line) 1.1px, transparent 1.4px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, currentcolor 15%, transparent 72%);
+}
+
+/* The accent glow behind the globe, over the panel. */
+.herocard {
+  background: radial-gradient(circle at 76% 48%, var(--color-hero-glow) 0, transparent 42%), var(--color-panel);
+}
+
+/* The checks row as a footer strip that lines up with the stage's controls bar (8 + 44 + 8 + 1 = 61 px). */
+.hfoot {
+  min-height: 61px;
+  margin: 0 -40px;
+  padding: 8px 40px;
+  border-top: 1px solid var(--color-border);
 }
 
 .hstage {
@@ -100,7 +120,12 @@
 
 @media (width <= 1000px) {
   .htext {
-    padding: 40px 32px !important;
+    padding: 32px 32px 0 !important;
+  }
+
+  .hfoot {
+    margin: 0 -32px;
+    padding: 8px 32px;
   }
 
   .h1 {
@@ -134,6 +159,17 @@
 
   .htext {
     padding: 0 !important;
+  }
+
+  .hfoot {
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+    min-height: 0;
+  }
+
+  .hmid {
+    padding: 24px 0 !important;
   }
 
   .hstage {

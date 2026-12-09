@@ -33,10 +33,10 @@ const PANEL_PATTERN: Record<CardKey, CSSProperties> = {
 
 export function LandingWhy({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <section aria-label={t(locale, "landing", "why.eyebrow")} className="bg-bg">
+    <section aria-label={t(locale, "landing", "why.eyebrow")} className="border-y border-border bg-panel">
       <div className={`${SECTION_INNER} gap-9`}>
         <SectionHeading eyebrow={t(locale, "landing", "why.eyebrow")} heading={t(locale, "landing", "why.heading")} />
-        <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
+        <div className="grid grid-cols-1 gap-5 min-[641px]:grid-cols-2 min-[1001px]:grid-cols-4">
           {CARD_KEYS.map((key) => (
             <WhyCard key={key} locale={locale} cardKey={key} />
           ))}

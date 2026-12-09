@@ -171,3 +171,6 @@ export function* globePointSlices(): Generator<void, Float32Array> {
   });
   return new Float32Array(data);
 }
+
+/** Latin America's point test, for the landing's countries map. */
+export const inLatam = (lon: number, lat: number): boolean => inside(lon, lat, LATAM_SHAPE);

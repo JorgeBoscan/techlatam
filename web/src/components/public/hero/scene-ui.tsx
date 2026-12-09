@@ -64,7 +64,7 @@ export function SceneFrame({
 }): React.ReactElement {
   return (
     <div
-      className={`absolute top-[60px] right-4 bottom-[76px] left-4 flex flex-col items-center gap-3 ${justify === "end" ? "justify-end" : "justify-center"}`}
+      className={`absolute top-[84px] right-4 bottom-[76px] left-4 flex flex-col items-center gap-3 ${justify === "end" ? "justify-end" : "justify-center"}`}
     >
       {children}
     </div>
