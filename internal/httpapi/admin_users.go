@@ -36,6 +36,7 @@ type AdminUsersService interface {
 	Suggest(ctx context.Context, admin uuid.UUID, prefix string, limit int) ([]store.SuggestUserEmailsRow, error)
 	Ban(ctx context.Context, actor auth.Identity, target uuid.UUID, reason string) (account.BanResult, error)
 	Unban(ctx context.Context, actor auth.Identity, target uuid.UUID, reason string) (store.AdminGetUserRow, error)
+	Reset(ctx context.Context, actor auth.Identity, target uuid.UUID) (account.ResetResult, error)
 }
 
 // AdminUsersLimits are the email suggestion limits: results per request and requests per admin per minute.
@@ -54,7 +55,7 @@ type adminUsers struct {
 	limiters map[uuid.UUID]*rate.Limiter
 }
 
-// WithAdminUsers turns on the admin Users routes: list, email suggestions, ban and unban.
+// WithAdminUsers turns on the admin Users routes: list, email suggestions, ban, unban and reset.
 func WithAdminUsers(svc AdminUsersService, limits AdminUsersLimits) ServerOption {
 	return func(s *Server) {
 		s.users = &adminUsers{svc: svc, limits: limits, limiters: map[uuid.UUID]*rate.Limiter{}}
@@ -223,6 +224,26 @@ func (s *Server) AdminUnbanUser(w http.ResponseWriter, r *http.Request, target u
 	}
 
 	writeJSON(w, AdminUnbanResult{User: adminUserRowBody(row)})
+}
+
+// AdminResetUser deletes everything an account holds and keeps the account.
+func (s *Server) AdminResetUser(w http.ResponseWriter, r *http.Request, target uuid.UUID) {
+	if s.users == nil {
+		notImplemented(w)
+
+		return
+	}
+
+	actor, _ := auth.FromContext(r.Context())
+
+	res, err := s.users.svc.Reset(r.Context(), actor, target)
+	if err != nil {
+		writeUsersError(w, r, err)
+
+		return
+	}
+
+	writeJSON(w, AdminResetResult{User: adminUserRowBody(res.User)})
 }
 
 // readReason decodes {"reason": "..."} (no other field) and writes the 400 itself when it cannot.

@@ -134,3 +134,99 @@ test("the search field is 265 px wide, as the render's default input, and an ema
   expect(lines).toBe(1);
   await expectNoHorizontalPageScroll(page);
 });
+
+// Reset account (v0-30): no render shows it, so it is the reason dialog's frame with an email field. Another account
+// ends in the page's status line; the admin's own account lands on onboarding.
+test("reset another account: the dialog is accessible, holds focus, and the button waits for the exact email", async ({
+  page,
+}) => {
+  const email = "ana.sample@example.test";
+  await page.goto("/en/admin/users");
+  await page.getByRole("button", { name: `Actions for ${email}` }).click();
+  const card = page.getByRole("region", { name: "User actions" });
+  const trigger = card.getByRole("button", { name: "Reset account" });
+  await trigger.click();
+
+  const dialog = page.getByRole("dialog", { name: `Reset ${email}?` });
+  const input = dialog.getByLabel("Type the email to confirm");
+  const reset = dialog.getByRole("button", { name: "Reset", exact: true });
+  await expect(input).toBeFocused();
+  await expect(reset).toBeDisabled();
+  await expectNoAccessibilityViolations(page);
+  await expectNoHorizontalPageScroll(page);
+
+  for (let i = 0; i < 6; i += 1) {
+    await page.keyboard.press("Tab");
+    await expect(dialog.locator(":focus")).toHaveCount(1); // Tab never leaves the dialog
+  }
+
+  await input.fill(email.toUpperCase());
+  await expect(reset).toBeDisabled();
+  await input.fill(email);
+  await expect(reset).toBeEnabled();
+  await expectNoAccessibilityViolations(page);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await dialog.getByLabel("Type the email to confirm").fill(email);
+  await dialog.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(`${email} was reset.`)).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/admin\/users/);
+});
+
+test("reset the admin's own account: the admin lands on onboarding and stays signed in", async ({ page }, testInfo) => {
+  const email = "admin.sample@example.test";
+  await page.goto("/en/admin/users");
+  // Mock mode stores no refresh token of its own; seed one (the real key, src/lib/auth/stored-session.ts) to prove the
+  // reset never touches it. It is inert here: only real mode reads it.
+  await page.evaluate(() => {
+    window.localStorage.setItem("techlatam.refresh_token", "e2e-refresh-token");
+  });
+  await page.getByRole("button", { name: `Actions for ${email}` }).click();
+  await page.getByRole("region", { name: "User actions" }).getByRole("button", { name: "Reset account" }).click();
+  const dialog = page.getByRole("dialog", { name: `Reset ${email}?` });
+  await dialog.getByLabel("Type the email to confirm").fill(email);
+  await dialog.getByRole("button", { name: "Reset", exact: true }).click();
+  await page.waitForURL((url) => url.pathname.startsWith("/en/onboarding"));
+  expect(new URL(page.url()).pathname).toMatch(/^\/en\/onboarding/);
+
+  // Still signed in: nothing sends the admin to sign-in within a short wait, the signed-in app shell is there, and the
+  // refresh token is untouched. (The mock admin keeps a profile, so onboarding may move on to Today: also signed in.)
+  await expect(page.waitForURL(/\/sign-in/, { timeout: 1500 })).rejects.toThrow(); // no sign-in redirect arrives
+  expect(new URL(page.url()).pathname).not.toContain("/sign-in");
+  // The signed-in header's menu button: the avatar ("<initial> — Account menu") on desktop, the header's exact "Open
+  // menu" on phone (exact, so the bottom nav's "Menu — Open menu" doesn't match).
+  const headerMenu =
+    testInfo.project.name === "phone"
+      ? page.getByRole("button", { name: "Open menu", exact: true })
+      : page.getByRole("button", { name: "Account menu" });
+  await expect(headerMenu).toBeVisible();
+  expect(await page.evaluate(() => window.localStorage.getItem("techlatam.refresh_token"))).toBe("e2e-refresh-token");
+});
+
+test("the reset dialog's title breaks inside a long email, so the close button stays inside the dialog", async ({
+  page,
+}) => {
+  const email = "lucia.fernandez@example.test"; // the longest email in the mock list
+  await page.goto("/en/admin/users");
+  await page.getByRole("button", { name: `Actions for ${email}` }).click();
+  await page.getByRole("region", { name: "User actions" }).getByRole("button", { name: "Reset account" }).click();
+  const dialog = page.getByRole("dialog", { name: `Reset ${email}?` });
+  await expect(dialog).toBeVisible();
+
+  const viewport = page.viewportSize()?.width ?? 0;
+  const close = await dialog.getByRole("button", { name: "Close" }).boundingBox();
+  const frame = await dialog.boundingBox();
+  expect(close).not.toBeNull();
+  expect(frame).not.toBeNull();
+  // Fully inside the viewport and inside the dialog's own padding, not pushed to or past its edge.
+  expect(close?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((close?.x ?? viewport) + (close?.width ?? viewport)).toBeLessThanOrEqual(viewport);
+  expect((close?.x ?? 0) + (close?.width ?? 0)).toBeLessThanOrEqual((frame?.x ?? 0) + (frame?.width ?? 0) - 12);
+  const widths = await dialog.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(widths.scroll).toBe(widths.client);
+});

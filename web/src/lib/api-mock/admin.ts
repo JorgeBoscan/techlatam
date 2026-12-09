@@ -55,18 +55,22 @@ interface MockUser {
 /** Small on purpose: three pages of it exercise the cursor, and one row of each status exercises every state. */
 const PAGE_SIZE = 8;
 const MAX_REASON = 500;
+/** The admin the mock session is signed in as (`fixtures/users.ts`), so a self-reset is a self-reset. */
+const MOCK_SESSION_ADMIN_ID = "00000000-0000-4000-8000-000000000102";
 
 interface SeedOptions extends Partial<Omit<MockUser, "row">> {
+  /** Replaces the numbered id: the mock session's own admin account must be the one row with that id. */
+  id?: string;
   /** [saved, applied]; `null` for an account that has not used the website. */
   counts?: [number, number] | null;
 }
 
 function seedUser(n: number, email: string, status: AdminUserRow["status"], options: SeedOptions = {}): MockUser {
-  const { counts = [12, 3], ...extra } = options;
+  const { counts = [12, 3], id, ...extra } = options;
   const day = String(30 - n).padStart(2, "0");
   return {
     row: {
-      id: `00000000-0000-4000-8000-0000000002${String(n).padStart(2, "0")}`,
+      id: id ?? `00000000-0000-4000-8000-0000000002${String(n).padStart(2, "0")}`,
       email,
       status,
       signed_up_at: `2026-11-${day}T10:00:00.000Z`,
@@ -83,7 +87,7 @@ function seedUsers(): MockUser[] {
     seedUser(1, "valentina.rojas@example.test", "active"),
     seedUser(2, "diego.martinez@example.test", "waitlist", { counts: null }),
     seedUser(3, "mateo.silva@example.test", "banned", { before: "active" }),
-    seedUser(4, "admin.sample@example.test", "active", { admin: true }),
+    seedUser(4, "admin.sample@example.test", "active", { admin: true, id: MOCK_SESSION_ADMIN_ID }),
     seedUser(5, "camila.ortiz@example.test", "active", { noSignOut: true }),
     seedUser(6, "andres.perez@example.test", "paused", { counts: [4, 1] }),
     seedUser(7, "ana.sample@example.test", "active"),
@@ -190,4 +194,12 @@ export function handleUnbanAdminUser(
   user.row = { ...user.row, status: user.before ?? "active" };
   delete user.before;
   return { user: user.row };
+}
+
+/** `POST /v1/admin/users/{id}/reset`: any account, the caller's included; the mock holds no data to delete. */
+export function handleResetAdminUser(
+  id: string,
+): operations["adminResetUser"]["responses"][200]["content"]["application/json"] {
+  requireAdmin();
+  return { user: findUser(id).row };
 }

@@ -3,18 +3,36 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type * as NextNavigation from "next/navigation";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
 import { handleBanAdminUser } from "@/lib/api-mock/admin";
+import { SESSION_HINT_KEY, writeSessionHint } from "@/lib/auth/session-hint";
+import type * as SessionTokens from "@/lib/auth/session-tokens";
+import { clear as clearSessionTokens } from "@/lib/auth/session-tokens";
+import { REFRESH_TOKEN_KEY } from "@/lib/auth/stored-session";
 
 import { AdminUsers } from "./admin-users";
 
-function renderUsers(locale: "en" | "es" | "pt" = "en") {
+// Wrapped, not replaced: only to see whether a self-reset ever forgets the sign-in (it must not).
+vi.mock("@/lib/auth/session-tokens", async (importOriginal) => {
+  const actual = await importOriginal<typeof SessionTokens>();
+  return { ...actual, clear: vi.fn(actual.clear) };
+});
+
+const replaceMock = vi.fn();
+// `useRouter` needs the app router, which jsdom has not; everything else (`notFound`) stays real.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof NextNavigation>()),
+  useRouter: () => ({ replace: replaceMock }),
+}));
+
+function renderUsers(locale: "en" | "es" | "pt" = "en", client = new QueryClient()) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <AdminUsers locale={locale} />
     </QueryClientProvider>,
   );
@@ -93,6 +111,7 @@ beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
   // jsdom has no layout, so no scrollIntoView.
   scrollIntoView.mockClear();
+  replaceMock.mockClear();
   Element.prototype.scrollIntoView = scrollIntoView;
   resetMockState();
   setMockLatencyMs(0);
@@ -117,7 +136,7 @@ describe("AdminUsers, the page", () => {
   it("builds none of what the brief leaves out: no cap, Let in, Reset, Open profile, Pause or Revoke", async () => {
     renderUsers();
     await loaded();
-    for (const label of [/user cap/i, /let in/i, /reset/i, /open profile/i, /^pause$/i, /revoke/i]) {
+    for (const label of [/user cap/i, /let in/i, /reset cv/i, /open profile/i, /^pause$/i, /revoke/i]) {
       expect(screen.queryByText(label)).toBeNull();
     }
   });
@@ -343,7 +362,7 @@ describe("AdminUsers, the User actions card and the reason dialog", () => {
     expect(document.activeElement).toBe(actionsButton("mateo.silva@example.test"));
   });
 
-  it("offers only Ban for an active row and only Unban for a banned one, and nothing the brief leaves out", async () => {
+  it("offers Ban (Unban on a banned row) and Reset account, and nothing the brief leaves out", async () => {
     const user = userEvent.setup();
     renderUsers();
     await loaded();
@@ -352,9 +371,9 @@ describe("AdminUsers, the User actions card and the reason dialog", () => {
       within(actionsCard())
         .getAllByRole("button")
         .map((button) => button.textContent);
-    expect(names()).toStrictEqual(["Ban"]);
+    expect(names()).toStrictEqual(["Ban", "Reset account"]);
     await user.click(actionsButton("mateo.silva@example.test"));
-    expect(names()).toStrictEqual(["Unban"]);
+    expect(names()).toStrictEqual(["Unban", "Reset account"]);
   });
 
   it("Ban from the card sends the ban request for that user's id, with the reason", async () => {
@@ -593,5 +612,104 @@ describe("AdminUsers, the User actions card and the reason dialog", () => {
     await waitFor(() => {
       expect(screen.queryByRole("table")).toBeNull();
     });
+  });
+});
+
+const ANA = "ana.sample@example.test";
+const SELF = "admin.sample@example.test"; // the mock session's own account
+
+async function openResetDialog(user: ReturnType<typeof userEvent.setup>, email: string): Promise<HTMLElement> {
+  await user.click(actionsButton(email));
+  await user.click(
+    await within(await screen.findByRole("region", { name: "User actions" })).findByRole("button", {
+      name: "Reset account",
+    }),
+  );
+  return screen.findByRole("dialog", { name: `Reset ${email}?` });
+}
+
+async function confirmReset(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, typed: string) {
+  await user.type(within(dialog).getByLabelText("Type the email to confirm"), typed);
+  await user.click(within(dialog).getByRole("button", { name: "Reset" }));
+}
+
+describe("AdminUsers, Reset account", () => {
+  it("resets another account: the dialog closes, the status line says so, nothing navigates", async () => {
+    const user = userEvent.setup();
+    renderUsers();
+    await loaded();
+    const dialog = await openResetDialog(user, ANA);
+    await confirmReset(user, dialog, ANA);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByText(`${ANA} was reset.`).getAttribute("role")).toBe("status");
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the dialog is cancelled, and a case-changed email never enables Reset", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(apiClient, "request");
+    renderUsers();
+    await loaded();
+    spy.mockClear();
+    const dialog = await openResetDialog(user, ANA);
+    await user.type(within(dialog).getByLabelText("Type the email to confirm"), ANA.toUpperCase());
+    expect(within(dialog).getByRole("button", { name: "Reset" }).hasAttribute("disabled")).toBe(true);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(spy.mock.calls.filter(([path]) => path.endsWith("/reset"))).toHaveLength(0);
+  });
+
+  it("returns focus to the Reset account button when the dialog is closed with Escape", async () => {
+    const user = userEvent.setup();
+    renderUsers();
+    await loaded();
+    await openResetDialog(user, ANA);
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(actionsCard()).getByRole("button", { name: "Reset account", hidden: true }),
+      );
+    });
+  });
+
+  it("resets the signed-in admin's own account: cache and draft dropped, still signed in, then onboarding, by id", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient();
+    const clear = vi.spyOn(client, "clear");
+    window.sessionStorage.setItem("tl.profileDraft", "{}");
+    window.localStorage.setItem(REFRESH_TOKEN_KEY, "refresh-token-of-the-admin");
+    writeSessionHint({ email: SELF, role: "admin" });
+    const hint = window.localStorage.getItem(SESSION_HINT_KEY);
+    expect(hint).not.toBeNull();
+    vi.mocked(clearSessionTokens).mockClear();
+    renderUsers("en", client);
+    await loaded();
+    const dialog = await openResetDialog(user, SELF);
+    await confirmReset(user, dialog, SELF);
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith("/en/onboarding");
+    });
+    expect(clear).toHaveBeenCalled();
+    expect(window.sessionStorage.getItem("tl.profileDraft")).toBeNull();
+    // The admin stays signed in: the refresh token and the header hint are still there, and no sign-out ran.
+    expect(window.localStorage.getItem(REFRESH_TOKEN_KEY)).toBe("refresh-token-of-the-admin");
+    expect(window.localStorage.getItem(SESSION_HINT_KEY)).toBe(hint);
+    expect(clearSessionTokens).not.toHaveBeenCalled();
+    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+    window.localStorage.removeItem(SESSION_HINT_KEY);
+  });
+
+  it("keeps the dialog open and says so when the server refuses", async () => {
+    const user = userEvent.setup();
+    setMockRouteFailure("POST /v1/admin/users/{id}/reset", { status: 500, code: "internal" });
+    renderUsers();
+    await loaded();
+    const dialog = await openResetDialog(user, ANA);
+    await confirmReset(user, dialog, ANA);
+    expect(await within(dialog).findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 });

@@ -14,8 +14,9 @@ import type { RowAction } from "./users-table";
  * AdminUsers.dc.html "User actions" card: a `.tl-card` with a 10 px column, the 18 px `h2`, and a wrapping row of
  * secondary page buttons (gap 8). It acts on the user picked in the table, whose email it shows under the title (the
  * render shows none). Ban takes the render's Pause slot and Unban replaces it on a banned account; Reset 30-day CV
- * limit, Open profile, Pause and Revoke all tokens are not built, so they are not listed. Picking a row moves focus to the
- * heading; the button is where focus returns when the reason dialog closes.
+ * limit, Open profile, Pause and Revoke all tokens are not built, so they are not listed. Reset account (no render
+ * shows it) is a second button in the same row with the same danger treatment. Picking a row moves focus to the
+ * heading; the button is where focus returns when its dialog closes.
  */
 export function UserActionsCard({
   locale,
@@ -23,6 +24,7 @@ export function UserActionsCard({
   focusRequested,
   onFocused,
   onAction,
+  onReset,
 }: {
   readonly locale: Locale;
   readonly row: AdminUserRow;
@@ -30,6 +32,7 @@ export function UserActionsCard({
   readonly focusRequested: boolean;
   readonly onFocused: () => void;
   readonly onAction: (row: AdminUserRow, action: RowAction, trigger: HTMLElement | null) => void;
+  readonly onReset: (row: AdminUserRow, trigger: HTMLElement | null) => void;
 }): ReactElement {
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -41,6 +44,7 @@ export function UserActionsCard({
     onFocused();
   }, [focusRequested, onFocused]);
   const trigger = useRef<HTMLButtonElement>(null);
+  const resetTrigger = useRef<HTMLButtonElement>(null);
   const action: RowAction = row.status === "banned" ? "unban" : "ban";
   return (
     <section aria-labelledby={titleId} className={CARD}>
@@ -59,6 +63,16 @@ export function UserActionsCard({
             className={`${PAGE_SECONDARY_BUTTON} ${action === "ban" ? "border-danger! text-danger!" : ""}`}
           >
             {t(locale, "admin", action === "ban" ? "users.ban" : "users.unban")}
+          </button>
+          <button
+            ref={resetTrigger}
+            type="button"
+            onClick={() => {
+              onReset(row, resetTrigger.current);
+            }}
+            className={`${PAGE_SECONDARY_BUTTON} border-danger! text-danger!`}
+          >
+            {t(locale, "admin", "users.reset")}
           </button>
         </div>
       </div>

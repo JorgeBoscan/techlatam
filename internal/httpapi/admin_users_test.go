@@ -460,14 +460,14 @@ func TestAdminUsers_EveryActionIsAudited(t *testing.T) {
 	}
 }
 
-// The four routes are admin routes the authorization sweep covers, and they stay open while the service is paused.
+// The five routes are admin routes the authorization sweep covers, and they stay open while the service is paused.
 func TestAdminUsers_RoutesAreInTheSweepAndOpenWhilePaused(t *testing.T) {
 	_, routes := NewHandler(NewServer(nil))
 	admin := adminRoutes(t, routes)
 
 	want := []string{
 		"GET /v1/admin/users", "GET /v1/admin/users/suggest", "POST /v1/admin/users/{id}/ban",
-		"POST /v1/admin/users/{id}/unban",
+		"POST /v1/admin/users/{id}/unban", "POST /v1/admin/users/{id}/reset",
 	}
 	for _, w := range want {
 		if !routeExists(admin, w) {
@@ -477,5 +477,57 @@ func TestAdminUsers_RoutesAreInTheSweepAndOpenWhilePaused(t *testing.T) {
 		if !pauseAllowlist[w] {
 			t.Errorf("%s is not on the kill-switch allowlist: an admin could not ban while paused", w)
 		}
+	}
+}
+
+// A reset deletes the account's data and answers with the account; it works on the caller's own account, refuses an
+// unknown one with 404, and is audited as user.reset.
+func TestAdminReset_DeletesTheDataKeepsTheAccountAndAudits(t *testing.T) {
+	a := newUsersAPI(t, 30)
+	admin := a.signIn("dev-admin", auth.DevAdminEmail)
+	user := a.signIn("dev-user", auth.DevUserEmail)
+	a.exec("INSERT INTO user_prefs (user_id) VALUES ($1), ($2)", user, admin)
+
+	rec := a.send("dev-admin", http.MethodPost, banPath(user, "reset"), "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("reset = %d %s", rec.Code, rec.Body)
+	}
+
+	var res AdminResetResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.User.Id != user ||
+		res.User.Email != auth.DevUserEmail || res.User.Status != AdminUserRowStatusActive {
+		t.Fatalf("reset result = %+v, %v", res, err)
+	}
+
+	count := func(id uuid.UUID) (n int) {
+		if err := a.pool.QueryRow(context.Background(), "SELECT count(*) FROM user_prefs WHERE user_id = $1", id).
+			Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+
+		return n
+	}
+	if count(user) != 0 || count(admin) != 1 {
+		t.Fatalf("user_prefs rows: target %d, other %d; want 0 and 1", count(user), count(admin))
+	}
+
+	if rec = a.send("dev-user", http.MethodGet, "/v1/me", ""); rec.Code != http.StatusOK {
+		t.Fatalf("the reset account can no longer sign in: %d", rec.Code)
+	}
+
+	if rec = a.send("dev-admin", http.MethodPost, banPath(admin, "reset"), ""); rec.Code != http.StatusOK {
+		t.Fatalf("self reset = %d %s", rec.Code, rec.Body)
+	}
+
+	if rec = a.send("dev-admin", http.MethodPost, banPath(uuid.New(), "reset"), ""); rec.Code != http.StatusNotFound ||
+		codeOf(t, rec) != "not_found" {
+		t.Fatalf("unknown account = %d %s, want 404 not_found", rec.Code, rec.Body)
+	}
+
+	var n int
+	if err := a.pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM admin_audit WHERE admin_user_id = $1 AND action = 'user.reset'", admin).
+		Scan(&n); err != nil || n != 2 {
+		t.Fatalf("user.reset audit rows = %d, %v; want 2", n, err)
 	}
 }

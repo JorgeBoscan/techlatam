@@ -100,6 +100,16 @@ export function useBanAction(): UseMutationResult<AdminBanResult | { user: Admin
   });
 }
 
+/** `POST /v1/admin/users/{id}/reset`: deletes the account's data and keeps the account; the list is read again. */
+export function useResetAction(): UseMutationResult<{ user: AdminUserRow }, Error, { readonly id: string }> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: { readonly id: string }) =>
+      apiClient.request("/v1/admin/users/{id}/reset", "post", { params: { path: { id } } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_LIST_KEY }),
+  });
+}
+
 export type AdminReportList = operations["adminListReports"]["responses"][200]["content"]["application/json"];
 export type AdminReportGroup = AdminReportList["groups"][number];
 export type ReportsTab = "open" | "resolved";

@@ -111,6 +111,7 @@
     "actionsCard": "User actions",
     "ban": "Ban",
     "unban": "Unban",
+    "reset": "Reset account",
     "loading": "Loading users…",
     "empty": "No users match.",
     "shown": {
@@ -144,7 +145,17 @@
     "result": {
       "banned": "{email} is banned.",
       "unbanned": "{email} is unbanned.",
-      "signOutFailed": "Signing them out at the identity provider failed, but the account is still blocked."
+      "signOutFailed": "Signing them out at the identity provider failed, but the account is still blocked.",
+      "reset": "{email} was reset."
+    },
+    "resetDialog": {
+      "title": "Reset {email}?",
+      "deleted": "Deleted",
+      "deletedList": "Profile and preferences, settings, consents, tracked jobs and statuses, added jobs, reports, CV data and AI results, reviews, personal tokens and connected apps.",
+      "kept": "Kept",
+      "keptList": "The account and sign-in, role and status.",
+      "confirmLabel": "Type the email to confirm",
+      "confirm": "Reset"
     }
   },
   "navReports": "Job reports",

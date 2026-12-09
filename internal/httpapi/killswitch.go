@@ -27,6 +27,7 @@ var pauseAllowlist = map[string]bool{
 	"GET /v1/admin/users/suggest":     true,
 	"POST /v1/admin/users/{id}/ban":   true,
 	"POST /v1/admin/users/{id}/unban": true,
+	"POST /v1/admin/users/{id}/reset": true,
 }
 
 // KillSwitch answers 503 service_paused to every route outside pauseAllowlist while paused reports true. It never
