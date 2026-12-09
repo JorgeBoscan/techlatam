@@ -1,0 +1,8 @@
+key: remoteok
+kind: board
+host: remoteok.com
+rate: { requests: 1, per: 1s } # no published limit; the feed is one request (checked 2026-12-09)
+attribution: Remote OK # the credit its API notice requires (PRD §8.3); never its logo
+# A remote job with no place stays unknown, never Latin America.
+remote_without_place: unknown
+default_work_mode: remote # a remote-only board: every job is remote

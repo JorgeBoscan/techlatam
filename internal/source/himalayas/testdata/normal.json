@@ -1,0 +1,221 @@
+{
+ "comments": "21/08/2026: Cursor pagination is now available and is the preferred way to page through the feed. Pass the nextCursor value from each response back as ?cursor=. It is faster than offset and will never return the same job twice. The offset parameter is deprecated and will be removed in a future release. 13/03/2026: The API has been updated to include the companySlug field in the response.",
+ "updatedAt": 1796842960,
+ "offset": 0,
+ "limit": 20,
+ "totalCount": 123047,
+ "nextCursor": "MjAyNi0xMi0wOVQxODo1NDo0MC4xMTc4MTZafDI2Mjg0ODg",
+ "jobs": [
+  {
+   "title": "Reporter, Axios Tallahassee",
+   "excerpt": "The big picture: Axios is a growth-stage company dedicated to providing trustworthy, essential news in a format that res…",
+   "companyName": "Axios",
+   "companySlug": "axios",
+   "companyLogo": "https://cdn-images.himalayas.app/klq4l48pi9yqqaxqs1hzrdiyg98p",
+   "employmentType": "Full Time",
+   "minSalary": 75000,
+   "maxSalary": 110000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [
+    "United States"
+   ],
+   "timezoneRestrictions": [
+    -10,
+    -9,
+    -8,
+    -7,
+    -6,
+    -5,
+    14
+   ],
+   "categories": [
+    "Reporter",
+    "Local-News-Reporter",
+    "Journalist",
+    "News-Reporter"
+   ],
+   "parentCategories": [
+    "Content Creator"
+   ],
+   "description": "<p><strong>The big picture: </strong><a href=\"https://himalayas.app/companies/axios\">Axios</a> is a growth-stage company dedicated to providing trustworthy, essential news in a format that respects readers' time. We're hiring a reporter to cover Tallahassee, Florida as part of our growing local news…",
+   "pubDate": 1796842960,
+   "expiryDate": 1802026959,
+   "applicationLink": "https://himalayas.app/companies/axios/jobs/reporter-axios-tallahassee?utm_source=api",
+   "guid": "https://himalayas.app/companies/axios/jobs/reporter-axios-tallahassee"
+  },
+  {
+   "title": "Venha fazer parte da Lightfarm Studios (Artistas)",
+   "excerpt": "Sobre a Posição Estamos sempre em busca de pessoas talentosas para colaborar conosco com criatividade e inovação em noss…",
+   "companyName": "Lightfarm Studios",
+   "companySlug": "lightfarm-studios",
+   "companyLogo": "https://cdn-images.himalayas.app/7mlvxdz44dpo4hhdsa0bz6bhb4wt",
+   "employmentType": "Contractor",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "Brazil"
+   ],
+   "timezoneRestrictions": [
+    -5,
+    -4,
+    -3,
+    -2
+   ],
+   "categories": [
+    "Artist",
+    "Freelance-Artist",
+    "Visual-Artist"
+   ],
+   "parentCategories": [],
+   "description": "<h3>Sobre a Posição</h3><p>Estamos sempre em busca de pessoas talentosas para colaborar conosco com criatividade e inovação em nossos projetos. Se você deseja trabalhar na <a href=\"https://himalayas.app/companies/lightfarm-studios\">Lightfarm Studios</a> como freelancer ou até mesmo ser Lightfarmer, …",
+   "pubDate": 1796842780,
+   "expiryDate": 1802026779,
+   "applicationLink": "https://himalayas.app/companies/lightfarm-studios/jobs/venha-fazer-parte-da-lightfarm-studios-artistas?utm_source=api",
+   "guid": "https://himalayas.app/companies/lightfarm-studios/jobs/venha-fazer-parte-da-lightfarm-studios-artistas"
+  },
+  {
+   "title": "GTM Engineer",
+   "excerpt": "Thank you for considering Tailscale.  If this job description resonates with you, please apply.",
+   "companyName": "Tailscale",
+   "companySlug": "tailscale",
+   "companyLogo": "https://cdn-images.himalayas.app/n0vmg9tp78qhg66nn89x0bu43uyh",
+   "employmentType": "Full Time",
+   "minSalary": 112970,
+   "maxSalary": 141410,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "GBP",
+   "locationRestrictions": [
+    "United Kingdom"
+   ],
+   "timezoneRestrictions": [
+    0
+   ],
+   "categories": [
+    "GTM-Engineer",
+    "Sales-Engineer",
+    "Revenue-Operations-Engineer",
+    "Marketing-Operations-Engineer",
+    "Full-Stack-Engineer"
+   ],
+   "parentCategories": [
+    "Sales",
+    "Developer"
+   ],
+   "description": "<div class=\"content-intro\">\n<p>Thank you for considering <a href=\"https://himalayas.app/companies/tailscale\">Tailscale</a>. If this job description resonates with you, please apply. <em>Frequently cited statistics show that people who identify with historically marginalized groups are likely to appl…",
+   "pubDate": 1796842695,
+   "expiryDate": 1802026694,
+   "applicationLink": "https://himalayas.app/companies/tailscale/jobs/gtm-engineer?utm_source=api",
+   "guid": "https://himalayas.app/companies/tailscale/jobs/gtm-engineer"
+  },
+  {
+   "title": "Member of Technical Staff, Vulnerability Researcher",
+   "excerpt": "Job Title: Member of Technical Staff, Vulnerability Researcher Job Type: Full-time Location: Remote The Role We're build…",
+   "companyName": "micro1",
+   "companySlug": "micro1",
+   "companyLogo": "https://cdn-images.himalayas.app/91oa56akgt3qjqc1nh3uoruub40c",
+   "employmentType": "Full Time",
+   "minSalary": 240000,
+   "maxSalary": 400000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [],
+   "timezoneRestrictions": [],
+   "categories": null,
+   "parentCategories": [],
+   "description": "<p><strong>Job Title:</strong> Member of Technical Staff, Vulnerability Researcher</p><p><strong>Job Type:</strong> Full-time</p><h3>Location: Remote</h3><p></p><p><strong>The Role</strong></p><p><strong>We're building AI systems that push the frontier of what software can do. As a Member of Technic…",
+   "pubDate": 1796842642,
+   "expiryDate": 1802026641,
+   "applicationLink": "https://himalayas.app/companies/micro1/jobs/member-of-technical-staff-vulnerability-researcher?utm_source=api",
+   "guid": "https://himalayas.app/companies/micro1/jobs/member-of-technical-staff-vulnerability-researcher"
+  },
+  {
+   "title": "Customer Service Specialist",
+   "excerpt": "Über Livom Livom ist ein wachsendes Startup aus Amriswil, das modulare Premium-Sofas über eine eigene E-Commerce-Plattfo…",
+   "companyName": "Livom",
+   "companySlug": "livom",
+   "companyLogo": "https://cdn-images.himalayas.app/x2fnxmhtucxb6y2z7yxnob93cqs7",
+   "employmentType": "Full Time",
+   "minSalary": 2400,
+   "maxSalary": 3200,
+   "salaryPeriod": "monthly",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "EUR",
+   "locationRestrictions": [
+    "Germany"
+   ],
+   "timezoneRestrictions": [
+    1
+   ],
+   "categories": [
+    "Customer-Service",
+    "Customer-Support-Specialist"
+   ],
+   "parentCategories": [
+    "Customer Service"
+   ],
+   "description": "<h3>Über <a href=\"https://himalayas.app/companies/livom\">Livom</a>\n</h3><p><a href=\"https://himalayas.app/companies/livom\">Livom</a> ist ein wachsendes Startup aus Amriswil, das modulare Premium-Sofas über eine eigene E-Commerce-Plattform und Showrooms in fünf Ländern anbietet. Unsere Möbel sind so …",
+   "pubDate": 1796842627,
+   "expiryDate": 1802026626,
+   "applicationLink": "https://himalayas.app/companies/livom/jobs/customer-service-specialist?utm_source=api",
+   "guid": "https://himalayas.app/companies/livom/jobs/customer-service-specialist"
+  },
+  {
+   "title": "Reporter, Axios Tallahassee",
+   "excerpt": "The big picture: Axios is a growth-stage company dedicated to providing trustworthy, essential news in a format that res…",
+   "companyName": "Axios",
+   "companySlug": "axios",
+   "companyLogo": "https://cdn-images.himalayas.app/klq4l48pi9yqqaxqs1hzrdiyg98p",
+   "employmentType": "Full Time",
+   "minSalary": 75000,
+   "maxSalary": 110000,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Mid-level"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [
+    "United States"
+   ],
+   "timezoneRestrictions": [
+    -10,
+    -9,
+    -8,
+    -7,
+    -6,
+    -5,
+    14
+   ],
+   "categories": [
+    "Reporter",
+    "Local-News-Reporter",
+    "Journalist",
+    "News-Reporter"
+   ],
+   "parentCategories": [
+    "Content Creator"
+   ],
+   "description": "<p><strong>The big picture: </strong><a href=\"https://himalayas.app/companies/axios\">Axios</a> is a growth-stage company dedicated to providing trustworthy, essential news in a format that respects readers' time. We're hiring a reporter to cover Tallahassee, Florida as part of our growing local news…",
+   "pubDate": 1796842960,
+   "expiryDate": 1802026959,
+   "applicationLink": "https://himalayas.app/companies/axios/jobs/reporter-axios-tallahassee?utm_source=api",
+   "guid": "https://himalayas.app/companies/axios/jobs/reporter-axios-tallahassee"
+  }
+ ]
+}

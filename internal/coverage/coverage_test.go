@@ -136,8 +136,8 @@ func seedWorld(t *testing.T, pool *pgxpool.Pool) {
 	employer := s.company("Board Employer Co", "getonbrd", "discovered")
 	s.jobs(employer, "getonbrd", "open", 2, 0, nil)
 	// A board that is not enabled (no such site in the set): never counted.
-	other := s.company("Other Board Employer", "himalayas", "discovered")
-	s.jobs(other, "himalayas", "open", 3, 0, nil)
+	other := s.company("Other Board Employer", "arbeitnow", "discovered")
+	s.jobs(other, "arbeitnow", "open", 3, 0, nil)
 	// Disabled and discovered ATS companies with open jobs: never counted.
 	s.jobs(s.company("Disabled Co", "lever", "disabled"), "lever", "open", 1, 0, nil)
 	s.jobs(s.company("Discovered Co", "ashby", "discovered"), "ashby", "open", 1, 0, nil)

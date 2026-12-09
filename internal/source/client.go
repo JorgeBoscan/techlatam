@@ -282,7 +282,7 @@ func allowedHost(rawURL string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("parse url: %w", err)
 	}
-	if u.Scheme != "https" {
+	if u.Scheme != httpsScheme {
 		return "", fmt.Errorf("scheme %q is not https", u.Scheme)
 	}
 	if u.Hostname() == "" {
@@ -299,7 +299,7 @@ func (c *Client) checkRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirects {
 		return fmt.Errorf("stopped after %d redirects", maxRedirects)
 	}
-	if req.URL.Scheme != "https" {
+	if req.URL.Scheme != httpsScheme {
 		return fmt.Errorf("redirect to %s: scheme is not https", req.URL)
 	}
 	if req.URL.Hostname() != via[0].URL.Hostname() {

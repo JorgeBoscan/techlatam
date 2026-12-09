@@ -56,6 +56,21 @@ void test("an export where every absolute URL is the site's own canonical origin
   assert.equal(status, 0, `expected a clean exit, got stderr:\n${stderr}`);
 });
 
+// v0-28: an <a>/<area> href is navigation, not a load (NFR-005), so it passes; every load beside it still fails.
+void test("an external <a href> or <area href> passes the external-origin scan", () => {
+  const { status, stderr } = runScan("external-anchor");
+  assert.equal(status, 0, `expected a clean exit, got stderr:\n${stderr}`);
+});
+
+void test("an external <link rel=stylesheet>, <link rel=icon> and <img src> each fail, beside an allowed anchor", () => {
+  const { status, stderr } = runScan("external-link-loads");
+  assert.equal(status, 1);
+  assert.match(stderr, /external origin "https:\/\/styles\.example\.com\/site\.css"/);
+  assert.match(stderr, /external origin "https:\/\/icons\.example\.com\/favicon\.ico"/);
+  assert.match(stderr, /external origin "https:\/\/images\.example\.com\/x\.png"/);
+  assert.doesNotMatch(stderr, /anchor\.example\.com/);
+});
+
 void test("a planted middleware-manifest.json fails the server-runtime scan", () => {
   const { status, stderr } = runScan("server-runtime-leak");
   assert.equal(status, 1);

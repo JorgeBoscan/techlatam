@@ -1,0 +1,76 @@
+{
+ "apiVersion": "2.4.1",
+ "documentationUrl": "https://jobi.cy/apidocs",
+ "unifiedEndpoint": "https://jobicy.com/api/jobs",
+ "friendlyNotice": "Thanks for using Jobicy API! Please ensure Jobicy is clearly credited with a direct link to the source, and all application buttons redirect to the original job URL provided in this feed. That’s all! You might be building something amazing, we wish you the best of luck!",
+ "jobCount": 6,
+ "lastUpdate": "2026-12-09T12:03:36+00:00",
+ "nextCursor": "AwAAAABrGbPWAAAAAGsVHZwAAAAAAAKPGIgAAJ36tRu7R3J6ELdQgs4hxqqRqtA5omffrZ3pdzkUxl8C0e759XCebOQs6vVBT-CoEf3Fgdc7vCOwnfGyCkw",
+ "hasMore": true,
+ "appliedFilters": {
+  "count": 100,
+  "geo": "latam"
+ },
+ "jobs": [
+  {
+   "id": 168215,
+   "url": null,
+   "jobSlug": "168215-senior-software-engineer-36",
+   "jobTitle": "Invented job with no url",
+   "companySlug": "doximity",
+   "companyName": "Doximity",
+   "companyLogo": "https://jobicy.com/data/server-nyc0409/galaxy/mercury/2025/06/e71c16d6-221.jpg",
+   "jobIndustry": [
+    "Software Engineering"
+   ],
+   "jobType": [
+    "Full-Time"
+   ],
+   "jobTypeSlugs": [
+    "full-time"
+   ],
+   "jobLevelSlugs": [
+    "senior"
+   ],
+   "jobGeo": "LATAM,  Canada,  USA",
+   "jobLevel": "Senior",
+   "jobExcerpt": "Location: This role is remote in the United States, Canada, or some countries in South America. Visa sponsorship is not …",
+   "jobDescription": "<p><strong>Location</strong>: This role is remote in the United States, Canada, or some countries in South America.</p>\n<p><em><strong>Visa sponsorship is not available for this role. </strong></em></p>\n<p>At <a href=\"https://jobicy.com/company/doximity\" target=\"_blank\" rel=\"noopener\">Doximity</a>, …",
+   "pubDate": "2026-12-09T12:03:36+00:00",
+   "expiryDate": "2027-01-08T23:59:59+00:00",
+   "salaryMin": 165000,
+   "salaryMax": 227000,
+   "salaryCurrency": "USD",
+   "salaryPeriod": "yearly"
+  },
+  {
+   "id": 168201,
+   "url": "https://jobicy.com/jobs/168201-data-engineer-gcp-mexico",
+   "jobSlug": "168201-data-engineer-gcp-mexico",
+   "jobTitle": "Data Engineer GCP Mexico",
+   "companySlug": "lingaro",
+   "companyName": "Lingaro",
+   "companyLogo": "https://jobicy.com/data/server-nyc0409/galaxy/mercury/2026/12/0aa4249a7e47-221.webp",
+   "jobIndustry": [
+    "Data Science & Analytics"
+   ],
+   "jobType": [
+    "Full-Time"
+   ],
+   "jobTypeSlugs": [
+    "full-time"
+   ],
+   "jobLevelSlugs": [
+    "senior"
+   ],
+   "jobGeo": "Mexico",
+   "jobLevel": "Senior",
+   "jobExcerpt": "Must have: • At least 4 years of experience as a Data Engineer working with GCP cloud-based infrastructure &amp; systems…",
+   "jobDescription": "<p>Must have: <br />• At least 4 years of experience as a Data Engineer working with GCP cloud-based infrastructure &amp; systems.<br />• Deep knowledge of Google Cloud Platform and cloud computing services. <br />• Extensive experience in design, build, and deploy data pipelines in the cloud, to in…",
+   "pubDate": "2026-12-09T11:26:51+00:00",
+   "expiryDate": "2027-01-08T23:59:59+00:00"
+  }
+ ],
+ "statusCode": 200,
+ "success": true
+}

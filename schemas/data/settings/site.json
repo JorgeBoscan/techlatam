@@ -12,6 +12,9 @@
         "lever",
         "ashby",
         "getonbrd",
+        "himalayas",
+        "remoteok",
+        "jobicy",
         "gem",
         "teamtailor",
         "workday"
@@ -55,6 +58,12 @@
       "type": "integer",
       "minimum": 1,
       "description": "Optional: at most this many requests in flight to each of this site's hosts at once, below run.per_host_concurrency (which still caps it). For a site that challenges parallel calls."
+    },
+    "max_pages": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "description": "Board only, optional: walk only this many pages, newest first, and treat them as the whole board, so a job that leaves the window closes like any other missing job. For a board too large to walk whole. Absent: every page, up to the run's fixed bound."
     },
     "company_hosts": {
       "type": "boolean",

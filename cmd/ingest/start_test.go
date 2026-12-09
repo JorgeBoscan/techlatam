@@ -390,7 +390,9 @@ func TestExecute_NothingToCollectIsAStartupError(t *testing.T) {
 	pool := freshPool(t)
 	requests := countingSources(t)
 	m := sampleFS(t)
-	for _, site := range []string{"ashby", "gem", "getonbrd", "greenhouse", "lever", "teamtailor", "workday"} {
+	for _, site := range []string{
+		"ashby", "gem", "getonbrd", "greenhouse", "himalayas", "jobicy", "lever", "remoteok", "teamtailor", "workday",
+	} {
 		m["settings/sites/"+site+".yaml"] = &fstest.MapFile{
 			Data: append(m["settings/sites/"+site+".yaml"].Data, []byte("enabled: false\n")...),
 		}

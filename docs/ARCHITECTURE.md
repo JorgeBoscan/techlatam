@@ -131,7 +131,7 @@ Claude Code can connect to an HTTP MCP server on `localhost`, so MCP can be test
 /cmd/lifecycle      inactive accounts, backups
 /cmd/killswitch     stub, not built: the pause is manual, a settings flag (§16)
 /cmd/admin          admin CLI
-/internal/source    company ATS adapters (greenhouse, lever, ashby, gem, teamtailor, workday, recruitee, personio, workable, pinpoint) + getonbrd
+/internal/source    company ATS adapters (greenhouse, lever, ashby, gem, teamtailor, workday, recruitee, personio, workable, pinpoint) + boards (getonbrd, himalayas, remoteok, jobicy)
 /internal/ingest    the run: tasks, the goroutine pool, upsert and attribution, freshness and closure
 /internal/boards    himalayas, remoteok, jobicy, arbeitnow (credit + link back; company discovery)
 /internal/normalize dedup + normalization
@@ -217,9 +217,9 @@ Each source implements `Source.List(ctx, target) ([]RawJob, []Rejection, error)`
 | Workable | `www.workable.com/api/accounts/{subdomain}` (not the widget endpoint) |
 | Pinpoint | `{company}.pinpointhq.com/postings.json` |
 | Get on Board | `www.getonbrd.com/api/v0/search/jobs?query={q}&page={n}&per_page={m}`, public, no key; `/api/v0/jobs` returns 401, so listing is search-based rather than credentialed; currently 20 requests / 5 s per IP, never spread across IPs |
-| Himalayas | public JSON API (`himalayas.app/api`); use its `applicationLink` |
-| Remote OK | `remoteok.com/api` |
-| Jobicy | public Jobs API / RSS; currently 30 req/s per IP; last 7 days only |
+| Himalayas | `himalayas.app/jobs/api?limit=20[&cursor=…]` (browse feed, newest updated first, no key); the link is its `applicationLink`; `max_pages: 25` walks only the newest pages, treated as the whole board; an empty `locationRestrictions` is the API's documented worldwide |
+| Remote OK | `remoteok.com/api` (one array, newest ~100 jobs; the first element is the legal notice); the link is the job's `url` on remoteok.com, never `apply_url`; logos not read |
+| Jobicy | `jobicy.com/api/jobs?count=100&geo=latam[&cursor=…]` (no key; last 7 days; Latin America and Anywhere only); `jobGeo` is split on commas into places; 30 req/s per IP published |
 | Arbeitnow | free Job Board API |
 
 Source policy and per-source conditions: PRD §8.

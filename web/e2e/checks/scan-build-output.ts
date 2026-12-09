@@ -32,6 +32,14 @@
 // one distinct canonical origin, nothing is exempted and the scan stays
 // as strict as it was before this fix (fail closed).
 //
+// Anchors are out of scope: NFR-005 is about what the built site *loads*
+// (scripts, fonts, styles, images). The `href` of an <a> or <area> is a
+// link a person chooses to follow, not a load, so it is skipped; every
+// other form still counts: <link href> of any rel, src, srcset, CSS
+// url()/@import and JS imports. No host is named here: this is not an
+// allowlist (v0-28, approved 2026-12-09, for the Sources page's followed
+// links back to the job boards).
+//
 // If a real need for a genuine *third-party* origin ever appears, that is
 // a finding to report, not a list to extend here (T104).
 
@@ -150,8 +158,13 @@ function isExternalOrigin(url: string, ownOrigin: string | undefined): boolean {
   return true;
 }
 
+// An <a> or <area> tag: its href is navigation a person chooses to follow, never a load (see the header).
+const ANCHOR_TAG = /<(?:a|area)\b[^>]*>/gi;
+const HREF_ATTR = /\bhref\s*=\s*["'][^"']*["']/gi;
+
 function extractAttrUrls(content: string): string[] {
-  return [...content.matchAll(ATTR_URL)].map((match) => match[1] ?? "");
+  const loads = content.replace(ANCHOR_TAG, (tag) => tag.replace(HREF_ATTR, ""));
+  return [...loads.matchAll(ATTR_URL)].map((match) => match[1] ?? "");
 }
 
 function extractSrcsetUrls(content: string): string[] {

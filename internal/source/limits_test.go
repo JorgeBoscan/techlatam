@@ -208,7 +208,9 @@ func TestLimitsFrom_SourcesSortedByKeyAndCopied(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := limits.Sources()
-	want := []string{"ashby", "gem", "getonbrd", "greenhouse", "lever", "teamtailor", "workday"}
+	want := []string{
+		"ashby", "gem", "getonbrd", "greenhouse", "himalayas", "jobicy", "lever", "remoteok", "teamtailor", "workday",
+	}
 	if len(got) != len(want) {
 		t.Fatalf("Sources() = %d entries, want %d", len(got), len(want))
 	}

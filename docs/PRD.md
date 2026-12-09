@@ -110,9 +110,9 @@ Terms reviewed on 2026-11-27. Each source's terms are re-checked before it's ena
 | Source | Conditions |
 |---|---|
 | Get on Board | Credit "Get on Board" next to each job and link to its page; applicants apply on Get on Board; respect its rate limit; don't charge job seekers (satisfied); don't resell data or train models with it |
-| Himalayas | Apply through Himalayas' own link; credit Himalayas; show jobs only in our own website and apps (its API terms explicitly allow feeding AI agents), never pass them to other job boards, aggregators, Google Jobs or LinkedIn Jobs, including through JobPosting structured data; remove expired jobs (use its single-job check endpoint) |
-| Remote OK | Followed link back to the job on Remote OK and credit; no Remote OK logo |
-| Jobicy | Keep its credit and links; never present listings as our own |
+| Himalayas | Apply through Himalayas' own link; credit Himalayas; show jobs only in our own website and apps (its API terms explicitly allow feeding AI agents), never pass them to other job boards, aggregators, Google Jobs or LinkedIn Jobs, including through JobPosting structured data; remove expired jobs (use its single-job check endpoint). Re-checked 2026-12-09 (terms §113, API docs, robots.txt): no key needed (keyless calls share one unpublished allowance, so 1 request a second); read the browse feed `/jobs/api` by cursor, never the search endpoint, whose `page=` robots.txt disallows; every Apply uses `applicationLink`. Expired jobs: we walk only the newest 25 pages and a job that leaves them closes after two runs, stricter than expiry (the single-job check is a follow-up) |
+| Remote OK | Followed link back to the job on Remote OK and credit; no Remote OK logo. Re-checked 2026-12-09: the feed's own notice asks for a followed link (no `nofollow`) and the name "Remote OK", no logo without written permission; robots.txt allows `/api` for all agents (it blocks only named AI crawlers and sets `ai-train=no`; we don't train); no key, no published rate, so 1 request a second. Job links appear only on signed-in pages, which are `nofollow`, so the public Sources page carries a plain, followed link to remoteok.com beside its credit (maintainer, 2026-12-09; Himalayas and Jobicy get the same) |
+| Jobicy | Keep its credit and links; never present listings as our own. Re-checked 2026-12-09 (API docs and fair-use terms, robots.txt): no key; credit Jobicy with a direct link, apply links go to the Jobicy job page; 30 requests a second per IP (we use 1); we read `/api/jobs?geo=latam` (Latin America plus "Anywhere"), the last 7 days, by cursor |
 | Arbeitnow | Link back to Arbeitnow |
 | Gem | Read through its documented, keyless Job Board API; credit Gem as the source and link back to the posting on jobs.gem.com, where applicants apply (terms checked 2026-12-05) |
 | Teamtailor | Read only each career site's documented public RSS feed (`/jobs.rss`, paged), never its API, whose keys are company-confidential; credit Teamtailor and link back to the posting on that career site, where applicants apply; never used to train models (terms and robots.txt checked 2026-12-05) |
@@ -331,7 +331,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 ### 12.1 v0 (first release, within one week)
 | Area | In v0 | Later |
 |---|---|---|
-| Sources | Greenhouse, Lever, Ashby, Get on Board | Recruitee, Personio, Workable, Pinpoint, other job boards, company discovery |
+| Sources | Greenhouse, Lever, Ashby, Get on Board (Himalayas, Remote OK and Jobicy added in 0.7.0) | Recruitee, Personio, Workable, Pinpoint, other job boards, company discovery |
 | Job understanding | Work mode, published salary, seniority from the title, "US only"-type red flags | Full rules, exchange rates |
 | Eligibility | Countries and regions (LATAM, worldwide) | Cities, time zones, work authorization details |
 | Profile | Target roles, seniority, skills, country, work modes, minimum salary; 30-day limit | Full profile, shared vocabulary |

@@ -44,7 +44,10 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/source/gem"
 	"github.com/JorgeBoscan/techlatam/internal/source/getonbrd"
 	"github.com/JorgeBoscan/techlatam/internal/source/greenhouse"
+	"github.com/JorgeBoscan/techlatam/internal/source/himalayas"
+	"github.com/JorgeBoscan/techlatam/internal/source/jobicy"
 	"github.com/JorgeBoscan/techlatam/internal/source/lever"
+	"github.com/JorgeBoscan/techlatam/internal/source/remoteok"
 	"github.com/JorgeBoscan/techlatam/internal/source/teamtailor"
 	"github.com/JorgeBoscan/techlatam/internal/source/workday"
 	"github.com/JorgeBoscan/techlatam/internal/store"
@@ -94,6 +97,15 @@ var listAdapters = map[string]func(Deps) source.Source{
 	"gem":        func(d Deps) source.Source { return gem.New(d.Client) },
 	"teamtailor": func(d Deps) source.Source { return teamtailor.New(d.Client, countryFallback(d.Settings)) },
 	"workday":    func(d Deps) source.Source { return workday.New(d.Client) },
+}
+
+// boardAdapters builds each board-kind source's adapter from the shared
+// client and the site's credit wording. Wiring, like listAdapters.
+var boardAdapters = map[string]func(c *source.Client, credit string) source.Board{
+	"getonbrd":  func(c *source.Client, credit string) source.Board { return getonbrd.New(c, credit) },
+	"himalayas": func(c *source.Client, credit string) source.Board { return himalayas.New(c, credit) },
+	"remoteok":  func(c *source.Client, credit string) source.Board { return remoteok.New(c, credit) },
+	"jobicy":    func(c *source.Client, credit string) source.Board { return jobicy.New(c, credit) },
 }
 
 // Deps carries everything RunIngestion needs, injected rather than read
@@ -198,12 +210,19 @@ type storedJobs struct {
 // adapterSet is every adapter RunIngestion built for this run, keyed by
 // source key: list for an "ats" kind source (the plain source.Source
 // interface is enough -- one request, no pagination), board for a
-// "board" kind source (the richer getonbrd.Adapter, whose ListPage this
-// file's walkBoard drives directly; see task.go's buildBoardTasks for
-// why a board's pages are never separate, pool-scheduled tasks).
+// "board" kind source (a source.Board, whose ListPage this file's walkBoard
+// drives directly; see task.go's buildBoardTasks for why a board's pages are
+// never separate, pool-scheduled tasks).
 type adapterSet struct {
 	list  map[string]source.Source
-	board map[string]*getonbrd.Adapter
+	board map[string]boardWalk
+}
+
+// boardWalk is one board's adapter and its window: maxPages > 0 walks only
+// that many pages and treats them as the whole board (the site's max_pages).
+type boardWalk struct {
+	adapter  source.Board
+	maxPages int
 }
 
 // sourceTally is one source's running counts, accumulated across every
@@ -271,14 +290,16 @@ func (d Deps) parsing() Parsing {
 // enforced by schemas/data/settings/site.json's key enum), so this
 // mapping is wiring, not a business rule that belongs in configuration.
 func buildAdapters(deps Deps) (adapterSet, error) {
-	set := adapterSet{list: map[string]source.Source{}, board: map[string]*getonbrd.Adapter{}}
+	set := adapterSet{list: map[string]source.Source{}, board: map[string]boardWalk{}}
 	for _, s := range deps.Limits.Sources() {
-		switch newList, isList := listAdapters[s.Key]; {
+		newList, isList := listAdapters[s.Key]
+		newBoard, isBoard := boardAdapters[s.Key]
+		switch {
 		case !s.Enabled:
 		case isList:
 			set.list[s.Key] = newList(deps)
-		case s.Key == "getonbrd":
-			set.board[s.Key] = getonbrd.New(deps.Client, s.Attribution)
+		case isBoard:
+			set.board[s.Key] = boardWalk{adapter: newBoard(deps.Client, s.Attribution), maxPages: s.MaxPages}
 		default:
 			return adapterSet{}, fmt.Errorf(
 				"ingest: run: source %q has no adapter wired in this mission (C-001)",
@@ -537,9 +558,11 @@ func fetchTarget(ctx context.Context, task Task, adapters adapterSet) ([]source.
 	return ad.List(ctx, task.Target)
 }
 
-// walkBoard drives getonbrd.ListPage across every page of one board,
-// strictly in order, until a page states no further one exists, a page
-// fails, or the walk has not finished within maxBoardPages (T052,
+// walkBoard drives a board's ListPage across its pages, strictly in order,
+// until a page states no further one exists, the board's window
+// (maxPages, when set) is full -- a clean end: the window is the whole board
+// for closure --, a page fails, or the walk has not finished within
+// maxBoardPages (T052,
 // FR-014's bounded-walk finding). It always returns whatever jobs and
 // rejections it collected before stopping, alongside the error when
 // there is one: a later page's failure, or hitting the bound, must not
@@ -548,14 +571,17 @@ func fetchTarget(ctx context.Context, task Task, adapters adapterSet) ([]source.
 // for closure, never this function.
 func walkBoard(
 	ctx context.Context,
-	adapter *getonbrd.Adapter,
+	board boardWalk,
 	start string,
 ) ([]source.RawJob, []source.Rejection, error) {
 	var jobs []source.RawJob
 	var rejections []source.Rejection
 	target := start
 	for i := 0; i < maxBoardPages; i++ {
-		page, err := adapter.ListPage(ctx, target)
+		if board.maxPages > 0 && i == board.maxPages {
+			return jobs, rejections, nil
+		}
+		page, err := board.adapter.ListPage(ctx, target)
 		if err != nil {
 			return jobs, rejections, fmt.Errorf("board walk page %q: %w", target, err)
 		}

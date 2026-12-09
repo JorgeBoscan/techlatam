@@ -125,7 +125,10 @@ func TestStore_ActivateSample(t *testing.T) {
 	if id.String() != res.SetID {
 		t.Errorf("Active id %s, want %s", id.String(), res.SetID)
 	}
-	if got := strings.Join(set.EnabledSites(), ","); got != "ashby,gem,getonbrd,greenhouse,lever,teamtailor,workday" {
+	if got := strings.Join(
+		set.EnabledSites(),
+		",",
+	); got != "ashby,gem,getonbrd,greenhouse,himalayas,jobicy,lever,remoteok,teamtailor,workday" {
 		t.Errorf("the stored set decodes to sites %q", got)
 	}
 	if !set.IsAdminEmail("dev-admin@example.test") {
