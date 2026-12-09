@@ -120,7 +120,7 @@ e2e: ## Run Playwright (phone 390x844, desktop 1440x900) against a built static 
 	node web/e2e/checks/scan-build-output.ts web/out
 	cd web && npx playwright test -c e2e/playwright.config.ts
 
-lighthouse: ## Run Lighthouse CI (mobile default + desktop) against a built static export; minimums in web/lighthouserc.json
+lighthouse: ## Run Lighthouse CI (mobile default + desktop) against a built static export; minimums in web/lighthouserc.cjs
 	cd web && npm run build
 	node web/e2e/checks/scan-build-output.ts web/out
 	cd web && npx lhci autorun

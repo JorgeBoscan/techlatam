@@ -553,10 +553,10 @@ jobs:
           if-no-files-found: ignore
 
   lighthouse:
-    # Minimums live in web/lighthouserc.json, not here (AGENTS.md "No
+    # Minimums live in web/lighthouserc.cjs, not here (AGENTS.md "No
     # hardcoded behavior that belongs in configuration"). Runs mobile
     # (lhci's default) and desktop as two separate autorun invocations: one
-    # lighthouserc.json "collect" block emulates only one form factor per
+    # lighthouserc.cjs "collect" block emulates only one form factor per
     # run, so desktop is a CLI override (--collect.settings.preset=desktop)
     # of the same config rather than a second committed file.
     name: lighthouse (mobile default + desktop; filesystem upload only)

@@ -109,6 +109,23 @@ func TestAshby_AbsentPostedAtLeavesZero(t *testing.T) {
 	}
 }
 
+// TestAshby_WrongTypedPostedAtLeavesZero: a wrongly typed date drops only the date, never the job or the reply.
+func TestAshby_WrongTypedPostedAtLeavesZero(t *testing.T) {
+	client, _, cleanup := sourcetest.NewClientForFixture(t, "ashby", "testdata/wrong_date.json")
+	defer cleanup()
+
+	jobs, _, err := ashby.New(client).List(t.Context(), "invented-zenith")
+	if err != nil {
+		t.Fatalf("List() = %v, want nil", err)
+	}
+	if len(jobs) != 1 {
+		t.Fatalf("len(jobs) = %d, want 1", len(jobs))
+	}
+	if !jobs[0].PostedAt.IsZero() {
+		t.Errorf("PostedAt = %s, want the zero value for a posting with no publishedAt", jobs[0].PostedAt)
+	}
+}
+
 // TestAshby_AlternateAshbyHostAccepted proves the host filter does not
 // over-reject: a legitimate ashbyhq.com subdomain other than
 // jobs.ashbyhq.com must be accepted rather than silently rejected

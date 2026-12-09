@@ -26,7 +26,7 @@ Run `make fmt`, `make lint` and `make test` before every commit.
 
 - A fresh clone needs `npm ci` in `web/` before `make lint` or `make test`.
 - The Makefile includes and exports `.env`, so a `TEST_DATABASE_URL` set there overrides one exported in your shell; put the per-worktree value in the worktree's `.env`.
-- `make e2e` serves on port 4310 by default (`E2E_PORT`; the real-mode server uses `E2E_REAL_PORT`, default 100 higher); set your own `E2E_PORT` in each worktree that runs e2e at the same time.
+- `make e2e` serves on port 4310 by default (`E2E_PORT`; the real-mode server uses `E2E_REAL_PORT`, default 100 higher); set your own `E2E_PORT` in each worktree that runs e2e at the same time. `make lighthouse` serves on `LIGHTHOUSE_PORT` (default 4460) the same way.
 - Terraform checks run through `infra/scripts/offline-checks.sh`.
 - **Releases:** the PR that releases bumps `VERSION` (MAJOR.MINOR.PATCH): patch for fixes, minor for features, major for breaking API or MCP changes; after merge, tag `vX.Y.Z` on `main`. `/healthz` reports it with the build commit.
 

@@ -197,10 +197,10 @@ type attributes struct {
 	Title       string     `json:"title"`
 	Company     companyRef `json:"company"`
 	Description string     `json:"description"`
-	PublishedAt int64      `json:"published_at"`
 
-	// The members below are facts. They are kept raw, so one wrongly typed
-	// value cannot fail the whole reply (see facts.go in package source).
+	// The members below are kept raw, so one wrongly typed value cannot fail
+	// the whole reply (see facts.go in package source).
+	PublishedAt    json.RawMessage `json:"published_at"`
 	Countries      json.RawMessage `json:"countries"`
 	RemoteModality json.RawMessage `json:"remote_modality"`
 	MinSalary      json.RawMessage `json:"min_salary"`
@@ -401,7 +401,7 @@ func (a *Adapter) translateOne(ctx context.Context, j job, retrievedAt time.Time
 		URL:            publicURL,
 		Title:          source.ClipTitle(j.Attributes.Title),
 		RawDescription: j.Attributes.Description,
-		PostedAt:       parseDate(j.Attributes.PublishedAt),
+		PostedAt:       parseDate(source.Int(j.Attributes.PublishedAt)),
 		Facts:          facts(j.Attributes),
 		EmployerName:   employer,
 		EmployerID:     strconv.FormatInt(j.Attributes.Company.Data.ID, 10),

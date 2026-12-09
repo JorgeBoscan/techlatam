@@ -86,9 +86,16 @@ type Config struct {
 
 // Service is the authorization server's logic. The HTTP layer in internal/httpapi is thin over it.
 type Service struct {
+	db  DB
 	q   *store.Queries
 	cfg Config
 	now func() time.Time
+}
+
+// DB is what the service needs from the database; *pgxpool.Pool implements it.
+type DB interface {
+	store.DBTX
+	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
 // RegisterRequest is the RFC 7591 client metadata this server reads.
@@ -126,12 +133,12 @@ func (e *Error) Error() string { return "oauth: " + e.Code }
 
 func fail(code, description string) *Error { return &Error{Code: code, Description: description} }
 
-// New builds a Service over the store.
-func New(q *store.Queries, cfg Config) *Service {
+// New builds a Service over the database.
+func New(db DB, cfg Config) *Service {
 	cfg.APIURL = strings.TrimRight(cfg.APIURL, "/")
 	cfg.SiteURL = strings.TrimRight(cfg.SiteURL, "/")
 
-	return &Service{q: q, cfg: cfg, now: time.Now}
+	return &Service{db: db, q: store.New(db), cfg: cfg, now: time.Now}
 }
 
 // Issuer is the authorization server's identifier: API_URL without a trailing slash.

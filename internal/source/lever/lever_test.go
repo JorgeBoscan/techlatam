@@ -95,6 +95,23 @@ func TestLever_AbsentCreatedAtLeavesPostedAtZero(t *testing.T) {
 	}
 }
 
+// TestLever_WrongTypedCreatedAtLeavesZero: a wrongly typed date drops only the date, never the job or the reply.
+func TestLever_WrongTypedCreatedAtLeavesZero(t *testing.T) {
+	client, _, cleanup := sourcetest.NewClientForFixture(t, "lever", "testdata/wrong_date.json")
+	defer cleanup()
+
+	jobs, _, err := lever.New(client).List(t.Context(), "invented-atlas")
+	if err != nil {
+		t.Fatalf("List() = %v, want nil", err)
+	}
+	if len(jobs) != 1 {
+		t.Fatalf("len(jobs) = %d, want 1", len(jobs))
+	}
+	if !jobs[0].PostedAt.IsZero() {
+		t.Errorf("PostedAt = %s, want the zero value for a posting with no createdAt", jobs[0].PostedAt)
+	}
+}
+
 // TestLever_NoBoardCreditOnATSAttribution asserts an ATS posting's
 // Attribution carries no board credit wording, since none is owed
 // (docs/source-adapter-contract.md obligation 5).

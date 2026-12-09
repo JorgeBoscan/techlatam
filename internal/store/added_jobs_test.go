@@ -93,7 +93,7 @@ func TestAddedJobsQueries_AreOwnerScopedAndNeverTouchSharedJobs(t *testing.T) {
 
 		for _, stmt := range strings.Split(code, ";") {
 			stmt = strings.TrimSpace(stmt)
-			if stmt == "" || !strings.Contains(stmt, "added_jobs") { // LockUserForAddedJob reads users only
+			if stmt == "" || !strings.Contains(stmt, "added_jobs") { // LockUser reads users only
 				continue
 			}
 

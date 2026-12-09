@@ -59,7 +59,7 @@ export default tseslint.config(
         // covers both with non-type-checked parsing instead of silently
         // ignoring either file — the file that runs before first paint on
         // every visit is exactly the one you want linted (WP04 review).
-        projectService: { allowDefaultProject: ["eslint.config.mjs", "public/theme-init.js"] },
+        projectService: { allowDefaultProject: ["eslint.config.mjs", "lighthouserc.cjs", "public/theme-init.js"] },
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- __dirname carries the default-project's untyped result from line 17; see the comment there.
         tsconfigRootDir: __dirname,
       },

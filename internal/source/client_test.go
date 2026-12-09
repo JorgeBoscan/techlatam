@@ -1224,3 +1224,35 @@ func TestBackoff_GrowsWithAttempt(t *testing.T) {
 		t.Errorf("backoff(1) = %s, backoff(5) = %s; want growth with attempt", first, fifth)
 	}
 }
+
+// TestGet_RateNeverExceededAfterIdle: a pause refills a token bucket; with a bucket the size of the published rate,
+// the batch after the pause got that many requests at once plus the refill, double the rate in one window.
+func TestGet_RateNeverExceededAfterIdle(t *testing.T) {
+	rec := &recorder{}
+	srv := httptest.NewTLSServer(okHandler(rec))
+	defer srv.Close()
+
+	ft := newFakeTransport(map[string]string{"getonbrd.example.test": realAddrOf(srv)})
+	const requests = 4
+	const per = 600 * time.Millisecond
+	warmConnections(t, ft, "https://getonbrd.example.test/warm", 2*requests)
+
+	run := fastRun()
+	run.GlobalConcurrency, run.PerHostConcurrency = 50, 50
+	c := NewClient(newFixtureLimits(run, SourceLimit{
+		Key: "getonbrd", Kind: "board", Host: "getonbrd.example.test",
+		Rate: Rate{Requests: requests, Per: per}, Attribution: "Get on Board", Enabled: true,
+	}))
+	c.httpClient.Transport = ft
+
+	time.Sleep(per + per/2) // idle: the bucket refills
+	rec.reset()
+
+	var wg sync.WaitGroup
+	for range 2 * requests {
+		wg.Go(func() { _, _ = c.Get(context.Background(), "getonbrd", "https://getonbrd.example.test/jobs") })
+	}
+	wg.Wait()
+
+	assertRateNotExceeded(t, rec.snapshotTimes(), requests, per)
+}

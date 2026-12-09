@@ -134,7 +134,7 @@ const CHECKS = [checkHtmlLang, checkImageAlt, checkInteractiveName, checkFormLab
  * document language, duplicate ids, and missing image alt text.
  *
  * The axe-backed audit in this mission is Lighthouse's accessibility
- * category, asserted in `web/lighthouserc.json` at >= 0.95; that currently
+ * category, asserted in `web/lighthouserc.cjs` at >= 0.95; that currently
  * runs against one URL (`/index.html`) with nothing tying the URL list to
  * `web/e2e/routes.ts` as routes are added — see the handover note at
  * `kitty-specs/trilingual-website-01M8P6HG/tasks/WP02-browser-gates-and-ci/handover.md`.

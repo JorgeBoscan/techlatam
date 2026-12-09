@@ -65,10 +65,10 @@ type job struct {
 	JobURL           string `json:"jobUrl"`
 	DescriptionHTML  string `json:"descriptionHtml"`
 	DescriptionPlain string `json:"descriptionPlain"`
-	PublishedAt      string `json:"publishedAt"`
 
-	// The members below are facts. They are kept raw, so one wrongly typed
-	// value cannot fail the whole reply (see facts.go in package source).
+	// The members below are kept raw, so one wrongly typed value cannot fail
+	// the whole reply (see facts.go in package source).
+	PublishedAt        json.RawMessage `json:"publishedAt"`
 	Location           json.RawMessage `json:"location"`
 	SecondaryLocations json.RawMessage `json:"secondaryLocations"`
 	Address            json.RawMessage `json:"address"`
@@ -153,7 +153,7 @@ func translateOne(j job, retrievedAt time.Time) (*source.RawJob, *source.Rejecti
 		URL:            j.JobURL,
 		Title:          source.ClipTitle(j.Title),
 		RawDescription: description(j),
-		PostedAt:       parseDate(j.PublishedAt),
+		PostedAt:       parseDate(source.Text(j.PublishedAt)),
 		Facts:          facts(j),
 		Attribution: source.Attribution{
 			Name:        publisherName,

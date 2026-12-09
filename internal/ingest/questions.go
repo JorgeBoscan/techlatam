@@ -18,10 +18,11 @@ type freshJob struct {
 	id         pgtype.UUID
 }
 
-// noteFresh remembers res's job when it was newly inserted and is visible to users (FR-004, NFR-004): an
-// updated, reopened or unchanged job, or one a setting hides, never costs a request.
+// noteFresh remembers res's job when it was newly inserted (FR-004, NFR-004): an updated, reopened or unchanged
+// job never costs a request. A job a setting hides is fetched too: questions are fetched only on first sight, so
+// skipping it would leave it without questions for good once a setting change shows it.
 func (s *storedJobs) noteFresh(raw source.RawJob, res Result) {
-	if res.Outcome == OutcomeStored && !res.Skipped && res.JobID.Valid {
+	if res.Outcome == OutcomeStored && res.JobID.Valid {
 		s.fresh = append(s.fresh, freshJob{externalID: raw.ExternalID, id: res.JobID})
 	}
 }

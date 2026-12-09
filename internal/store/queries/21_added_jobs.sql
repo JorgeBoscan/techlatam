@@ -11,8 +11,9 @@ INSERT INTO added_jobs (id, user_id, url, site_domain, company, title, location_
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 RETURNING *;
 
--- LockUserForAddedJob serialises one user's adds, so two parallel ones cannot both pass the limit check.
--- name: LockUserForAddedJob :exec
+-- LockUser serialises one user's capped writes (added jobs, job reports), so two parallel ones cannot both pass a
+-- limit check. Held until the transaction ends.
+-- name: LockUser :exec
 SELECT 1 FROM users WHERE id = $1 FOR UPDATE;
 
 -- CountAddedJobs is the user's adds since a moment (today) and in total.

@@ -69,6 +69,12 @@ func readForm(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 
+	if !validUTF8(r.PostForm) {
+		oauthJSON(w, http.StatusBadRequest, OAuthError{Error: oauth.CodeInvalidRequest})
+
+		return false
+	}
+
 	return true
 }
 

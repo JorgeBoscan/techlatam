@@ -52,12 +52,12 @@ type posting struct {
 	ID               string `json:"id"`
 	Text             string `json:"text"`
 	HostedURL        string `json:"hostedUrl"`
-	CreatedAt        int64  `json:"createdAt"`
 	Description      string `json:"description"`
 	DescriptionPlain string `json:"descriptionPlain"`
 
-	// The members below are facts. They are kept raw, so one wrongly typed
-	// value cannot fail the whole reply (see facts.go in package source).
+	// The members below are kept raw, so one wrongly typed value cannot fail
+	// the whole reply (see facts.go in package source).
+	CreatedAt       json.RawMessage `json:"createdAt"`
 	Country         json.RawMessage `json:"country"`
 	Categories      json.RawMessage `json:"categories"`
 	WorkplaceType   json.RawMessage `json:"workplaceType"`
@@ -150,7 +150,7 @@ func translateOne(p posting, retrievedAt time.Time) (*source.RawJob, *source.Rej
 		URL:            p.HostedURL,
 		Title:          source.ClipTitle(p.Text),
 		RawDescription: description(p),
-		PostedAt:       postedAt(p.CreatedAt),
+		PostedAt:       postedAt(source.Int(p.CreatedAt)),
 		Facts:          facts(p),
 		Attribution: source.Attribution{
 			Name:        publisherName,

@@ -85,6 +85,16 @@ func number(raw json.RawMessage) *float64 {
 	return &f
 }
 
+// Int returns raw as a whole number, or 0 when it is missing, null, not a number or not whole. Use it for a date
+// sent as a count, where only that piece is lost.
+func Int(raw json.RawMessage) int64 {
+	var n int64
+	if isNull(raw) || json.Unmarshal(raw, &n) != nil {
+		return 0
+	}
+	return n
+}
+
 // Text returns raw as a string, or "" when it is missing, null or not a
 // string. Use it for extra text, where only that piece is lost.
 func Text(raw json.RawMessage) string {

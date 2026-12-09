@@ -449,3 +449,20 @@ func TestContract_HealthDeclaresOnly200AndServicePausedStaysDefined(t *testing.T
 		t.Error("components.responses.ServicePaused was removed; the kill switch needs it")
 	}
 }
+
+// TestInvalidUTF8Query_Is400 sweeps every route: a query value (or key) that is not valid UTF-8 never reaches a
+// handler or the database (Postgres rejects it, which was a 500); it is a 400 in the standard shape.
+func TestInvalidUTF8Query_Is400(t *testing.T) {
+	handler, routes := NewHandler(NewServer(nil))
+	for _, rt := range routes {
+		for _, query := range []string{"q=%FF", "%C3=x"} {
+			req := newTestRequest(rt.Method, dummyPathParams(rt.Path)+"?"+query)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusBadRequest || decodeError(t, rec.Body.Bytes()).Error.Code != "bad_request" {
+				t.Errorf("%s %s?%s: got %d %s, want 400 bad_request", rt.Method, rt.Path, query, rec.Code, rec.Body)
+			}
+		}
+	}
+}

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "d2",
+    "text": "Wrongly Typed CreatedAt",
+    "hostedUrl": "https://jobs.lever.co/invented-atlas/d2",
+    "description": "<div>createdAt is a string.</div>",
+    "createdAt": "2026-01-01T00:00:00Z"
+  }
+]

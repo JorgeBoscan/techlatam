@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -356,5 +357,37 @@ func TestReports_UnknownJobIsNotFound(t *testing.T) {
 		jobs.ErrNotFound,
 	) {
 		t.Errorf("err = %v, want jobs.ErrNotFound", err)
+	}
+}
+
+// The daily cap holds under concurrency: parallel reports by one user on different jobs never pass it together.
+func TestReports_DailyCapHoldsUnderParallelReports(t *testing.T) {
+	const parallel = 20
+
+	r := newReportsRig(t, 1)
+	user := r.user()
+
+	jobIDs := make([]uuid.UUID, parallel)
+	for i := range jobIDs {
+		jobIDs[i] = r.job("Job")
+	}
+
+	var wg sync.WaitGroup
+
+	start := make(chan struct{})
+
+	for _, job := range jobIDs {
+		wg.Go(func() {
+			<-start
+
+			_, _ = r.svc.File(context.Background(), user, job, reports.ProblemOther)
+		})
+	}
+
+	close(start)
+	wg.Wait()
+
+	if n := r.count("SELECT count(*) FROM job_reports WHERE user_id = $1", user); n != 1 {
+		t.Errorf("reports stored with a cap of 1 = %d, want 1", n)
 	}
 }
