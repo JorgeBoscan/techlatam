@@ -1,0 +1,34 @@
+{
+  "heading": "Agrega una oferta de cualquier lugar",
+  "close": "Cerrar",
+  "intro": "¿Encontraste una oferta en otro sitio? Agrégala a tu lista privada. Solo tú la verás y nunca abrimos el enlace.",
+  "fields": {
+    "url": "Enlace a la oferta",
+    "company": "Empresa",
+    "title": "Puesto",
+    "location": "Ubicación (opcional)",
+    "salary": "Salario (opcional)",
+    "notes": "Notas (opcional)"
+  },
+  "counter": {
+    "allowed": "Agrega solo ofertas que puedas usar.",
+    "today": "{today} de {limit} agregadas hoy.",
+    "dailyReached": "Hoy agregaste {today} de {limit}. Podrás agregar más después de las {time}.",
+    "totalReached": "Llegaste al límite de {limit} ofertas agregadas."
+  },
+  "errors": {
+    "required": "Este campo es obligatorio.",
+    "invalidUrl": "Ingresa un enlace https completo, como https://example.org.",
+    "tooLong": "Usa {max} caracteres como máximo.",
+    "server": "No pudimos agregar esta oferta. Revisa tu conexión e inténtalo de nuevo."
+  },
+  "cancel": "Cancelar",
+  "submit": "Agregar a mi lista",
+  "submitting": "Agregando…",
+  "entry": {
+    "desktop": "+ Agrega una oferta de cualquier lugar",
+    "phone": "+ Agregar oferta",
+    "phoneLabel": "Agrega una oferta de cualquier lugar",
+    "menu": "Agregar una oferta"
+  }
+}

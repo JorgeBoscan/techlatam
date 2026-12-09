@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/match"
@@ -157,6 +156,7 @@ type ranked struct {
 	features    parse.Features
 	postedAt    time.Time
 	hasUserRow  bool
+	added       bool    // one of the user's own added jobs (F18): never dropped by the feed's filters
 	salaryYear  float64 // yearly maximum, unknownSalaryKey when unknown
 	salaryKnown bool
 }
@@ -186,7 +186,7 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, qry Query) (Page, 
 		return Page{}, err
 	}
 
-	rows, err := s.q.ListRankableJobs(ctx, pgtype.UUID{Bytes: userID, Valid: true})
+	rows, err := s.candidates(ctx, userID)
 	if err != nil {
 		return Page{}, fmt.Errorf("jobs: list: %w", err)
 	}
@@ -215,10 +215,12 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, qry Query) (Page, 
 // tally ranks the rows, drops the ones the filters remove, counts the Today tabs and keeps the jobs of the
 // requested tab.
 func (s *Service) tally(
-	rows []store.ListRankableJobsRow, cfg *match.Config, prof match.Profile, qry Query, hideNoSalary bool,
+	rows []candidate, cfg *match.Config, prof match.Profile, qry Query, hideNoSalary bool,
 ) (kept []ranked, counts Counts) {
-	for _, row := range rows {
-		r, ok := rank(cfg, prof, row)
+	for _, c := range rows {
+		r, ok := rank(cfg, prof, c.row)
+		r.added = c.added
+
 		if !ok || !s.keep(r, qry) || feedFiltered(r, qry, hideNoSalary) {
 			continue
 		}
@@ -243,6 +245,12 @@ func feedFiltered(r ranked, q Query, hideNoSalary bool) bool {
 		return false
 	}
 
+	// An added job is always shown to its owner, whatever its eligibility or fit: the analysis reports the mismatch
+	// (maintainer, 2026-12-05). Only the owner's own discard hides it.
+	if r.added {
+		return r.item.Analysis.Excluded == match.FilterDiscarded
+	}
+
 	return r.item.Analysis.Excluded != "" || (hideNoSalary && !hasSalary(r.features))
 }
 
@@ -265,37 +273,17 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, lo
 		return Item{}, err
 	}
 
-	row, err := s.q.GetRankableJob(ctx, store.GetRankableJobParams{
-		UserID: pgtype.UUID{Bytes: userID, Valid: true}, ID: pgtype.UUID{Bytes: jobID, Valid: true},
-	})
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.JobStatus != "open") {
-		return Item{}, ErrNotFound
-	}
-
+	row, questions, err := s.rankableRow(ctx, userID, jobID)
 	if err != nil {
-		return Item{}, fmt.Errorf("jobs: get: %w", err)
+		return Item{}, err
 	}
 
-	r, ok := rank(cfg, prof, store.ListRankableJobsRow{
-		ID:              row.ID,
-		Title:           row.Title,
-		Summary:         row.Summary,
-		Location:        row.Location,
-		PostedAt:        row.PostedAt,
-		FirstSeenAt:     row.FirstSeenAt,
-		CompanyName:     row.CompanyName,
-		FeaturesJson:    row.FeaturesJson,
-		EligibilityJson: row.EligibilityJson,
-		SourcesJson:     row.SourcesJson,
-		UserStatus:      row.UserStatus,
-		DiscardReason:   row.DiscardReason,
-		HasUserRow:      row.HasUserRow,
-	})
+	r, ok := rank(cfg, prof, row)
 	if !ok {
 		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
 	}
 
-	r.item.Questions = decodeQuestions(row.ApplicationQuestionsJson)
+	r.item.Questions = decodeQuestions(questions)
 
 	return r.item, nil
 }
@@ -415,6 +403,26 @@ func (s *Service) discardCounts(ctx context.Context, userID uuid.UUID) (map[stri
 // rank decodes one stored job and scores it. ok is false when its stored data cannot be read; List skips
 // such a job rather than failing the whole page.
 func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) (ranked, bool) {
+	r, job, ok := decodeRow(row)
+	if !ok {
+		return ranked{}, false
+	}
+
+	r.item.Analysis = cfg.Rank(prof, job)
+
+	_, high, ok := cfg.YearlyRange(job.Features.Salary)
+	r.salaryYear, r.salaryKnown = unknownSalaryKey, ok
+
+	if ok {
+		r.salaryYear = high
+	}
+
+	return r, true
+}
+
+// decodeRow reads one stored job into everything but its analysis and salary key. ok is false when its stored data
+// cannot be read.
+func decodeRow(row store.ListRankableJobsRow) (ranked, match.Job, bool) {
 	job := match.Job{
 		ID: row.ID.Bytes, Title: row.Title, Summary: row.Summary,
 		Discarded: row.UserStatus.String == StatusDiscarded,
@@ -422,15 +430,14 @@ func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) 
 
 	if !decode(row.FeaturesJson, &job.Features) || !decode(row.EligibilityJson, &job.Eligibility) ||
 		len(row.SourcesJson) == 0 {
-		return ranked{}, false
+		return ranked{}, match.Job{}, false
 	}
 
 	r := ranked{
 		features: job.Features, hasUserRow: row.HasUserRow, postedAt: row.FirstSeenAt.Time,
 		item: Item{
 			ID: row.ID.Bytes, Title: row.Title, Company: row.CompanyName, Summary: row.Summary, Location: row.Location,
-			Source: row.SourcesJson, Analysis: cfg.Rank(prof, job),
-			Features: job.Features, Eligibility: job.Eligibility.Status,
+			Source: row.SourcesJson, Features: job.Features, Eligibility: job.Eligibility.Status,
 		},
 	}
 
@@ -444,14 +451,7 @@ func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) 
 		r.item.Reason = row.DiscardReason.String
 	}
 
-	_, high, ok := cfg.YearlyRange(job.Features.Salary)
-	r.salaryYear, r.salaryKnown = unknownSalaryKey, ok
-
-	if ok {
-		r.salaryYear = high
-	}
-
-	return r, true
+	return r, job, true
 }
 
 // decode reads a stored JSON column; an empty column is the zero value.

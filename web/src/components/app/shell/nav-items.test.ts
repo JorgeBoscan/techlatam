@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 
-import { accountMenuLinks, isNavActive, navItems, tabBarItems } from "./nav-items";
+import { accountMenuLinks, drawerMenuLinks, isNavActive, navItems, tabBarItems } from "./nav-items";
 
 /**
  * The role-dependence of the nav is exactly one item: "Admin (admins only)" in the account menu and the phone drawer
@@ -82,5 +82,29 @@ describe("isNavActive (JobDetail.dc.html: Today is current on the job page)", ()
   it("only Today claims the job page, and only in its own locale", () => {
     expect(isNavActive("/en/applications", "en", today)).toBe(false);
     expect(isNavActive("/es/jobs/abc", "en", today)).toBe(false);
+  });
+
+  it('the phone drawer adds "Add a job" after Privacy center, which the account dropdown does not have', () => {
+    for (const locale of ["en", "es", "pt"] as const) {
+      const keys = (links: { key: string }[]): string[] => links.map((item) => item.key);
+      expect(keys(drawerMenuLinks(locale, "user"))).toStrictEqual(["settings", "privacyCenter", "addJob", "faq"]);
+      expect(keys(drawerMenuLinks(locale, "admin"))).toStrictEqual([
+        "settings",
+        "privacyCenter",
+        "addJob",
+        "faq",
+        "admin",
+      ]);
+      expect(drawerMenuLinks(locale, "user")[2]?.href).toBe(`/${locale}/add-job?from=today`);
+      expect(keys(accountMenuLinks(locale, "user"))).not.toContain("addJob");
+    }
+  });
+
+  it('the drawer\'s "Add a job" returns to Applications when opened there, and to Today everywhere else', () => {
+    const href = (pathname: string): string | undefined => drawerMenuLinks("en", "user", pathname)[2]?.href;
+    expect(href("/en/applications")).toBe("/en/add-job?from=applications");
+    expect(href("/en/applications/")).toBe("/en/add-job?from=applications");
+    expect(href("/en/today")).toBe("/en/add-job?from=today");
+    expect(href("/en/settings")).toBe("/en/add-job?from=today");
   });
 });

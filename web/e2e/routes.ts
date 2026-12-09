@@ -73,6 +73,8 @@ export const ROUTES: Route[] = [
   { path: "/connect", access: "app" },
   { path: "/profile", access: "app" },
   { path: "/settings", access: "app" },
+  // The add-a-job dialog (F18); `?from=` only says where it returns to.
+  { path: "/add-job?from=today", access: "app" },
   // Admin overview: needs the admin session ("admin" seed); a user session gets the not-found page.
   { path: "/admin", access: "app", seedRole: "admin" },
   { path: "/admin/reports", access: "app", seedRole: "admin" },

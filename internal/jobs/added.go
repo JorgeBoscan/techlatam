@@ -1,0 +1,139 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+// Added jobs (F18) join a user's list here and only here: the owner's rows are read next to the shared ones, in the
+// shape the ranking already takes, so Today, My applications, the detail page and the MCP tools need no code of
+// their own. Every added-job query filters on the owner; nothing reads another user's rows, and the shared query
+// is not touched.
+
+// candidate is one stored job to rank: a shared job, or one of the caller's own added jobs.
+type candidate struct {
+	row   store.ListRankableJobsRow
+	added bool
+}
+
+// candidates are the shared jobs and the caller's added jobs.
+func (s *Service) candidates(ctx context.Context, userID uuid.UUID) ([]candidate, error) {
+	uid := pgtype.UUID{Bytes: userID, Valid: true}
+
+	shared, err := s.q.ListRankableJobs(ctx, uid)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // List wraps it
+	}
+
+	added, err := s.q.ListRankableAddedJobs(ctx, uid)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // List wraps it
+	}
+
+	out := make([]candidate, 0, len(shared)+len(added))
+	for _, r := range shared {
+		out = append(out, candidate{row: r})
+	}
+
+	for _, r := range added {
+		out = append(out, candidate{row: store.ListRankableJobsRow(r), added: true})
+	}
+
+	return out, nil
+}
+
+// rankableRow reads one job for the caller: a shared open job with its stored application questions, or else one
+// of their own added jobs (which have none). A job that is neither is ErrNotFound, whoever owns it.
+func (s *Service) rankableRow(
+	ctx context.Context, userID, jobID uuid.UUID,
+) (store.ListRankableJobsRow, []byte, error) {
+	uid, jid := pgtype.UUID{Bytes: userID, Valid: true}, pgtype.UUID{Bytes: jobID, Valid: true}
+
+	row, err := s.q.GetRankableJob(ctx, store.GetRankableJobParams{UserID: uid, ID: jid})
+
+	switch {
+	case err == nil && row.JobStatus == "open":
+		return store.ListRankableJobsRow{
+			ID: row.ID, Title: row.Title, Summary: row.Summary, Location: row.Location, PostedAt: row.PostedAt,
+			FirstSeenAt: row.FirstSeenAt, CompanyName: row.CompanyName, FeaturesJson: row.FeaturesJson,
+			EligibilityJson: row.EligibilityJson, SourcesJson: row.SourcesJson, UserStatus: row.UserStatus,
+			DiscardReason: row.DiscardReason, HasUserRow: row.HasUserRow,
+		}, row.ApplicationQuestionsJson, nil
+	case err == nil:
+		return store.ListRankableJobsRow{}, nil, ErrNotFound // a closed job
+	case errors.Is(err, pgx.ErrNoRows):
+		added, addErr := s.addedRow(ctx, userID, jobID)
+
+		return added, nil, addErr
+	}
+
+	return store.ListRankableJobsRow{}, nil, fmt.Errorf("jobs: get: %w", err)
+}
+
+// addedRow reads one of the caller's added jobs.
+func (s *Service) addedRow(ctx context.Context, userID, jobID uuid.UUID) (store.ListRankableJobsRow, error) {
+	row, err := s.q.GetRankableAddedJob(ctx, store.GetRankableAddedJobParams{
+		UserID: pgtype.UUID{Bytes: userID, Valid: true}, ID: pgtype.UUID{Bytes: jobID, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.ListRankableJobsRow{}, ErrNotFound
+	}
+
+	if err != nil {
+		return store.ListRankableJobsRow{}, fmt.Errorf("jobs: get added job: %w", err)
+	}
+
+	return store.ListRankableJobsRow(row), nil
+}
+
+// UnrankedAdded returns one of the caller's added jobs without a score: its stored facts and complete source, an
+// empty analysis. The add path uses it when the user has no profile yet (or no scoring data is loaded), so the add
+// still answers. Another user's job is ErrNotFound.
+func (s *Service) UnrankedAdded(ctx context.Context, userID, jobID uuid.UUID) (Item, error) {
+	row, err := s.addedRow(ctx, userID, jobID)
+	if err != nil {
+		return Item{}, err
+	}
+
+	r, _, ok := decodeRow(row)
+	if !ok {
+		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
+	}
+
+	return r.item, nil
+}
+
+// setAddedStatus stores the caller's status on one of their added jobs, with the rules of a shared job: new clears
+// it, and the reason is kept only with discarded. Zero rows changed means the job is not theirs.
+func (s *Service) setAddedStatus(ctx context.Context, userID, jobID uuid.UUID, status string, reason *string) error {
+	var stored, keep pgtype.Text
+
+	if status != StatusNew {
+		stored = pgtype.Text{String: status, Valid: true}
+	}
+
+	if status == StatusDiscarded {
+		keep = cleanReason(reason)
+	}
+
+	n, err := s.q.SetAddedJobStatus(ctx, store.SetAddedJobStatusParams{
+		UserID: pgtype.UUID{Bytes: userID, Valid: true}, ID: pgtype.UUID{Bytes: jobID, Valid: true},
+		Status: stored, DiscardReason: keep,
+	})
+	if err != nil {
+		return fmt.Errorf("jobs: set added job status: %w", err)
+	}
+
+	if n != 1 {
+		return ErrNotFound
+	}
+
+	return nil
+}

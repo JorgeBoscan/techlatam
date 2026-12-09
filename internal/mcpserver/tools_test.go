@@ -1,4 +1,4 @@
-// Contract tests for the five tools, through a real MCP client over HTTP with real personal access tokens and a
+// Contract tests for the tools, through a real MCP client over HTTP with real personal access tokens and a
 // real database (TEST_DATABASE_URL). They cover the invariants of schemas/mcp and contracts/mcp-tools.md:
 // a complete source on every job, job text only in data fields, one user never reaching another's data,
 // and every answer valid against its output schema.
@@ -22,11 +22,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/JorgeBoscan/techlatam/internal/addedjobs"
 	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
+	"github.com/JorgeBoscan/techlatam/internal/limits"
 	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
@@ -131,6 +133,15 @@ func newRig(t *testing.T, cvWindow time.Duration) *rig {
 	profiles := profile.NewService(pool, v, 30*24*time.Hour, cvWindow)
 	tokens := auth.NewTokens(store.New(pool))
 	jobsSvc := jobs.NewService(store.New(pool), profiles, jobs.FixedScoring(ranker))
+	// The add path reads the user's fields with the rules of the active settings set, as in a deployment: here the
+	// sample data, with the F18 default limits.
+	if _, err = settings.NewStore(pool, v).Activate(
+		context.Background(), os.DirFS("../../data-sample"), "local:test", "cli:test", "settings.load",
+	); err != nil {
+		t.Fatalf("activating the sample settings: %v", err)
+	}
+
+	added := addedjobs.New(pool, jobsSvc, limits.NewPolicy(10, 200), addedjobs.SettingsParsing(pool, v), v)
 	global := fixedGlobal{
 		settings.Global{
 			ApplyChecklist: []settings.Step{
@@ -140,7 +151,7 @@ func newRig(t *testing.T, cvWindow time.Duration) *rig {
 		},
 	}
 	services := &Services{
-		Profiles: profiles, Jobs: jobsSvc, Schemas: v,
+		Profiles: profiles, Jobs: jobsSvc, AddedJobs: added, Schemas: v,
 		Kit: applykit.NewService(jobsSvc, global), Reports: reports.NewService(pool, jobsSvc, global),
 	}
 
@@ -432,7 +443,7 @@ func TestAuthenticate_DevModeWithoutATokenHasNoIdentityAndNoTools(t *testing.T) 
 	}
 }
 
-// --- the nine tools ---
+// --- the ten tools ---
 
 func TestTools_ListedWithStaticDescriptions(t *testing.T) {
 	r := newRig(t, time.Hour)

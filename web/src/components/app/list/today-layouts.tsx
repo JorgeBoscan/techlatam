@@ -1,6 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 
-import type { Locale } from "@/i18n/locales";
+import { DIALOG_SECONDARY_BUTTON } from "@/components/ui/button-classes";
+import { t } from "@/i18n/dictionaries";
+import { type Locale, localePath } from "@/i18n/locales";
 import type { JobListMeta } from "@/lib/queries/jobs";
 
 import { FiltersDesktop } from "./filters/filters-desktop";
@@ -24,7 +26,8 @@ export interface TodayLayoutProps {
 
 /**
  * Phone and desktop are two trees, as in Today.dc.html (`tl-only-p` and `tl-only-d` mains), and only one is mounted
- * (`use-is-phone.ts`). Phone: h1 28, the segmented tabs, the Filters button and Sort, then the list.
+ * (`use-is-phone.ts`). Phone: h1 28 with the compact "+ Add job" link at its right (44 px high; drawn 40, the touch-target rule), the
+ * segmented tabs, the Filters button and Sort, then the list.
  */
 export function PhoneLayout({
   locale,
@@ -37,7 +40,18 @@ export function PhoneLayout({
 }: TodayLayoutProps): ReactElement {
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-3.5 p-4">
-      <h1 className="m-0 font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-text">{heading}</h1>
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="m-0 min-w-0 font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-text">
+          {heading}
+        </h1>
+        <a
+          href={`${localePath(locale)}/add-job?from=today`}
+          aria-label={t(locale, "add-job", "entry.phoneLabel")}
+          className="inline-flex h-11 flex-none items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold whitespace-nowrap text-text no-underline"
+        >
+          {t(locale, "add-job", "entry.phone")}
+        </a>
+      </div>
       <TodayTabs tab={state.tab} onChange={setTab} className="flex flex-col gap-3.5">
         <TabsNav locale={locale} phone tab={state.tab} />
         <div className="flex items-center gap-2">
@@ -52,9 +66,9 @@ export function PhoneLayout({
 
 /**
  * Desktop: a wrap row with gap 32, the filters aside beside the results (h1 34, Sort, the pill tabs, the list). At
- * 1440 px the render's header row wraps: Sort and "+ Add a job from anywhere" (F18, not built) do not fit beside the
- * title, so they sit on their own line under the summary, at the left. Without the button Sort would fit beside the
- * title, so the header stacks it there explicitly, 12 px under the summary (the row's gap).
+ * 1440 px the render's header row wraps: Sort and "+ Add a job from anywhere" (F18) do not fit beside the title, so
+ * they sit on their own line under the summary, at the left, 12 px under it (the row's gap); the header stacks them
+ * there explicitly. The button is the dialog-sized secondary (radius 12, 13/20 padding, 15 px 600, 48 px).
  */
 export function DesktopLayout({
   locale,
@@ -78,7 +92,15 @@ export function DesktopLayout({
               </h1>
               <TodaySummary locale={locale} meta={meta} />
             </div>
-            <SortSelect locale={locale} sort={state.sort} onChange={setSort} />
+            <div className="flex flex-wrap items-center gap-3">
+              <SortSelect locale={locale} sort={state.sort} onChange={setSort} />
+              <a
+                href={`${localePath(locale)}/add-job?from=today`}
+                className={`${DIALOG_SECONDARY_BUTTON} no-underline`}
+              >
+                {t(locale, "add-job", "entry.desktop")}
+              </a>
+            </div>
           </div>
           <TabsNav locale={locale} phone={false} tab={state.tab} counts={meta.counts} />
           <TabsPanel tab={state.tab}>{body}</TabsPanel>

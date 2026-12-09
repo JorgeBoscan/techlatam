@@ -18,16 +18,17 @@ const adminPrefix = "/v1/admin/"
 // mission that builds a route deletes its one-line call here rather than
 // editing a response body.
 type Server struct {
-	me       MeStore
-	refresh  SettingsRefresher
-	profiles ProfileService
-	jobs     JobsService
-	tokens   TokenService
-	account  AccountService
-	kit      KitService
-	reports  ReportsService
-	rulesURL string
-	metrics  AdminMetricsService
+	me        MeStore
+	refresh   SettingsRefresher
+	profiles  ProfileService
+	jobs      JobsService
+	tokens    TokenService
+	account   AccountService
+	addedJobs AddedJobsService
+	kit       KitService
+	reports   ReportsService
+	rulesURL  string
+	metrics   AdminMetricsService
 }
 
 // Route is one declared (method, path) pair, as registered by the

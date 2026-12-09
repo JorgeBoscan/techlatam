@@ -24,6 +24,8 @@ type AddedJob struct {
 	Status          pgtype.Text        `db:"status" json:"status"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	// The owner's reason for discarding the job; kept only while status is discarded (same rule as user_jobs).
+	DiscardReason pgtype.Text `db:"discard_reason" json:"discard_reason"`
 }
 
 // Insert-only for the application role (techlatam_app): granted INSERT and SELECT, never UPDATE or DELETE. admin_user_id is ON DELETE RESTRICT, the one deliberate exception to this mission's cascade-on-user-delete convention, because an audit trail must outlive the admin account it was written by.

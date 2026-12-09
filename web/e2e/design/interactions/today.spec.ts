@@ -251,3 +251,65 @@ test("the page never scrolls sideways", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test.describe("add a job from anywhere (AddJob.dc.html, F18)", () => {
+  test("the button links to the dialog; on desktop it is the secondary button beside Sort, under the summary", async ({
+    page,
+  }) => {
+    await openToday(page);
+    if (isPhone(page)) {
+      const link = page.getByRole("link", { name: "Add a job from anywhere" });
+      await expect(link).toHaveText("+ Add job");
+      await expect(link).toHaveAttribute("href", "/en/add-job?from=today");
+      const [linkBox, titleBox] = [
+        await link.boundingBox(),
+        await page.getByRole("heading", { level: 1 }).boundingBox(),
+      ];
+      expect(Math.abs((linkBox?.y ?? 0) - (titleBox?.y ?? 0))).toBeLessThanOrEqual(8);
+      expect(linkBox?.height).toBeGreaterThanOrEqual(44);
+      expect(await link.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe("10px");
+    } else {
+      const button = page.getByRole("link", { name: "+ Add a job from anywhere" });
+      await expect(button).toHaveAttribute("href", "/en/add-job?from=today");
+      expect(await button.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe("12px");
+      expect((await button.boundingBox())?.height).toBe(48);
+      // Today.md L3: Sort stays on its own line under the summary, and the button shares that line.
+      const [sort, summary, title] = [
+        await page.getByLabel("Sort").boundingBox(),
+        await page.getByText(/new jobs? for you/).boundingBox(),
+        await page.getByRole("heading", { level: 1 }).boundingBox(),
+      ];
+      const box = await button.boundingBox();
+      expect(sort?.y).toBeGreaterThan((summary?.y ?? 0) + (summary?.height ?? 0));
+      expect(
+        Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - ((sort?.y ?? 0) + (sort?.height ?? 0) / 2)),
+      ).toBeLessThanOrEqual(2);
+      // The Sort control (its label and select) starts at the title's left edge.
+      const sortLabel = await page.getByText("Sort", { exact: true }).first().boundingBox();
+      expect(sortLabel?.x).toBe(title?.x);
+    }
+    await page.getByRole("link", { name: /Add (a )?job/ }).click();
+    await expect(page).toHaveURL(/\/en\/add-job\?from=today$/);
+  });
+
+  test("the render's 'See this month's AI ranking' link stays hidden (F12)", async ({ page }) => {
+    await openToday(page);
+    await expect(page.getByText(/AI ranking/i)).toHaveCount(0);
+  });
+
+  test("the phone drawer has 'Add a job' after Privacy center; the account dropdown does not", async ({ page }) => {
+    await openToday(page);
+    if (isPhone(page)) {
+      await page
+        .getByRole("button", { name: /open menu/i })
+        .first()
+        .click();
+      const links = page.getByRole("dialog").getByRole("navigation").getByRole("link");
+      await expect(links).toHaveText(["Settings", "Privacy center", "Add a job", "FAQ"]);
+      await expect(links.nth(2)).toHaveAttribute("href", "/en/add-job?from=today");
+    } else {
+      await page.getByRole("button", { name: /account menu/i }).click();
+      await expect(page.getByRole("menuitem", { name: "Add a job" })).toHaveCount(0);
+    }
+  });
+});

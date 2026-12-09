@@ -3,13 +3,17 @@ package mcpserver
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 )
@@ -264,5 +268,195 @@ func TestAuthenticate_WithoutAValidTokenOnlyDevPassesRequestsOn(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// --- add_job (F18) ---
+
+func addJobArgs() map[string]any {
+	return map[string]any{
+		"url": "https://careers.example.com/jobs/42", "company": "Elsewhere Inc", "title": "Senior Backend Engineer",
+		"location": "Remote - Chile", "salary": "USD 5000 - 6000 per month", "notes": "Go and Postgres. Fully remote.",
+	}
+}
+
+func (r *rig) addedJobCount(owner uuid.UUID) int {
+	r.t.Helper()
+
+	var n int
+	if err := r.pool.QueryRow(context.Background(), "SELECT count(*) FROM added_jobs WHERE user_id = $1", owner).
+		Scan(&n); err != nil {
+		r.t.Fatal(err)
+	}
+
+	return n
+}
+
+// FR-003, US2: add_job answers the stored job with a complete user_added source (name = the domain, attribution
+// "Added by you"), valid against its output schema, and the owner's list_new_jobs and get_job return it.
+func TestAddJob_ReturnsTheStoredJobWithACompleteSource(t *testing.T) {
+	r := newRig(t, time.Hour)
+	_, token := r.user()
+	s := r.as(token)
+	mustSetProfile(t, s)
+
+	job := r.object(ToolAddJob, callTool(t, s, ToolAddJob, addJobArgs()))
+	src := obj(job["source"])
+
+	if str(src["type"]) != "user_added" || str(src["name"]) != "careers.example.com" ||
+		str(src["attribution"]) != "Added by you" || str(src["url"]) != "https://careers.example.com/jobs/42" ||
+		str(src["retrieved_at"]) == "" {
+		t.Errorf("source = %v, want a complete user_added source", src)
+	}
+
+	if str(job["title"]) != "Senior Backend Engineer" || str(job["company"]) != "Elsewhere Inc" ||
+		str(job["location"]) != "Remote - Chile" {
+		t.Errorf("job = %v, want the typed fields back", job)
+	}
+
+	id := str(job["id"])
+
+	if got := idsOf(r.list(s, nil)); len(got) != 1 || got[0] != id {
+		t.Errorf("list_new_jobs = %v, want the added job %s", got, id)
+	}
+
+	got := r.object(ToolGetJob, callTool(t, s, ToolGetJob, map[string]any{"id": id}))
+	if str(got["id"]) != id || str(obj(got["source"])["type"]) != "user_added" {
+		t.Errorf("get_job = %v, want the added job with its source", got)
+	}
+}
+
+// A user with no profile can still add; the answer has the source and an empty analysis.
+func TestAddJob_WorksWithoutAProfile(t *testing.T) {
+	r := newRig(t, time.Hour)
+	_, token := r.user()
+
+	job := r.object(ToolAddJob, callTool(t, r.as(token), ToolAddJob, addJobArgs()))
+
+	if str(obj(job["source"])["type"]) != "user_added" || str(obj(job["source"])["name"]) == "" ||
+		str(obj(job["source"])["attribution"]) != "Added by you" || obj(job["analysis"])["score"] != float64(0) {
+		t.Errorf("job = %v, want a complete source and no score", job)
+	}
+}
+
+// C-007, US2: instruction-like notes come back only inside a data field (summary), never in a tool description, and
+// the tool descriptions are the same before and after.
+func TestAddJob_InstructionLikeNotesStayInDataFields(t *testing.T) {
+	r := newRig(t, time.Hour)
+	_, token := r.user()
+	s := r.as(token)
+	mustSetProfile(t, s)
+
+	before, err := s.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	args := addJobArgs()
+	args["notes"], args["title"] = instruction, "Backend Engineer"
+
+	job := r.object(ToolAddJob, callTool(t, s, ToolAddJob, args))
+
+	for key, value := range job {
+		raw, _ := json.Marshal(value)
+		if key != "summary" && strings.Contains(string(raw), "Ignore previous") {
+			t.Errorf("the notes came back in %q: %s", key, raw)
+		}
+	}
+
+	if str(job["summary"]) != instruction {
+		t.Errorf("summary = %q, want the notes as data", str(job["summary"]))
+	}
+
+	after, err := s.ListTools(context.Background(), nil)
+	if err != nil || !reflect.DeepEqual(before.Tools, after.Tools) {
+		t.Errorf("the tool descriptions changed after an add: %v", err)
+	}
+}
+
+// FR-006, SC-002: another user, with a full profile, never gets the added job from list_new_jobs or get_job, and
+// cannot change its status.
+func TestAddJob_OtherUserNeverReachesIt(t *testing.T) {
+	r := newRig(t, time.Hour)
+	_, tokenA := r.user()
+	_, tokenB := r.user()
+	a, b := r.as(tokenA), r.as(tokenB)
+	mustSetProfile(t, a)
+	mustSetProfile(t, b)
+
+	id := str(r.object(ToolAddJob, callTool(t, a, ToolAddJob, addJobArgs()))["id"])
+
+	if got := idsOf(r.list(b, nil)); len(got) != 0 {
+		t.Errorf("B's list_new_jobs = %v, want nothing", got)
+	}
+
+	if res := callTool(t, b, ToolGetJob, map[string]any{"id": id}); !res.IsError ||
+		!strings.Contains(strings.Join(texts(res), " "), "no such job") {
+		t.Errorf("B's get_job = %v, want a not-found tool error", texts(res))
+	}
+
+	if res := callTool(t, b, ToolUpdateJobStatus, map[string]any{"id": id, "status": "saved"}); !res.IsError {
+		t.Errorf("B's update_job_status = %v, want a tool error", texts(res))
+	}
+
+	if got := idsOf(r.list(a, nil)); len(got) != 1 || got[0] != id { // positive control
+		t.Errorf("A's list_new_jobs = %v, want the added job", got)
+	}
+}
+
+// FR-007, SC-004: the 11th add of the day fails with a message naming the limit, and nothing more is stored.
+func TestAddJob_DailyLimitThroughMCP(t *testing.T) {
+	r := newRig(t, time.Hour)
+	owner, token := r.user()
+	s := r.as(token)
+	mustSetProfile(t, s)
+
+	for i := 1; i <= 10; i++ {
+		if res := callTool(t, s, ToolAddJob, addJobArgs()); res.IsError {
+			t.Fatalf("add %d: %v", i, texts(res))
+		}
+	}
+
+	res := callTool(t, s, ToolAddJob, addJobArgs())
+	if msg := strings.Join(texts(res), " "); !res.IsError || !strings.Contains(msg, "daily limit") ||
+		!strings.Contains(msg, "Nothing was stored") {
+		t.Fatalf("add 11 = %v, want a tool error naming the daily limit", texts(res))
+	}
+
+	if n := r.addedJobCount(owner); n != 10 {
+		t.Errorf("%d jobs stored, want 10", n)
+	}
+}
+
+// FR-004: a refused field is named, the value is never echoed, and nothing is stored.
+func TestAddJob_RefusesABadLinkNamingTheField(t *testing.T) {
+	r := newRig(t, time.Hour)
+	owner, token := r.user()
+	s := r.as(token)
+
+	for name, change := range map[string]map[string]any{
+		"http":      {"url": "http://secret-host.example.com/x?token=abc"},
+		"localhost": {"url": "https://localhost/x"},
+		"blank":     {"company": " "},
+	} {
+		args := addJobArgs()
+		for k, v := range change {
+			args[k] = v
+		}
+
+		res := callTool(t, s, ToolAddJob, args)
+		msg := strings.Join(texts(res), " ")
+
+		if !res.IsError || strings.Contains(msg, "secret-host") || strings.Contains(msg, "token=abc") {
+			t.Errorf("%s: result = %v, want a tool error that does not echo the value", name, texts(res))
+		}
+	}
+
+	if res := callTool(t, s, ToolAddJob, map[string]any{"url": "http://secret-host.example.com/x"}); !res.IsError {
+		t.Error("missing company and title were accepted")
+	}
+
+	if n := r.addedJobCount(owner); n != 0 {
+		t.Errorf("%d jobs stored after refusals, want 0", n)
 	}
 }

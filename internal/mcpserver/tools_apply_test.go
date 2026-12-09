@@ -42,10 +42,10 @@ func (r *rig) seedKitJob(title string) uuid.UUID {
 	return id
 }
 
-func TestToolNames_AreTheNineInOrder(t *testing.T) {
+func TestToolNames_AreTheTenInOrder(t *testing.T) {
 	want := []string{
 		"set_profile", "set_preferences", "get_profile", "list_new_jobs", "search_jobs", "get_job",
-		"update_job_status", "get_apply_kit", "report_job",
+		"update_job_status", "get_apply_kit", "report_job", "add_job",
 	}
 	if got := ToolNames(); !slices.Equal(got, want) {
 		t.Errorf("ToolNames() = %v, want %v", got, want)

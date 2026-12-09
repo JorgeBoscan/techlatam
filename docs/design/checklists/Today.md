@@ -84,7 +84,7 @@ Images are named `d` (default), `vS` (vSaved), `vA` (vAll), `ao` (acctOpen, desk
 | I6 | Phone Filters button opens the dialog; the close button and Escape close it; scrolled to its end the dialog shows "Show results" | filters button | fo-390, fb-390 | n/a | n/a | pass |
 | I7 | Scrolling loads the next page (no button) | endless scroll | lm-390 | lm-1440 | n/a | pass |
 | I8 | Every card shows its source tag (via ... checked ..., or "Added by you, from ...") | source disclosure guardrail | d-390 | d-1440 | n/a | pass (mutation-proved, section 11) |
-| I9 | "+ Add a job from anywhere" and "See this month's AI ranking" links | header of the list | n/a | n/a | n/a | open: PRD §12.1 puts both in "Later" and their routes do not exist; not rendered. Maintainer decision (2026-12-04): the PRD wins, "+ Add a job" and "AI ranking" stay hidden |
+| I9 | "+ Add a job from anywhere" (desktop, secondary button beside Sort under the summary; phone, compact "+ Add job" link beside the title) links to AddJob (`/en/add-job?from=today`); the phone drawer's "Add a job" follows Privacy center; "See this month's AI ranking" stays hidden | header of the list; `a[href=AddJob.dc.html]` | d-390 | d-1440 | d-1440-dark | pass for "+ Add" (mission v0-24, F18; `today.spec.ts` "add a job from anywhere"); open for "AI ranking": F12, not built, hidden by design |
 
 ## 8. Motion
 

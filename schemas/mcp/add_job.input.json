@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/add_job.input.json",
+  "title": "add_job input",
+  "description": "Add one job the user found on another site to their private list. The link is stored and never opened.",
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "https link to the posting, on a public website name. Never opened."
+    },
+    "company": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "location": { "type": "string", "maxLength": 200 },
+    "salary": { "type": "string", "maxLength": 200 },
+    "notes": { "type": "string", "maxLength": 2000 }
+  },
+  "required": ["url", "company", "title"],
+  "additionalProperties": false
+}

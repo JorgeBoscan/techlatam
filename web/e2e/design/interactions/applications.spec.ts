@@ -220,7 +220,19 @@ test.fixme(
   },
 );
 
-// open: "+ Add a job from anywhere" (AddJob.dc.html) has no built route; AddJob is out of scope for v0.
-test.fixme('"+ Add a job from anywhere" opens the add-a-job page', async () => {
-  // Intentionally empty: the page and its route do not exist yet.
+// "+ Add a job from anywhere" (AddJob.dc.html, F18): radius 8, 9/14 padding, 14 px 600, after "Show closed", linking to the
+// add-a-job page that returns here.
+test('"+ Add a job from anywhere" opens the add-a-job page', async ({ page }) => {
+  const link = page.getByRole("link", { name: "+ Add a job from anywhere" });
+  await expect(link).toHaveAttribute("href", "/en/add-job?from=applications");
+  expect(await link.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe("8px");
+  expect(await link.evaluate((node) => [getComputedStyle(node).fontSize, getComputedStyle(node).fontWeight])).toEqual([
+    "14px",
+    "600",
+  ]);
+  expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await link.click();
+  await expect(page).toHaveURL(/\/en\/add-job\?from=applications$/);
+  await expect(page.getByRole("dialog", { name: "Add a job from anywhere" })).toBeVisible();
 });

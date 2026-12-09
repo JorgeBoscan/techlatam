@@ -2,10 +2,11 @@
 
 import type { ChangeEvent, ReactElement } from "react";
 
+import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { t } from "@/i18n/dictionaries";
-import type { Locale } from "@/i18n/locales";
+import { type Locale, localePath } from "@/i18n/locales";
 
 import type { ApplicationsPageState } from "./types";
 
@@ -13,8 +14,9 @@ const SCOPE_NOTE_ID = "applications-search-scope";
 
 /**
  * T084's two controls in the design's row (Applications.dc.html): the search field (`flex: 1 1 260px`, 46 px high,
- * labelled "Search by company or title", no placeholder) and the "Show closed" checkbox (18 px, `accent`). The
- * design's third item, "+ Add a job from anywhere", is not built: its route (AddJob) is out of scope for v0.
+ * labelled "Search by company or title", no placeholder) and the "Show closed" checkbox (18 px, `accent`), then the
+ * design's third item, "+ Add a job from anywhere" (F18): a link to `/add-job?from=applications`, the shared page
+ * button (radius 8, 9/14 padding, 14 px 600; 44 px high rather than the drawn 40, the touch-target rule).
  *
  * The search field's description states its scope (T084 step 2: "if the applications list is paginated, say so in
  * the UI"): `useApplications` fetches at the contract's own page-size ceiling, so a user with more applications than
@@ -59,6 +61,9 @@ export function ApplicationsToolbar({
           />
           {t(locale, "applications", "toolbar.showClosed")}
         </label>
+        <a href={`${localePath(locale)}/add-job?from=applications`} className={`${PAGE_SECONDARY_BUTTON} no-underline`}>
+          {t(locale, "add-job", "entry.desktop")}
+        </a>
       </div>
       <p id={SCOPE_NOTE_ID} className="m-0 text-[13px] leading-[1.6] text-muted">
         {t(locale, "applications", "toolbar.searchScopeNote")}

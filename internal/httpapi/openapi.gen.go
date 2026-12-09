@@ -600,6 +600,27 @@ func (e PatchMySettingsJSONBodyTheme) Valid() bool {
 	}
 }
 
+// AddJobRequest defines model for AddJobRequest.
+type AddJobRequest struct {
+	Company  string  `json:"company"`
+	Location *string `json:"location,omitempty"`
+	Notes    *string `json:"notes,omitempty"`
+	Salary   *string `json:"salary,omitempty"`
+	Title    string  `json:"title"`
+	Url      string  `json:"url"`
+}
+
+// AddedJobsUsage defines model for AddedJobsUsage.
+type AddedJobsUsage struct {
+	// DailyLimit The daily limit; null for an admin (no limit).
+	DailyLimit *int `json:"daily_limit"`
+	Today      int  `json:"today"`
+	Total      int  `json:"total"`
+
+	// TotalLimit The total limit; null for an admin (no limit).
+	TotalLimit *int `json:"total_limit"`
+}
+
 // AdminCostDay defines model for AdminCostDay.
 type AdminCostDay struct {
 	AiUsd float64            `json:"ai_usd"`
@@ -1162,6 +1183,9 @@ type CreateJobReportJSONRequestBody = JobReportCreate
 // UpdateJobStatusJSONRequestBody defines body for UpdateJobStatus for application/json ContentType.
 type UpdateJobStatusJSONRequestBody UpdateJobStatusJSONBody
 
+// AddJobJSONRequestBody defines body for AddJob for application/json ContentType.
+type AddJobJSONRequestBody = AddJobRequest
+
 // PutMyPreferencesJSONRequestBody defines body for PutMyPreferences for application/json ContentType.
 type PutMyPreferencesJSONRequestBody = Preferences
 
@@ -1215,6 +1239,12 @@ type ServerInterface interface {
 	// GetMe The signed-in user.
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// AddJob Add one job found elsewhere to the caller's private list (F18). The link is stored and never fetched.
+	// (POST /v1/me/added-jobs)
+	AddJob(w http.ResponseWriter, r *http.Request)
+	// GetAddedJobsUsage How many jobs the caller added today and in total, and the limits.
+	// (GET /v1/me/added-jobs/usage)
+	GetAddedJobsUsage(w http.ResponseWriter, r *http.Request)
 	// GetMyExport Download my data (F21 — in v0).
 	// (GET /v1/me/export)
 	GetMyExport(w http.ResponseWriter, r *http.Request)
@@ -1727,6 +1757,34 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// AddJob operation middleware
+func (siw *ServerInterfaceWrapper) AddJob(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddJob(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAddedJobsUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetAddedJobsUsage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAddedJobsUsage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyExport operation middleware
 func (siw *ServerInterfaceWrapper) GetMyExport(w http.ResponseWriter, r *http.Request) {
 
@@ -2027,6 +2085,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/me/profile", wrapper.PutMyProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/preferences", wrapper.GetMyPreferences)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/me/preferences", wrapper.PutMyPreferences)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/added-jobs", wrapper.AddJob)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/added-jobs/usage", wrapper.GetAddedJobsUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs", wrapper.ListJobs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs/{id}", wrapper.GetJob)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/jobs/{id}/status", wrapper.UpdateJobStatus)
@@ -3239,6 +3299,155 @@ func (response GetMe503JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type AddJobRequestObject struct {
+	Body *AddJobJSONRequestBody
+}
+
+type AddJobResponseObject interface {
+	VisitAddJobResponse(w http.ResponseWriter) error
+}
+
+type AddJob201JSONResponse Job
+
+func (response AddJob201JSONResponse) VisitAddJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddJob400JSONResponse Error
+
+func (response AddJob400JSONResponse) VisitAddJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddJob401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AddJob401JSONResponse) VisitAddJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddJob429JSONResponse Error
+
+func (response AddJob429JSONResponse) VisitAddJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddJob503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response AddJob503JSONResponse) VisitAddJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAddedJobsUsageRequestObject struct {
+}
+
+type GetAddedJobsUsageResponseObject interface {
+	VisitGetAddedJobsUsageResponse(w http.ResponseWriter) error
+}
+
+type GetAddedJobsUsage200JSONResponse AddedJobsUsage
+
+func (response GetAddedJobsUsage200JSONResponse) VisitGetAddedJobsUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAddedJobsUsage401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAddedJobsUsage401JSONResponse) VisitGetAddedJobsUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAddedJobsUsage503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetAddedJobsUsage503JSONResponse) VisitGetAddedJobsUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyExportRequestObject struct {
 }
 
@@ -4117,6 +4326,12 @@ type StrictServerInterface interface {
 	// GetMe The signed-in user.
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// AddJob Add one job found elsewhere to the caller's private list (F18). The link is stored and never fetched.
+	// (POST /v1/me/added-jobs)
+	AddJob(ctx context.Context, request AddJobRequestObject) (AddJobResponseObject, error)
+	// GetAddedJobsUsage How many jobs the caller added today and in total, and the limits.
+	// (GET /v1/me/added-jobs/usage)
+	GetAddedJobsUsage(ctx context.Context, request GetAddedJobsUsageRequestObject) (GetAddedJobsUsageResponseObject, error)
 	// GetMyExport Download my data (F21 — in v0).
 	// (GET /v1/me/export)
 	GetMyExport(ctx context.Context, request GetMyExportRequestObject) (GetMyExportResponseObject, error)
@@ -4536,6 +4751,61 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddJob operation middleware
+func (sh *strictHandler) AddJob(w http.ResponseWriter, r *http.Request) {
+	var request AddJobRequestObject
+
+	var body AddJobJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddJob(ctx, request.(AddJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddJobResponseObject); ok {
+		if err := validResponse.VisitAddJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAddedJobsUsage operation middleware
+func (sh *strictHandler) GetAddedJobsUsage(w http.ResponseWriter, r *http.Request) {
+	var request GetAddedJobsUsageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAddedJobsUsage(ctx, request.(GetAddedJobsUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAddedJobsUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAddedJobsUsageResponseObject); ok {
+		if err := validResponse.VisitGetAddedJobsUsageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

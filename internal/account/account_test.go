@@ -43,8 +43,12 @@ var seeds = map[string]string{
 	"user_prefs": "INSERT INTO user_prefs (user_id) VALUES ($1)",
 	"consents": "INSERT INTO consents (id, user_id, purpose, granted, text_version) " +
 		"VALUES (gen_random_uuid(), $1, 'ai_run', true, 'v1')",
-	"user_jobs":  "INSERT INTO user_jobs (user_id, job_id) VALUES ($1, $2)",
-	"added_jobs": "INSERT INTO added_jobs (id, user_id, url) VALUES (gen_random_uuid(), $1, 'https://example.test/x')",
+	"user_jobs": "INSERT INTO user_jobs (user_id, job_id) VALUES ($1, $2)",
+	// Every column filled (F18), so the export and the deletion are checked on all of them, discard_reason included.
+	"added_jobs": "INSERT INTO added_jobs (id, user_id, url, site_domain, company, title, location_text, " +
+		"salary_text, notes, features_json, eligibility_json, status, discard_reason) VALUES (gen_random_uuid(), $1, " +
+		"'https://example.test/x', 'example.test', 'Acme', 'Engineer', 'Remote', 'USD 1', 'a note', '{}', '{}', " +
+		"'discarded', 'pays too little')",
 	"job_reports": "INSERT INTO job_reports (id, user_id, job_id, problem) " +
 		"VALUES (gen_random_uuid(), $1, $2, 'broken')",
 	"ai_rankings": "INSERT INTO ai_rankings (id, user_id, month, input_job_ids, output_json, model) " +
@@ -559,6 +563,8 @@ func TestExport_HoldsTheUsersRowsAndNoOtherUsersNoTokenHash(t *testing.T) {
 		t.Error("another user's data is in the export")
 	}
 
+	assertAddedJobExportedWholly(t, r, doc["added_jobs"])
+
 	if !strings.Contains(string(raw), a.email) {
 		t.Error("the user's own row is not in the export")
 	}
@@ -599,6 +605,46 @@ func TestExport_CatalogueMatchesPgConstraint(t *testing.T) {
 		t.Errorf("export finds %v, pg_constraint finds %v", have, want)
 	}
 
+}
+
+// An added job with every column filled is exported with every column, discard_reason (migration 00017) included;
+// the deletion test above checks the row is gone.
+func assertAddedJobExportedWholly(t *testing.T, r *rig, raw json.RawMessage) {
+	t.Helper()
+
+	var rows []map[string]any
+	if err := json.Unmarshal(raw, &rows); err != nil || len(rows) != 1 {
+		t.Fatalf("added_jobs export = %s (%v), want the user's one row", raw, err)
+	}
+
+	cols, err := r.pool.Query(
+		context.Background(),
+		"SELECT column_name FROM information_schema.columns "+
+			"WHERE table_name = 'added_jobs' AND table_schema = 'public'",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cols.Close()
+
+	n := 0
+
+	for cols.Next() {
+		var name string
+		if err = cols.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+
+		n++
+
+		if rows[0][name] == nil {
+			t.Errorf("added_jobs.%s is missing or empty in the export: %v", name, rows[0])
+		}
+	}
+
+	if _, ok := rows[0]["discard_reason"]; !ok || n != 15 {
+		t.Errorf("export has %d columns checked, discard_reason present = %v; want all 15 columns", n, ok)
+	}
 }
 
 // F21: a user's job reports leave with the export, with their snapshot of the job and their dates, and no other

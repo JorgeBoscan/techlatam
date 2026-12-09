@@ -6,7 +6,7 @@
 //   - stdio, for local development only (ARCHITECTURE §4): build or run
 //     with `-tags stdio`. See main_stdio.go.
 //
-// The HTTP build registers the five tools (internal/mcpserver) and signs
+// The HTTP build registers the six tools (internal/mcpserver) and signs
 // callers in with personal access tokens (internal/auth.Tokens): a request
 // without a valid token gets 401. AUTH_MODE=dev also lets a request with no
 // token reach the transport, for local runs; the tools still refuse it. The

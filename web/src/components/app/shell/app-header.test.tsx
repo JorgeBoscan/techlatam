@@ -121,7 +121,7 @@ describe("MobileMenuPanel (the signed-in drawer)", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Settings", "Privacy center", "FAQ"]);
+    ).toEqual(["Settings", "Privacy center", "Add a job", "FAQ"]);
     expect(within(nav).getByRole("button", { name: "Sign out" }).className).toContain("text-danger");
     expect(within(dialog).getByRole("combobox", { name: "Language" })).toBeDefined();
     expect(within(dialog).getByRole("button", { name: "Switch light or dark theme" })).toBeDefined();
