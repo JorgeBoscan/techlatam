@@ -36,6 +36,17 @@ func (q *Queries) CountAddedJobs(ctx context.Context, arg CountAddedJobsParams) 
 	return i, err
 }
 
+const deleteAddedJobsForUser = `-- name: DeleteAddedJobsForUser :exec
+DELETE FROM added_jobs WHERE user_id = $1
+`
+
+// DeleteAddedJobsForUser removes every job the user added (v0-30 admin reset). Kept here: this is the one query file
+// that may name added_jobs (F18), so the reset query in 24_account_reset.sql calls nothing on it.
+func (q *Queries) DeleteAddedJobsForUser(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAddedJobsForUser, userID)
+	return err
+}
+
 const getRankableAddedJob = `-- name: GetRankableAddedJob :one
 SELECT id,
        COALESCE(title, '')::text AS title,

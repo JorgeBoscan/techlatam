@@ -144,6 +144,12 @@ components:
       required: [user]
       properties:
         user: { $ref: '#/components/schemas/AdminUserRow' }
+    AdminResetResult:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user: { $ref: '#/components/schemas/AdminUserRow' }
     AdminMetrics:
       type: object
       additionalProperties: false
@@ -1894,6 +1900,31 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/users/{id}/reset:
+    post:
+      tags: [admin]
+      operationId: adminResetUser
+      summary: >-
+        Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences,
+        consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts,
+        personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one
+        transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call.
+        Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open
+        while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The account was reset.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminResetResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
 
   /v1/admin/metrics:

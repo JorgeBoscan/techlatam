@@ -111,6 +111,7 @@
     "actionsCard": "Acciones del usuario",
     "ban": "Bloquear",
     "unban": "Desbloquear",
+    "reset": "Restablecer cuenta",
     "loading": "Cargando usuarios…",
     "empty": "Ningún usuario coincide.",
     "shown": {
@@ -144,7 +145,17 @@
     "result": {
       "banned": "{email} está bloqueado.",
       "unbanned": "{email} está desbloqueado.",
-      "signOutFailed": "No se pudo cerrar su sesión en el proveedor de identidad, pero la cuenta sigue bloqueada."
+      "signOutFailed": "No se pudo cerrar su sesión en el proveedor de identidad, pero la cuenta sigue bloqueada.",
+      "reset": "Se restableció la cuenta de {email}."
+    },
+    "resetDialog": {
+      "title": "¿Restablecer {email}?",
+      "deleted": "Se elimina",
+      "deletedList": "Perfil y preferencias, ajustes, consentimientos, empleos guardados y sus estados, empleos agregados, reportes, datos del CV y resultados de IA, reseñas, tokens personales y apps conectadas.",
+      "kept": "Se conserva",
+      "keptList": "La cuenta y el inicio de sesión, el rol y el estado.",
+      "confirmLabel": "Escribe el correo para confirmar",
+      "confirm": "Restablecer"
     }
   },
   "navReports": "Reportes de empleos",

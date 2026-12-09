@@ -16,6 +16,8 @@ import { useSession } from "@/lib/queries/me";
 import { CARD, H1 } from "../admin-card";
 import { AdminFrame } from "../admin-frame";
 import { ReasonDialog } from "./reason-dialog";
+import { ResetDialog } from "./reset-dialog";
+import { type ResetFlow, useResetFlow } from "./use-reset-flow";
 import { type Outcome, type UserActions, useUserActions } from "./use-user-actions";
 import { UserActionsCard } from "./user-actions-card";
 import { SEARCH_INPUT_ID, UserSearch } from "./users-search";
@@ -62,7 +64,11 @@ function Tabs({
 }
 
 function resultMessage(locale: Locale, outcome: Outcome): string {
-  const key = outcome.action === "ban" ? "users.result.banned" : "users.result.unbanned";
+  const key = {
+    ban: "users.result.banned",
+    unban: "users.result.unbanned",
+    reset: "users.result.reset",
+  }[outcome.action] as "users.result.banned";
   const said = t(locale, "admin", key, { email: outcome.email });
   return outcome.signedOut ? said : `${said} ${t(locale, "admin", "users.result.signOutFailed")}`;
 }
@@ -185,6 +191,7 @@ function SelectedCard({
   focusRequested,
   onFocused,
   onAction,
+  onReset,
 }: {
   readonly locale: Locale;
   readonly rows: readonly AdminUserRow[] | undefined;
@@ -192,6 +199,7 @@ function SelectedCard({
   readonly focusRequested: boolean;
   readonly onFocused: () => void;
   readonly onAction: UserActions["open"];
+  readonly onReset: ResetFlow["open"];
 }): ReactElement | null {
   const row = rows?.find((candidate) => candidate.id === selectedId);
   if (!row) return null;
@@ -202,6 +210,37 @@ function SelectedCard({
       focusRequested={focusRequested}
       onFocused={onFocused}
       onAction={onAction}
+      onReset={onReset}
+    />
+  );
+}
+
+/** Where focus goes when a dialog closes: the card button that opened it, or the search field when that row is gone. */
+function returnFocusTo(trigger: HTMLElement | null): HTMLElement | null {
+  return trigger?.isConnected ? trigger : document.getElementById(SEARCH_INPUT_ID);
+}
+
+function ResetAccountDialog({
+  locale,
+  flow,
+}: {
+  readonly locale: Locale;
+  readonly flow: ResetFlow;
+}): ReactElement | null {
+  const { target } = flow;
+  if (!target) return null;
+  return (
+    <ResetDialog
+      locale={locale}
+      open
+      email={target.row.email}
+      pending={flow.pending}
+      error={failureMessage(locale, flow.failure)}
+      onSubmit={flow.confirm}
+      onOpenChange={(open) => {
+        if (!open) flow.close();
+      }}
+      returnTo={() => returnFocusTo(target.trigger)}
     />
   );
 }
@@ -228,14 +267,14 @@ function ActionDialog({
         if (!open) actions.close();
       }}
       // Where focus goes on close: the row's Actions button, or the search field when that row is gone.
-      returnTo={() => (target.trigger?.isConnected ? target.trigger : document.getElementById(SEARCH_INPUT_ID))}
+      returnTo={() => returnFocusTo(target.trigger)}
     />
   );
 }
 
 /**
  * Users and waitlist (F11, `docs/design/pages/AdminUsers.dc.html`): search by email with suggestions, the status tabs,
- * the table and, per row, an Actions button that picks the user for the "User actions" card (Ban or Unban) and its reason dialog. The page is a convenience, never the
+ * the table and, per row, an Actions button that picks the user for the "User actions" card (Ban, Unban or Reset account) and its dialogs. The page is a convenience, never the
  * guard: the server answers a user session and every personal token with 403, and a 403 here shows the not-found page.
  * Not built here: User cap, Let in, Reset CV limit, Open profile, Pause, Revoke all tokens.
  */
@@ -246,6 +285,7 @@ export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElemen
   const [email, setEmail] = useState("");
   const users = useAdminUsers(tab, email, isAdmin);
   const actions = useUserActions();
+  const reset = useResetFlow(locale, actions.announce);
   const rows = users.data?.pages.flatMap((page) => page.items);
   const sentinelRef = useEndOfListSentinel(users);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
@@ -291,8 +331,10 @@ export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElemen
           setFocusCard(false);
         }}
         onAction={actions.open}
+        onReset={reset.open}
       />
       <ActionDialog locale={locale} actions={actions} />
+      <ResetAccountDialog locale={locale} flow={reset} />
     </AdminFrame>
   );
 }

@@ -111,6 +111,7 @@
     "actionsCard": "Ações do usuário",
     "ban": "Banir",
     "unban": "Desbanir",
+    "reset": "Redefinir conta",
     "loading": "Carregando usuários…",
     "empty": "Nenhum usuário encontrado.",
     "shown": {
@@ -144,7 +145,17 @@
     "result": {
       "banned": "{email} foi banido.",
       "unbanned": "{email} foi desbanido.",
-      "signOutFailed": "Não foi possível encerrar a sessão no provedor de identidade, mas a conta continua bloqueada."
+      "signOutFailed": "Não foi possível encerrar a sessão no provedor de identidade, mas a conta continua bloqueada.",
+      "reset": "A conta de {email} foi redefinida."
+    },
+    "resetDialog": {
+      "title": "Redefinir {email}?",
+      "deleted": "Excluído",
+      "deletedList": "Perfil e preferências, configurações, consentimentos, vagas acompanhadas e seus status, vagas adicionadas, denúncias, dados do currículo e resultados de IA, avaliações, tokens pessoais e apps conectados.",
+      "kept": "Mantido",
+      "keptList": "A conta e o login, o papel e o status.",
+      "confirmLabel": "Digite o e-mail para confirmar",
+      "confirm": "Redefinir"
     }
   },
   "navReports": "Denúncias de vagas",

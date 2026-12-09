@@ -43,6 +43,26 @@ const CONSENT_IDS = {
   invalid: "99999999-9999-4999-8999-999999999999",
 } as const;
 
+const RESET_EMAIL = "ana.sample@example.test";
+
+// The admin session is the mock's "admin" seed, written to storage before a reload (like the Admin rows do).
+async function openResetCard(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.localStorage.setItem("tl.e2eRole", "admin");
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: `Actions for ${RESET_EMAIL}` }).click();
+  await expect(page.getByRole("button", { name: "Reset account" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function openResetDialog(page: Page): Promise<void> {
+  await openResetCard(page);
+  await page.getByRole("button", { name: "Reset account" }).click();
+  await expect(page.getByRole("dialog", { name: `Reset ${RESET_EMAIL}?` })).toBeVisible();
+}
+
 const NO_RENDER: Shot[] = [
   ...Object.entries(CONSENT_IDS).map(([name, id]) => ({
     screen: "oauth-consent",
@@ -63,6 +83,33 @@ const NO_RENDER: Shot[] = [
           });
           await page.reload();
           await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        },
+      },
+    ],
+    dark: true,
+  },
+  {
+    // Reset account (v0-30): no render shows it, so it is built from the reason dialog and the User actions card.
+    screen: "admin-users-reset",
+    route: "/en/admin/users",
+    states: [
+      { name: "card", prepare: (page) => openResetCard(page).then(() => undefined) },
+      { name: "dialogEmpty", prepare: openResetDialog },
+      {
+        name: "dialogTyped",
+        prepare: async (page: Page): Promise<void> => {
+          await openResetDialog(page);
+          await page.getByLabel("Type the email to confirm").fill(RESET_EMAIL);
+          await expect(page.getByRole("button", { name: "Reset", exact: true })).toBeEnabled();
+        },
+      },
+      {
+        name: "success",
+        prepare: async (page: Page): Promise<void> => {
+          await openResetDialog(page);
+          await page.getByLabel("Type the email to confirm").fill(RESET_EMAIL);
+          await page.getByRole("button", { name: "Reset", exact: true }).click();
+          await expect(page.getByText(`${RESET_EMAIL} was reset.`)).toBeVisible();
         },
       },
     ],

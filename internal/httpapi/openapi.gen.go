@@ -829,6 +829,12 @@ type AdminReportList struct {
 	RulesUrl *string `json:"rules_url,omitempty"`
 }
 
+// AdminResetResult defines model for AdminResetResult.
+type AdminResetResult struct {
+	// User One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
+	User AdminUserRow `json:"user"`
+}
+
 // AdminSourceRun defines model for AdminSourceRun.
 type AdminSourceRun struct {
 	// Jobs Open jobs now from this source
@@ -1560,6 +1566,9 @@ type ServerInterface interface {
 	// AdminBanUser Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/ban)
 	AdminBanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AdminResetUser Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences, consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts, personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call. Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open while the service is paused.
+	// (POST /v1/admin/users/{id}/reset)
+	AdminResetUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AdminUnbanUser Unban an account with a reason: it returns to the status it had before the ban. Revoked tokens stay revoked. Writes admin_audit (`user.unban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/unban)
 	AdminUnbanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -1879,6 +1888,32 @@ func (siw *ServerInterfaceWrapper) AdminBanUser(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminBanUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminResetUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminResetUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminResetUser(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2858,6 +2893,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users/suggest", wrapper.AdminSuggestUserEmails)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/ban", wrapper.AdminBanUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/unban", wrapper.AdminUnbanUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/reset", wrapper.AdminResetUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/metrics", wrapper.GetAdminMetrics)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reports", wrapper.AdminListReports)
@@ -3682,6 +3718,93 @@ func (response AdminBanUser409JSONResponse) VisitAdminBanUserResponse(w http.Res
 type AdminBanUser503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response AdminBanUser503JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResetUserRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type AdminResetUserResponseObject interface {
+	VisitAdminResetUserResponse(w http.ResponseWriter) error
+}
+
+type AdminResetUser200JSONResponse AdminResetResult
+
+func (response AdminResetUser200JSONResponse) VisitAdminResetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResetUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminResetUser401JSONResponse) VisitAdminResetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResetUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminResetUser403JSONResponse) VisitAdminResetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResetUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminResetUser404JSONResponse) VisitAdminResetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResetUser503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminResetUser503JSONResponse) VisitAdminResetUserResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6034,6 +6157,9 @@ type StrictServerInterface interface {
 	// AdminBanUser Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/ban)
 	AdminBanUser(ctx context.Context, request AdminBanUserRequestObject) (AdminBanUserResponseObject, error)
+	// AdminResetUser Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences, consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts, personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call. Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open while the service is paused.
+	// (POST /v1/admin/users/{id}/reset)
+	AdminResetUser(ctx context.Context, request AdminResetUserRequestObject) (AdminResetUserResponseObject, error)
 	// AdminUnbanUser Unban an account with a reason: it returns to the status it had before the ban. Revoked tokens stay revoked. Writes admin_audit (`user.unban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/unban)
 	AdminUnbanUser(ctx context.Context, request AdminUnbanUserRequestObject) (AdminUnbanUserResponseObject, error)
@@ -6395,6 +6521,32 @@ func (sh *strictHandler) AdminBanUser(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminBanUserResponseObject); ok {
 		if err := validResponse.VisitAdminBanUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminResetUser operation middleware
+func (sh *strictHandler) AdminResetUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AdminResetUserRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminResetUser(ctx, request.(AdminResetUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminResetUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminResetUserResponseObject); ok {
+		if err := validResponse.VisitAdminResetUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

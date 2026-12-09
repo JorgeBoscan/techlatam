@@ -55,7 +55,9 @@ const openAPIPath = "../../api/openapi.yaml"
 //     ban-a-user mission v0-25, three operations on top of v0-23's 34 (PRD F11, admin tools), approved with the
 //     maintainer's decisions of 2026-12-07.
 //     GET /v1/admin/users, the long-standing stub, becomes real in the same mission.
-const approvedV0Operations = 37
+//   - 38 — POST /v1/admin/users/{id}/reset, the admin reset-account mission v0-30 (PRD F11, admin tools), approved
+//     with that mission's spec (maintainer brief of 2026-12-09).
+const approvedV0Operations = 38
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

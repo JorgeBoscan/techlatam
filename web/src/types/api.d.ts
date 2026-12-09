@@ -500,6 +500,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences, consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts, personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call. Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open while the service is paused. */
+        post: operations["adminResetUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/metrics": {
         parameters: {
             query?: never;
@@ -632,6 +649,9 @@ export interface components {
             signed_out: boolean;
         };
         AdminUnbanResult: {
+            user: components["schemas"]["AdminUserRow"];
+        };
+        AdminResetResult: {
             user: components["schemas"]["AdminUserRow"];
         };
         AdminMetrics: {
@@ -2327,6 +2347,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminResetUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account was reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminResetResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuthUnavailable"];
         };
     };

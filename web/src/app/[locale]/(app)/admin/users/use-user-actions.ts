@@ -14,10 +14,10 @@ export interface Target {
   readonly trigger: HTMLElement | null;
 }
 
-/** What the last ban or unban did, said in a live region. */
+/** What the last ban, unban or reset did, said in a live region. */
 export interface Outcome {
   readonly email: string;
-  readonly action: RowAction;
+  readonly action: RowAction | "reset";
   readonly signedOut: boolean;
 }
 
@@ -29,10 +29,12 @@ export interface UserActions {
   readonly failure: string | undefined;
   readonly open: (row: AdminUserRow, action: RowAction, trigger: HTMLElement | null) => void;
   readonly close: () => void;
+  /** Sets or clears (`undefined`) the line the live region says. */
+  readonly announce: (outcome: Outcome | undefined) => void;
   readonly confirm: (reason: string) => void;
 }
 
-function failureCode(error: Error | null): string | undefined {
+export function failureCode(error: Error | null): string | undefined {
   if (error === null) return undefined;
   return error instanceof ApiError ? error.code : "unknown";
 }
@@ -58,6 +60,7 @@ export function useUserActions(): UserActions {
       setTarget({ row, action, trigger });
     },
     close,
+    announce: setOutcome,
     confirm: (reason) => {
       if (!target || act.isPending) return;
       const { row, action } = target;

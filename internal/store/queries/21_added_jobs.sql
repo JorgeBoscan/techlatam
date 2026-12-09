@@ -81,3 +81,8 @@ SET status = $3,
     updated_at = now()
 WHERE user_id = $1
   AND id = $2;
+
+-- DeleteAddedJobsForUser removes every job the user added (v0-30 admin reset). Kept here: this is the one query file
+-- that may name added_jobs (F18), so the reset query in 24_account_reset.sql calls nothing on it.
+-- name: DeleteAddedJobsForUser :exec
+DELETE FROM added_jobs WHERE user_id = $1;
