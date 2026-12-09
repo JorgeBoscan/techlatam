@@ -81,6 +81,8 @@ for (const locale of LOCALES) {
       // The placeholder setup steps are reachable independently of the
       // token just created.
       await page.getByTestId("setup-steps-trigger").click();
+      // The dialog opens on "Sign in" (FR-016); the placeholder lives under "Use a token".
+      await page.getByTestId("setup-mode-token-claudeDesktop").click();
       await expect(page.getByTestId("setup-code-claudeDesktop")).toContainText("YOUR_TOKEN");
       await page.keyboard.press("Escape");
 

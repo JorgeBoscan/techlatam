@@ -25,6 +25,8 @@ techlatam collects open jobs at tech companies (all roles: engineering, product,
 
    Any other client: URL `https://mcp.techlatam.dev/mcp`, transport Streamable HTTP, header `Authorization: Bearer <your token>`.
 
+   Clients that take only a URL (Claude Desktop, ChatGPT web) need no token: add `https://mcp.techlatam.dev/mcp`, and the client sends you to TechLatam to sign in and approve.
+
 The tools are `list_new_jobs`, `get_job`, `update_job_status`, `add_job`, `get_profile` and `set_profile`. Every job carries its `source`. The MCP tools never call an AI model.
 
 `add_job` saves one job you found on another site to your own private list (also on the website: "Add a job from anywhere"). The link is stored and never opened; the job is shown only to you, with its origin. A user can add `ADDED_JOBS_DAILY_LIMIT` jobs a day (default 10, UTC days) and `ADDED_JOBS_TOTAL_LIMIT` in total (default 200); admins have no limit. Both are optional settings of the API and the MCP server (see `.env.example`).
@@ -45,7 +47,7 @@ make ingest                                   # collect jobs once, exits 0
 Then, in two more terminals:
 
 ```bash
-make run-api     # http://localhost:8080  (curl localhost:8080/healthz → {"status":"ok","version":"0.4.0","commit":"unknown"}; a built binary gives its short commit)
+make run-api     # http://localhost:8080  (curl localhost:8080/healthz → {"status":"ok","version":"0.5.0","commit":"unknown"}; a built binary gives its short commit)
 make run-mcp     # http://localhost:8081/mcp
 ```
 

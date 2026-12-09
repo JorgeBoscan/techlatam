@@ -68,6 +68,11 @@ type Config struct {
 	CountCall func(ctx context.Context)
 }
 
+type authOptions struct{ metadataURL string }
+
+// AuthOption configures Authenticate.
+type AuthOption func(*authOptions)
+
 // Verifier turns a presented personal access token into its owner's identity, or an error wrapping
 // auth.ErrUnauthenticated. *auth.Tokens implements it.
 type Verifier interface {
@@ -135,16 +140,23 @@ func wrap(server *mcp.Server) http.Handler {
 // Authenticate is the sign-in gate. Every request must carry `Authorization: Bearer <token>` with a
 // personal access token the verifier accepts; the owner's identity (never an admin) goes into the request
 // context for the tools. A missing, malformed, unknown or revoked token answers 401 with
-// `WWW-Authenticate: Bearer`; an owner who is not active answers 403. AUTH_MODE=dev (local runs) also
+// `WWW-Authenticate: Bearer resource_metadata="<WithMetadataURL>", scope="mcp"` (plus `error="invalid_token"` when a
+// token was presented and refused), which is how an OAuth client finds the authorization server; an owner who is
+// not active answers 403. AUTH_MODE=dev (local runs) also
 // passes requests that carry no valid token, with no identity, so the transport can be explored; the tools
 // then refuse them. Any other mode than dev and aws, including an empty one, answers 401 to everything.
 //
 // Put it outermost, outside the router, so no path or method (including
 // `OPTIONS *`) can reach a handler without it.
-func Authenticate(authMode string, verifier Verifier, next http.Handler) http.Handler {
+func Authenticate(authMode string, verifier Verifier, next http.Handler, opts ...AuthOption) http.Handler {
+	var o authOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+
 	dev := authMode == config.AuthModeDev
 	if (!dev && authMode != config.AuthModeAWS) || (!dev && verifier == nil) {
-		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { refuse(w) })
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { refuse(w, r, o.metadataURL) })
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -156,7 +168,7 @@ func Authenticate(authMode string, verifier Verifier, next http.Handler) http.Ha
 		case dev:
 			next.ServeHTTP(w, r)
 		case errors.Is(err, auth.ErrUnauthenticated):
-			refuse(w)
+			refuse(w, r, o.metadataURL)
 		default:
 			// The database could not be asked: say so, and do not let the request through.
 			slog.ErrorContext(r.Context(), "mcp sign-in failed", "err", err)
@@ -189,8 +201,26 @@ func identify(r *http.Request, verifier Verifier) (auth.Identity, error) {
 	return verifier.Verify(r.Context(), token)
 }
 
-func refuse(w http.ResponseWriter) {
-	w.Header().Set("WWW-Authenticate", "Bearer")
+// WithMetadataURL sets the protected-resource metadata address the 401 challenge names. cmd/mcp always sets it;
+// without it the challenge is the bare `Bearer`.
+func WithMetadataURL(u string) AuthOption { return func(o *authOptions) { o.metadataURL = u } }
+
+// refuse answers 401 with the challenge that points an OAuth client at the protected-resource metadata. A request
+// that carried a token (so it was refused, not missing) also gets error="invalid_token".
+func refuse(w http.ResponseWriter, r *http.Request, metadataURL string) {
+	if metadataURL == "" {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		w.WriteHeader(http.StatusUnauthorized)
+
+		return
+	}
+
+	challenge := `Bearer resource_metadata="` + metadataURL + `", scope="` + auth.OAuthScope + `"`
+	if _, presented := auth.BearerFromHeader(r.Header.Get("Authorization")); presented {
+		challenge += `, error="invalid_token"`
+	}
+
+	w.Header().Set("WWW-Authenticate", challenge)
 	w.WriteHeader(http.StatusUnauthorized)
 }
 

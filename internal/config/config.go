@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Auth modes allowed for AUTH_MODE (docs/ARCHITECTURE.md §3: dev login
@@ -68,6 +69,16 @@ const (
 	defaultIDTokenTTLMinutes = 60
 	minIDTokenTTLMinutes     = 5
 	maxIDTokenTTLMinutes     = 1440 // Cognito allows ID tokens up to one day
+
+	// OAuth for MCP clients (v0-23). Every key is optional; the defaults are the ones research R6 decided.
+	keyOAuthAccessTTL     = "OAUTH_ACCESS_TTL"
+	keyOAuthRefreshTTL    = "OAUTH_REFRESH_TTL"
+	keyOAuthCodeTTL       = "OAUTH_CODE_TTL"
+	keyOAuthRequestTTL    = "OAUTH_REQUEST_TTL"
+	keyOAuthUnusedClient  = "OAUTH_UNUSED_CLIENT_TTL"
+	keyOAuthRegistrations = "OAUTH_REGISTRATIONS_PER_HOUR"
+	defaultOAuthRegsPerHr = 100
+	maxOAuthRegsPerHour   = 100000
 )
 
 // DATABASE_URL_PARAMETER is a parameter store name (letters, digits and _ . / -,
@@ -200,6 +211,18 @@ var settings = []setting{
 			)
 		},
 	},
+	oauthDuration(keyOAuthAccessTTL, time.Hour, func(c *Config, d time.Duration) { c.OAuthAccessTTL = d }),
+	oauthDuration(keyOAuthRefreshTTL, 720*time.Hour, func(c *Config, d time.Duration) { c.OAuthRefreshTTL = d }),
+	oauthDuration(keyOAuthCodeTTL, time.Minute, func(c *Config, d time.Duration) { c.OAuthCodeTTL = d }),
+	oauthDuration(keyOAuthRequestTTL, 10*time.Minute, func(c *Config, d time.Duration) { c.OAuthRequestTTL = d }),
+	oauthDuration(keyOAuthUnusedClient, 24*time.Hour, func(c *Config, d time.Duration) { c.OAuthUnusedClientTTL = d }),
+	{
+		keyOAuthRegistrations,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.OAuthRegistrationsPerHour = v.intRangeDefault(k, 1, maxOAuthRegsPerHour, defaultOAuthRegsPerHr)
+		},
+	},
 	// Added-job limits per user (F18); admins have none (internal/limits).
 	{
 		keyAddedJobsDailyLimit,
@@ -248,6 +271,10 @@ type Config struct {
 	// IDTokenTTLMinutes is the sign-in token lifetime (ID_TOKEN_TTL_MINUTES, default 60). Never zero after Load
 	// unless the value was invalid.
 	IDTokenTTLMinutes int
+	// OAuth lifetimes and the registration cap (OAUTH_*): access token, refresh token (idle), authorization code,
+	// consent request, unused client, and registrations an hour. Never zero after Load unless a value was invalid.
+	OAuthAccessTTL, OAuthRefreshTTL, OAuthCodeTTL, OAuthRequestTTL, OAuthUnusedClientTTL time.Duration
+	OAuthRegistrationsPerHour                                                            int
 	// AddedJobsDailyLimit and AddedJobsTotalLimit cap how many jobs one user adds (ADDED_JOBS_DAILY_LIMIT, default
 	// 10; ADDED_JOBS_TOTAL_LIMIT, default 200). Admins are exempt through internal/limits.
 	AddedJobsDailyLimit, AddedJobsTotalLimit int
@@ -557,6 +584,25 @@ func (v *validator) intRangeDefault(key string, lo, hi, def int) int {
 		return def
 	}
 	return v.intRange(key, lo, hi)
+}
+
+// oauthDuration is an optional Go duration setting (such as 90m or 720h) that must be positive.
+func oauthDuration(key string, def time.Duration, set func(*Config, time.Duration)) setting {
+	return setting{key, false, func(v *validator, c *Config, k string) { set(c, v.durationDefault(k, def)) }}
+}
+
+// durationDefault reads a positive Go duration (90m, 720h), or def when the key is unset.
+func (v *validator) durationDefault(key string, def time.Duration) time.Duration {
+	raw := strings.TrimSpace(v.getenv(key))
+	if raw == "" {
+		return def
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d <= 0 {
+		v.errs = append(v.errs, fmt.Sprintf("%s must be a positive duration such as 90m or 720h, got %q", key, raw))
+		return def
+	}
+	return d
 }
 
 func (v *validator) nonNegativeFloat(key string) float64 {

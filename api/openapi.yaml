@@ -31,6 +31,7 @@ tags:
   - name: profile
   - name: jobs
   - name: admin
+  - name: oauth
 
 # Document-level default: cognitoSession. A route that forgets to declare
 # its own security is closed by default rather than open (ARCHITECTURE §16).
@@ -577,6 +578,113 @@ components:
         not the same set.
       x-provisional: true
 
+    # ─── OAuth 2.1 for MCP clients (v0-23) ──────────────────────────────────
+    OAuthError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      description: >-
+        The RFC 6749 §5.2 error body. OAuth clients parse exactly this shape, so
+        the OAuth endpoints do not use the project's `Error` body (`error.v1`).
+      properties:
+        error:
+          type: string
+          description: invalid_request, invalid_client, invalid_grant, unsupported_grant_type, invalid_scope, invalid_target, invalid_redirect_uri, invalid_client_metadata or temporarily_unavailable.
+        error_description: { type: string }
+
+    OAuthServerMetadata:
+      type: object
+      description: RFC 8414 authorization server metadata. Every URL is built from API_URL.
+      required:
+        - issuer
+        - authorization_endpoint
+        - token_endpoint
+        - registration_endpoint
+        - revocation_endpoint
+        - response_types_supported
+        - grant_types_supported
+        - code_challenge_methods_supported
+        - token_endpoint_auth_methods_supported
+        - revocation_endpoint_auth_methods_supported
+        - scopes_supported
+        - authorization_response_iss_parameter_supported
+      properties:
+        issuer: { type: string }
+        authorization_endpoint: { type: string }
+        token_endpoint: { type: string }
+        registration_endpoint: { type: string }
+        revocation_endpoint: { type: string }
+        response_types_supported: { type: array, items: { type: string } }
+        grant_types_supported: { type: array, items: { type: string } }
+        code_challenge_methods_supported: { type: array, items: { type: string } }
+        token_endpoint_auth_methods_supported: { type: array, items: { type: string } }
+        revocation_endpoint_auth_methods_supported: { type: array, items: { type: string } }
+        scopes_supported: { type: array, items: { type: string } }
+        authorization_response_iss_parameter_supported: { type: boolean }
+
+    OAuthClientRegistration:
+      type: object
+      description: RFC 7591 client metadata. Unknown members are ignored.
+      required: [redirect_uris]
+      properties:
+        client_name: { type: string }
+        redirect_uris: { type: array, items: { type: string } }
+        token_endpoint_auth_method: { type: string }
+        grant_types: { type: array, items: { type: string } }
+        response_types: { type: array, items: { type: string } }
+
+    OAuthClient:
+      type: object
+      additionalProperties: false
+      required:
+        - client_id
+        - client_id_issued_at
+        - client_name
+        - redirect_uris
+        - token_endpoint_auth_method
+        - grant_types
+        - response_types
+      properties:
+        client_id: { type: string }
+        client_id_issued_at: { type: integer, description: Unix seconds. }
+        client_name: { type: string }
+        redirect_uris: { type: array, items: { type: string } }
+        token_endpoint_auth_method: { type: string, enum: [none] }
+        grant_types: { type: array, items: { type: string } }
+        response_types: { type: array, items: { type: string } }
+
+    OAuthRequestInfo:
+      type: object
+      additionalProperties: false
+      required: [client_name, redirect_host, loopback, scope, expires_at]
+      description: What the consent page shows. The client name is client-controlled text.
+      properties:
+        client_name: { type: string }
+        redirect_host: { type: string, description: Host name only, never the full address. }
+        loopback: { type: boolean, description: True when the client runs on the user's own computer. }
+        scope: { type: string, enum: [mcp] }
+        expires_at: { type: string, format: date-time }
+
+    OAuthRedirect:
+      type: object
+      additionalProperties: false
+      required: [redirect_to]
+      properties:
+        redirect_to:
+          type: string
+          description: Where the browser goes next. Built by the server from the client's registered address.
+
+    OAuthTokenResponse:
+      type: object
+      additionalProperties: false
+      required: [access_token, token_type, expires_in, refresh_token, scope]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, description: Seconds. }
+        refresh_token: { type: string }
+        scope: { type: string, enum: [mcp] }
+
   parameters:
     Cursor:
       name: cursor
@@ -599,6 +707,13 @@ components:
     # whole route is consistent.
 
   responses:
+    OAuthError:
+      description: >-
+        An RFC 6749 error body (`OAuthError`, not the project's `Error`): the
+        OAuth clients parse that shape.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/OAuthError' }
     NotImplemented:
       description: >-
         Declared route whose behaviour belongs to a later lane. Distinct
@@ -966,6 +1081,180 @@ paths:
           description: Revoked. No content.
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  # ─── OAuth 2.1 for MCP clients (v0-23) ───────────────────────────────────
+  /.well-known/oauth-authorization-server:
+    get:
+      tags: [oauth]
+      operationId: getOauthServerMetadata
+      summary: Authorization server metadata (RFC 8414).
+      security: []
+      responses:
+        '200':
+          description: The metadata document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthServerMetadata' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/oauth/register:
+    post:
+      tags: [oauth]
+      operationId: registerOauthClient
+      summary: Dynamic client registration (RFC 7591). Public clients only.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthClientRegistration' }
+      responses:
+        '201':
+          description: The registered client.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthClient' }
+        '400': { $ref: '#/components/responses/OAuthError' }
+        '429': { $ref: '#/components/responses/OAuthError' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/oauth/authorize:
+    get:
+      tags: [oauth]
+      operationId: oauthAuthorize
+      summary: Start an authorization (code flow with PKCE).
+      description: >-
+        Always answers 302. An unknown client or a redirect address that is not
+        exactly one the client registered goes to the website's error page and
+        never to the client. Any other invalid parameter goes to the client's
+        registered address with `error`, `state` and `iss`. A valid request goes
+        to the website's consent page.
+      security: []
+      parameters:
+        - { name: response_type, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: client_id, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: redirect_uri, in: query, schema: { type: string, maxLength: 2100 } }
+        - { name: code_challenge, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: code_challenge_method, in: query, schema: { type: string, maxLength: 20 } }
+        - { name: state, in: query, schema: { type: string, maxLength: 1000 } }
+        - { name: scope, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: resource, in: query, schema: { type: string, maxLength: 2100 } }
+      responses:
+        '302':
+          description: Redirect, see above.
+          headers:
+            Location: { schema: { type: string } }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/oauth/token:
+    post:
+      tags: [oauth]
+      operationId: oauthToken
+      summary: Exchange a code or a refresh token for tokens.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                grant_type: { type: string }
+                code: { type: string }
+                redirect_uri: { type: string }
+                client_id: { type: string }
+                code_verifier: { type: string }
+                refresh_token: { type: string }
+                scope: { type: string }
+                resource: { type: string }
+      responses:
+        '200':
+          description: The tokens. Never cached.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+            Pragma: { schema: { type: string, enum: [no-cache] } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthTokenResponse' }
+        '400': { $ref: '#/components/responses/OAuthError' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/oauth/revoke:
+    post:
+      tags: [oauth]
+      operationId: oauthRevoke
+      summary: Revoke a connection by its access or refresh token (RFC 7009).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                token: { type: string }
+                token_type_hint: { type: string }
+                client_id: { type: string }
+      responses:
+        '200': { description: Done, also for an unknown token. }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/oauth/requests/{id}:
+    get:
+      tags: [oauth]
+      operationId: getOauthRequest
+      summary: What the consent page shows for one authorization request.
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The request, for the signed-in user to approve or deny.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthRequestInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/oauth/requests/{id}/approve:
+    post:
+      tags: [oauth]
+      operationId: approveOauthRequest
+      summary: Approve an authorization request. Website session of an active account only.
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Where to send the browser, with the code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthRedirect' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/oauth/requests/{id}/deny:
+    post:
+      tags: [oauth]
+      operationId: denyOauthRequest
+      summary: Deny an authorization request.
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Where to send the browser, with `access_denied`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthRedirect' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   # ─── 3. profile (F2) ──────────────────────────────────────────────────────

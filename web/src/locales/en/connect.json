@@ -65,7 +65,6 @@
     "placeholderIntro": "Pick your assistant and copy its setup. Replace YOUR_TOKEN with your token. Lost it? Revoke it and create a new one.",
     "filledIntro": "The token is already filled in below. Copy the block for your assistant.",
     "envNote": "Then set the token in your environment:",
-    "chatgptWebNote": "ChatGPT on the web connects by signing in with your techlatam account, coming after the first release.",
     "ask": "Then ask your assistant: \"Read my CV and set my techlatam profile\".",
     "copied": "Copied",
     "copyFailed": "Your browser blocked copying. The block is selected — press Ctrl+C (or Cmd+C) to copy it.",
@@ -91,7 +90,19 @@
       "intro": "Any client that supports remote MCP servers over Streamable HTTP:"
     },
     "tablistLabel": "Your assistant",
-    "closeLabel": "Close"
+    "closeLabel": "Close",
+    "mode": {
+      "label": "How to connect",
+      "signIn": "Sign in (URL only)",
+      "token": "Use a token"
+    },
+    "signIn": {
+      "claudeDesktop": "In Claude Desktop: Customize → Connectors → + Add → Add custom connector. Name it techlatam and use this URL. Leave the authentication fields empty; Claude opens techlatam's sign-in when you connect.",
+      "codex": "In ChatGPT on the web, or any client that supports sign-in: add a custom connector or app, paste this URL and choose OAuth or sign in when asked.",
+      "other": "Any client that supports MCP sign-in (OAuth): paste this URL.",
+      "note": "You'll approve access on techlatam; the connection then appears under Your tokens."
+    },
+    "pickIntro": "Pick your assistant and copy its setup."
   },
   "create": {
     "trigger": "Create a token",

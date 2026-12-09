@@ -27,6 +27,7 @@ const POOL_SIZE = 6;
  */
 function redirectOf(file: string): string | null {
   if (file === "index.html") return "/en";
+  if (file === "oauth.html") return "/en/oauth"; // the consent redirect: picks the language, forwards the request id
   const onboarding = /^(en|es|pt)\/onboarding(?:\/preferences)?\.html$/.exec(file);
   return onboarding === null ? null : `/${onboarding[1] ?? ""}/today`;
 }

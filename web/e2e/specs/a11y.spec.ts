@@ -131,7 +131,8 @@ test.describe("interactive states (open dialogs and menus)", () => {
   test("setup steps dialog open on Connect", async ({ page }) => {
     await page.goto(`/en/connect`);
     await page.getByTestId("setup-steps-trigger").click();
-    await expect(page.getByTestId("setup-code-claudeDesktop")).toBeVisible();
+    // The dialog opens on "Sign in" (FR-016): its URL block is what shows.
+    await expect(page.getByTestId("setup-url-claudeDesktop")).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 

@@ -48,8 +48,20 @@ function SetupStepsDialog({
           <DialogTitle>{t(locale, "connect", "setup.heading")}</DialogTitle>
           <DialogCloseButton label={t(locale, "connect", "setup.closeLabel")} />
         </DialogHeader>
-        <DialogDescription>{t(locale, "connect", "setup.placeholderIntro")}</DialogDescription>
-        <SetupSteps locale={locale} token={TOKEN_PLACEHOLDER} className="gap-[18px]" />
+        <SetupSteps
+          locale={locale}
+          token={TOKEN_PLACEHOLDER}
+          className="gap-[18px]"
+          intro={(mode) =>
+            // "Replace YOUR_TOKEN" only makes sense with a token; under Sign in the panel has its own intro. The
+            // dialog still needs a description, so the screen-reader one stands in.
+            mode === "token" ? (
+              <DialogDescription>{t(locale, "connect", "setup.placeholderIntro")}</DialogDescription>
+            ) : (
+              <DialogDescription className="sr-only">{t(locale, "connect", "setup.pickIntro")}</DialogDescription>
+            )
+          }
+        />
         <SetupAsk locale={locale} />
         <DialogFooter>
           <button type="button" data-testid="setup-create-token" onClick={onCreate} className={DIALOG_SECONDARY_BUTTON}>

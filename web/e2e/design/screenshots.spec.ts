@@ -11,7 +11,9 @@ import { skipWhen } from "./lib/skip";
 // <state>-<width>-dark.png. Names carry no timestamp (NFR-008).
 // Only the BUILT page is opened here, never a docs/design/pages/*.dc.html.
 
-async function shoot(page: Page, row: ScreenRow, state: ScreenState, file: string): Promise<void> {
+type Shot = Pick<ScreenRow, "screen" | "route" | "states" | "widths" | "dark">;
+
+async function shoot(page: Page, row: Shot, state: ScreenState, file: string): Promise<void> {
   if (state.reducedMotion === true) {
     await page.emulateMedia({ reducedMotion: "reduce" });
   }
@@ -28,7 +30,47 @@ async function shoot(page: Page, row: ScreenRow, state: ScreenState, file: strin
   expect(statSync(path).size).toBeGreaterThan(0);
 }
 
-for (const row of await loadRows()) {
+// Screens built from the design system with no `.dc.html` of their own ("design-system build, no render"): there is
+// no render, checklist or reference image to name, so they are not rows (a row must name all three) and are captured
+// here only. The consent page (WP02) is one: request ids pick the state (src/lib/api-mock/fixtures/oauth.ts).
+const CONSENT_IDS = {
+  request: "11111111-1111-4111-8111-111111111111",
+  requestLoopback: "22222222-2222-4222-8222-222222222222",
+  hostileName: "33333333-3333-4333-8333-333333333333",
+  inactive: "44444444-4444-4444-8444-444444444444",
+  error: "55555555-5555-4555-8555-555555555555",
+  loading: "66666666-6666-4666-8666-666666666666",
+  invalid: "99999999-9999-4999-8999-999999999999",
+} as const;
+
+const NO_RENDER: Shot[] = [
+  ...Object.entries(CONSENT_IDS).map(([name, id]) => ({
+    screen: "oauth-consent",
+    route: `/en/oauth?request=${id}`,
+    states: [{ name }],
+    dark: true,
+  })),
+  {
+    // A waitlisted account never reaches the page: the session provider shows the waitlist card in its place.
+    screen: "oauth-consent",
+    route: `/en/oauth?request=${CONSENT_IDS.request}`,
+    states: [
+      {
+        name: "waitlisted",
+        prepare: async (page: Page): Promise<void> => {
+          await page.evaluate(() => {
+            window.localStorage.setItem("tl.e2eWaitlisted", "1");
+          });
+          await page.reload();
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        },
+      },
+    ],
+    dark: true,
+  },
+];
+
+for (const row of [...(await loadRows()), ...NO_RENDER]) {
   for (const state of row.states) {
     test(`${row.screen} › ${state.name}`, async ({ page }, testInfo) => {
       const width = page.viewportSize()?.width === 390 ? 390 : 1440;

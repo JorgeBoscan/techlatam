@@ -21,6 +21,9 @@ const TABS = [
   ["other", "Other", "Header: Authorization: Bearer YOUR_TOKEN"],
 ] as const;
 
+// FR-016: these three offer "Sign in (URL only)" (the default here) and "Use a token"; Claude Code and Cursor are token-only.
+const WITH_SIGN_IN: ReadonlySet<string> = new Set(["claudeDesktop", "codex", "other"]);
+
 test.beforeEach(async ({ page }) => {
   await page.goto(CONNECT_ROUTE);
   await page.getByTestId("setup-steps-trigger").click();
@@ -28,12 +31,16 @@ test.beforeEach(async ({ page }) => {
 
 test("opens with the intro, the five assistant tabs and YOUR_TOKEN in every block", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Set up your assistant" });
+  // The "Replace YOUR_TOKEN" line belongs to "Use a token"; under the default "Sign in" it is not shown.
+  await expect(dialog).not.toContainText("Replace YOUR_TOKEN");
+  await dialog.getByTestId("setup-mode-token-claudeDesktop").click();
   await expect(dialog).toContainText("Replace YOUR_TOKEN with your token. Lost it? Revoke it and create a new one.");
   const list = dialog.getByRole("tablist", { name: "Your assistant" });
   await expect(list.getByRole("tab")).toHaveText(TABS.map(([, label]) => label));
   for (const [id, label, placeholder] of TABS) {
     await list.getByRole("tab", { name: label }).click();
     await expect(list.getByRole("tab", { name: label })).toHaveAttribute("aria-selected", "true");
+    if (WITH_SIGN_IN.has(id)) await dialog.getByTestId(`setup-mode-token-${id}`).click();
     const panel = dialog.getByRole("tabpanel");
     const text = (await panel.textContent()) ?? "";
     expect(text).toContain(placeholder);
@@ -57,6 +64,7 @@ test("matches the design's box: 720 wide, padding 28, radius 18, tabs and footer
   const active = dialog.getByRole("tab", { selected: true });
   expect((await styleOf(active, "background-color"))["background-color"]).toBe(await cssColor(page, "--color-surface"));
   expect((await styleOf(active, "font-size", "font-weight"))["font-size"]).toBe("13px");
+  await dialog.getByTestId("setup-mode-token-claudeDesktop").click();
   const block = dialog.getByTestId("setup-code-claudeDesktop");
   expect(await styleOf(block, "border-top-left-radius", "font-size")).toStrictEqual({
     "border-top-left-radius": "10px",
@@ -148,4 +156,54 @@ test("the dialog is full screen up to 640 px and a 720 px panel from 641 px", as
   expect(await dialog.boundingBox()).toMatchObject({ x: 0, y: 0, width: 640 });
   await page.setViewportSize({ width: 1000, height: 900 });
   expect((await dialog.boundingBox())?.width).toBe(720);
+});
+
+test("opens on Sign in: the URL to copy, the steps and the note, with no token anywhere (FR-016)", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "Set up your assistant" });
+  for (const id of WITH_SIGN_IN) {
+    const label = TABS.find(([tab]) => tab === id)?.[1] ?? "";
+    await dialog.getByRole("tab", { name: label, exact: true }).click();
+    await expect(dialog.getByRole("radio", { name: "Sign in (URL only)" })).toBeChecked();
+    await expect(dialog.getByTestId(`setup-url-${id}`)).toContainText("/mcp");
+    await expect(dialog.getByTestId(`setup-code-${id}`)).toHaveCount(0);
+    const text = (await dialog.getByRole("tabpanel").textContent()) ?? "";
+    expect(text).toContain("the connection then appears under Your tokens");
+    expect(text).not.toContain("YOUR_TOKEN");
+  }
+});
+
+test("the choice is one segmented control, switches by click and arrow keys, and follows the tab", async ({ page }) => {
+  const dialog = page.getByRole("dialog");
+  const choice = dialog.getByRole("group", { name: "How to connect" });
+  await expect(choice.getByRole("radio")).toHaveCount(2);
+  await expect(choice).toContainText("Sign in (URL only)");
+  await expect(choice).toContainText("Use a token");
+  // The same group look as the assistant row (panel fill, 1 px line, radius 12), with the selected segment on the surface.
+  const segments = choice.locator("div");
+  expect((await styleOf(segments, "background-color"))["background-color"]).toBe(await cssColor(page, "--color-panel"));
+  expect((await styleOf(segments, "border-top-left-radius"))["border-top-left-radius"]).toBe("12px");
+  const selected = choice.locator("label", { has: page.getByRole("radio", { checked: true }) });
+  expect((await styleOf(selected, "background-color"))["background-color"]).toBe(
+    await cssColor(page, "--color-surface"),
+  );
+  await dialog.getByRole("radio", { name: "Sign in (URL only)" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("radio", { name: "Use a token" })).toBeChecked();
+  await expect(dialog.getByTestId("setup-code-claudeDesktop")).toBeVisible();
+  await dialog.getByTestId("setup-tab-other").click();
+  await expect(dialog.getByRole("radio", { name: "Use a token" })).toBeChecked();
+  await dialog.getByTestId("setup-tab-claudeCode").click();
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await dialog.getByTestId("setup-tab-cursor").click();
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+});
+
+test("both options pass the accessibility check in both themes", async ({ page }) => {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const mode of ["signIn", "token"] as const) {
+      await page.getByTestId(`setup-mode-${mode}-claudeDesktop`).click();
+      await expectNoAccessibilityViolations(page);
+    }
+  }
 });

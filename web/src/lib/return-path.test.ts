@@ -13,6 +13,15 @@ describe("sanitizeReturnPath", () => {
     expect(sanitizeReturnPath("/en/applications", "en")).toBe("/en/applications");
   });
 
+  it("keeps the query string of a same-locale path (the consent page needs its request id)", () => {
+    expect(sanitizeReturnPath("/en/oauth?request=abc-123", "en")).toBe("/en/oauth?request=abc-123");
+  });
+
+  it("still refuses an off-site address that arrives with a query", () => {
+    expect(sanitizeReturnPath("//evil.example/?request=1", "en")).toBe("/en/today");
+    expect(sanitizeReturnPath("https://evil.example/en/oauth?request=1", "en")).toBe("/en/today");
+  });
+
   it("falls back to Today when the path is missing", () => {
     expect(sanitizeReturnPath(null, "en")).toBe("/en/today");
     expect(sanitizeReturnPath(undefined, "en")).toBe("/en/today");

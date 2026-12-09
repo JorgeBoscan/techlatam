@@ -8,6 +8,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/oauth"
 )
 
 // adminPrefix is the path every admin route lives under (ARCHITECTURE §16).
@@ -29,6 +30,7 @@ type Server struct {
 	reports   ReportsService
 	rulesURL  string
 	metrics   AdminMetricsService
+	oauth     *oauth.Service
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -151,7 +153,15 @@ func AdminGuard(next http.Handler) http.Handler {
 // PublicRoutes lists the patterns that need no sign-in: the operations whose
 // contract security is []. A test keeps it equal to api/openapi.yaml.
 func PublicRoutes() map[string]bool {
-	return map[string]bool{"GET /healthz": true}
+	return map[string]bool{
+		"GET /healthz": true,
+		// OAuth for MCP clients: the client has no website session, so these carry their own checks.
+		"GET /.well-known/oauth-authorization-server": true,
+		"POST /v1/oauth/register":                     true,
+		"GET /v1/oauth/authorize":                     true,
+		"POST /v1/oauth/token":                        true,
+		"POST /v1/oauth/revoke":                       true,
+	}
 }
 
 // LimitsMiddleware is a seam: the per-user and per-token rate-limit mission

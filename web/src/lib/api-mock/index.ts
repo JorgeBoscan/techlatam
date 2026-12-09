@@ -7,6 +7,7 @@ import { addedRecords, handleAddJob, handleGetAddedJobsUsage } from "@/lib/api-m
 import { handleGetAdminMetrics } from "@/lib/api-mock/admin";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
+import { isHangingOauthRequest, oauthRedirect, oauthRequest } from "@/lib/api-mock/fixtures/oauth";
 import {
   handleCreateReport,
   handleGetApplyKit,
@@ -220,7 +221,21 @@ function isE2eWaitlisted(): boolean {
   }
 }
 
+/**
+ * `localStorage.tl.e2eSignedOut = "1"` makes `GET /v1/me` answer 401, the signed-out visitor (oauth-consent.spec.ts).
+ * Only in the e2e build, like the flags above.
+ */
+function isE2eSignedOut(): boolean {
+  if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD !== "1") return false;
+  try {
+    return window.localStorage.getItem("tl.e2eSignedOut") === "1";
+  } catch {
+    return false;
+  }
+}
+
 function sessionResponse(): operations["getMe"]["responses"][200]["content"]["application/json"] {
+  if (isE2eSignedOut()) throw new ApiError(401, "unauthorized", "Sign in first.");
   const state = currentUserState();
   const status = isE2eWaitlisted() ? "waitlist" : state.session.status;
   // Like the real API: a place only while waitlisted, never for an active account.
@@ -364,6 +379,9 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "GET /v1/me/preferences": () => handleGetMyPreferences(),
   "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
   "GET /v1/admin/metrics": () => handleGetAdminMetrics(),
+  "GET /v1/oauth/requests/{id}": (init) => oauthRequest(requirePathId(init)),
+  "POST /v1/oauth/requests/{id}/approve": (init) => oauthRedirect(requirePathId(init), "approve"),
+  "POST /v1/oauth/requests/{id}/deny": (init) => oauthRedirect(requirePathId(init), "deny"),
   "POST /v1/me/added-jobs": (init) => handleAddJob(init?.body as AddJobBody),
   "GET /v1/me/added-jobs/usage": () => handleGetAddedJobsUsage(),
   "GET /v1/jobs": (init) => handleListJobs(init?.params?.query),
@@ -430,6 +448,10 @@ function runMockRoute(path: string, method: string, init: DispatchInit | undefin
  * realistic latency for every pending-state UI this build exercises.
  */
 async function mockRequest(path: string, method: string, init: DispatchInit | undefined): Promise<unknown> {
+  // The one request that never answers (fixtures/oauth.ts): the consent page's loading state stays on screen.
+  if (path === "/v1/oauth/requests/{id}" && isHangingOauthRequest(String(init?.params?.path?.["id"]))) {
+    return new Promise<never>(() => undefined);
+  }
   const outcome = runMockRoute(path, method, init);
   await delay(getMockLatencyMs());
   if (!outcome.ok) throw outcome.error;

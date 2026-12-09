@@ -42,6 +42,8 @@ var expectedTables = []string{
 	"settings_sets",
 	// M14 -- remembered sign-in subjects of deleted accounts (mission v0-19).
 	"deleted_subjects",
+	// M16 -- OAuth sign-in for MCP clients: registered clients and authorization requests (mission v0-23).
+	"oauth_clients", "oauth_requests",
 }
 
 // columnInfo is one (table, column) pair from information_schema.
@@ -425,5 +427,73 @@ func TestMigrations_00015AddsANullableWebActivityColumnAndRollsBack(t *testing.T
 
 	if _, ok := nullable(); !ok {
 		t.Fatal("users.last_web_active_at is missing after up again")
+	}
+}
+
+// TestMigrations_00019OAuthExpandsAPITokensAndRollsBack: expand only (two new tables, nullable columns on
+// api_tokens, so every existing personal token row stays valid), and it goes down and up again cleanly.
+func TestMigrations_00019OAuthExpandsAPITokensAndRollsBack(t *testing.T) {
+	dsn := testDSN(t)
+	ctx := context.Background()
+
+	if err := resetToEmpty(ctx, dsn); err != nil {
+		t.Fatalf("resetToEmpty: %v", err)
+	}
+
+	if out, _, err := applyMigrations(ctx, dsn); err != nil {
+		t.Fatalf("apply migrations: %v\n%s", err, out)
+	}
+
+	pool, err := newPool(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	columns := []string{
+		"client_id",
+		"scope",
+		"expires_at",
+		"refresh_hash",
+		"previous_refresh_hash",
+		"refresh_expires_at",
+	}
+
+	// present counts the new api_tokens columns that exist and are nullable, and the new tables.
+	present := func() (nullableCols, tables int) {
+		for _, c := range columns {
+			var v string
+			if pool.QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
+				WHERE table_name = 'api_tokens' AND column_name = $1`, c).Scan(&v) == nil && v == "YES" {
+				nullableCols++
+			}
+		}
+
+		_ = pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables
+			WHERE table_name IN ('oauth_clients', 'oauth_requests')`).Scan(&tables)
+
+		return nullableCols, tables
+	}
+
+	if cols, tables := present(); cols != len(columns) || tables != 2 {
+		t.Fatalf("after up: %d nullable columns, %d tables; want %d and 2", cols, tables, len(columns))
+	}
+
+	// #nosec G204 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
+	down := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "migrations", "postgres", dsn, "down-to", "18")
+	if out, err := down.CombinedOutput(); err != nil {
+		t.Fatalf("goose down-to 18: %v\n%s", err, out)
+	}
+
+	if cols, tables := present(); cols != 0 || tables != 0 {
+		t.Fatalf("after down: %d columns, %d tables; want none", cols, tables)
+	}
+
+	if out, _, err := applyMigrations(ctx, dsn); err != nil {
+		t.Fatalf("apply again: %v\n%s", err, out)
+	}
+
+	if cols, tables := present(); cols != len(columns) || tables != 2 {
+		t.Fatalf("after up again: %d columns, %d tables", cols, tables)
 	}
 }

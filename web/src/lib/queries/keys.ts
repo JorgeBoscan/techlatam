@@ -90,6 +90,9 @@ export const keys = {
     list: (filters: ApplicationsFilters = {}, locale?: string) =>
       ["applications", "list", { ...normalizeApplicationsFilters(filters), ...(locale ? { locale } : {}) }] as const,
   },
+  oauth: {
+    request: (id: string) => ["oauth", "request", id] as const,
+  },
   me: {
     session: () => ["me", "session"] as const,
     /**

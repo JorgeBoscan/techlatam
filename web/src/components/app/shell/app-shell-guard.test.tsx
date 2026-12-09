@@ -32,6 +32,10 @@ function renderWithSession(value: SessionContextValue) {
 const ORIGINAL_LOCATION = window.location;
 const replaceSpy = vi.fn();
 
+function setSearch(search: string): void {
+  Object.defineProperty(window, "location", { configurable: true, value: { replace: replaceSpy, search } });
+}
+
 beforeEach(() => {
   replaceSpy.mockClear();
   // A bare stand-in object, not a spread of the real `Location` (spreading
@@ -39,7 +43,7 @@ beforeEach(() => {
   // `.replace()`, so that is the only member this test needs.
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { replace: replaceSpy },
+    value: { replace: replaceSpy, search: "" },
   });
 });
 
@@ -68,6 +72,20 @@ describe("AppShell's signed-in guard (T062)", () => {
       expect(replaceSpy).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Fapplications");
     });
     expect(screen.queryByText("page content")).toBeNull();
+  });
+
+  it("keeps the query string in the return path, so a page like /oauth?request=… survives sign-in", async () => {
+    setSearch("?request=abc-123");
+    renderWithSession({
+      session: undefined,
+      isLoading: false,
+      error: new ApiError(401, "no_session", "no session"),
+      signOut: vi.fn(),
+    });
+
+    await waitFor(() => {
+      expect(replaceSpy).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Fapplications%3Frequest%3Dabc-123");
+    });
   });
 
   it("renders nothing user-specific while the session is loading — no flash of a signed-out layout", () => {

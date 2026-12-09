@@ -315,6 +315,66 @@ func (e KitItemKind) Valid() bool {
 	}
 }
 
+// Defines values for OAuthClientTokenEndpointAuthMethod.
+const (
+	None OAuthClientTokenEndpointAuthMethod = "none"
+)
+
+// Valid indicates whether the value is a known member of the OAuthClientTokenEndpointAuthMethod enum.
+func (e OAuthClientTokenEndpointAuthMethod) Valid() bool {
+	switch e {
+	case None:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OAuthRequestInfoScope.
+const (
+	OAuthRequestInfoScopeMcp OAuthRequestInfoScope = "mcp"
+)
+
+// Valid indicates whether the value is a known member of the OAuthRequestInfoScope enum.
+func (e OAuthRequestInfoScope) Valid() bool {
+	switch e {
+	case OAuthRequestInfoScopeMcp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OAuthTokenResponseScope.
+const (
+	OAuthTokenResponseScopeMcp OAuthTokenResponseScope = "mcp"
+)
+
+// Valid indicates whether the value is a known member of the OAuthTokenResponseScope enum.
+func (e OAuthTokenResponseScope) Valid() bool {
+	switch e {
+	case OAuthTokenResponseScopeMcp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OAuthTokenResponseTokenType.
+const (
+	Bearer OAuthTokenResponseTokenType = "Bearer"
+)
+
+// Valid indicates whether the value is a known member of the OAuthTokenResponseTokenType enum.
+func (e OAuthTokenResponseTokenType) Valid() bool {
+	switch e {
+	case Bearer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportProblem.
 const (
 	ReportProblemClosed    ReportProblem = "closed"
@@ -920,6 +980,93 @@ type KitQuestion struct {
 	Required bool   `json:"required"`
 }
 
+// OAuthClient defines model for OAuthClient.
+type OAuthClient struct {
+	ClientId string `json:"client_id"`
+
+	// ClientIdIssuedAt Unix seconds.
+	ClientIdIssuedAt        int                                `json:"client_id_issued_at"`
+	ClientName              string                             `json:"client_name"`
+	GrantTypes              []string                           `json:"grant_types"`
+	RedirectUris            []string                           `json:"redirect_uris"`
+	ResponseTypes           []string                           `json:"response_types"`
+	TokenEndpointAuthMethod OAuthClientTokenEndpointAuthMethod `json:"token_endpoint_auth_method"`
+}
+
+// OAuthClientTokenEndpointAuthMethod defines model for OAuthClient.TokenEndpointAuthMethod.
+type OAuthClientTokenEndpointAuthMethod string
+
+// OAuthClientRegistration RFC 7591 client metadata. Unknown members are ignored.
+type OAuthClientRegistration struct {
+	ClientName              *string   `json:"client_name,omitempty"`
+	GrantTypes              *[]string `json:"grant_types,omitempty"`
+	RedirectUris            []string  `json:"redirect_uris"`
+	ResponseTypes           *[]string `json:"response_types,omitempty"`
+	TokenEndpointAuthMethod *string   `json:"token_endpoint_auth_method,omitempty"`
+}
+
+// OAuthError The RFC 6749 §5.2 error body. OAuth clients parse exactly this shape, so the OAuth endpoints do not use the project's `Error` body (`error.v1`).
+type OAuthError struct {
+	// Error invalid_request, invalid_client, invalid_grant, unsupported_grant_type, invalid_scope, invalid_target, invalid_redirect_uri, invalid_client_metadata or temporarily_unavailable.
+	Error            string  `json:"error"`
+	ErrorDescription *string `json:"error_description,omitempty"`
+}
+
+// OAuthRedirect defines model for OAuthRedirect.
+type OAuthRedirect struct {
+	// RedirectTo Where the browser goes next. Built by the server from the client's registered address.
+	RedirectTo string `json:"redirect_to"`
+}
+
+// OAuthRequestInfo What the consent page shows. The client name is client-controlled text.
+type OAuthRequestInfo struct {
+	ClientName string    `json:"client_name"`
+	ExpiresAt  time.Time `json:"expires_at"`
+
+	// Loopback True when the client runs on the user's own computer.
+	Loopback bool `json:"loopback"`
+
+	// RedirectHost Host name only
+	RedirectHost string                `json:"redirect_host"`
+	Scope        OAuthRequestInfoScope `json:"scope"`
+}
+
+// OAuthRequestInfoScope defines model for OAuthRequestInfo.Scope.
+type OAuthRequestInfoScope string
+
+// OAuthServerMetadata RFC 8414 authorization server metadata. Every URL is built from API_URL.
+type OAuthServerMetadata struct {
+	AuthorizationEndpoint                      string   `json:"authorization_endpoint"`
+	AuthorizationResponseIssParameterSupported bool     `json:"authorization_response_iss_parameter_supported"`
+	CodeChallengeMethodsSupported              []string `json:"code_challenge_methods_supported"`
+	GrantTypesSupported                        []string `json:"grant_types_supported"`
+	Issuer                                     string   `json:"issuer"`
+	RegistrationEndpoint                       string   `json:"registration_endpoint"`
+	ResponseTypesSupported                     []string `json:"response_types_supported"`
+	RevocationEndpoint                         string   `json:"revocation_endpoint"`
+	RevocationEndpointAuthMethodsSupported     []string `json:"revocation_endpoint_auth_methods_supported"`
+	ScopesSupported                            []string `json:"scopes_supported"`
+	TokenEndpoint                              string   `json:"token_endpoint"`
+	TokenEndpointAuthMethodsSupported          []string `json:"token_endpoint_auth_methods_supported"`
+}
+
+// OAuthTokenResponse defines model for OAuthTokenResponse.
+type OAuthTokenResponse struct {
+	AccessToken string `json:"access_token"`
+
+	// ExpiresIn Seconds.
+	ExpiresIn    int                         `json:"expires_in"`
+	RefreshToken string                      `json:"refresh_token"`
+	Scope        OAuthTokenResponseScope     `json:"scope"`
+	TokenType    OAuthTokenResponseTokenType `json:"token_type"`
+}
+
+// OAuthTokenResponseScope defines model for OAuthTokenResponse.Scope.
+type OAuthTokenResponseScope string
+
+// OAuthTokenResponseTokenType defines model for OAuthTokenResponse.TokenType.
+type OAuthTokenResponseTokenType string
+
 // PersonalToken The list item for `GET /v1/me/tokens`. Never carries the token value — that exists once and only in the `POST /v1/me/tokens` creation response (`PersonalTokenCreated`), which is a distinct schema and not an `allOf` of this one, so a future field added here cannot leak into the list.
 type PersonalToken struct {
 	CreatedAt  time.Time          `json:"created_at"`
@@ -1175,6 +1322,37 @@ type CreateMyTokenJSONBody struct {
 	Name string `json:"name"`
 }
 
+// OauthAuthorizeParams defines parameters for OauthAuthorize.
+type OauthAuthorizeParams struct {
+	ResponseType        *string `form:"response_type,omitempty" json:"response_type,omitempty"`
+	ClientId            *string `form:"client_id,omitempty" json:"client_id,omitempty"`
+	RedirectUri         *string `form:"redirect_uri,omitempty" json:"redirect_uri,omitempty"`
+	CodeChallenge       *string `form:"code_challenge,omitempty" json:"code_challenge,omitempty"`
+	CodeChallengeMethod *string `form:"code_challenge_method,omitempty" json:"code_challenge_method,omitempty"`
+	State               *string `form:"state,omitempty" json:"state,omitempty"`
+	Scope               *string `form:"scope,omitempty" json:"scope,omitempty"`
+	Resource            *string `form:"resource,omitempty" json:"resource,omitempty"`
+}
+
+// OauthRevokeFormdataBody defines body for OauthRevoke for application/x-www-form-urlencoded ContentType.
+type OauthRevokeFormdataBody struct {
+	ClientId      *string `form:"client_id,omitempty" json:"client_id,omitempty"`
+	Token         *string `form:"token,omitempty" json:"token,omitempty"`
+	TokenTypeHint *string `form:"token_type_hint,omitempty" json:"token_type_hint,omitempty"`
+}
+
+// OauthTokenFormdataBody defines body for OauthToken for application/x-www-form-urlencoded ContentType.
+type OauthTokenFormdataBody struct {
+	ClientId     *string `form:"client_id,omitempty" json:"client_id,omitempty"`
+	Code         *string `form:"code,omitempty" json:"code,omitempty"`
+	CodeVerifier *string `form:"code_verifier,omitempty" json:"code_verifier,omitempty"`
+	GrantType    *string `form:"grant_type,omitempty" json:"grant_type,omitempty"`
+	RedirectUri  *string `form:"redirect_uri,omitempty" json:"redirect_uri,omitempty"`
+	RefreshToken *string `form:"refresh_token,omitempty" json:"refresh_token,omitempty"`
+	Resource     *string `form:"resource,omitempty" json:"resource,omitempty"`
+	Scope        *string `form:"scope,omitempty" json:"scope,omitempty"`
+}
+
 // AdminResolveReportsJSONRequestBody defines body for AdminResolveReports for application/json ContentType.
 type AdminResolveReportsJSONRequestBody = ReportResolve
 
@@ -1199,8 +1377,20 @@ type PatchMySettingsJSONRequestBody PatchMySettingsJSONBody
 // CreateMyTokenJSONRequestBody defines body for CreateMyToken for application/json ContentType.
 type CreateMyTokenJSONRequestBody CreateMyTokenJSONBody
 
+// RegisterOauthClientJSONRequestBody defines body for RegisterOauthClient for application/json ContentType.
+type RegisterOauthClientJSONRequestBody = OAuthClientRegistration
+
+// OauthRevokeFormdataRequestBody defines body for OauthRevoke for application/x-www-form-urlencoded ContentType.
+type OauthRevokeFormdataRequestBody OauthRevokeFormdataBody
+
+// OauthTokenFormdataRequestBody defines body for OauthToken for application/x-www-form-urlencoded ContentType.
+type OauthTokenFormdataRequestBody OauthTokenFormdataBody
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetOauthServerMetadata Authorization server metadata (RFC 8414).
+	// (GET /.well-known/oauth-authorization-server)
+	GetOauthServerMetadata(w http.ResponseWriter, r *http.Request)
 	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -1279,6 +1469,27 @@ type ServerInterface interface {
 	// RevokeMyToken Revoke immediately (F1).
 	// (DELETE /v1/me/tokens/{id})
 	RevokeMyToken(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// OauthAuthorize Start an authorization (code flow with PKCE).
+	// (GET /v1/oauth/authorize)
+	OauthAuthorize(w http.ResponseWriter, r *http.Request, params OauthAuthorizeParams)
+	// RegisterOauthClient Dynamic client registration (RFC 7591). Public clients only.
+	// (POST /v1/oauth/register)
+	RegisterOauthClient(w http.ResponseWriter, r *http.Request)
+	// GetOauthRequest What the consent page shows for one authorization request.
+	// (GET /v1/oauth/requests/{id})
+	GetOauthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ApproveOauthRequest Approve an authorization request. Website session of an active account only.
+	// (POST /v1/oauth/requests/{id}/approve)
+	ApproveOauthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DenyOauthRequest Deny an authorization request.
+	// (POST /v1/oauth/requests/{id}/deny)
+	DenyOauthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// OauthRevoke Revoke a connection by its access or refresh token (RFC 7009).
+	// (POST /v1/oauth/revoke)
+	OauthRevoke(w http.ResponseWriter, r *http.Request)
+	// OauthToken Exchange a code or a refresh token for tokens.
+	// (POST /v1/oauth/token)
+	OauthToken(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1289,6 +1500,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetOauthServerMetadata operation middleware
+func (siw *ServerInterfaceWrapper) GetOauthServerMetadata(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOauthServerMetadata(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -1952,6 +2177,250 @@ func (siw *ServerInterfaceWrapper) RevokeMyToken(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// OauthAuthorize operation middleware
+func (siw *ServerInterfaceWrapper) OauthAuthorize(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params OauthAuthorizeParams
+
+	// ------------- Optional query parameter "response_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "response_type", r.URL.Query(), &params.ResponseType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "response_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "response_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "client_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "client_id", r.URL.Query(), &params.ClientId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "client_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "redirect_uri" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "redirect_uri", r.URL.Query(), &params.RedirectUri, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "redirect_uri"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "redirect_uri", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "code_challenge" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code_challenge", r.URL.Query(), &params.CodeChallenge, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code_challenge"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code_challenge", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "code_challenge_method" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code_challenge_method", r.URL.Query(), &params.CodeChallengeMethod, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code_challenge_method"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code_challenge_method", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resource" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resource", r.URL.Query(), &params.Resource, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resource"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resource", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OauthAuthorize(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterOauthClient operation middleware
+func (siw *ServerInterfaceWrapper) RegisterOauthClient(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterOauthClient(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOauthRequest operation middleware
+func (siw *ServerInterfaceWrapper) GetOauthRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOauthRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveOauthRequest operation middleware
+func (siw *ServerInterfaceWrapper) ApproveOauthRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveOauthRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DenyOauthRequest operation middleware
+func (siw *ServerInterfaceWrapper) DenyOauthRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DenyOauthRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OauthRevoke operation middleware
+func (siw *ServerInterfaceWrapper) OauthRevoke(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OauthRevoke(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OauthToken operation middleware
+func (siw *ServerInterfaceWrapper) OauthToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OauthToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2082,6 +2551,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/tokens", wrapper.ListMyTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/tokens", wrapper.CreateMyToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me/tokens/{id}", wrapper.RevokeMyToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/.well-known/oauth-authorization-server", wrapper.GetOauthServerMetadata)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/oauth/register", wrapper.RegisterOauthClient)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/oauth/authorize", wrapper.OauthAuthorize)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/oauth/token", wrapper.OauthToken)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/oauth/revoke", wrapper.OauthRevoke)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/oauth/requests/{id}", wrapper.GetOauthRequest)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/oauth/requests/{id}/approve", wrapper.ApproveOauthRequest)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/oauth/requests/{id}/deny", wrapper.DenyOauthRequest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/profile", wrapper.GetMyProfile)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/me/profile", wrapper.PutMyProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/preferences", wrapper.GetMyPreferences)
@@ -2134,6 +2611,8 @@ type NotFoundJSONResponse Error
 
 type NotImplementedJSONResponse Error
 
+type OAuthErrorJSONResponse OAuthError
+
 type ProfileRequiredJSONResponse Error
 
 type RankingUnavailableOrPausedResponseHeaders struct {
@@ -2148,6 +2627,52 @@ type RankingUnavailableOrPausedJSONResponse struct {
 type TooManyRequestsJSONResponse Error
 
 type UnauthorizedJSONResponse Error
+
+type GetOauthServerMetadataRequestObject struct {
+}
+
+type GetOauthServerMetadataResponseObject interface {
+	VisitGetOauthServerMetadataResponse(w http.ResponseWriter) error
+}
+
+type GetOauthServerMetadata200JSONResponse OAuthServerMetadata
+
+func (response GetOauthServerMetadata200JSONResponse) VisitGetOauthServerMetadataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOauthServerMetadata503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetOauthServerMetadata503JSONResponse) VisitGetOauthServerMetadataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetHealthRequestObject struct {
 }
@@ -4300,8 +4825,536 @@ func (response RevokeMyToken503JSONResponse) VisitRevokeMyTokenResponse(w http.R
 	return err
 }
 
+type OauthAuthorizeRequestObject struct {
+	Params OauthAuthorizeParams
+}
+
+type OauthAuthorizeResponseObject interface {
+	VisitOauthAuthorizeResponse(w http.ResponseWriter) error
+}
+
+type OauthAuthorize302ResponseHeaders struct {
+	Location *string
+}
+
+type OauthAuthorize302Response struct {
+	Headers OauthAuthorize302ResponseHeaders
+}
+
+func (response OauthAuthorize302Response) VisitOauthAuthorizeResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type OauthAuthorize503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response OauthAuthorize503JSONResponse) VisitOauthAuthorizeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterOauthClientRequestObject struct {
+	Body *RegisterOauthClientJSONRequestBody
+}
+
+type RegisterOauthClientResponseObject interface {
+	VisitRegisterOauthClientResponse(w http.ResponseWriter) error
+}
+
+type RegisterOauthClient201JSONResponse OAuthClient
+
+func (response RegisterOauthClient201JSONResponse) VisitRegisterOauthClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterOauthClient400JSONResponse struct{ OAuthErrorJSONResponse }
+
+func (response RegisterOauthClient400JSONResponse) VisitRegisterOauthClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.OAuthErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterOauthClient429JSONResponse OAuthError
+
+func (response RegisterOauthClient429JSONResponse) VisitRegisterOauthClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterOauthClient503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response RegisterOauthClient503JSONResponse) VisitRegisterOauthClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOauthRequestRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetOauthRequestResponseObject interface {
+	VisitGetOauthRequestResponse(w http.ResponseWriter) error
+}
+
+type GetOauthRequest200JSONResponse OAuthRequestInfo
+
+func (response GetOauthRequest200JSONResponse) VisitGetOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOauthRequest401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetOauthRequest401JSONResponse) VisitGetOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOauthRequest403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetOauthRequest403JSONResponse) VisitGetOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOauthRequest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetOauthRequest404JSONResponse) VisitGetOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOauthRequest503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetOauthRequest503JSONResponse) VisitGetOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOauthRequestRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ApproveOauthRequestResponseObject interface {
+	VisitApproveOauthRequestResponse(w http.ResponseWriter) error
+}
+
+type ApproveOauthRequest200JSONResponse OAuthRedirect
+
+func (response ApproveOauthRequest200JSONResponse) VisitApproveOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOauthRequest401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ApproveOauthRequest401JSONResponse) VisitApproveOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOauthRequest403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ApproveOauthRequest403JSONResponse) VisitApproveOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOauthRequest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ApproveOauthRequest404JSONResponse) VisitApproveOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveOauthRequest503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response ApproveOauthRequest503JSONResponse) VisitApproveOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DenyOauthRequestRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DenyOauthRequestResponseObject interface {
+	VisitDenyOauthRequestResponse(w http.ResponseWriter) error
+}
+
+type DenyOauthRequest200JSONResponse OAuthRedirect
+
+func (response DenyOauthRequest200JSONResponse) VisitDenyOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DenyOauthRequest401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DenyOauthRequest401JSONResponse) VisitDenyOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DenyOauthRequest403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DenyOauthRequest403JSONResponse) VisitDenyOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DenyOauthRequest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DenyOauthRequest404JSONResponse) VisitDenyOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DenyOauthRequest503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response DenyOauthRequest503JSONResponse) VisitDenyOauthRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OauthRevokeRequestObject struct {
+	Body *OauthRevokeFormdataRequestBody
+}
+
+type OauthRevokeResponseObject interface {
+	VisitOauthRevokeResponse(w http.ResponseWriter) error
+}
+
+type OauthRevoke200Response struct {
+}
+
+func (response OauthRevoke200Response) VisitOauthRevokeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(200)
+	return nil
+}
+
+type OauthRevoke503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response OauthRevoke503JSONResponse) VisitOauthRevokeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OauthTokenRequestObject struct {
+	Body *OauthTokenFormdataRequestBody
+}
+
+type OauthTokenResponseObject interface {
+	VisitOauthTokenResponse(w http.ResponseWriter) error
+}
+
+type OauthToken200ResponseHeaders struct {
+	CacheControl *string
+	Pragma       *string
+}
+
+type OauthToken200JSONResponse struct {
+	Body    OAuthTokenResponse
+	Headers OauthToken200ResponseHeaders
+}
+
+func (response OauthToken200JSONResponse) VisitOauthTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.Pragma != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Pragma", *response.Headers.Pragma, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Pragma: %w", err)
+			}
+			w.Header().Set("Pragma", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OauthToken400JSONResponse struct{ OAuthErrorJSONResponse }
+
+func (response OauthToken400JSONResponse) VisitOauthTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.OAuthErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OauthToken503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response OauthToken503JSONResponse) VisitOauthTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetOauthServerMetadata Authorization server metadata (RFC 8414).
+	// (GET /.well-known/oauth-authorization-server)
+	GetOauthServerMetadata(ctx context.Context, request GetOauthServerMetadataRequestObject) (GetOauthServerMetadataResponseObject, error)
 	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -4380,6 +5433,27 @@ type StrictServerInterface interface {
 	// RevokeMyToken Revoke immediately (F1).
 	// (DELETE /v1/me/tokens/{id})
 	RevokeMyToken(ctx context.Context, request RevokeMyTokenRequestObject) (RevokeMyTokenResponseObject, error)
+	// OauthAuthorize Start an authorization (code flow with PKCE).
+	// (GET /v1/oauth/authorize)
+	OauthAuthorize(ctx context.Context, request OauthAuthorizeRequestObject) (OauthAuthorizeResponseObject, error)
+	// RegisterOauthClient Dynamic client registration (RFC 7591). Public clients only.
+	// (POST /v1/oauth/register)
+	RegisterOauthClient(ctx context.Context, request RegisterOauthClientRequestObject) (RegisterOauthClientResponseObject, error)
+	// GetOauthRequest What the consent page shows for one authorization request.
+	// (GET /v1/oauth/requests/{id})
+	GetOauthRequest(ctx context.Context, request GetOauthRequestRequestObject) (GetOauthRequestResponseObject, error)
+	// ApproveOauthRequest Approve an authorization request. Website session of an active account only.
+	// (POST /v1/oauth/requests/{id}/approve)
+	ApproveOauthRequest(ctx context.Context, request ApproveOauthRequestRequestObject) (ApproveOauthRequestResponseObject, error)
+	// DenyOauthRequest Deny an authorization request.
+	// (POST /v1/oauth/requests/{id}/deny)
+	DenyOauthRequest(ctx context.Context, request DenyOauthRequestRequestObject) (DenyOauthRequestResponseObject, error)
+	// OauthRevoke Revoke a connection by its access or refresh token (RFC 7009).
+	// (POST /v1/oauth/revoke)
+	OauthRevoke(ctx context.Context, request OauthRevokeRequestObject) (OauthRevokeResponseObject, error)
+	// OauthToken Exchange a code or a refresh token for tokens.
+	// (POST /v1/oauth/token)
+	OauthToken(ctx context.Context, request OauthTokenRequestObject) (OauthTokenResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -4422,6 +5496,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetOauthServerMetadata operation middleware
+func (sh *strictHandler) GetOauthServerMetadata(w http.ResponseWriter, r *http.Request) {
+	var request GetOauthServerMetadataRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOauthServerMetadata(ctx, request.(GetOauthServerMetadataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOauthServerMetadata")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOauthServerMetadataResponseObject); ok {
+		if err := validResponse.VisitGetOauthServerMetadataResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetHealth operation middleware
@@ -5115,6 +6213,211 @@ func (sh *strictHandler) RevokeMyToken(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeMyTokenResponseObject); ok {
 		if err := validResponse.VisitRevokeMyTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OauthAuthorize operation middleware
+func (sh *strictHandler) OauthAuthorize(w http.ResponseWriter, r *http.Request, params OauthAuthorizeParams) {
+	var request OauthAuthorizeRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OauthAuthorize(ctx, request.(OauthAuthorizeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OauthAuthorize")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OauthAuthorizeResponseObject); ok {
+		if err := validResponse.VisitOauthAuthorizeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterOauthClient operation middleware
+func (sh *strictHandler) RegisterOauthClient(w http.ResponseWriter, r *http.Request) {
+	var request RegisterOauthClientRequestObject
+
+	var body RegisterOauthClientJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RegisterOauthClient(ctx, request.(RegisterOauthClientRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterOauthClient")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterOauthClientResponseObject); ok {
+		if err := validResponse.VisitRegisterOauthClientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOauthRequest operation middleware
+func (sh *strictHandler) GetOauthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetOauthRequestRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOauthRequest(ctx, request.(GetOauthRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOauthRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOauthRequestResponseObject); ok {
+		if err := validResponse.VisitGetOauthRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveOauthRequest operation middleware
+func (sh *strictHandler) ApproveOauthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ApproveOauthRequestRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveOauthRequest(ctx, request.(ApproveOauthRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveOauthRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveOauthRequestResponseObject); ok {
+		if err := validResponse.VisitApproveOauthRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DenyOauthRequest operation middleware
+func (sh *strictHandler) DenyOauthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DenyOauthRequestRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DenyOauthRequest(ctx, request.(DenyOauthRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DenyOauthRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DenyOauthRequestResponseObject); ok {
+		if err := validResponse.VisitDenyOauthRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OauthRevoke operation middleware
+func (sh *strictHandler) OauthRevoke(w http.ResponseWriter, r *http.Request) {
+	var request OauthRevokeRequestObject
+
+	if err := r.ParseForm(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
+		return
+	}
+	var body OauthRevokeFormdataRequestBody
+	if err := runtime.BindForm(&body, r.Form, nil, nil); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't bind formdata: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OauthRevoke(ctx, request.(OauthRevokeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OauthRevoke")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OauthRevokeResponseObject); ok {
+		if err := validResponse.VisitOauthRevokeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OauthToken operation middleware
+func (sh *strictHandler) OauthToken(w http.ResponseWriter, r *http.Request) {
+	var request OauthTokenRequestObject
+
+	if err := r.ParseForm(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
+		return
+	}
+	var body OauthTokenFormdataRequestBody
+	if err := runtime.BindForm(&body, r.Form, nil, nil); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't bind formdata: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OauthToken(ctx, request.(OauthTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OauthToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OauthTokenResponseObject); ok {
+		if err := validResponse.VisitOauthTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

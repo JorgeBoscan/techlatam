@@ -13,7 +13,9 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -81,12 +83,13 @@ const (
 )
 
 // requiredSettings is everything the MCP server reads: its port, its public
-// address (used only for the hostname), the sign-in mode, a database source
+// address (its hostname, and the resource named in the OAuth metadata), the API address (the OAuth issuer), the
+// sign-in mode, a database source
 // (DATABASE_URL locally, DATABASE_URL_PARAMETER on AWS) and the two profile
 // limits. The scoring file comes from the active settings set in the database. Nothing else is required,
 // so the Lambda needs no made-up values.
 var requiredSettings = []string{
-	"MCP_PORT", "MCP_URL", "AUTH_MODE", config.DatabaseSource,
+	"MCP_PORT", "MCP_URL", "API_URL", "AUTH_MODE", config.DatabaseSource,
 	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS",
 }
 
@@ -180,10 +183,11 @@ func newHTTPServer(
 		Name: serverName, Version: serverVersion, Services: services,
 		CountCall: metrics.MCPCallCounter(store.New(pool), logger),
 	})))
-	gate := mcpserver.Authenticate(cfg.AuthMode, auth.NewTokens(store.New(pool)), mux)
+	gate := mcpserver.Authenticate(cfg.AuthMode, auth.NewTokens(store.New(pool)), mux,
+		mcpserver.WithMetadataURL(mcpserver.MetadataURL(cfg.MCPURL)))
 
 	return &http.Server{
-		Handler:           httpapi.PauseAll(paused)(gate),
+		Handler:           httpapi.PauseAll(paused)(withMetadata(cfg, gate)),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
@@ -192,6 +196,24 @@ func newHTTPServer(
 		// including the sign-in gate, runs.
 		DisableGeneralOptionsHandler: true,
 	}
+}
+
+// withMetadata serves the OAuth protected-resource metadata, the one thing an unauthenticated client may read, and
+// sends every other request through the sign-in gate untouched (no routing, so no path cleaning or redirect happens
+// first). Only GET and HEAD on exactly the metadata paths skip the gate.
+func withMetadata(cfg *config.Config, gate http.Handler) http.Handler {
+	prm := mcpserver.ProtectedResourceMetadata(cfg.MCPURL, strings.TrimRight(cfg.APIURL, "/"))
+	paths := mcpserver.MetadataPaths(cfg.MCPURL)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && slices.Contains(paths, r.URL.Path) {
+			prm.ServeHTTP(w, r)
+
+			return
+		}
+
+		gate.ServeHTTP(w, r)
+	})
 }
 
 // newServices builds what the tools call. The scoring file comes from the active settings set, read on the first

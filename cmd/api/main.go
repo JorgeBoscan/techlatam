@@ -27,6 +27,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
 	"github.com/JorgeBoscan/techlatam/internal/limits"
+	"github.com/JorgeBoscan/techlatam/internal/oauth"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
 	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
@@ -54,11 +55,13 @@ const (
 // active settings set in the database). The two Cognito names are listed so the Lambda gets
 // them; config.Load makes them mandatory only when AUTH_MODE=aws. ID_TOKEN_TTL_MINUTES is listed so the Lambda
 // gets the pool client's token lifetime (the deletion tombstone must outlive it); config.Load defaults it. Nothing
-// else is required, so the Lambda needs no made-up values.
+// else is required, so the Lambda needs no made-up values. The three public addresses are named for the OAuth
+// endpoints; the OAUTH_* lifetimes are optional and default in config.Load.
 var requiredSettings = []string{
 	"LOG_LEVEL", "API_PORT", "AUTH_MODE", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID", config.DatabaseSource,
 	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS", "ID_TOKEN_TTL_MINUTES",
 	"AI_MONTHLY_BUDGET_USD", "COST_CEILING_USD", "COST_ALERT_USD",
+	"SITE_URL", "API_URL", "MCP_URL", // the OAuth endpoints build their redirects and metadata from these (v0-23)
 }
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
@@ -192,11 +195,22 @@ func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOpt
 		httpapi.WithJobs(jobsSvc),
 		httpapi.WithAddedJobs(added),
 		httpapi.WithTokens(auth.NewTokens(store.New(pool))),
+		httpapi.WithOAuth(newOAuth(cfg, pool)),
 		httpapi.WithApplyKit(applykit.NewService(jobsSvc, global)),
 		httpapi.WithReports(
 			reports.NewService(pool, jobsSvc, global), reports.RulesURL(cfg.SettingsRepo, cfg.SettingsRef),
 		),
 	}, nil
+}
+
+// newOAuth is the OAuth authorization server for MCP clients; every lifetime and limit comes from configuration.
+func newOAuth(cfg *config.Config, pool *pgxpool.Pool) *oauth.Service {
+	return oauth.New(store.New(pool), oauth.Config{
+		APIURL: cfg.APIURL, SiteURL: cfg.SiteURL, MCPURL: cfg.MCPURL,
+		AccessTTL: cfg.OAuthAccessTTL, RefreshTTL: cfg.OAuthRefreshTTL, CodeTTL: cfg.OAuthCodeTTL,
+		RequestTTL: cfg.OAuthRequestTTL, UnusedClientTTL: cfg.OAuthUnusedClientTTL,
+		RegistrationsPerHour: cfg.OAuthRegistrationsPerHour,
+	})
 }
 
 // answerPreflight answers every OPTIONS under /v1/ with 204 and no body, before authentication and routing. API

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,7 +48,17 @@ const openAPIPath = "../../api/openapi.yaml"
 //     2026-12-05 (apply kit, reports, admin reports API and page), relayed by the workspace session.
 //   - 26 — POST /v1/me/added-jobs and GET /v1/me/added-jobs/usage, "add a job from anywhere" of mission v0-24
 //     (PRD F18), maintainer-approved with that mission's spec.
-const approvedV0Operations = 26
+//   - 34 — the eight OAuth operations of mission v0-23 (authorization server metadata, client registration,
+//     authorize, token, revoke, and the three consent-request operations), maintainer-approved with that
+//     mission's spec. Five of them (all but the consent-request ones) are public: they carry their own checks.
+const approvedV0Operations = 34
+
+// publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
+// calls before it has any token (each carries its own checks).
+var publicOperations = []string{
+	"get /.well-known/oauth-authorization-server", "get /healthz", "get /v1/oauth/authorize",
+	"post /v1/oauth/register", "post /v1/oauth/revoke", "post /v1/oauth/token",
+}
 
 // pathParamPattern matches an OpenAPI path-template segment such as "{id}".
 var pathParamPattern = regexp.MustCompile(`\{[^}]+\}`)
@@ -144,6 +155,10 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		"GET /v1/jobs": true, "GET /v1/jobs/{id}": true, "PATCH /v1/jobs/{id}/status": true,
 		"GET /v1/me/tokens": true, "POST /v1/me/tokens": true, "DELETE /v1/me/tokens/{id}": true,
 		"DELETE /v1/me": true, "GET /v1/me/export": true, "GET /v1/me/settings": true, "PATCH /v1/me/settings": true,
+		"GET /.well-known/oauth-authorization-server": true, "POST /v1/oauth/register": true,
+		"GET /v1/oauth/authorize": true, "POST /v1/oauth/token": true, "POST /v1/oauth/revoke": true,
+		"GET /v1/oauth/requests/{id}": true, "POST /v1/oauth/requests/{id}/approve": true,
+		"POST /v1/oauth/requests/{id}/deny": true,
 	}
 	tested := 0
 	for _, route := range routes {
@@ -263,7 +278,7 @@ func isEmptySecurityList(node map[string]any) bool {
 	return ok && len(list) == 0
 }
 
-func TestContract_ExactlyOneOperationHasEmptySecurity(t *testing.T) {
+func TestContract_OnlyTheHealthCheckAndTheOAuthEndpointsHaveEmptySecurity(t *testing.T) {
 	doc := loadOpenAPIDoc(t)
 	ops := contractOperations(t, doc)
 	if len(ops) != approvedV0Operations {
@@ -280,11 +295,9 @@ func TestContract_ExactlyOneOperationHasEmptySecurity(t *testing.T) {
 		}
 	}
 
-	if len(withEmptySecurity) != 1 {
-		t.Fatalf("operations with empty security: %v, want exactly one", withEmptySecurity)
-	}
-	if withEmptySecurity[0] != "get /healthz" {
-		t.Fatalf("the operation with empty security is %q, want \"get /healthz\"", withEmptySecurity[0])
+	slices.Sort(withEmptySecurity)
+	if !slices.Equal(withEmptySecurity, publicOperations) {
+		t.Fatalf("operations with empty security: %v, want exactly %v", withEmptySecurity, publicOperations)
 	}
 }
 

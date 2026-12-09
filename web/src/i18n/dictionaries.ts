@@ -11,6 +11,7 @@ import enHero from "@/locales/en/hero.json";
 import enJob from "@/locales/en/job.json";
 import enLanding from "@/locales/en/landing.json";
 import enNav from "@/locales/en/nav.json";
+import enOauth from "@/locales/en/oauth.json";
 import enOnboarding from "@/locales/en/onboarding.json";
 import enSettings from "@/locales/en/settings.json";
 import enToday from "@/locales/en/today.json";
@@ -28,6 +29,7 @@ import esHero from "@/locales/es/hero.json";
 import esJob from "@/locales/es/job.json";
 import esLanding from "@/locales/es/landing.json";
 import esNav from "@/locales/es/nav.json";
+import esOauth from "@/locales/es/oauth.json";
 import esOnboarding from "@/locales/es/onboarding.json";
 import esSettings from "@/locales/es/settings.json";
 import esToday from "@/locales/es/today.json";
@@ -45,6 +47,7 @@ import ptHero from "@/locales/pt/hero.json";
 import ptJob from "@/locales/pt/job.json";
 import ptLanding from "@/locales/pt/landing.json";
 import ptNav from "@/locales/pt/nav.json";
+import ptOauth from "@/locales/pt/oauth.json";
 import ptOnboarding from "@/locales/pt/onboarding.json";
 import ptSettings from "@/locales/pt/settings.json";
 import ptToday from "@/locales/pt/today.json";
@@ -83,6 +86,7 @@ const dictionaries = {
     countries: enCountries,
     hero: enHero,
     job: enJob,
+    oauth: enOauth,
     onboarding: enOnboarding,
     settings: enSettings,
     today: enToday,
@@ -102,6 +106,7 @@ const dictionaries = {
     countries: esCountries,
     hero: esHero,
     job: esJob,
+    oauth: esOauth,
     onboarding: esOnboarding,
     settings: esSettings,
     today: esToday,
@@ -121,6 +126,7 @@ const dictionaries = {
     countries: ptCountries,
     hero: ptHero,
     job: ptJob,
+    oauth: ptOauth,
     onboarding: ptOnboarding,
     settings: ptSettings,
     today: ptToday,
