@@ -17,7 +17,7 @@ import type { Locale } from "@/i18n/locales";
 
 import type { ProfileFormState } from "./profile-form-state";
 
-export const TITLES_ID = "profile-titles";
+const TITLES_ID = "profile-titles";
 export const CARD_HEADING = "m-0 font-display text-xl font-bold leading-[1.2] tracking-[-0.01em] text-text";
 
 interface CardProps {
@@ -33,8 +33,8 @@ function IdentityRow({ locale, state, onChange }: Readonly<CardProps>): ReactEle
       <div className="min-w-0 flex-[3_1_340px]">
         <TagInput
           id={TITLES_ID}
-          label={t(locale, "onboarding", "profilePage.titlesLabel")}
-          description={t(locale, "onboarding", "profilePage.titlesHint")}
+          label={t(locale, "onboarding", "profile.targetTitlesLabel")}
+          description={t(locale, "onboarding", "profile.targetTitlesHint")}
           placeholder={tagPlaceholder(locale)}
           value={state.targetTitles}
           onChange={(next) => {
@@ -46,14 +46,14 @@ function IdentityRow({ locale, state, onChange }: Readonly<CardProps>): ReactEle
         />
       </div>
       <div className="min-w-0 flex-[1_1_160px]">
-        <Field label={t(locale, "onboarding", "profilePage.seniorityLabel")}>
+        <Field label={t(locale, "onboarding", "profile.seniorityLabel")}>
           <Select
             value={state.seniority}
             onChange={(event) => {
               onChange({ seniority: event.target.value });
             }}
           >
-            <option value="" />
+            <option value="">{t(locale, "onboarding", "profile.seniorityPlaceholder")}</option>
             {SENIORITY_OPTIONS.map((option) => (
               <option key={option} value={option}>
                 {t(locale, "onboarding", `seniorityOptions.${option}`)}
@@ -63,7 +63,7 @@ function IdentityRow({ locale, state, onChange }: Readonly<CardProps>): ReactEle
         </Field>
       </div>
       <div className="min-w-0 flex-[1_1_160px]">
-        <Field label={t(locale, "onboarding", "profilePage.yearsLabel")}>
+        <Field label={t(locale, "onboarding", "profile.yearsLabel")}>
           <Input
             type="text"
             inputMode="numeric"
@@ -85,8 +85,8 @@ function ClosingRow({ locale, state, onChange }: Readonly<CardProps>): ReactElem
     <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
       <LanguageTagsField
         locale={locale}
-        label={t(locale, "onboarding", "profilePage.languagesLabel")}
-        description={t(locale, "onboarding", "profilePage.languagesHint")}
+        label={t(locale, "onboarding", "profile.languagesLabel")}
+        description={t(locale, "onboarding", "profile.languagesHint")}
         value={state.languages}
         onChange={(languages) => {
           onChange({ languages });
@@ -109,11 +109,15 @@ function ClosingRow({ locale, state, onChange }: Readonly<CardProps>): ReactElem
   );
 }
 
-/** "From your CV": the profile's CV half. The cooldown line under the title needs data the API does not carry yet. */
+/**
+ * The short form's card on the Profile page, in onboarding step 1's wording (v0-31: "Your profile", the same labels,
+ * hints and placeholders, from the same keys). Profile keeps the fields onboarding's short form lacks: skill years and
+ * levels, domains and leadership, in the same field styling. The cooldown line needs data the API does not carry yet.
+ */
 export function CvCard({ locale, state, onChange }: Readonly<CardProps>): ReactElement {
   return (
     <FormCard className="flex flex-col gap-4">
-      <h2 className={CARD_HEADING}>{t(locale, "onboarding", "profilePage.cvHeading")}</h2>
+      <h2 className={CARD_HEADING}>{t(locale, "onboarding", "profile.cardHeading")}</h2>
       <IdentityRow locale={locale} state={state} onChange={onChange} />
       <SkillsGrid
         locale={locale}

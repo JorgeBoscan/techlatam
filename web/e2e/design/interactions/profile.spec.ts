@@ -26,41 +26,35 @@ async function open(page: Page, role: "user" | "admin" = "user", keepDraft = fal
   );
   await page.goto(ROUTE);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { level: 2, name: "From your CV" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Your profile" })).toBeVisible();
 }
 const status = (page: Page) => page.getByTestId("profile-status");
 const save = (page: Page) => page.getByRole("button", { name: "Save profile" });
 
-test.describe("Profile: the three ways in", () => {
-  test("Upload CV is drawn but disabled, with its 'After v0' chip: nothing reads a CV", async ({ page }) => {
+// v0-31 (maintainer, approved deviation from Profile.dc.html): onboarding step 1's method tabs replace the three
+// source cards, with one card below for the chosen method.
+test.describe("Profile: onboarding's method tabs", () => {
+  test("Upload CV is a disabled tab with 'Coming soon': nothing reads a CV", async ({ page }) => {
     await open(page);
-    await expect(page.getByRole("button", { name: "Upload CV" })).toBeDisabled();
-    await expect(page.getByText("After v0 · F12")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Upload CV" })).toBeDisabled();
+    await expect(page.getByText("Coming soon")).toBeVisible();
     await expect(page.locator("input[type=file]")).toHaveCount(0);
   });
 
-  test("Edit below puts the cursor in the first field of the form", async ({ page }) => {
+  test("Short form is chosen first; Paste and Connect each swap the card below", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Edit below" }).click();
-    await expect(page.getByLabel("Target titles", { exact: true })).toBeFocused();
-  });
-
-  test("Paste JSON opens the paste card and a second press closes it; the button says which it is", async ({
-    page,
-  }) => {
-    await open(page);
-    const button = page.getByRole("button", { name: "Paste JSON" });
-    await expect(button).toHaveAttribute("aria-expanded", "false");
-    await button.click();
-    await expect(button).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("profile-paste-card")).toBeVisible();
-    await button.click();
-    await expect(page.getByTestId("profile-paste-card")).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Short form" })).toBeChecked();
+    await page.getByRole("radio", { name: "Paste a profile" }).check();
+    await expect(page.getByTestId("prompt-box")).toBeVisible();
+    await expect(page.getByLabel("Target titles", { exact: true })).toHaveCount(0);
+    await page.getByRole("radio", { name: "Connect your AI" }).check();
+    await expect(page.getByTestId("profile-connect-link")).toBeVisible();
+    await expect(page.getByTestId("prompt-box")).toHaveCount(0);
   });
 
   test("a pasted profile fills the form without saving, and a pasted contact field is refused", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Paste JSON" }).click();
+    await page.getByRole("radio", { name: "Paste a profile" }).check();
     const box = page.getByLabel("Your profile as JSON");
     await box.fill(JSON.stringify({ schema: "profile.v1", email: "a@example.test" }));
     await page.getByRole("button", { name: "Use this profile" }).click();
@@ -69,7 +63,8 @@ test.describe("Profile: the three ways in", () => {
     await box.fill(JSON.stringify({ schema: "profile.v1", target_titles: ["Data Engineer"], seniority: "staff" }));
     await page.getByRole("button", { name: "Use this profile" }).click();
     await expect(page.getByRole("button", { name: "Remove Data Engineer" })).toBeVisible();
-    await expect(page.getByTestId("profile-paste-card")).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Short form" })).toBeChecked();
+    await expect(page.getByLabel("Your profile as JSON")).toHaveCount(0);
     await expect(status(page)).not.toContainText("Saved");
   });
 });
@@ -84,8 +79,8 @@ test.describe("Profile: the form", () => {
     await expect(page.getByLabel("Years of experience", { exact: true })).toHaveValue("4");
     await expect(page.getByTestId("profile-skill-row").first()).toContainText("Go");
     await expect(page.getByTestId("profile-skill-row").first()).toContainText("3 years");
-    await expect(page.getByLabel("Country", { exact: true })).toHaveValue("CO");
-    await expect(page.getByLabel("City (for hybrid and on-site)")).toHaveValue("Bogotá");
+    await expect(page.getByLabel("Country you live in", { exact: true })).toHaveValue("CO");
+    await expect(page.getByLabel("City (for hybrid and on-site jobs)")).toHaveValue("Bogotá");
   });
 
   test("a skill is removed by its own Remove button and added through the row '+ Add skill' opens", async ({
@@ -146,15 +141,21 @@ test.describe("Profile: the form", () => {
     await input.press("ArrowDown");
     await input.press("Enter");
     await expect(page.getByRole("button", { name: "Remove Portuguese (C2)" })).toBeVisible();
+    // The seeded user already holds English (C1): unmatched text adds no second English tag.
+    const english = page.getByRole("button", { name: /Remove English/ });
+    const before = await english.count();
     await input.pressSequentially("english fluent");
     await input.press("Enter");
     await expect(page.getByText("Pick a language from the list")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Remove English/ })).toHaveCount(0);
+    await expect(english).toHaveCount(before);
   });
 
   test("Country offers the same countries as onboarding step 2", async ({ page }) => {
     await open(page, "admin"); // the blank account: step 2 is still open to it
-    const profileCountries = await page.getByLabel("Country", { exact: true }).locator("option").allTextContents();
+    const profileCountries = await page
+      .getByLabel("Country you live in", { exact: true })
+      .locator("option")
+      .allTextContents();
     await page.goto("/en/onboarding/preferences");
     await expect(page.getByLabel("Country you live in")).toBeVisible();
     const onboardingCountries = await page.getByLabel("Country you live in").locator("option").allTextContents();
@@ -164,12 +165,12 @@ test.describe("Profile: the form", () => {
 
   test("the preferences card edits country, work modes, employment types, salary and exclusions", async ({ page }) => {
     await open(page);
-    await page.getByLabel("Country", { exact: true }).selectOption({ label: "Chile" });
+    await page.getByLabel("Country you live in", { exact: true }).selectOption({ label: "Chile" });
     await page.getByRole("group", { name: "Work modes" }).getByText("On-site", { exact: true }).click();
     await page.getByLabel("Minimum salary").fill("5000");
     await page.getByLabel("Period").selectOption({ label: "Year" });
-    await addTags(page, "Exclude jobs mentioning", ["crypto"]);
-    await expect(page.getByLabel("Country", { exact: true })).toHaveValue("CL");
+    await addTags(page, "Exclude jobs mentioning (optional)", ["crypto"]);
+    await expect(page.getByLabel("Country you live in", { exact: true })).toHaveValue("CL");
     await expect(page.getByRole("checkbox", { name: "On-site" })).toBeChecked();
     await expect(page.getByRole("button", { name: "Remove crypto" })).toBeVisible();
   });
@@ -185,11 +186,11 @@ test.describe("Profile: Save profile and Cancel", () => {
     await expect(status(page)).toHaveAttribute("role", "status");
     await expect(status(page)).toHaveText("");
     await page.getByLabel("Years of experience", { exact: true }).fill("9");
-    await page.getByLabel("Country", { exact: true }).selectOption({ label: "Chile" });
+    await page.getByLabel("Country you live in", { exact: true }).selectOption({ label: "Chile" });
     await save(page).click();
     await expect(status(page)).toHaveText("Saved.");
     await expect(page.getByLabel("Years of experience", { exact: true })).toHaveValue("9");
-    await expect(page.getByLabel("Country", { exact: true })).toHaveValue("CL");
+    await expect(page.getByLabel("Country you live in", { exact: true })).toHaveValue("CL");
   });
 
   test("an unsaved edit survives a reload in this tab, never reaches localStorage, and an old localStorage draft is dropped", async ({
@@ -227,14 +228,16 @@ test.describe("Profile: Save profile and Cancel", () => {
 });
 
 test.describe("Profile: measured", () => {
-  test("Save profile, Cancel, Edit below, Paste JSON, + Add skill and each Remove have full tap areas", async ({
-    page,
-  }) => {
+  test("Save profile, Cancel, the method tabs, + Add skill and each Remove have full tap areas", async ({ page }) => {
     await open(page);
     await expectTapArea(save(page), 48, 44);
     await expectTapArea(page.getByRole("button", { name: "Cancel", exact: true }).last(), 48, 44);
-    await expectTapArea(page.getByRole("button", { name: "Edit below" }), 44, 44);
-    await expectTapArea(page.getByRole("button", { name: "Paste JSON" }), 44, 44);
+    await expectTapArea(page.getByRole("radio", { name: "Short form" }).locator("xpath=ancestor::label[1]"), 44, 44);
+    await expectTapArea(
+      page.getByRole("radio", { name: "Paste a profile" }).locator("xpath=ancestor::label[1]"),
+      44,
+      44,
+    );
     await expectTapArea(page.getByRole("button", { name: "+ Add skill" }), 44, 44);
     await expectTapArea(page.getByRole("button", { name: "Remove Go" }), 44, 44);
     await expectTapArea(page.getByRole("button", { name: "Remove Backend Engineer" }), 44, 44);
@@ -254,7 +257,27 @@ test.describe("Profile: measured", () => {
       "grid-template-columns"
     ];
     const tracks = (columns ?? "").split(" ");
-    expect(tracks.slice(1)).toEqual(["88px", "104px", "76px"]);
+    if (!isPhone(page)) expect(tracks.slice(1)).toEqual(["88px", "104px", "76px"]);
+  });
+
+  // v0-31: at 390 the fixed tracks left the name a few pixels ("P…"). On a phone the other tracks fit their content and
+  // the name takes the rest, wrapping instead of cutting.
+  test("skill names are never cut: PostgreSQL shows in full, and a long name wraps", async ({ page }) => {
+    await open(page);
+    const name = page.getByTestId("profile-skill-row").filter({ hasText: "PostgreSQL" }).locator("span").first();
+    await expect(name).toHaveText("PostgreSQL");
+    expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+
+    await page.getByRole("button", { name: "+ Add skill" }).click();
+    await page.getByLabel("Skill", { exact: true }).fill("Distributed systems observability engineering");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    const long = page
+      .getByTestId("profile-skill-row")
+      .filter({ hasText: "Distributed systems observability engineering" })
+      .locator("span")
+      .first();
+    expect(await long.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await expectNoHorizontalScroll(page);
   });
 
   test("every control with a visible label has a name that contains it, and focus shows a ring", async ({ page }) => {
@@ -264,7 +287,7 @@ test.describe("Profile: measured", () => {
       page.getByLabel("Years of experience", { exact: true }),
       page.getByRole("button", { name: "Remove Go" }),
       page.getByRole("button", { name: "+ Add skill" }),
-      page.getByLabel("Country", { exact: true }),
+      page.getByLabel("Country you live in", { exact: true }),
       page.getByRole("checkbox", { name: "Remote" }),
       save(page),
     ]) {
@@ -272,10 +295,11 @@ test.describe("Profile: measured", () => {
     }
   });
 
-  test("no horizontal scroll, with the paste card and the add row open", async ({ page }) => {
+  test("no horizontal scroll, with the add row open and with the paste method", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Paste JSON" }).click();
     await page.getByRole("button", { name: "+ Add skill" }).click();
+    await expectNoHorizontalScroll(page);
+    await page.getByRole("radio", { name: "Paste a profile" }).check();
     await expectNoHorizontalScroll(page);
   });
 
@@ -284,7 +308,7 @@ test.describe("Profile: measured", () => {
     expect((await computed(page.getByRole("heading", { level: 1 }), ["font-size"]))["font-size"]).toBe(
       isPhone(page) ? "30px" : "34px",
     );
-    const card = page.getByRole("heading", { level: 2, name: "From your CV" }).locator("xpath=ancestor::section[1]");
+    const card = page.getByRole("heading", { level: 2, name: "Your profile" }).locator("xpath=ancestor::section[1]");
     const style = await computed(card, ["padding-left", "border-radius"]);
     expect(style["padding-left"]).toBe(isPhone(page) ? "16px" : "24px");
     expect(style["border-radius"]).toBe("18px");
@@ -293,7 +317,7 @@ test.describe("Profile: measured", () => {
   test("the switch between the phone and the desktop layout is at 640 / 641 px", async ({ page }) => {
     await open(page);
     await expectColumnPaddingSwitch(page, ["24px", "32px"]);
-    const card = page.getByRole("heading", { level: 2, name: "From your CV" }).locator("xpath=ancestor::section[1]");
+    const card = page.getByRole("heading", { level: 2, name: "Your profile" }).locator("xpath=ancestor::section[1]");
     await expectSwitchAt640(
       page,
       async () => (await computed(card, ["padding-left"]))["padding-left"] ?? "",

@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import type { ProfileFormState } from "@/app/[locale]/(app)/profile/profile-form-state";
 import { CheckboxRow } from "@/components/app/list/filters/checkbox-group";
 import { useIsPhone } from "@/components/app/list/use-is-phone";
-import { cn } from "@/components/ui/cn";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -41,15 +40,8 @@ export type PreferencesFieldsState = Pick<
   | "includeNoSalary"
 >;
 
-/**
- * Step 2 (`OnboardingPrefs.dc.html`) and the Profile card (`Profile.dc.html`) draw the same fields with a few
- * differences: the labels, the salary input's type, the alignment of the salary row and the exclusion placeholder.
- */
-export type PreferencesVariant = "onboarding" | "profile";
-
 interface PreferencesFieldsProps {
   locale: Locale;
-  variant: PreferencesVariant;
   state: PreferencesFieldsState;
   onChange: (patch: Partial<PreferencesFieldsState>) => void;
   salaryError?: string | undefined;
@@ -62,17 +54,10 @@ function without<T>(list: readonly T[], value: T): T[] {
   return list.filter((item) => item !== value);
 }
 
-function LocationRow({
-  locale,
-  variant,
-  state,
-  onChange,
-  countryError,
-}: Readonly<PreferencesFieldsProps>): ReactElement {
-  const prefix = variant === "profile" ? "profilePage" : "preferences";
+function LocationRow({ locale, state, onChange, countryError }: Readonly<PreferencesFieldsProps>): ReactElement {
   return (
     <div className={GRID}>
-      <Field label={t(locale, "onboarding", `${prefix}.countryLabel`)} error={countryError}>
+      <Field label={t(locale, "onboarding", "preferences.countryLabel")} error={countryError}>
         <Select
           value={state.country}
           onChange={(event) => {
@@ -87,7 +72,7 @@ function LocationRow({
           ))}
         </Select>
       </Field>
-      <Field label={t(locale, "onboarding", `${prefix}.cityLabel`)}>
+      <Field label={t(locale, "onboarding", "preferences.cityLabel")}>
         <Input
           value={state.city}
           maxLength={PREFERENCE_BOUNDS.city.maxLength}
@@ -156,10 +141,9 @@ function CheckboxFieldsets({ locale, state, onChange }: Readonly<PreferencesFiel
  * an unreadable draft reaches the form as NaN, which its salary check turns into the amount message.
  */
 function AmountInput({
-  variant,
   value,
   onChange,
-}: Readonly<{ variant: PreferencesVariant; value: number | undefined; onChange: (next: number | undefined) => void }>) {
+}: Readonly<{ value: number | undefined; onChange: (next: number | undefined) => void }>) {
   const [draft, setDraft] = useState(value === undefined ? "" : String(value));
   useEffect(() => {
     setDraft((current) =>
@@ -168,9 +152,8 @@ function AmountInput({
   }, [value]);
   return (
     <Input
-      type={variant === "profile" ? "number" : "text"}
+      type="text"
       inputMode="decimal"
-      min={variant === "profile" ? 0 : undefined}
       value={draft}
       onChange={(event) => {
         setDraft(event.target.value);
@@ -180,12 +163,11 @@ function AmountInput({
   );
 }
 
-function SalaryRow({ locale, variant, state, onChange, salaryError }: Readonly<PreferencesFieldsProps>): ReactElement {
+function SalaryRow({ locale, state, onChange, salaryError }: Readonly<PreferencesFieldsProps>): ReactElement {
   return (
-    <div className={cn(GRID, variant === "profile" && "items-end")}>
+    <div className={GRID}>
       <Field label={t(locale, "onboarding", "preferences.salaryAmountLabel")} error={salaryError}>
         <AmountInput
-          variant={variant}
           value={state.salaryAmount}
           onChange={(salaryAmount) => {
             onChange({ salaryAmount });
@@ -239,28 +221,25 @@ function SalaryRow({ locale, variant, state, onChange, salaryError }: Readonly<P
 }
 
 export function PreferencesFields(props: Readonly<PreferencesFieldsProps>): ReactElement {
-  const { locale, variant, state, onChange } = props;
-  const onboarding = variant === "onboarding";
+  const { locale, state, onChange } = props;
   const compact = useIsPhone() !== true;
   return (
-    <div className={cn("flex flex-col", onboarding ? "gap-[18px]" : "gap-4")}>
+    <div className="flex flex-col gap-[18px]">
       <LocationRow {...props} />
       <CheckboxFieldsets {...props} />
       <SalaryRow {...props} />
-      {onboarding && (
-        <CheckboxRow
-          compact={compact}
-          label={t(locale, "onboarding", "preferences.includeNoSalary")}
-          checked={state.includeNoSalary}
-          onChange={(on) => {
-            onChange({ includeNoSalary: on });
-          }}
-        />
-      )}
+      <CheckboxRow
+        compact={compact}
+        label={t(locale, "onboarding", "preferences.includeNoSalary")}
+        checked={state.includeNoSalary}
+        onChange={(on) => {
+          onChange({ includeNoSalary: on });
+        }}
+      />
       <TagInput
-        label={t(locale, "onboarding", onboarding ? "preferences.excludedLabel" : "profilePage.excludedLabel")}
+        label={t(locale, "onboarding", "preferences.excludedLabel")}
         description={t(locale, "onboarding", "preferences.excludedHint")}
-        placeholder={t(locale, "onboarding", onboarding ? "preferences.excludedPlaceholder" : "profile.tagPlaceholder")}
+        placeholder={t(locale, "onboarding", "preferences.excludedPlaceholder")}
         value={state.excludeKeywords}
         onChange={(next) => {
           onChange({ excludeKeywords: next });

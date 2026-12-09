@@ -226,7 +226,7 @@ export const MOCK_WAITLIST_POSITION = 7;
  * `account_suspended`. Only in the e2e build, like `tl.e2eRole` (role.ts); the real API is what decides this in
  * production.
  */
-function isE2eFlag(key: "tl.e2eWaitlisted" | "tl.e2eSuspended"): boolean {
+function isE2eFlag(key: "tl.e2eWaitlisted" | "tl.e2eSuspended" | "tl.e2eRefuseProfile"): boolean {
   if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD !== "1") return false;
   try {
     return window.localStorage.getItem(key) === "1";
@@ -333,6 +333,13 @@ type PutProfileBody = operations["putMyProfile"]["requestBody"]["content"]["appl
 function handlePutMyProfile(
   body: PutProfileBody,
 ): operations["putMyProfile"]["responses"][200]["content"]["application/json"] {
+  // `tl.e2eRefuseProfile = "1"` (e2e build only, like the flags above): the API's 422 naming a refused field, the
+  // Profile page's save-error state (v0-31 screenshots).
+  if (isE2eFlag("tl.e2eRefuseProfile")) {
+    const message = "The profile was refused.";
+    const fields = ["/languages/0/level"];
+    throw new ApiError(422, "invalid_profile", message, { error: { code: "invalid_profile", message, fields } });
+  }
   const state = currentUserState();
   state.profile = body;
   state.hasProfile = true;
