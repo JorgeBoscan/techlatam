@@ -189,6 +189,7 @@ type storedJobs struct {
 	saved   int      // jobs saved, crashed ones included; a refused posting is not a saved job
 	crashed int
 	unsaved int
+	fresh   []freshJob // jobs newly inserted by this task, for storeQuestions
 }
 
 // adapterSet is every adapter RunIngestion built for this run, keyed by
@@ -502,6 +503,9 @@ func runOneTask(ctx context.Context, task Task, deps Deps, adapters adapterSet, 
 	default:
 		acc.fail(task, err)
 	}
+	// Last, and only on the time left: the jobs and the task's outcome are already recorded.
+	qf, _ := adapters.list[task.Source].(source.QuestionFetcher)
+	storeQuestions(taskCtx, q, qf, task, stored.fresh, deps.Limits.Run.RequestTimeout)
 }
 
 // promoteCurated marks a curated company as having answered; any other target
@@ -598,6 +602,7 @@ func storeJobs(
 			continue
 		}
 		out.record(acc, task.Source, res)
+		out.noteFresh(raw, res)
 	}
 	for _, rej := range rejections {
 		RejectAdapter(task.Source, rej)

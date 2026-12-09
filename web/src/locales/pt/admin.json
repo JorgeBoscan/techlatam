@@ -70,5 +70,59 @@
     "heading": "Não foi possível carregar a visão geral",
     "body": "Tente de novo em instantes.",
     "retry": "Tentar de novo"
+  },
+  "navReports": "Denúncias de vagas",
+  "reports": {
+    "title": "Denúncias de vagas",
+    "loading": "Carregando as denúncias…",
+    "filterLabel": "Mostrar",
+    "open": "Abertas ({count})",
+    "resolved": "Resolvidas",
+    "col": {
+      "job": "Vaga",
+      "problem": "Problema",
+      "reports": "Denúncias",
+      "first": "Primeira denúncia",
+      "status": "Status"
+    },
+    "status": {
+      "open": "Aberta",
+      "resolved": "Resolvida",
+      "not_a_problem": "Não é um problema"
+    },
+    "openButton": "Abrir",
+    "openLabel": "Abrir denúncia: {job}",
+    "emptyOpen": "Não há denúncias abertas.",
+    "emptyResolved": "Não há denúncias resolvidas.",
+    "detail": "Detalhe da denúncia",
+    "snapshot": "A vaga como estava quando foi denunciada (cópia)",
+    "now": "A vaga agora",
+    "gone": "Esta vaga não existe mais.",
+    "fix": "Corrigir com uma regra",
+    "resolve": "Marcar como resolvida",
+    "dismiss": "Não é um problema",
+    "resolveError": "Não conseguimos salvar. Tente de novo.",
+    "problem": {
+      "location": "Localização incorreta",
+      "salary": "Salário incorreto",
+      "seniority": "Senioridade incorreta",
+      "role": "Função incorreta",
+      "closed": "Encerrada",
+      "duplicate": "Duplicada",
+      "other": "Outro"
+    },
+    "error": {
+      "heading": "Não conseguimos carregar as denúncias"
+    },
+    "fact": {
+      "title": "Título",
+      "company": "Empresa",
+      "location": "Localização",
+      "source": "Fonte",
+      "seniority": "Senioridade",
+      "salary": "Salário",
+      "eligibility": "Elegibilidade",
+      "score": "Pontuação"
+    }
   }
 }

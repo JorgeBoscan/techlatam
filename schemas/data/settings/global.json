@@ -293,6 +293,26 @@
       },
       "additionalProperties": false
     },
+    "apply_checklist": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "Optional. The Apply kit's short list of steps, each in English, Spanish and Portuguese (at most 120 characters each). Absent means the kit has no checklist.",
+      "items": {
+        "type": "object",
+        "required": ["en", "es", "pt"],
+        "additionalProperties": false,
+        "properties": {
+          "en": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "es": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "pt": { "type": "string", "minLength": 1, "maxLength": 120 }
+        }
+      }
+    },
+    "reports_per_day": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Optional. The most job reports one user can file in a day (default 20)."
+    },
     "max_active_users": {
       "type": "integer",
       "minimum": 0,

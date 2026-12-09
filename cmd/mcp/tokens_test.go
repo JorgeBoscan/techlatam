@@ -16,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/mcpserver"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -106,8 +107,8 @@ func TestRun_ServesTheToolsToATokenHolder(t *testing.T) {
 	t.Cleanup(func() { _ = session.Close() })
 
 	listed, err := session.ListTools(context.Background(), nil)
-	if err != nil || len(listed.Tools) != 5 {
-		t.Fatalf("ListTools = %v, %v; want the five tools", listed, err)
+	if err != nil || len(listed.Tools) != len(mcpserver.ToolNames()) {
+		t.Fatalf("ListTools = %v, %v; want the %d tools", listed, err, len(mcpserver.ToolNames()))
 	}
 
 	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_profile"})

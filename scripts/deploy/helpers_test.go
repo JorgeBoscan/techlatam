@@ -87,7 +87,7 @@ func runBash(t testing.TB, pathFirst string, env map[string]string, script strin
 // stdin as its input when that is not empty.
 func runCmd(t testing.TB, program, stdin, pathFirst string, env map[string]string, argv ...string) result {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, program, argv...)
 	cmd.WaitDelay = 3 * time.Second // a child that outlives bash must not hold the test

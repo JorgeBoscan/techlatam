@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/get_apply_kit.input.json",
+  "title": "get_apply_kit input",
+  "description": "The job to prepare an application for.",
+  "type": "object",
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "job_id"
+  ],
+  "additionalProperties": false
+}

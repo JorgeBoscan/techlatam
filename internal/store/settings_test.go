@@ -16,7 +16,7 @@ const (
 )
 
 // freshMigrated resets the test database and applies every migration.
-func freshMigrated(ctx context.Context, t *testing.T) (dsn string) {
+func freshMigrated(ctx context.Context, t testing.TB) (dsn string) {
 	t.Helper()
 	dsn = testDSN(t)
 	if err := resetToEmpty(ctx, dsn); err != nil {

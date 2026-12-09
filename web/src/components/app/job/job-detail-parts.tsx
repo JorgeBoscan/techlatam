@@ -25,7 +25,7 @@ const SECONDARY = "border-border bg-surface text-text";
 
 export type ButtonSize = "small" | "large";
 
-function buttonClass(size: ButtonSize, tone: "primary" | "secondary"): string {
+export function buttonClass(size: ButtonSize, tone: "primary" | "secondary"): string {
   return cn(BUTTON_BASE, size === "small" ? SMALL : LARGE, tone === "primary" ? PRIMARY : SECONDARY);
 }
 

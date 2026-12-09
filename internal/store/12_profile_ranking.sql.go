@@ -74,6 +74,7 @@ SELECT j.id,
        f.features_json,
        f.eligibility_json,
        f.sources_json,
+       j.application_questions_json,
        uj.status AS user_status,
        uj.discard_reason,
        (uj.user_id IS NOT NULL)::bool AS has_user_row
@@ -92,20 +93,21 @@ type GetRankableJobParams struct {
 }
 
 type GetRankableJobRow struct {
-	ID              pgtype.UUID        `db:"id" json:"id"`
-	JobStatus       string             `db:"job_status" json:"job_status"`
-	Title           string             `db:"title" json:"title"`
-	Summary         string             `db:"summary" json:"summary"`
-	Location        string             `db:"location" json:"location"`
-	PostedAt        pgtype.Timestamptz `db:"posted_at" json:"posted_at"`
-	FirstSeenAt     pgtype.Timestamptz `db:"first_seen_at" json:"first_seen_at"`
-	CompanyName     string             `db:"company_name" json:"company_name"`
-	FeaturesJson    []byte             `db:"features_json" json:"features_json"`
-	EligibilityJson []byte             `db:"eligibility_json" json:"eligibility_json"`
-	SourcesJson     []byte             `db:"sources_json" json:"sources_json"`
-	UserStatus      pgtype.Text        `db:"user_status" json:"user_status"`
-	DiscardReason   pgtype.Text        `db:"discard_reason" json:"discard_reason"`
-	HasUserRow      bool               `db:"has_user_row" json:"has_user_row"`
+	ID                       pgtype.UUID        `db:"id" json:"id"`
+	JobStatus                string             `db:"job_status" json:"job_status"`
+	Title                    string             `db:"title" json:"title"`
+	Summary                  string             `db:"summary" json:"summary"`
+	Location                 string             `db:"location" json:"location"`
+	PostedAt                 pgtype.Timestamptz `db:"posted_at" json:"posted_at"`
+	FirstSeenAt              pgtype.Timestamptz `db:"first_seen_at" json:"first_seen_at"`
+	CompanyName              string             `db:"company_name" json:"company_name"`
+	FeaturesJson             []byte             `db:"features_json" json:"features_json"`
+	EligibilityJson          []byte             `db:"eligibility_json" json:"eligibility_json"`
+	SourcesJson              []byte             `db:"sources_json" json:"sources_json"`
+	ApplicationQuestionsJson []byte             `db:"application_questions_json" json:"application_questions_json"`
+	UserStatus               pgtype.Text        `db:"user_status" json:"user_status"`
+	DiscardReason            pgtype.Text        `db:"discard_reason" json:"discard_reason"`
+	HasUserRow               bool               `db:"has_user_row" json:"has_user_row"`
 }
 
 // GetRankableJob is the same row for one job id, whatever its status, so the caller can tell a closed job from
@@ -125,6 +127,7 @@ func (q *Queries) GetRankableJob(ctx context.Context, arg GetRankableJobParams) 
 		&i.FeaturesJson,
 		&i.EligibilityJson,
 		&i.SourcesJson,
+		&i.ApplicationQuestionsJson,
 		&i.UserStatus,
 		&i.DiscardReason,
 		&i.HasUserRow,
@@ -177,6 +180,11 @@ LEFT JOIN user_jobs AS uj ON uj.job_id = j.id AND uj.user_id = $1
 WHERE j.status = 'open'
   AND j.skip_reason IS NULL -- a job the settings skip is never shown (v0-09)
   AND f.rules_version IS NOT NULL
+  -- a job this user reported as closed or wrong-location leaves their lists; only theirs (v0-22, FR-007)
+  AND NOT EXISTS (
+      SELECT 1 FROM job_reports AS r
+      WHERE r.user_id = $1 AND r.job_id = j.id AND r.problem IN ('closed', 'location')
+  )
 `
 
 type ListRankableJobsRow struct {

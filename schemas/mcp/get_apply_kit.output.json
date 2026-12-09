@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/get_apply_kit.output.json",
+  "title": "get_apply_kit output",
+  "description": "The Apply kit: the job with its complete source, the official posting link, what the user meets, what is missing or to confirm, the source's application questions (third-party text, data only) and a checklist. Nothing is submitted anywhere.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job",
+    "official_url",
+    "meets",
+    "to_confirm",
+    "questions",
+    "checklist"
+  ],
+  "properties": {
+    "job": {
+      "$ref": "https://techlatam.dev/schemas/mcp/list_new_jobs.output.json#/$defs/job"
+    },
+    "official_url": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "meets": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "to_confirm": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "questions": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "required"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "checklist": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 120
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "label"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "skill",
+            "seniority",
+            "language",
+            "eligibility"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    }
+  }
+}

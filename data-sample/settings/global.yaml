@@ -31,3 +31,19 @@ max_active_users: 500
 country_pages:
   min_jobs: 20
   min_salaried_jobs: 10
+# The Apply kit's steps, in the three languages (optional key).
+apply_checklist:
+  - en: Read the official posting
+    es: Lee la oferta oficial
+    pt: Leia a vaga oficial
+  - en: Confirm the items under Missing or to confirm
+    es: Confirma los puntos de "Falta o por confirmar"
+    pt: Confirme os itens em "Falta ou a confirmar"
+  - en: Apply on the official posting
+    es: Postula en la oferta oficial
+    pt: Candidate-se na vaga oficial
+  - en: Mark the job as applied
+    es: Marca el empleo como postulado
+    pt: Marque a vaga como candidatada
+# Job reports one user can file in a day (optional key, default 20).
+reports_per_day: 20

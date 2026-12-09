@@ -52,7 +52,11 @@
     "applyKit": "Apply kit",
     "applyKitIntro": "Prepare here, then apply on the official posting. techlatam never submits applications.",
     "openOfficialPosting": "Open official posting",
-    "markApplied": "Mark as applied"
+    "markApplied": "Mark as applied",
+    "applyKitMeets": "You meet",
+    "applyKitToConfirm": "Missing or to confirm",
+    "applyKitQuestions": "Application questions (from the source)",
+    "applyKitError": "We couldn't load the checklist and questions. The posting link above still works."
   },
   "status": {
     "new": "New",
@@ -134,5 +138,34 @@
     "company": "Company not for me",
     "applied_elsewhere": "Already applied elsewhere",
     "other": "Other"
+  },
+  "report": {
+    "prompt": "Something wrong?",
+    "button": "Report this job",
+    "hint": "Wrong location, salary, seniority, role, closed or duplicate.",
+    "sent": "Thanks. Your report was sent.",
+    "title": "Report this job",
+    "close": "Close",
+    "intro": "Tell us what is wrong with this job. We keep a copy of what it looked like now.",
+    "problemLegend": "Problem",
+    "detailsLabel": "Details (optional)",
+    "note": "Jobs reported as closed or not eligible disappear from your list right away.",
+    "cancel": "Cancel",
+    "send": "Send report",
+    "problem": {
+      "location": "Wrong location or eligibility",
+      "salary": "Wrong salary",
+      "seniority": "Wrong seniority",
+      "role": "Wrong role",
+      "closed": "The job is closed",
+      "duplicate": "Duplicate",
+      "other": "Other"
+    },
+    "error": {
+      "limit": "You've sent the most reports allowed for today. Try again tomorrow.",
+      "profile": "Save your profile first, then you can report jobs.",
+      "notFound": "This job is no longer available.",
+      "generic": "We couldn't send your report. Please try again."
+    }
   }
 }

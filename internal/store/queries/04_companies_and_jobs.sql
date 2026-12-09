@@ -133,7 +133,7 @@ ORDER BY url;
 -- name: GetJobByURL :one
 SELECT id, company_id, source, external_id, url, title, summary, content_hash,
        status, posted_at, first_seen_at, last_seen_at, missed_runs, closed_at,
-       skip_reason, settings_set_id, department, language, employer_id, location_text
+       skip_reason, settings_set_id, department, language, employer_id, location_text, application_questions_json
 FROM jobs
 WHERE url = $1;
 

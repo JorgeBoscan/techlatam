@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
@@ -28,6 +29,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
@@ -206,8 +208,12 @@ func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, e
 		time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,
 	)
 
+	jobsSvc := jobs.NewService(store.New(pool), profiles, ranker)
+	global := settings.NewAuthSource(settings.NewStore(pool, validator)) // the active set's checklist and report cap
+
 	return &mcpserver.Services{
-		Profiles: profiles, Jobs: jobs.NewService(store.New(pool), profiles, ranker), Schemas: validator,
+		Profiles: profiles, Jobs: jobsSvc, Schemas: validator,
+		Kit: applykit.NewService(jobsSvc, global), Reports: reports.NewService(pool, jobsSvc, global),
 	}, nil
 }
 

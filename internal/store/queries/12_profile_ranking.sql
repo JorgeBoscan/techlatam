@@ -60,7 +60,12 @@ LEFT JOIN companies AS c ON c.id = j.company_id
 LEFT JOIN user_jobs AS uj ON uj.job_id = j.id AND uj.user_id = $1
 WHERE j.status = 'open'
   AND j.skip_reason IS NULL -- a job the settings skip is never shown (v0-09)
-  AND f.rules_version IS NOT NULL;
+  AND f.rules_version IS NOT NULL
+  -- a job this user reported as closed or wrong-location leaves their lists; only theirs (v0-22, FR-007)
+  AND NOT EXISTS (
+      SELECT 1 FROM job_reports AS r
+      WHERE r.user_id = $1 AND r.job_id = j.id AND r.problem IN ('closed', 'location')
+  );
 
 -- GetRankableJob is the same row for one job id, whatever its status, so the caller can tell a closed job from
 -- an unknown one.
@@ -76,6 +81,7 @@ SELECT j.id,
        f.features_json,
        f.eligibility_json,
        f.sources_json,
+       j.application_questions_json,
        uj.status AS user_status,
        uj.discard_reason,
        (uj.user_id IS NOT NULL)::bool AS has_user_row

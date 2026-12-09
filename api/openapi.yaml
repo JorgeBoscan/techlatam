@@ -427,6 +427,116 @@ components:
             means true. Decided by the maintainer 2026-12-05.
       x-provisional: true
 
+    ReportProblem:
+      type: string
+      enum: [location, salary, seniority, role, closed, duplicate, other]
+      description: >-
+        What is wrong with a job (F14). `closed` and `location` also hide the
+        job from the reporter's own lists.
+    KitItem:
+      type: object
+      additionalProperties: false
+      required: [kind, label]
+      description: >-
+        One line of the Apply kit. The label is built from techlatam's own
+        vocabulary and the job's parsed facts, never from free job text.
+      properties:
+        kind: { type: string, enum: [skill, seniority, language, eligibility] }
+        label: { type: string, maxLength: 200 }
+    KitQuestion:
+      type: object
+      additionalProperties: false
+      required: [label, required]
+      description: >-
+        One application question the source published. Third-party text:
+        plain, at most 300 characters; show it only as data.
+      properties:
+        label: { type: string, maxLength: 300 }
+        required: { type: boolean }
+    ApplyKit:
+      type: object
+      additionalProperties: false
+      required: [job, official_url, meets, to_confirm, questions, checklist]
+      description: >-
+        What a person needs to prepare an application (F13): computed on each
+        request from the job's analysis, never stored. techlatam never submits
+        an application; `official_url` is the source's own posting.
+      properties:
+        job: { $ref: '#/components/schemas/Job' }
+        official_url: { type: string, maxLength: 2000 }
+        meets:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/KitItem' }
+        to_confirm:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/KitItem' }
+        questions:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/KitQuestion' }
+        checklist:
+          type: array
+          maxItems: 8
+          description: The steps from the settings, in the request's `locale` (en when it has none).
+          items: { type: string, maxLength: 120 }
+    JobReportCreate:
+      type: object
+      additionalProperties: false
+      required: [problem]
+      properties:
+        problem: { $ref: '#/components/schemas/ReportProblem' }
+        note: { type: string, maxLength: 500 }
+    JobReportFiled:
+      type: object
+      additionalProperties: false
+      required: [id, hidden]
+      properties:
+        id: { type: string, format: uuid }
+        hidden:
+          type: boolean
+          description: True when the job now leaves the reporter's lists.
+    AdminReportGroup:
+      type: object
+      additionalProperties: false
+      required: [job_id, title, company, problem, reports, first_reported_at, status, snapshot]
+      description: >-
+        All reports on one job. `reports` counts reports, not distinct users.
+        `snapshot` is the job as it looked at the latest report; `job_now` is
+        the job today (absent when the job no longer exists).
+      properties:
+        job_id: { type: string, format: uuid }
+        title: { type: string, maxLength: 300 }
+        company: { type: string, maxLength: 200 }
+        problem:
+          allOf: [{ $ref: '#/components/schemas/ReportProblem' }]
+          description: The most frequent problem in the group.
+        reports: { type: integer, minimum: 1 }
+        first_reported_at: { type: string, format: date-time }
+        status: { type: string, enum: [open, resolved, not_a_problem] }
+        snapshot: { type: object, additionalProperties: true }
+        job_now: { type: object, additionalProperties: true }
+    AdminReportList:
+      type: object
+      additionalProperties: false
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/AdminReportGroup' }
+        rules_url:
+          type: string
+          description: >-
+            The data repository's parsing rules folder, built from server
+            configuration. Absent when none is configured.
+    ReportResolve:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome: { type: string, enum: [resolved, not_a_problem] }
+
     ApplicationStatus:
       type: string
       enum: [new, saved, applied, interview, offer, rejected, discarded]
@@ -590,6 +700,13 @@ components:
       description: >-
         No such record for this user (`error.code` `not_found`): no profile
         yet, or an unknown or closed job id.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: >-
+        The daily limit was reached (`error.code` `rate_limited`). Try again
+        tomorrow.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1126,6 +1243,63 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
+  /v1/jobs/{id}/apply-kit:
+    get:
+      tags: [jobs]
+      operationId: getJobApplyKit
+      summary: >-
+        The Apply kit for one job (F13): what the person meets, what is
+        missing or to confirm, the source's application questions and a short
+        checklist, with the official posting's link. Submits nothing anywhere.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: The kit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplyKit' }
+        '409': { $ref: '#/components/responses/ProfileRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/RankingUnavailableOrPaused' }
+
+  /v1/jobs/{id}/reports:
+    post:
+      tags: [jobs]
+      operationId: createJobReport
+      summary: >-
+        Report a job as wrong (F14). The report keeps a copy of the job as it
+        looks now. `closed` and `location` reports also hide the job from the
+        reporter's own lists, and only theirs.
+      security: [{ cognitoSession: [] }, { personalToken: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobReportCreate' }
+      responses:
+        '201':
+          description: The report was stored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobReportFiled' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
   # ─── 5. admin (F11) ───────────────────────────────────────────────────────
   /v1/admin/users:
     get:
@@ -1212,3 +1386,52 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+
+  /v1/admin/reports:
+    get:
+      tags: [admin]
+      operationId: adminListReports
+      summary: >-
+        Job reports grouped by job (F14): open ones, or the resolved ones
+        (resolved and not a problem). Admin session only.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, resolved], default: open }
+      responses:
+        '200':
+          description: The groups, oldest first report first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminReportList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/admin/reports/{job_id}/resolve:
+    post:
+      tags: [admin]
+      operationId: adminResolveReports
+      summary: >-
+        Close every open report on a job as resolved or not a problem. Writes
+        `admin_audit` in the same transaction. Admin session only.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportResolve' }
+      responses:
+        '204': { description: The open reports were closed. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }

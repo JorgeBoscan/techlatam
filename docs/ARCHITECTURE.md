@@ -298,6 +298,7 @@ Source policy and per-source conditions: PRD §8.
 - **Transport:** Streamable HTTP at `https://mcp.<domain>/mcp`. It listens only on `127.0.0.1:MCP_PORT`, behind the Lambda web adapter.
 - **Tools:** `set_profile`, `set_preferences`, `get_profile` (includes the next allowed CV upload date), `list_new_jobs(min_score?, limit?)`, `search_jobs(query, filters)`, `get_job(id)`, `update_job_status(id, status, reason?)`, `get_apply_kit(job_id)`, `report_job(job_id, problem, note?)`, `add_job(url, company, title, location?, salary?, notes?)` (F18).
 - **Prompts:** `profile_from_cv`, `draft_application`, `tailor_cv` (job id → posting fields + facts-only rules; the CV stays in the client).
+- **Built so far (v0-22):** the tools `set_profile`, `set_preferences`, `get_profile`, `list_new_jobs`, `search_jobs`, `get_job`, `update_job_status`, `get_apply_kit` and `report_job`, and the prompts `profile_from_cv` and `draft_application`. Still to come: `add_job` (F18), `tailor_cv` (F22) and OAuth. The prompts carry fixed instruction text; `draft_application` sends the job's fields and questions as JSON in a separate message between `<job-data>` markers.
 - **No server-side AI in any tool.**
 - **Every job in every response includes a required `source` object**, with our analysis kept separate:
   ```json

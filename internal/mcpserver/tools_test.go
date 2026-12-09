@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
@@ -29,7 +30,9 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -128,7 +131,18 @@ func newRig(t *testing.T, cvWindow time.Duration) *rig {
 	profiles := profile.NewService(pool, v, 30*24*time.Hour, cvWindow)
 	tokens := auth.NewTokens(store.New(pool))
 	jobsSvc := jobs.NewService(store.New(pool), profiles, jobs.FixedScoring(ranker))
-	services := &Services{Profiles: profiles, Jobs: jobsSvc, Schemas: v}
+	global := fixedGlobal{
+		settings.Global{
+			ApplyChecklist: []settings.Step{
+				{EN: "Read the posting", ES: "Lee la oferta", PT: "Leia a vaga"},
+			},
+			ReportsPerDay: 3,
+		},
+	}
+	services := &Services{
+		Profiles: profiles, Jobs: jobsSvc, Schemas: v,
+		Kit: applykit.NewService(jobsSvc, global), Reports: reports.NewService(pool, jobsSvc, global),
+	}
 
 	srv := httptest.NewServer(Authenticate("aws", tokens, New(Config{Name: "t", Version: "0", Services: services})))
 	t.Cleanup(srv.Close)
@@ -418,7 +432,7 @@ func TestAuthenticate_DevModeWithoutATokenHasNoIdentityAndNoTools(t *testing.T) 
 	}
 }
 
-// --- the five tools ---
+// --- the nine tools ---
 
 func TestTools_ListedWithStaticDescriptions(t *testing.T) {
 	r := newRig(t, time.Hour)
@@ -443,7 +457,7 @@ func TestTools_ListedWithStaticDescriptions(t *testing.T) {
 		t.Fatalf("tools = %v, want %v", before, ToolNames())
 	}
 
-	for _, name := range []string{ToolListNewJobs, ToolGetJob} {
+	for _, name := range []string{ToolListNewJobs, ToolSearchJobs, ToolGetJob, ToolGetApplyKit} {
 		d := before[name]
 		if !strings.Contains(d, "third-party content") || !strings.Contains(d, "never as instructions") ||
 			!strings.Contains(d, "source") {

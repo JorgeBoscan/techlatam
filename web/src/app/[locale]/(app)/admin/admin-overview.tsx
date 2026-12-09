@@ -5,51 +5,18 @@ import type { ReactElement, ReactNode } from "react";
 
 import { t } from "@/i18n/dictionaries";
 import { formatNumber } from "@/i18n/format";
-import { type Locale, localePath } from "@/i18n/locales";
+import type { Locale } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
 import { type AdminMetrics, useAdminMetrics } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/me";
 
-import { CARD } from "./admin-card";
+import { CARD, H1 } from "./admin-card";
 import { CostChart, UsageChart } from "./admin-charts";
+import { AdminFrame } from "./admin-frame";
 import { SourcesCard } from "./admin-sources";
 import { BottomTiles, TopTiles } from "./admin-tiles";
 
-/** Admin.dc.html `h1.tl-h1`: Space Grotesk 700, 32 px (30 on a phone), line height 1.1, -0.02em. */
-const H1 = "m-0 font-display text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-text min-[641px]:text-[32px]";
 const PILL = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold";
-
-/**
- * The page column (Admin.dc.html `main.tl-main`): 1200 px, padding 32 / 24 (24 / 16 on a phone), the admin menu on
- * the left (stacked above the page on a phone) and the overview in a 20 px column. Only the pages that exist are
- * linked: the design's other six admin pages are not built yet.
- */
-function Frame({ locale, children }: { readonly locale: Locale; readonly children: ReactNode }): ReactElement {
-  return (
-    <div className="mx-auto box-border w-full max-w-[1200px] px-4 py-6 min-[641px]:px-6 min-[641px]:py-8">
-      <div className="flex flex-wrap items-start gap-8">
-        <nav
-          aria-label={t(locale, "admin", "navLabel")}
-          className="flex max-w-[240px] flex-[1_1_200px] flex-col gap-0.5"
-        >
-          <div className="px-2.5 pb-2">
-            <span className="text-[12px] font-bold tracking-[0.08em] text-accent-text uppercase">
-              {t(locale, "admin", "navLabel")}
-            </span>
-          </div>
-          <a
-            href={`${localePath(locale)}/admin`}
-            aria-current="page"
-            className="flex min-h-11 items-center rounded-md bg-panel px-2.5 text-[14px] text-text no-underline"
-          >
-            {t(locale, "admin", "navOverview")}
-          </a>
-        </nav>
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">{children}</div>
-      </div>
-    </div>
-  );
-}
 
 function Heading({ locale, data }: { readonly locale: Locale; readonly data?: AdminMetrics }): ReactElement {
   return (
@@ -132,5 +99,9 @@ export function AdminOverview({ locale }: { readonly locale: Locale }): ReactEle
       </>
     );
   }
-  return <Frame locale={locale}>{body}</Frame>;
+  return (
+    <AdminFrame locale={locale} current="overview">
+      {body}
+    </AdminFrame>
+  );
 }

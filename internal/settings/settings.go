@@ -4,13 +4,19 @@
 package settings
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
 	"testing/fstest"
 	"time"
 )
+
+// defaultReportsPerDay is the daily cap on job reports per user when the file sets none.
+const defaultReportsPerDay = 20
 
 const (
 	LayerGlobal  Layer = "global"
@@ -96,12 +102,23 @@ type CountryPages struct {
 	MinSalariedJobs int `yaml:"min_salaried_jobs"`
 }
 
+// Step is one apply-checklist step in the three languages of the website and the assistants.
+type Step struct {
+	EN string `yaml:"en"`
+	ES string `yaml:"es"`
+	PT string `yaml:"pt"`
+}
+
 // Global is the run-wide block and the lowest layer of attributes.
 type Global struct {
 	Run          Run          `yaml:"run"`
 	Words        Words        `yaml:"words"`
 	Defaults     Attrs        `yaml:"defaults"`
 	CountryPages CountryPages `yaml:"country_pages"`
+	// ApplyChecklist is the Apply kit's short list of steps (optional, at most 8); ReportsPerDay is the most job
+	// reports one user may file in a day (optional, default 20).
+	ApplyChecklist []Step `yaml:"apply_checklist"`
+	ReportsPerDay  int    `yaml:"reports_per_day"`
 }
 
 // Rate is a job site's request budget: Requests per Per.
@@ -247,4 +264,45 @@ func (s *Set) Paused() bool { return s.paused }
 // exported, and neither it nor email is logged.
 func (s *Set) IsAdminEmail(email string) bool {
 	return slices.Contains(s.adminEmails, strings.ToLower(strings.TrimSpace(email)))
+}
+
+// Checklist returns the apply steps in a language (en, es or pt); a missing translation or any other language
+// gives the English step.
+func (g Global) Checklist(lang string) []string {
+	out := make([]string, 0, len(g.ApplyChecklist))
+
+	for _, st := range g.ApplyChecklist {
+		text := map[string]string{"es": st.ES, "pt": st.PT}[lang]
+		if text == "" {
+			text = st.EN
+		}
+
+		out = append(out, text)
+	}
+
+	return out
+}
+
+// ReportCap is the daily cap on job reports per user.
+func (g Global) ReportCap() int {
+	if g.ReportsPerDay > 0 {
+		return g.ReportsPerDay
+	}
+
+	return defaultReportsPerDay
+}
+
+// ActiveGlobal is the global block of the active settings set; with no active set it is the zero Global, whose
+// accessors give the defaults. It reads the same cache as IsAdmin and MaxActiveUsers.
+func (a *AuthSource) ActiveGlobal(ctx context.Context) (Global, error) {
+	set, err := a.current(ctx)
+	if errors.Is(err, ErrNoActiveSet) {
+		return Global{}, nil
+	}
+
+	if err != nil {
+		return Global{}, fmt.Errorf("settings: reading the active set: %w", err)
+	}
+
+	return set.Global, nil
 }

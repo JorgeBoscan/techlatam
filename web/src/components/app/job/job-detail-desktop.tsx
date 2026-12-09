@@ -6,11 +6,13 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { components } from "@/types/api";
 
+import { ApplyKitBody } from "./apply-kit";
 import { JobAnalysisBreakdown } from "./job-analysis-breakdown";
 import { BackLink, DetailCard, Eyebrow, JobSourceTag, OpenPostingLink } from "./job-detail-parts";
-import { AnalysisHeadline, ApplyKitBody, PostingSummary } from "./job-detail-sections";
+import { AnalysisHeadline, PostingSummary } from "./job-detail-sections";
 import { companyLine, hasFacts, JobFactRows } from "./job-facts";
 import { JobStatusSelect } from "./job-status-select";
+import { ReportJob } from "./report-dialog";
 
 type Job = components["schemas"]["Job"];
 
@@ -18,10 +20,8 @@ type Job = components["schemas"]["Job"];
  * The desktop layout of `docs/design/pages/JobDetail.dc.html` (`tl-only-d`): the back link, the header row, two cards
  * ("From the posting", "Our analysis") and the Apply kit.
  *
- * The render also lists posting facts (location, work mode, salary, hiring model, languages, seniority, skills,
- * posted date), the Apply kit's "You meet" / "Missing" lists and its application questions, and a "Tailor my CV" link.
- * The contract's `Job` carries none of them and the CV tailoring page is not built, so none is drawn here (reported
- * as backend gaps in the checklist) rather than invented.
+ * The render's "Tailor my CV for this job" link is not built (R-06b). The Apply kit's lists come from
+ * `GET /v1/jobs/{id}/apply-kit`, and the "Something wrong?" row sits under the card, as in the render.
  */
 export function JobDetailDesktop({ job, locale }: { readonly job: Job; readonly locale: Locale }): ReactElement {
   return (
@@ -68,6 +68,7 @@ export function JobDetailDesktop({ job, locale }: { readonly job: Job; readonly 
           <ApplyKitBody job={job} locale={locale} />
         </div>
       </DetailCard>
+      <ReportJob jobId={job.id} locale={locale} />
     </div>
   );
 }

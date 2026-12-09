@@ -24,6 +24,7 @@ var skippedAllowed = map[string]string{
 	"CountSkippedJobs":        "admin: counts skipped jobs on purpose",
 	"ListOpenJobsForRecheck":  "re-check reads skipped and unskipped jobs to judge them again",
 	"ListStoredExternalIDs":   "re-check: whether a stored job has an excluded id, whatever its verdict",
+	"ListReportGroups":        "admin: shows the job a report names as it is now, skipped or not",
 }
 
 var (

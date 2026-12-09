@@ -6,11 +6,13 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { components } from "@/types/api";
 
+import { ApplyKitBody } from "./apply-kit";
 import { JobAnalysisBreakdown } from "./job-analysis-breakdown";
 import { BackLink, JobSourceTag, OpenPostingLink, SetStatusButton } from "./job-detail-parts";
-import { AnalysisHeadline, ApplyKitBody, PostingSummary } from "./job-detail-sections";
+import { AnalysisHeadline, PostingSummary } from "./job-detail-sections";
 import { companyLine, hasFacts, JobFactRows } from "./job-facts";
 import { JobStatusSelect } from "./job-status-select";
+import { ReportJob } from "./report-dialog";
 
 type Job = components["schemas"]["Job"];
 
@@ -72,6 +74,7 @@ export function JobDetailPhone({ job, locale }: { readonly job: Job; readonly lo
       <Section title={t(locale, "job", "detail.applyKit")}>
         <ApplyKitBody job={job} locale={locale} />
       </Section>
+      <ReportJob jobId={job.id} locale={locale} />
       <div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] flex gap-2 border-t border-border bg-surface py-3">
         <OpenPostingLink job={job} label={t(locale, "job", "detail.openPosting")} size="large" tone="primary" />
         <SetStatusButton

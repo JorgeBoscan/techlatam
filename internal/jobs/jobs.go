@@ -52,6 +52,12 @@ const (
 	unknownSalaryKey = -1.0 // sorts after every real salary, which is never negative
 )
 
+// Limits of the stored application questions (spec NFR-002); a stored value over them is cut when read.
+const (
+	MaxQuestions     = 30
+	MaxQuestionRunes = 300
+)
+
 // ErrProfileRequired means the user has no profile, so nothing can be ranked.
 var ErrProfileRequired = errors.New("jobs: profile required")
 
@@ -102,8 +108,20 @@ type Item struct {
 	Reason   string  // the user's own discard reason, "" when none
 	// Facts of the stored parse, for the API's job facts.
 	Features    parse.Features
-	Eligibility string     // eligible, restricted or unknown
-	PostedAt    *time.Time // jobs.posted_at; nil when the source gave none
+	Eligibility string // eligible, restricted or unknown
+	// EligibilityJSON is the stored eligibility.v1 object (countries, regions, reasons), for a report's snapshot.
+	EligibilityJSON json.RawMessage
+	PostedAt        *time.Time // jobs.posted_at; nil when the source gave none
+	// Questions are the application questions the source published; only Get fills them (a list does not need them).
+	// Third-party text: data only.
+	Questions []Question
+}
+
+// Question is one application question of a posting: plain text, at most MaxQuestionRunes, and whether the
+// source marks it required.
+type Question struct {
+	Label    string `json:"label"`
+	Required bool   `json:"required"`
 }
 
 // Page is a page of items and the cursor for the next one ("" at the end).
@@ -277,7 +295,28 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, lo
 		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
 	}
 
+	r.item.Questions = decodeQuestions(row.ApplicationQuestionsJson)
+
 	return r.item, nil
+}
+
+// decodeQuestions reads the stored questions; NULL, an invalid value or a wrong shape gives an empty list, and
+// the list and each label are cut to their limits.
+func decodeQuestions(raw []byte) []Question {
+	var all []Question
+	if len(raw) == 0 || json.Unmarshal(raw, &all) != nil {
+		return []Question{}
+	}
+
+	out := make([]Question, 0, min(len(all), MaxQuestions))
+
+	for _, q := range all[:min(len(all), MaxQuestions)] {
+		if label := strings.TrimSpace(truncateRunes(q.Label, MaxQuestionRunes)); label != "" {
+			out = append(out, Question{Label: label, Required: q.Required})
+		}
+	}
+
+	return out
 }
 
 // loadProfileAndConfig returns the user's profile, with the language of the why line chosen, and the scoring data.

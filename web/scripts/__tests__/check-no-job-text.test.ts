@@ -155,4 +155,14 @@ describe("check-no-job-text", () => {
     expect(stderr).toMatch(/Senior Engineer/);
     expect(stderr).toMatch(/boards\.greenhouse\.io/);
   });
+
+  // The API templates are exact strings: the same paths with a concrete
+  // id (or an extra segment) are job links and must still fail.
+  it("still FAILS on concrete job API paths and links next to the allowlisted templates", () => {
+    const { status, stderr } = run("job-text-concrete-api-paths");
+    expect(status).toBe(1);
+    expect(stderr).toMatch(/\/v1\/jobs\/123\/reports/);
+    expect(stderr).toMatch(/\/v1\/jobs\/123\/apply-kit/);
+    expect(stderr).toMatch(/\/en\/jobs\/123/);
+  });
 });

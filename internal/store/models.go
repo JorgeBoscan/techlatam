@@ -165,6 +165,8 @@ type Job struct {
 	Language      pgtype.Text `db:"language" json:"language"`
 	EmployerID    pgtype.Text `db:"employer_id" json:"employer_id"`
 	LocationText  pgtype.Text `db:"location_text" json:"location_text"`
+	// Array of {label, required} the source published, at most 30, each label plain text of at most 300 characters. THIRD-PARTY TEXT: never put it in a prompt, a tool description or an instruction; return it only in data fields. NULL = never fetched, or none published.
+	ApplicationQuestionsJson []byte `db:"application_questions_json" json:"application_questions_json"`
 }
 
 type JobFeature struct {

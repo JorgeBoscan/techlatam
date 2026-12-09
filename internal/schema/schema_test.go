@@ -45,16 +45,19 @@ func TestNew_CompilesEverySchema(t *testing.T) {
 	}
 }
 
-// TestNew_ExactlyFiveToolPairs asserts the v0 MCP surface is exactly the
-// five tool pairs contracts/mcp-tools.md declares — no sixth.
-func TestNew_ExactlyFiveToolPairs(t *testing.T) {
+// TestNew_ExactlyNineToolPairs asserts the MCP surface is exactly the nine tool pairs declared so far
+// (the five of v0 plus set_preferences, search_jobs, get_apply_kit and report_job) — no tenth.
+func TestNew_ExactlyNineToolPairs(t *testing.T) {
 	v, err := schema.New()
 	if err != nil {
 		t.Fatalf("New() = %v, want nil", err)
 	}
 
-	wantTools := []string{"set_profile", "get_profile", "list_new_jobs", "get_job", "update_job_status"}
-	laterTools := []string{"search_jobs", "set_preferences", "get_apply_kit", "report_job", "add_job"}
+	wantTools := []string{
+		"set_profile", "set_preferences", "get_profile", "list_new_jobs", "search_jobs", "get_job",
+		"update_job_status", "get_apply_kit", "report_job",
+	}
+	laterTools := []string{"add_job"}
 
 	names := v.Names()
 	var mcpNames []string
@@ -63,8 +66,8 @@ func TestNew_ExactlyFiveToolPairs(t *testing.T) {
 			mcpNames = append(mcpNames, n)
 		}
 	}
-	if len(mcpNames) != 10 {
-		t.Fatalf("got %d mcp schemas (%v), want exactly 10 (5 tools x input/output)", len(mcpNames), mcpNames)
+	if len(mcpNames) != 18 {
+		t.Fatalf("got %d mcp schemas (%v), want exactly 18 (9 tools x input/output)", len(mcpNames), mcpNames)
 	}
 	for _, tool := range wantTools {
 		if !containsPrefix(mcpNames, "mcp/"+tool+".") {

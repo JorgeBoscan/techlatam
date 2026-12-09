@@ -7,6 +7,13 @@ import { handleGetAdminMetrics } from "@/lib/api-mock/admin";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobById, jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import {
+  handleCreateReport,
+  handleGetApplyKit,
+  handleListAdminReports,
+  handleResolveReports,
+  isHiddenByReport,
+} from "@/lib/api-mock/reports";
+import {
   currentUserState,
   delay,
   getMockLatencyMs,
@@ -111,6 +118,7 @@ function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
   const hideUnsalaried = state.preferences.include_no_salary === false;
   const inScope = jobRecords
     .filter((record) => !hideUnsalaried || record.job.salary !== undefined)
+    .filter((record) => !isHiddenByReport(record.job.id))
     .filter((record) => matchesWithoutTab(record, query, state.statuses.get(record.job.id)));
   const counts = {
     new: inScope.filter((record) => !state.statuses.has(record.job.id)).length,
@@ -152,6 +160,15 @@ function handleGetJob(id: string): operations["getJob"]["responses"][200]["conte
     throw new ApiError(404, "not_found", "Job not found.");
   }
   return withDiscardReason(record.job, currentUserState());
+}
+
+type CreateReportBody = operations["createJobReport"]["requestBody"]["content"]["application/json"];
+type ResolveReportBody = operations["adminResolveReports"]["requestBody"]["content"]["application/json"];
+
+function requireJobIdParam(init: DispatchInit | undefined): string {
+  const jobId = (init?.params?.path as Record<string, string> | undefined)?.["job_id"];
+  if (!jobId) throw new ApiError(400, "bad_request", "Missing path parameter 'job_id'.");
+  return jobId;
 }
 
 type UpdateStatusBody = operations["updateJobStatus"]["requestBody"]["content"]["application/json"];
@@ -338,6 +355,13 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "GET /v1/jobs": (init) => handleListJobs(init?.params?.query),
   "GET /v1/jobs/{id}": (init) => handleGetJob(requirePathId(init)),
   "PATCH /v1/jobs/{id}/status": (init) => handleUpdateJobStatus(requirePathId(init), init?.body as UpdateStatusBody),
+  "GET /v1/jobs/{id}/apply-kit": (init) => handleGetApplyKit(requirePathId(init)),
+  "POST /v1/jobs/{id}/reports": (init) => handleCreateReport(requirePathId(init), init?.body as CreateReportBody),
+  "GET /v1/admin/reports": (init) => handleListAdminReports(init?.params?.query),
+
+  "POST /v1/admin/reports/{job_id}/resolve": (init) => {
+    handleResolveReports(requireJobIdParam(init), init?.body as ResolveReportBody);
+  },
 };
 
 function dispatch(path: string, method: string, init: DispatchInit | undefined): unknown {

@@ -52,7 +52,11 @@
     "applyKit": "Kit de postulación",
     "applyKitIntro": "Prepárate aquí y luego postula en la publicación oficial. techlatam nunca envía postulaciones.",
     "openOfficialPosting": "Abrir la publicación oficial",
-    "markApplied": "Marcar como postulada"
+    "markApplied": "Marcar como postulada",
+    "applyKitMeets": "Cumples",
+    "applyKitToConfirm": "Falta o por confirmar",
+    "applyKitQuestions": "Preguntas de la postulación (de la fuente)",
+    "applyKitError": "No pudimos cargar la lista y las preguntas. El enlace a la oferta de arriba sigue funcionando."
   },
   "status": {
     "new": "Nuevo",
@@ -134,5 +138,34 @@
     "company": "La empresa no es para mí",
     "applied_elsewhere": "Ya postulé por otro lado",
     "other": "Otro"
+  },
+  "report": {
+    "prompt": "¿Algo está mal?",
+    "button": "Reportar este empleo",
+    "hint": "Ubicación, salario, nivel o puesto incorrectos, empleo cerrado o duplicado.",
+    "sent": "Gracias. Enviamos tu reporte.",
+    "title": "Reportar este empleo",
+    "close": "Cerrar",
+    "intro": "Cuéntanos qué está mal en este empleo. Guardamos una copia de cómo se ve ahora.",
+    "problemLegend": "Problema",
+    "detailsLabel": "Detalles (opcional)",
+    "note": "Los empleos reportados como cerrados o no elegibles desaparecen de tu lista de inmediato.",
+    "cancel": "Cancelar",
+    "send": "Enviar reporte",
+    "problem": {
+      "location": "Ubicación o elegibilidad incorrecta",
+      "salary": "Salario incorrecto",
+      "seniority": "Nivel incorrecto",
+      "role": "Puesto incorrecto",
+      "closed": "El empleo está cerrado",
+      "duplicate": "Duplicado",
+      "other": "Otro"
+    },
+    "error": {
+      "limit": "Ya enviaste el máximo de reportes permitido por hoy. Inténtalo de nuevo mañana.",
+      "profile": "Guarda primero tu perfil y después podrás reportar empleos.",
+      "notFound": "Este empleo ya no está disponible.",
+      "generic": "No pudimos enviar tu reporte. Inténtalo de nuevo."
+    }
   }
 }

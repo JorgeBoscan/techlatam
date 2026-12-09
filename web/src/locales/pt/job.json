@@ -52,7 +52,11 @@
     "applyKit": "Kit de candidatura",
     "applyKitIntro": "Prepare-se aqui e depois candidate-se na publicação oficial. A techlatam nunca envia candidaturas.",
     "openOfficialPosting": "Abrir a publicação oficial",
-    "markApplied": "Marcar como candidatada"
+    "markApplied": "Marcar como candidatada",
+    "applyKitMeets": "Você atende",
+    "applyKitToConfirm": "Falta ou a confirmar",
+    "applyKitQuestions": "Perguntas da candidatura (da fonte)",
+    "applyKitError": "Não conseguimos carregar a lista e as perguntas. O link da vaga acima continua funcionando."
   },
   "status": {
     "new": "Nova",
@@ -134,5 +138,34 @@
     "company": "A empresa não é para mim",
     "applied_elsewhere": "Já me candidatei em outro lugar",
     "other": "Outro"
+  },
+  "report": {
+    "prompt": "Algo errado?",
+    "button": "Denunciar esta vaga",
+    "hint": "Localização, salário, senioridade ou função incorretos, vaga encerrada ou duplicada.",
+    "sent": "Obrigado. Enviamos a sua denúncia.",
+    "title": "Denunciar esta vaga",
+    "close": "Fechar",
+    "intro": "Conte o que está errado nesta vaga. Guardamos uma cópia de como ela está agora.",
+    "problemLegend": "Problema",
+    "detailsLabel": "Detalhes (opcional)",
+    "note": "Vagas denunciadas como encerradas ou sem elegibilidade somem da sua lista na hora.",
+    "cancel": "Cancelar",
+    "send": "Enviar denúncia",
+    "problem": {
+      "location": "Localização ou elegibilidade incorreta",
+      "salary": "Salário incorreto",
+      "seniority": "Senioridade incorreta",
+      "role": "Função incorreta",
+      "closed": "A vaga está encerrada",
+      "duplicate": "Duplicada",
+      "other": "Outro"
+    },
+    "error": {
+      "limit": "Você já enviou o máximo de denúncias permitido por hoje. Tente de novo amanhã.",
+      "profile": "Salve primeiro o seu perfil e depois você poderá denunciar vagas.",
+      "notFound": "Esta vaga não está mais disponível.",
+      "generic": "Não conseguimos enviar a sua denúncia. Tente de novo."
+    }
   }
 }
