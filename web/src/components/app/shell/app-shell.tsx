@@ -80,7 +80,8 @@ function SignedInGate({
 
   useEffect(() => {
     if (!isLoading && error?.status === 401) {
-      const target = `${localePath(locale)}/sign-in?return=${encodeURIComponent(pathname)}`;
+      // The query string comes along: a page like /oauth?request=… is useless without it after sign-in.
+      const target = `${localePath(locale)}/sign-in?return=${encodeURIComponent(pathname + window.location.search)}`;
       window.location.replace(target);
     }
   }, [isLoading, error, locale, pathname]);

@@ -1,7 +1,8 @@
 # infra/modules/api
 
 One throttled HTTP API (API Gateway v2) in front of two Lambda functions,
-`api` (`/v1/*` and `GET /healthz`) and `mcp` (`/mcp`), both running the existing `cmd/api` and
+`api` (`/v1/*`, `GET /healthz` and `GET /.well-known/oauth-authorization-server`) and `mcp` (`/mcp`,
+`GET /.well-known/oauth-protected-resource` and its `/{proxy+}` form), both running the existing `cmd/api` and
 `cmd/mcp` binaries unmodified behind the AWS Lambda Web Adapter layer
 (FR-003, FR-004, FR-008, FR-016, NFR-003, SC-006).
 
@@ -169,9 +170,10 @@ API gains nothing from edge caching.
   `var.throttling_burst_limit`), not a per-caller policy.
 - **No AI, no email, no queue** (C-008): no Lambda in this module calls an
   LLM provider, sends mail, or is configured with a dead-letter queue.
-- **No native API Gateway authorizer**: `ANY /v1/{proxy+}`, `ANY /mcp` and
-  `GET /healthz` all have `authorization_type` left at its default (`NONE`).
-  `/healthz` is public by contract; for the other two,
+- **No native API Gateway authorizer**: `ANY /v1/{proxy+}`, `ANY /mcp`,
+  `GET /healthz` and the three OAuth `GET /.well-known/*` routes (`oauth.tf`) all
+  have `authorization_type` left at its default (`NONE`). `/healthz` and the
+  well-known documents are public by contract; for the other two,
   authorization happens inside the application (Cognito JWT or personal
   token, ARCHITECTURE §16's `AuthMiddleware`) — the same decision research
   R3 makes for throttling, applied consistently to authorization.

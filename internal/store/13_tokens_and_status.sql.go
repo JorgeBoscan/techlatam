@@ -64,7 +64,7 @@ func (q *Queries) DeleteUserJob(ctx context.Context, arg DeleteUserJobParams) er
 }
 
 const getTokenByHash = `-- name: GetTokenByHash :one
-SELECT t.id, t.user_id, t.revoked_at, u.status AS user_status
+SELECT t.id, t.user_id, t.revoked_at, t.expires_at, t.client_id, t.scope, u.status AS user_status
 FROM api_tokens AS t
 JOIN users AS u ON u.id = t.user_id
 WHERE t.hash = $1
@@ -74,6 +74,9 @@ type GetTokenByHashRow struct {
 	ID         pgtype.UUID        `db:"id" json:"id"`
 	UserID     pgtype.UUID        `db:"user_id" json:"user_id"`
 	RevokedAt  pgtype.Timestamptz `db:"revoked_at" json:"revoked_at"`
+	ExpiresAt  pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	ClientID   pgtype.Text        `db:"client_id" json:"client_id"`
+	Scope      pgtype.Text        `db:"scope" json:"scope"`
 	UserStatus string             `db:"user_status" json:"user_status"`
 }
 
@@ -85,6 +88,9 @@ func (q *Queries) GetTokenByHash(ctx context.Context, hash string) (GetTokenByHa
 		&i.ID,
 		&i.UserID,
 		&i.RevokedAt,
+		&i.ExpiresAt,
+		&i.ClientID,
+		&i.Scope,
 		&i.UserStatus,
 	)
 	return i, err

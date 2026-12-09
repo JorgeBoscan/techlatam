@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { TOKEN_PLACEHOLDER } from "./mcp-config";
+import { MCP_SERVER_URL, TOKEN_PLACEHOLDER } from "./mcp-config";
 import { SetupSteps } from "./setup-steps";
 
 // T088 — one component, two variants. The placeholder variant must carry
@@ -14,7 +14,10 @@ const REAL_TOKEN = "tl_mock_abc123";
 describe("SetupSteps (T088)", () => {
   it("renders the five tabs of SetupSteps.dc.html, in its order", () => {
     render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
-    const tabs = screen.getAllByRole("tab").map((tab) => tab.getAttribute("data-testid"));
+    const tabs = screen
+      .getAllByRole("tab")
+      .map((tab) => tab.getAttribute("data-testid"))
+      .filter((id) => id?.startsWith("setup-tab-"));
     expect(tabs).toStrictEqual([
       "setup-tab-claudeDesktop",
       "setup-tab-claudeCode",
@@ -24,8 +27,10 @@ describe("SetupSteps (T088)", () => {
     ]);
   });
 
-  it("the placeholder variant contains YOUR_TOKEN and never a real token", () => {
+  it("the placeholder variant contains YOUR_TOKEN and never a real token", async () => {
+    const user = userEvent.setup();
     render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
+    await user.click(screen.getByTestId("setup-mode-token-claudeDesktop"));
     expect(screen.getByTestId("setup-code-claudeDesktop").textContent).toContain(TOKEN_PLACEHOLDER);
     expect(screen.getByTestId("setup-code-claudeDesktop").textContent).not.toContain(REAL_TOKEN);
   });
@@ -53,6 +58,7 @@ describe("SetupSteps (T088)", () => {
       '--header "Authorization: Bearer YOUR_TOKEN"',
     );
     await user.click(screen.getByTestId("setup-tab-codex"));
+    await user.click(screen.getByTestId("setup-mode-token-codex"));
     expect(screen.getByTestId("setup-env-codex").textContent).toBe('export TECHLATAM_TOKEN="YOUR_TOKEN"');
     await user.click(screen.getByTestId("setup-tab-cursor"));
     expect(screen.getByTestId("setup-code-cursor").textContent).toContain(
@@ -75,6 +81,60 @@ describe("SetupSteps (T088)", () => {
 
     await user.click(screen.getByTestId("setup-tab-cursor"));
     expect(screen.getByTestId("setup-env-cursor").textContent).toContain(`'tl_mock_o'\\''brien$x'`);
+  });
+
+  it("opens on Sign in for the placeholder variant and on Use a token for a real token (FR-016)", () => {
+    const { unmount } = render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Sign in (URL only)" }).checked).toBe(true);
+    expect(screen.getByTestId("setup-url-claudeDesktop").textContent).toBe(MCP_SERVER_URL);
+    expect(screen.queryByTestId("setup-code-claudeDesktop")).toBeNull();
+    unmount();
+
+    render(<SetupSteps locale="en" token={REAL_TOKEN} className="gap-3" />);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Use a token" }).checked).toBe(true);
+    expect(screen.queryByTestId("setup-url-claudeDesktop")).toBeNull();
+  });
+
+  it("Sign in shows the URL and never a token, in the three tabs that offer it; the choice follows the tab", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
+    for (const id of ["claudeDesktop", "codex", "other"]) {
+      await user.click(screen.getByTestId(`setup-tab-${id}`));
+      expect(screen.getByTestId(`setup-url-${id}`).textContent).toBe(MCP_SERVER_URL);
+      expect(container.textContent).not.toContain(TOKEN_PLACEHOLDER);
+    }
+    await user.click(screen.getByTestId("setup-mode-token-other"));
+    await user.click(screen.getByTestId("setup-tab-claudeDesktop"));
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Use a token" }).checked).toBe(true);
+  });
+
+  it("Claude Code and Cursor stay token-only: no Sign in option, same blocks in both variants", async () => {
+    const user = userEvent.setup();
+    render(<SetupSteps locale="en" token={TOKEN_PLACEHOLDER} className="gap-3" />);
+    for (const id of ["claudeCode", "cursor"]) {
+      await user.click(screen.getByTestId(`setup-tab-${id}`));
+      expect(screen.queryByRole("radio")).toBeNull();
+      expect(screen.getByTestId(`setup-code-${id}`).textContent).toContain("techlatam");
+    }
+  });
+
+  it("the token option's blocks are exactly what they were before the Sign in option", async () => {
+    const user = userEvent.setup();
+    render(<SetupSteps locale="en" token={REAL_TOKEN} className="gap-3" />);
+    const text = (id: string): string | null => screen.getByTestId(id).textContent;
+    expect(text("setup-code-claudeDesktop")).toBe(
+      `URL: ${MCP_SERVER_URL}\nAuthentication: No sign in\nRequest header: Authorization = Bearer ${REAL_TOKEN}`,
+    );
+    await user.click(screen.getByTestId("setup-tab-codex"));
+    await user.click(screen.getByTestId("setup-mode-token-codex"));
+    expect(text("setup-code-codex")).toBe(
+      `[mcp_servers.techlatam]\nurl = "${MCP_SERVER_URL}"\nbearer_token_env_var = "TECHLATAM_TOKEN"`,
+    );
+    expect(text("setup-env-codex")).toBe(`export TECHLATAM_TOKEN="${REAL_TOKEN}"`);
+    await user.click(screen.getByTestId("setup-tab-other"));
+    expect(text("setup-code-other")).toBe(
+      `URL: ${MCP_SERVER_URL}\nTransport: Streamable HTTP\nHeader: Authorization: Bearer ${REAL_TOKEN}`,
+    );
   });
 
   it("has no per-block copy button: the design draws none, and the token's own button is in the dialog", () => {

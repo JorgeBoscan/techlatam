@@ -29,7 +29,11 @@ import (
 const (
 	publicURL  = "https://mcp.example.test/mcp"
 	publicHost = "mcp.example.test"
-	initBody   = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":` +
+	apiURL     = "https://api.example.test"
+	// challenge is the 401 header of a request that carried no token: it names the metadata the client reads next.
+	challenge = `Bearer resource_metadata="https://mcp.example.test/.well-known/oauth-protected-resource/mcp",` +
+		` scope="mcp"`
+	initBody = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":` +
 		`{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}`
 )
 
@@ -87,6 +91,7 @@ func freePort(t *testing.T) int {
 func baseSettings() map[string]string {
 	return map[string]string{
 		"DATABASE_URL":             "postgres://127.0.0.1:1/none?sslmode=disable",
+		"API_URL":                  apiURL,
 		"PROFILE_CV_COOLDOWN_DAYS": "30", "PROFILE_CORRECTION_WINDOW_HOURS": "24",
 	}
 }
@@ -413,8 +418,12 @@ func TestRun_AWSModeAnswers401ToEverything(t *testing.T) {
 						if resp.Status != http.StatusUnauthorized {
 							t.Errorf("%s (headers %v) = %d, want 401", name, authz, resp.Status)
 						}
-						if got := resp.Header.Get("WWW-Authenticate"); got != "Bearer" {
-							t.Errorf("%s WWW-Authenticate = %q, want Bearer", name, got)
+						want := challenge
+						if authz != nil {
+							want += `, error="invalid_token"`
+						}
+						if got := resp.Header.Get("WWW-Authenticate"); got != want {
+							t.Errorf("%s WWW-Authenticate = %q, want %q", name, got, want)
 						}
 						if got := resp.Header.Get("Mcp-Session-Id"); got != "" {
 							t.Errorf("%s opened a session %q", name, got)
@@ -457,5 +466,52 @@ func TestStdioBuildCompiles(t *testing.T) {
 	out, err := exec.CommandContext(ctx, "go", "build", "-tags", "stdio", "-o", os.DevNull, ".").CombinedOutput()
 	if err != nil {
 		t.Fatalf("go build -tags stdio failed: %v\n%s", err, out)
+	}
+}
+
+// FR-001: the protected-resource metadata is the one thing served without a token, at exactly its two paths and
+// only for GET and HEAD. Nothing else gets past the sign-in gate, including look-alike paths.
+func TestRun_ServesOnlyTheProtectedResourceMetadataWithoutAToken(t *testing.T) {
+	port, _ := startMCP(t, publicURL, "aws")
+
+	both := []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"}
+	for _, path := range both {
+		resp, err := http.Get("http://" + localAddr(port) + path) //nolint:noctx // a local test server
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var doc map[string]any
+		err = json.NewDecoder(resp.Body).Decode(&doc)
+		_ = resp.Body.Close()
+
+		servers, _ := doc["authorization_servers"].([]any)
+		if err != nil || resp.StatusCode != http.StatusOK || doc["resource"] != publicURL || len(servers) != 1 ||
+			servers[0] != apiURL || doc["resource_name"] != "techlatam" ||
+			resp.Header.Get(
+				"Content-Type",
+			) != "application/json" || resp.Header.Get("Cache-Control") != "public, max-age=3600" {
+			t.Errorf("GET %s = %d %v %v (%v), want the document with the API as authorization server", path,
+				resp.StatusCode, doc, resp.Header, err)
+		}
+	}
+
+	for _, tc := range []struct{ method, target string }{
+		{http.MethodPost, "/.well-known/oauth-protected-resource"},
+		{http.MethodDelete, "/.well-known/oauth-protected-resource/mcp"},
+		{http.MethodGet, "/.well-known/oauth-protected-resourceX"},
+		{http.MethodGet, "/.well-known/oauth-protected-resource/"},
+		{http.MethodGet, "/.well-known/oauth-protected-resource/mcp/x"},
+		{http.MethodGet, "/.well-known/oauth-protected-resource/other"},
+		{http.MethodGet, "/.well-known/"},
+		{http.MethodGet, "/.well-known/../mcp"},
+		{http.MethodGet, "/.well-known/oauth-protected-resource/../../mcp"},
+		{http.MethodOptions, "*"},
+	} {
+		resp := send(t, port, tc.method, tc.target, ptr(publicHost), nil)
+		// 401 from the gate, or a redirect/400 from the mux's own path cleaning: never a 2xx.
+		if resp.Status < 300 && resp.Status != http.StatusUnauthorized {
+			t.Errorf("%s %s = %d, want it refused", tc.method, tc.target, resp.Status)
+		}
 	}
 }

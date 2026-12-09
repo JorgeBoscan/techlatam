@@ -73,6 +73,16 @@ type ApiToken struct {
 	LastUsedAt pgtype.Timestamptz `db:"last_used_at" json:"last_used_at"`
 	// Non-null means revoked. Revoked tokens are not deleted so last_used_at stays auditable; revocation is checked at query time (one-way state, ARCHITECTURE §5).
 	RevokedAt pgtype.Timestamptz `db:"revoked_at" json:"revoked_at"`
+	// Null for a personal access token; set for an OAuth connection.
+	ClientID pgtype.Text `db:"client_id" json:"client_id"`
+	Scope    pgtype.Text `db:"scope" json:"scope"`
+	// Access token expiry for an OAuth connection. Null means never (personal tokens).
+	ExpiresAt pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	// Only a hash of the current refresh token is stored; the plaintext is never persisted.
+	RefreshHash pgtype.Text `db:"refresh_hash" json:"refresh_hash"`
+	// Only a hash of the previous refresh token is stored, to detect its reuse; the plaintext is never persisted.
+	PreviousRefreshHash pgtype.Text        `db:"previous_refresh_hash" json:"previous_refresh_hash"`
+	RefreshExpiresAt    pgtype.Timestamptz `db:"refresh_expires_at" json:"refresh_expires_at"`
 }
 
 // Loaded from companies/seed.yaml (C-008). Snapshot fields in the seed file (e.g. latam_jobs) are informational and ignored by the loader (ARCHITECTURE §15) — they have no column here.
@@ -197,6 +207,34 @@ type MetricsDaily struct {
 	Date   pgtype.Date    `db:"date" json:"date"`
 	Metric string         `db:"metric" json:"metric"`
 	Value  pgtype.Numeric `db:"value" json:"value"`
+}
+
+// Dynamically registered OAuth clients (public clients, no secret). Holds no user data. Unused rows are pruned.
+type OauthClient struct {
+	ID           string             `db:"id" json:"id"`
+	Name         string             `db:"name" json:"name"`
+	RedirectUris []string           `db:"redirect_uris" json:"redirect_uris"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	LastUsedAt   pgtype.Timestamptz `db:"last_used_at" json:"last_used_at"`
+}
+
+type OauthRequest struct {
+	ID            pgtype.UUID `db:"id" json:"id"`
+	ClientID      string      `db:"client_id" json:"client_id"`
+	RedirectUri   string      `db:"redirect_uri" json:"redirect_uri"`
+	CodeChallenge string      `db:"code_challenge" json:"code_challenge"`
+	// The client's opaque state, returned verbatim. Client-controlled text: never logged, never exported.
+	State     pgtype.Text        `db:"state" json:"state"`
+	Scope     string             `db:"scope" json:"scope"`
+	Resource  string             `db:"resource" json:"resource"`
+	ExpiresAt pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	UserID    pgtype.UUID        `db:"user_id" json:"user_id"`
+	// Only a hash of the one-time authorization code is stored; the plaintext is never persisted.
+	CodeHash      pgtype.Text        `db:"code_hash" json:"code_hash"`
+	CodeExpiresAt pgtype.Timestamptz `db:"code_expires_at" json:"code_expires_at"`
+	UsedAt        pgtype.Timestamptz `db:"used_at" json:"used_at"`
+	TokenID       pgtype.UUID        `db:"token_id" json:"token_id"`
+	DeniedAt      pgtype.Timestamptz `db:"denied_at" json:"denied_at"`
 }
 
 type ParseRule struct {

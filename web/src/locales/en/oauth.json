@@ -1,0 +1,33 @@
+{
+  "loading": "Loading the request…",
+  "request": {
+    "titlePrefix": "Allow",
+    "titleSuffix": "to use your techlatam account?",
+    "nameNote": "Name given by the app",
+    "canHeading": "What it can do",
+    "canRead": "Read your profile and jobs.",
+    "canWrite": "Update your profile, preferences and job statuses.",
+    "redirectBefore": "You'll be sent back to",
+    "loopback": "This app runs on your own computer.",
+    "revokeBefore": "You can disconnect it any time in",
+    "revokeLink": "Connect your AI → Your tokens",
+    "allow": "Allow",
+    "cancel": "Cancel",
+    "working": "Sending you back…",
+    "failed": "That didn't go through. Try again."
+  },
+  "invalid": {
+    "title": "This sign-in link is no longer valid",
+    "body": "Go back to your app and connect again."
+  },
+  "inactive": {
+    "title": "Your account can't connect apps yet",
+    "body": "Only active accounts can connect apps. You can check your account's status in Settings.",
+    "link": "Open Settings"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "body": "We couldn't load this request. Check your connection and try again.",
+    "retry": "Try again"
+  }
+}

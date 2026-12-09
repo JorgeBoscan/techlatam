@@ -27,6 +27,7 @@ import (
 const (
 	restrictDel = "r" // pg_constraint.confdeltype for ON DELETE RESTRICT
 	secretHash  = "secret-token-hash-"
+	secretState = "secret-oauth-state" //nolint:gosec // a fake marker string for the export test, not a credential
 )
 
 var migrateOnce sync.Once
@@ -34,8 +35,15 @@ var migrateOnce sync.Once
 // seeds holds one insert per user-keyed table: $1 the user, $2 a job, $3 a ranking id. A table the catalogue finds
 // with no entry here fails seedUser, so adding a table forces adding its seed (and its cascade check).
 var seeds = map[string]string{
-	"api_tokens": "INSERT INTO api_tokens (id, user_id, name, hash) VALUES (gen_random_uuid(), $1, 'n', '" +
-		secretHash + "' || $1::text)",
+	"api_tokens": "INSERT INTO api_tokens (id, user_id, name, hash, refresh_hash, previous_refresh_hash) " +
+		"VALUES (gen_random_uuid(), $1, 'n', '" + secretHash + "' || $1::text, '" + secretHash + "r' || $1::text, '" +
+		secretHash + "p' || $1::text)",
+	"oauth_requests": "WITH c AS (INSERT INTO oauth_clients (id, name, redirect_uris) " +
+		"VALUES ('tlc_' || gen_random_uuid()::text, 'c', ARRAY['https://c.test/cb']) RETURNING id) " +
+		"INSERT INTO oauth_requests (id, client_id, redirect_uri, code_challenge, state, scope, resource, " +
+		"expires_at, user_id, code_hash) SELECT gen_random_uuid(), c.id, 'https://c.test/cb', 'ch', '" +
+		secretState + "', 'mcp', " +
+		"'https://mcp.test/mcp', now(), $1, '" + secretHash + "c' || $1::text FROM c",
 	"profiles": "INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version) " +
 		"VALUES ($1, '{}', '{}', '1')",
 	"profile_history": "INSERT INTO profile_history (id, user_id, cv_json, schema_version) " +
@@ -569,9 +577,14 @@ func TestExport_HoldsTheUsersRowsAndNoOtherUsersNoTokenHash(t *testing.T) {
 		t.Error("the user's own row is not in the export")
 	}
 
-	// The token hash never leaves the database: neither the value nor the column.
-	if strings.Contains(string(raw), secretHash) || strings.Contains(string(raw), `"hash"`) {
-		t.Errorf("the token hash is in the export: %s", doc["api_tokens"])
+	// No hash ever leaves the database (access, refresh, previous refresh, authorization code), nor the OAuth state:
+	// neither the values nor the columns.
+	for _, secret := range []string{
+		secretHash, secretState, `"hash"`, `"refresh_hash"`, `"previous_refresh_hash"`, `"code_hash"`, `"state"`,
+	} {
+		if strings.Contains(string(raw), secret) {
+			t.Errorf("%s is in the export: %s %s", secret, doc["api_tokens"], doc["oauth_requests"])
+		}
 	}
 }
 

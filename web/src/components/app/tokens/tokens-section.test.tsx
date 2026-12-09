@@ -34,6 +34,10 @@ describe("TokensSection's standalone setup-steps dialog (FR-045)", () => {
     renderSection();
 
     await user.click(screen.getByTestId("setup-steps-trigger"));
+    // The dialog opens on "Sign in" (FR-016); the placeholder, and its intro line, live under "Use a token".
+    expect(screen.queryByText(/Replace YOUR_TOKEN/)).toBeNull();
+    await user.click(await screen.findByTestId("setup-mode-token-claudeDesktop"));
+    expect(screen.getByText(/Replace YOUR_TOKEN/)).toBeTruthy();
     const code = await screen.findByTestId("setup-code-claudeDesktop");
     // Positive control: the block really does render real content, so an
     // empty/unmounted dialog could not pass the absence check below.

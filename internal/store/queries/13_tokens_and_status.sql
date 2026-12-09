@@ -24,7 +24,7 @@ WHERE id = $1
 
 -- GetTokenByHash finds a token by the hash of what a client presented, with its owner's account status.
 -- name: GetTokenByHash :one
-SELECT t.id, t.user_id, t.revoked_at, u.status AS user_status
+SELECT t.id, t.user_id, t.revoked_at, t.expires_at, t.client_id, t.scope, u.status AS user_status
 FROM api_tokens AS t
 JOIN users AS u ON u.id = t.user_id
 WHERE t.hash = $1;

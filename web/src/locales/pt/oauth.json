@@ -1,0 +1,33 @@
+{
+  "loading": "Carregando a solicitação…",
+  "request": {
+    "titlePrefix": "Permitir que",
+    "titleSuffix": "use sua conta do techlatam?",
+    "nameNote": "Nome dado pelo app",
+    "canHeading": "O que ele pode fazer",
+    "canRead": "Ler seu perfil e suas vagas.",
+    "canWrite": "Atualizar seu perfil, suas preferências e o status das vagas.",
+    "redirectBefore": "Você voltará para",
+    "loopback": "Este app roda no seu próprio computador.",
+    "revokeBefore": "Você pode desconectá-lo a qualquer momento em",
+    "revokeLink": "Conecte sua IA → Seus tokens",
+    "allow": "Permitir",
+    "cancel": "Cancelar",
+    "working": "Levando você de volta ao app…",
+    "failed": "Não foi possível concluir. Tente de novo."
+  },
+  "invalid": {
+    "title": "Este link de login não é mais válido",
+    "body": "Volte ao seu app e conecte de novo."
+  },
+  "inactive": {
+    "title": "Sua conta ainda não pode conectar apps",
+    "body": "Apenas contas ativas podem conectar apps. Você pode ver o status da sua conta em Configurações.",
+    "link": "Abrir Configurações"
+  },
+  "error": {
+    "title": "Algo deu errado",
+    "body": "Não foi possível carregar esta solicitação. Verifique sua conexão e tente de novo.",
+    "retry": "Tentar de novo"
+  }
+}

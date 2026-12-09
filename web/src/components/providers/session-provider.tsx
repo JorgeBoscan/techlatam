@@ -61,7 +61,8 @@ export const SessionContext = createContext<SessionContextValue | undefined>(und
 function redirectToSignIn(locale: Locale): void {
   const signIn = `${localePath(locale)}/sign-in`;
   if (window.location.pathname.startsWith(signIn)) return;
-  window.location.replace(`${signIn}?return=${encodeURIComponent(window.location.pathname)}`);
+  const { pathname, search } = window.location;
+  window.location.replace(`${signIn}?return=${encodeURIComponent(pathname + search)}`);
 }
 
 /**

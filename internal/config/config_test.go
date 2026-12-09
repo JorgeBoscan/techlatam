@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeParameterARN uses the fake account 000000000000.
@@ -1121,6 +1122,48 @@ func TestLoad_IDTokenTTL(t *testing.T) {
 				t.Fatalf("load() = %v, %v; want ttl %d", cfg, err, tc.want)
 			}
 		})
+	}
+}
+
+// --- OAuth for MCP clients (v0-23) ---
+
+func TestLoad_OAuthDefaultsAndValidation(t *testing.T) {
+	cfg, err := load(getenvFrom(validEnv()), alwaysExists)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cfg.OAuthAccessTTL != time.Hour || cfg.OAuthRefreshTTL != 720*time.Hour || cfg.OAuthCodeTTL != time.Minute ||
+		cfg.OAuthRequestTTL != 10*time.Minute || cfg.OAuthUnusedClientTTL != 24*time.Hour ||
+		cfg.OAuthRegistrationsPerHour != 100 {
+		t.Errorf("defaults = %v %v %v %v %v %d", cfg.OAuthAccessTTL, cfg.OAuthRefreshTTL, cfg.OAuthCodeTTL,
+			cfg.OAuthRequestTTL, cfg.OAuthUnusedClientTTL, cfg.OAuthRegistrationsPerHour)
+	}
+
+	m := validEnv()
+	m["OAUTH_ACCESS_TTL"], m["OAUTH_REGISTRATIONS_PER_HOUR"] = "90m", "7"
+
+	cfg, err = load(getenvFrom(m), alwaysExists)
+	if err != nil || cfg.OAuthAccessTTL != 90*time.Minute || cfg.OAuthRegistrationsPerHour != 7 {
+		t.Errorf("explicit values: %v, %v", cfg, err)
+	}
+
+	for key, bad := range map[string][]string{
+		"OAUTH_ACCESS_TTL":             {"0", "-1h", "soon", "0s"},
+		"OAUTH_REFRESH_TTL":            {"-5m"},
+		"OAUTH_CODE_TTL":               {"later"},
+		"OAUTH_REQUEST_TTL":            {"0s"},
+		"OAUTH_UNUSED_CLIENT_TTL":      {"-1s"},
+		"OAUTH_REGISTRATIONS_PER_HOUR": {"0", "-3", "many", "100001"},
+	} {
+		for _, v := range bad {
+			m = validEnv()
+			m[key] = v
+
+			if _, err = load(getenvFrom(m), alwaysExists); err == nil || !strings.Contains(err.Error(), key) {
+				t.Errorf("%s=%q: load() = %v, want an error naming the key", key, v, err)
+			}
+		}
 	}
 }
 

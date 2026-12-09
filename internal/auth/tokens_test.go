@@ -345,3 +345,85 @@ func TestTouch_AtMostOncePerMinute(t *testing.T) {
 		t.Fatal("last_used_at moved again within a minute")
 	}
 }
+
+// oauthConnection inserts an OAuth connection (an api_tokens row with a client) for the user and returns the access
+// token. scope and expiresAt are the row's.
+func oauthConnection(t *testing.T, pool *pgxpool.Pool, user uuid.UUID, scope string, expiresAt time.Time) string {
+	t.Helper()
+
+	ctx := context.Background()
+	clientID := "tlc_" + uuid.NewString()
+
+	if _, err := pool.Exec(
+		ctx,
+		`INSERT INTO oauth_clients (id, name, redirect_uris) VALUES ($1, 'c', ARRAY['https://c.test/cb'])`,
+		clientID,
+	); err != nil {
+		t.Fatalf("insert client: %v", err)
+	}
+
+	plain, hash, err := NewToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = pool.Exec(
+		ctx,
+		`INSERT INTO api_tokens (id, user_id, name, hash, client_id, scope, expires_at)
+		 VALUES ($1, $2, 'c', $3, $4, $5, $6)`,
+		uuid.New(),
+		user,
+		hash,
+		clientID,
+		scope,
+		expiresAt,
+	); err != nil {
+		t.Fatalf("insert oauth token: %v", err)
+	}
+
+	return plain
+}
+
+// Mutation proof (FR-011): an OAuth access token past its expiry is refused, a personal token in the same fixture
+// still verifies (FR-015 positive control), and neither is ever admin.
+func TestVerify_OAuthExpiryRefusedPersonalTokenUnaffected(t *testing.T) {
+	pool := accountsPool(t)
+	user := tokenUser(t, pool, "active")
+	tokens := newTokens(pool)
+	now := time.Now()
+	tokens.now = func() time.Time { return now }
+
+	personal, err := tokens.Create(context.Background(), user, "laptop")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	live := oauthConnection(t, pool, user, OAuthScope, now.Add(time.Hour))
+	expired := oauthConnection(t, pool, user, OAuthScope, now.Add(-time.Second))
+	atTheSecond := oauthConnection(t, pool, user, OAuthScope, now)
+
+	for name, tok := range map[string]string{"personal": personal.Token, "live oauth": live} {
+		id, verr := tokens.Verify(context.Background(), tok)
+		if verr != nil || id.Admin || id.Method != MethodPersonalToken || id.UserID != user {
+			t.Errorf("%s token: %+v, %v; want the owner, not admin", name, id, verr)
+		}
+	}
+
+	for name, tok := range map[string]string{"expired": expired, "expiring now": atTheSecond} {
+		if _, verr := tokens.Verify(context.Background(), tok); !errors.Is(verr, ErrUnauthenticated) {
+			t.Errorf("%s oauth token: %v, want ErrUnauthenticated", name, verr)
+		}
+	}
+}
+
+// Mutation proof (C-001): a connection whose scope is not the MCP one is refused.
+func TestVerify_OAuthConnectionForAnotherScopeIsRefused(t *testing.T) {
+	pool := accountsPool(t)
+	user := tokenUser(t, pool, "active")
+	tokens := newTokens(pool)
+
+	other := oauthConnection(t, pool, user, "admin", time.Now().Add(time.Hour))
+	if _, err := tokens.Verify(context.Background(), other); !errors.Is(err, ErrUnauthenticated) {
+		t.Errorf("a connection with another scope verified: %v", err)
+	}
+}

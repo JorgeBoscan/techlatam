@@ -152,8 +152,8 @@ describe("SessionProvider in real mode", () => {
     return (init?.headers as Record<string, string> | undefined)?.["Authorization"];
   }
 
-  function setLocation(pathname = "/en/applications", onHref?: (value: string) => void): void {
-    const location = { pathname, replace };
+  function setLocation(pathname = "/en/applications", onHref?: (value: string) => void, search = ""): void {
+    const location = { pathname, search, replace };
     if (onHref) Object.defineProperty(location, "href", { set: onHref });
     Object.defineProperty(window, "location", { configurable: true, value: location });
   }
@@ -206,6 +206,16 @@ describe("SessionProvider in real mode", () => {
     });
     expect(calls("/oauth2/token")).toHaveLength(0);
     expect(authorization(calls("/v1/me")[0]?.[1])).toBeUndefined();
+  });
+
+  it("keeps the query string in the return path after a 401", async () => {
+    setLocation("/en/oauth", undefined, "?request=abc-123");
+    fetchMock.mockImplementation(() => Promise.resolve(json({ error: { code: "no_session", message: "no" } }, 401)));
+    renderSession(new QueryClient());
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Foauth%3Frequest%3Dabc-123");
+    });
   });
 
   it("clears the stored refresh token and goes to sign-in on a 401 from the API", async () => {

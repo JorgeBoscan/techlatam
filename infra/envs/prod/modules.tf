@@ -89,6 +89,10 @@ module "api" {
   api_environment_variables = {
     LOG_LEVEL              = "info"
     DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
+    # Public addresses (no trailing slash): the website origin is the CORS origin below, the API and MCP custom domains.
+    SITE_URL = "https://${var.public_hostname}"
+    API_URL  = "https://${local.api_domain_name}"
+    MCP_URL  = "https://${local.mcp_domain_name}/mcp"
     # Always "aws" on Lambda: the API refuses "dev" there, and pinning it
     # here is the second defence. Pool and client ids are not secrets.
     AUTH_MODE             = "aws"
@@ -99,8 +103,8 @@ module "api" {
     # Profile limits (cmd/api requiredSettings): cooldown 1-365 days, correction window 0-168 hours.
     PROFILE_CV_COOLDOWN_DAYS        = tostring(var.profile_cv_cooldown_days)
     PROFILE_CORRECTION_WINDOW_HOURS = tostring(var.profile_correction_window_hours)
-    # Admin overview (v0-21): the AWS spend limits are the two budget thresholds, so they cannot drift from the
-    # alerts; the AI budget is the global monthly cap every AI call checks (ARCHITECTURE §16).
+    # Admin overview (v0-21): the AWS spend limits are the two budget thresholds, so they cannot drift from
+    # the alerts; the AI budget is the global monthly cap every AI call checks (ARCHITECTURE §16).
     COST_CEILING_USD      = tostring(max(var.budget_thresholds...))
     COST_ALERT_USD        = tostring(min(var.budget_thresholds...))
     AI_MONTHLY_BUDGET_USD = tostring(var.ai_monthly_budget_usd)
@@ -121,6 +125,7 @@ module "api" {
   mcp_environment_variables = {
     AUTH_MODE              = "aws"
     MCP_URL                = "https://${local.mcp_domain_name}/mcp"
+    API_URL                = "https://${local.api_domain_name}"
     DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
     # Same profile limits as the API (cmd/mcp requiredSettings).
     PROFILE_CV_COOLDOWN_DAYS        = tostring(var.profile_cv_cooldown_days)

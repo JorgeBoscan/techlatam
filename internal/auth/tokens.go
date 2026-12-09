@@ -22,6 +22,10 @@ const (
 	// TokenPrefix starts every personal access token, so a secret scanner can recognise one.
 	TokenPrefix = "tlk_"
 
+	// OAuthScope is the one scope an OAuth connection carries: access to the MCP tools, the one resource the
+	// authorization server issues tokens for. Verify refuses a connection with any other scope.
+	OAuthScope = "mcp"
+
 	tokenBytes   = 32 // 256 bits of randomness (NFR-006)
 	maxTokenName = 100
 )
@@ -34,7 +38,10 @@ var ErrTokenNotFound = errors.New("auth: token not found")
 var ErrInvalidTokenName = errors.New("auth: invalid token name")
 
 // Tokens creates, lists, revokes and verifies personal access tokens. Only a SHA-256 hash is ever stored.
-type Tokens struct{ q *store.Queries }
+type Tokens struct {
+	q   *store.Queries
+	now func() time.Time
+}
 
 // CreatedToken is a new token. Token is the plaintext: it exists here once and is never stored.
 type CreatedToken struct {
@@ -57,7 +64,7 @@ type TokenInfo struct {
 func BearerFromHeader(header string) (string, bool) { return bearerToken(header) }
 
 // NewTokens builds a Tokens over the store.
-func NewTokens(q *store.Queries) *Tokens { return &Tokens{q: q} }
+func NewTokens(q *store.Queries) *Tokens { return &Tokens{q: q, now: time.Now} }
 
 // NewToken returns a new random token and its hash.
 func NewToken() (plaintext, hash string, err error) {
@@ -136,8 +143,19 @@ func (t *Tokens) Revoke(ctx context.Context, userID, tokenID uuid.UUID) error {
 	return nil
 }
 
+// refusedOAuth is true for an OAuth connection whose access token has expired or whose scope is not the MCP one.
+// A personal token (no client) has neither field and is never refused here.
+func (t *Tokens) refusedOAuth(row store.GetTokenByHashRow) bool {
+	if row.ExpiresAt.Valid && !row.ExpiresAt.Time.After(t.now()) {
+		return true
+	}
+
+	return row.ClientID.Valid && row.Scope.String != OAuthScope
+}
+
 // Verify turns a presented token into the owner's identity, or ErrUnauthenticated for a malformed, unknown or
-// revoked token or an owner who is paused or deleted. The identity is never an admin. A waitlisted owner is
+// revoked or expired token, an OAuth connection for another resource, or an owner who is paused or deleted. The
+// identity is never an admin. A waitlisted owner is
 // returned with StatusWaitlist, so the caller applies its own waitlist rule.
 func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	if !strings.HasPrefix(bearer, TokenPrefix) {
@@ -154,7 +172,7 @@ func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	}
 
 	status := Status(row.UserStatus)
-	if row.RevokedAt.Valid || (status != StatusActive && status != StatusWaitlist) {
+	if row.RevokedAt.Valid || (status != StatusActive && status != StatusWaitlist) || t.refusedOAuth(row) {
 		return Identity{}, ErrUnauthenticated
 	}
 

@@ -225,6 +225,81 @@ run "healthz_reaches_api" {
   }
 }
 
+# --- OAuth discovery routes (v0-23) ----------------------------------------
+# The authorization-server document is served by api, the two protected-resource
+# documents by mcp; each has its own invoke permission on the right function.
+
+run "oauth_well_known_routes_reach_the_right_function" {
+  command = plan
+
+  override_resource {
+    target          = aws_apigatewayv2_api.this
+    override_during = plan
+    values = {
+      execution_arn = "arn:aws:execute-api:us-east-2:000000000000:fakeapi"
+    }
+  }
+  override_resource {
+    target          = aws_apigatewayv2_integration.api
+    override_during = plan
+    values          = { id = "fake-api-integration" }
+  }
+  override_resource {
+    target          = aws_apigatewayv2_integration.mcp
+    override_during = plan
+    values          = { id = "fake-mcp-integration" }
+  }
+
+  assert {
+    condition     = aws_apigatewayv2_route.oauth_authorization_server.route_key == "GET /.well-known/oauth-authorization-server"
+    error_message = "the authorization-server document must be a GET at the root well-known path"
+  }
+  assert {
+    condition     = aws_apigatewayv2_route.oauth_authorization_server.target == "integrations/fake-api-integration"
+    error_message = "the authorization-server document must go to the api function (the issuer is the API URL)"
+  }
+  assert {
+    condition     = aws_apigatewayv2_route.oauth_protected_resource.route_key == "GET /.well-known/oauth-protected-resource"
+    error_message = "the protected-resource document must be a GET at the root well-known path"
+  }
+  assert {
+    condition     = aws_apigatewayv2_route.oauth_protected_resource.target == "integrations/fake-mcp-integration"
+    error_message = "the protected-resource document must go to the mcp function"
+  }
+  assert {
+    condition     = aws_apigatewayv2_route.oauth_protected_resource_path.route_key == "GET /.well-known/oauth-protected-resource/{proxy+}"
+    error_message = "clients try /.well-known/oauth-protected-resource/mcp first, so the path form must be routed"
+  }
+  assert {
+    condition     = aws_apigatewayv2_route.oauth_protected_resource_path.target == "integrations/fake-mcp-integration"
+    error_message = "the path form of the protected-resource document must go to the mcp function"
+  }
+  assert {
+    condition = alltrue([
+      aws_apigatewayv2_route.oauth_authorization_server.authorizer_id == null,
+      aws_apigatewayv2_route.oauth_protected_resource.authorizer_id == null,
+      aws_apigatewayv2_route.oauth_protected_resource_path.authorizer_id == null,
+    ])
+    error_message = "the discovery documents are public by spec: no authorizer"
+  }
+  assert {
+    condition = alltrue([
+      aws_lambda_permission.oauth_authorization_server.function_name == aws_lambda_function.api.function_name,
+      aws_lambda_permission.oauth_protected_resource.function_name == aws_lambda_function.mcp.function_name,
+      aws_lambda_permission.oauth_protected_resource_path.function_name == aws_lambda_function.mcp.function_name,
+    ])
+    error_message = "each discovery route's invoke permission must be on the function that serves it"
+  }
+  assert {
+    condition = alltrue([
+      aws_lambda_permission.oauth_authorization_server.source_arn == "arn:aws:execute-api:us-east-2:000000000000:fakeapi/$default/GET/.well-known/oauth-authorization-server",
+      aws_lambda_permission.oauth_protected_resource.source_arn == "arn:aws:execute-api:us-east-2:000000000000:fakeapi/$default/GET/.well-known/oauth-protected-resource",
+      aws_lambda_permission.oauth_protected_resource_path.source_arn == "arn:aws:execute-api:us-east-2:000000000000:fakeapi/$default/GET/.well-known/oauth-protected-resource/*",
+    ])
+    error_message = "each grant must cover only its own route's method and path"
+  }
+}
+
 # --- Per-route throttling for /mcp (T009 step 4) ---------------------------
 # Every other run in this file leaves both mcp_route_throttling_* inputs
 # null, so the dynamic "route_settings" block in main.tf never actually

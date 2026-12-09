@@ -24,8 +24,12 @@ WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = 'public'
 ORDER BY kcu.table_name, kcu.column_name`
 
 // exportDenylist names, per table, the columns that never leave the database. One place, so the rule is not
-// repeated per query: api_tokens.hash would let anyone holding the file probe for a leaked token.
-var exportDenylist = map[string][]string{"api_tokens": {"hash"}}
+// repeated per query: api_tokens.hash would let anyone holding the file probe for a leaked token. Every hash column
+// is listed (the refresh token hashes and the authorization code hash too), and so is the client's OAuth state.
+var exportDenylist = map[string][]string{
+	"api_tokens":     {"hash", "refresh_hash", "previous_refresh_hash"},
+	"oauth_requests": {"code_hash", "state"},
+}
 
 type tableColumn struct{ table, column string }
 

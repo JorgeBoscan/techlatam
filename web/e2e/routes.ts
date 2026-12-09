@@ -71,6 +71,8 @@ export const ROUTES: Route[] = [
   { path: "/today", access: "app" },
   { path: "/applications", access: "app" },
   { path: "/connect", access: "app" },
+  // The consent page; with no request id it shows its "link no longer valid" state.
+  { path: "/oauth", access: "app" },
   { path: "/profile", access: "app" },
   { path: "/settings", access: "app" },
   // The add-a-job dialog (F18); `?from=` only says where it returns to.
