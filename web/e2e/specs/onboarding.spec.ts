@@ -73,16 +73,17 @@ const TARGET_TITLES_LABEL: Record<(typeof LOCALES)[number], string> = {
   pt: "Cargos desejados",
 };
 
+// The method cards' short labels name their radios (methodXxxShort).
 const CONNECT_METHOD_NAME: Record<(typeof LOCALES)[number], string> = {
-  en: "Connect your AI assistant",
-  es: "Conectar tu asistente de IA",
-  pt: "Conectar seu assistente de IA",
+  en: "Connect your AI",
+  es: "Conectar tu IA",
+  pt: "Conectar sua IA",
 };
 
 const PASTE_METHOD_NAME: Record<(typeof LOCALES)[number], string> = {
   en: "Paste a profile",
-  es: "Pegar un perfil",
-  pt: "Colar um perfil",
+  es: "Pegar perfil",
+  pt: "Colar perfil",
 };
 
 // Maintainer ruling (2026-12-02, review-cycle-7): FR-031's explanation is
