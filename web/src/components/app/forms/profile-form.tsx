@@ -142,10 +142,10 @@ function SkillFields({ locale, values, field }: Readonly<FieldsProps>): ReactEle
 }
 
 const METHODS = [
-  { id: "form", title: "methodForm", hint: "methodFormHint" },
-  { id: "paste", title: "methodPaste", hint: "methodPasteHint" },
-  { id: "connect", title: "methodConnect", hint: "methodConnectHint" },
-  { id: "upload", title: "methodUpload", hint: "methodUploadHint" },
+  { id: "form", title: "methodForm", short: "methodFormShort", hint: "methodFormHint" },
+  { id: "paste", title: "methodPaste", short: "methodPasteShort", hint: "methodPasteHint" },
+  { id: "connect", title: "methodConnect", short: "methodConnectShort", hint: "methodConnectHint" },
+  { id: "upload", title: "methodUpload", short: "methodUploadShort", hint: "methodUploadHint" },
 ] as const;
 
 interface MethodPickerProps {
@@ -169,7 +169,7 @@ function MethodPicker({ locale, groupId, method, onChange }: Readonly<MethodPick
   return (
     <fieldset className="m-0 border-none p-0">
       <legend className="sr-only">{t(locale, "onboarding", "profile.methodLabel")}</legend>
-      <div className="grid grid-cols-1 gap-3 min-[601px]:grid-cols-2 min-[1001px]:grid-cols-4">
+      <div className={METHOD_GRID}>
         {METHODS.map((candidate) => (
           <MethodCard
             key={candidate.id}
@@ -182,7 +182,7 @@ function MethodPicker({ locale, groupId, method, onChange }: Readonly<MethodPick
           />
         ))}
       </div>
-      <p id={detailId} aria-live="polite" className="mt-3.5 mb-0 rounded-xl bg-chip px-4 py-3.5 text-[15px] text-text">
+      <p id={detailId} aria-live="polite" className="mt-2.5 mb-0 rounded-xl bg-chip px-4 py-3.5 text-[15px] text-text">
         <b className="font-semibold">{t(locale, "onboarding", `profile.${selected.title}`)}:</b>{" "}
         {t(locale, "onboarding", `profile.${selected.hint}`)}
       </p>
@@ -199,13 +199,21 @@ interface MethodCardProps {
   onChange: (method: Method) => void;
 }
 
+/** The method cards' grid: stacked on phones, 2×2 from 601 to 999 px, one row of four from 1000 px. */
+const METHOD_GRID = "grid grid-cols-1 gap-2.5 min-[601px]:grid-cols-2 min-[1000px]:grid-cols-4";
+
+/**
+ * A compact one-line card (maintainer, 2026-12-06): padding 8 / 12, a 28 px icon tile, a 15 px title on one line, a
+ * 10 px gap, the 18 px check centred on the right; at least 44 px tall, the touch target. The selected card's 2 px
+ * border takes 1 px from each padding, so nothing moves when the selection does.
+ */
 function methodCardClasses(checked: boolean, disabled: boolean): string {
   return cn(
-    "relative grid grid-cols-[36px_1fr] items-center gap-x-3 rounded-xl has-[:focus-visible]:outline-2",
+    "relative flex min-h-11 items-center gap-2.5 rounded-xl has-[:focus-visible]:outline-2",
     "has-[:focus-visible]:outline-offset-[3px] has-[:focus-visible]:outline-accent-text",
     checked
-      ? "border-2 border-accent bg-accent-soft py-[13px] pr-[43px] pl-[13px]"
-      : "border border-border py-3.5 pr-11 pl-3.5",
+      ? "border-2 border-accent bg-accent-soft py-[7px] pr-[39px] pl-[11px]"
+      : "border border-border py-2 pr-10 pl-3",
     disabled ? "border-dashed bg-bg" : "cursor-pointer",
     !checked && !disabled && "bg-surface hover:border-muted",
   );
@@ -239,8 +247,7 @@ function MethodCard({
       />
       <span
         className={cn(
-          "grid size-9 place-items-center rounded-[10px]",
-          disabled && "row-span-2",
+          "grid size-7 shrink-0 place-items-center rounded-lg [&>svg]:size-4",
           checked ? "bg-accent text-on-accent" : "bg-chip text-muted",
         )}
       >
@@ -248,17 +255,17 @@ function MethodCard({
       </span>
       <span
         id={`${groupId}-${candidate.id}-title`}
-        className={cn("text-base leading-[1.3] font-semibold text-text", disabled && "opacity-60")}
+        className={cn("min-w-0 truncate text-[15px] leading-5 font-semibold text-text", disabled && "opacity-60")}
       >
-        {t(locale, "onboarding", `profile.${candidate.title}`)}
+        {t(locale, "onboarding", `profile.${candidate.short}`)}
       </span>
       {checked && (
-        <span className="absolute top-1/2 right-3.5 -mt-2.5 grid size-5 place-items-center rounded-full bg-accent text-on-accent">
-          <CheckIcon className="size-3" />
+        <span className="absolute top-1/2 right-3 -mt-[9px] grid size-[18px] place-items-center rounded-full bg-accent text-on-accent">
+          <CheckIcon className="size-[11px]" />
         </span>
       )}
       {disabled && (
-        <span className="col-start-2 mt-1 justify-self-start rounded-full bg-chip px-2.5 whitespace-nowrap py-[3px] text-xs font-semibold text-muted">
+        <span className="absolute -top-[9px] right-3 rounded-full border border-border bg-chip px-2 text-[11px] leading-4 font-semibold whitespace-nowrap text-muted">
           {t(locale, "onboarding", "profile.methodSoon")}
         </span>
       )}

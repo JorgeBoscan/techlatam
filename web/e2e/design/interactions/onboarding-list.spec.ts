@@ -62,7 +62,7 @@ test.describe("Onboarding step 3: the list", () => {
 
   test("Back returns to step 2 for an account that is still setting up", async ({ page }) => {
     await openAsBlankAccount(page, "/en/onboarding");
-    await page.getByRole("radio", { name: "Connect your AI assistant" }).check();
+    await page.getByRole("radio", { name: "Connect your AI" }).check();
     await page.getByTestId("profile-submit").click();
     await page.getByTestId("preferences-submit").click();
     await expect(page).toHaveURL(/\/en\/onboarding\/list$/);
@@ -74,7 +74,7 @@ test.describe("Onboarding step 3: the list", () => {
     page,
   }) => {
     await openAsBlankAccount(page, "/en/onboarding");
-    await page.getByRole("radio", { name: "Connect your AI assistant" }).check();
+    await page.getByRole("radio", { name: "Connect your AI" }).check();
     await page.getByTestId("profile-submit").click();
     await page.getByTestId("preferences-submit").click();
     await expect(page).toHaveURL(/\/en\/onboarding\/list$/);

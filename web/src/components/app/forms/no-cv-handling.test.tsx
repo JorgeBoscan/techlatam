@@ -128,7 +128,7 @@ describe("the Upload CV cards do nothing", () => {
   it("step 1: the radio is disabled, no file input is in the page, and click, Enter and Space send and open nothing", async () => {
     const user = userEvent.setup();
     wrap(<ProfileForm locale="en" />);
-    const upload = screen.getByRole<HTMLInputElement>("radio", { name: /^Upload your CV/ });
+    const upload = screen.getByRole<HTMLInputElement>("radio", { name: "Upload CV" });
     await screen.findByLabelText("Target titles");
     const before = requests.mock.calls.length;
 
@@ -137,7 +137,7 @@ describe("the Upload CV cards do nothing", () => {
     await pressEverything(user, upload);
 
     expect(upload.checked).toBe(false);
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Fill a short form" }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Short form" }).checked).toBe(true);
     expect(requests.mock.calls).toHaveLength(before);
     expect(fetches).not.toHaveBeenCalled();
     expect(pickers).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ describe("the Upload CV cards do nothing", () => {
 
   it("step 1: dropping a CV file on the Upload card sends, reads and opens nothing", async () => {
     wrap(<ProfileForm locale="en" />);
-    const upload = screen.getByRole<HTMLInputElement>("radio", { name: /^Upload your CV/ });
+    const upload = screen.getByRole<HTMLInputElement>("radio", { name: "Upload CV" });
     await screen.findByLabelText("Target titles");
     const before = requests.mock.calls.length;
     const card = upload.closest("label") ?? upload.parentElement ?? upload;
@@ -163,7 +163,7 @@ describe("the Upload CV cards do nothing", () => {
 
   it("step 1: pasting a CV file on the Upload card sends, reads and opens nothing", async () => {
     wrap(<ProfileForm locale="en" />);
-    const upload = screen.getByRole<HTMLInputElement>("radio", { name: /^Upload your CV/ });
+    const upload = screen.getByRole<HTMLInputElement>("radio", { name: "Upload CV" });
     await screen.findByLabelText("Target titles");
     const before = requests.mock.calls.length;
     const card = upload.closest("label") ?? upload.parentElement ?? upload;
