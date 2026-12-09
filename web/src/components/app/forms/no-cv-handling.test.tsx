@@ -61,7 +61,7 @@ const FORBIDDEN: readonly [string, RegExp][] = [
 describe("no CV handling code exists behind the Upload CV cards", () => {
   it("reads the real sources: a UI file list that is not empty", () => {
     expect(SOURCES.length).toBeGreaterThan(10);
-    expect(SOURCES.some((path) => path.endsWith("profile-sources.tsx"))).toBe(true);
+    expect(SOURCES.some((path) => path.endsWith("profile-view.tsx"))).toBe(true);
     expect(SOURCES.some((path) => path.endsWith("profile-form.tsx"))).toBe(true);
   });
 
@@ -179,10 +179,10 @@ describe("the Upload CV cards do nothing", () => {
 
   it("Profile: pasting a CV file on the Upload card sends, reads and opens nothing", async () => {
     wrap(<ProfileView locale="en" />);
-    const upload = await screen.findByRole<HTMLButtonElement>("button", { name: "Upload CV" });
+    const upload = await screen.findByRole<HTMLInputElement>("radio", { name: "Upload CV" });
     await screen.findByLabelText("Target titles");
     const before = requests.mock.calls.length;
-    const card = upload.closest("[class*=flex-col]") ?? upload;
+    const card = upload.closest("label") ?? upload;
 
     pasteCv(upload, upload.parentElement ?? upload, card, card.parentElement ?? card, document.body);
 
@@ -194,10 +194,10 @@ describe("the Upload CV cards do nothing", () => {
 
   it("Profile: dropping a CV file on the Upload card sends, reads and opens nothing", async () => {
     wrap(<ProfileView locale="en" />);
-    const upload = await screen.findByRole<HTMLButtonElement>("button", { name: "Upload CV" });
+    const upload = await screen.findByRole<HTMLInputElement>("radio", { name: "Upload CV" });
     await screen.findByLabelText("Target titles");
     const before = requests.mock.calls.length;
-    const card = upload.closest("[class*=flex-col]") ?? upload;
+    const card = upload.closest("label") ?? upload;
 
     dropCv(upload, upload.parentElement ?? upload, card, card.parentElement ?? card, document.body);
 
@@ -207,10 +207,10 @@ describe("the Upload CV cards do nothing", () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it("Profile: the Upload CV button is disabled, no file input is in the page, and click, Enter and Space send and open nothing", async () => {
+  it("Profile: the Upload CV tab is disabled, no file input is in the page, and click, Enter and Space send and open nothing", async () => {
     const user = userEvent.setup();
     wrap(<ProfileView locale="en" />);
-    const upload = await screen.findByRole<HTMLButtonElement>("button", { name: "Upload CV" });
+    const upload = await screen.findByRole<HTMLInputElement>("radio", { name: "Upload CV" });
     await screen.findByLabelText("Target titles");
     const before = requests.mock.calls.length;
 
@@ -222,6 +222,7 @@ describe("the Upload CV cards do nothing", () => {
     expect(fetches).not.toHaveBeenCalled();
     expect(pickers).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
-    expect(screen.getByText("After v0 · F12")).not.toBeNull();
+    expect(upload.checked).toBe(false);
+    expect(screen.getByText("Coming soon")).not.toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import {
   FormCard,
@@ -13,13 +13,13 @@ import {
 } from "@/components/app/forms/form-kit";
 import { PreferencesFields } from "@/components/app/forms/preferences-fields";
 import type { Profile } from "@/components/app/forms/profile-document";
-import { PromptBox } from "@/components/app/forms/prompt-box";
+import { ConnectPanel, MethodPicker, type ProfileMethod } from "@/components/app/forms/profile-methods";
 import { actionClass, EmptyCard } from "@/components/app/list/empty-states/empty-card";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { usePreferences, useProfile, useUpdatePreferences, useUpdateProfile } from "@/lib/queries/me";
 
-import { CARD_HEADING, CvCard, TITLES_ID } from "./profile-cv-card";
+import { CARD_HEADING, CvCard } from "./profile-cv-card";
 import {
   clearProfileDraft,
   emptyFormState,
@@ -30,7 +30,7 @@ import {
   toProfileBody,
   writeDraft,
 } from "./profile-form-state";
-import { PasteCard, ProfileSources } from "./profile-sources";
+import { ProfilePaste } from "./profile-sources";
 
 function validate(locale: Locale, state: ProfileFormState): string | undefined {
   if (state.salaryAmount !== undefined && (!Number.isFinite(state.salaryAmount) || state.salaryAmount < 0)) {
@@ -210,7 +210,8 @@ function SaveError({ locale, error }: Readonly<{ locale: Locale; error: unknown 
 
 export function ProfileView({ locale }: { readonly locale: Locale }): ReactElement {
   const form = useProfileForm(locale);
-  const [pasteOpen, setPasteOpen] = useState(false);
+  const [method, setMethod] = useState<ProfileMethod>("form");
+  const methodGroupId = useId();
   const preferences = usePreferences();
 
   if (!form.loadedFromServer) {
@@ -235,42 +236,24 @@ export function ProfileView({ locale }: { readonly locale: Locale }): ReactEleme
 
   function loadPasted(profile: Profile): void {
     form.handleChange(fromServerData(profile, preferences.data ?? {}));
-    setPasteOpen(false);
+    setMethod("form");
   }
 
   return (
     <>
       <h1 className={PAGE_TITLE_CLASSES}>{t(locale, "onboarding", "profilePage.title")}</h1>
       <StatusBanner locale={locale} form={form} />
-      <ProfileSources
-        locale={locale}
-        onEditBelow={() => {
-          document.getElementById(TITLES_ID)?.focus();
-        }}
-        pasteOpen={pasteOpen}
-        onTogglePaste={() => {
-          setPasteOpen((open) => !open);
-        }}
-      />
-      {pasteOpen && (
-        <>
-          <PromptBox locale={locale} />
-          <PasteCard
-            locale={locale}
-            onApply={loadPasted}
-            onClose={() => {
-              setPasteOpen(false);
-            }}
-          />
-        </>
-      )}
-      <CvCard locale={locale} state={form.state} onChange={form.handleChange} />
+      {/* v0-31 (maintainer): onboarding step 1's method tabs, the same component, and one card for the chosen one. */}
+      <MethodPicker locale={locale} groupId={methodGroupId} method={method} onChange={setMethod} />
+      {method === "form" && <CvCard locale={locale} state={form.state} onChange={form.handleChange} />}
+      {method === "paste" && <ProfilePaste locale={locale} onApply={loadPasted} />}
+      {method === "connect" && <ConnectPanel locale={locale} />}
+      {/* Onboarding step 2's fields and wording; its title and lead head the card. */}
       <FormCard className="flex flex-col gap-4">
-        <h2 className={CARD_HEADING}>{t(locale, "onboarding", "profilePage.prefsHeading")}</h2>
-        <p className="m-0 text-[13px] leading-[1.6] text-muted">{t(locale, "onboarding", "profilePage.prefsHint")}</p>
+        <h2 className={CARD_HEADING}>{t(locale, "onboarding", "preferences.heading")}</h2>
+        <p className="m-0 text-[13px] leading-[1.6] text-muted">{t(locale, "onboarding", "preferences.lead")}</p>
         <PreferencesFields
           locale={locale}
-          variant="profile"
           state={form.state}
           onChange={form.handleChange}
           salaryError={form.salaryAmountError}

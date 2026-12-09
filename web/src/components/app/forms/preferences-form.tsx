@@ -145,7 +145,6 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
       <FormCard>
         <PreferencesFields
           locale={locale}
-          variant="onboarding"
           state={state}
           onChange={update}
           salaryError={salaryError}

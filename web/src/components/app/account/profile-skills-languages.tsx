@@ -47,9 +47,10 @@ function SkillLine({
   return (
     <div
       data-testid="profile-skill-row"
-      className="grid grid-cols-[minmax(0,1fr)_88px_104px_76px] items-center gap-2 border-b border-border py-2.5"
+      className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 border-b border-border py-2.5 min-[641px]:grid-cols-[minmax(0,1fr)_88px_104px_76px]"
     >
-      <span className="min-w-0 overflow-hidden text-ellipsis font-medium text-text">{row.name}</span>
+      {/* v0-31: the name takes what the other columns leave (on a phone they fit their content) and wraps, never cut. */}
+      <span className="min-w-0 font-medium [overflow-wrap:anywhere] text-text">{row.name}</span>
       <span className="text-[13px] text-muted">
         {row.years === undefined ? "" : t(locale, "onboarding", "profilePage.skillYears", { years: row.years })}
       </span>
@@ -172,7 +173,7 @@ export function SkillsGrid({
   }, [value]);
   return (
     <div ref={container} className="flex flex-col gap-1">
-      <strong className="text-sm text-text">{t(locale, "onboarding", "profilePage.skillsHeading")}</strong>
+      <strong className="text-sm text-text">{t(locale, "onboarding", "profile.skillsLabel")}</strong>
       {value.map((row, index) => (
         <SkillLine
           key={`${row.name}-${String(index)}`}

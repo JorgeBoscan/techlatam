@@ -106,7 +106,7 @@ test.describe("Onboarding step 1: tags, Skip for now, Continue", () => {
     const input = page.getByRole("combobox", { name: "Languages" });
     await input.pressSequentially("ingles");
     await expect(page.getByRole("listbox")).toBeVisible();
-    await expect(page.getByRole("option").first()).toHaveText("English (native)");
+    await expect(page.getByRole("listbox").getByRole("option").first()).toHaveText("English (native)");
     await input.press("ArrowDown");
     await input.press("ArrowDown");
     await expect(input).toHaveAttribute("aria-activedescendant", /option-2$/);

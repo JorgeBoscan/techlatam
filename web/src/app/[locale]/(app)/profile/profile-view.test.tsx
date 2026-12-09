@@ -58,7 +58,7 @@ describe("ProfileView (T093)", () => {
 
     await user.click(screen.getByRole("checkbox", { name: "Contractor" }));
     await user.click(screen.getByRole("checkbox", { name: "Employee" }));
-    await user.type(screen.getByLabelText("Exclude jobs mentioning"), "crypto{Enter}");
+    await user.type(screen.getByLabelText("Exclude jobs mentioning (optional)"), "crypto{Enter}");
     await user.click(screen.getByRole("button", { name: /save profile/i }));
     await screen.findByText(/^saved\.$/i);
 
@@ -176,35 +176,42 @@ describe("ProfileView (T093)", () => {
     expect(banner.className).toContain("rounded-[10px]");
   });
 
-  it("draws the three source cards: the upload is disabled (after v0), the other two act", async () => {
+  // v0-31 (maintainer): Profile takes onboarding step 1's method tabs, the same component, with one card below.
+  it("offers onboarding's method tabs: Short form first, Upload CV coming soon, one card for the chosen method", async () => {
     const user = userEvent.setup();
     renderProfile();
     await screen.findByRole("button", { name: /save profile/i });
 
-    const upload = screen.getByRole("button", { name: "Upload CV" });
-    expect((upload as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("After v0 · F12")).not.toBeNull();
+    const tab = (name: string): HTMLInputElement => screen.getByRole<HTMLInputElement>("radio", { name });
+    expect(tab("Short form").checked).toBe(true);
+    expect(tab("Upload CV").disabled).toBe(true);
+    expect(screen.getByText("Coming soon")).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Your profile" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit below" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Edit below" }));
-    expect(document.activeElement).toBe(screen.getByLabelText("Target titles"));
-
-    expect(screen.queryByTestId("profile-paste-card")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Paste JSON" }));
-    expect(screen.getByTestId("profile-paste-card")).not.toBeNull();
+    await user.click(tab("Paste a profile"));
     expect(screen.getByTestId("prompt-box")).not.toBeNull();
+    expect(screen.getByLabelText("Your profile as JSON")).not.toBeNull();
+    expect(screen.queryByLabelText("Target titles")).toBeNull();
+
+    await user.click(tab("Connect your AI"));
+    expect(screen.getByTestId("profile-connect-link")).not.toBeNull();
+    expect(screen.queryByTestId("prompt-box")).toBeNull();
   });
 
   it("loads a pasted profile into the form without saving it", async () => {
     const user = userEvent.setup();
     renderProfile();
     await screen.findByRole("button", { name: /save profile/i });
-    await user.click(screen.getByRole("button", { name: "Paste JSON" }));
+    await user.click(screen.getByRole("radio", { name: "Paste a profile" }));
     await user.click(screen.getByLabelText("Your profile as JSON"));
     await user.paste(JSON.stringify({ schema: "profile.v1", target_titles: ["Data Engineer"], seniority: "staff" }));
     await user.click(screen.getByRole("button", { name: "Use this profile" }));
 
+    // Back on the short form, with the pasted titles loaded and nothing saved yet.
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Short form" }).checked).toBe(true);
     expect(screen.getByText("Data Engineer")).not.toBeNull();
-    expect(screen.queryByTestId("profile-paste-card")).toBeNull();
+    expect(screen.queryByLabelText("Your profile as JSON")).toBeNull();
     const stored = await apiClient.request("/v1/me/profile", "get");
     expect(stored.target_titles).not.toContain("Data Engineer");
   });
@@ -213,7 +220,7 @@ describe("ProfileView (T093)", () => {
     const user = userEvent.setup();
     renderProfile();
     await screen.findByRole("button", { name: /save profile/i });
-    await user.click(screen.getByRole("button", { name: "Paste JSON" }));
+    await user.click(screen.getByRole("radio", { name: "Paste a profile" }));
     await user.click(screen.getByLabelText("Your profile as JSON"));
     await user.paste(JSON.stringify({ schema: "profile.v1", email: "ana@example.test" }));
     await user.click(screen.getByRole("button", { name: "Use this profile" }));
@@ -288,24 +295,31 @@ describe("ProfileView (T093)", () => {
   it("offers every country onboarding offers, from the same list", async () => {
     renderProfile();
     await screen.findByRole("button", { name: /save profile/i });
-    const select = screen.getByLabelText<HTMLSelectElement>("Country");
+    const select = screen.getByLabelText<HTMLSelectElement>("Country you live in");
     const offered = Array.from(select.options, (option) => option.value).filter((value) => value !== "");
     expect(new Set(offered)).toEqual(new Set(COUNTRY_OPTIONS));
     expect(offered).toHaveLength(COUNTRY_OPTIONS.length);
   });
 
-  it("holds languages as tags and the preference half in the design's labels", async () => {
+  it("uses onboarding's wording for the profile and the preferences, and keeps Profile's extra fields", async () => {
     renderProfile();
     await screen.findByRole("button", { name: /save profile/i });
     expect(screen.getByLabelText("Languages")).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Where and how do you want to work?" })).not.toBeNull();
+    expect(screen.getByRole("option", { name: "Choose a level" })).not.toBeNull();
     for (const label of [
-      "Country",
-      "City (for hybrid and on-site)",
+      "Target titles",
+      "Seniority",
+      "Years of experience",
+      "Skills",
+      "Country you live in",
+      "City (for hybrid and on-site jobs)",
       "Minimum salary",
       "Currency",
       "Period",
       "Basis",
-      "Exclude jobs mentioning",
+      "Also show jobs that don't publish a salary",
+      "Exclude jobs mentioning (optional)",
       "Domains",
       "Leadership",
     ]) {
@@ -317,8 +331,8 @@ describe("ProfileView (T093)", () => {
 describe("ProfileView for an account with nothing stored yet", () => {
   async function expectEmptyFormAndSources(): Promise<void> {
     expect(await screen.findByRole("button", { name: /save profile/i })).toBeTruthy();
-    for (const title of [/upload your cv/i, /fill the form/i, /paste a profile/i]) {
-      expect(screen.getByText(title)).toBeTruthy();
+    for (const name of ["Short form", "Paste a profile", "Connect your AI", "Upload CV"]) {
+      expect(screen.getByRole("radio", { name })).toBeTruthy();
     }
     expect(screen.queryByRole("alert")).toBeNull();
   }
