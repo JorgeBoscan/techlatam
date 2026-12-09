@@ -52,7 +52,7 @@ type columnInfo struct {
 
 // testDSN returns the test database URL, or skips the test with a clear
 // reason when it is unset.
-func testDSN(t *testing.T) string {
+func testDSN(t testing.TB) string {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {

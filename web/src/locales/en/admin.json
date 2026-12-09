@@ -70,5 +70,59 @@
     "heading": "We couldn't load the overview",
     "body": "Try again in a moment.",
     "retry": "Try again"
+  },
+  "navReports": "Job reports",
+  "reports": {
+    "title": "Job reports",
+    "loading": "Loading the reports…",
+    "filterLabel": "Show",
+    "open": "Open ({count})",
+    "resolved": "Resolved",
+    "col": {
+      "job": "Job",
+      "problem": "Problem",
+      "reports": "Reports",
+      "first": "First reported",
+      "status": "Status"
+    },
+    "status": {
+      "open": "Open",
+      "resolved": "Resolved",
+      "not_a_problem": "Not a problem"
+    },
+    "openButton": "Open",
+    "openLabel": "Open report: {job}",
+    "emptyOpen": "No open reports.",
+    "emptyResolved": "No resolved reports.",
+    "detail": "Report detail",
+    "snapshot": "Job as it looked when reported (snapshot)",
+    "now": "Job now",
+    "gone": "This job no longer exists.",
+    "fix": "Fix with a rule",
+    "resolve": "Mark resolved",
+    "dismiss": "Not a problem",
+    "resolveError": "We couldn't save that. Please try again.",
+    "problem": {
+      "location": "Wrong location",
+      "salary": "Wrong salary",
+      "seniority": "Wrong seniority",
+      "role": "Wrong role",
+      "closed": "Closed",
+      "duplicate": "Duplicate",
+      "other": "Other"
+    },
+    "error": {
+      "heading": "We couldn't load the reports"
+    },
+    "fact": {
+      "title": "Title",
+      "company": "Company",
+      "location": "Location",
+      "source": "Source",
+      "seniority": "Seniority",
+      "salary": "Salary",
+      "eligibility": "Eligibility",
+      "score": "Score"
+    }
   }
 }

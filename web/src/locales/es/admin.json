@@ -70,5 +70,59 @@
     "heading": "No pudimos cargar el resumen",
     "body": "Inténtalo de nuevo en un momento.",
     "retry": "Intentar de nuevo"
+  },
+  "navReports": "Reportes de empleos",
+  "reports": {
+    "title": "Reportes de empleos",
+    "loading": "Cargando los reportes…",
+    "filterLabel": "Mostrar",
+    "open": "Abiertos ({count})",
+    "resolved": "Resueltos",
+    "col": {
+      "job": "Empleo",
+      "problem": "Problema",
+      "reports": "Reportes",
+      "first": "Primer reporte",
+      "status": "Estado"
+    },
+    "status": {
+      "open": "Abierto",
+      "resolved": "Resuelto",
+      "not_a_problem": "No es un problema"
+    },
+    "openButton": "Abrir",
+    "openLabel": "Abrir reporte: {job}",
+    "emptyOpen": "No hay reportes abiertos.",
+    "emptyResolved": "No hay reportes resueltos.",
+    "detail": "Detalle del reporte",
+    "snapshot": "El empleo como se veía al reportarlo (copia)",
+    "now": "El empleo ahora",
+    "gone": "Este empleo ya no existe.",
+    "fix": "Corregir con una regla",
+    "resolve": "Marcar como resuelto",
+    "dismiss": "No es un problema",
+    "resolveError": "No pudimos guardarlo. Inténtalo de nuevo.",
+    "problem": {
+      "location": "Ubicación incorrecta",
+      "salary": "Salario incorrecto",
+      "seniority": "Nivel incorrecto",
+      "role": "Puesto incorrecto",
+      "closed": "Cerrado",
+      "duplicate": "Duplicado",
+      "other": "Otro"
+    },
+    "error": {
+      "heading": "No pudimos cargar los reportes"
+    },
+    "fact": {
+      "title": "Título",
+      "company": "Empresa",
+      "location": "Ubicación",
+      "source": "Fuente",
+      "seniority": "Nivel",
+      "salary": "Salario",
+      "eligibility": "Elegibilidad",
+      "score": "Puntaje"
+    }
   }
 }

@@ -42,7 +42,10 @@ const openAPIPath = "../../api/openapi.yaml"
 //     see docs/DECISIONS.md.
 //   - 20 — GET /v1/admin/metrics, the admin overview of mission v0-21 (PRD F11, "see costs and usage"),
 //     maintainer-approved with that mission's spec.
-const approvedV0Operations = 20
+//   - 24 — mission v0-22 (contracts/http.md): GET /v1/jobs/{id}/apply-kit, POST /v1/jobs/{id}/reports,
+//     GET /v1/admin/reports and POST /v1/admin/reports/{job_id}/resolve. R-04 scope approved by the maintainer
+//     2026-12-05 (apply kit, reports, admin reports API and page), relayed by the workspace session.
+const approvedV0Operations = 24
 
 // pathParamPattern matches an OpenAPI path-template segment such as "{id}".
 var pathParamPattern = regexp.MustCompile(`\{[^}]+\}`)

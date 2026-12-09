@@ -122,12 +122,12 @@ test.describe("admin: measurements", () => {
     await expectNoHorizontalPageScroll(page);
   });
 
-  test("the menu lists only 'Overview' (the other admin pages are not built), and it is the current page", async ({
+  test("the menu lists 'Overview' and 'Job reports' (the pages that are built), and 'Overview' is the current page", async ({
     page,
   }) => {
     const nav = page.getByRole("navigation", { name: "Admin" });
-    const link = nav.getByRole("link");
-    await expect(link).toHaveCount(1);
+    await expect(nav.getByRole("link")).toHaveText(["Overview", "Job reports"]);
+    const link = nav.getByRole("link", { name: "Overview" });
     await expect(link).toHaveAttribute("aria-current", "page");
     await expect(link).toHaveAttribute("href", "/en/admin");
     expect((await box(link)).height).toBeGreaterThanOrEqual(44);
@@ -143,7 +143,7 @@ test.describe("admin: measurements", () => {
 });
 
 test.describe("admin: keyboard, touch and contrast", () => {
-  test("keyboard order inside the page: the 'Overview' link is the only stop", async ({ page }) => {
+  test("keyboard order inside the page: 'Overview', then 'Job reports'", async ({ page }) => {
     await openAdmin(page);
     const stops = await page
       .getByRole("main")
@@ -152,12 +152,14 @@ test.describe("admin: keyboard, touch and contrast", () => {
           .filter((el) => el.tabIndex >= 0)
           .map((el) => el.textContent.trim()),
       );
-    expect(stops).toStrictEqual(["Overview"]);
+    expect(stops).toStrictEqual(["Overview", "Job reports"]);
   });
 
-  test("keyboard order in the error state: 'Overview', then 'Try again'", async ({ page }) => {
+  test("keyboard order in the error state: 'Overview', 'Job reports', then 'Try again'", async ({ page }) => {
     await openAdmin(page, "error");
     await page.getByRole("link", { name: "Overview" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Job reports" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
   });

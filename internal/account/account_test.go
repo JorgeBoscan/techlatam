@@ -600,3 +600,45 @@ func TestExport_CatalogueMatchesPgConstraint(t *testing.T) {
 	}
 
 }
+
+// F21: a user's job reports leave with the export, with their snapshot of the job and their dates, and no other
+// user's report does.
+func TestExport_HoldsTheUsersJobReportsWithTheirSnapshots(t *testing.T) {
+	r := newRig(t)
+	job := r.addJob(t)
+	a, b := r.addUser(t, "active", "en"), r.addUser(t, "active", "en")
+
+	for _, u := range []testUser{a, b} {
+		r.exec(t, `INSERT INTO job_reports
+			(id, user_id, job_id, problem, note, parsed_snapshot_json, status, resolved_at)
+			VALUES (gen_random_uuid(), '`+u.id.String()+`', '`+job.String()+`', 'salary', 'note of `+u.email+`',
+			'{"title":"Snapshot title of `+u.email+`"}', 'resolved', now())`)
+	}
+
+	raw, err := r.svc.Export(context.Background(), a.id)
+	if err != nil {
+		t.Fatalf("Export = %v", err)
+	}
+
+	var doc struct {
+		Reports []map[string]any `json:"job_reports"`
+	}
+	if err = json.Unmarshal(raw, &doc); err != nil || len(doc.Reports) != 1 {
+		t.Fatalf("job_reports = %v, %v; want the user's one report", doc.Reports, err)
+	}
+
+	rep := doc.Reports[0]
+	for _, key := range []string{"id", "job_id", "problem", "note", "status", "created_at", "resolved_at"} {
+		if rep[key] == nil {
+			t.Errorf("the exported report has no %q: %v", key, rep)
+		}
+	}
+
+	if snap, _ := rep["parsed_snapshot_json"].(map[string]any); snap["title"] != "Snapshot title of "+a.email {
+		t.Errorf("snapshot = %v", rep["parsed_snapshot_json"])
+	}
+
+	if strings.Contains(string(raw), b.email) {
+		t.Error("another user's report is in the export")
+	}
+}

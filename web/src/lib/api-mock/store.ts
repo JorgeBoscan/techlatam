@@ -8,6 +8,7 @@ import {
   USER_PROFILE,
   USER_TOKENS,
 } from "@/lib/api-mock/fixtures/users";
+import { resetMockReports } from "@/lib/api-mock/reports";
 import { getMockRole, type MockRole, resetMockRole } from "@/lib/api-mock/role";
 import type { components } from "@/types/api";
 
@@ -209,6 +210,7 @@ let world = freshWorld();
 export function resetMockState(): void {
   clearStoredStatuses();
   clearStoredTokens();
+  resetMockReports();
   world = freshWorld();
   resetMockRole();
 }

@@ -132,7 +132,7 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (CreateJob
 const getJobByURL = `-- name: GetJobByURL :one
 SELECT id, company_id, source, external_id, url, title, summary, content_hash,
        status, posted_at, first_seen_at, last_seen_at, missed_runs, closed_at,
-       skip_reason, settings_set_id, department, language, employer_id, location_text
+       skip_reason, settings_set_id, department, language, employer_id, location_text, application_questions_json
 FROM jobs
 WHERE url = $1
 `
@@ -162,6 +162,7 @@ func (q *Queries) GetJobByURL(ctx context.Context, url string) (Job, error) {
 		&i.Language,
 		&i.EmployerID,
 		&i.LocationText,
+		&i.ApplicationQuestionsJson,
 	)
 	return i, err
 }

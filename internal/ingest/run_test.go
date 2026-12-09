@@ -585,6 +585,12 @@ func runServer(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 // and hostCounter may be nil.
 func runGreenhouseHandler(delay time.Duration, counter, hostCounter *runCounter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// The per-job questions request (v0-22, WP03) is not a board request: these tests
+		// count board requests, so it is answered with no questions and not counted.
+		if r.URL.Query().Get("questions") == "true" {
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
 		runTrack(counter, hostCounter)()
 		if delay > 0 {
 			time.Sleep(delay)

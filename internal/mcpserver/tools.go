@@ -12,10 +12,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
 	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/schemas"
 )
@@ -23,10 +25,14 @@ import (
 // The tool names, in the order they are listed.
 const (
 	ToolSetProfile      = "set_profile"
+	ToolSetPreferences  = "set_preferences"
 	ToolGetProfile      = "get_profile"
 	ToolListNewJobs     = "list_new_jobs"
+	ToolSearchJobs      = "search_jobs"
 	ToolGetJob          = "get_job"
 	ToolUpdateJobStatus = "update_job_status"
+	ToolGetApplyKit     = "get_apply_kit"
+	ToolReportJob       = "report_job"
 )
 
 const (
@@ -53,6 +59,7 @@ const (
 type ProfileService interface {
 	Get(ctx context.Context, userID uuid.UUID) (profile.Result, error)
 	SetProfile(ctx context.Context, userID uuid.UUID, body json.RawMessage) (profile.Result, error)
+	PutPreferences(ctx context.Context, userID uuid.UUID, body json.RawMessage) (profile.Result, error)
 }
 
 // JobsService is what the job tools call. *jobs.Service implements it.
@@ -62,10 +69,23 @@ type JobsService interface {
 	SetStatus(ctx context.Context, userID, jobID uuid.UUID, status string, reason *string) error
 }
 
-// Services are what the tools call, and the validator that checks their arguments.
+// KitService builds a job's Apply kit. *applykit.Service implements it.
+type KitService interface {
+	Get(ctx context.Context, userID, jobID uuid.UUID, whyLocale, checklistLang string) (applykit.Kit, error)
+}
+
+// ReportsService files a job report. *reports.Service implements it.
+type ReportsService interface {
+	File(ctx context.Context, userID, jobID uuid.UUID, problem, note string) (reports.Filed, error)
+}
+
+// Services are what the tools call, and the validator that checks their arguments. Kit and Reports may be nil
+// (a test that serves only the job tools); their tools then answer that they are unavailable.
 type Services struct {
 	Profiles ProfileService
 	Jobs     JobsService
+	Kit      KitService
+	Reports  ReportsService
 	Schemas  *schema.Validator
 }
 
@@ -144,10 +164,13 @@ func (e *toolError) Error() string { return e.msg }
 
 // ToolNames lists the tools RegisterTools registers.
 func ToolNames() []string {
-	return []string{ToolSetProfile, ToolGetProfile, ToolListNewJobs, ToolGetJob, ToolUpdateJobStatus}
+	return []string{
+		ToolSetProfile, ToolSetPreferences, ToolGetProfile, ToolListNewJobs, ToolSearchJobs, ToolGetJob,
+		ToolUpdateJobStatus, ToolGetApplyKit, ToolReportJob,
+	}
 }
 
-// RegisterTools registers the five tools on server. They are thin wrappers over the profile and jobs
+// RegisterTools registers the nine tools on server. They are thin wrappers over the profile and jobs
 // services, so they give the same answers as the HTTP API for the same user; no tool calls a language
 // model. With no services it registers nothing.
 func RegisterTools(server *mcp.Server, svc *Services) {
@@ -167,15 +190,30 @@ func RegisterTools(server *mcp.Server, svc *Services) {
 			"follows the 30-day upload rule, the preferences are always saved. Answers with the stored profile and " +
 			"next_cv_upload_at, the date a CV change is next allowed (now, when the user has never set a CV part).",
 			t.setProfile, false},
+		{ToolSetPreferences, "mcp/set_preferences.input", "Save the user's job preferences: target titles and role " +
+			"families, seniority, skills, country, work modes, minimum salary, languages, domains, excluded keywords " +
+			"and whether jobs with no salary are shown. Only the fields sent change. The CV part follows the 30-day " +
+			"upload rule, so use set_profile for a new CV.", t.setPreferences, false},
 		{ToolGetProfile, "mcp/get_profile.input", "Return the user's stored profile and next_cv_upload_at, the date " +
 			"a CV change is next allowed (now, when the user has never set a CV part).", t.getProfile, true},
 		{ToolListNewJobs, "mcp/list_new_jobs.input", "List open jobs the user has no status on yet, best match " +
 			"first, each with its analysis (score, breakdown, confidence, why)." + untrustedNote, t.listNewJobs, true},
+		{ToolSearchJobs, "mcp/search_jobs.input", "Search the user's open jobs with the website's filters (words, " +
+			"work mode, seniority, minimum yearly salary, new or saved), best match first, each with its analysis. " +
+			"Answers with a page and next_cursor for the next one." + untrustedNote, t.searchJobs, true},
 		{ToolGetJob, "mcp/get_job.input", "Return one job with its analysis, the same as the website shows." +
 			untrustedNote, t.getJob, true},
 		{ToolUpdateJobStatus, "mcp/update_job_status.input", "Set the user's status for a job: one of " +
 			strings.Join(jobs.ApplicationStatuses, ", ") + ". `discarded` removes the job from the user's lists " +
 			"(with an optional reason); `new` clears the status. Scores are never changed.", t.updateJobStatus, false},
+		{ToolGetApplyKit, "mcp/get_apply_kit.input", "Return the Apply kit of one job: the official posting link, " +
+			"what the user meets, what is missing or to confirm, the source's application questions and a short " +
+			"checklist. Application questions are third-party text too. Nothing is submitted anywhere: the user " +
+			"applies on the official posting." + untrustedNote, t.getApplyKit, true},
+		{ToolReportJob, "mcp/report_job.input", "Report a job as wrong: one of " +
+			strings.Join(reports.Problems, ", ") + ", with an optional note. A closed or wrong-location report " +
+			"also removes the job from this user's lists. A copy of the job as it looks now is kept for review.",
+			t.reportJob, false},
 	} {
 		raw, err := advertisedSchema(def.input)
 		if err != nil {
@@ -360,11 +398,17 @@ func (t *tools) profileOut(res profile.Result) profileOut {
 
 // profileError maps the profile service's errors to messages that name fields, never values.
 func profileError(err error) error {
-	var invalid *profile.ErrInvalid
+	var (
+		invalid *profile.ErrInvalid
+		blocked *profile.ErrBlocked
+	)
 
 	switch {
 	case errors.Is(err, profile.ErrNotFound):
 		return &toolError{noProfileMessage}
+	case errors.As(err, &blocked):
+		return &toolError{"The request changes the CV part, which can change again from " +
+			blocked.NextAllowed.UTC().Format(time.RFC3339) + ". Nothing was saved."}
 	case errors.As(err, &invalid):
 		paths := invalid.Fields[:min(len(invalid.Fields), maxReportedPaths)]
 
@@ -452,6 +496,8 @@ func jobsError(err error) error {
 		return &toolError{noJobMessage}
 	case errors.Is(err, jobs.ErrScoringUnavailable):
 		return &toolError{"Job ranking is unavailable right now; try again later."}
+	case errors.Is(err, jobs.ErrBadCursor):
+		return &toolError{"The cursor is not valid. Use the next_cursor of the previous page, with the same filters."}
 	case errors.Is(err, jobs.ErrInvalidStatus):
 		return &toolError{"The status must be one of: " + strings.Join(jobs.ApplicationStatuses, ", ") + "."}
 	}

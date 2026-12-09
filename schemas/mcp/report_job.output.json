@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/report_job.output.json",
+  "title": "report_job output",
+  "description": "The stored report's id, and whether the job now leaves this user's lists.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "hidden"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "hidden": {
+      "type": "boolean"
+    }
+  }
+}

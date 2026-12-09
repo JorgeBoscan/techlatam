@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/search_jobs.input.json",
+  "title": "search_jobs input",
+  "description": "The website's search filters. Every argument is optional; jobs the user discarded are not returned. No field here would require a model call to populate.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "q": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Words searched in the title and summary."
+    },
+    "work_mode": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "enum": [
+          "remote",
+          "hybrid",
+          "onsite"
+        ]
+      }
+    },
+    "seniority": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "maxLength": 50
+      }
+    },
+    "min_salary": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000000,
+      "description": "Yearly, in the job's own currency; jobs with no salary stay."
+    },
+    "status": {
+      "enum": [
+        "new",
+        "saved",
+        "all"
+      ]
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "cursor": {
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

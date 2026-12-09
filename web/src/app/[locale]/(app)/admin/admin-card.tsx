@@ -3,6 +3,10 @@ import type { ReactElement, ReactNode } from "react";
 /** Admin.dc.html `.tl-card`: radius 18, 1px `line` border, `surface` fill, padding 24 (16 up to 640 px). */
 export const CARD = "box-border rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-6";
 
+/** Admin.dc.html `h1.tl-h1`: Space Grotesk 700, 32 px (30 on a phone), line height 1.1, -0.02em. */
+export const H1 =
+  "m-0 font-display text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-text min-[641px]:text-[32px]";
+
 /** Card `h2`: Space Grotesk 700, 18 px, line 1.2, -0.01em. */
 export const H2 = "m-0 font-display text-[18px] leading-[1.2] font-bold tracking-[-0.01em] text-text";
 

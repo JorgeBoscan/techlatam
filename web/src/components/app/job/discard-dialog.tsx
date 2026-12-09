@@ -19,7 +19,7 @@ import type { Locale } from "@/i18n/locales";
 import { DISCARD_REASONS, type DiscardReason } from "./discard-reasons";
 
 // DiscardDialog.dc.html: Cancel and Discard are 48 px, radius 12, padding 13/20, 15 / 600 (built at 48, so exact).
-const BUTTON =
+export const DIALOG_BUTTON =
   "inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-5 py-[13px] text-[15px] leading-5 font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text";
 
 /**
@@ -82,14 +82,14 @@ export function JobDiscardDialog({
           ))}
         </fieldset>
         <DialogFooter>
-          <DialogClose className={`${BUTTON} border-border bg-surface text-text`}>
+          <DialogClose className={`${DIALOG_BUTTON} border-border bg-surface text-text`}>
             {t(locale, "job", "discardDialog.cancel")}
           </DialogClose>
           <DialogClose
             onClick={() => {
               onConfirm(reason);
             }}
-            className={`${BUTTON} border-accent bg-accent text-on-accent`}
+            className={`${DIALOG_BUTTON} border-accent bg-accent text-on-accent`}
           >
             {t(locale, "job", "discardDialog.confirm")}
           </DialogClose>

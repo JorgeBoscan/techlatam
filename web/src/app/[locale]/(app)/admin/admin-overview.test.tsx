@@ -99,18 +99,20 @@ describe("AdminOverview, loaded", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Usage" })).toBeTruthy();
   });
 
-  it("links only to pages that exist: the overview, and none of the admin pages not built yet", async () => {
+  it("links only to pages that exist: the overview and Job reports, none of the admin pages not built yet", async () => {
     renderOverview();
     await loaded();
     const nav = screen.getByRole("navigation", { name: "Admin" });
     const hrefs = within(nav)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
-    expect(hrefs).toStrictEqual(["/en/admin"]); // positive control: the one link that is there
+    expect(hrefs).toStrictEqual(["/en/admin", "/en/admin/reports"]); // positive control: the two links that are there
+    expect(within(nav).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "Job reports" }).getAttribute("aria-current")).toBeNull();
     for (const link of screen.getAllByRole("link")) {
-      expect(link.getAttribute("href")).not.toMatch(/\/admin\/(users|companies|review|reports|reviews|audit)/);
+      expect(link.getAttribute("href")).not.toMatch(/\/admin\/(users|companies|review|reviews|audit)/);
     }
-    for (const name of [/users and waitlist/i, /companies/i, /job reports/i, /service reviews/i, /audit/i]) {
+    for (const name of [/users and waitlist/i, /companies/i, /service reviews/i, /audit/i]) {
       expect(screen.queryByRole("link", { name })).toBeNull();
     }
   });

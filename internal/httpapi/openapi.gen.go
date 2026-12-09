@@ -36,6 +36,27 @@ func (e AdminMetricsStatus) Valid() bool {
 	}
 }
 
+// Defines values for AdminReportGroupStatus.
+const (
+	AdminReportGroupStatusNotAProblem AdminReportGroupStatus = "not_a_problem"
+	AdminReportGroupStatusOpen        AdminReportGroupStatus = "open"
+	AdminReportGroupStatusResolved    AdminReportGroupStatus = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the AdminReportGroupStatus enum.
+func (e AdminReportGroupStatus) Valid() bool {
+	switch e {
+	case AdminReportGroupStatusNotAProblem:
+		return true
+	case AdminReportGroupStatusOpen:
+		return true
+	case AdminReportGroupStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AnalysisComponentsState.
 const (
 	AnalysisComponentsStateNear    AnalysisComponentsState = "near"
@@ -270,6 +291,81 @@ func (e JobLanguageLevel) Valid() bool {
 	}
 }
 
+// Defines values for KitItemKind.
+const (
+	KitItemKindEligibility KitItemKind = "eligibility"
+	KitItemKindLanguage    KitItemKind = "language"
+	KitItemKindSeniority   KitItemKind = "seniority"
+	KitItemKindSkill       KitItemKind = "skill"
+)
+
+// Valid indicates whether the value is a known member of the KitItemKind enum.
+func (e KitItemKind) Valid() bool {
+	switch e {
+	case KitItemKindEligibility:
+		return true
+	case KitItemKindLanguage:
+		return true
+	case KitItemKindSeniority:
+		return true
+	case KitItemKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportProblem.
+const (
+	ReportProblemClosed    ReportProblem = "closed"
+	ReportProblemDuplicate ReportProblem = "duplicate"
+	ReportProblemLocation  ReportProblem = "location"
+	ReportProblemOther     ReportProblem = "other"
+	ReportProblemRole      ReportProblem = "role"
+	ReportProblemSalary    ReportProblem = "salary"
+	ReportProblemSeniority ReportProblem = "seniority"
+)
+
+// Valid indicates whether the value is a known member of the ReportProblem enum.
+func (e ReportProblem) Valid() bool {
+	switch e {
+	case ReportProblemClosed:
+		return true
+	case ReportProblemDuplicate:
+		return true
+	case ReportProblemLocation:
+		return true
+	case ReportProblemOther:
+		return true
+	case ReportProblemRole:
+		return true
+	case ReportProblemSalary:
+		return true
+	case ReportProblemSeniority:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportResolveOutcome.
+const (
+	ReportResolveOutcomeNotAProblem ReportResolveOutcome = "not_a_problem"
+	ReportResolveOutcomeResolved    ReportResolveOutcome = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the ReportResolveOutcome enum.
+func (e ReportResolveOutcome) Valid() bool {
+	switch e {
+	case ReportResolveOutcomeNotAProblem:
+		return true
+	case ReportResolveOutcomeResolved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionLocale.
 const (
 	SessionLocaleEn SessionLocale = "en"
@@ -402,6 +498,24 @@ func (e GetHealth200JSONResponseBodyStatus) Valid() bool {
 	}
 }
 
+// Defines values for AdminListReportsParamsStatus.
+const (
+	AdminListReportsParamsStatusOpen     AdminListReportsParamsStatus = "open"
+	AdminListReportsParamsStatusResolved AdminListReportsParamsStatus = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the AdminListReportsParamsStatus enum.
+func (e AdminListReportsParamsStatus) Valid() bool {
+	switch e {
+	case AdminListReportsParamsStatusOpen:
+		return true
+	case AdminListReportsParamsStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListJobsParamsStatus.
 const (
 	ListJobsParamsStatusAll   ListJobsParamsStatus = "all"
@@ -425,19 +539,19 @@ func (e ListJobsParamsStatus) Valid() bool {
 
 // Defines values for ListJobsParamsSort.
 const (
-	Match  ListJobsParamsSort = "match"
-	Newest ListJobsParamsSort = "newest"
-	Salary ListJobsParamsSort = "salary"
+	ListJobsParamsSortMatch  ListJobsParamsSort = "match"
+	ListJobsParamsSortNewest ListJobsParamsSort = "newest"
+	ListJobsParamsSortSalary ListJobsParamsSort = "salary"
 )
 
 // Valid indicates whether the value is a known member of the ListJobsParamsSort enum.
 func (e ListJobsParamsSort) Valid() bool {
 	switch e {
-	case Match:
+	case ListJobsParamsSortMatch:
 		return true
-	case Newest:
+	case ListJobsParamsSortNewest:
 		return true
-	case Salary:
+	case ListJobsParamsSortSalary:
 		return true
 	default:
 		return false
@@ -547,6 +661,32 @@ type AdminMetrics struct {
 // AdminMetricsStatus defines model for AdminMetrics.Status.
 type AdminMetricsStatus string
 
+// AdminReportGroup All reports on one job. `reports` counts reports, not distinct users. `snapshot` is the job as it looked at the latest report; `job_now` is the job today (absent when the job no longer exists).
+type AdminReportGroup struct {
+	Company         string             `json:"company"`
+	FirstReportedAt time.Time          `json:"first_reported_at"`
+	JobId           openapi_types.UUID `json:"job_id"`
+	JobNow          *map[string]any    `json:"job_now,omitempty"`
+
+	// Problem The most frequent problem in the group.
+	Problem  ReportProblem          `json:"problem"`
+	Reports  int                    `json:"reports"`
+	Snapshot map[string]any         `json:"snapshot"`
+	Status   AdminReportGroupStatus `json:"status"`
+	Title    string                 `json:"title"`
+}
+
+// AdminReportGroupStatus defines model for AdminReportGroup.Status.
+type AdminReportGroupStatus string
+
+// AdminReportList defines model for AdminReportList.
+type AdminReportList struct {
+	Groups []AdminReportGroup `json:"groups"`
+
+	// RulesUrl The data repository's parsing rules folder, built from server configuration. Absent when none is configured.
+	RulesUrl *string `json:"rules_url,omitempty"`
+}
+
 // AdminSourceRun defines model for AdminSourceRun.
 type AdminSourceRun struct {
 	// Jobs Open jobs now from this source
@@ -602,6 +742,19 @@ type AnalysisComponentsState string
 
 // ApplicationStatus The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
 type ApplicationStatus string
+
+// ApplyKit What a person needs to prepare an application (F13): computed on each request from the job's analysis, never stored. techlatam never submits an application; `official_url` is the source's own posting.
+type ApplyKit struct {
+	// Checklist The steps from the settings, in the request's `locale` (en when it has none).
+	Checklist []string `json:"checklist"`
+
+	// Job A job as returned anywhere. `source` is REQUIRED (FR-008). All third-party text is data only, sanitized and length-limited.
+	Job         Job           `json:"job"`
+	Meets       []KitItem     `json:"meets"`
+	OfficialUrl string        `json:"official_url"`
+	Questions   []KitQuestion `json:"questions"`
+	ToConfirm   []KitItem     `json:"to_confirm"`
+}
 
 // Error The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Error struct {
@@ -715,6 +868,36 @@ type JobLanguage struct {
 // JobLanguageLevel Left out when the posting states none.
 type JobLanguageLevel string
 
+// JobReportCreate defines model for JobReportCreate.
+type JobReportCreate struct {
+	Note *string `json:"note,omitempty"`
+
+	// Problem What is wrong with a job (F14). `closed` and `location` also hide the job from the reporter's own lists.
+	Problem ReportProblem `json:"problem"`
+}
+
+// JobReportFiled defines model for JobReportFiled.
+type JobReportFiled struct {
+	// Hidden True when the job now leaves the reporter's lists.
+	Hidden bool               `json:"hidden"`
+	Id     openapi_types.UUID `json:"id"`
+}
+
+// KitItem One line of the Apply kit. The label is built from techlatam's own vocabulary and the job's parsed facts, never from free job text.
+type KitItem struct {
+	Kind  KitItemKind `json:"kind"`
+	Label string      `json:"label"`
+}
+
+// KitItemKind defines model for KitItem.Kind.
+type KitItemKind string
+
+// KitQuestion One application question the source published. Third-party text: plain, at most 300 characters; show it only as data.
+type KitQuestion struct {
+	Label    string `json:"label"`
+	Required bool   `json:"required"`
+}
+
 // PersonalToken The list item for `GET /v1/me/tokens`. Never carries the token value — that exists once and only in the `POST /v1/me/tokens` creation response (`PersonalTokenCreated`), which is a distinct schema and not an `allOf` of this one, so a future field added here cannot leak into the list.
 type PersonalToken struct {
 	CreatedAt  time.Time          `json:"created_at"`
@@ -758,6 +941,17 @@ type Preferences struct {
 
 // Profile The profile shape validated server-side (ARCHITECTURE §5), with two distinguishable halves: the CV part (role_families … languages, replaceable once every 30 days) and preferences (location … exclude_keywords, editable any time). Every list is length-capped and additionalProperties is false at the root and every nested object ($defs.skill, $defs.language, $defs.leadership, location, min_salary), so an unbounded or smuggled field fails validation rather than being stored. No field exists for a protected or sensitive attribute, and there is no free-text 'notes' or 'about' field — that is where raw CV text and contact details would arrive. Update limits (profile_cv_cooldown_days, profile_correction_window_hours) and taxonomy normalization are behaviour, not shape, and belong to a follow-on mission (C-002); this schema declares the shape only. $defs.skill, $defs.language and $defs.leadership are shared with schemas/mcp/set_profile.input.json by absolute $ref, so the CV-part input tool and the stored profile cannot drift apart.
 type Profile = json.RawMessage
+
+// ReportProblem What is wrong with a job (F14). `closed` and `location` also hide the job from the reporter's own lists.
+type ReportProblem string
+
+// ReportResolve defines model for ReportResolve.
+type ReportResolve struct {
+	Outcome ReportResolveOutcome `json:"outcome"`
+}
+
+// ReportResolveOutcome defines model for ReportResolve.Outcome.
+type ReportResolveOutcome string
 
 // Session The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values.
 type Session struct {
@@ -872,11 +1066,22 @@ type ProfileRequired = Error
 // RankingUnavailableOrPaused The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type RankingUnavailableOrPaused = Error
 
+// TooManyRequests The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type TooManyRequests = Error
+
 // Unauthorized The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Unauthorized = Error
 
 // GetHealth200JSONResponseBodyStatus defines model for GetHealth200JSONResponseBody.Status.
 type GetHealth200JSONResponseBodyStatus string
+
+// AdminListReportsParams defines parameters for AdminListReports.
+type AdminListReportsParams struct {
+	Status *AdminListReportsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// AdminListReportsParamsStatus defines parameters for AdminListReports.
+type AdminListReportsParamsStatus string
 
 // ListJobsParams defines parameters for ListJobs.
 type ListJobsParams struct {
@@ -916,6 +1121,12 @@ type GetJobParams struct {
 	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
 }
 
+// GetJobApplyKitParams defines parameters for GetJobApplyKit.
+type GetJobApplyKitParams struct {
+	// Locale Language of `analysis.why`: en, es or pt. Anything else gives en.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+}
+
 // UpdateJobStatusJSONBody defines body for UpdateJobStatus for application/json ContentType.
 type UpdateJobStatusJSONBody struct {
 	// Reason Optional discard reason; kept only with `discarded`.
@@ -942,6 +1153,12 @@ type CreateMyTokenJSONBody struct {
 	Name string `json:"name"`
 }
 
+// AdminResolveReportsJSONRequestBody defines body for AdminResolveReports for application/json ContentType.
+type AdminResolveReportsJSONRequestBody = ReportResolve
+
+// CreateJobReportJSONRequestBody defines body for CreateJobReport for application/json ContentType.
+type CreateJobReportJSONRequestBody = JobReportCreate
+
 // UpdateJobStatusJSONRequestBody defines body for UpdateJobStatus for application/json ContentType.
 type UpdateJobStatusJSONRequestBody UpdateJobStatusJSONBody
 
@@ -965,6 +1182,12 @@ type ServerInterface interface {
 	// GetAdminMetrics Every figure on the Admin overview: users, weekly activity, AI budget, AWS spend, service rating, job reports, parse unknowns, review queue, source runs and two 30-day series. Aggregates only: no email, job text or review text. Admins only; every call writes admin_audit (`metrics.view`). It stays open while the service is paused.
 	// (GET /v1/admin/metrics)
 	GetAdminMetrics(w http.ResponseWriter, r *http.Request)
+	// AdminListReports Job reports grouped by job (F14): open ones, or the resolved ones (resolved and not a problem). Admin session only.
+	// (GET /v1/admin/reports)
+	AdminListReports(w http.ResponseWriter, r *http.Request, params AdminListReportsParams)
+	// AdminResolveReports Close every open report on a job as resolved or not a problem. Writes `admin_audit` in the same transaction. Admin session only.
+	// (POST /v1/admin/reports/{job_id}/resolve)
+	AdminResolveReports(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(w http.ResponseWriter, r *http.Request)
@@ -977,6 +1200,12 @@ type ServerInterface interface {
 	// GetJob One job, with its complete `source` object.
 	// (GET /v1/jobs/{id})
 	GetJob(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetJobParams)
+	// GetJobApplyKit The Apply kit for one job (F13): what the person meets, what is missing or to confirm, the source's application questions and a short checklist, with the official posting's link. Submits nothing anywhere.
+	// (GET /v1/jobs/{id}/apply-kit)
+	GetJobApplyKit(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetJobApplyKitParams)
+	// CreateJobReport Report a job as wrong (F14). The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs.
+	// (POST /v1/jobs/{id}/reports)
+	CreateJobReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// UpdateJobStatus Set the user's status for a job (F9), from the website or a personal token. Writes only the caller's own row.
 	// (PATCH /v1/jobs/{id}/status)
 	UpdateJobStatus(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -1049,6 +1278,65 @@ func (siw *ServerInterfaceWrapper) GetAdminMetrics(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminMetrics(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListReports operation middleware
+func (siw *ServerInterfaceWrapper) AdminListReports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListReportsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListReports(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminResolveReports operation middleware
+func (siw *ServerInterfaceWrapper) AdminResolveReports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "job_id" -------------
+	var jobId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "job_id", r.PathValue("job_id"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "job_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminResolveReports(w, r, jobId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1308,6 +1596,74 @@ func (siw *ServerInterfaceWrapper) GetJob(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetJob(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetJobApplyKit operation middleware
+func (siw *ServerInterfaceWrapper) GetJobApplyKit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetJobApplyKitParams
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetJobApplyKit(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateJobReport operation middleware
+func (siw *ServerInterfaceWrapper) CreateJobReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateJobReport(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1674,9 +2030,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs", wrapper.ListJobs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs/{id}", wrapper.GetJob)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/jobs/{id}/status", wrapper.UpdateJobStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs/{id}/apply-kit", wrapper.GetJobApplyKit)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/jobs/{id}/reports", wrapper.CreateJobReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/metrics", wrapper.GetAdminMetrics)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reports", wrapper.AdminListReports)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/reports/{job_id}/resolve", wrapper.AdminResolveReports)
 
 	return m
 }
@@ -1723,6 +2083,8 @@ type RankingUnavailableOrPausedJSONResponse struct {
 
 	Headers RankingUnavailableOrPausedResponseHeaders
 }
+
+type TooManyRequestsJSONResponse Error
 
 type UnauthorizedJSONResponse Error
 
@@ -1806,6 +2168,193 @@ func (response GetAdminMetrics403JSONResponse) VisitGetAdminMetricsResponse(w ht
 type GetAdminMetrics503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response GetAdminMetrics503JSONResponse) VisitGetAdminMetricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListReportsRequestObject struct {
+	Params AdminListReportsParams
+}
+
+type AdminListReportsResponseObject interface {
+	VisitAdminListReportsResponse(w http.ResponseWriter) error
+}
+
+type AdminListReports200JSONResponse AdminReportList
+
+func (response AdminListReports200JSONResponse) VisitAdminListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListReports400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminListReports400JSONResponse) VisitAdminListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListReports401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListReports401JSONResponse) VisitAdminListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListReports403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminListReports403JSONResponse) VisitAdminListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListReports503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response AdminListReports503JSONResponse) VisitAdminListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResolveReportsRequestObject struct {
+	JobId openapi_types.UUID `json:"job_id"`
+	Body  *AdminResolveReportsJSONRequestBody
+}
+
+type AdminResolveReportsResponseObject interface {
+	VisitAdminResolveReportsResponse(w http.ResponseWriter) error
+}
+
+type AdminResolveReports204Response struct {
+}
+
+func (response AdminResolveReports204Response) VisitAdminResolveReportsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminResolveReports400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminResolveReports400JSONResponse) VisitAdminResolveReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResolveReports401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminResolveReports401JSONResponse) VisitAdminResolveReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResolveReports403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminResolveReports403JSONResponse) VisitAdminResolveReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResolveReports404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminResolveReports404JSONResponse) VisitAdminResolveReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminResolveReports503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response AdminResolveReports503JSONResponse) VisitAdminResolveReportsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2207,6 +2756,200 @@ type GetJob503JSONResponse struct {
 }
 
 func (response GetJob503JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJobApplyKitRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params GetJobApplyKitParams
+}
+
+type GetJobApplyKitResponseObject interface {
+	VisitGetJobApplyKitResponse(w http.ResponseWriter) error
+}
+
+type GetJobApplyKit200JSONResponse ApplyKit
+
+func (response GetJobApplyKit200JSONResponse) VisitGetJobApplyKitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJobApplyKit401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetJobApplyKit401JSONResponse) VisitGetJobApplyKitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJobApplyKit404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetJobApplyKit404JSONResponse) VisitGetJobApplyKitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJobApplyKit409JSONResponse struct{ ProfileRequiredJSONResponse }
+
+func (response GetJobApplyKit409JSONResponse) VisitGetJobApplyKitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProfileRequiredJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJobApplyKit503JSONResponse struct {
+	RankingUnavailableOrPausedJSONResponse
+}
+
+func (response GetJobApplyKit503JSONResponse) VisitGetJobApplyKitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJobReportRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *CreateJobReportJSONRequestBody
+}
+
+type CreateJobReportResponseObject interface {
+	VisitCreateJobReportResponse(w http.ResponseWriter) error
+}
+
+type CreateJobReport201JSONResponse JobReportFiled
+
+func (response CreateJobReport201JSONResponse) VisitCreateJobReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJobReport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateJobReport400JSONResponse) VisitCreateJobReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJobReport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateJobReport401JSONResponse) VisitCreateJobReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJobReport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateJobReport404JSONResponse) VisitCreateJobReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJobReport429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateJobReport429JSONResponse) VisitCreateJobReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooManyRequestsJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateJobReport503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response CreateJobReport503JSONResponse) VisitCreateJobReportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3341,6 +4084,12 @@ type StrictServerInterface interface {
 	// GetAdminMetrics Every figure on the Admin overview: users, weekly activity, AI budget, AWS spend, service rating, job reports, parse unknowns, review queue, source runs and two 30-day series. Aggregates only: no email, job text or review text. Admins only; every call writes admin_audit (`metrics.view`). It stays open while the service is paused.
 	// (GET /v1/admin/metrics)
 	GetAdminMetrics(ctx context.Context, request GetAdminMetricsRequestObject) (GetAdminMetricsResponseObject, error)
+	// AdminListReports Job reports grouped by job (F14): open ones, or the resolved ones (resolved and not a problem). Admin session only.
+	// (GET /v1/admin/reports)
+	AdminListReports(ctx context.Context, request AdminListReportsRequestObject) (AdminListReportsResponseObject, error)
+	// AdminResolveReports Close every open report on a job as resolved or not a problem. Writes `admin_audit` in the same transaction. Admin session only.
+	// (POST /v1/admin/reports/{job_id}/resolve)
+	AdminResolveReports(ctx context.Context, request AdminResolveReportsRequestObject) (AdminResolveReportsResponseObject, error)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
@@ -3353,6 +4102,12 @@ type StrictServerInterface interface {
 	// GetJob One job, with its complete `source` object.
 	// (GET /v1/jobs/{id})
 	GetJob(ctx context.Context, request GetJobRequestObject) (GetJobResponseObject, error)
+	// GetJobApplyKit The Apply kit for one job (F13): what the person meets, what is missing or to confirm, the source's application questions and a short checklist, with the official posting's link. Submits nothing anywhere.
+	// (GET /v1/jobs/{id}/apply-kit)
+	GetJobApplyKit(ctx context.Context, request GetJobApplyKitRequestObject) (GetJobApplyKitResponseObject, error)
+	// CreateJobReport Report a job as wrong (F14). The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs.
+	// (POST /v1/jobs/{id}/reports)
+	CreateJobReport(ctx context.Context, request CreateJobReportRequestObject) (CreateJobReportResponseObject, error)
 	// UpdateJobStatus Set the user's status for a job (F9), from the website or a personal token. Writes only the caller's own row.
 	// (PATCH /v1/jobs/{id}/status)
 	UpdateJobStatus(ctx context.Context, request UpdateJobStatusRequestObject) (UpdateJobStatusResponseObject, error)
@@ -3487,6 +4242,65 @@ func (sh *strictHandler) GetAdminMetrics(w http.ResponseWriter, r *http.Request)
 	}
 }
 
+// AdminListReports operation middleware
+func (sh *strictHandler) AdminListReports(w http.ResponseWriter, r *http.Request, params AdminListReportsParams) {
+	var request AdminListReportsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminListReports(ctx, request.(AdminListReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListReportsResponseObject); ok {
+		if err := validResponse.VisitAdminListReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminResolveReports operation middleware
+func (sh *strictHandler) AdminResolveReports(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	var request AdminResolveReportsRequestObject
+
+	request.JobId = jobId
+
+	var body AdminResolveReportsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminResolveReports(ctx, request.(AdminResolveReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminResolveReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminResolveReportsResponseObject); ok {
+		if err := validResponse.VisitAdminResolveReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RefreshSettings operation middleware
 func (sh *strictHandler) RefreshSettings(w http.ResponseWriter, r *http.Request) {
 	var request RefreshSettingsRequestObject
@@ -3581,6 +4395,66 @@ func (sh *strictHandler) GetJob(w http.ResponseWriter, r *http.Request, id opena
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetJobResponseObject); ok {
 		if err := validResponse.VisitGetJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetJobApplyKit operation middleware
+func (sh *strictHandler) GetJobApplyKit(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetJobApplyKitParams) {
+	var request GetJobApplyKitRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetJobApplyKit(ctx, request.(GetJobApplyKitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetJobApplyKit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetJobApplyKitResponseObject); ok {
+		if err := validResponse.VisitGetJobApplyKitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateJobReport operation middleware
+func (sh *strictHandler) CreateJobReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CreateJobReportRequestObject
+
+	request.Id = id
+
+	var body CreateJobReportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateJobReport(ctx, request.(CreateJobReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateJobReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateJobReportResponseObject); ok {
+		if err := validResponse.VisitCreateJobReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

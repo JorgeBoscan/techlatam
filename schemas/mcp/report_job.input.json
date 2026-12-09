@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/report_job.input.json",
+  "title": "report_job input",
+  "description": "Report a job as wrong. closed and location also remove the job from this user's own lists.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_id",
+    "problem"
+  ],
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "problem": {
+      "enum": [
+        "location",
+        "salary",
+        "seniority",
+        "role",
+        "closed",
+        "duplicate",
+        "other"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

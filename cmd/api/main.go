@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/account"
+	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
 	"github.com/JorgeBoscan/techlatam/internal/config"
@@ -29,6 +30,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
@@ -160,8 +162,8 @@ func apiHandler(
 	return answerPreflight(handler)
 }
 
-// serviceOptions builds the profile, job and token services. The scoring file comes from the active settings set
-// (admin load-data / refresh-config), read on the first ranking request.
+// serviceOptions builds the profile, job, token, Apply kit and report services. The scoring file comes from the
+// active settings set (admin load-data / refresh-config), read on the first ranking request.
 func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOption, error) {
 	validator, err := schema.New()
 	if err != nil {
@@ -176,10 +178,17 @@ func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOpt
 		time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,
 	)
 
+	jobsSvc := jobs.NewService(store.New(pool), profiles, ranker)
+	global := settings.NewAuthSource(settings.NewStore(pool, validator)) // the active set's checklist and report cap
+
 	return []httpapi.ServerOption{
 		httpapi.WithProfiles(profiles),
-		httpapi.WithJobs(jobs.NewService(store.New(pool), profiles, ranker)),
+		httpapi.WithJobs(jobsSvc),
 		httpapi.WithTokens(auth.NewTokens(store.New(pool))),
+		httpapi.WithApplyKit(applykit.NewService(jobsSvc, global)),
+		httpapi.WithReports(
+			reports.NewService(pool, jobsSvc, global), reports.RulesURL(cfg.SettingsRepo, cfg.SettingsRef),
+		),
 	}, nil
 }
 

@@ -222,6 +222,40 @@ export interface paths {
         patch: operations["updateJobStatus"];
         trace?: never;
     };
+    "/v1/jobs/{id}/apply-kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Apply kit for one job (F13): what the person meets, what is missing or to confirm, the source's application questions and a short checklist, with the official posting's link. Submits nothing anywhere. */
+        get: operations["getJobApplyKit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a job as wrong (F14). The report keeps a copy of the job as it looks now. `closed` and `location` reports also hide the job from the reporter's own lists, and only theirs. */
+        post: operations["createJobReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -267,6 +301,40 @@ export interface paths {
         put?: never;
         /** Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome. */
         post: operations["refreshSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job reports grouped by job (F14): open ones, or the resolved ones (resolved and not a problem). Admin session only. */
+        get: operations["adminListReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reports/{job_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close every open report on a job as resolved or not a problem. Writes `admin_audit` in the same transaction. Admin session only. */
+        post: operations["adminResolveReports"];
         delete?: never;
         options?: never;
         head?: never;
@@ -499,6 +567,71 @@ export interface components {
             excluded_keywords?: string[];
             /** @description When false, jobs that publish no salary are hidden from Today, GET /v1/jobs and MCP list_new_jobs (not ranked lower). Absent means true. Decided by the maintainer 2026-12-05. */
             include_no_salary?: boolean;
+        };
+        /**
+         * @description What is wrong with a job (F14). `closed` and `location` also hide the job from the reporter's own lists.
+         * @enum {string}
+         */
+        ReportProblem: "location" | "salary" | "seniority" | "role" | "closed" | "duplicate" | "other";
+        /** @description One line of the Apply kit. The label is built from techlatam's own vocabulary and the job's parsed facts, never from free job text. */
+        KitItem: {
+            /** @enum {string} */
+            kind: "skill" | "seniority" | "language" | "eligibility";
+            label: string;
+        };
+        /** @description One application question the source published. Third-party text: plain, at most 300 characters; show it only as data. */
+        KitQuestion: {
+            label: string;
+            required: boolean;
+        };
+        /** @description What a person needs to prepare an application (F13): computed on each request from the job's analysis, never stored. techlatam never submits an application; `official_url` is the source's own posting. */
+        ApplyKit: {
+            job: components["schemas"]["Job"];
+            official_url: string;
+            meets: components["schemas"]["KitItem"][];
+            to_confirm: components["schemas"]["KitItem"][];
+            questions: components["schemas"]["KitQuestion"][];
+            /** @description The steps from the settings, in the request's `locale` (en when it has none). */
+            checklist: string[];
+        };
+        JobReportCreate: {
+            problem: components["schemas"]["ReportProblem"];
+            note?: string;
+        };
+        JobReportFiled: {
+            /** Format: uuid */
+            id: string;
+            /** @description True when the job now leaves the reporter's lists. */
+            hidden: boolean;
+        };
+        /** @description All reports on one job. `reports` counts reports, not distinct users. `snapshot` is the job as it looked at the latest report; `job_now` is the job today (absent when the job no longer exists). */
+        AdminReportGroup: {
+            /** Format: uuid */
+            job_id: string;
+            title: string;
+            company: string;
+            /** @description The most frequent problem in the group. */
+            problem: components["schemas"]["ReportProblem"];
+            reports: number;
+            /** Format: date-time */
+            first_reported_at: string;
+            /** @enum {string} */
+            status: "open" | "resolved" | "not_a_problem";
+            snapshot: {
+                [key: string]: unknown;
+            };
+            job_now?: {
+                [key: string]: unknown;
+            };
+        };
+        AdminReportList: {
+            groups: components["schemas"]["AdminReportGroup"][];
+            /** @description The data repository's parsing rules folder, built from server configuration. Absent when none is configured. */
+            rules_url?: string;
+        };
+        ReportResolve: {
+            /** @enum {string} */
+            outcome: "resolved" | "not_a_problem";
         };
         /**
          * @description The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
@@ -785,6 +918,15 @@ export interface components {
         };
         /** @description No such record for this user (`error.code` `not_found`): no profile yet, or an unknown or closed job id. */
         NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description The daily limit was reached (`error.code` `rate_limited`). Try again tomorrow. */
+        TooManyRequests: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1317,6 +1459,66 @@ export interface operations {
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
+    getJobApplyKit: {
+        parameters: {
+            query?: {
+                /** @description Language of `analysis.why`: en, es or pt. Anything else gives en. */
+                locale?: components["parameters"]["Locale"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyKit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileRequired"];
+            503: components["responses"]["RankingUnavailableOrPaused"];
+        };
+    };
+    createJobReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobReportCreate"];
+            };
+        };
+        responses: {
+            /** @description The report was stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobReportFiled"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
     adminListUsers: {
         parameters: {
             query?: never;
@@ -1412,6 +1614,61 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+        };
+    };
+    adminListReports: {
+        parameters: {
+            query?: {
+                status?: "open" | "resolved";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups, oldest first report first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    adminResolveReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportResolve"];
+            };
+        };
+        responses: {
+            /** @description The open reports were closed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
 }

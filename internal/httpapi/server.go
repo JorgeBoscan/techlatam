@@ -24,6 +24,9 @@ type Server struct {
 	jobs     JobsService
 	tokens   TokenService
 	account  AccountService
+	kit      KitService
+	reports  ReportsService
+	rulesURL string
 	metrics  AdminMetricsService
 }
 

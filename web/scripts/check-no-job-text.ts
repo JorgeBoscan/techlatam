@@ -202,13 +202,15 @@ export const JOB_TEXT_ALLOWLIST: readonly JobTextAllowlistEntry[] = [
   {
     // `src/types/api.d.ts` -> the generated API client, bundled into the
     // signed-in app's chunks.
-    pattern: /"\/v1\/jobs\/\{id\}(?:\/status)?"/g,
+    pattern: /"\/v1\/jobs\/\{id\}(?:\/status|\/apply-kit|\/reports)?"/g,
     reason:
       "An OpenAPI path template from `/api/openapi.yaml`, carried into the client bundle by the generated " +
       "typed request helper. `{id}` is a route parameter placeholder, so the string is the address of an " +
       "endpoint, not the text of a job. F19 constrains job titles, descriptions and job links on public " +
-      "pages; a route template is none of those. The two templates that exist are spelled out rather than " +
-      "matched by a wildcard, so a third job endpoint is a deliberate re-read of this entry, not a silent pass.",
+      "pages; a route template is none of those. The templates that exist are spelled out rather than " +
+      "matched by a wildcard, so a new job endpoint is a deliberate re-read of this entry, not a silent pass. " +
+      "`/apply-kit` and `/reports` are the F13 apply-kit and F14 job-report endpoints (v0-22): API route " +
+      "templates in the generated client, not job links.",
   },
   {
     // `src/locales/{en,es,pt}/onboarding.json` -> `pastePlaceholder`.

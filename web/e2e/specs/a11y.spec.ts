@@ -179,6 +179,13 @@ test.describe("interactive states (open dialogs and menus)", () => {
     await expect(dialog).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
+
+  test("the Report dialog open on a job's detail", async ({ page }) => {
+    await page.goto(`/en/jobs?id=00000000-0000-4000-8000-000000000009`);
+    await page.getByRole("button", { name: "Report this job" }).click();
+    await expect(page.getByRole("dialog", { name: "Report this job" })).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
 });
 
 // --- Part 3: keyboard traversal of the three most complex screens ---
