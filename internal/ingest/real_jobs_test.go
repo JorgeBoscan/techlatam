@@ -177,7 +177,7 @@ func watchRealDials(t *testing.T) {
 	if realDials.wrapped {
 		return
 	}
-	tr, ok := http.DefaultTransport.(*http.Transport)
+	tr, ok := baseTransport()
 	if !ok || tr.DialContext == nil {
 		t.Fatal("http.DefaultTransport has no dialer to watch")
 	}
@@ -194,6 +194,21 @@ func watchRealDials(t *testing.T) {
 		return conn, err
 	}
 	realDials.wrapped = true
+}
+
+// baseTransport is the *http.Transport under http.DefaultTransport's wrapping
+// layers (sourcetest answers /robots.txt in one).
+func baseTransport() (*http.Transport, bool) {
+	rt := http.DefaultTransport
+	for {
+		u, layered := rt.(interface{ Unwrap() http.RoundTripper })
+		if !layered {
+			break
+		}
+		rt = u.Unwrap()
+	}
+	tr, ok := rt.(*http.Transport)
+	return tr, ok
 }
 
 // takeRealDials returns the addresses recorded so far and forgets them.
@@ -487,7 +502,7 @@ func TestOffRealLoopbackFlagsOtherHosts(t *testing.T) {
 func TestRealDialWatchSeesAnOffLoopbackDial(t *testing.T) {
 	useSourcetestTransport(t)
 	takeRealDials()
-	tr, ok := http.DefaultTransport.(*http.Transport)
+	tr, ok := baseTransport()
 	if !ok {
 		t.Fatal("http.DefaultTransport is not an *http.Transport")
 	}

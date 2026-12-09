@@ -587,9 +587,9 @@ func TestGetOnBrd_CompanyFetch_GoesThroughSharedClient(t *testing.T) {
 // anything in package sourcetest.
 func closeIdleConnections(t *testing.T) {
 	t.Helper()
-	tr, ok := http.DefaultTransport.(*http.Transport)
+	tr, ok := http.DefaultTransport.(interface{ CloseIdleConnections() })
 	if !ok {
-		t.Fatalf("http.DefaultTransport is a %T, want *http.Transport (sourcetest must have installed its interceptor)",
+		t.Fatalf("http.DefaultTransport is a %T, want one that closes idle connections (sourcetest's interceptor)",
 			http.DefaultTransport)
 	}
 	tr.CloseIdleConnections()

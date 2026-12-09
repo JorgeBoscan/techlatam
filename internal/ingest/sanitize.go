@@ -163,6 +163,16 @@ func logLink(link string) string {
 	return cutChars(link, maxLoggedLinkChars)
 }
 
+// logPath is a request path safe to log: its query dropped, plain ASCII, cut
+// to the logged-link length, else the unlogged marker.
+func logPath(path string) string {
+	path, _, _ = strings.Cut(path, "?")
+	if !isPlainASCII(path) {
+		return unloggedLink
+	}
+	return cutChars(path, maxLoggedLinkChars)
+}
+
 // isPlainASCII reports whether every byte of s is a visible ASCII character: no
 // space, no control character, no newline.
 func isPlainASCII(s string) bool {

@@ -158,6 +158,9 @@ type SourceOutcome struct {
 	// failed, never ok.
 	Crashed int
 	Unsaved int
+	// Skipped counts tasks the source's robots.txt refused: never sent,
+	// never a failure, and never trusted for closure.
+	Skipped int
 }
 
 // TargetTrust is one task's verdict: whether its reply succeeded, and
@@ -217,7 +220,7 @@ type adapterSet struct {
 // tasks of each".
 type sourceTally struct {
 	returned, stored, updated, rejected int
-	crashed, unsaved                    int
+	crashed, unsaved, skipped           int
 	anySuccess, anyFailure              bool
 	failures                            []string
 }
@@ -682,8 +685,11 @@ func finishSources(
 		result.Sources = append(result.Sources, SourceOutcome{
 			Source: src, Outcome: outcome, Error: errText,
 			Returned: t.returned, Stored: t.stored, Updated: t.updated, Rejected: t.rejected,
-			Crashed: t.crashed, Unsaved: t.unsaved,
+			Crashed: t.crashed, Unsaved: t.unsaved, Skipped: t.skipped,
 		})
+		if t.skipped > 0 {
+			slog.Info("ingest: run: tasks skipped by robots.txt", "source", src, "skipped", t.skipped)
+		}
 		if t.crashed > 0 || t.unsaved > 0 {
 			slog.Warn("ingest: run: damaged jobs", "source", src, "crashed", t.crashed, "unsaved", t.unsaved)
 		}
@@ -838,10 +844,20 @@ func (a *accumulator) partialFail(task Task, err error) {
 }
 
 // recordFailure marks src's tally as having seen at least one failure
-// and appends the failure text, shared by fail and partialFail.
+// and appends the failure text, shared by fail and partialFail. A request
+// robots.txt refused is a skip instead: counted and logged at INFO, never a
+// failure, so it cannot make the source fail or trip the ingest alarm.
 func (a *accumulator) recordFailure(task Task, err error) {
 	a.mu.Lock()
 	t := a.ensureLocked(task.Source)
+	var refused *source.DisallowedError
+	if errors.As(err, &refused) {
+		t.skipped++
+		a.mu.Unlock()
+		slog.Info("ingest: run: task skipped by robots.txt", "source", task.Source, "target", task.Target,
+			"path", logPath(refused.Path))
+		return
+	}
 	t.anyFailure = true
 	safe := safeErrorText(err)
 	t.failures = append(t.failures, fmt.Sprintf("%s: %s", task, safe))

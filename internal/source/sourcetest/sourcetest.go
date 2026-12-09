@@ -173,6 +173,11 @@ type Reply struct {
 	Delay  time.Duration
 }
 
+type robotsTransport struct {
+	inner  http.RoundTripper
+	bodies map[string]string
+}
+
 // RunContractTests runs every obligation docs/source-adapter-contract.md
 // states against c, serving each fixture through httptest and the real
 // *source.Client c.NewAdapter is given -- never a bare http.Client -- so
@@ -568,11 +573,49 @@ func registerRoute(host, addr string) {
 // stays blocked (NFR-010) even for a host this test binary never heard
 // of.
 func installInterceptor() {
-	http.DefaultTransport = &http.Transport{
+	http.DefaultTransport = Robots(&http.Transport{
 		//nolint:gosec // test-only dialer against local loopback servers
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
 		DialContext:     dial,
+	}, nil)
+}
+
+// Robots wraps rt so every /robots.txt request is answered here, never by a
+// server: with bodies[host] when the host has one, else a 404 (no rules).
+// The client reads each host's robots.txt before its first request, and a
+// test about anything else must see only its own requests.
+func Robots(rt http.RoundTripper, bodies map[string]string) http.RoundTripper {
+	return robotsTransport{inner: rt, bodies: bodies}
+}
+
+// Unwrap returns the transport under the robots.txt layer, for a test that
+// needs the real *http.Transport (to watch its dials, say).
+func (r robotsTransport) Unwrap() http.RoundTripper { return r.inner }
+
+// CloseIdleConnections passes through, so http.Client.CloseIdleConnections
+// and tests that reset connections still reach the real transport.
+func (r robotsTransport) CloseIdleConnections() {
+	if c, ok := r.inner.(interface{ CloseIdleConnections() }); ok {
+		c.CloseIdleConnections()
 	}
+}
+
+func (r robotsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Path != "/robots.txt" {
+		return r.inner.RoundTrip(req)
+	}
+	status := http.StatusOK
+	body, ok := r.bodies[req.URL.Hostname()]
+	if !ok {
+		if _, layered := r.inner.(robotsTransport); layered {
+			return r.inner.RoundTrip(req) // a Robots layer below may know this host
+		}
+		status = http.StatusNotFound
+	}
+	return &http.Response{
+		StatusCode: status, Header: http.Header{}, Request: req,
+		Body: io.NopCloser(strings.NewReader(body)),
+	}, nil
 }
 
 func dial(ctx context.Context, network, addr string) (net.Conn, error) {

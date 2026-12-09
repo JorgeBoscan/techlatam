@@ -251,12 +251,13 @@ func buildTasks(companies []ingest.Company, lim source.Limits) ([]ingest.Task, e
 }
 
 // printSummary prints one line per source naming its outcome and the
-// six counts (T063 step 4) -- a courtesy for an operator watching the
+// seven counts (T063 step 4; skipped: refused by robots.txt) -- a courtesy for an operator watching the
 // terminal; source_runs, not this, is the authority on what happened.
 func printSummary(w io.Writer, result ingest.RunResult) {
 	for _, s := range result.Sources {
-		_, _ = fmt.Fprintf(w, "%-10s %-8s returned=%d stored=%d updated=%d rejected=%d crashed=%d unsaved=%d\n",
-			s.Source, s.Outcome, s.Returned, s.Stored, s.Updated, s.Rejected, s.Crashed, s.Unsaved)
+		_, _ = fmt.Fprintf(w,
+			"%-10s %-8s returned=%d stored=%d updated=%d rejected=%d crashed=%d unsaved=%d skipped=%d\n",
+			s.Source, s.Outcome, s.Returned, s.Stored, s.Updated, s.Rejected, s.Crashed, s.Unsaved, s.Skipped)
 	}
 }
 
