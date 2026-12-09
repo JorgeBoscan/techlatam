@@ -45,7 +45,7 @@ make ingest                                   # collect jobs once, exits 0
 Then, in two more terminals:
 
 ```bash
-make run-api     # http://localhost:8080  (curl localhost:8080/healthz → {"status":"ok","version":"0.3.0","commit":"unknown"}; a built binary gives its short commit)
+make run-api     # http://localhost:8080  (curl localhost:8080/healthz → {"status":"ok","version":"0.4.0","commit":"unknown"}; a built binary gives its short commit)
 make run-mcp     # http://localhost:8081/mcp
 ```
 
