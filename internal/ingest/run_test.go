@@ -13,10 +13,12 @@
 package ingest_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -38,6 +40,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
+	"github.com/JorgeBoscan/techlatam/internal/source/sourcetest"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -553,7 +556,7 @@ func (c *runCounter) leave() {
 func runDialRoutes(t *testing.T, routes map[string]string) {
 	t.Helper()
 	original := http.DefaultTransport
-	http.DefaultTransport = &http.Transport{
+	http.DefaultTransport = sourcetest.Robots(&http.Transport{
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // test-only, local loopback servers
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			host, _, err := net.SplitHostPort(addr)
@@ -566,7 +569,7 @@ func runDialRoutes(t *testing.T, routes map[string]string) {
 			}
 			return (&net.Dialer{}).DialContext(ctx, network, real)
 		},
-	}
+	}, nil)
 	t.Cleanup(func() { http.DefaultTransport = original })
 }
 
@@ -1228,6 +1231,76 @@ func TestRunIngestion_PartialMultiCompanySourceTrustsTheCompanyThatAnswered(t *t
 	}
 	if trustedDown {
 		t.Error("acme-down's trust verdict is true, want false -- its reply failed and must establish no absence")
+	}
+}
+
+// TestRunIngestion_RobotsSkipIsNotAFailure: a company whose board path the
+// host's robots.txt disallows is never requested, is counted as skipped and
+// logged at INFO, stays untrusted for closure, and leaves the source 'ok'
+// with no run error (so the ingest error alarm does not fire).
+func TestRunIngestion_RobotsSkipIsNotAFailure(t *testing.T) {
+	ctx := context.Background()
+	pool := runFreshSchema(ctx, t)
+
+	var blockedHits atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/boards/acme-ok/jobs", runGreenhouseHandler(0, nil, nil))
+	mux.HandleFunc("/v1/boards/acme-blocked/jobs", func(w http.ResponseWriter, _ *http.Request) {
+		blockedHits.Add(1)
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	ghSrv := runServer(t, mux.ServeHTTP)
+	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": ghSrv.Listener.Addr().String()})
+	inner := http.DefaultTransport
+	http.DefaultTransport = sourcetest.Robots(inner, map[string]string{
+		"boards-api.greenhouse.io": "User-agent: TechLatam\nDisallow: /v1/boards/acme-blocked/\n",
+	})
+	t.Cleanup(func() { http.DefaultTransport = inner })
+
+	set, lim := runFixtureSet(t, `
+- name: Acme OK
+  source: greenhouse
+  board: acme-ok
+- name: Acme Blocked
+  source: greenhouse
+  board: acme-blocked
+`, runGreenhouseOnlyLimitsYAML)
+	curated, err := ingest.CompaniesFrom(ctx, store.New(pool), set, lim)
+	if err != nil {
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
+	}
+	tasks, err := ingest.BuildTasks(curated, lim)
+	if err != nil {
+		t.Fatalf("BuildTasks() = %v, want nil", err)
+	}
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	result, runErr := ingest.RunIngestion(ctx, tasks, runDeps(t, lim, pool, time.Now))
+	if runErr != nil {
+		t.Fatalf("RunIngestion() = %v, want nil: a robots skip is not a failure", runErr)
+	}
+	gh := runSourceOutcome(t, result, "greenhouse")
+	if gh.Outcome != "ok" || gh.Skipped != 1 || gh.Error != "" {
+		t.Errorf("greenhouse = outcome %q, skipped %d, error %q; want ok, 1, none", gh.Outcome, gh.Skipped, gh.Error)
+	}
+	if blockedHits.Load() != 0 {
+		t.Errorf("the disallowed board was requested %d time(s), want 0", blockedHits.Load())
+	}
+	for _, target := range result.Targets {
+		if target.Target == "acme-blocked" && target.Trusted {
+			t.Error("a skipped target must stay untrusted, or its jobs would close as missing")
+		}
+	}
+	out := logs.String()
+	if !strings.Contains(out, `"level":"INFO","msg":"ingest: run: task skipped by robots.txt"`) ||
+		!strings.Contains(
+			out,
+			`"target":"acme-blocked"`,
+		) || !strings.Contains(out, `"path":"/v1/boards/acme-blocked/jobs`) {
+		t.Errorf("want an INFO line naming the source, target and path; logs:\n%s", out)
 	}
 }
 

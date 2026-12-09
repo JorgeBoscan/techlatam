@@ -85,6 +85,9 @@ type Client struct {
 	// globalGate is the one run-wide counting semaphore, sized at
 	// Limits.Run.GlobalConcurrency.
 	globalGate chan struct{}
+	// robots holds each configured host's robots.txt, read once per run
+	// (this Client's lifetime) on that host's first request.
+	robots     map[string]*robotsHost
 	httpClient *http.Client
 }
 
@@ -129,6 +132,7 @@ func NewClient(l Limits) *Client {
 		hostGates:  buildHostGates(l),
 		globalGate: make(chan struct{}, l.Run.GlobalConcurrency),
 	}
+	c.robots = buildRobots(c.hostGates)
 	c.httpClient = &http.Client{CheckRedirect: c.checkRedirect}
 	return c
 }
@@ -230,12 +234,18 @@ func (c *Client) JSON(ctx context.Context, sourceKey, rawURL string, body []byte
 }
 
 func (c *Client) send(ctx context.Context, sourceKey string, r request) ([]byte, error) {
-	rawURL := r.url
-	host, err := c.checkAllowed(sourceKey, rawURL)
+	host, err := c.checkAllowed(sourceKey, r.url)
 	if err != nil {
 		return nil, err
 	}
+	if err := c.checkRobots(ctx, sourceKey, host, r.url); err != nil {
+		return nil, err
+	}
+	return c.fetch(ctx, sourceKey, host, r)
+}
 
+// fetch makes r, already allowed, under the gates, rate limit and retries.
+func (c *Client) fetch(ctx context.Context, sourceKey, host string, r request) ([]byte, error) {
 	release, err := c.acquireGates(ctx, sourceKey, host)
 	if err != nil {
 		return nil, err

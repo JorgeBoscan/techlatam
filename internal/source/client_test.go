@@ -60,6 +60,18 @@ type fakeTransport struct {
 	dials  int
 	routes map[string]string // configured hostname -> "127.0.0.1:port"
 	inner  *http.Transport
+	// robots answers each host's /robots.txt here, never dialing: a host
+	// missing from it gets a 404 (no rules), so a test that is not about
+	// robots.txt sees only its own requests.
+	robots     map[string]fakeReply
+	robotsHits int
+}
+
+// fakeReply is a canned reply to a /robots.txt request; status 0 is a
+// network error.
+type fakeReply struct {
+	status int
+	body   string
 }
 
 func newFakeTransport(routes map[string]string) *fakeTransport {
@@ -95,6 +107,22 @@ func (ft *fakeTransport) dial(ctx context.Context, network, addr string) (net.Co
 }
 
 func (ft *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Path == "/robots.txt" {
+		ft.mu.Lock()
+		r, ok := ft.robots[req.URL.Hostname()]
+		ft.robotsHits++
+		ft.mu.Unlock()
+		if !ok {
+			r = fakeReply{status: http.StatusNotFound}
+		}
+		if r.status == 0 {
+			return nil, errors.New("fakeTransport: connection refused")
+		}
+		return &http.Response{
+			StatusCode: r.status, Header: http.Header{}, Request: req,
+			Body: io.NopCloser(strings.NewReader(r.body)),
+		}, nil
+	}
 	return ft.inner.RoundTrip(req)
 }
 
