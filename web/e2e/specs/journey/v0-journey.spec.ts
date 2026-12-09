@@ -79,6 +79,7 @@ for (const viewport of VIEWPORTS) {
     await page.getByTestId("profile-submit").click();
 
     await expect(page).toHaveURL(/\/onboarding\/preferences$/);
+    await page.getByLabel(/country you live in|país donde vives|país onde você mora/i).selectOption("CL");
     await page.getByTestId("preferences-submit").click();
 
     await expect(page).toHaveURL(/\/onboarding\/list$/);

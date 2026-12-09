@@ -1,3 +1,4 @@
+import { isServedCountry } from "@/components/app/forms/onboarding-options";
 import type { components } from "@/types/api";
 
 type Profile = components["schemas"]["profile.v1"];
@@ -166,11 +167,13 @@ function leadershipToApi(state: ProfileFormState): Pick<Profile, "leadership"> {
   };
 }
 
+// A stored country outside the served list shows as "Choose a country" in the select, so it is not sent back either.
 function locationToApi(state: Pick<ProfileFormState, "country" | "city">): Pick<Profile, "location"> {
-  if (!state.country && !state.city) return {};
+  const country = isServedCountry(state.country) ? state.country : undefined;
+  if (!country && !state.city) return {};
   return {
     location: {
-      ...(state.country && { country: state.country }),
+      ...(country && { country }),
       ...(state.city && { city: state.city }),
     },
   };

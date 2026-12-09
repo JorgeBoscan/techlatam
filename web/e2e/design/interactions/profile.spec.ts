@@ -139,6 +139,16 @@ test.describe("Profile: the form", () => {
     await expect(page.getByRole("button", { name: "Remove Healthtech" })).toBeVisible();
   });
 
+  test("Country offers the same countries as onboarding step 2", async ({ page }) => {
+    await open(page, "admin"); // the blank account: step 2 is still open to it
+    const profileCountries = await page.getByLabel("Country", { exact: true }).locator("option").allTextContents();
+    await page.goto("/en/onboarding/preferences");
+    await expect(page.getByLabel("Country you live in")).toBeVisible();
+    const onboardingCountries = await page.getByLabel("Country you live in").locator("option").allTextContents();
+    expect(profileCountries).toEqual(onboardingCountries);
+    expect(profileCountries.length).toBeGreaterThan(7);
+  });
+
   test("the preferences card edits country, work modes, employment types, salary and exclusions", async ({ page }) => {
     await open(page);
     await page.getByLabel("Country", { exact: true }).selectOption({ label: "Chile" });

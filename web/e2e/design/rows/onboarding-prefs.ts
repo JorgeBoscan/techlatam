@@ -4,8 +4,8 @@ import type { ScreenRow } from "../lib/rows";
 import { addTags, openAsBlankAccount } from "./onboarding";
 
 // docs/design/pages/OnboardingPrefs.dc.html: step 2, reached as the blank account. `filled` draws the design's
-// values (Chile, Santiago, Remote, Employee and Contractor, "PHP"); `invalidSalary` is the one error the page can
-// show that the design does not (a native-looking message under the amount, from the design system's Field).
+// values (Chile, Santiago, Remote, Employee and Contractor, "PHP"); `invalidSalary` and `countryRequired` are the two
+// errors the page can show that the design does not (a message under the field, from the design system's Field).
 const open = (page: Page): Promise<void> => openAsBlankAccount(page, "/en/onboarding/preferences");
 
 const row: ScreenRow = {
@@ -42,6 +42,18 @@ const row: ScreenRow = {
         await open(page);
         await page.getByLabel("Minimum salary").fill("lots");
         await expect(page.getByText("The amount must be between")).toBeVisible();
+      },
+    },
+    {
+      name: "countryRequired",
+      prepare: async (page: Page): Promise<void> => {
+        await open(page);
+        await page.getByTestId("preferences-submit").click();
+        await expect(page.getByText("Choose the country you live in.")).toBeVisible();
+        // Continue scrolled the page; back to the top so the sticky header is drawn where the other states draw it.
+        await page.evaluate(() => {
+          window.scrollTo(0, 0);
+        });
       },
     },
   ],

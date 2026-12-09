@@ -1200,7 +1200,7 @@ type PersonalTokenCreated struct {
 
 // Preferences The v0 preference subset (PRD §7, §12.1): plain scalars and string arrays, so unlike Profile this costs no codegen trouble. Every string and array is bounded against denial-of-service-shaped input. Field names follow schemas/profile.v1.json where the concepts overlap (target_titles, seniority, skills, work_modes, domains); deliberate differences are recorded in the WP03 handover note.
 type Preferences struct {
-	// Country ISO 3166-1 alpha-2 country code.
+	// Country ISO 3166-1 alpha-2 country code; one of profile.v1's `location.country` list, or the request is refused with 422 `invalid_profile` naming `/country`.
 	Country          *string   `json:"country,omitempty"`
 	Domains          *[]string `json:"domains,omitempty"`
 	ExcludedKeywords *[]string `json:"excluded_keywords,omitempty"`

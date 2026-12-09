@@ -188,6 +188,7 @@ for (const locale of LOCALES) {
         await expect(page).toHaveURL(stepPreferences);
         await expect(page.getByTestId("onboarding-progress-text")).toHaveText(stepTwoText);
         await assertNoHorizontalScroll(page);
+        await page.getByLabel(/country you live in|país donde vives|país onde você mora/i).selectOption("CL");
         await page.getByTestId("preferences-submit").click();
 
         await expect(page).toHaveURL(stepList);
@@ -221,6 +222,7 @@ for (const locale of LOCALES) {
         await page.getByRole("radio", { name: CONNECT_METHOD_NAME[locale] }).click();
         await page.getByTestId("profile-submit").click();
         await expect(page).toHaveURL(stepPreferences);
+        await page.getByLabel(/country you live in|país donde vives|país onde você mora/i).selectOption("CL");
         await page.getByTestId("preferences-submit").click();
         await page.getByTestId("onboarding-go-to-today").click();
 

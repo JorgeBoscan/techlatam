@@ -119,8 +119,8 @@
       "properties": {
         "country": {
           "type": "string",
-          "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2 country code."
+          "enum": ["AR", "BO", "BR", "CL", "CO", "CR", "CU", "DO", "EC", "GT", "HN", "MX", "NI", "PA", "PE", "PR", "PY", "SV", "UY", "VE"],
+          "description": "ISO 3166-1 alpha-2 code of a country the service serves: the one list the API, the MCP tools and the website's country selects use (web/src/i18n/country-locale.ts is pinned to it by a test). A profile with any other country is refused."
         },
         "city": {
           "type": "string",

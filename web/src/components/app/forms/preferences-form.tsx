@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import type { Dispatch, ReactElement, SetStateAction } from "react";
+import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
 
 import {
@@ -52,20 +52,28 @@ function pick(state: ReturnType<typeof fromServerData>): PreferencesFieldsState 
   };
 }
 
-/** The step's fields: blank until the account's two documents arrive, then what they hold (once, never over edits). */
+/**
+ * The step's fields: blank until the account's two documents arrive, then what they hold (once). A field the user
+ * changed before they arrived keeps the user's value, so a country picked early is not wiped by the prefill.
+ */
 function usePrefilledState(
   profile: Profile | undefined,
   preferences: Preferences | undefined,
-): [PreferencesFieldsState, Dispatch<SetStateAction<PreferencesFieldsState>>] {
+): [PreferencesFieldsState, (patch: Partial<PreferencesFieldsState>) => void] {
   const [state, setState] = useState<PreferencesFieldsState>(() => pick(fromServerData(emptyProfile(), {})));
+  const [edited, setEdited] = useState<Partial<PreferencesFieldsState>>({});
   const [prefilled, setPrefilled] = useState(false);
   useEffect(() => {
     if (!prefilled && profile !== undefined && preferences !== undefined) {
-      setState(pick(fromServerData(profile, preferences)));
+      setState({ ...pick(fromServerData(profile, preferences)), ...edited });
       setPrefilled(true);
     }
-  }, [profile, preferences, prefilled]);
-  return [state, setState];
+  }, [profile, preferences, prefilled, edited]);
+  function update(patch: Partial<PreferencesFieldsState>): void {
+    setState((current) => ({ ...current, ...patch }));
+    if (!prefilled) setEdited((current) => ({ ...current, ...patch }));
+  }
+  return [state, update];
 }
 
 /** The profile document is written only when the account has one or the step collected a field only it can hold. */
@@ -94,9 +102,14 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
   const preferences = usePreferences();
   const updateProfile = useUpdateProfile();
   const updatePreferences = useUpdatePreferences();
-  const [state, setState] = usePrefilledState(profile.data, preferences.data);
+  const [state, update] = usePrefilledState(profile.data, preferences.data);
   const [failed, setFailed] = useState(false);
   const salaryError = salaryProblem(locale, state.salaryAmount);
+  // The country is required (maintainer, 2026-12-09); its message waits for the first submit, so an untouched form
+  // opens without an error.
+  const [submitted, setSubmitted] = useState(false);
+  const countryError =
+    submitted && state.country === "" ? t(locale, "onboarding", "preferences.countryRequired") : undefined;
 
   async function save(): Promise<void> {
     setFailed(false);
@@ -120,7 +133,8 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (salaryError === undefined) void save();
+        setSubmitted(true);
+        if (salaryError === undefined && state.country !== "") void save();
       }}
       className="flex flex-col gap-6"
     >
@@ -133,10 +147,9 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
           locale={locale}
           variant="onboarding"
           state={state}
-          onChange={(patch) => {
-            setState((current) => ({ ...current, ...patch }));
-          }}
+          onChange={update}
           salaryError={salaryError}
+          countryError={countryError}
         />
       </FormCard>
 

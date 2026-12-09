@@ -1,5 +1,9 @@
 import { COUNTRY_LOCALE } from "@/i18n/country-locale";
 import { type Locale, localeToBcp47 } from "@/i18n/locales";
+import type { components } from "@/types/api";
+
+/** A country `profile.v1` accepts (its `location.country` enum, which `COUNTRY_LOCALE` is pinned to by a test). */
+export type ServedCountry = NonNullable<NonNullable<components["schemas"]["profile.v1"]["location"]>["country"]>;
 
 /**
  * The values the onboarding selects offer.
@@ -47,6 +51,11 @@ export const BASIS_OPTIONS = ["gross", "net"] as const;
  * so adding a country stays a one-file data change.
  */
 export const COUNTRY_OPTIONS: readonly string[] = Object.keys(COUNTRY_LOCALE).sort((a, b) => a.localeCompare(b));
+
+/** Whether a code is one the selects offer, and so one the server accepts. */
+export function isServedCountry(code: string): code is ServedCountry {
+  return COUNTRY_OPTIONS.includes(code);
+}
 
 /**
  * Country names in the user's language, from the platform's own CLDR

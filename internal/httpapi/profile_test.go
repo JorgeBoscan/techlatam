@@ -313,6 +313,18 @@ func TestPutPreferences_RoutesCVFieldsThroughTheRule(t *testing.T) {
 	}
 }
 
+func TestPutProfile_CountryOutsideTheServedListIs422(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	rec := f.mustSend(http.StatusUnprocessableEntity, http.MethodPut, "/v1/me/profile",
+		`{"schema":"profile.v1","location":{"country":"US"}}`)
+
+	e := errBody(t, rec).Error
+	if e.Code != "invalid_profile" || e.Fields == nil || strings.Join(*e.Fields, "|") != "/location/country" {
+		t.Fatalf("error = %+v, want invalid_profile naming /location/country", e)
+	}
+}
+
 func TestPutPreferences_InvalidIs422WithWireFieldNames(t *testing.T) {
 	f := newAPI(t, 24*time.Hour)
 

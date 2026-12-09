@@ -484,6 +484,18 @@ func TestInvalidRequestsNameFieldsAndStoreNothing(t *testing.T) {
 			)
 			return err
 		}, []string{"/foo", "/a~1b"}, secret},
+		{"set_profile: a country outside the served list", func() error {
+			_, err := f.svc.SetProfile(
+				context.Background(),
+				f.user,
+				json.RawMessage(`{"schema":"profile.v1","location":{"country":"US"}}`),
+			)
+			return err
+		}, []string{"/location/country"}, ""},
+		{"preferences: a country outside the served list", func() error {
+			_, err := f.svc.PutPreferences(context.Background(), f.user, json.RawMessage(`{"country":"US"}`))
+			return err
+		}, []string{"/country"}, ""},
 		{"set_profile: invalid", func() error {
 			_, err := f.svc.SetProfile(
 				context.Background(),

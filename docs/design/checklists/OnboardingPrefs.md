@@ -2,7 +2,7 @@
 
 Source: `docs/design/pages/OnboardingPrefs.dc.html` (read as text, never rendered). Reference: `docs/design/screenshots/{desktop,phone}-{light,dark}/OnboardingPrefs.png`. Built by WP12. Evidence: `web/e2e/design/out/onboarding-prefs/<state>-<width>[-dark].png`, driven by `web/e2e/design/rows/onboarding-prefs.ts`; interactions in `web/e2e/design/interactions/onboarding-prefs.spec.ts`.
 
-States (images): `default` (the blank account), `filled` (the design's values: Chile, Santiago, Remote, Employee and Contractor, "PHP"), `invalidSalary` (the one error the page can show that the design does not). Each at 390 and 1440, light and dark. Every image was opened and read against the reference.
+States (images): `default` (the blank account), `filled` (the design's values: Chile, Santiago, Remote, Employee and Contractor, "PHP"), `invalidSalary` and `countryRequired` (the two errors the page can show that the design does not). Each at 390 and 1440, light and dark. Every image was opened and read against the reference.
 
 The design source has only the shell's `<sc-if>` set (`acctOpen`, `langOpen`, `menuOpen`) and no state object for the page.
 
@@ -49,6 +49,7 @@ The design source has only the shell's `<sc-if>` set (`acctOpen`, `langOpen`, `m
 | C7 | Exclusions tag field: radius 10, padding 6 / 8, min height 46, placeholder "For example: PHP, crypto, on-call" | `#ob-excl` | default-390 | default-1440 | n/a | pass |
 | C8 | Back, Skip for now, Continue: 48 high, radius 12, 15 / 600 | link styles | default-390 | default-1440 | default-1440-dark | closed (WP15): the site line height is now `normal`, re-measured by the design suite: 50.5 px measured against 48 |
 | C9 | Invalid amount: red message under the field, field outlined | built (the design draws none) | invalidSalary-390 | invalidSalary-1440 | invalidSalary-390-dark | pass (design system Field; the field keeps what was typed) |
+| C10 | No country on Continue: "Choose the country you live in." in red under the select, select outlined in `danger` | built (the design draws none) | countryRequired-390 | countryRequired-1440 | countryRequired-390-dark, countryRequired-1440-dark | pass (design system Field, as C9) |
 
 ## 5. Tokens
 
@@ -65,6 +66,7 @@ The design source has only the shell's `<sc-if>` set (`acctOpen`, `langOpen`, `m
 | ST1 | Blank account: nothing ticked, country unchosen | default | default-390 | default-1440 | default-390-dark | pass (nothing is pre-ticked; unit and e2e tests) |
 | ST2 | Filled as the design draws | filled | filled-390 | filled-1440 | filled-1440-dark | pass |
 | ST3 | An amount outside 0 to 10000000 or not a number | built | invalidSalary-390 | invalidSalary-1440 | invalidSalary-390-dark | pass |
+| ST4 | Continue without a country: the country is required (maintainer, 2026-12-09) | built | countryRequired-390 | countryRequired-1440 | countryRequired-390-dark | pass |
 
 ## 7. Interactions
 
@@ -77,6 +79,7 @@ The design source has only the shell's `<sc-if>` set (`acctOpen`, `langOpen`, `m
 | I5 | Back returns to step 1 | `<a href="Onboarding…">` | n/a | n/a | n/a | pass |
 | I6 | Skip for now leaves for Today | `<a href="TodayEmpty…">` | n/a | n/a | n/a | pass |
 | I7 | Continue saves and goes to step 3; its lead names the chosen country | `<a href="OnboardingList…">` | n/a | n/a | n/a | pass |
+| I8 | Continue without a country stays on step 2, saves nothing and shows the message under the select; choosing a country clears it | built (ST4) | countryRequired-390 | countryRequired-1440 | n/a | pass |
 
 ## 8. Motion
 
@@ -92,7 +95,8 @@ The design source has only the shell's `<sc-if>` set (`acctOpen`, `langOpen`, `m
 | A2 | Check rows are the design's 36 px on a desktop and 44 px on a phone (WP07's `CheckboxRow`, `compact` off at 640 px and below, as Today's filter dialog does) | the responsive e2e (`responsive.spec.ts`, not editable here) fails any phone control whose box is under 44 px; rows touch, so an invisible area could not grow the box. Measured: 83 x 36 at 1440, 83 x 44 at 390; `elementFromPoint` answers the row on its whole box |
 | A3 | "Choose a country" is the first option of a blank account | the design preselects an example country |
 | A4 | Placeholder data: "[amount]" | example |
-| A5 | Country options are the site's own country list, sorted by name in the page's language, not the design's eight | countries are data, not code (AGENTS.md); the design's list is an example |
+| A5 | Country options are the site's own country list, sorted by name in the page's language, not the design's eight | countries are data, not code (AGENTS.md); the design's list is an example. The list is `schemas/profile.v1.json`'s `location.country` enum, which the API and MCP tools enforce; `web/src/i18n/country-locale.ts` is pinned to it by a test |
+| A6 | The country is required: Continue without one shows a message under the select (C10) | maintainer, 2026-12-09; the design draws no required marker, so none is drawn |
 
 ## 10. Backend gaps
 
