@@ -69,29 +69,27 @@ resource "aws_acm_certificate_validation" "custom_domain" {
 # var.custom_domain_name is set, which is what keeps this one resource
 # instead of two.
 #
-# --- The day-6 ordering trap (read before applying in prod) ---------------
+# --- Ordering: the custom domain waits for the apex A record ---------------
 #
 # Cognito refuses to create a custom domain unless an A record already
-# exists for the PARENT domain (the apex, e.g. "techlatam.dev") — WP06's
-# work, not this module's. This module has no way to depend on that
-# record directly: the record lives in a different module's state
-# (WP06's site/DNS module owns the shared zone), and this module takes no
-# zone id and creates no record of its own (same ownership split as
-# WP03's regional certificate). WP09's environment root is where an
-# explicit `depends_on` between the two module calls can be added if the
-# graph ever needs it spelled out; absent that, the ordering is a runbook
-# step (README.md's "Day 6: the custom-domain ordering trap" section,
-# which WP12 lifts verbatim into infra/RUNBOOK.md).
+# exists for the PARENT domain (the apex, e.g. "techlatam.dev"), which the
+# site module owns (its site_a alias record). This module cannot see that
+# record, so the environment root passes a value that exists only after it
+# (var.parent_domain_ready, the record's fqdn) and the precondition below
+# reads it: a reference in a precondition is an ordering edge in
+# Terraform's graph, so the apply creates the apex record first, then this
+# domain, with no depends_on between the two module calls (which would be a
+# cycle, since the site module consumes this module's outputs). The edge is
+# site_a -> this domain; the site distribution's CSP reads only
+# hosted_domain (outputs.tf), which is composed from inputs and so does not
+# wait for this resource. The precondition also fails the plan when a
+# custom domain is set without the input, so the ordering cannot be dropped
+# by accident. It adds no resource, and changes no attribute of this one.
 #
-# What the failure looks like if the order is wrong: this module's own
-# apply fails here, at aws_cognito_user_pool_domain.this — or one step
-# earlier, while aws_acm_certificate_validation.custom_domain above is
-# still waiting on DNS validation records that resolve only once the zone
-# itself is reachable. This mission's offline verification bar (research
-# R1) cannot produce or confirm Cognito's exact error text for a missing
-# apex record — only a real apply against a real pool does that — so this
-# comment states the mechanism and the ordering requirement, not a
-# verified error string.
+# Before this, prod's first apply failed here: hosted_domain read this
+# resource, the distribution's CSP read hosted_domain, and the apex record
+# aliases the distribution, so this domain always ran first and Cognito
+# answered that it could not resolve an A record for the parent domain.
 resource "aws_cognito_user_pool_domain" "this" {
   domain       = var.custom_domain_name != null ? var.custom_domain_name : "${var.name_prefix}-auth"
   user_pool_id = aws_cognito_user_pool.this.id
@@ -100,6 +98,13 @@ resource "aws_cognito_user_pool_domain" "this" {
     ? aws_acm_certificate_validation.custom_domain[0].certificate_arn
     : null
   )
+
+  lifecycle {
+    precondition {
+      condition     = var.custom_domain_name == null || var.parent_domain_ready != null
+      error_message = "custom_domain_name is set but parent_domain_ready is null: pass the site module's apex record fqdn so the Cognito domain is created after the parent domain's A record (Cognito refuses it otherwise)."
+    }
+  }
 }
 
 # --- Why `terraform validate` cannot pass on this module standing alone ---

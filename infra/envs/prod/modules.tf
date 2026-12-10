@@ -22,25 +22,12 @@ module "data" {
 # to "site" below — nowhere else. Both declare configuration_aliases for
 # it (Cognito's and CloudFront's certificates must be issued there).
 #
-# Day-6 ordering trap (constraint 6, auth/README.md): Cognito refuses to
-# create a custom domain unless an A record already exists for the
-# PARENT domain — "site" module's site_a/site_aaaa records below, not
-# anything in this call. This module has no input this root can use to
-# express that as a genuine Terraform dependency without creating a
-# cycle (verified: "site" already needs this module's
-# custom_domain_cloudfront_distribution* outputs for its own auth_a
-# alias record, so a module-level depends_on in either direction between
-# "auth" and "site" fails terraform validate with "Error: Cycle" — the
-# same shape proven for constraint 1 in modules.tf's "api" call, kept in
-# this work package's handover note). infra/modules/site has no output
-# derived from site_a/site_aaaa to thread through instead (confirmed by
-# reading infra/modules/site/outputs.tf in full) — adding one is a site
-# module change, outside this work package's owned_files. The ordering
-# is therefore a runbook step, not a Terraform dependency: apply this
-# environment root once, confirm the apex A/AAAA record resolves
-# publicly, THEN apply again if this module's custom domain failed on
-# the first pass (infra/RUNBOOK.md, WP12, lifts auth/README.md's "Day 6:
-# the custom-domain ordering trap" verbatim).
+# Day-6 ordering (auth/README.md): Cognito refuses to create a custom
+# domain unless an A record already exists for the PARENT domain, the
+# "site" module's site_a below. A module-level depends_on between "auth" and
+# "site" is a cycle ("site" consumes this module's outputs), so the order
+# is carried by data instead: parent_domain_ready below receives site_a's
+# fqdn and the Cognito domain reads it, so one apply creates site_a first.
 module "auth" {
   source = "../../modules/auth"
   providers = {
@@ -56,6 +43,11 @@ module "auth" {
 
   # Prod's real custom sign-in domain (ARCHITECTURE §20, line 298).
   custom_domain_name = local.auth_domain_name
+
+  # Orders the Cognito domain after the apex A record Cognito requires
+  # first (modules/auth/domain.tf). One normal apply works; no depends_on
+  # between the module calls, which would be a cycle.
+  parent_domain_ready = module.site.apex_record_fqdn
 }
 
 module "cost" {
@@ -163,6 +155,7 @@ module "ingest" {
   name_prefix                    = local.name_prefix
   tags                           = local.tags
   schedule_expression            = var.ingest_schedule_expression
+  schedule_enabled               = var.ingest_schedule_enabled
   memory_size                    = var.ingest_memory_size
   timeout                        = var.ingest_timeout
   reserved_concurrent_executions = var.ingest_reserved_concurrent_executions

@@ -51,6 +51,10 @@ module "site" {
   auth_target_domain_name             = null
   auth_target_hosted_zone_id          = null
   auth_certificate_validation_records = {}
+
+  # Dev gate (v0-39): Basic auth, robots.txt and noindex on this site only
+  # (dev_gate.tf). Prod passes null here. Allowlisted in parity-check.sh.
+  basic_auth = { username = local.site_basic_auth_username, password = random_password.site_basic_auth.result }
 }
 
 module "deploy_identity" {

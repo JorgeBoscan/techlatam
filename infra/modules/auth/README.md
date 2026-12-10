@@ -41,8 +41,8 @@ Read this before applying anywhere. The loop:
 
 WP12's runbook lifts this exact five-step sequence into `infra/RUNBOOK.md`
 as its own numbered step; nothing here needs to change for that to work.
-In prod, step 3 has its own prerequisite — see "Day 6: the custom-domain
-ordering trap" below, which must happen first.
+In prod, step 3 has its own prerequisite, which the module orders itself —
+see "Day 6: the custom-domain ordering" below.
 
 ## A missing parameter fails the apply, naming the parameter — by design
 
@@ -129,30 +129,33 @@ regional certificate. Do not "simplify" the two certificates to match
 each other; they sit in front of two different AWS services with two
 different certificate-region rules.
 
-**Day 6: the custom-domain ordering trap.** Cognito refuses to create a
+**Day 6: the custom-domain ordering.** Cognito refuses to create a
 custom domain unless an **A record already exists for the parent
-domain** (the apex, e.g. `techlatam.dev` — WP06's work, a different
-module's resource, not this one's). This module cannot depend on that
-record directly (no zone id, no record creation here — same ownership
-split as WP03's regional certificate), so the order matters and nothing
-in this module's own graph enforces it:
+domain** (the apex, e.g. `techlatam.dev`), which is the site module's
+`site_a` record, a different module's resource. This module has no zone
+id and creates no record (same ownership split as WP03's regional
+certificate), and a `depends_on` between the two module calls would be a
+cycle, because the site module consumes this module's outputs. So:
 
-1. WP06's apex `A`/`ALIAS` record for the environment's domain must
-   already exist and be resolvable **before** this module is applied in
-   prod.
-2. Only then apply this module (through WP09's environment root).
+- `parent_domain_ready` (optional string, null in dev) takes a value that
+  exists only after the apex record does: the environment roots pass the
+  site module's `apex_record_fqdn`.
+- `aws_cognito_user_pool_domain.this` reads it in a `precondition`
+  (`domain.tf`). A reference in a precondition is an ordering edge, so the
+  apply creates `site_a` first and the Cognito domain after it. The same
+  precondition fails the plan if a custom domain is set without the input.
+  It adds no resource and changes no attribute.
+- `hosted_domain` (`outputs.tf`) is composed from `custom_domain_name`
+  (prod) or `<name_prefix>-auth` and the region (dev), never read from the
+  pool domain resource. The site distribution's CSP takes this output, and
+  `site_a` aliases the distribution; reading the resource would make the
+  graph `site_a -> distribution -> CSP -> hosted_domain -> Cognito domain
+  -> site_a`, a cycle. This is what blocked prod's first apply before: the
+  Cognito domain always ran first and Cognito could not resolve the parent
+  domain's A record.
 
-**What the failure looks like if the order is wrong:** this mission's
-offline verification bar (research R1) never applies anything for real,
-so this README cannot quote Cognito's exact error text from a live
-apply — only state the mechanism. The apply fails somewhere in this
-module's own domain resolution (`aws_acm_certificate_validation.custom_domain`
-waiting on DNS validation records that cannot resolve because the zone
-isn't reachable yet, or `aws_cognito_user_pool_domain.this` itself
-rejecting the custom domain outright) — not a successful apply that
-silently omits sign-in. WP12's runbook should lift this exact two-step
-ordering, verbatim, as its own numbered step before "apply the auth
-module in prod."
+The resulting order is `site_a` -> Cognito domain, and the CSP waits only
+for inputs. One normal `terraform apply` of the root works.
 
 **A limitation this mission's offline bar cannot get around:** plain
 `terraform validate` run directly on this module directory (as its own

@@ -35,20 +35,23 @@ output "hosted_domain" {
     (ARCHITECTURE §20.3; README.md's chicken-and-egg section names this
     output explicitly). Its SHAPE depends on the environment: when
     var.custom_domain_name is set (prod), this is that custom hostname
-    directly, e.g. "auth.techlatam.dev" — the pool domain resource's own
-    `domain` attribute already is the full hostname for a custom domain.
-    When it is null (dev), this composes the default Cognito prefix
-    hostname, <prefix>.auth.<region>.amazoncognito.com, because the pool
-    domain resource exposes no attribute with the full hostname for a
-    prefix domain. Re-reading this output after every environment's
-    redirect-URI step is required (T023's ordering loop), not optional —
-    the two environments' values are shaped differently, not just valued
-    differently.
+    directly, e.g. "auth.techlatam.dev". When it is null (dev), this
+    composes the default Cognito prefix hostname,
+    <prefix>.auth.<region>.amazoncognito.com, from the same inputs the
+    pool domain resource is built from (its `domain` is
+    "<name_prefix>-auth"). Both are composed from inputs, never read from
+    aws_cognito_user_pool_domain.this: the site distribution's CSP takes
+    this output, and the pool domain must wait for the apex record the
+    distribution's alias record provides (domain.tf), so reading the
+    resource here would be a dependency cycle. Re-reading this output
+    after every environment's redirect-URI step is required (T023's
+    ordering loop), not optional — the two environments' values are
+    shaped differently, not just valued differently.
   EOT
   value = (
     var.custom_domain_name != null
-    ? aws_cognito_user_pool_domain.this.domain
-    : "${aws_cognito_user_pool_domain.this.domain}.auth.${var.region}.amazoncognito.com"
+    ? var.custom_domain_name
+    : "${var.name_prefix}-auth.auth.${var.region}.amazoncognito.com"
   )
 }
 

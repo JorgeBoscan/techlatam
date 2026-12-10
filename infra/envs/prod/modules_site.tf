@@ -60,6 +60,10 @@ module "site" {
   auth_target_domain_name             = module.auth.custom_domain_cloudfront_distribution
   auth_target_hosted_zone_id          = module.auth.custom_domain_cloudfront_distribution_zone_id
   auth_certificate_validation_records = module.auth.custom_domain_certificate_validation_records
+
+  # Dev-only gate (v0-39): off here, so prod's function code and headers
+  # policy are exactly what they were.
+  basic_auth = null
 }
 
 module "deploy_identity" {

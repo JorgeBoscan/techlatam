@@ -152,3 +152,9 @@ variable "refresh_token_validity_days" {
   description = "Refresh token validity, in days."
   default     = 30
 }
+
+variable "parent_domain_ready" {
+  type        = string
+  description = "Any value that exists only once the parent domain's A record does, e.g. the site module's apex record fqdn. Cognito refuses to create a custom domain until that record resolves, and this module cannot see another module's records, so the environment root passes it here: the pool domain then waits for the record (a reference in its precondition is an ordering edge) and its precondition fails the plan when a custom domain is set without it. Set in both roots (same argument, for parity); harmless in dev, which has no custom domain. Used for ordering only; its value is not read."
+  default     = null
+}

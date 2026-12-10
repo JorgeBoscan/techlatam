@@ -49,6 +49,20 @@ resource "aws_cloudfront_response_headers_policy" "site" {
       override     = true
     }
   }
+
+  # Dev gate only (var.basic_auth): tell crawlers not to index anything that
+  # gets past the gate. No block at all when the gate is off, so prod's
+  # policy is unchanged.
+  dynamic "custom_headers_config" {
+    for_each = local.dev_gate ? [1] : []
+    content {
+      items {
+        header   = "X-Robots-Tag"
+        value    = "noindex, nofollow"
+        override = true
+      }
+    }
+  }
 }
 
 # This policy is attached only to the default behaviour (cloudfront.tf).
