@@ -200,3 +200,18 @@ variable "auth_certificate_validation_records" {
   description = "infra/modules/auth's custom_domain_certificate_validation_records output — empty map in dev (where that module creates no certificate at all), one entry in prod. Not a secret (C-006)."
   default     = {}
 }
+
+variable "basic_auth" {
+  type = object({
+    username = string
+    password = string
+  })
+  description = "Dev-only gate, off (null) by default and never set in prod. When set, the site's CloudFront Function answers /robots.txt with Disallow: / and 401s every other request without this HTTP Basic credential, and the response-headers policy adds X-Robots-Tag: noindex, nofollow. Only the SHA-256 of the full Authorization header value reaches the function code, never the password."
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition     = var.basic_auth == null ? true : (var.basic_auth.username != "" && !strcontains(var.basic_auth.username, ":") && length(var.basic_auth.password) >= 16)
+    error_message = "basic_auth.username must be non-empty and contain no \":\", and basic_auth.password must be at least 16 characters."
+  }
+}

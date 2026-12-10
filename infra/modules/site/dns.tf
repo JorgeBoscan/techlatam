@@ -164,12 +164,9 @@ resource "aws_route53_record" "auth_a" {
 }
 
 # Cognito refuses to create the custom domain unless an A record already
-# exists for the PARENT domain — site_a above, not this one — so this
-# resource (and site_a) must apply before WP05's domain.tf does. That is
-# a WP09 ordering decision (an explicit depends_on between the two
-# module calls), not something this module's own graph can express
-# across module boundaries. README.md's "Day 6" section states this for
-# WP12 to lift into the runbook.
+# exists for the PARENT domain — site_a above, not this one. outputs.tf's
+# apex_record_fqdn hands site_a's fqdn to the auth module, whose Cognito
+# domain waits for it (infra/modules/auth/README.md, "Day 6").
 resource "aws_route53_record" "auth_certificate_validation" {
   provider = aws.us_east_1
 

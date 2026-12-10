@@ -61,21 +61,6 @@ resource "aws_acm_certificate_validation" "site" {
 # ceiling (infra/modules/README.md's Size section sanctions the split).
 # It is attached below as aws_cloudfront_response_headers_policy.site.
 
-# --- Trailing slash (WP14, FR-007) ------------------------------------------
-#
-# Pages are stored under short keys (en/faq), so /en/faq/ names no object.
-# This viewer-request function drops one trailing slash. CloudFront
-# Functions are free at this volume (no paid resource).
-resource "aws_cloudfront_function" "trailing_slash" {
-  provider = aws.us_east_1
-
-  name    = "${var.name_prefix}-trailing-slash"
-  comment = "Drop one trailing slash so /en/faq/ finds the object en/faq"
-  runtime = "cloudfront-js-2.0"
-  publish = true
-  code    = file("${path.module}/functions/trailing-slash.js")
-}
-
 # --- The distribution: one origin, the bucket (T026, research R5 rewrite) --
 #
 # CloudFront is not in front of the API or MCP surfaces. The original

@@ -35,9 +35,10 @@
 # value by definition (research R1) — so that property is NOT asserted
 # here; idp.tf's no-try/no-coalesce rule and WP12's runbook step are its
 # only guards (see README.md). It also cannot exercise the day-6
-# ordering trap (the apex A record existing before Cognito accepts a
-# custom domain) — domain.tf's comment and README.md's runbook section
-# are what name that, not a test here.
+# ordering (the apex A record existing before Cognito accepts a custom
+# domain) at apply time — domain.tf's comment and README.md name the
+# mechanism; a run below checks the precondition that carries the edge,
+# and the environment roots' validate and tests prove there is no cycle.
 #
 # Both the default and the us_east_1-aliased mock providers must be
 # declared, in every run, even dev_fixture where no resource actually
@@ -222,6 +223,10 @@ run "prod_fixture_control" {
     region             = "us-east-2"
     public_hostname    = "techlatam.dev"
     custom_domain_name = "auth.example-fixture.test"
+
+    # The site module's apex A record (the root passes its fqdn); any string
+    # stands in for it here.
+    parent_domain_ready = "techlatam.dev"
   }
 
   override_data {
@@ -329,3 +334,43 @@ run "prod_fixture_control" {
 # simply not input-driven and therefore has no meaningful "different
 # fixture, different expected value" pairing the way the parameter-path
 # and provider_details assertions above do.
+
+# --- The custom domain waits for the parent domain's A record (v0-39) ------
+
+run "custom_domain_requires_parent_domain_record" {
+  command = plan
+
+  variables {
+    name_prefix        = "tl-prod"
+    env                = "prod"
+    region             = "us-east-2"
+    public_hostname    = "techlatam.dev"
+    custom_domain_name = "auth.example-fixture.test"
+  }
+
+  override_data {
+    target = data.aws_ssm_parameter.google_client_id
+    values = { value = "fake-client-id-prod" }
+  }
+  override_data {
+    target = data.aws_ssm_parameter.google_client_secret
+    values = { value = "mock-google-secret-for-prod-fixture" }
+  }
+  override_resource {
+    target          = aws_acm_certificate.custom_domain[0]
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/33333333-3333-3333-3333-333333333333"
+      domain_validation_options = [{
+        domain_name           = "auth.example-fixture.test"
+        resource_record_name  = "_fixture.auth.example-fixture.test."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  expect_failures = [
+    aws_cognito_user_pool_domain.this,
+  ]
+}

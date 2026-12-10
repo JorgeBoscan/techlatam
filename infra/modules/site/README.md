@@ -135,14 +135,15 @@ Prod's Cognito custom domain (`auth.<domain>`, WP05's `auth` module)
 refuses to create at all unless an A record already exists for the
 **parent** domain — the apex, e.g. `techlatam.dev` — which is this
 module's `aws_route53_record.site_a`, not anything in the `auth`
-module. **`site_a` (and `site_aaaa`) must apply before WP05's
-`aws_cognito_user_pool_domain` resource does.** This module has no way
-to express that ordering across the module boundary either; it is a
-WP09 environment-root decision (an explicit `depends_on` between the
-two module calls), the same shape as the certificate-wait ordering
-above. WP12's runbook should lift this verbatim: if a prod apply fails
-or hangs on the Cognito custom domain, check that the apex A record
-already exists in the shared zone before investigating anything else.
+module. **`site_a` must apply before WP05's `aws_cognito_user_pool_domain`
+resource does.** The `apex_record_fqdn` output (`site_a`'s fqdn) carries that
+ordering across the module boundary: the environment roots pass it to the
+`auth` module's `parent_domain_ready`, whose Cognito domain reads it in a
+precondition, so one normal apply creates `site_a` first. A `depends_on`
+between the module calls would be a cycle (this module consumes `auth`'s
+outputs). See `infra/modules/auth/README.md`'s "Day 6" section. If a prod
+apply still fails on the Cognito custom domain, check that the apex A record
+exists in the shared zone before investigating anything else.
 
 ## Nameservers not yet delegated: the apply waits, it does not fail
 
@@ -218,6 +219,26 @@ curl -s  https://<site>/en/faq/ | cmp - <(curl -s https://<site>/en/faq) && echo
 curl -sI https://<site>/en/nope    # 404
 curl -sI https://<site>/en/nope/   # 404
 ```
+
+## Dev gate (v0-39)
+
+`var.basic_auth` (`{ username, password }`, sensitive, default `null`) turns on a browser password for the website. Only
+dev sets it; prod passes `null` and nothing in prod's plan changes: with it off, `function.tf` keeps the function code
+and comment exactly as before (`functions/trailing-slash.js`) and `headers.tf` adds no custom headers.
+
+With it on, the one viewer-request function (CloudFront allows one per behaviour) is rendered from
+`functions/dev-gate.js.tftpl`, which includes `trailing-slash.js` with its handler renamed so the slash rule is not copied:
+
+- `/robots.txt` answers 200 `User-agent: *` / `Disallow: /` first, without the password.
+- Any other request without the right `Authorization: Basic ...` header gets 401 with
+  `WWW-Authenticate: Basic realm="techlatam dev", charset="UTF-8"`.
+- The right credential reaches the slash rule unchanged.
+- The response-headers policy adds `X-Robots-Tag: noindex, nofollow` (a `dynamic` block, empty when off).
+
+Only the SHA-256 of the full header value reaches the function code, never the password (`site.tftest.hcl` checks this).
+`functions/dev-gate.test.js` runs the rendered function in a bare VM; `functions/dev_gate_test.go` runs it under
+`make test`. The API and MCP hosts are plain Route 53 aliases to the regional gateway and are not behind this
+distribution, so they are not gated.
 
 ## What this module deliberately excludes, and why (C-007, §16)
 

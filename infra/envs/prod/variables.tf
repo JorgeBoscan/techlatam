@@ -154,3 +154,9 @@ variable "settings_ref" {
   description = "The branch or tag of settings_repo the refresh reads."
   default     = "main"
 }
+
+variable "ingest_schedule_enabled" {
+  type        = bool
+  description = "Manual lever for the daily ingest: false sets the EventBridge schedule to DISABLED without destroying the function. The maintainer sets it in the private tfvars; not the spend kill switch (ARCHITECTURE §16). Default true leaves the schedule running."
+  default     = true
+}

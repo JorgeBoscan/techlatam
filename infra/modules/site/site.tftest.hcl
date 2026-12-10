@@ -708,3 +708,168 @@ run "auth_inputs_must_travel_together" {
     var.auth_target_hosted_zone_id,
   ]
 }
+
+# --- Dev gate (v0-39): off by default, on only when basic_auth is set -------
+#
+# The off path is prod's: the function code must be the original file
+# byte for byte, the comment unchanged and no custom headers, so prod's plan
+# shows no change. The on path holds the hash of the credential and never the
+# password.
+
+run "gate_off_is_prod_unchanged" {
+  command = plan
+
+  variables {
+    name_prefix     = "tl-prod"
+    public_hostname = "techlatam.dev"
+    hosted_zone_id  = "Z2EXAMPLE00000B"
+
+    api_domain_name           = "api.techlatam.dev"
+    api_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
+    api_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
+    mcp_domain_name           = "mcp.techlatam.dev"
+    cognito_domain_name       = "auth.techlatam.dev"
+    mcp_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
+    mcp_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
+
+    api_certificate_validation_records = {}
+  }
+
+  override_resource {
+    target          = aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/77777777-7777-7777-7777-777777777777"
+      domain_validation_options = [{
+        domain_name           = "techlatam.dev"
+        resource_record_name  = "_fixture-site.techlatam.dev."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  assert {
+    condition     = aws_cloudfront_function.trailing_slash.code == file("${path.module}/functions/trailing-slash.js")
+    error_message = "with the gate off the function code must be trailing-slash.js byte for byte, or prod's plan changes"
+  }
+  assert {
+    condition     = aws_cloudfront_function.trailing_slash.comment == "Drop one trailing slash so /en/faq/ finds the object en/faq"
+    error_message = "with the gate off the function comment must be today's, or prod's plan changes"
+  }
+  assert {
+    condition     = length(aws_cloudfront_response_headers_policy.site.custom_headers_config) == 0
+    error_message = "with the gate off the headers policy must carry no custom headers"
+  }
+}
+
+run "gate_on_hash_only_and_noindex" {
+  command = plan
+
+  variables {
+    name_prefix     = "tl-dev"
+    public_hostname = "dev.techlatam.dev"
+    hosted_zone_id  = "Z1EXAMPLE00000A"
+
+    basic_auth = {
+      username = "techlatam"
+      password = "example-fake-password-for-tests"
+    }
+
+    api_domain_name           = "api.dev.techlatam.dev"
+    api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+    mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "tl-dev-auth.auth.us-east-2.amazoncognito.com"
+    mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+
+    api_certificate_validation_records = {}
+  }
+
+  override_resource {
+    target          = aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/88888888-8888-8888-8888-888888888888"
+      domain_validation_options = [{
+        domain_name           = "dev.techlatam.dev"
+        resource_record_name  = "_fixture-site.dev.techlatam.dev."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  assert {
+    condition     = strcontains(aws_cloudfront_function.trailing_slash.code, sha256("Basic ${base64encode("techlatam:example-fake-password-for-tests")}"))
+    error_message = "the function code must hold the SHA-256 of the expected Authorization header value"
+  }
+  assert {
+    condition     = !strcontains(aws_cloudfront_function.trailing_slash.code, "example-fake-password-for-tests")
+    error_message = "the function code must never contain the password"
+  }
+  assert {
+    condition     = !strcontains(aws_cloudfront_function.trailing_slash.code, base64encode("techlatam:example-fake-password-for-tests"))
+    error_message = "the function code must never contain the base64 credential"
+  }
+  assert {
+    condition     = strcontains(aws_cloudfront_function.trailing_slash.code, "trailingSlash(")
+    error_message = "the gate must compose the trailing-slash rule, not drop it"
+  }
+  assert {
+    condition     = length(aws_cloudfront_function.trailing_slash.comment) <= 128
+    error_message = "a CloudFront Function comment is at most 128 characters"
+  }
+  assert {
+    condition     = one(one(aws_cloudfront_response_headers_policy.site.custom_headers_config).items).header == "X-Robots-Tag"
+    error_message = "the gate must add the X-Robots-Tag header"
+  }
+  assert {
+    condition     = one(one(aws_cloudfront_response_headers_policy.site.custom_headers_config).items).value == "noindex, nofollow"
+    error_message = "the X-Robots-Tag value must be noindex, nofollow"
+  }
+}
+
+run "gate_username_with_colon_rejected" {
+  command = plan
+
+  variables {
+    name_prefix     = "tl-dev"
+    public_hostname = "dev.techlatam.dev"
+    hosted_zone_id  = "Z1EXAMPLE00000A"
+
+    basic_auth = {
+      username = "tech:latam"
+      password = "example-fake-password-for-tests"
+    }
+
+    api_domain_name           = "api.dev.techlatam.dev"
+    api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+    mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "tl-dev-auth.auth.us-east-2.amazoncognito.com"
+    mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+
+    api_certificate_validation_records = {}
+  }
+
+  override_resource {
+    target          = aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/99999999-9999-9999-9999-999999999999"
+      domain_validation_options = [{
+        domain_name           = "dev.techlatam.dev"
+        resource_record_name  = "_fixture-site.dev.techlatam.dev."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  expect_failures = [
+    var.basic_auth,
+  ]
+}

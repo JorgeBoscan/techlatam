@@ -38,6 +38,14 @@ terraform {
       source  = "hashicorp/archive"
       version = "2.8.1"
     }
+
+    # v0-39: generates the dev gate's browser password (dev_gate.tf). Dev
+    # only: prod has no gate and so no random resource. HashiCorp-signed,
+    # takes no credential and no region. Exact pin, like the others.
+    random = {
+      source  = "hashicorp/random"
+      version = "3.9.1" # exact pin; bump only via Dependabot
+    }
   }
 
   # Terraform state lives in a private, encrypted, versioned S3 bucket,

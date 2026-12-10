@@ -172,10 +172,18 @@ fi
 # step), neither of which has anything to output in dev.
 OUTPUT_EXCEPTIONS_PROD_ONLY=("hosted_zone_id" "hosted_zone_name_servers")
 
+# The dev gate's credential (v0-39): only dev generates and gates with it,
+# prod's site has no gate, so there is nothing to output there. The password
+# output is sensitive (both live in envs/dev/dev_gate.tf); neither output is ever echoed here.
+OUTPUT_EXCEPTIONS_DEV_ONLY=("site_basic_auth_username" "site_basic_auth_password")
+
 dev_outs="$(grep -h -oE '^output "[^"]+"' $(tf_files "$DEV_ROOT") | sed -E 's/^output "([^"]+)"$/\1/' | sort -u)"
 prod_outs="$(grep -h -oE '^output "[^"]+"' $(tf_files "$PROD_ROOT") | sed -E 's/^output "([^"]+)"$/\1/' | sort -u)"
 
 dev_only_outs="$(comm -23 <(echo "$dev_outs") <(echo "$prod_outs"))"
+for e in "${OUTPUT_EXCEPTIONS_DEV_ONLY[@]}"; do
+  dev_only_outs="$(comm -23 <(echo "$dev_only_outs") <(echo "$e"))"
+done
 prod_only_outs="$(comm -13 <(echo "$dev_outs") <(echo "$prod_outs"))"
 
 unexplained_prod_only_outs="$prod_only_outs"
@@ -184,7 +192,7 @@ for e in "${OUTPUT_EXCEPTIONS_PROD_ONLY[@]}"; do
 done
 
 if [[ -z "$dev_only_outs" && -z "$unexplained_prod_only_outs" ]]; then
-  pass "output names: identical, except the allowlisted hosted-zone exception (prod-only: ${OUTPUT_EXCEPTIONS_PROD_ONLY[*]})"
+  pass "output names: identical, except the allowlisted exceptions (prod-only: ${OUTPUT_EXCEPTIONS_PROD_ONLY[*]}; dev-only: ${OUTPUT_EXCEPTIONS_DEV_ONLY[*]})"
 else
   [[ -n "$dev_only_outs" ]] && fail "output(s) declared in dev only, not allowlisted: $dev_only_outs"
   [[ -n "$unexplained_prod_only_outs" ]] && fail "output(s) declared in prod only, not allowlisted: $unexplained_prod_only_outs"
@@ -225,6 +233,9 @@ VALUE_ALLOWLIST=(
   '^auth_target_domain_name[[:space:]]*='
   '^auth_target_hosted_zone_id[[:space:]]*='
   '^auth_certificate_validation_records[[:space:]]*='
+  # Dev gate (v0-39): dev passes the generated credential, prod passes
+  # null (no gate on prod's site, so prod's plan does not change).
+  '^basic_auth[[:space:]]*='
 )
 
 any_value_diff=0

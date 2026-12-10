@@ -27,6 +27,11 @@ output "schedule_rule_arn" {
   value       = aws_cloudwatch_event_rule.schedule.arn
 }
 
+output "schedule_state" {
+  description = "State of the EventBridge rule, ENABLED or DISABLED (the schedule_enabled switch). Consumer: the environment roots' tests, which check ingest_schedule_enabled reaches this module."
+  value       = aws_cloudwatch_event_rule.schedule.state
+}
+
 output "environment_variables" {
   description = "The function's environment variables (never secrets, C-006); exposed so the environment root's tests can assert the parameter name it reads."
   value       = var.environment_variables

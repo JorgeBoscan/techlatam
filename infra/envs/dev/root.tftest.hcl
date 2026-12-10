@@ -27,6 +27,7 @@ mock_provider "aws" {
   alias = "us_east_1"
 }
 mock_provider "neon" {}
+mock_provider "random" {}
 
 variables {
   public_hostname   = "dev.example.test"
@@ -50,6 +51,13 @@ override_resource {
 override_resource {
   target = module.data.neon_endpoint.this
   values = { id = "example-endpoint-00000000" }
+}
+# The generated dev-gate password is unknown until apply; a fixed fake one lets
+# the plan-time assertions read the function code that is derived from it.
+override_resource {
+  target          = random_password.site_basic_auth
+  override_during = plan
+  values          = { result = "example-fake-password-for-tests" }
 }
 override_data {
   target = module.data.data.aws_caller_identity.current
@@ -405,5 +413,43 @@ run "ingest_runs_on_aws" {
   assert {
     condition     = var.ingest_reserved_concurrent_executions == 1
     error_message = "dev ingest must reserve one execution so its schedule runs"
+  }
+}
+
+# Dev gate (v0-39): the website carries a Basic-auth gate and noindex, the
+# function holds only the credential's hash, and the ingest schedule runs by
+# default.
+run "dev_gate_on_and_ingest_schedule_enabled" {
+  command = plan
+
+  assert {
+    condition     = module.ingest.schedule_state == "ENABLED"
+    error_message = "dev's ingest schedule must run by default (ingest_schedule_enabled defaults to true)"
+  }
+  assert {
+    condition     = module.site.trailing_slash_function_code != file("${path.module}/../../modules/site/functions/trailing-slash.js")
+    error_message = "dev's site function must carry the gate, not the bare trailing-slash code"
+  }
+  assert {
+    condition     = module.site.custom_response_headers == ["X-Robots-Tag: noindex, nofollow"]
+    error_message = "dev's website must answer with X-Robots-Tag: noindex, nofollow"
+  }
+  assert {
+    condition     = !strcontains(module.site.trailing_slash_function_code, "example-fake-password-for-tests")
+    error_message = "the password must never be in the function code"
+  }
+}
+
+# The manual lever: false in the private tfvars pauses dev's schedule.
+run "dev_ingest_schedule_paused" {
+  command = plan
+
+  variables {
+    ingest_schedule_enabled = false
+  }
+
+  assert {
+    condition     = module.ingest.schedule_state == "DISABLED"
+    error_message = "ingest_schedule_enabled = false must set dev's ingest schedule to DISABLED"
   }
 }

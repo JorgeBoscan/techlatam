@@ -38,6 +38,10 @@ module "auth" {
   # Dev keeps Cognito's free prefix domain (research R5); only prod pays
   # for the custom-domain certificate overhead.
   custom_domain_name = null
+
+  # Same input as prod (parity); dev has no custom domain, so it only adds
+  # an ordering edge here (modules/auth/domain.tf).
+  parent_domain_ready = module.site.apex_record_fqdn
 }
 
 module "cost" {
@@ -158,6 +162,7 @@ module "ingest" {
   name_prefix                    = local.name_prefix
   tags                           = local.tags
   schedule_expression            = var.ingest_schedule_expression
+  schedule_enabled               = var.ingest_schedule_enabled
   memory_size                    = var.ingest_memory_size
   timeout                        = var.ingest_timeout
   reserved_concurrent_executions = var.ingest_reserved_concurrent_executions

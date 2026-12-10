@@ -50,3 +50,20 @@ output "auth_certificate_validation_record_fqdns" {
   description = "FQDNs of the Route 53 records this module created for WP05's prod-only Cognito custom-domain certificate (dns.tf's auth_certificate_validation resource) — empty list in dev, where var.auth_certificate_validation_records is itself empty. Consumer: WP09, same reason as api_certificate_validation_record_fqdns above, for the auth module call."
   value       = [for r in aws_route53_record.auth_certificate_validation : r.fqdn]
 }
+
+output "trailing_slash_function_code" {
+  description = "The CloudFront Function's code. With the dev gate off it is functions/trailing-slash.js byte for byte; with it on it holds only the credential's SHA-256, never the password. Consumer: the environment roots' tests."
+  value       = aws_cloudfront_function.trailing_slash.code
+}
+
+output "custom_response_headers" {
+  description = "The custom headers the response-headers policy adds, as \"Name: value\" strings: [\"X-Robots-Tag: noindex, nofollow\"] with the dev gate on, empty (as in prod) with it off. Consumer: the environment roots' tests."
+  value = flatten([
+    for c in aws_cloudfront_response_headers_policy.site.custom_headers_config : [for i in c.items : "${i.header}: ${i.value}"]
+  ])
+}
+
+output "apex_record_fqdn" {
+  description = "FQDN of the apex A record (public_hostname -> the distribution). Cognito creates a custom domain only once the parent domain's A record exists, so the environment roots pass this to infra/modules/auth's parent_domain_ready, which makes the Cognito domain wait for the record. Used for ordering only."
+  value       = aws_route53_record.site_a.fqdn
+}

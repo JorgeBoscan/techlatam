@@ -1,0 +1,39 @@
+// CloudFront Function (viewer request, cloudfront-js-2.0), dev only. Rendered
+// by function.tf with templatefile(): the SHA-256 of the full expected
+// Authorization header value, and trailing-slash.js with its handler renamed
+// (CloudFront allows one viewer-request function per behaviour, so the dev
+// gate and the slash rule share this one). The password is never in this code.
+var crypto = require("crypto");
+
+${trailing_slash_source}
+
+var EXPECTED_SHA256 = "${expected_sha256}";
+
+function handler(event) {
+  var request = event.request;
+  // Answered before the credential check: crawlers never need the password.
+  if (request.uri === "/robots.txt") {
+    return {
+      statusCode: 200,
+      statusDescription: "OK",
+      headers: {
+        "content-type": { value: "text/plain; charset=utf-8" },
+        "cache-control": { value: "no-store" },
+      },
+      body: "User-agent: *\nDisallow: /\n",
+    };
+  }
+  var auth = request.headers.authorization;
+  var given = auth ? auth.value : "";
+  if (crypto.createHash("sha256").update(given).digest("hex") !== EXPECTED_SHA256) {
+    return {
+      statusCode: 401,
+      statusDescription: "Unauthorized",
+      headers: {
+        "www-authenticate": { value: 'Basic realm="techlatam dev", charset="UTF-8"' },
+        "cache-control": { value: "no-store" },
+      },
+    };
+  }
+  return trailingSlash(event);
+}

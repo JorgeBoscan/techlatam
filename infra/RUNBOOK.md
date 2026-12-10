@@ -374,15 +374,17 @@ prod's own tfvars. Same three plan checks, with `tl-prod-` prefixes. Run the
 repeat-apply check again (SC-007) — prod's idempotency is its own
 proof, not inherited from dev's.
 
-One prod-only ordering trap, from `infra/modules/auth/README.md`'s "Day
-6: the custom-domain ordering trap": **prod's apex `A`/`AAAA` record
-(from `infra/modules/site`) must already exist and resolve before
-`infra/modules/auth`'s Cognito custom domain
-(`aws_cognito_user_pool_domain`) is applied.** WP09's environment root
-wires an explicit `depends_on` for this, so a single `terraform apply`
-of the whole root handles the order correctly — this note exists so
-that if the apply fails or hangs on the Cognito custom domain, you
-check the apex record first before investigating anything else.
+One prod-only ordering rule, from `infra/modules/auth/README.md`'s
+"Day 6: the custom-domain ordering": Cognito creates a custom domain
+(`aws_cognito_user_pool_domain`) only once an `A` record exists for the
+parent domain, which is prod's apex record from `infra/modules/site`. The
+environment root passes that record's fqdn to the auth module
+(`parent_domain_ready`), so Terraform creates the apex record first and
+the Cognito domain after it: **one normal apply of the whole root works**,
+with no second pass. The distribution's CSP reads only the auth module's
+`hosted_domain`, which is built from the custom domain name and so does
+not wait for the Cognito domain. If the apply fails on the Cognito
+domain, check the apex record first.
 
 **Verify**: same four checks as step 7 (placeholder over a valid
 certificate, gateway endpoint responds, both budgets listed,
@@ -610,6 +612,23 @@ each locale's `/<locale>/account-suspended`, `/<locale>/account-deleted` and `/<
       straight back in.
    2. Delete a test account: the account-deleted page shows, and the next sign-in goes to Google.
    3. An expired session lands on sign-in, and after sign-in returns to the page.
+
+### v0-39: dev gate (browser password, no-index) and the dev ingest switch
+
+Dev's website now asks for a password; prod is unchanged. Only the website's CloudFront distribution is gated: the API
+and MCP hosts are not, and keep using their own bearer tokens. `/robots.txt` answers `Disallow: /` without the password,
+and every website response carries `X-Robots-Tag: noindex, nofollow`.
+
+1. Apply `dev` only, with `tf-apply.sh`. The plan must show the generated password created (`random_password.site_basic_auth`,
+   new), one in-place update of `aws_cloudfront_function.trailing_slash` and one in-place update of the response-headers
+   policy, and nothing replaced. Prod's plan must show no change from this work.
+2. Read the credential. Username: `terraform -chdir=infra/envs/dev output -raw site_basic_auth_username` (it is `techlatam`).
+   Password: `terraform -chdir=infra/envs/dev output -raw site_basic_auth_password`. The browser asks once; it re-sends the
+   credential on every page of the same origin, so Google sign-in, the MCP consent page and sign-out work after that.
+3. Rotate (maintainer only): `terraform apply -replace=random_password.site_basic_auth` in `infra/envs/dev`; the function is
+   updated in place with the new hash.
+4. Pause dev's daily ingest once prod's runs: set `ingest_schedule_enabled = false` in the private `dev.tfvars` and apply `dev`.
+   Remove the line (the default is `true`) to resume. This is a manual lever, not the spend kill switch.
 
 ---
 

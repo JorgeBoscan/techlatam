@@ -423,3 +423,23 @@ run "ingest_runs_on_aws" {
     error_message = "prod ingest must reserve one execution so its schedule runs"
   }
 }
+
+# Prod does not change with the dev gate (v0-39): the site function is the
+# original trailing-slash code byte for byte, the headers policy carries no
+# custom headers, and the ingest schedule keeps running.
+run "dev_gate_absent_in_prod" {
+  command = plan
+
+  assert {
+    condition     = module.site.trailing_slash_function_code == file("../../modules/site/functions/trailing-slash.js")
+    error_message = "prod's site function must be trailing-slash.js byte for byte, or prod's plan changes"
+  }
+  assert {
+    condition     = length(module.site.custom_response_headers) == 0
+    error_message = "prod's response-headers policy must carry no custom headers (no noindex)"
+  }
+  assert {
+    condition     = module.ingest.schedule_state == "ENABLED"
+    error_message = "prod's ingest schedule must stay enabled by default"
+  }
+}
