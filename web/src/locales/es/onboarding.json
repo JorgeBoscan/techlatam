@@ -130,11 +130,13 @@
     "length": "Los valores admiten hasta {max} caracteres."
   },
   "seniorityOptions": {
+    "intern": "Practicante",
     "junior": "Junior",
     "mid": "Intermedio",
     "senior": "Senior",
     "staff": "Lead / Staff",
-    "principal": "Principal"
+    "principal": "Principal",
+    "lead": "Líder"
   },
   "errors": {
     "notJson": "Eso no es JSON válido. Revisa si falta o sobra una coma, una comilla o un corchete.",

@@ -84,6 +84,17 @@ test.describe("Profile: the form", () => {
     await open(page);
     await expect(page.getByRole("button", { name: "Remove Backend Engineer" })).toBeVisible();
     await expect(page.getByLabel("Seniority", { exact: true })).toHaveValue("mid");
+    // The select offers the taxonomy's seven levels, in its order (v0-37).
+    await expect(page.getByLabel("Seniority", { exact: true }).locator("option")).toHaveText([
+      "Choose a level",
+      "Intern",
+      "Junior",
+      "Mid",
+      "Senior",
+      "Lead / Staff",
+      "Principal",
+      "Lead",
+    ]);
     await expect(page.getByLabel("Years of experience", { exact: true })).toHaveValue("4");
     await expect(page.getByTestId("profile-skill-row").first()).toContainText("Go");
     await expect(page.getByTestId("profile-skill-row").first()).toContainText("3 years");

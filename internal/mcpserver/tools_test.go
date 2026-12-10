@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -133,6 +134,11 @@ func newRig(t *testing.T, cvWindow time.Duration) *rig {
 	services := &Services{
 		Profiles: profiles, Jobs: jobsSvc, AddedJobs: added, Schemas: v,
 		Kit: applykit.NewService(jobsSvc, global), Reports: reports.NewService(pool, jobsSvc, global),
+		UserLocale: func(ctx context.Context, id uuid.UUID) (string, error) {
+			u, uerr := store.New(pool).GetUserByID(ctx, pgtype.UUID{Bytes: id, Valid: true})
+
+			return u.Locale, uerr
+		},
 	}
 
 	srv := httptest.NewServer(Authenticate("aws", tokens, New(Config{Name: "t", Version: "0", Services: services})))

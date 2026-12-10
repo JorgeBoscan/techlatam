@@ -256,7 +256,7 @@ func (s *Service) write(ctx context.Context, userID uuid.UUID, o saveOpts, e edi
 		return Result{}, err
 	}
 
-	pr.WorkModes = canonicalizeWorkModes(pr.WorkModes) // every write path, once, before the check and the store
+	cv, pr = canonicalizeClosedLists(cv, pr) // every write path, once, before the check and the store
 
 	res, err := s.save(ctx, q, userID, st, cv, pr, o)
 	if err != nil {
@@ -268,6 +268,20 @@ func (s *Service) write(ctx context.Context, userID uuid.UUID, o saveOpts, e edi
 	}
 
 	return res, nil
+}
+
+// canonicalizeClosedLists puts the work modes, the seniority and the salary period in their canonical form.
+func canonicalizeClosedLists(cv CV, pr Prefs) (CV, Prefs) {
+	pr.WorkModes = canonicalizeWorkModes(pr.WorkModes)
+	cv.Seniority = CanonicalSeniority(cv.Seniority)
+
+	if pr.MinSalary != nil {
+		ms := *pr.MinSalary // a copy: the caller's value is never changed in place
+		ms.Period = CanonicalPeriod(ms.Period)
+		pr.MinSalary = &ms
+	}
+
+	return cv, pr
 }
 
 // decide applies the 30-day rule to the CV part the caller wants to save.

@@ -5,7 +5,7 @@ import { type ReactElement, useEffect, useRef, useState } from "react";
 import { CodeBlock } from "@/components/app/tokens/code-block";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import mcpPrompt from "@/lib/mcp-prompt.json";
+import prompts from "@/lib/mcp-prompt.json";
 
 import { CARD_HEADING, FormCard, STEP_HEADING } from "./form-kit";
 
@@ -22,7 +22,8 @@ const BUTTON =
  * The prompt that turns a CV into a profile, with a Copy button (v0-29), on onboarding step 1's "Paste a profile" and
  * the Profile page's paste card. The text is the MCP `profile_from_cv` prompt's shared body with the paste ending (reply
  * with the JSON only, since a plain chat has no set_profile tool), generated at build time from the files the server
- * embeds (`scripts/write-mcp-prompt.ts`). The prompt is English only, so the box shows it in every locale. Built from the design system's card, code block and the token's copy button.
+ * embeds (`scripts/write-mcp-prompt.ts`). The box shows the page's language (v0-37: en, es and pt files, each kept once).
+ * Built from the design system's card, code block and the token's copy button.
  *
  * Copying can be denied (or the clipboard absent on an insecure origin): then the prompt is selected and the box says
  * to copy it by hand.
@@ -40,7 +41,9 @@ export function PromptBox({
   readonly heading?: string;
   readonly intro?: string;
 }): ReactElement {
-  const prompt = variant === "mcp" ? mcpPrompt.mcpPrompt : mcpPrompt.pastePrompt;
+  // eslint-disable-next-line security/detect-object-injection -- locale is the closed Locale union, never input
+  const texts = prompts[locale];
+  const prompt = variant === "mcp" ? texts.mcpPrompt : texts.pastePrompt;
   const [state, setState] = useState<CopyState>("idle");
   const boxRef = useRef<HTMLDivElement>(null);
 

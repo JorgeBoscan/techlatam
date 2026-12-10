@@ -72,6 +72,19 @@ describe("ConnectPanel, idle (v0-36)", () => {
     expect(screen.getByTestId("setup-tab-claudeDesktop")).not.toBeNull();
   });
 
+  it("shows the MCP prompt in the page's language, still naming set_profile (v0-37)", () => {
+    const en = render(withClient(<ConnectPanel locale="en" />));
+    const english = screen.getByTestId("prompt-box-text").textContent;
+    en.unmount();
+    for (const locale of ["es", "pt"] as const) {
+      const { unmount } = render(withClient(<ConnectPanel locale={locale} />));
+      const shown = screen.getByTestId("prompt-box-text").textContent;
+      expect(shown).toContain("set_profile");
+      expect(shown).not.toBe(english);
+      unmount();
+    }
+  });
+
   it("uses no fixed element id twice, so a second token form (the dialog) cannot clash", () => {
     render(withClient(<ConnectPanel locale="en" />));
     const ids = [...document.querySelectorAll("[id]")].map((node) => node.id);

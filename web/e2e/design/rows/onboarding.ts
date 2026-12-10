@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import type { ScreenRow } from "../lib/rows";
+import type { ScreenRow, ScreenState } from "../lib/rows";
 
 // Helpers shared by WP12's four screens (rows and interaction specs). They live here, in a file this WP owns, and
 // the other rows and specs import them from it; the row loader reads only the default export.
@@ -180,10 +180,38 @@ export async function expectColumnPaddingSwitch(page: Page, top: readonly [strin
 // The design page draws its card filled with example data (tags, seniority, years); `filled` types the same into
 // the built form, as a user would. `acctOpen` and `menuOpen` are the shell's (WP02): the header menus the design
 // carries on every page.
+const CONNECT_PANEL_ID = "connect-panel";
 const CONNECT_CARD = "Connect your AI";
 const SUBMIT_ID = "profile-submit";
 const PASTE_CARD = "Paste a profile";
 const blankAccount = (page: Page): Promise<void> => openAsBlankAccount(page, "/en/onboarding");
+
+/** The method cards' names and the prompt boxes in es and pt (v0-37): the prompt is in the page's language. */
+const METHOD_CARDS = {
+  es: { connect: "Conectar tu IA", paste: "Pegar perfil" },
+  pt: { connect: "Conectar sua IA", paste: "Colar perfil" },
+} as const;
+
+function localizedPromptStates(locale: keyof typeof METHOD_CARDS): ScreenState[] {
+  // eslint-disable-next-line security/detect-object-injection -- locale is a key of METHOD_CARDS, never input
+  const card = METHOD_CARDS[locale];
+  const suffix = locale === "es" ? "Es" : "Pt";
+  const open = async (page: Page, method: string, panel: string): Promise<void> => {
+    await openAsBlankAccount(page, `/${locale}/onboarding`);
+    await page.getByRole("radio", { name: method }).check();
+    await expect(page.getByTestId(panel)).toBeVisible();
+  };
+  return [
+    {
+      name: `connectIdle${suffix}`,
+      prepare: (page: Page): Promise<void> => open(page, card.connect, CONNECT_PANEL_ID),
+    },
+    {
+      name: `pasteSelected${suffix}`,
+      prepare: (page: Page): Promise<void> => open(page, card.paste, "prompt-box"),
+    },
+  ];
+}
 
 const row: ScreenRow = {
   screen: "onboarding",
@@ -222,7 +250,7 @@ const row: ScreenRow = {
       prepare: async (page: Page): Promise<void> => {
         await blankAccount(page);
         await page.getByRole("radio", { name: CONNECT_CARD }).check();
-        await expect(page.getByTestId("connect-panel")).toBeVisible();
+        await expect(page.getByTestId(CONNECT_PANEL_ID)).toBeVisible();
       },
     },
     {
@@ -242,7 +270,7 @@ const row: ScreenRow = {
         await blankAccount(page);
         await page.getByRole("radio", { name: CONNECT_CARD }).check();
         await page.getByTestId(SUBMIT_ID).click();
-        await expect(page.getByTestId("connect-panel")).toHaveAttribute("aria-invalid", "true");
+        await expect(page.getByTestId(CONNECT_PANEL_ID)).toHaveAttribute("aria-invalid", "true");
       },
     },
     {
@@ -263,6 +291,7 @@ const row: ScreenRow = {
         await expect(page.getByTestId("profile-issues")).toBeVisible();
       },
     },
+    ...(["es", "pt"] as const).flatMap((locale) => localizedPromptStates(locale)),
     {
       name: "pasteSelected",
       prepare: async (page: Page): Promise<void> => {

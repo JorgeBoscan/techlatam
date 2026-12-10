@@ -18,3 +18,5 @@ src/lib/country-stats/country-slugs.json
 src/lib/mcp-prompt.json
 # Generated before every build, lint and test from schemas/mcp/set_profile.input.json (scripts/write-required-profile.ts).
 src/lib/required-profile.json
+# Generated before every build, lint and test from internal/profile/salary_periods.json (scripts/write-salary-periods.ts).
+src/lib/salary-periods.json
