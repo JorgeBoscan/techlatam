@@ -233,7 +233,7 @@ jobs:
       # --- Build: the website's static export, with the project's own build command (web/AGENTS.md:
       # "Static export only"), after the stats step so its numbers are this environment's. A failure here
       # leaves the schema ahead of the code: the tolerated, expand-only case described above. -------------
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: npm
