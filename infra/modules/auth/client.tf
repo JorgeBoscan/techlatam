@@ -30,7 +30,13 @@ resource "aws_cognito_user_pool_client" "web" {
 
   # Built from public_hostname, never a literal domain (C-005).
   callback_urls = ["https://${var.public_hostname}${var.callback_path}"]
-  logout_urls   = ["https://${var.public_hostname}${var.logout_path}"]
+  # Cognito's /logout accepts only a logout_uri registered here, matched exactly (no query string), so every page a
+  # session-ending path returns to is registered per locale: the banned-account page, the account-deleted page and
+  # sign-in (v0-38).
+  logout_urls = concat(
+    ["https://${var.public_hostname}${var.logout_path}"],
+    [for pair in setproduct(var.logout_locales, var.session_end_paths) : "https://${var.public_hostname}/${pair[0]}/${pair[1]}"],
+  )
 
   # Explicit, not a provider default (same reasoning as the password
   # policy in main.tf): each is a security-relevant setting with a

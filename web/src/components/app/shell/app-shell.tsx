@@ -186,13 +186,7 @@ export function AppShell({
         <div className={hasPhoneFooter(pathname, locale) ? "mt-auto" : "mt-auto hidden min-[641px]:block"}>
           <PublicFooter locale={locale} />
         </div>
-        <BottomTabBar
-          locale={locale}
-          menuOpen={menuOpen}
-          onOpenMenu={() => {
-            setMenuOpen(true);
-          }}
-        />
+        <BottomTabBar locale={locale} />
         <MobileMenuPanel locale={locale} open={menuOpen} onOpenChange={setMenuOpen} />
         <DevRoleSwitch locale={locale} />
       </div>

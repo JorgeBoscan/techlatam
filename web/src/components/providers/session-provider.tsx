@@ -7,6 +7,7 @@ import { clearProfileDraft, dropLegacyDraft } from "@/app/[locale]/(app)/profile
 import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
 import { ApiError, isMockMode } from "@/lib/api-client";
+import { endHostedSession } from "@/lib/auth/after-logout";
 import { logoutUrl, readAuthConfig } from "@/lib/auth/config";
 import { clearPending } from "@/lib/auth/pending";
 import { clear, followOtherTabs, restore, setOnSessionLost } from "@/lib/auth/session-tokens";
@@ -59,12 +60,18 @@ const MAX_SESSION_RETRIES = 3;
 // mock API's role switch at all. See nav-items.test.ts.
 export const SessionContext = createContext<SessionContextValue | undefined>(undefined);
 
-/** To the sign-in page, returning here afterwards. Not when already there: that would loop. */
+/**
+ * The session is gone: end the hosted one too (otherwise its cookie signs the same account straight back in), and land
+ * on sign-in, returning here afterwards. Not when already there: that would loop.
+ */
 function redirectToSignIn(locale: Locale): void {
-  const signIn = `${localePath(locale)}/sign-in`;
-  if (window.location.pathname.startsWith(signIn)) return;
+  if (onSignInPage(locale)) return;
   const { pathname, search } = window.location;
-  window.location.replace(`${signIn}?return=${encodeURIComponent(pathname + search)}`);
+  endHostedSession(locale, "sign-in", pathname + search);
+}
+
+function onSignInPage(locale: Locale): boolean {
+  return window.location.pathname.startsWith(`${localePath(locale)}/sign-in`);
 }
 
 /**
@@ -94,13 +101,15 @@ function isSuspended(error: unknown): boolean {
 
 /**
  * A banned account: forget this browser's sign-in (tokens, the profile draft, and every cached answer but the session
- * itself, which is what shows the notice), without the redirect to the hosted sign-out: the notice stays on screen.
+ * itself, which is what shows the notice), then end the hosted session too and land on the suspended page. The notice
+ * stays on screen for the instant before the browser leaves.
  */
-function forgetSuspendedAccount(queryClient: QueryClient): void {
+function forgetSuspendedAccount(queryClient: QueryClient, locale: Locale): void {
   const keep = hashKey(keys.me.session());
   queryClient.removeQueries({ predicate: (query) => hashKey(query.queryKey) !== keep });
   clear();
   clearProfileDraft();
+  endHostedSession(locale, "account-suspended");
 }
 
 /**
@@ -188,10 +197,14 @@ function ResolvedSessionProvider({ locale, insideMain = false, children }: Provi
     const session: AppSession | undefined = query.data
       ? { identity: { id: query.data.id, email: query.data.email }, role: query.data.role }
       : undefined;
+    // A refused session (real mode, off the sign-in page) is already on its way to the hosted sign-out (`react`).
+    // The signed-in shell's own guard on a 401 would replace that navigation with a plain redirect to sign-in, which
+    // leaves the hosted session open, so until the browser leaves the context stays "loading", with no error.
+    const leaving = !isMockMode() && isUnauthorized(query.error) && !onSignInPage(locale);
     return {
       session,
-      isLoading: query.isLoading,
-      error: query.error instanceof ApiError ? query.error : undefined,
+      isLoading: query.isLoading || leaving,
+      error: query.error instanceof ApiError && !leaving ? query.error : undefined,
       signOut: () => {
         signOutOf(queryClient, locale);
       },
@@ -200,8 +213,8 @@ function ResolvedSessionProvider({ locale, insideMain = false, children }: Provi
 
   const suspended = isSuspended(query.error);
   useEffect(() => {
-    if (suspended) forgetSuspendedAccount(queryClient);
-  }, [suspended, queryClient]);
+    if (suspended) forgetSuspendedAccount(queryClient, locale);
+  }, [suspended, queryClient, locale]);
 
   let body: ReactNode = children;
   if (query.data?.status === "waitlist") {

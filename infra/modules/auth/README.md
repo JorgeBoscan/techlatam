@@ -5,6 +5,10 @@ group §16 depends on, a hosted sign-in domain (a free prefix domain in
 dev, a custom `auth.<domain>` domain in prod) and a public (no-secret) web
 app client (FR-006, ARCHITECTURE §16, §20, §20.3).
 
+The client's `logout_urls` are the site root plus, per locale (`logout_locales`), each of `session_end_paths`
+(`account-suspended`, `account-deleted`, `sign-in`): Cognito's `/logout` returns only to a registered address, matched
+exactly, and every path that ends a session on the website returns to one of them (v0-38).
+
 ## The ordering loop: the Google client's redirect URI (T023 step 1)
 
 Read this before applying anywhere. The loop:

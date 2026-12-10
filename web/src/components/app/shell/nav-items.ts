@@ -4,8 +4,7 @@ import { type Locale, localePath } from "@/i18n/locales";
 /**
  * The signed-in nav item set (F9, T060/T061): Today, My applications,
  * Profile, Connect your AI — desktop header links and phone tab bar
- * share this one list (plus "Menu" on phones, added separately in
- * `tabBarItems`, since it opens a panel rather than navigating).
+ * share this one list. On phones the header's Menu button opens everything else.
  *
  * A pure function of `locale` only, not of role: the header links and the tab bar are the same for everyone. The one
  * role-dependent item is "Admin (admins only)" in the account menu (`accountMenuLinks`); `nav-items.test.ts` asserts
@@ -30,14 +29,12 @@ export function navItems(locale: Locale): NavItem[] {
 /**
  * Whether an item is the current one. The job page is part of Today, as JobDetail.dc.html draws it (2 px accent
  * underline in the header, accent tab on a phone). The onboarding steps are part of Profile: they build the profile,
- * so the maintainer moved them there (2026-12-09, v0-29), departing from the three Onboarding*.dc.html, which draw Today. The phone's Menu tab (`key: "menu"`, no page of its own) is current on the pages the drawer
- * leads to, settings (with the privacy center) and admin, as Settings, Privacy and every Admin*.dc.html draw it.
+ * so the maintainer moved them there (2026-12-09, v0-29), departing from the three Onboarding*.dc.html, which draw Today. No tab is current on settings
+ * or admin: the phone tab bar's Menu tab, which was, is gone (maintainer design decision, 2026-12-10, docs/DECISIONS.md).
  */
-export function isNavActive(pathname: string, locale: Locale, item: { key: string; href?: string }): boolean {
+export function isNavActive(pathname: string, locale: Locale, item: { key: string; href: string }): boolean {
   const under = (href: string): boolean => pathname === href || pathname.startsWith(`${href}/`);
   const root = localePath(locale);
-  if (item.key === "menu") return under(`${root}/settings`) || under(`${root}/admin`);
-  if (item.href === undefined) return false;
   return (
     under(item.href) ||
     (item.key === "today" && under(`${root}/jobs`)) ||
@@ -45,15 +42,9 @@ export function isNavActive(pathname: string, locale: Locale, item: { key: strin
   );
 }
 
-export interface TabBarItem extends Partial<NavItem> {
-  key: string;
-  label: string;
-  /** Present for every item except "Menu", which opens the panel instead of navigating. */
-  href?: string;
-}
-
 /**
- * F9's five phone tab-bar items, in order (T061). F9 names a shorter
+ * The phone tab-bar items, in order (T061): the four nav items. Menu is not one: the header's Menu button opens the same
+ * panel (maintainer design decision, 2026-12-10; Today.dc.html still draws a fifth Menu tab). F9 names a shorter
  * label set for the tab bar than the desktop header uses for the same
  * two items (PRD line 189: header "My applications"/"Connect your AI"
  * vs. tab bar "Applications"/"Connect AI") — review cycle 1, item 5:
@@ -62,16 +53,12 @@ export interface TabBarItem extends Partial<NavItem> {
  * to be identical in both places, so only the other two get their own
  * `tabBar.*` strings; the hrefs still come from `navItems` unchanged.
  */
-export function tabBarItems(locale: Locale): TabBarItem[] {
+export function tabBarItems(locale: Locale): NavItem[] {
   const shortLabels: Partial<Record<string, string>> = {
     applications: t(locale, "account", "tabBar.applications"),
     connectAi: t(locale, "account", "tabBar.connectAi"),
   };
-  const items = navItems(locale).map((item) => ({
-    ...item,
-    label: shortLabels[item.key] ?? item.label,
-  }));
-  return [...items, { key: "menu", label: t(locale, "account", "tabBar.menu") }];
+  return navItems(locale).map((item) => ({ ...item, label: shortLabels[item.key] ?? item.label }));
 }
 
 export interface AccountMenuItem {

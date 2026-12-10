@@ -8,6 +8,7 @@ import { SessionProvider, useAppSession } from "@/components/providers/session-p
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import { isMockMode } from "@/lib/api-client";
+import { dropReturnPath, peekReturnPath } from "@/lib/auth/after-logout";
 import { readAuthConfig } from "@/lib/auth/config";
 import { markSignedIn } from "@/lib/auth/landing";
 import { startSignIn } from "@/lib/auth/start-sign-in";
@@ -200,6 +201,7 @@ function RealSignInBody({
   const onStart = (): void => {
     if (config === undefined || redirecting) return;
     setRedirecting(true);
+    dropReturnPath(); // one-shot: from here the pending sign-in carries the return path
     startSignIn(config, { returnPath, locale }).catch(() => {
       setRedirecting(false);
       setFailed(true);
@@ -222,7 +224,12 @@ function RealSignInBody({
 function SignInForm({ locale }: { readonly locale: Locale }): React.ReactElement {
   const { session, isLoading } = useAppSession();
   const searchParams = useSearchParams();
-  const returnPath = sanitizeReturnPath(searchParams.get("return"), locale);
+  // No `?return=`: a refused session ends at the hosted logout, whose address cannot carry one, so the page waits in
+  // sessionStorage until sign-in starts (`RealSignInBody`), which drops it. A pure read: the provider above remounts this
+  // form once the session has been restored, so a read-and-remove here would lose it.
+  const kept = peekReturnPath(locale);
+  const asked = searchParams.get("return");
+  const returnPath = asked === null && kept !== null ? kept : sanitizeReturnPath(asked, locale);
   const signedIn = !isLoading && session !== undefined;
 
   // Real mode: a signed-in visitor goes straight on, to the return path (Today by default), marked as a fresh sign-in so
@@ -230,6 +237,7 @@ function SignInForm({ locale }: { readonly locale: Locale }): React.ReactElement
   useEffect(() => {
     if (!signedIn || isMockMode()) return;
     markSignedIn();
+    dropReturnPath();
     window.location.replace(returnPath);
   }, [signedIn, returnPath]);
 

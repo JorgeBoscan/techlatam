@@ -55,14 +55,6 @@ export function SignedInHeader({
 }
 
 /** The app's phone tab bar, under the page as in the app. */
-export function SignedInTabBar({ locale, menuOpen, setMenuOpen }: MenuProps): React.ReactElement {
-  return (
-    <BottomTabBar
-      locale={locale}
-      menuOpen={menuOpen}
-      onOpenMenu={() => {
-        setMenuOpen(true);
-      }}
-    />
-  );
+export function SignedInTabBar({ locale }: { readonly locale: Locale }): React.ReactElement {
+  return <BottomTabBar locale={locale} />;
 }

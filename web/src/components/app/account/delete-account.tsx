@@ -22,8 +22,9 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { t } from "@/i18n/dictionaries";
-import { type Locale, localePath } from "@/i18n/locales";
+import type { Locale } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
+import { endHostedSession } from "@/lib/auth/after-logout";
 import { useDeleteAccount } from "@/lib/queries/me";
 
 interface DeleteDialogBodyProps {
@@ -169,7 +170,7 @@ export function DeleteAccount({ locale }: { readonly locale: Locale }): ReactEle
     if (!ready || pending) return;
     mutation.mutate(undefined, {
       onSuccess: () => {
-        window.location.href = `${localePath(locale)}/account-deleted`;
+        endHostedSession(locale, "account-deleted");
       },
     });
   }

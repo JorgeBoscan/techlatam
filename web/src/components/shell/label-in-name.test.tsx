@@ -129,11 +129,13 @@ describe.each(SUPPORTED_LOCALES)("shell controls: the name starts with the visib
     await user.click(screen.getByRole("button", { name: accountName(locale) }));
     const { checked, offenders } = audit();
     expect(offenders).toEqual([]);
-    const menuTab = nameWithVisibleText(t(locale, "nav", "header.menuLabel"), t(locale, "nav", "header.openMenu"));
-    expect(checked).toContain(`button: ${menuTab}`);
-    // Radix renders a closed drawer's content only once opened: open it and audit it too.
+    // The phone tab bar has links only: one of them was audited.
+    expect(checked).toContain(`link: ${t(locale, "account", "tabBar.applications")}`);
+    // Radix renders a closed drawer's content only once opened: open it and audit it too. The header's Menu button
+    // (icon only, named "Open menu") opens it.
+    const menuButton = t(locale, "nav", "header.openMenu");
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: menuTab }));
+    await user.click(screen.getByRole("button", { name: menuButton }));
     const drawer = audit();
     expect(drawer.offenders).toEqual([]);
     expect(screen.getByRole("dialog")).toBeDefined();

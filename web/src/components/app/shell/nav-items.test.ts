@@ -19,13 +19,7 @@ describe("nav-items (FR-053, v0-21 admin entry)", () => {
 
   it("navItems takes no role parameter: the header links and the tab bar are the same for every role", () => {
     expect(navItems).toHaveLength(1); // (locale) only
-    expect(tabBarItems("en").map((item) => item.key)).toStrictEqual([
-      "today",
-      "applications",
-      "profile",
-      "connectAi",
-      "menu",
-    ]);
+    expect(tabBarItems("en").map((item) => item.key)).toStrictEqual(["today", "applications", "profile", "connectAi"]);
   });
 
   it("the account menu of a user has no Admin item", () => {
@@ -62,6 +56,13 @@ describe("nav-items (FR-053, v0-21 admin entry)", () => {
 describe("isNavActive (JobDetail.dc.html: Today is current on the job page)", () => {
   const [today, applications] = navItems("en");
   if (today === undefined || applications === undefined) throw new Error("navItems returned fewer than two items");
+
+  it("the removed Menu tab is current nowhere: settings and admin make no tab bar item current", () => {
+    for (const item of tabBarItems("en")) {
+      expect(isNavActive("/en/settings", "en", item)).toBe(false);
+      expect(isNavActive("/en/admin", "en", item)).toBe(false);
+    }
+  });
 
   it("Today is current on /en/today and on a job page; Applications is not", () => {
     expect(isNavActive("/en/today", "en", today)).toBe(true);

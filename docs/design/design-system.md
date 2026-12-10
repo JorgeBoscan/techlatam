@@ -36,7 +36,7 @@ Tech jobs you can actually take from Latin America. techlatam is a calm, trustwo
 - **Score breakdown:** labelled bars (`accent` on `chip`) with `n/max` values.
 - **Source tag:** mono, 11–12 px, dashed `line` border.
 - **Tabs and segmented controls:** active tab in `ink` fill with `surface` text, or underline in `accent`.
-- **Phone tab bar:** Today, Applications, Profile, Connect AI, Menu, fixed to the bottom.
+- **Phone tab bar:** Today, Applications, Profile, Connect AI, fixed to the bottom; everything else is in the header's Menu (maintainer, 2026-12-10; the page renders still draw a fifth Menu tab).
 - **Dropdowns:** native `select` with `appearance: none`, `surface` fill, `line` border, `radius-sm`, 40 px right padding and a stroke chevron icon. The language menu is a custom menu on desktop (like the account menu) and the native select on phones.
 - **Multi-value fields** (titles, languages, domains, exclusions): tag inputs; Enter or a comma adds a value, each tag has its own remove button.
 - **Dialogs:** `surface`, `radius-lg`, `shadow-menu` over a scrim; full screen on phones. A dialog that shows a secret once (the new token) has no close button, only "Done, I copied it".

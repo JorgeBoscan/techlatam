@@ -58,6 +58,8 @@ export const ROUTES: Route[] = [
   // Pure static markup, no session read (page.tsx's own comment) — safe
   // to visit directly without having actually deleted an account first.
   { path: "/account-deleted", access: "public" },
+  // Static notice for a banned account after the hosted sign-out (v0-38); no session read either.
+  { path: "/account-suspended", access: "public" },
   {
     path: "/tech-jobs/mexico",
     access: "public",

@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api-client";
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 
 import { AppShell } from "./app-shell";
+import { drawerMenuLinks } from "./nav-items";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en/today",
@@ -44,7 +45,8 @@ async function visibleNavigation() {
   const tabItems = within(tabBar)
     .getAllByRole("link")
     .map((el) => ({ text: el.textContent, href: el.getAttribute("href") }));
-  const menuButton = within(tabBar).getByRole("button");
+  // FR-003: the tab bar has links only; the header's Menu button is the one way to the phone menu.
+  const tabBarButtons = within(tabBar).queryAllByRole("button").length;
 
   // Open the account menu and the phone menu panel too — "page content"
   // under both roles, not just the two navs (T063 step 2: "extend it to
@@ -53,7 +55,7 @@ async function visibleNavigation() {
   await user.click(screen.getByRole("button", { name: "A — Account menu" }));
   const accountMenuItems = screen.getAllByRole("menuitem").map((el) => el.textContent);
 
-  return { headerLinks, tabItems, menuButtonLabel: menuButton.textContent, accountMenuItems };
+  return { headerLinks, tabItems, tabBarButtons, accountMenuItems };
 }
 
 beforeEach(() => {
@@ -91,7 +93,8 @@ describe("AppShell navigation for a user session and an admin session", () => {
 
     expect(underAdmin.headerLinks).toStrictEqual(underUser.headerLinks);
     expect(underAdmin.tabItems).toStrictEqual(underUser.tabItems);
-    expect(underAdmin.menuButtonLabel).toBe(underUser.menuButtonLabel);
+    expect(underUser.tabBarButtons).toBe(0);
+    expect(underAdmin.tabBarButtons).toBe(0);
     expect(underUser.headerLinks.map((item) => item.text)).toStrictEqual([
       "Today",
       "My applications",
@@ -127,6 +130,21 @@ describe("AppShell navigation for a user session and an admin session", () => {
       expect(within(drawer).queryByRole("link", { name: "Admin (admins only)" }) !== null).toBe(expected);
       view.unmount();
     }
+  });
+
+  // FR-004, positive control: nothing the removed Menu tab opened is lost; the header Menu opens the same panel.
+  it.each([
+    ["user", userSession],
+    ["admin", adminSession],
+  ] as const)("the header Menu button opens every drawer item, and Sign out, for a %s", async (role, session) => {
+    const view = renderShell(session);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open menu" }));
+    const drawer = await screen.findByRole("dialog");
+    const expected = drawerMenuLinks("en", role).map((item) => item.label);
+    expect(expected.length).toBeGreaterThanOrEqual(4);
+    for (const label of expected) within(drawer).getByRole("link", { name: label });
+    within(drawer).getByRole("button", { name: "Sign out" });
+    view.unmount();
   });
 });
 

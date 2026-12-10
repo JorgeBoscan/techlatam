@@ -3,7 +3,7 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearMockRouteFailure,
@@ -12,6 +12,7 @@ import {
   setMockLatencyMs,
   setMockRouteFailure,
 } from "@/lib/api-mock";
+import { resetHostedSessionEnd } from "@/lib/auth/after-logout";
 import enSettings from "@/locales/en/settings.json";
 import esSettings from "@/locales/es/settings.json";
 import ptSettings from "@/locales/pt/settings.json";
@@ -27,6 +28,7 @@ function renderDelete(client: QueryClient) {
 }
 
 beforeEach(() => {
+  resetHostedSessionEnd();
   resetMockState();
   setMockLatencyMs(0);
   clearMockRouteFailure("DELETE /v1/me");
@@ -38,7 +40,14 @@ beforeEach(() => {
   // `useDeleteAccount`'s `onSuccess`) without depending on jsdom's
   // unimplemented navigation.
   Object.defineProperty(window, "location", {
-    value: { href: "http://localhost:3000/en/settings" },
+    // The hosted session ends by `replace` (Back must not return to the deleted account's page); keep `href` as the
+    // place it landed so the assertions below read one field.
+    value: {
+      href: "http://localhost:3000/en/settings",
+      replace(this: { href: string }, url: string) {
+        this.href = url;
+      },
+    },
     writable: true,
   });
 });
@@ -187,6 +196,35 @@ describe("DeleteAccount (T096)", () => {
     expect(within(alert).getByText(heading)).toBeTruthy();
     if (code === "deletion_incomplete") expect(within(alert).queryByText("Your account was not deleted.")).toBeNull();
     expect(window.location.href).not.toContain("/account-deleted");
+  });
+});
+
+describe("DeleteAccount in real mode (v0-38)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("ends the hosted sign-in session too: goes to the hosted logout, which returns to the account-deleted page", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_MOCK", "0");
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.e2e.test");
+    vi.stubEnv("NEXT_PUBLIC_COGNITO_DOMAIN", "auth.example.test");
+    vi.stubEnv("NEXT_PUBLIC_COGNITO_CLIENT_ID", "exampleclientid");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://e2e.test");
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 })));
+    const user = userEvent.setup();
+    renderDelete(new QueryClient());
+
+    await user.click(screen.getByRole("button", { name: /delete my account/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/type delete to confirm/i), "DELETE");
+    await user.click(within(dialog).getByRole("button", { name: /delete my account/i }));
+
+    await waitFor(() => {
+      expect(window.location.href).toBe(
+        "https://auth.example.test/logout?client_id=exampleclientid&logout_uri=https%3A%2F%2Fe2e.test%2Fen%2Faccount-deleted",
+      );
+    });
   });
 });
 

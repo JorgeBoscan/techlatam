@@ -591,6 +591,28 @@ published to: stop and check the topic policy and that the topic has no KMS key.
 
 ---
 
+## Later changes
+
+### v0-38: register the sign-out return pages (dev, then prod)
+
+Every path that ends a session on the website (a ban, an account deletion, a refused session) now also goes through
+Cognito's `/logout`, which only returns to an address registered on the app client, matched exactly. The change adds
+each locale's `/<locale>/account-suspended`, `/<locale>/account-deleted` and `/<locale>/sign-in` to `logout_urls`.
+
+1. **Apply Terraform first, then deploy the web.** The web passes the exact `logout_uri`; until it is registered,
+   Cognito shows an error page instead of returning.
+2. Apply with `tf-apply.sh`, `dev` first, then `prod`. The plan must show **one** in-place update of
+   `aws_cognito_user_pool_client.web` (`~`), with the 9 added logout URLs (`logout_urls` goes from 1 to 10) and
+   nothing else. A replacement (`-/+`) or any other resource means stop. The client id does not change.
+3. Deploy the web.
+4. Check on dev, then prod:
+   1. Ban a test user while signed in as them: the suspended page shows. "Continue with Google" goes to Google, not
+      straight back in.
+   2. Delete a test account: the account-deleted page shows, and the next sign-in goes to Google.
+   3. An expired session lands on sign-in, and after sign-in returns to the page.
+
+---
+
 ## Undo
 
 | Step | How to undo |

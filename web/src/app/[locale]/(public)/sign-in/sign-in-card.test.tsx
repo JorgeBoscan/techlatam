@@ -147,6 +147,40 @@ describe("SignInCard in real mode (hosted sign-in, authorization code with PKCE)
     expect(url.searchParams.get("code_challenge")).not.toBe(saved["verifier"]);
   });
 
+  // v0-38: a refused session ends the hosted session, and Cognito's logout address cannot carry `?return=`, so the page
+  // the person was on waits in sessionStorage, once.
+  async function savedReturnPath(): Promise<string | undefined> {
+    await clickGoogle();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(1);
+    });
+    const saved = JSON.parse(sessionStorage.getItem("techlatam.pending_sign_in") ?? "{}") as Record<string, string>;
+    return saved["returnPath"];
+  }
+
+  it("with no ?return=, returns to the page kept by the session-ending redirect, once", async () => {
+    sessionStorage.setItem("techlatam.return_path", "/en/oauth?request=abc");
+    render(<SignInCard locale="en" />);
+    expect(await savedReturnPath()).toBe("/en/oauth?request=abc");
+    expect(sessionStorage.getItem("techlatam.return_path")).toBeNull(); // one-shot
+  });
+
+  it("a ?return= in the address wins over the kept page", async () => {
+    nav.search = "return=/en/applications";
+    sessionStorage.setItem("techlatam.return_path", "/en/oauth?request=abc");
+    render(<SignInCard locale="en" />);
+    expect(await savedReturnPath()).toBe("/en/applications");
+  });
+
+  it.each(["//evil.example", "https://evil.example/", "/es/today"])(
+    "does not follow the kept page %s: no open redirect after sign-in",
+    async (kept) => {
+      sessionStorage.setItem("techlatam.return_path", kept);
+      render(<SignInCard locale="en" />);
+      expect(await savedReturnPath()).toBe("/en/today");
+    },
+  );
+
   it("disables the button once clicked, so a second click cannot start another sign-in", async () => {
     render(<SignInCard locale="en" />);
     await clickGoogle();

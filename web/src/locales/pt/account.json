@@ -30,8 +30,7 @@
   },
   "tabBar": {
     "applications": "Candidaturas",
-    "connectAi": "Conectar IA",
-    "menu": "Menu"
+    "connectAi": "Conectar IA"
   },
   "menuPanel": {
     "title": "Menu",

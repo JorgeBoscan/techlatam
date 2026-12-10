@@ -170,8 +170,23 @@ run "dev_fixture" {
     error_message = "callback_urls must be built from public_hostname, never a literal domain"
   }
   assert {
-    condition     = tolist(aws_cognito_user_pool_client.web.logout_urls) == tolist(["https://dev.techlatam.dev/"])
-    error_message = "logout_urls must be built from public_hostname, never a literal domain"
+    condition = toset(aws_cognito_user_pool_client.web.logout_urls) == toset([
+      "https://dev.techlatam.dev/",
+      "https://dev.techlatam.dev/en/account-suspended",
+      "https://dev.techlatam.dev/en/account-deleted",
+      "https://dev.techlatam.dev/en/sign-in",
+      "https://dev.techlatam.dev/es/account-suspended",
+      "https://dev.techlatam.dev/es/account-deleted",
+      "https://dev.techlatam.dev/es/sign-in",
+      "https://dev.techlatam.dev/pt/account-suspended",
+      "https://dev.techlatam.dev/pt/account-deleted",
+      "https://dev.techlatam.dev/pt/sign-in",
+    ])
+    error_message = "logout_urls must be the site root plus each locale's account-suspended, account-deleted and sign-in pages (v0-38), exactly"
+  }
+  assert {
+    condition     = alltrue([for u in aws_cognito_user_pool_client.web.logout_urls : startswith(u, "https://dev.techlatam.dev/")])
+    error_message = "every logout URL must be built from public_hostname, never a literal domain"
   }
   assert {
     condition     = tolist(aws_cognito_user_pool_client.web.supported_identity_providers) == tolist(["Google"])

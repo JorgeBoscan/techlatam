@@ -78,6 +78,8 @@ const PAGES = [
   { name: "landing", path: "/en" },
   { name: "sources", path: "/en/sources" },
   { name: "faq", path: "/en/faq" },
+  // v0-38: the 404 is framed by the same SiteChrome, so it follows the session too.
+  { name: "not-found", path: "/en/this-page-does-not-exist" },
 ] as const;
 
 for (const { name, path } of PAGES) {
@@ -94,6 +96,9 @@ for (const { name, path } of PAGES) {
     if (testInfo.project.name === "phone") {
       // The phone bar is the app's: no Sign in, and the tab bar is the navigation.
       await expect(tabBar(page).getByRole("link", { name: "Today" })).toHaveAttribute("href", "/en/today");
+      // Four tabs and no Menu tab (maintainer design decision, 2026-12-10, DECISIONS.md): the header Menu opens the panel.
+      await expect(tabBar(page).getByRole("link")).toHaveCount(4);
+      await expect(tabBar(page).getByRole("button")).toHaveCount(0);
     } else {
       const nav = header(page).getByRole("navigation", { name: "Main" });
       await expect(nav.getByRole("link", { name: "Today", exact: true })).toHaveAttribute("href", "/en/today");

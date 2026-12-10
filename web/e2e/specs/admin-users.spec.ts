@@ -109,6 +109,8 @@ test("a banned account sees the suspended notice and no signed-in page", async (
     window.localStorage.setItem("tl.e2eSuspended", "1");
   });
   await page.goto("/en/today");
+  // The stand-in has no hosted session: it goes straight to the account-suspended page (v0-38).
+  await expect(page).toHaveURL(/\/en\/account-suspended$/);
   await expect(page.getByRole("heading", { level: 1, name: "This account is suspended" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("link", { name: "hola@techlatam.dev" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Admin" })).toHaveCount(0);

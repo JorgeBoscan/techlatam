@@ -74,6 +74,28 @@ variable "logout_path" {
   }
 }
 
+variable "logout_locales" {
+  type        = list(string)
+  description = "The site's locales (web/src/i18n/locales.ts). Each one gets its session_end_paths registered as logout URLs on the app client."
+  default     = ["en", "es", "pt"]
+
+  validation {
+    condition     = alltrue([for l in var.logout_locales : can(regex("^[a-z]+$", l))])
+    error_message = "logout_locales must be lowercase letters only, with no slash."
+  }
+}
+
+variable "session_end_paths" {
+  type        = list(string)
+  description = "The pages (under /<locale>/) that Cognito's /logout may return to: where a banned account, a deleted account and a refused session land once the hosted session has ended (v0-38). Must match the web's static pages."
+  default     = ["account-suspended", "account-deleted", "sign-in"]
+
+  validation {
+    condition     = alltrue([for p in var.session_end_paths : can(regex("^[a-z][a-z-]*$", p))])
+    error_message = "session_end_paths must be lowercase words with hyphens and no slash."
+  }
+}
+
 variable "google_client_id_parameter_name" {
   type        = string
   description = "Overrides the default /techlatam/<env>/google/client-id SSM parameter path (String). Usually left null."

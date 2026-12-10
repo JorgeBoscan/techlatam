@@ -1,5 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type * as ApiClientModuleNs from "@/lib/api-client";
+import { REFRESH_TOKEN_KEY } from "@/lib/auth/stored-session";
 
 // `PublicHeader` (composed into this page) calls Next's app-router
 // hooks; same mock `header.test.tsx` uses, since this test renders no
@@ -10,6 +13,26 @@ vi.mock("next/navigation", () => ({
   usePathname: () => usePathname(),
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+}));
+
+type ApiClientModule = typeof ApiClientModuleNs;
+
+// The signed-in case reads the session the way site-chrome.test.tsx does.
+vi.mock("@/lib/auth/session-tokens", () => ({ restore: () => Promise.resolve() }));
+vi.mock("@/lib/api-client", async (original) => ({
+  ...(await original<ApiClientModule>()),
+  apiClient: {
+    request: () =>
+      Promise.resolve({
+        id: "00000000-0000-4000-8000-000000000001",
+        email: "ana@example.test",
+        role: "user",
+        status: "active",
+        locale: "en",
+        theme: "system",
+        onboarding: { has_profile: true, has_preferences: true },
+      }),
+  },
 }));
 
 import NotFound from "./not-found";
@@ -68,5 +91,31 @@ describe("NotFound", () => {
     // React 19 hoists a <meta> rendered anywhere in the tree into
     // <head>, which is where this reads it from, not the render container.
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex, nofollow");
+  });
+
+  // FR-001: the 404 has the frame of every public page for the session, not a hand-built public header.
+  describe("with a session", () => {
+    afterEach(() => {
+      window.sessionStorage.clear();
+      window.localStorage.clear();
+    });
+
+    it("signed in: the app header and tab bar, not the public Sign in link", async () => {
+      window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stored");
+      usePathname.mockReturnValue("/en/bogus");
+      render(<NotFound />);
+      const tabs = await screen.findByRole("navigation", { name: "Primary" });
+      expect(within(tabs).getByRole("link", { name: "Today" }).getAttribute("href")).toBe("/en/today");
+      expect(screen.getByRole("button", { name: /^A/ }).textContent).toBe("A");
+      expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+      screen.getByRole("heading", { name: "This page does not exist" });
+    });
+
+    it("signed out: the public header with Sign in, no tab bar", () => {
+      usePathname.mockReturnValue("/en/bogus");
+      render(<NotFound />);
+      expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/en/sign-in");
+      expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    });
   });
 });

@@ -508,10 +508,16 @@ test.describe("app bar, drawer and tab bar (phone)", () => {
     expect(menu.x + menu.width).toBe(390 - 16);
   });
 
-  test("the tab bar has five tabs, sticks to the bottom and marks the current route", async ({ page }) => {
+  // Maintainer design decision 2026-12-10 (DECISIONS.md): four tabs. Today.dc.html draws a fifth, Menu; the header's
+  // Menu button opens the same drawer.
+  test("the tab bar has four tabs, sticks to the bottom and marks the current route", async ({ page }) => {
     const tabs = page.getByRole("navigation", { name: "Primary" });
     await expect(tabs.getByRole("link")).toHaveText(["Today", "Applications", "Profile", "Connect AI"]);
-    await expect(tabs.getByRole("button", { name: "Open menu" })).toBeVisible();
+    await expect(tabs.getByRole("button")).toHaveCount(0);
+    for (const tab of await Promise.all((await tabs.getByRole("link").all()).map((link) => box(link)))) {
+      expect(tab.height).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(tab.width - 390 / 4)).toBeLessThan(2);
+    }
     await expect(tabs.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
     const bar = await box(tabs);
     expect(Math.round(bar.y + bar.height)).toBe(844);
@@ -539,29 +545,24 @@ test.describe("app bar, drawer and tab bar (phone)", () => {
     }
   });
 
-  for (const opener of ["the bar's menu button", "the tab bar's Menu tab"] as const) {
-    test(`${opener} opens the drawer; Escape closes it and focus goes back`, async ({ page }) => {
-      const button =
-        opener === "the bar's menu button"
-          ? page.getByRole("banner").getByRole("button", { name: "Open menu" })
-          : page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Open menu" });
-      await button.click();
-      const dialog = page.getByRole("dialog", { name: "Menu" });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText([
-        "Settings",
-        "Privacy center",
-        "Add a job", // Today.dc.html's drawer draws it after Privacy center (v0-24)
-        "FAQ",
-      ]);
-      await expect(dialog.getByRole("button", { name: "Sign out" })).toBeVisible();
-      await expect(dialog.getByRole("combobox", { name: "Language" })).toBeVisible();
-      await expect(dialog.getByText("ana.sample@example.test")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
-      await expect(button).toBeFocused();
-    });
-  }
+  test("the bar's menu button opens the drawer; Escape closes it and focus goes back", async ({ page }) => {
+    const button = page.getByRole("banner").getByRole("button", { name: "Open menu" });
+    await button.click();
+    const dialog = page.getByRole("dialog", { name: "Menu" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText([
+      "Settings",
+      "Privacy center",
+      "Add a job", // Today.dc.html's drawer draws it after Privacy center (v0-24)
+      "FAQ",
+    ]);
+    await expect(dialog.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(dialog.getByRole("combobox", { name: "Language" })).toBeVisible();
+    await expect(dialog.getByText("ana.sample@example.test")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
 
   test("the logo links to the landing page in the bar and in the drawer", async ({ page }) => {
     const bar = page.getByRole("banner").getByRole("link", { name: "techlatam home" });
@@ -772,7 +773,7 @@ test.describe("text contrast", () => {
         const tabs = page.getByRole("navigation", { name: "Primary" });
         expect(await contrastOf(tabs.getByRole("link", { name: "Today" }))).toBeGreaterThanOrEqual(4.5);
         expect(await contrastOf(tabs.getByRole("link", { name: "Profile" }))).toBeGreaterThanOrEqual(4.5);
-        await tabs.getByRole("button", { name: "Open menu" }).click();
+        await page.getByRole("banner").getByRole("button", { name: "Open menu" }).click();
         expect(await contrastOf(page.getByRole("button", { name: "Sign out" }))).toBeGreaterThanOrEqual(4.5);
       } else {
         const nav = page.getByRole("navigation", { name: "Main" });

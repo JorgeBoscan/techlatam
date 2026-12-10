@@ -27,7 +27,16 @@ describe("robots() (T055, extended for applications per WP23)", () => {
       ? result.rules.flatMap((r) => r.disallow ?? [])
       : (result.rules.disallow ?? []);
 
-    for (const segment of ["jobs", "today", "onboarding", "profile", "settings", "connect", "account-deleted"]) {
+    for (const segment of [
+      "jobs",
+      "today",
+      "onboarding",
+      "profile",
+      "settings",
+      "connect",
+      "account-deleted",
+      "account-suspended",
+    ]) {
       expect(disallow).toContain(`/*/${segment}`);
     }
   });
