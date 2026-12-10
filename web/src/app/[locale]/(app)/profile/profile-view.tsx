@@ -13,7 +13,7 @@ import {
 } from "@/components/app/forms/form-kit";
 import { PreferencesFields } from "@/components/app/forms/preferences-fields";
 import type { Profile } from "@/components/app/forms/profile-document";
-import { ConnectPanel, MethodPicker, type ProfileMethod } from "@/components/app/forms/profile-methods";
+import { ConnectLinkCard, MethodPicker, type ProfileMethod } from "@/components/app/forms/profile-methods";
 import { actionClass, EmptyCard } from "@/components/app/list/empty-states/empty-card";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
@@ -247,7 +247,7 @@ export function ProfileView({ locale }: { readonly locale: Locale }): ReactEleme
       <MethodPicker locale={locale} groupId={methodGroupId} method={method} onChange={setMethod} />
       {method === "form" && <CvCard locale={locale} state={form.state} onChange={form.handleChange} />}
       {method === "paste" && <ProfilePaste locale={locale} onApply={loadPasted} />}
-      {method === "connect" && <ConnectPanel locale={locale} />}
+      {method === "connect" && <ConnectLinkCard locale={locale} />}
       {/* Onboarding step 2's fields and wording; its title and lead head the card. */}
       <FormCard className="flex flex-col gap-4">
         <h2 className={CARD_HEADING}>{t(locale, "onboarding", "preferences.heading")}</h2>

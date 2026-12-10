@@ -64,7 +64,15 @@ beforeEach(() => {
   // submission away from "both halves done", which is what makes
   // `onboardingRedirect`'s rule 1 fire the instant the session refetch
   // lands.
+  // The CV half is complete (a title, a skill, a language); the country and a work mode are what step 2 adds, so the
+  // account is "finished" (profile_complete) only once the submission below lands (v0-36).
   currentUserState().hasProfile = true;
+  currentUserState().profile = {
+    schema: "profile.v1",
+    target_titles: ["Backend Engineer"],
+    skills: [{ name: "Go" }],
+    languages: [{ code: "es", level: "native" }],
+  } as never;
   mockPathname = "/en/onboarding/preferences";
   pushMock.mockClear();
   replaceMock.mockClear();
@@ -76,6 +84,7 @@ describe("PreferencesForm inside OnboardingShell (review cycle 2, finding 1) —
     const user = userEvent.setup();
 
     await user.selectOptions(await screen.findByLabelText("Country you live in"), "CL");
+    await user.click(screen.getByRole("checkbox", { name: "Remote" }));
     await user.click(screen.getByTestId("preferences-submit"));
 
     await waitFor(() => {
@@ -98,6 +107,7 @@ describe("OnboardingShell's announce reset (review cycle 4, finding 1) — a sta
     const user = userEvent.setup();
 
     await user.selectOptions(await screen.findByLabelText("Country you live in"), "CL");
+    await user.click(screen.getByRole("checkbox", { name: "Remote" }));
     await user.click(screen.getByTestId("preferences-submit"));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");

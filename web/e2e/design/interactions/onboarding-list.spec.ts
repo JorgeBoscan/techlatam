@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { openAsBlankAccount } from "../rows/onboarding";
 import {
   computed,
   expectColumnPaddingSwitch,
@@ -13,9 +12,15 @@ import {
 } from "../rows/onboarding";
 
 // Interactions of docs/design/pages/OnboardingList.dc.html (step 3) on the built page, at 390 and 1440. The seeded
-// "user" holds a profile and preferences, so the list is the mock's ranked jobs; the blank account that skipped
-// step 1 sees the limited-ranking notice.
+// "user" holds a complete profile (source form), so the list is the mock's ranked jobs on the three-step path;
+// `tl.e2eSetProfile` makes it a connect account (source mcp), the two-step path.
 const ROUTE = "/en/onboarding/list";
+const openTwoStep = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("tl.e2eSetProfile", "1");
+  });
+  await open(page);
+};
 const open = async (page: Page): Promise<void> => {
   await page.goto(ROUTE);
   await page.waitForLoadState("networkidle");
@@ -60,37 +65,60 @@ test.describe("Onboarding step 3: the list", () => {
     await expect(page).toHaveURL(/\/en\/today$/);
   });
 
-  test("Back returns to step 2 for an account that is still setting up", async ({ page }) => {
-    await openAsBlankAccount(page, "/en/onboarding");
-    await page.getByRole("radio", { name: "Connect your AI" }).check();
-    await page.getByTestId("profile-submit").click();
-    await page.getByLabel("Country you live in").selectOption("CL");
-    await page.getByTestId("preferences-submit").click();
-    await expect(page).toHaveURL(/\/en\/onboarding\/list$/);
+  test("form path: Step 3 of 3 with three accent segments, and Back edits step 2", async ({ page }) => {
+    await open(page);
+    await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Step 3 of 3");
+    await expectSegments(page, 3);
+    await expect(page.getByTestId("onboarding-list-back")).toHaveAttribute("href", "/en/onboarding/preferences?edit=1");
     await page.getByTestId("onboarding-list-back").click();
-    await expect(page).toHaveURL(/\/en\/onboarding\/preferences$/);
+    await expect(page).toHaveURL(/\/en\/onboarding\/preferences\?edit=1$/);
+    await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Step 2 of 3");
   });
 
-  test("an account that skipped step 1 is told the ranking is limited, with a link back to the profile step", async ({
+  test("two-step path: Step 2 of 2 with two equal accent segments; a reload keeps it", async ({ page }) => {
+    await openTwoStep(page);
+    await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Step 2 of 2");
+    await expectSegments(page, 2);
+    await page.reload();
+    await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Step 2 of 2");
+    await expectSegments(page, 2);
+  });
+
+  test("there is no limited-ranking notice: an account reaches the list only with a complete profile", async ({
     page,
   }) => {
-    await openAsBlankAccount(page, "/en/onboarding");
-    await page.getByRole("radio", { name: "Connect your AI" }).check();
-    await page.getByTestId("profile-submit").click();
-    await page.getByLabel("Country you live in").selectOption("CL");
-    await page.getByTestId("preferences-submit").click();
-    await expect(page).toHaveURL(/\/en\/onboarding\/list$/);
-    const notice = page.getByTestId("onboarding-limited-notice");
-    await expect(notice).toBeVisible();
-    await notice.getByRole("link").click();
-    await expect(page).toHaveURL(/\/en\/onboarding$/);
+    await openTwoStep(page);
+    await expect(page.getByText(/skipped your profile/i)).toHaveCount(0);
   });
 
-  test("an account with a profile is not shown the limited-ranking notice", async ({ page }) => {
-    await open(page);
-    await expect(page.getByTestId("onboarding-limited-notice")).toHaveCount(0);
+  test("two-step path: Back goes to step 1 with the method chosen, and nothing bounces back to the list", async ({
+    page,
+  }) => {
+    await openTwoStep(page);
+    const back = page.getByTestId("onboarding-list-back");
+    await expect(back).toHaveAttribute("href", "/en/onboarding?edit=1&method=connect");
+    await back.click();
+    await expect(page).toHaveURL(/\/en\/onboarding\?edit=1&method=connect$/);
+    await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Step 1 of 2");
+    await page.waitForLoadState("networkidle");
+    await expect(page).toHaveURL(/\/en\/onboarding\?edit=1&method=connect$/);
   });
 });
+
+/** The progress bar: `count` segments of equal width, 6 px high with radius 3, all in the accent colour. */
+async function expectSegments(page: Page, count: number): Promise<void> {
+  const segments = page.locator("[data-testid^='onboarding-step-']");
+  await expect(segments).toHaveCount(count);
+  const widths: number[] = [];
+  for (const segment of await segments.all()) {
+    const style = await computed(segment, ["height", "border-radius", "background-color"]);
+    expect(style["height"]).toBe("6px");
+    expect(style["border-radius"]).toBe("3px");
+    await expect(segment).toHaveAttribute("data-state", /done|current/);
+    widths.push((await segment.boundingBox())?.width ?? 0);
+  }
+  for (const width of widths) expect(Math.abs(width - (widths[0] ?? 0))).toBeLessThan(1);
+}
 
 test.describe("Onboarding step 3: measured", () => {
   test("Back, Go to Today and Connect your AI are 12-radius buttons of at least 48 px with a full tap area", async ({

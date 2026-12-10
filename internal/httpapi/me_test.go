@@ -70,7 +70,13 @@ func TestGetMe_ReturnsExactlyTheContractFieldsAndOnlyTheOwnEmail(t *testing.T) {
 	var parts map[string]json.RawMessage
 	_ = json.Unmarshal(top, &parts)
 
-	if got := keys(t, parts["onboarding"]); !slices.Equal(got, []string{"has_preferences", "has_profile"}) {
+	if got := keys(
+		t,
+		parts["onboarding"],
+	); !slices.Equal(
+		got,
+		[]string{"has_preferences", "has_profile", "profile_complete", "profile_source"},
+	) {
 		t.Fatalf("onboarding fields = %v", got)
 	}
 
@@ -357,4 +363,76 @@ func TestGetMe_NobodyButAWaitlistedCallerCarriesAPlace(t *testing.T) {
 			}
 		})
 	}
+}
+
+// v0-36: the onboarding block says how the profile was written and whether it holds the required set.
+func TestGetMe_OnboardingSourceAndCompleteStates(t *testing.T) {
+	pool := testPool(t)
+	h := meHandler(pool, realAuth(pool, auth.Uncapped{}))
+
+	get := func() map[string]any {
+		rec := call(h, http.MethodGet, "/v1/me", "dev-user")
+
+		var s struct {
+			Onboarding map[string]any `json:"onboarding"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("status %d err %v", rec.Code, err)
+		}
+
+		return s.Onboarding
+	}
+
+	check := func(name string, source any, complete bool) {
+		t.Helper()
+
+		if o := get(); o["profile_source"] != source || o["profile_complete"] != complete {
+			t.Errorf("%s: onboarding = %v, want source %v complete %v", name, o, source, complete)
+		}
+	}
+
+	check("no row", nil, false)
+
+	var uid pgtype.UUID
+	if err := pool.QueryRow(context.Background(), "SELECT id FROM users").Scan(&uid); err != nil {
+		t.Fatal(err)
+	}
+
+	const completeCV = `{"schema":"profile.v1","target_titles":["Dev"],"skills":[{"name":"Go"}],` +
+		`"languages":[{"code":"en","level":"B2"}]}`
+
+	const completePrefs = `{"location":{"country":"CL"},"work_modes":["remote"]}`
+
+	put := func(cv, prefs string, source any) {
+		t.Helper()
+
+		_, err := pool.Exec(
+			context.Background(),
+			`INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version, source)
+			VALUES ($1, $2, $3, 'profile.v1', $4)
+			ON CONFLICT (user_id) DO UPDATE SET cv_json = $2, prefs_json = $3, source = $4`,
+			uid,
+			cv,
+			prefs,
+			source,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	put(completeCV, "{}", "form")
+	check("form, incomplete", "form", false)
+
+	put(completeCV, completePrefs, "form")
+	check("form, complete", "form", true)
+
+	put(completeCV, completePrefs, "mcp")
+	check("mcp, complete", "mcp", true)
+
+	put(completeCV, completePrefs, nil) // saved before the column existed
+	check("old row, no source", "form", true)
+
+	put(completeCV, `{"location":{"city":"Santiago"},"work_modes":["remote"]}`, "paste")
+	check("paste, no country", "paste", false)
 }

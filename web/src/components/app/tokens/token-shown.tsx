@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement } from "react";
+import { type ReactElement, useId } from "react";
 
 import { DIALOG_PRIMARY_BUTTON } from "@/components/ui/button-classes";
 import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +9,7 @@ import type { Locale } from "@/i18n/locales";
 
 import { SetupAsk, SetupSteps } from "./setup-steps";
 import { TokenCopy } from "./token-copy";
+import { TokenOnceWarning } from "./token-once-warning";
 
 /**
  * "Copy your token" (TokenShown.dc.html): the one place in the product that displays a secret.
@@ -32,11 +33,12 @@ export function TokenShown({
   readonly name: string;
   readonly onDone: () => void;
 }): ReactElement {
+  const warningId = useId();
   return (
     <DialogContent
       maxWidth={720}
       dismissible={false}
-      aria-describedby="token-once-warning"
+      aria-describedby={warningId}
       onEscapeKeyDown={(event) => {
         event.preventDefault();
       }}
@@ -44,15 +46,7 @@ export function TokenShown({
       <DialogHeader>
         <DialogTitle>{t(locale, "connect", "create.shownHeading")}</DialogTitle>
       </DialogHeader>
-      <div
-        id="token-once-warning"
-        role="note"
-        data-testid="token-once-warning"
-        className="flex items-start gap-2.5 rounded-[10px] bg-warning-soft px-3.5 py-3 text-[14px] leading-normal text-text"
-      >
-        <strong className="flex-none">{t(locale, "connect", "create.onceStrong")}</strong>
-        <span>{t(locale, "connect", "create.onceWarning")}</span>
-      </div>
+      <TokenOnceWarning locale={locale} id={warningId} />
       <TokenCopy locale={locale} token={token} name={name} />
       <section className="flex flex-col gap-3 border-t border-border pt-1">
         <div className="flex flex-col gap-1 pt-3.5">

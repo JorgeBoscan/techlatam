@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import type { ProfileFormState } from "@/app/[locale]/(app)/profile/profile-form-state";
 import { CheckboxRow } from "@/components/app/list/filters/checkbox-group";
@@ -46,6 +46,8 @@ interface PreferencesFieldsProps {
   onChange: (patch: Partial<PreferencesFieldsState>) => void;
   salaryError?: string | undefined;
   countryError?: string | undefined;
+  /** "Choose at least one work mode": under the Work modes group, which carries `aria-invalid` (no outline). */
+  workModesError?: string | undefined;
 }
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4";
@@ -90,12 +92,22 @@ function LocationRow({ locale, state, onChange, countryError }: Readonly<Prefere
  * are the design's 36 px on a desktop; on a phone they are the full 44 px (the site's touch-target floor, which the
  * responsive e2e measures on the label's box), a deliberate difference from the phone render.
  */
-function CheckboxFieldsets({ locale, state, onChange }: Readonly<PreferencesFieldsProps>): ReactElement {
+function CheckboxFieldsets({
+  locale,
+  state,
+  onChange,
+  workModesError,
+}: Readonly<PreferencesFieldsProps>): ReactElement {
+  const workModesErrorId = useId();
   const legend = "m-0 px-0.5 pb-1.5 text-[13px] font-semibold text-text";
   const compact = useIsPhone() !== true;
   return (
     <div className="flex flex-wrap gap-8">
-      <fieldset className="m-0 border-none p-0">
+      <fieldset
+        className="m-0 border-none p-0"
+        aria-invalid={workModesError ? true : undefined}
+        aria-describedby={workModesError ? workModesErrorId : undefined}
+      >
         <legend className={legend}>{t(locale, "onboarding", "preferences.workModesLabel")}</legend>
         {WORK_MODE_OPTIONS.map((mode) => (
           <CheckboxRow
@@ -109,6 +121,11 @@ function CheckboxFieldsets({ locale, state, onChange }: Readonly<PreferencesFiel
             }}
           />
         ))}
+        {workModesError && (
+          <p id={workModesErrorId} role="alert" className="m-0 text-[13px] leading-[1.6] text-danger">
+            {workModesError}
+          </p>
+        )}
       </fieldset>
       <fieldset className="m-0 border-none p-0">
         <legend className={legend}>{t(locale, "onboarding", "preferences.employmentTypesLabel")}</legend>

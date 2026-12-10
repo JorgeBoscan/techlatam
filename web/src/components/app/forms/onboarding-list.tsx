@@ -12,7 +12,7 @@ import { usePreferences, useSession } from "@/lib/queries/me";
 import type { components } from "@/types/api";
 
 import { ButtonLink, FormCard, SecondaryButton, StepActions, StepIntro } from "./form-kit";
-import { stepPath, todayPath } from "./onboarding-steps";
+import { methodOfSource, stepPath, todayPath } from "./onboarding-steps";
 
 type Job = components["schemas"]["Job"];
 
@@ -98,7 +98,9 @@ export function OnboardingList({ locale }: Readonly<{ locale: Locale }>): ReactE
   const preferences = usePreferences();
   const { jobs, isLoading, error, hasNextPage, meta } = useJobList({ sort: "match" });
   const preview = jobs.slice(0, PREVIEW_COUNT);
-  const hasProfile = session.data?.onboarding.has_profile ?? true;
+  // Two-step (paste, connect): Back is step 1 with its method chosen; the form path goes back to preferences.
+  const method = methodOfSource(session.data?.onboarding.profile_source ?? null);
+  const backHref = method ? stepPath(locale, "profile", true, method) : stepPath(locale, "preferences", true);
   const country = countryName(locale, preferences.data?.country);
   // The response's `total` is the number of matches; without one, a list with more pages to load is "20+", never a
   // number it cannot back.
@@ -107,7 +109,7 @@ export function OnboardingList({ locale }: Readonly<{ locale: Locale }>): ReactE
   const shown = preview.length;
 
   function goToPreferences(): void {
-    router.push(stepPath(locale, "preferences"));
+    router.push(stepPath(locale, "preferences", true));
   }
 
   return (
@@ -120,15 +122,6 @@ export function OnboardingList({ locale }: Readonly<{ locale: Locale }>): ReactE
             : t(locale, "onboarding", "list.lead", { count, shown, country })
         }
       />
-      {!hasProfile && (
-        <p data-testid="onboarding-limited-notice" className="m-0 text-sm font-medium text-accent-text">
-          {t(locale, "onboarding", "list.limitedWithoutProfile")}{" "}
-          <a href={stepPath(locale, "profile")} className="underline">
-            {t(locale, "onboarding", "list.addProfile")}
-          </a>
-        </p>
-      )}
-
       <ListBody
         locale={locale}
         isLoading={isLoading}
@@ -141,7 +134,7 @@ export function OnboardingList({ locale }: Readonly<{ locale: Locale }>): ReactE
 
       <StepActions
         back={
-          <ButtonLink tone="secondary" href={stepPath(locale, "preferences")} data-testid="onboarding-list-back">
+          <ButtonLink tone="secondary" href={backHref} data-testid="onboarding-list-back">
             {t(locale, "onboarding", "list.back")}
           </ButtonLink>
         }

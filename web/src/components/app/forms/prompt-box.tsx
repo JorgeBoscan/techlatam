@@ -7,7 +7,7 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import mcpPrompt from "@/lib/mcp-prompt.json";
 
-import { CARD_HEADING, FormCard } from "./form-kit";
+import { CARD_HEADING, FormCard, STEP_HEADING } from "./form-kit";
 
 type CopyState = "idle" | "copied" | "failed";
 
@@ -27,7 +27,20 @@ const BUTTON =
  * Copying can be denied (or the clipboard absent on an insecure origin): then the prompt is selected and the box says
  * to copy it by hand.
  */
-export function PromptBox({ locale }: { readonly locale: Locale }): ReactElement {
+export function PromptBox({
+  locale,
+  variant = "paste",
+  heading,
+  intro,
+}: {
+  readonly locale: Locale;
+  /** `mcp` ends with "call set_profile" (a connected assistant has the tool); `paste` asks for the JSON only. */
+  readonly variant?: "paste" | "mcp";
+  /** A numbered step's own heading (an h3, 18 px); without it the card's own title is the h2. */
+  readonly heading?: string;
+  readonly intro?: string;
+}): ReactElement {
+  const prompt = variant === "mcp" ? mcpPrompt.mcpPrompt : mcpPrompt.pastePrompt;
   const [state, setState] = useState<CopyState>("idle");
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -43,7 +56,7 @@ export function PromptBox({ locale }: { readonly locale: Locale }): ReactElement
 
   async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(mcpPrompt.pastePrompt);
+      await navigator.clipboard.writeText(prompt);
       setState("copied");
     } catch {
       const code = boxRef.current?.querySelector("code");
@@ -61,10 +74,14 @@ export function PromptBox({ locale }: { readonly locale: Locale }): ReactElement
   const copied = state === "copied";
   return (
     <FormCard className="flex flex-col gap-3" data-testid="prompt-box">
-      <h2 className={CARD_HEADING}>{t(locale, "onboarding", "promptBox.title")}</h2>
-      <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "onboarding", "promptBox.intro")}</p>
+      {heading === undefined ? (
+        <h2 className={CARD_HEADING}>{t(locale, "onboarding", "promptBox.title")}</h2>
+      ) : (
+        <h3 className={STEP_HEADING}>{heading}</h3>
+      )}
+      <p className="m-0 text-sm leading-[1.6] text-muted">{intro ?? t(locale, "onboarding", "promptBox.intro")}</p>
       <div ref={boxRef} className="[&_pre]:whitespace-pre-wrap">
-        <CodeBlock code={mcpPrompt.pastePrompt} testId="prompt-box-text" />
+        <CodeBlock code={prompt} testId="prompt-box-text" />
       </div>
       <button
         type="button"

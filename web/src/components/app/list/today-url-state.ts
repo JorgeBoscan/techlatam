@@ -4,6 +4,11 @@ import { DEFAULT_TODAY_STATE, EMPTY_FACET_FILTERS } from "./types";
 const TABS: readonly TodayTab[] = ["new", "saved", "all"];
 const SORTS: readonly TodaySort[] = ["match", "newest", "salary"];
 
+/** Links written before FR-021 say `on_site`; the value is `onsite` now. */
+function legacyWorkModes(raw: string | null): string | null {
+  return raw?.replaceAll("on_site", "onsite") ?? null;
+}
+
 function pickKnown<T extends string>(raw: string | null, allowed: readonly T[]): T[] {
   if (!raw) return [];
   const set = new Set<string>(allowed);
@@ -26,7 +31,7 @@ function pickOne<T extends string>(raw: string | null, allowed: readonly T[], fa
 export function parseTodayUrlState(params: URLSearchParams): TodayState {
   const filters: TodayFacetFilters = {
     ...EMPTY_FACET_FILTERS,
-    workMode: pickKnown(params.get("work_mode"), ["remote", "hybrid", "on_site"]),
+    workMode: pickKnown(legacyWorkModes(params.get("work_mode")), ["remote", "hybrid", "onsite"]),
     roleFamily: pickKnown(params.get("role_family"), ["engineering", "design", "data", "product"]),
     seniority: pickKnown(params.get("seniority"), ["junior", "mid", "senior", "staff"]),
     employmentType: pickKnown(params.get("employment_type"), ["employee", "contractor"]),

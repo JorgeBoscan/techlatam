@@ -11,13 +11,17 @@ import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } fr
 import { ProfileForm } from "./profile-form";
 
 const pushMock = vi.fn();
+const replaceMock = vi.fn();
+let search = "";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, replace: replaceMock }),
+  usePathname: () => "/en/onboarding",
+  useSearchParams: () => new URLSearchParams(search),
 }));
 
 function renderForm() {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ProfileForm locale="en" />
@@ -34,7 +38,16 @@ beforeEach(() => {
   // onboarded and would make every form here look pre-filled.
   setMockRole("admin");
   pushMock.mockClear();
+  replaceMock.mockClear();
+  search = "";
 });
+
+/** What step 1's short form needs besides a title: a skill and a language, picked from the list. */
+async function fillRequired(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
+  await user.type(screen.getByLabelText("Skills"), "Go{Enter}");
+  await user.type(screen.getByRole("combobox", { name: "Languages" }), "español - nativo{Enter}");
+}
 
 describe("ProfileForm (T065) save failure", () => {
   it("shows an alert when the save fails, and does not move on", async () => {
@@ -42,7 +55,7 @@ describe("ProfileForm (T065) save failure", () => {
     renderForm();
     setMockRouteFailure("PUT /v1/me/profile", { status: 500, code: "internal" });
 
-    await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
+    await fillRequired(user);
     await user.click(screen.getByTestId("profile-submit"));
 
     const alert = await screen.findByRole("alert");
@@ -67,7 +80,7 @@ describe("ProfileForm — a 422 invalid_profile names the refused fields (v0-27)
           ? Promise.reject(new ApiError(422, "invalid_profile", "x", body))
           : (real as (...a: unknown[]) => unknown)(path, method, ...rest)) as typeof apiClient.request);
 
-    await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
+    await fillRequired(user);
     await user.click(screen.getByTestId("profile-submit"));
 
     const alert = await screen.findByTestId("profile-issues");
@@ -82,8 +95,7 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
     const user = userEvent.setup();
     const { unmount: unmountForm } = renderForm();
 
-    await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
-    await user.type(screen.getByLabelText("Skills"), "Go{Enter}");
+    await fillRequired(user);
     await user.selectOptions(screen.getByLabelText("Seniority"), "senior");
     await user.click(screen.getByTestId("profile-submit"));
 
@@ -106,16 +118,23 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
         target_titles: ["Backend Engineer"],
         seniority: "senior",
         skills: [{ name: "Go" }],
+        languages: [{ code: "es", level: "native" }],
+        location: { country: "CL" },
+        work_modes: ["remote"],
       }),
     );
     await user.click(screen.getByTestId("profile-submit"));
+    // A complete paste leaves nothing for step 2, so it goes straight to the list.
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/preferences");
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
     });
     const viaPaste = await apiClient.request("/v1/me/profile", "get");
     unmountPaste();
 
-    expect(viaForm).toStrictEqual(viaPaste);
+    // The CV half is the same through both routes; the paste also carried the preferences step 2 would collect.
+    const cv = (doc: object): object =>
+      Object.fromEntries(Object.entries(doc).filter(([key]) => key !== "location" && key !== "work_modes"));
+    expect(cv(viaForm)).toEqual(cv(viaPaste));
   });
 
   it("shows the prompt box with the paste method only (v0-29)", async () => {
@@ -186,7 +205,9 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Connect your AI" }).checked).toBe(true);
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Short form" }).checked).toBe(false);
     expect(screen.queryByLabelText("Target titles")).toBeNull();
-    expect(screen.getByTestId("profile-connect-link").getAttribute("href")).toBe("/en/connect");
+    expect(screen.getByTestId("connect-panel")).not.toBeNull();
+    // SC-001: no link to the Connect page anywhere on the panel.
+    expect(document.querySelector('a[href$="/connect"]')).toBeNull();
   });
 
   it("keeps the whole card as the tap target: the card is the radio's label", async () => {
@@ -252,19 +273,142 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
   it("never shows a cooldown message: the first profile is never blocked (PRD F2)", () => {
     renderForm();
     expect(screen.getByTestId("profile-submit")).not.toBeNull();
-    expect(screen.getByText(/skip for now/i)).not.toBeNull();
     expect(screen.queryByText(/30.day|cooldown|try again (in|after)/i)).toBeNull();
   });
 
-  it("lets a user skip step 1 without saving anything: Skip for now is a link to Today", async () => {
+  it("has no Skip for now on step 1 (v0-36 D5): Continue is the only way on", () => {
+    renderForm();
+    expect(screen.getByTestId("profile-submit")).not.toBeNull();
+    expect(screen.queryByTestId("profile-skip")).toBeNull();
+    expect(screen.queryByText(/skip for now/i)).toBeNull();
+  });
+});
+
+describe("ProfileForm: the chosen method lives in the URL (v0-36)", () => {
+  it("writes ?method= with replace, never push, so the history gets no extra entry", async () => {
     const user = userEvent.setup();
     renderForm();
-    const skip = screen.getByTestId("profile-skip");
-    expect(skip.tagName).toBe("A");
-    expect(skip.getAttribute("href")).toBe("/en/today");
-    await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
+    await user.click(screen.getByRole("radio", { name: "Paste a profile" }));
+    expect(replaceMock).toHaveBeenLastCalledWith("/en/onboarding?method=paste");
+    await user.click(screen.getByRole("radio", { name: "Connect your AI" }));
+    expect(replaceMock).toHaveBeenLastCalledWith("/en/onboarding?method=connect");
+    await user.click(screen.getByRole("radio", { name: "Short form" }));
+    expect(replaceMock).toHaveBeenLastCalledWith("/en/onboarding?method=form");
     expect(pushMock).not.toHaveBeenCalled();
-    // Nothing saved: the profile read is a 404, as the real API answers.
+  });
+
+  it.each([
+    ["connect", "Connect your AI"],
+    ["paste", "Paste a profile"],
+    ["form", "Short form"],
+    ["bogus", "Short form"],
+    ["upload", "Short form"],
+  ])("opens on the method ?method=%s names: %s", (value, card) => {
+    search = `edit=1&method=${value}`;
+    renderForm();
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: card }).checked).toBe(true);
+  });
+});
+
+describe("ProfileForm: step 1's required fields (v0-36, FR-018)", () => {
+  it("opens clean, then names every empty required field after Continue, focuses the first and saves nothing", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await user.click(screen.getByTestId("profile-submit"));
+
+    expect((await screen.findByText("Add at least one target title.")).getAttribute("role")).toBe("alert");
+    expect(screen.getByText("Add at least one skill.").getAttribute("role")).toBe("alert");
+    expect(screen.getByText("Add at least one language, with your level.").getAttribute("role")).toBe("alert");
+    expect(screen.getByLabelText("Target titles").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Skills").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Languages" }).getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByLabelText("Target titles"));
+    expect(pushMock).not.toHaveBeenCalled();
     await expect(apiClient.request("/v1/me/profile", "get")).rejects.toMatchObject({ status: 404 });
+
+    // Each error clears as its field gets a value, and the first one still empty takes the focus.
+    await user.type(screen.getByLabelText("Target titles"), "Backend Engineer{Enter}");
+    expect(screen.queryByText("Add at least one target title.")).toBeNull();
+    await user.click(screen.getByTestId("profile-submit"));
+    expect(document.activeElement).toBe(screen.getByLabelText("Skills"));
+
+    await user.type(screen.getByLabelText("Skills"), "Go{Enter}");
+    await user.type(screen.getByRole("combobox", { name: "Languages" }), "español - nativo{Enter}");
+    await user.click(screen.getByTestId("profile-submit"));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/preferences");
+    });
+  });
+
+  it("saves with source=form explicitly", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const real = apiClient.request.bind(apiClient);
+    const spy = vi.spyOn(apiClient, "request");
+    spy.mockImplementation((...args: Parameters<typeof real>) => real(...args));
+    await fillRequired(user);
+    await user.click(screen.getByTestId("profile-submit"));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/preferences");
+    });
+    const put = spy.mock.calls.find(([path, method]) => path === "/v1/me/profile" && method === "put");
+    expect(put?.[2]).toMatchObject({ params: { query: { source: "form" } } });
+    expect((await apiClient.request("/v1/me", "get")).onboarding.profile_source).toBe("form");
+    spy.mockRestore();
+  });
+});
+
+describe("ProfileForm: the paste is checked after the overlay (v0-36, FR-018)", () => {
+  const CV_ONLY = JSON.stringify({
+    schema: "profile.v1",
+    target_titles: ["Data Engineer"],
+    skills: [{ name: "SQL" }],
+    languages: [{ code: "en", level: "C1" }],
+  });
+
+  async function pasteCvOnly(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("radio", { name: "Paste a profile" }));
+    await user.click(screen.getByLabelText("Your profile as JSON"));
+    await user.paste(CV_ONLY);
+    await user.click(screen.getByTestId("profile-submit"));
+  }
+
+  it("refuses a CV-only paste on an empty account, naming the missing fields, and saves nothing", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await waitFor(() => {
+      expect(screen.getByTestId("profile-submit")).not.toBeNull();
+    });
+    await pasteCvOnly(user);
+
+    const issues = await screen.findByTestId("profile-issues");
+    expect(issues.getAttribute("role")).toBe("alert");
+    expect(issues.textContent).toContain("location.country");
+    expect(issues.textContent).toContain("work_modes");
+    expect(issues.textContent).not.toContain("Data Engineer");
+    expect(pushMock).not.toHaveBeenCalled();
+    await expect(apiClient.request("/v1/me/profile", "get")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("accepts a CV-only paste when the account already holds its preferences, saves it as paste and goes to the list", async () => {
+    setMockRole("user");
+    const user = userEvent.setup();
+    renderForm();
+    // The overlay needs the stored profile; wait for the form to hold what the account has.
+    await waitFor(() => {
+      expect(screen.getByLabelText("Target titles")).not.toBeNull();
+    });
+    await pasteCvOnly(user);
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
+    });
+    expect((await apiClient.request("/v1/me", "get")).onboarding).toMatchObject({
+      profile_source: "paste",
+      profile_complete: true,
+    });
+    expect((await apiClient.request("/v1/me/profile", "get")).target_titles).toEqual(["Data Engineer"]);
   });
 });

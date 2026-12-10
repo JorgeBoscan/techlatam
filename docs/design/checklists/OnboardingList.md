@@ -16,11 +16,12 @@ State (images): `default`, the seeded "user" (a profile and preferences), whose 
 |---|------|--------|-----|------|------|--------|
 | S2 | Current nav item: Profile, not the render's Today (maintainer, 2026-12-09, v0-29; every onboarding step) (`aria-current="page"`, 2 px accent underline in the header, accent tab on a phone) | header `nav` Profile `a`, `nav.tl-only-p` Profile `a` | default-390 | default-1440 | n/a | pass (WP15): `isNavActive` counts `/onboarding` as Today; asserted in `interactions/onboarding-list.spec.ts` and `nav-items.test.ts` |
 | L1 | `main` 1200 max, padding 40 / 24 (24 / 16); column 900 max, gap 24 | `tl-main`, first div | default-390 | default-1440 | n/a | pass (measured in the built page by `expectColumnPaddingSwitch`: the page column pads 16 sideways and 24 on top up to 640 px, 24 and 40 from 641 px; mutation: moving the switch to `min-[700px]` fails it) |
-| L2 | Progress group "Your first list", "Step 3 of 3", all three segments in accent | progress block | default-390 | default-1440 | default-390-dark | pass |
+| L2 | Progress group "Your first list": "Step 3 of 3" with all three segments in accent on the form path; "Step 2 of 2" with two equal segments on the paste and connect path (v0-36, maintainer) | progress block | default-390 | default-1440 | default-390-dark | pass for 3 of 3; two-step state open (v0-36, WP03) |
 | L3 | Job cards: the design's desktop card (radius 18, padding 24, gap 20, wrapping row) with the score ring and the three stacked buttons | `tl-card` list | default-390 | default-1440 | default-1440-dark | pass (cards measure radius 18, padding 24, gap 20 at both widths; WP07's card, used as it is) |
 | L4 | "Use it from your AI assistant too" card: text left, button right on desktop; stacked on the phone | assistant card | default-390 | default-1440 | default-390-dark | pass (button level with the text at 1440, below it at 390; card padding 24 / 16, radius 18) |
 | L5 | Actions row: Back at the left, Go to Today at the right | last div | default-390 | default-1440 | default-390-dark | pass |
 | L6 | No horizontal page scroll with the 300-character title in the list | n/a | default-390 | default-1440 | n/a | pass (`interactions`: no horizontal scroll; the title wraps anywhere) |
+| L7 | Two-step state (the account's profile source is `paste` or `mcp`, v0-36): the group reads "Step 2 of 2", two equal segments both in accent (not three), and Back goes to step 1 (with `?method=paste` or `?method=connect`), not to preferences. Same card, spacing and tokens as the three-step state; no horizontal scroll at 390 | built (the design draws only the three-step state) | two-step-390 | two-step-1440 | two-step-390-dark | open (v0-36, WP03) |
 
 ## 3. Typography
 
@@ -52,14 +53,14 @@ State (images): `default`, the seeded "user" (a profile and preferences), whose 
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
 | ST1 | Default: first three ranked jobs | design | default-390 | default-1440 | default-390-dark | pass |
-| ST2 | No profile: a line says the ranking uses preferences only, with a link to step 1 | built (the design draws none) | n/a | n/a | n/a | pass (`interactions`; no image state) |
+| ST2 | The "limited ranking" notice (no profile: a line saying the ranking uses preferences only, with a link to step 1) is removed (v0-36): the list step now needs `profile_complete`, so an account without a complete profile never reaches it | removed (v0-36) | n/a | n/a | n/a | open (v0-36, WP03): asserted absent in `interactions` |
 | ST3 | Loading, error, empty | built | n/a | n/a | n/a | pass (unit tests) |
 
 ## 7. Interactions
 
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
-| I1 | Back returns to step 2 (for an account still setting up) | `<a href="OnboardingPrefs…">` | n/a | n/a | n/a | pass |
+| I1 | Back: on the form path it returns to step 2 with `?edit=1`, so a complete account can edit preferences instead of being sent to Today; on the paste and connect path it returns to step 1 with `?method` (v0-36) | `<a href="OnboardingPrefs…">` and built | n/a | n/a | n/a | open (v0-36, WP03) |
 | I2 | Go to Today completes onboarding by landing on Today | `<a href="Today…">` | n/a | n/a | n/a | pass |
 | I3 | Connect your AI goes to /connect | link | n/a | n/a | n/a | pass |
 | I4 | Job text is text: a script-like title shows as typed and runs nothing | guardrail | default-390 | default-1440 | n/a | pass |

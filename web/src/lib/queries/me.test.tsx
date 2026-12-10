@@ -98,4 +98,24 @@ describe("useUpdateProfile (v0-27)", () => {
     expect(options?.body).toEqual({ schema: "profile.v1", target_titles: ["Engineer"] });
     request.mockRestore();
   });
+
+  it("sends no query parameter by default and source=paste when asked", async () => {
+    const request = vi.spyOn(apiClient, "request");
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const profile = {
+      schema: "profile.v1" as const,
+      $defs: { skill: {}, language: { code: "en", level: "A1" as const }, leadership: {} },
+    };
+    const plain = renderWithClient(() => useUpdateProfile(), client);
+    await plain.result.current
+      .mutateAsync(profile as Parameters<typeof plain.result.current.mutateAsync>[0])
+      .catch(() => undefined);
+    const pasted = renderWithClient(() => useUpdateProfile({ source: "paste" }), client);
+    await pasted.result.current
+      .mutateAsync(profile as Parameters<typeof pasted.result.current.mutateAsync>[0])
+      .catch(() => undefined);
+    expect(request.mock.calls[0]?.[2]).not.toHaveProperty("params");
+    expect(request.mock.calls[1]?.[2]).toMatchObject({ params: { query: { source: "paste" } } });
+    request.mockRestore();
+  });
 });

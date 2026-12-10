@@ -40,9 +40,11 @@ const EMPTY_DEFS: Profile["$defs"] = {
   leadership: {},
 };
 
+const PROFILE_SCHEMA = "profile.v1" as const;
+
 /** The complete profile a finished onboarding leaves (T028). */
 export const USER_PROFILE: Profile = {
-  schema: "profile.v1",
+  schema: PROFILE_SCHEMA,
   role_families: ["engineering"],
   target_titles: ["Backend Engineer", "Platform Engineer"],
   seniority: "mid",
@@ -65,7 +67,19 @@ export const USER_PROFILE: Profile = {
 
 /** The empty profile onboarding starts from (T028): only the required constant and `$defs`. */
 export const EMPTY_PROFILE: Profile = {
-  schema: "profile.v1",
+  schema: PROFILE_SCHEMA,
+  $defs: EMPTY_DEFS,
+};
+
+/**
+ * Onboarding step 1 saved and nothing else: titles, skills and languages, no location and no work modes. The profile
+ * the mock's "profile saved" admin seed starts with, so "profile saved, preferences missing" can be reached.
+ */
+export const STEP_ONE_PROFILE: Profile = {
+  schema: PROFILE_SCHEMA,
+  target_titles: USER_PROFILE.target_titles ?? [],
+  skills: USER_PROFILE.skills ?? [],
+  languages: USER_PROFILE.languages ?? [],
   $defs: EMPTY_DEFS,
 };
 

@@ -12,6 +12,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -93,6 +94,16 @@ func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error)
 
 	out.Onboarding.HasProfile = filled(p.CvJson)
 	out.Onboarding.HasPreferences = filled(p.PrefsJson)
+	out.Onboarding.ProfileComplete = profile.Complete(p.CvJson, p.PrefsJson)
+
+	if p.UserID.Valid { // a row exists; one saved before the column existed reads as the website form
+		src := string(profile.SourceForm)
+		if p.Source.Valid {
+			src = p.Source.String
+		}
+
+		out.Onboarding.ProfileSource = &src
+	}
 
 	return out, nil
 }

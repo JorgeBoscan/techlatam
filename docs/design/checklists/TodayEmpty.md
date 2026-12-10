@@ -44,7 +44,7 @@ Source: `docs/design/pages/TodayEmpty.dc.html` (read as text, never rendered). R
 
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
-| ST1 | No profile yet: "Set up your profile to see jobs", "We rank jobs against your profile. It takes about 3 minutes, or your AI assistant can do it.", Set up profile, Connect your AI | card 1 | np-390 | np-1440 | np-1440-dark | pass |
+| ST1 | No profile yet: "Set up your profile to see jobs", "We rank jobs against your profile. It takes about 3 minutes, or your AI assistant can do it.", Set up profile, Connect your AI | card 1 | n/a | n/a | n/a | not reachable since v0-36 (FR-011: an incomplete account is redirected to onboarding) |
 | ST2 | No new matches today: "Nothing new for you today", "We check jobs every day. Meanwhile you could widen your filters:", three hints, Edit preferences, See all matches | card 2 | nn-390 | nn-1440 | nn-1440-dark | pass |
 | ST3 | Account paused: "Your account is paused", Resume | card 3 | n/a | n/a | n/a | open: backend gap (G1); not reachable, not built |
 | ST4 | Loading: three skeleton cards | card 4 | ld-390 | ld-1440 | ld-1440-dark | pass |

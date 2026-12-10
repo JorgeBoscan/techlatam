@@ -26,6 +26,7 @@ import (
 const testProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
 	`"target_titles":["Backend Engineer"],"seniority":"senior",` +
 	`"skills":[{"name":"Go"},{"name":"Postgres"}],` +
+	`"languages":[{"code":"en","level":"B2"}],` +
 	`"location":{"country":"CL"},"work_modes":["remote"]}`
 
 type env struct {

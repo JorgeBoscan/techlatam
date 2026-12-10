@@ -28,6 +28,10 @@ var ErrNotFound = errors.New("profile: not found")
 // ErrInvalid means the request does not fit profile.v1. Fields holds JSON pointers, never values.
 type ErrInvalid struct{ Fields []string }
 
+// ErrIncomplete means the profile that would be stored lacks required fields (RequiredPointers). Fields holds
+// their JSON pointers, never values. Nothing was stored.
+type ErrIncomplete struct{ Fields []string }
+
 // ErrBlocked means the CV part differs while the cooldown runs and the correction window is closed.
 type ErrBlocked struct{ NextAllowed time.Time }
 
@@ -84,7 +88,16 @@ type outcome struct {
 	blocked bool // the CV part differs and is refused; the stored one stays (only with keepOnBlock)
 }
 
+// saveOpts says how one save behaves.
+type saveOpts struct {
+	keepOnBlock bool   // a blocked CV part is left as stored instead of failing the call
+	source      Source // recorded in profiles.source; empty keeps the stored one
+	check       bool   // refuse a result that lacks required fields
+}
+
 func (e *ErrInvalid) Error() string { return "profile: invalid request" }
+
+func (e *ErrIncomplete) Error() string { return "profile: required fields are missing" }
 
 func (e *ErrBlocked) Error() string { return "profile: CV change not allowed yet" }
 
@@ -173,16 +186,18 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID) (Result, error) {
 
 // PutCV saves a profile.v1 document. Its CV part replaces the stored one, under the 30-day rule: a
 // part that differs while blocked refuses the whole request, preferences included, and stores nothing.
-// Preference fields in the body are saved; those it leaves out keep their stored values.
-func (s *Service) PutCV(ctx context.Context, userID uuid.UUID, body json.RawMessage) (Result, error) {
+// Preference fields in the body are saved; those it leaves out keep their stored values. The source is
+// recorded; SourcePaste also refuses a result that lacks required fields (ErrIncomplete). SourceForm and an
+// empty source do not, because the short form saves its first step alone; an empty source also leaves the stored
+// source as it is (the Profile page's own save).
+func (s *Service) PutCV(ctx context.Context, userID uuid.UUID, body json.RawMessage, src Source) (Result, error) {
 	doc, sent, err := s.parse(body)
 	if err != nil {
 		return Result{}, err
 	}
 
-	return s.write(ctx, userID, false, func(_ CV, pr Prefs) (CV, Prefs, error) {
-		return doc.CV, pr.overlay(doc.Prefs, sent), nil
-	})
+	return s.write(ctx, userID, saveOpts{source: src, check: src == SourcePaste},
+		func(_ CV, pr Prefs) (CV, Prefs, error) { return doc.CV, pr.overlay(doc.Prefs, sent), nil })
 }
 
 // PutPreferences merges the body, in the preferences wire shape, over the stored profile. CV-part
@@ -194,7 +209,7 @@ func (s *Service) PutPreferences(ctx context.Context, userID uuid.UUID, body jso
 		return Result{}, err
 	}
 
-	return s.write(ctx, userID, false, func(cv CV, pr Prefs) (CV, Prefs, error) {
+	return s.write(ctx, userID, saveOpts{}, func(cv CV, pr Prefs) (CV, Prefs, error) {
 		cv, pr, bad := wire.apply(cv, pr)
 		if len(bad) > 0 {
 			return cv, pr, &ErrInvalid{Fields: bad}
@@ -204,21 +219,24 @@ func (s *Service) PutPreferences(ctx context.Context, userID uuid.UUID, body jso
 	})
 }
 
-// SetProfile saves a whole profile.v1 document. The preferences are always saved. The CV part
-// follows the rule, but a blocked change does not fail the call: the CV part is left unchanged
-// and Result.CVBlocked says so.
+// SetProfile saves a profile.v1 document the assistant sent. Like PutCV it replaces the CV part and
+// overlays the preferences it carries on the stored ones, so a CV-only call keeps the saved preferences.
+// The result must hold every required field (ErrIncomplete otherwise, nothing stored). The CV part
+// follows the 30-day rule, but a blocked change does not fail the call: the CV part is left unchanged
+// and Result.CVBlocked says so. The source is recorded as mcp.
 func (s *Service) SetProfile(ctx context.Context, userID uuid.UUID, body json.RawMessage) (Result, error) {
-	doc, _, err := s.parse(body)
+	doc, sent, err := s.parse(body)
 	if err != nil {
 		return Result{}, err
 	}
 
-	return s.write(ctx, userID, true, func(CV, Prefs) (CV, Prefs, error) { return doc.CV, doc.Prefs, nil })
+	return s.write(ctx, userID, saveOpts{keepOnBlock: true, source: SourceMCP, check: true},
+		func(_ CV, pr Prefs) (CV, Prefs, error) { return doc.CV, pr.overlay(doc.Prefs, sent), nil })
 }
 
 // write runs one save in one transaction: the profile row and its history entry are stored together
-// or not at all. With keepOnBlock a blocked CV part is left as stored instead of failing the call.
-func (s *Service) write(ctx context.Context, userID uuid.UUID, keepOnBlock bool, e edit) (Result, error) {
+// or not at all.
+func (s *Service) write(ctx context.Context, userID uuid.UUID, o saveOpts, e edit) (Result, error) {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("profile: begin: %w", err)
@@ -238,7 +256,9 @@ func (s *Service) write(ctx context.Context, userID uuid.UUID, keepOnBlock bool,
 		return Result{}, err
 	}
 
-	res, err := s.save(ctx, q, userID, st, cv, pr, keepOnBlock)
+	pr.WorkModes = canonicalizeWorkModes(pr.WorkModes) // every write path, once, before the check and the store
+
+	res, err := s.save(ctx, q, userID, st, cv, pr, o)
 	if err != nil {
 		return Result{}, err
 	}
@@ -260,7 +280,15 @@ func (s *Service) decide(st stored, cv CV, keepOnBlock bool) (outcome, error) {
 	}
 
 	now := s.now()
-	d := Decide(now, st.state, s.cooldown, s.window)
+
+	// A stored profile missing a required field counts as no CV yet: the save that completes it starts the window
+	// and the cooldown, whatever the stored dates say (v0-36, maintainer).
+	state := st.state
+	if len(Missing(Document{CV: st.cv, Prefs: st.prefs})) > 0 {
+		state = State{}
+	}
+
+	d := Decide(now, state, s.cooldown, s.window)
 
 	switch {
 	case !d.Allowed && !keepOnBlock:
@@ -280,19 +308,35 @@ func (s *Service) decide(st stored, cv CV, keepOnBlock bool) (outcome, error) {
 
 // save applies the 30-day rule to the CV part and stores the outcome through q.
 func (s *Service) save(
-	ctx context.Context, q *store.Queries, userID uuid.UUID, st stored, cv CV, pr Prefs, keepOnBlock bool,
+	ctx context.Context, q *store.Queries, userID uuid.UUID, st stored, cv CV, pr Prefs, o saveOpts,
 ) (Result, error) {
-	out, err := s.decide(st, cv, keepOnBlock)
+	out, err := s.decide(st, cv, o.keepOnBlock)
 	if err != nil {
 		return Result{}, err
+	}
+
+	// The check is on what would be stored (a blocked CV part stays the stored one), before any write.
+	// A complete stored profile never becomes incomplete, whatever the path; a write over an incomplete one is checked
+	// only when the path asks (paste, set_profile), so the form's step 1 and step 2 can save their halves.
+	if o.check || len(Missing(Document{CV: st.cv, Prefs: st.prefs})) == 0 {
+		if missing := Missing(Document{CV: out.cv, Prefs: pr}); len(missing) > 0 {
+			return Result{}, &ErrIncomplete{Fields: missing}
+		}
 	}
 
 	id := pgtype.UUID{Bytes: userID, Valid: true}
 
 	err = q.UpsertProfile(ctx, store.UpsertProfileParams{
-		UserID: id, CvJson: out.cvRaw, PrefsJson: mustJSON(pr), SchemaVersion: SchemaVersion,
-		CvUploadedAt: tsOf(out.dates.UploadedAt), CorrectionUntil: tsOf(out.dates.CorrectionUntil),
-		NextCvUploadAt: tsOf(out.dates.NextAllowed),
+		UserID:          id,
+		CvJson:          out.cvRaw,
+		PrefsJson:       mustJSON(pr),
+		SchemaVersion:   SchemaVersion,
+		CvUploadedAt:    tsOf(out.dates.UploadedAt),
+		CorrectionUntil: tsOf(out.dates.CorrectionUntil),
+		NextCvUploadAt: tsOf(
+			out.dates.NextAllowed,
+		),
+		Source: pgtype.Text{String: string(o.source), Valid: o.source != ""},
 	})
 	if err != nil {
 		return Result{}, fmt.Errorf("profile: save: %w", err)

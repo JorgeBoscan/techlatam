@@ -45,6 +45,19 @@ const row: ScreenRow = {
       },
     },
     {
+      // The country chosen, no work mode: the message in the Field style under the Work modes group (no outline).
+      name: "workModesRequired",
+      prepare: async (page: Page): Promise<void> => {
+        await open(page);
+        await page.getByLabel("Country you live in").selectOption({ label: "Chile" });
+        await page.getByTestId("preferences-submit").click();
+        await expect(page.getByText("Choose at least one work mode.")).toBeVisible();
+        await page.evaluate(() => {
+          window.scrollTo(0, 0);
+        });
+      },
+    },
+    {
       name: "countryRequired",
       prepare: async (page: Page): Promise<void> => {
         await open(page);

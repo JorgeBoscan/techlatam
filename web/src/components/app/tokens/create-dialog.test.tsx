@@ -154,7 +154,10 @@ describe("CreateTokenDialog — the token value never leaks (T092, data-model.md
     fireEvent.pointerDown(document.body);
     fireEvent.click(document.body);
     screen.getByTestId("token-value");
-    expect(screen.getByRole("dialog").getAttribute("aria-describedby")).toBe("token-once-warning");
+    // A generated id, never a fixed one: the panel on onboarding holds the same warning (v0-36).
+    expect(screen.getByRole("dialog").getAttribute("aria-describedby")).toBe(
+      screen.getByTestId("token-once-warning").id,
+    );
 
     await user.click(screen.getByTestId("token-confirm"));
     await waitFor(() => {

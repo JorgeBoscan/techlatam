@@ -221,9 +221,11 @@ func RegisterTools(server *mcp.Server, svc *Services) {
 func (t *tools) defs() []toolDef {
 	return []toolDef{
 		{ToolSetProfile, "mcp/set_profile.input", "Save the user's whole profile (a profile.v1 document): the CV " +
-			"part " +
-			"follows the 30-day upload rule, the preferences are always saved. Answers with the stored profile and " +
-			"next_cv_upload_at, the date a CV change is next allowed (now, when the user has never set a CV part).",
+			"part follows the 30-day upload rule, the preferences are always saved. Fields left out keep their " +
+			"stored values. After merging with the stored profile it must hold location.country and at least one " +
+			"work mode, target title, skill and language, or nothing is saved and the missing fields are named. " +
+			"Answers with the stored profile and next_cv_upload_at, the date a CV change is next allowed (now, " +
+			"when the user has never set a CV part).",
 			t.setProfile, false},
 		{ToolSetPreferences, "mcp/set_preferences.input", "Save the user's job preferences: target titles and role " +
 			"families, seniority, skills, country, work modes, minimum salary, languages, domains, excluded keywords " +
@@ -256,7 +258,7 @@ func (t *tools) defs() []toolDef {
 
 // advertisedSchema reads a tool's input schema from schemas/. A schema that is only a $ref to another file
 // of schemas/ (set_profile's is profile.v1) is sent with that file's content in its place, because a client
-// cannot fetch techlatam.dev/schemas; the title and description stay the wrapper's.
+// cannot fetch techlatam.dev/schemas; the title, description and x- keywords stay the wrapper's.
 func advertisedSchema(name string) (json.RawMessage, error) {
 	raw, err := schemas.FS.ReadFile(name + ".json")
 	if err != nil {
@@ -287,8 +289,8 @@ func advertisedSchema(name string) (json.RawMessage, error) {
 
 	delete(merged, "$id")
 
-	for _, k := range []string{"title", "description"} {
-		if v, ok := doc[k]; ok {
+	for k, v := range doc { // the wrapper's own title, description and x- keywords (x-required-profile)
+		if k == "title" || k == "description" || strings.HasPrefix(k, "x-") {
 			merged[k] = v
 		}
 	}
@@ -426,8 +428,9 @@ func (t *tools) profileOut(res profile.Result) profileOut {
 // profileError maps the profile service's errors to messages that name fields, never values.
 func profileError(err error) error {
 	var (
-		invalid *profile.ErrInvalid
-		blocked *profile.ErrBlocked
+		invalid    *profile.ErrInvalid
+		incomplete *profile.ErrIncomplete
+		blocked    *profile.ErrBlocked
 	)
 
 	switch {
@@ -436,6 +439,8 @@ func profileError(err error) error {
 	case errors.As(err, &blocked):
 		return &toolError{"The request changes the CV part, which can change again from " +
 			blocked.NextAllowed.UTC().Format(time.RFC3339) + ". Nothing was saved."}
+	case errors.As(err, &incomplete):
+		return &toolError{"The profile is missing required fields: " + dottedNames(incomplete.Fields)}
 	case errors.As(err, &invalid):
 		paths := invalid.Fields[:min(len(invalid.Fields), maxReportedPaths)]
 
@@ -443,6 +448,16 @@ func profileError(err error) error {
 	}
 
 	return err
+}
+
+// dottedNames turns JSON pointers into the names a person reads: /location/country becomes location.country.
+func dottedNames(pointers []string) string {
+	names := make([]string, len(pointers))
+	for i, p := range pointers {
+		names[i] = strings.ReplaceAll(strings.TrimPrefix(p, "/"), "/", ".")
+	}
+
+	return strings.Join(names, ", ")
 }
 
 // listNewJobs writes each analysis.why in the profile's language: the first language in the profile's

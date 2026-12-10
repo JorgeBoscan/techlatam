@@ -84,6 +84,10 @@ func TestSetPreferences_MergesAndAnswersTheStoredPreferences(t *testing.T) {
 		"schema":        "profile.v1",
 		"$defs":         map[string]any{"skill": map[string]any{}},
 		"target_titles": []string{"Engineer"},
+		"skills":        []map[string]any{{"name": "Go"}},
+		"languages":     []map[string]any{{"code": "en", "level": "B2"}},
+		"location":      map[string]any{"country": "CL"},
+		"work_modes":    []string{"remote"},
 	}
 	if res := callTool(t, s, ToolSetProfile, withDefs); res.IsError {
 		t.Errorf("set_profile refused a document with $defs: %v", texts(res))

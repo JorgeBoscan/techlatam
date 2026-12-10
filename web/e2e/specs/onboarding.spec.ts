@@ -1,6 +1,6 @@
-// Onboarding e2e (T069): the completed journey through the form, the
-// skipped journey (and Today's explanation for it), and the JSON-paste
-// route, each at both viewports.
+// Onboarding e2e (T069, v0-36): the completed journey through the form, the connect path (the assistant's
+// `set_profile` simulated by the stand-in), the required fields of steps 1 and 2, and the JSON-paste route with its
+// refusal, each at both viewports. There is no skipped journey since v0-36: no "Skip for now" on step 1 or 2.
 //
 // Self-contained by design, like WP07's `public-shell.spec.ts` and
 // WP12's `signin-shell.spec.ts` under the same constraint: `make e2e`
@@ -86,34 +86,8 @@ const PASTE_METHOD_NAME: Record<(typeof LOCALES)[number], string> = {
   pt: "Colar perfil",
 };
 
-// Maintainer ruling (2026-12-02, review-cycle-7): FR-031's explanation is
-// an EMPTY-STATE ONLY, matching `docs/design/pages/TodayEmpty.dc.html` and
-// `derive-list-state.ts`'s documented precedence (rule 5: no profile wins
-// only once the list is already empty). A blank account's "new" tab is
-// NOT naturally empty — `api-mock/fixtures/jobs.ts`'s whole fixture set
-// matches it regardless of profile completeness — so these three labels
-// drive the one UI path that empties it deliberately: an impossibly high
-// minimum-salary filter (`api-mock/index.ts`'s `matchesSalaryAndSearch`
-// excludes every job, salaried or not, once `min_salary` exceeds all of
-// them). Both this file's viewports are phone widths, so the filter lives
-// behind the `FiltersMobile` dialog, not the always-visible desktop panel.
-const FILTERS_BUTTON_LABEL: Record<(typeof LOCALES)[number], string> = {
-  en: "Filters",
-  es: "Filtros",
-  pt: "Filtros",
-};
-
-const MIN_SALARY_LABEL: Record<(typeof LOCALES)[number], string> = {
-  en: "Minimum (USD / month)",
-  es: "Mínimo (USD / mes)",
-  pt: "Mínimo (USD / mês)",
-};
-
-const APPLY_FILTERS_LABEL: Record<(typeof LOCALES)[number], string> = {
-  en: "Show results",
-  es: "Mostrar resultados",
-  pt: "Mostrar resultados",
-};
+const SKILLS_LABEL: Record<(typeof LOCALES)[number], string> = { en: "Skills", es: "Habilidades", pt: "Habilidades" };
+const LANGUAGES_LABEL: Record<(typeof LOCALES)[number], string> = { en: "Languages", es: "Idiomas", pt: "Idiomas" };
 
 async function switchToBlankAccount(page: Page, locale: string): Promise<void> {
   await page.addInitScript((key: string) => {
@@ -141,24 +115,23 @@ async function addFirstTargetTitle(page: Page, locale: (typeof LOCALES)[number])
   await titles.press("Enter");
 }
 
-/**
- * Forces the current tab's job list to empty (see the maintainer-ruling
- * comment above `FILTERS_BUTTON_LABEL`), the precondition FR-031's
- * explanation actually needs.
- */
-async function emptyTheListWithASalaryFilter(page: Page, locale: (typeof LOCALES)[number]): Promise<void> {
+/** Step 1's required fields (v0-36): a title, a skill and a language; "español nativo" matches in every locale. */
+async function fillStepOne(page: Page, locale: (typeof LOCALES)[number]): Promise<void> {
+  await addFirstTargetTitle(page, locale);
   // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
-  await page.getByRole("button", { name: FILTERS_BUTTON_LABEL[locale] }).click();
-  // `FiltersDesktop`'s panel renders in the DOM at every viewport (just
-  // CSS-hidden below `md`), so its own minimum-salary input shares the
-  // same accessible label as the one inside the now-open mobile dialog —
-  // `getByLabel` alone is a strict-mode violation (measured). Scoped to
-  // the dialog to pick the one actually visible at these phone widths.
-  const dialog = page.getByRole("dialog");
+  const skills = page.getByLabel(SKILLS_LABEL[locale]);
+  await skills.fill("Go");
+  await skills.press("Enter");
   // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
-  await dialog.getByLabel(MIN_SALARY_LABEL[locale]).fill("999999999");
-  // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
-  await dialog.getByRole("button", { name: APPLY_FILTERS_LABEL[locale] }).click();
+  const languages = page.getByRole("combobox", { name: LANGUAGES_LABEL[locale] });
+  await languages.fill("español nativo");
+  await languages.press("Enter");
+}
+
+/** Step 2's required fields: the country, and Remote (the first work mode). */
+async function fillStepTwo(page: Page): Promise<void> {
+  await page.getByLabel(/country you live in|país donde vives|país onde você mora/i).selectOption("CL");
+  await page.getByRole("checkbox", { name: /^(remote|remoto)$/i }).check();
 }
 
 for (const locale of LOCALES) {
@@ -181,14 +154,14 @@ for (const locale of LOCALES) {
         await expect(page.getByTestId("onboarding-progress-text")).toHaveText(stepOneText);
         await assertNoHorizontalScroll(page);
 
-        await addFirstTargetTitle(page, locale);
+        await fillStepOne(page, locale);
         await assertTouchTarget(page.getByTestId("profile-submit"));
         await page.getByTestId("profile-submit").click();
 
         await expect(page).toHaveURL(stepPreferences);
         await expect(page.getByTestId("onboarding-progress-text")).toHaveText(stepTwoText);
         await assertNoHorizontalScroll(page);
-        await page.getByLabel(/country you live in|país donde vives|país onde você mora/i).selectOption("CL");
+        await fillStepTwo(page);
         await page.getByTestId("preferences-submit").click();
 
         await expect(page).toHaveURL(stepList);
@@ -200,56 +173,66 @@ for (const locale of LOCALES) {
         await expect(page.getByTestId("profile-incomplete-slot")).toHaveCount(0);
       });
 
-      test(`${viewport.label}: choosing the AI assistant instead of a profile, with an otherwise-empty list, reaches Today with the missing-profile explanation and a working link back`, async ({
+      test(`${viewport.label}: connect path: the panel, the refusal with no profile, then the list once the assistant has sent one`, async ({
         page,
       }) => {
-        // Maintainer ruling (2026-12-02, review-cycle-7): FR-031's
-        // explanation is an EMPTY-STATE ONLY (`docs/design/pages/
-        // TodayEmpty.dc.html`, `derive-list-state.ts`'s precedence rule
-        // 5), not a banner shown beside a populated list. A blank
-        // account's "new" tab starts POPULATED with
-        // `api-mock/fixtures/jobs.ts`'s whole fixture set regardless of
-        // profile completeness, so this journey empties it with a
-        // salary filter no fixture job can clear before checking for the
-        // notice. Since WP12 (`OnboardingPrefs`/`Onboarding.dc.html`)
-        // "Skip for now" leaves for Today at once; the way to reach
-        // step 2 without a profile is the design's third method card.
         await page.setViewportSize(viewport);
         await switchToBlankAccount(page, locale);
         await expect(page).toHaveURL(stepProfile);
 
         // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
         await page.getByRole("radio", { name: CONNECT_METHOD_NAME[locale] }).click();
+        await expect(page).toHaveURL(/\?method=connect$/);
+        const panel = page.getByTestId("connect-panel");
+        await expect(panel).toBeVisible();
+        await expect(panel.getByRole("heading", { level: 3 })).toHaveCount(3);
+        await expect(panel.locator('a[href$="/connect"]')).toHaveCount(0);
+        await assertNoHorizontalScroll(page);
+
+        // The assistant has sent nothing yet: Continue stays, says so, and focuses the panel's first control.
         await page.getByTestId("profile-submit").click();
-        await expect(page).toHaveURL(stepPreferences);
-        await page.getByLabel(/country you live in|país donde vives|país onde você mora/i).selectOption("CL");
-        await page.getByTestId("preferences-submit").click();
-        await page.getByTestId("onboarding-go-to-today").click();
+        await expect(page).toHaveURL(/\?method=connect$/);
+        const alert = panel.locator("xpath=following-sibling::p[@role='alert']");
+        await expect(alert).toBeVisible();
+        await expect(panel).toHaveAttribute("aria-invalid", "true");
+        await expect(page.getByTestId("token-name")).toBeFocused();
 
-        await expect(page).toHaveURL(today);
-        await emptyTheListWithASalaryFilter(page, locale);
-
-        const notice = page.getByTestId("profile-incomplete-slot");
-        await expect(notice).toBeVisible();
-        await notice.locator(`a[href="${stepProfile}"]`).click();
-        await expect(page).toHaveURL(stepProfile);
+        // The assistant calls set_profile: the stand-in gives the account a complete profile, source mcp.
+        await page.evaluate(() => {
+          window.localStorage.setItem("tl.e2eSetProfile", "1");
+        });
+        await page.getByTestId("profile-submit").click();
+        await expect(page).toHaveURL(stepList);
+        await assertNoHorizontalScroll(page);
       });
 
-      test(`${viewport.label}: Skip for now on step 1 and on step 2 leaves for Today without saving anything`, async ({
+      test(`${viewport.label}: step 1 and step 2 name every required field left empty, and neither has Skip for now`, async ({
         page,
       }) => {
         await page.setViewportSize(viewport);
         await switchToBlankAccount(page, locale);
         await expect(page).toHaveURL(stepProfile);
+        await expect(page.getByTestId("profile-skip")).toHaveCount(0);
 
-        await assertTouchTarget(page.getByTestId("profile-skip"));
-        await page.getByTestId("profile-skip").click();
-        await expect(page).toHaveURL(today);
+        await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+        await page.getByTestId("profile-submit").click();
+        await expect(page.getByRole("main").getByRole("alert")).toHaveCount(3);
+        await expect(page.locator("[aria-invalid=true]").first()).toBeFocused();
+        await expect(page).toHaveURL(stepProfile);
+        await assertNoHorizontalScroll(page);
 
-        await page.goto(stepPreferences);
-        await assertTouchTarget(page.getByTestId("preferences-skip"));
-        await page.getByTestId("preferences-skip").click();
-        await expect(page).toHaveURL(today);
+        await fillStepOne(page, locale);
+        await page.getByTestId("profile-submit").click();
+        await expect(page).toHaveURL(stepPreferences);
+        await expect(page.getByTestId("preferences-skip")).toHaveCount(0);
+
+        await page.getByTestId("preferences-submit").click();
+        await expect(page.getByRole("main").getByRole("alert")).toHaveCount(2);
+        await expect(page).toHaveURL(stepPreferences);
+        await assertNoHorizontalScroll(page);
+        await fillStepTwo(page);
+        await page.getByTestId("preferences-submit").click();
+        await expect(page).toHaveURL(stepList);
       });
     }
 
@@ -260,10 +243,43 @@ for (const locale of LOCALES) {
       // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
       await page.getByRole("radio", { name: PASTE_METHOD_NAME[locale] }).click();
       const paste = page.getByLabel(/json/i);
-      await paste.fill(JSON.stringify({ schema: "profile.v1", target_titles: ["Backend Engineer"] }));
+      await paste.fill(
+        JSON.stringify({
+          schema: "profile.v1",
+          target_titles: ["Backend Engineer"],
+          skills: [{ name: "Go" }],
+          languages: [{ code: "es", level: "native" }],
+          location: { country: "CL" },
+          work_modes: ["remote"],
+        }),
+      );
       await page.getByTestId("profile-submit").click();
 
-      await expect(page).toHaveURL(stepPreferences);
+      // A complete paste leaves nothing for step 2, so the path guard lands on the list.
+      await expect(page).toHaveURL(stepList);
+    });
+
+    test("a paste that leaves the country and work modes out is refused, naming them", async ({ page }) => {
+      await switchToBlankAccount(page, locale);
+      await expect(page).toHaveURL(stepProfile);
+
+      // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
+      await page.getByRole("radio", { name: PASTE_METHOD_NAME[locale] }).click();
+      await page.getByLabel(/json/i).fill(
+        JSON.stringify({
+          schema: "profile.v1",
+          target_titles: ["Backend Engineer"],
+          skills: [{ name: "Go" }],
+          languages: [{ code: "es", level: "native" }],
+        }),
+      );
+      await page.getByTestId("profile-submit").click();
+
+      const issues = page.getByTestId("profile-issues");
+      await expect(issues).toBeVisible();
+      await expect(issues).toContainText("location.country");
+      await expect(issues).toContainText("work_modes");
+      await expect(page).toHaveURL(/\/onboarding(\?method=paste)?$/);
     });
 
     test("an invalid paste shows a translated, field-specific message — never a raw schema path", async ({ page }) => {

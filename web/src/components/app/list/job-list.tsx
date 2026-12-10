@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useCallback } from "react";
 
-import { firstUnfinishedStep } from "@/components/app/forms/onboarding-steps";
+import { useProfileRedirect } from "@/components/app/onboarding-redirect";
+import { isProfileRequired } from "@/components/providers/query-provider";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
@@ -23,7 +24,8 @@ import { useScrollRestoration } from "./use-scroll-restoration";
 import type { TodayListStateApi } from "./use-today-list-state";
 
 function errorKindOf(error: Error | null): ListErrorKind | undefined {
-  if (!error) return undefined;
+  // A 409 profile_required is not an error to show: the page is on its way to onboarding (useProfileRedirect).
+  if (!error || isProfileRequired(error)) return undefined;
   if (error instanceof ApiError) {
     if (error.status === 503) return "paused";
     if (error.status === 501) return "notImplemented";
@@ -57,8 +59,9 @@ export function JobList({
   const baseline = useJobList(toBaselineListFilters(state));
 
   const onboarding = session.data?.onboarding;
-  const onboardingDone = onboarding === undefined || firstUnfinishedStep(onboarding) === undefined;
-  const isLoading = primary.isLoading || session.isLoading;
+  const onboardingDone = onboarding === undefined || onboarding.profile_complete;
+  const redirecting = useProfileRedirect(locale, primary.error);
+  const isLoading = primary.isLoading || session.isLoading || redirecting;
 
   const uiState = deriveListState({
     tab: state.tab,

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ReactElement, ReactNode, RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
@@ -143,6 +144,34 @@ export function IssueList({ locale, title, issues }: Readonly<IssueListProps>): 
 
 /** A form card's heading (Onboarding.dc.html "Your profile"): display font, 20 px, bold. */
 export const CARD_HEADING = "m-0 font-display text-xl font-bold leading-[1.2] tracking-[-0.01em] text-text";
+
+/**
+ * Moves focus to the first control a refused Continue marked invalid, in page order. An invalid group (a fieldset, the
+ * way the discard dialog marks its reasons) hands focus to its own first control.
+ */
+function focusFirstInvalid(root: HTMLElement | null): void {
+  const first = root?.querySelector<HTMLElement>("[aria-invalid=true]");
+  const target = first instanceof HTMLFieldSetElement ? first.querySelector<HTMLElement>("input, button") : first;
+  target?.focus();
+}
+
+/** A form's ref and `refuse()`: call it when Continue is refused and focus lands on the first invalid control. */
+export function useFocusOnRefusal(): { formRef: RefObject<HTMLFormElement | null>; refuse: () => void } {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [refusals, setRefusals] = useState(0);
+  useEffect(() => {
+    if (refusals > 0) focusFirstInvalid(formRef.current);
+  }, [refusals]);
+  return {
+    formRef,
+    refuse: () => {
+      setRefusals((count) => count + 1);
+    },
+  };
+}
+
+/** A numbered step's heading inside a card (TokenShown.dc.html "Set up your assistant"): display font, 18 px, bold. */
+export const STEP_HEADING = "m-0 font-display text-lg leading-[1.2] font-bold tracking-[-0.01em] text-text";
 
 /**
  * A failed profile save as issues, when the server named the refused fields (422 `invalid_profile`); `undefined` for

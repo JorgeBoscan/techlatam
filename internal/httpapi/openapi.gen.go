@@ -705,6 +705,24 @@ func (e ListJobsParamsSort) Valid() bool {
 	}
 }
 
+// Defines values for PutMyProfileParamsSource.
+const (
+	Form  PutMyProfileParamsSource = "form"
+	Paste PutMyProfileParamsSource = "paste"
+)
+
+// Valid indicates whether the value is a known member of the PutMyProfileParamsSource enum.
+func (e PutMyProfileParamsSource) Valid() bool {
+	switch e {
+	case Form:
+		return true
+	case Paste:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PatchMySettingsJSONBodyLocale.
 const (
 	PatchMySettingsJSONBodyLocaleEn PatchMySettingsJSONBodyLocale = "en"
@@ -1290,6 +1308,12 @@ type Session struct {
 	Onboarding struct {
 		HasPreferences bool `json:"has_preferences"`
 		HasProfile     bool `json:"has_profile"`
+
+		// ProfileComplete A profile exists and holds every field of the required set (`x-required-profile` in `schemas/mcp/set_profile.input.json`).
+		ProfileComplete bool `json:"profile_complete"`
+
+		// ProfileSource How the stored profile was last written through a profile route: `form` (website form), `paste` (pasted assistant output) or `mcp` (the assistant's `set_profile`). Null when there is no profile; a profile saved before this field existed reads as `form`. The preferences route leaves it unchanged.
+		ProfileSource *string `json:"profile_source"`
 	} `json:"onboarding"`
 	Role SessionRole `json:"role"`
 
@@ -1489,6 +1513,15 @@ type UpdateJobStatusJSONBody struct {
 	Status ApplicationStatus `json:"status"`
 }
 
+// PutMyProfileParams defines parameters for PutMyProfile.
+type PutMyProfileParams struct {
+	// Source Where the document comes from; recorded as the profile's source. Omitted means keep the stored source.
+	Source *PutMyProfileParamsSource `form:"source,omitempty" json:"source,omitempty"`
+}
+
+// PutMyProfileParamsSource defines parameters for PutMyProfile.
+type PutMyProfileParamsSource string
+
 // PatchMySettingsJSONBody defines body for PatchMySettings for application/json ContentType.
 type PatchMySettingsJSONBody struct {
 	Locale *PatchMySettingsJSONBodyLocale `json:"locale,omitempty"`
@@ -1655,7 +1688,7 @@ type ServerInterface interface {
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
 	// PutMyProfile Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details.
 	// (PUT /v1/me/profile)
-	PutMyProfile(w http.ResponseWriter, r *http.Request)
+	PutMyProfile(w http.ResponseWriter, r *http.Request, params PutMyProfileParams)
 	// GetMySettings Locale and theme (ARCHITECTURE §12), for WP13's and WP18's forms.
 	// (GET /v1/me/settings)
 	GetMySettings(w http.ResponseWriter, r *http.Request)
@@ -2442,8 +2475,27 @@ func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.R
 // PutMyProfile operation middleware
 func (siw *ServerInterfaceWrapper) PutMyProfile(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutMyProfileParams
+
+	// ------------- Optional query parameter "source" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source", r.URL.Query(), &params.Source, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutMyProfile(w, r)
+		siw.Handler.PutMyProfile(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5175,7 +5227,8 @@ func (response GetMyProfile503JSONResponse) VisitGetMyProfileResponse(w http.Res
 }
 
 type PutMyProfileRequestObject struct {
-	Body *PutMyProfileJSONRequestBody
+	Params PutMyProfileParams
+	Body   *PutMyProfileJSONRequestBody
 }
 
 type PutMyProfileResponseObject interface {
@@ -7003,8 +7056,10 @@ func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 // PutMyProfile operation middleware
-func (sh *strictHandler) PutMyProfile(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) PutMyProfile(w http.ResponseWriter, r *http.Request, params PutMyProfileParams) {
 	var request PutMyProfileRequestObject
+
+	request.Params = params
 
 	var body PutMyProfileJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {

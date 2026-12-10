@@ -29,7 +29,6 @@
     "pastePlaceholder": "{\"schema\": \"profile.v1\", \"target_titles\": [\"Backend Engineer\"]}",
     "submit": "Continue",
     "submitting": "Saving…",
-    "skip": "Skip for now",
     "submitError": "We could not save your profile. Please try again.",
     "issuesTitle": "This profile was not saved:",
     "methodConnect": "Connect your AI assistant",
@@ -41,13 +40,23 @@
     "methodConnectShort": "Connect your AI",
     "methodUploadShort": "Upload CV",
     "methodUploadHint": "Read once by AI to build your profile, then discarded.",
-    "connectBody": "Your assistant builds the profile on your side and sends it to techlatam. Connect it from the Connect your AI page, then come back to continue.",
-    "connectLink": "Connect your AI",
     "cardHeading": "Your profile",
     "languagePick": "Pick a language from the list",
     "languageSuggestions": "Languages and levels",
     "tagPlaceholder": "Type and press Enter",
-    "languagesPlaceholder": "Type a language"
+    "languagesPlaceholder": "Type a language",
+    "connectBody": "Your assistant builds the profile on your side and sends it to techlatam. Connect it from the Connect your AI page, then come back to continue.",
+    "connectLink": "Connect your AI",
+    "connectStep1": "1. Create a token",
+    "connectStep2": "2. Pick your assistant and copy its setup",
+    "connectStep3": "3. Copy the prompt",
+    "connectPromptIntro": "Paste it into your assistant. It reads your CV on your side and sends your whole profile with set_profile: country of residence, at least one work mode, a target title, a skill and a language. Press Continue when it's done.",
+    "connectIncomplete": "Your assistant hasn't sent a complete profile yet. Ask it to call set_profile with your whole profile: country of residence, at least one work mode, a target title, a skill and a language. Then press Continue again.",
+    "required": {
+      "target_titles": "Add at least one target title.",
+      "skills": "Add at least one skill.",
+      "languages": "Add at least one language, with your level."
+    }
   },
   "preferences": {
     "heading": "Where and how do you want to work?",
@@ -55,6 +64,7 @@
     "countryLabel": "Country you live in",
     "countryPlaceholder": "Choose a country",
     "countryRequired": "Choose the country you live in.",
+    "workModesRequired": "Choose at least one work mode.",
     "workModesLabel": "Work modes",
     "workModeRemote": "Remote",
     "workModeHybrid": "Hybrid",
@@ -76,7 +86,6 @@
     "salaryPeriodLabel": "Period",
     "salaryBasisLabel": "Basis",
     "excludedPlaceholder": "For example: PHP, crypto, on-call",
-    "skip": "Skip for now",
     "period": {
       "month": "Month",
       "year": "Year",
@@ -92,7 +101,6 @@
     "heading": "Your first list is ready",
     "lead": "We found {count} jobs you can apply to from {country}. Here are your top {shown}; the rest are in Today.",
     "count": "We found {count} jobs that match your preferences. Here are your top {shown}; the rest are in Today.",
-    "limitedWithoutProfile": "You skipped your profile, so this ranking uses your preferences only. Adding a profile makes it noticeably better.",
     "addProfile": "Add my profile",
     "loading": "Building your first list…",
     "error": "We could not load your first list. Please try again.",
@@ -150,6 +158,7 @@
     "badEmploymentType": "“{field}” must be either employee or contractor.",
     "badBasis": "“{field}” must be either gross or net.",
     "missingLanguageField": "Each language in “{field}” needs both a code and a level, like es:native.",
+    "missing": "“{field}” is required: add it to the profile and paste it again.",
     "serverRefused": "The server refused {field}. Check it and save again.",
     "serverRefusedRoot": "The server refused the profile as a whole. Please try again."
   },

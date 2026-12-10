@@ -23,7 +23,7 @@
       "legend": "Modalidade",
       "remote": "Remoto",
       "hybrid": "Híbrido",
-      "on_site": "Presencial"
+      "onsite": "Presencial"
     },
     "roleFamily": {
       "legend": "Área",

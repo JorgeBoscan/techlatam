@@ -13,7 +13,7 @@ import (
 
 const getProfileState = `-- name: GetProfileState :one
 
-SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at
+SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at, source
 FROM profiles
 WHERE user_id = $1
 `
@@ -33,12 +33,13 @@ func (q *Queries) GetProfileState(ctx context.Context, userID pgtype.UUID) (Prof
 		&i.CorrectionUntil,
 		&i.NextCvUploadAt,
 		&i.UpdatedAt,
+		&i.Source,
 	)
 	return i, err
 }
 
 const getProfileStateForUpdate = `-- name: GetProfileStateForUpdate :one
-SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at
+SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at, source
 FROM profiles
 WHERE user_id = $1
 FOR UPDATE
@@ -58,6 +59,7 @@ func (q *Queries) GetProfileStateForUpdate(ctx context.Context, userID pgtype.UU
 		&i.CorrectionUntil,
 		&i.NextCvUploadAt,
 		&i.UpdatedAt,
+		&i.Source,
 	)
 	return i, err
 }
@@ -247,8 +249,8 @@ func (q *Queries) ListRankableJobs(ctx context.Context, userID pgtype.UUID) ([]L
 
 const upsertProfile = `-- name: UpsertProfile :exec
 INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until,
-                      next_cv_upload_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+                      next_cv_upload_at, source, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
 ON CONFLICT (user_id) DO UPDATE
 SET cv_json = EXCLUDED.cv_json,
     prefs_json = EXCLUDED.prefs_json,
@@ -256,6 +258,7 @@ SET cv_json = EXCLUDED.cv_json,
     cv_uploaded_at = EXCLUDED.cv_uploaded_at,
     correction_until = EXCLUDED.correction_until,
     next_cv_upload_at = EXCLUDED.next_cv_upload_at,
+    source = COALESCE(EXCLUDED.source, profiles.source),
     updated_at = now()
 `
 
@@ -267,10 +270,11 @@ type UpsertProfileParams struct {
 	CvUploadedAt    pgtype.Timestamptz `db:"cv_uploaded_at" json:"cv_uploaded_at"`
 	CorrectionUntil pgtype.Timestamptz `db:"correction_until" json:"correction_until"`
 	NextCvUploadAt  pgtype.Timestamptz `db:"next_cv_upload_at" json:"next_cv_upload_at"`
+	Source          pgtype.Text        `db:"source" json:"source"`
 }
 
 // UpsertProfile creates or replaces the profile row. The caller decides every date (the pure rule in
-// internal/profile); this only stores them.
+// internal/profile); this only stores them. A NULL source (the preferences write) keeps the stored one.
 func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) error {
 	_, err := q.db.Exec(ctx, upsertProfile,
 		arg.UserID,
@@ -280,6 +284,7 @@ func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) er
 		arg.CvUploadedAt,
 		arg.CorrectionUntil,
 		arg.NextCvUploadAt,
+		arg.Source,
 	)
 	return err
 }

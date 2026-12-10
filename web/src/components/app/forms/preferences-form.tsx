@@ -17,11 +17,20 @@ import { keys } from "@/lib/queries/keys";
 import { usePreferences, useProfile, useSession, useUpdatePreferences, useUpdateProfile } from "@/lib/queries/me";
 import type { components } from "@/types/api";
 
-import { ButtonLink, FormCard, PrimaryButton, StepActions, StepIntro, SubmitError } from "./form-kit";
+import {
+  ButtonLink,
+  FormCard,
+  PrimaryButton,
+  StepActions,
+  StepIntro,
+  SubmitError,
+  useFocusOnRefusal,
+} from "./form-kit";
 import { useAnnounceOnboardingNavigation } from "./onboarding-shell";
-import { stepPath, todayPath } from "./onboarding-steps";
+import { stepPath } from "./onboarding-steps";
 import { PreferencesFields, type PreferencesFieldsState } from "./preferences-fields";
 import { PREFERENCE_BOUNDS } from "./profile-document";
+import { FORM_STEP2_REQUIRED, missingPointers } from "./required-profile";
 
 type Profile = components["schemas"]["profile.v1"];
 type Preferences = components["schemas"]["Preferences"];
@@ -88,6 +97,37 @@ function needsProfile(hasProfile: boolean, state: PreferencesFieldsState): boole
 }
 
 /**
+ * The country and a work mode are required (maintainer, 2026-12-09; v0-36 FR-018). Their messages wait for the first
+ * submit, so an untouched form opens without an error; `refuse` counts a refused Continue and moves focus to the
+ * first invalid field (a refused salary amount included).
+ */
+function useRequiredFields(locale: Locale, state: PreferencesFieldsState) {
+  const [submitted, setSubmitted] = useState(false);
+  const { formRef, refuse } = useFocusOnRefusal();
+  const missing = missingPointers(
+    { location: { country: state.country }, work_modes: state.workModes },
+    FORM_STEP2_REQUIRED,
+  );
+  return {
+    formRef,
+    missing,
+    countryError:
+      submitted && missing.includes("/location/country")
+        ? t(locale, "onboarding", "preferences.countryRequired")
+        : undefined,
+    workModesError:
+      submitted && missing.includes("/work_modes")
+        ? t(locale, "onboarding", "preferences.workModesRequired")
+        : undefined,
+    submit: (ok: boolean, save: () => void): void => {
+      setSubmitted(true);
+      if (ok) save();
+      else refuse();
+    },
+  };
+}
+
+/**
  * Step 2 (T066, `OnboardingPrefs.dc.html`): country and city, work modes, employment types, the minimum salary
  * row and the exclusions. "Preference changes are never blocked" (PRD F2): there is no cooldown path here.
  * `Preferences` holds what it can; the city, employment types and the salary's period and basis live in
@@ -105,11 +145,7 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
   const [state, update] = usePrefilledState(profile.data, preferences.data);
   const [failed, setFailed] = useState(false);
   const salaryError = salaryProblem(locale, state.salaryAmount);
-  // The country is required (maintainer, 2026-12-09); its message waits for the first submit, so an untouched form
-  // opens without an error.
-  const [submitted, setSubmitted] = useState(false);
-  const countryError =
-    submitted && state.country === "" ? t(locale, "onboarding", "preferences.countryRequired") : undefined;
+  const required = useRequiredFields(locale, state);
 
   async function save(): Promise<void> {
     setFailed(false);
@@ -131,10 +167,11 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
 
   return (
     <form
+      ref={required.formRef}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        setSubmitted(true);
-        if (salaryError === undefined && state.country !== "") void save();
+        required.submit(salaryError === undefined && required.missing.length === 0, () => void save());
       }}
       className="flex flex-col gap-6"
     >
@@ -148,7 +185,8 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
           state={state}
           onChange={update}
           salaryError={salaryError}
-          countryError={countryError}
+          countryError={required.countryError}
+          workModesError={required.workModesError}
         />
       </FormCard>
 
@@ -161,9 +199,6 @@ export function PreferencesForm({ locale }: Readonly<{ locale: Locale }>): React
           </ButtonLink>
         }
       >
-        <ButtonLink tone="secondary" href={todayPath(locale)} data-testid="preferences-skip">
-          {t(locale, "onboarding", "preferences.skip")}
-        </ButtonLink>
         <PrimaryButton
           type="submit"
           disabled={updateProfile.isPending || updatePreferences.isPending}

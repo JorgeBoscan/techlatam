@@ -6,16 +6,20 @@ import { createContext, type ReactElement, type ReactNode, Suspense, useContext,
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { useSession } from "@/lib/queries/me";
+import { useProfile, useSession } from "@/lib/queries/me";
 
 import {
   EDIT_PARAM,
-  ONBOARDING_STEPS,
+  isTwoStep,
+  METHOD_PARAM,
   onboardingRedirect,
   type OnboardingStep,
+  pathSteps,
   redirectHref,
   stepFromPathname,
   stepNumber,
+  totalSteps,
+  twoStepMethod,
 } from "./onboarding-steps";
 
 /**
@@ -51,19 +55,23 @@ const STEP_LABEL_KEYS = {
 
 type StepState = "current" | "done" | "upcoming";
 
-function stepState(candidate: OnboardingStep, current: number): StepState {
-  if (stepNumber(candidate) === current) return "current";
-  return stepNumber(candidate) < current ? "done" : "upcoming";
+function stepState(candidate: OnboardingStep, step: OnboardingStep, twoStep: boolean): StepState {
+  if (candidate === step) return "current";
+  return stepNumber(candidate, twoStep) < stepNumber(step, twoStep) ? "done" : "upcoming";
 }
 
 /**
- * The progress block (F9, `Onboarding.dc.html`): the step's name at the left and "Step n of 3" at the right on one
- * baseline, then three 6 px segments, `accent` for the steps reached and `line` for the rest. One markup at every
+ * The progress block (F9, `Onboarding.dc.html`): the step's name at the left and "Step n of m" at the right on one
+ * baseline, then one 6 px segment per step of the path (two or three), `accent` for the steps reached and `line` for the rest. One markup at every
  * width. The group is a labelled landmark and the sentence is real text; the segments only repeat it, so they are
  * hidden from assistive technology.
  */
-export function OnboardingProgress({ locale, step }: Readonly<{ locale: Locale; step: OnboardingStep }>): ReactElement {
-  const current = stepNumber(step);
+export function OnboardingProgress({
+  locale,
+  step,
+  twoStep = false,
+}: Readonly<{ locale: Locale; step: OnboardingStep; twoStep?: boolean }>): ReactElement {
+  const current = stepNumber(step, twoStep);
   return (
     <div role="group" aria-label={t(locale, "onboarding", "progress.label")} className="flex flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-2">
@@ -72,12 +80,12 @@ export function OnboardingProgress({ locale, step }: Readonly<{ locale: Locale; 
           {t(locale, "onboarding", STEP_LABEL_KEYS[step])}
         </strong>
         <span data-testid="onboarding-progress-text" className="text-[13px] text-muted">
-          {t(locale, "onboarding", "progress.step", { current, total: ONBOARDING_STEPS.length })}
+          {t(locale, "onboarding", "progress.step", { current, total: totalSteps(twoStep) })}
         </span>
       </div>
       <div aria-hidden="true" className="flex gap-1.5">
-        {ONBOARDING_STEPS.map((candidate) => {
-          const state = stepState(candidate, current);
+        {pathSteps(twoStep).map((candidate) => {
+          const state = stepState(candidate, step, twoStep);
           return (
             <span
               key={candidate}
@@ -132,8 +140,15 @@ function GuardedOnboarding({ locale, children }: Readonly<{ locale: Locale; chil
   const step = announcedStep ?? pathStep;
   // From the router, not window.location: during a client-side navigation the address bar still shows the old URL
   // while the new step first renders.
-  const editing = useSearchParams().has(EDIT_PARAM);
-  const target = session.data ? onboardingRedirect(session.data.onboarding, step, editing) : undefined;
+  const params = useSearchParams();
+  const editing = params.has(EDIT_PARAM);
+  const profile = useProfile();
+  // Decide only on settled data: right after a save the session and profile are being refetched, and a stale
+  // "incomplete" must not send the user back from the step the save just opened.
+  const settled = !session.isFetching && !profile.isFetching;
+  const onboarding = session.data?.onboarding;
+  const target =
+    onboarding && settled ? onboardingRedirect(step, { state: onboarding, profile: profile.data, editing }) : undefined;
 
   useEffect(() => {
     if (announcedStep !== undefined && pathStep === announcedStep) {
@@ -147,15 +162,16 @@ function GuardedOnboarding({ locale, children }: Readonly<{ locale: Locale; chil
     }
   }, [target, router, locale]);
 
-  if (session.data === undefined || target !== undefined) {
+  if (onboarding === undefined || profile.isLoading || target !== undefined) {
     return <OnboardingLoading locale={locale} />;
   }
+  const twoStep = isTwoStep(step, twoStepMethod(params.get(METHOD_PARAM)), onboarding);
 
   return (
     <OnboardingNavigationContext.Provider value={setAnnouncedStep}>
       <div className="mx-auto w-full max-w-[1200px] px-4 py-6 min-[641px]:px-6 min-[641px]:py-10">
         <div className="mx-auto flex max-w-[900px] flex-col gap-6">
-          <OnboardingProgress locale={locale} step={step} />
+          <OnboardingProgress locale={locale} step={step} twoStep={twoStep} />
           {children}
         </div>
       </div>

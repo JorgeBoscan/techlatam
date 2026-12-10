@@ -16,6 +16,7 @@ import {
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { isHangingOauthRequest, oauthRedirect, oauthRequest } from "@/lib/api-mock/fixtures/oauth";
+import { isProfileComplete, savePreferences, saveProfile, simulateSetProfile } from "@/lib/api-mock/profile-rules";
 import {
   handleCreateReport,
   handleGetApplyKit,
@@ -229,7 +230,7 @@ export const MOCK_WAITLIST_POSITION = 7;
  * `account_suspended`. Only in the e2e build, like `tl.e2eRole` (role.ts); the real API is what decides this in
  * production.
  */
-function isE2eFlag(key: "tl.e2eWaitlisted" | "tl.e2eSuspended" | "tl.e2eRefuseProfile"): boolean {
+function isE2eFlag(key: "tl.e2eWaitlisted" | "tl.e2eSuspended" | "tl.e2eRefuseProfile" | "tl.e2eSetProfile"): boolean {
   if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD !== "1") return false;
   try {
     return window.localStorage.getItem(key) === "1";
@@ -251,9 +252,25 @@ function isE2eSignedOut(): boolean {
   }
 }
 
+/**
+ * "The assistant called `set_profile`" for an e2e (connect path): the account gets a complete profile and preferences
+ * with source `mcp`, once per page load of the stand-in's state. Two ways in: `localStorage.tl.e2eSetProfile = "1"`
+ * (e2e build only, like the flags above; a Playwright init script sets it, or `page.evaluate` sets it before the next
+ * poll of `GET /v1/me`), or a unit test calling `simulateMockSetProfile()`. It replaces what the account held, like
+ * a complete `set_profile` document does when nothing is stored.
+ */
+export function simulateMockSetProfile(): void {
+  simulateSetProfile(currentUserState());
+}
+
+function applyE2eSetProfile(): void {
+  if (!currentUserState().mcpSimulated && isE2eFlag("tl.e2eSetProfile")) simulateMockSetProfile();
+}
+
 function sessionResponse(): operations["getMe"]["responses"][200]["content"]["application/json"] {
   if (isE2eFlag("tl.e2eSuspended")) throw new ApiError(403, "account_suspended", "This account is suspended.");
   if (isE2eSignedOut()) throw new ApiError(401, "unauthorized", "Sign in first.");
+  applyE2eSetProfile();
   const state = currentUserState();
   const status = isE2eFlag("tl.e2eWaitlisted") ? "waitlist" : state.session.status;
   // Like the real API: a place only while waitlisted, never for an active account.
@@ -262,7 +279,12 @@ function sessionResponse(): operations["getMe"]["responses"][200]["content"]["ap
     ...state.session,
     ...place,
     status,
-    onboarding: { has_profile: state.hasProfile, has_preferences: state.hasPreferences },
+    onboarding: {
+      has_profile: state.hasProfile,
+      has_preferences: state.hasPreferences,
+      profile_source: state.profileSource,
+      profile_complete: isProfileComplete(state),
+    },
   };
 }
 
@@ -326,6 +348,7 @@ function handleRevokeMyToken(id: string): undefined {
 
 // Like the real API, a profile or preferences never saved is a `404`, not an empty document.
 function handleGetMyProfile(): operations["getMyProfile"]["responses"][200]["content"]["application/json"] {
+  applyE2eSetProfile();
   const state = currentUserState();
   if (!state.hasProfile) throw new ApiError(404, "not_found", "No profile saved yet.");
   return state.profile;
@@ -335,6 +358,7 @@ type PutProfileBody = operations["putMyProfile"]["requestBody"]["content"]["appl
 
 function handlePutMyProfile(
   body: PutProfileBody,
+  source?: "form" | "paste",
 ): operations["putMyProfile"]["responses"][200]["content"]["application/json"] {
   // `tl.e2eRefuseProfile = "1"` (e2e build only, like the flags above): the API's 422 naming a refused field, the
   // Profile page's save-error state (v0-31 screenshots).
@@ -343,10 +367,11 @@ function handlePutMyProfile(
     const fields = ["/languages/0/level"];
     throw new ApiError(422, "invalid_profile", message, { error: { code: "invalid_profile", message, fields } });
   }
-  const state = currentUserState();
-  state.profile = body;
-  state.hasProfile = true;
-  return state.profile;
+  return saveProfile(currentUserState(), body, source);
+}
+
+function sourceParam(value: unknown): "form" | "paste" | undefined {
+  return value === "form" || value === "paste" ? value : undefined;
 }
 
 function handleGetMyPreferences(): operations["getMyPreferences"]["responses"][200]["content"]["application/json"] {
@@ -361,11 +386,7 @@ type PutPreferencesBody = operations["putMyPreferences"]["requestBody"]["content
 function handlePutMyPreferences(
   body: PutPreferencesBody,
 ): operations["putMyPreferences"]["responses"][200]["content"]["application/json"] {
-  const state = currentUserState();
-  // The real server merges: a field the body leaves out keeps its stored value.
-  state.preferences = { ...state.preferences, ...body };
-  state.hasPreferences = true;
-  return state.preferences;
+  return savePreferences(currentUserState(), body);
 }
 
 interface DispatchInit {
@@ -401,7 +422,8 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- see comment above "DELETE /v1/me".
   "DELETE /v1/me/tokens/{id}": (init) => handleRevokeMyToken(requirePathId(init)),
   "GET /v1/me/profile": () => handleGetMyProfile(),
-  "PUT /v1/me/profile": (init) => handlePutMyProfile(init?.body as PutProfileBody),
+  "PUT /v1/me/profile": (init) =>
+    handlePutMyProfile(init?.body as PutProfileBody, sourceParam(init?.params?.query?.["source"])),
   "GET /v1/me/preferences": () => handleGetMyPreferences(),
   "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
   "GET /v1/admin/metrics": () => handleGetAdminMetrics(),

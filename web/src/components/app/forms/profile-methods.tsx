@@ -25,6 +25,11 @@ const METHODS = [
   { id: "upload", title: "methodUpload", short: "methodUploadShort", hint: "methodUploadHint" },
 ] as const;
 
+/** The method a `?method=` value names, or the default (the short form); the CV upload is not selectable yet. */
+export function parseMethod(raw: string | null): ProfileMethod {
+  return raw === "paste" || raw === "connect" ? raw : "form";
+}
+
 interface MethodPickerProps {
   locale: Locale;
   groupId: string;
@@ -192,8 +197,8 @@ export function PastePanel({ locale, id, value, onChange, children }: Readonly<P
   );
 }
 
-/** "Connect your AI assistant": the assistant builds the profile on the user's side, so this card points to where it is connected. */
-export function ConnectPanel({ locale }: Readonly<{ locale: Locale }>): ReactElement {
+/** The Profile page's "Connect your AI assistant" card: the assistant builds the profile elsewhere, so it points to where it is connected (onboarding step 1 has the inline panel instead). */
+export function ConnectLinkCard({ locale }: Readonly<{ locale: Locale }>): ReactElement {
   return (
     <FormCard className="flex flex-col items-start gap-4">
       <h2 className={CARD_HEADING}>{t(locale, "onboarding", "profile.methodConnect")}</h2>

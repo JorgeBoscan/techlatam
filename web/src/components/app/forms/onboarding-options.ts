@@ -23,7 +23,7 @@ export type ServedCountry = NonNullable<NonNullable<components["schemas"]["profi
  */
 export const SENIORITY_OPTIONS = ["senior", "mid", "staff", "principal", "junior"] as const;
 
-export const WORK_MODE_OPTIONS = ["remote", "hybrid", "on_site"] as const;
+export const WORK_MODE_OPTIONS = ["remote", "hybrid", "onsite"] as const;
 
 export type WorkModeOption = (typeof WORK_MODE_OPTIONS)[number];
 
@@ -31,7 +31,7 @@ export type WorkModeOption = (typeof WORK_MODE_OPTIONS)[number];
 export const WORK_MODE_LABEL_KEYS = {
   remote: "preferences.workModeRemote",
   hybrid: "preferences.workModeHybrid",
-  on_site: "preferences.workModeOnSite",
+  onsite: "preferences.workModeOnSite",
 } as const;
 
 /**

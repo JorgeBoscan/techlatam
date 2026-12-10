@@ -3,6 +3,7 @@ import {
   EMPTY_PREFERENCES,
   EMPTY_PROFILE,
   SESSIONS,
+  STEP_ONE_PROFILE,
   USER_INITIAL_DISCARD_REASONS,
   USER_INITIAL_STATUSES,
   USER_PREFERENCES,
@@ -23,6 +24,10 @@ export interface UserState {
   session: Omit<Session, "onboarding">;
   profile: Profile;
   hasProfile: boolean;
+  /** `onboarding.profile_source`: how the profile was last written; null with no profile. */
+  profileSource: "form" | "paste" | "mcp" | null;
+  /** True once the e2e hook below has made this account look as if an assistant called `set_profile`. */
+  mcpSimulated: boolean;
   preferences: Preferences;
   hasPreferences: boolean;
   tokens: PersonalToken[];
@@ -134,6 +139,8 @@ function freshUserState(): UserState {
     session: { ...SESSIONS.user },
     profile: structuredClone(USER_PROFILE),
     hasProfile: true,
+    profileSource: "form",
+    mcpSimulated: false,
     preferences: structuredClone(USER_PREFERENCES),
     hasPreferences: true,
     tokens: readStoredTokens() ?? structuredClone(USER_TOKENS),
@@ -145,29 +152,41 @@ function freshUserState(): UserState {
 }
 
 /**
- * The blank account ("admin" seed) with a profile already saved and no preferences: the state a user is in when they
- * stop after onboarding step 1. An e2e sets this sessionStorage key (addInitScript) to start there, because the
- * profile itself lives only in this page's memory and a sign-in reloads the page.
+ * The blank account ("admin" seed) with onboarding step 1 saved and nothing else: titles, skills and languages, no
+ * location, no work modes and empty preferences (an incomplete profile, `profile_complete` false). An e2e sets this
+ * sessionStorage key (addInitScript) to start there, because the profile itself lives only in this page's memory and a
+ * sign-in reloads the page.
  */
 export const MOCK_PROFILE_SAVED_KEY = "tl.mockProfileSaved.admin";
 
-function profileSavedSeed(): boolean {
+/**
+ * The blank account ("admin" seed) with a complete profile and preferences saved through the website form
+ * (`profile_complete` true, source `form`): the account of a person who finished onboarding. Same sessionStorage
+ * mechanism as `MOCK_PROFILE_SAVED_KEY`; when both keys are set, this one wins.
+ */
+export const MOCK_PROFILE_COMPLETE_KEY = "tl.mockProfileComplete.admin";
+
+function seeded(key: string): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return window.sessionStorage.getItem(MOCK_PROFILE_SAVED_KEY) !== null;
+    return window.sessionStorage.getItem(key) !== null;
   } catch {
     return false;
   }
 }
 
 function freshAdminState(): UserState {
-  const profileSaved = profileSavedSeed();
+  const complete = seeded(MOCK_PROFILE_COMPLETE_KEY);
+  const profileSaved = complete || seeded(MOCK_PROFILE_SAVED_KEY);
+  const seedProfile = profileSaved ? STEP_ONE_PROFILE : EMPTY_PROFILE;
   return {
     session: { ...SESSIONS.admin },
-    profile: structuredClone(profileSaved ? USER_PROFILE : EMPTY_PROFILE),
+    profile: structuredClone(complete ? USER_PROFILE : seedProfile),
     hasProfile: profileSaved,
-    preferences: structuredClone(EMPTY_PREFERENCES),
-    hasPreferences: false,
+    profileSource: profileSaved ? "form" : null,
+    mcpSimulated: false,
+    preferences: structuredClone(complete ? USER_PREFERENCES : EMPTY_PREFERENCES),
+    hasPreferences: complete,
     tokens: readStoredTokens() ?? [],
     tokenSecrets: new Map(),
     // WP23's v0 journey (T098) found this hardcoded to `new Map()`: a

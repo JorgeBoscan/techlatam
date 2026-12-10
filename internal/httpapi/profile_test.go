@@ -34,7 +34,15 @@ const cvPut = `{"schema":"profile.v1","role_families":["engineering"],"target_ti
 	`"seniority":"senior","skills":[{"name":"Go"},{"name":"Postgres"}]}`
 
 const fullPut = `{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Go"}],"location":{"country":"CL"},` +
-	`"work_modes":["remote"]`
+	`"target_titles":["Engineer"],"languages":[{"code":"en","level":"B2"}],"work_modes":["remote"]`
+
+// completeCVPut holds the whole required set, so the 30-day rule applies to it.
+const completeCVPut = `{"schema":"profile.v1","role_families":["engineering"],"target_titles":["Backend Engineer"],` +
+	`"seniority":"senior","skills":[{"name":"Go"},{"name":"Postgres"}],"languages":[{"code":"en","level":"B2"}],` +
+	`"location":{"country":"CL"},"work_modes":["remote"]}`
+
+const completePut = `{"schema":"profile.v1","target_titles":["Backend Engineer"],"skills":[{"name":"Go"}],` +
+	`"languages":[{"code":"en","level":"B2"}],"location":{"country":"CL"},"work_modes":["remote"]}`
 
 // syncLog collects log output, safe for the handlers' goroutines.
 type syncLog struct {
@@ -250,11 +258,11 @@ func TestPutProfile_OversizedBodyIs422(t *testing.T) {
 func TestPutProfile_BlockedIs409WithTheNextAllowedDate(t *testing.T) {
 	f := newAPI(t, 0) // no correction window: the second change is blocked at once
 
-	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", completeCVPut)
 
 	before := time.Now()
 	rec := f.mustSend(http.StatusConflict, http.MethodPut, "/v1/me/profile",
-		strings.Replace(cvPut, `"seniority":"senior"`, `"seniority":"staff"`, 1))
+		strings.Replace(completeCVPut, `"seniority":"senior"`, `"seniority":"staff"`, 1))
 
 	e := errBody(t, rec).Error
 	if e.Code != "cv_change_blocked" || e.NextAllowedAt == nil {
@@ -278,7 +286,7 @@ func TestPutProfile_BlockedIs409WithTheNextAllowedDate(t *testing.T) {
 // US1 scenarios 4-6 through the preferences route.
 func TestPutPreferences_RoutesCVFieldsThroughTheRule(t *testing.T) {
 	f := newAPI(t, 0)
-	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", completeCVPut)
 
 	same := `{"target_titles":["Backend Engineer"],"target_role_families":["engineering"],` +
 		`"seniority":"senior","skills":["Go","Postgres"],"country":"CL","work_modes":["remote"],` +
@@ -364,7 +372,7 @@ func (failingProfiles) Get(context.Context, uuid.UUID) (profile.Result, error) {
 	return profile.Result{}, errors.New("connection reset by peer")
 }
 
-func (failingProfiles) PutCV(context.Context, uuid.UUID, json.RawMessage) (profile.Result, error) {
+func (failingProfiles) PutCV(context.Context, uuid.UUID, json.RawMessage, profile.Source) (profile.Result, error) {
 	return profile.Result{}, errors.New("connection reset by peer")
 }
 
@@ -432,7 +440,8 @@ func TestPutProfile_FullDocumentWithPreferencesIs200(t *testing.T) {
 
 	// Echoing GET back with changed preferences and the same CV part: accepted inside the block.
 	rec := f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile",
-		`{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Go"}],"work_modes":["hybrid"]}`)
+		`{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Go"}],"target_titles":["Engineer"],`+
+			`"languages":[{"code":"en","level":"B2"}],"work_modes":["hybrid"]}`)
 	if !strings.Contains(rec.Body.String(), `"hybrid"`) || !strings.Contains(rec.Body.String(), `"CL"`) {
 		t.Errorf("PUT answer = %s, want the new work mode and the kept country", rec.Body)
 	}
@@ -447,5 +456,130 @@ func TestPutProfile_FullDocumentWithPreferencesIs200(t *testing.T) {
 	got := f.mustSend(http.StatusOK, http.MethodGet, "/v1/me/profile", "").Body.String()
 	if strings.Contains(got, "onsite") || strings.Contains(got, "Rust") || !strings.Contains(got, "hybrid") {
 		t.Errorf("a refused request changed the profile: %s", got)
+	}
+}
+
+// v0-36: source=paste checks the overlaid result, naming every missing pointer and no value; the form save is not
+// checked, because short-form step 1 saves its half alone.
+func TestPutProfile_PasteIncompleteIs422NamingTheFieldsAndStoresNothing(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	rec := f.mustSend(http.StatusUnprocessableEntity, http.MethodPut, "/v1/me/profile?source=paste", cvPut)
+
+	e := errBody(t, rec).Error
+	if e.Code != "invalid_profile" || e.Fields == nil {
+		t.Fatalf("error = %+v, want invalid_profile with fields", e)
+	}
+
+	want := []string{"/location/country", "/work_modes", "/languages"}
+	if strings.Join(*e.Fields, ",") != strings.Join(want, ",") {
+		t.Errorf("fields = %v, want %v", *e.Fields, want)
+	}
+
+	if strings.Contains(rec.Body.String(), "Backend") || strings.Contains(rec.Body.String(), "Go") {
+		t.Errorf("the error carries a profile value: %s", rec.Body)
+	}
+
+	f.mustSend(http.StatusNotFound, http.MethodGet, "/v1/me/profile", "")
+}
+
+func TestPutProfile_FormStepOneWithoutACountryIs200AndPasteCompleteIs200(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile?source=form", cvPut)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile?source=paste", completePut)
+}
+
+func TestPutProfile_UnknownSourceIs400(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	f.mustSend(http.StatusBadRequest, http.MethodPut, "/v1/me/profile?source=mcp", completePut)
+	f.mustSend(http.StatusBadRequest, http.MethodPut, "/v1/me/profile?source=other", completePut)
+}
+
+// The Profile page's own save sends no source: it must not change how the profile arrived.
+func TestPutProfile_WithoutSourceKeepsTheStoredSource(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+
+	read := func() (src *string) {
+		if err := f.pool.QueryRow(context.Background(), "SELECT source FROM profiles").Scan(&src); err != nil {
+			t.Fatal(err)
+		}
+
+		return src
+	}
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut)
+
+	if read() != nil {
+		t.Errorf("a first save without source stored %q, want NULL", *read())
+	}
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile?source=paste", completePut)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", completePut)
+
+	if got := read(); got == nil || *got != "paste" {
+		t.Errorf("source after a save without the parameter = %v, want paste", got)
+	}
+}
+
+// v0-36 (maintainer): a stored profile missing a required field counts as no CV yet, so a CV change is not blocked
+// (the complete case is TestPutProfile_BlockedIs409WithTheNextAllowedDate).
+func TestPutProfile_IncompleteStoredProfileIsNotBlockedByTheCooldown(t *testing.T) {
+	f := newAPI(t, 0) // no correction window
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", cvPut) // no country, work modes or languages
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile",
+		strings.Replace(cvPut, `"seniority":"senior"`, `"seniority":"staff"`, 1))
+}
+
+// A complete stored profile never becomes incomplete: the form save and the preferences route are refused with 422
+// naming the field, and the stored profile stays.
+func TestPut_CompleteStoredProfileCannotBecomeIncomplete(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", completeCVPut)
+
+	emptySkills := strings.Replace(completeCVPut, `"skills":[{"name":"Go"},{"name":"Postgres"}]`, `"skills":[]`, 1)
+	rec := f.mustSend(http.StatusUnprocessableEntity, http.MethodPut, "/v1/me/profile?source=form", emptySkills)
+
+	if e := errBody(
+		t,
+		rec,
+	).Error; e.Code != "invalid_profile" || e.Fields == nil ||
+		strings.Join(*e.Fields, ",") != "/skills" {
+		t.Errorf("form save emptying skills: error = %+v, want invalid_profile naming /skills", e)
+	}
+
+	rec = f.mustSend(http.StatusUnprocessableEntity, http.MethodPut, "/v1/me/preferences", `{"work_modes":[]}`)
+	if e := errBody(
+		t,
+		rec,
+	).Error; e.Code != "invalid_profile" || e.Fields == nil ||
+		strings.Join(*e.Fields, ",") != "/work_modes" {
+		t.Errorf("preferences emptying work modes: error = %+v, want invalid_profile naming /work_modes", e)
+	}
+
+	got := f.mustSend(http.StatusOK, http.MethodGet, "/v1/me/profile", "").Body.String()
+	if !strings.Contains(got, `"Postgres"`) || !strings.Contains(got, `"remote"`) {
+		t.Errorf("a refused write changed the profile: %s", got)
+	}
+}
+
+// The website saves work_modes through PUT /v1/me/preferences, spelled as the person picked it; jobs carry "onsite".
+func TestPutPreferences_WorkModeVariantsAreStoredCanonical(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", completeCVPut)
+
+	for _, in := range []string{"on_site", "on-site", "On Site", "ONSITE"} {
+		rec := f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/preferences", `{"work_modes":["`+in+`"]}`)
+		if !strings.Contains(rec.Body.String(), `"work_modes":["onsite"]`) {
+			t.Errorf("work mode %q answered %s, want [onsite]", in, rec.Body)
+		}
+
+		got := f.mustSend(http.StatusOK, http.MethodGet, "/v1/me/profile", "").Body.String()
+		if !strings.Contains(got, `"work_modes":["onsite"]`) {
+			t.Errorf("work mode %q stored as %s, want [onsite]", in, got)
+		}
 	}
 }

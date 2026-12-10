@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +42,7 @@ const (
 	defaultProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
 		`"target_titles":["Backend Engineer"],"seniority":"senior",` +
 		`"skills":[{"name":"Go"},{"name":"Postgres"},{"name":"Kubernetes"}],` +
+		`"languages":[{"code":"en","level":"B2"}],` +
 		`"location":{"country":"CL"},"work_modes":["remote"]}`
 
 	// instruction is job text that tries to steer an assistant. It must only ever come back inside a data field.
@@ -1028,7 +1030,7 @@ func TestJobTools_WhyUsesTheProfilesLanguage(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t, time.Hour)
-			_, token := r.user()
+			userID, token := r.user()
 			s := r.as(token)
 
 			args := map[string]any{}
@@ -1043,7 +1045,13 @@ func TestJobTools_WhyUsesTheProfilesLanguage(t *testing.T) {
 
 			args["languages"] = langs
 
-			if res := callTool(t, s, ToolSetProfile, args); res.IsError {
+			if len(langs) == 0 {
+				// set_profile refuses a profile without a language; one the website form saved can still lack it.
+				body, _ := json.Marshal(args)
+				if _, err := r.profs.PutCV(context.Background(), userID, body, profile.SourceForm); err != nil {
+					t.Fatalf("PutCV: %v", err)
+				}
+			} else if res := callTool(t, s, ToolSetProfile, args); res.IsError {
 				t.Fatalf("set_profile: %v", texts(res))
 			}
 
@@ -1166,4 +1174,140 @@ func TestJobTools_AnalysisComponentsAndSkills(t *testing.T) {
 
 	check(ToolListNewJobs, r.list(s, nil)[0])
 	check(ToolGetJob, r.object(ToolGetJob, callTool(t, s, ToolGetJob, map[string]any{"id": id.String()})))
+}
+
+// v0-36: set_profile advertises the required set (x-required-profile) next to the profile.v1 content, the same list
+// the server enforces.
+func TestSetProfile_AdvertisesTheRequiredSet(t *testing.T) {
+	raw, err := advertisedSchema("mcp/set_profile.input")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var doc struct {
+		Required []string `json:"x-required-profile"`
+	}
+	if err = json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(doc.Required, profile.RequiredPointers) || len(doc.Required) == 0 {
+		t.Errorf("advertised x-required-profile = %v, want %v", doc.Required, profile.RequiredPointers)
+	}
+}
+
+// An empty account and a CV-only set_profile: one error naming every missing field and no value, nothing stored.
+// A complete stored profile and a CV-only call: accepted, and the stored preferences are kept.
+func TestSetProfile_RequiredSetIsCheckedAfterTheOverlay(t *testing.T) {
+	r := newRig(t, time.Hour)
+	userID, token := r.user()
+	s := r.as(token)
+
+	cvOnly := map[string]any{
+		"schema": "profile.v1", "target_titles": []string{"SENTINELTITLE"},
+		"skills": []map[string]any{{"name": "Go"}},
+	}
+
+	res := callTool(t, s, ToolSetProfile, cvOnly)
+
+	want := "The profile is missing required fields: location.country, work_modes, languages"
+	if got := texts(res); !res.IsError || len(got) != 1 || got[0] != want {
+		t.Fatalf("CV-only on an empty account = %v (error %v), want %q", got, res.IsError, want)
+	}
+
+	if _, err := r.profs.Get(context.Background(), userID); !errors.Is(err, profile.ErrNotFound) {
+		t.Fatalf("a refused set_profile stored something: %v", err)
+	}
+
+	if res = callTool(t, s, ToolSetProfile, mustJSONMap(t, defaultProfile)); res.IsError {
+		t.Fatalf("complete set_profile: %v", texts(res))
+	}
+
+	cvOnly["languages"] = []map[string]any{{"code": "en", "level": "B2"}}
+
+	if res = callTool(t, s, ToolSetProfile, cvOnly); res.IsError {
+		t.Fatalf("CV-only over a complete profile: %v", texts(res))
+	}
+
+	got, _ := r.profs.Get(context.Background(), userID)
+	if got.Profile.Location == nil || len(got.Profile.WorkModes) != 1 {
+		t.Errorf("the stored preferences were lost: %+v", got.Profile.Prefs)
+	}
+}
+
+func mustJSONMap(t *testing.T, doc string) map[string]any {
+	t.Helper()
+
+	m := map[string]any{}
+	if err := json.Unmarshal([]byte(doc), &m); err != nil {
+		t.Fatal(err)
+	}
+
+	return m
+}
+
+// A complete stored profile never becomes incomplete: set_preferences cannot empty the work modes, and says so with
+// the same error text, naming the field and no value.
+func TestSetPreferences_CannotEmptyARequiredFieldOfACompleteProfile(t *testing.T) {
+	r := newRig(t, time.Hour)
+	userID, token := r.user()
+	s := r.as(token)
+
+	if res := callTool(t, s, ToolSetProfile, mustJSONMap(t, defaultProfile)); res.IsError {
+		t.Fatalf("complete set_profile: %v", texts(res))
+	}
+
+	res := callTool(t, s, ToolSetPreferences, map[string]any{"work_modes": []string{}})
+
+	want := "The profile is missing required fields: work_modes"
+	if got := texts(res); !res.IsError || len(got) != 1 || got[0] != want {
+		t.Fatalf("set_preferences emptying work_modes = %v (error %v), want %q", got, res.IsError, want)
+	}
+
+	if got, _ := r.profs.Get(context.Background(), userID); len(got.Profile.WorkModes) != 1 {
+		t.Errorf("a refused set_preferences changed the stored work modes: %v", got.Profile.WorkModes)
+	}
+}
+
+// Work mode spellings are mapped to the canonical form by set_profile and set_preferences alike.
+func TestWorkModes_SpellingsAreStoredCanonicalThroughTheTools(t *testing.T) {
+	r := newRig(t, time.Hour)
+	userID, token := r.user()
+	s := r.as(token)
+
+	args := mustJSONMap(t, defaultProfile)
+	args["work_modes"] = []string{"On-Site", "ON_SITE", "Remote"}
+
+	if res := callTool(t, s, ToolSetProfile, args); res.IsError {
+		t.Fatalf("set_profile: %v", texts(res))
+	}
+
+	if got, _ := r.profs.Get(
+		context.Background(),
+		userID,
+	); !slices.Equal(
+		got.Profile.WorkModes,
+		[]string{"onsite", "remote"},
+	) {
+		t.Errorf("set_profile stored %v, want [onsite remote]", got.Profile.WorkModes)
+	}
+
+	if res := callTool(
+		t,
+		s,
+		ToolSetPreferences,
+		map[string]any{"work_modes": []string{"Hy brid", "on site"}},
+	); res.IsError {
+		t.Fatalf("set_preferences: %v", texts(res))
+	}
+
+	if got, _ := r.profs.Get(
+		context.Background(),
+		userID,
+	); !slices.Equal(
+		got.Profile.WorkModes,
+		[]string{"hybrid", "onsite"},
+	) {
+		t.Errorf("set_preferences stored %v, want [hybrid onsite]", got.Profile.WorkModes)
+	}
 }

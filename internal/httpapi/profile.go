@@ -21,7 +21,7 @@ const maxProfileBody = 64 << 10
 // ProfileService is what the profile and preferences routes call. *profile.Service implements it.
 type ProfileService interface {
 	Get(ctx context.Context, userID uuid.UUID) (profile.Result, error)
-	PutCV(ctx context.Context, userID uuid.UUID, body json.RawMessage) (profile.Result, error)
+	PutCV(ctx context.Context, userID uuid.UUID, body json.RawMessage, src profile.Source) (profile.Result, error)
 	PutPreferences(ctx context.Context, userID uuid.UUID, body json.RawMessage) (profile.Result, error)
 }
 
@@ -34,10 +34,22 @@ func (s *Server) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 	}, false)
 }
 
-// PutMyProfile replaces the CV part, under the 30-day rule.
-func (s *Server) PutMyProfile(w http.ResponseWriter, r *http.Request) {
+// PutMyProfile replaces the CV part, under the 30-day rule. source=paste also refuses an incomplete result.
+func (s *Server) PutMyProfile(w http.ResponseWriter, r *http.Request, params PutMyProfileParams) {
+	var src profile.Source // empty: the stored source stays
+
+	if params.Source != nil {
+		if !params.Source.Valid() { // the generated binding does not check the enum
+			writeError(w, http.StatusBadRequest, "bad_request", "source must be form or paste.")
+
+			return
+		}
+
+		src = profile.Source(*params.Source)
+	}
+
 	s.profileCall(w, r, func(id uuid.UUID, body json.RawMessage) (any, error) {
-		res, err := s.profiles.PutCV(r.Context(), id, body)
+		res, err := s.profiles.PutCV(r.Context(), id, body, src)
 
 		return res.Profile, err
 	}, true)
@@ -104,8 +116,9 @@ func (s *Server) profileCall(
 // writeProfileError maps the profile service's errors to the contract's responses.
 func writeProfileError(w http.ResponseWriter, r *http.Request, err error) {
 	var (
-		invalid *profile.ErrInvalid
-		blocked *profile.ErrBlocked
+		invalid    *profile.ErrInvalid
+		incomplete *profile.ErrIncomplete
+		blocked    *profile.ErrBlocked
 	)
 
 	switch {
@@ -115,6 +128,10 @@ func writeProfileError(w http.ResponseWriter, r *http.Request, err error) {
 		writeErrorDetail(w, http.StatusUnprocessableEntity, "invalid_profile",
 			"The profile is not valid. The fields list names what to fix.",
 			func(e *Error) { e.Error.Fields = &invalid.Fields })
+	case errors.As(err, &incomplete):
+		writeErrorDetail(w, http.StatusUnprocessableEntity, "invalid_profile",
+			"The profile is missing required fields. The fields list names them.",
+			func(e *Error) { e.Error.Fields = &incomplete.Fields })
 	case errors.As(err, &blocked):
 		writeErrorDetail(w, http.StatusConflict, "cv_change_blocked",
 			"The CV part cannot change yet. next_allowed_at says when it can.",

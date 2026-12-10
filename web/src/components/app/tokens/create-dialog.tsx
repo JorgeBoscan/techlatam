@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useId, useState } from "react";
 
 import { DIALOG_PRIMARY_BUTTON, DIALOG_SECONDARY_BUTTON, PAGE_PRIMARY_BUTTON } from "@/components/ui/button-classes";
 import {
@@ -30,8 +30,6 @@ import { TokenShown } from "./token-shown";
  */
 const MAX_NAME_LENGTH = 80;
 
-const NAME_FIELD_ID = "token-name-field";
-
 /**
  * Naming -> Created (data-model.md, "Token creation"). Confirming is not a
  * state this holds: confirming *is* dropping the value, which returns to
@@ -55,13 +53,15 @@ function NamingStep({
   readonly onNameChange: (next: string) => void;
   readonly onSubmit: () => void;
 }): ReactElement {
+  // Not a fixed id: two token forms on one page (the dialog and onboarding's panel) must not share one.
+  const fieldId = useId();
   return (
     <DialogContent
       maxWidth={520}
       onOpenAutoFocus={(event) => {
         // The name is the one thing to do here: start typing straight away (Radix would focus the close button).
         event.preventDefault();
-        document.getElementById(NAME_FIELD_ID)?.focus();
+        document.getElementById(fieldId)?.focus();
       }}
     >
       <DialogHeader>
@@ -78,25 +78,19 @@ function NamingStep({
           onSubmit();
         }}
       >
-        <Field
-          id={NAME_FIELD_ID}
-          label={t(locale, "connect", "create.nameLabel")}
-          error={error}
-          required
-          requiredMarker=""
-        >
+        <Field id={fieldId} label={t(locale, "connect", "create.nameLabel")} error={error} required requiredMarker="">
           <Input
             data-testid="token-name"
             value={name}
             maxLength={MAX_NAME_LENGTH}
             placeholder={t(locale, "connect", "create.namePlaceholder")}
-            aria-describedby={error ? `${NAME_FIELD_ID}-help ${NAME_FIELD_ID}-error` : `${NAME_FIELD_ID}-help`}
+            aria-describedby={error ? `${fieldId}-help ${fieldId}-error` : `${fieldId}-help`}
             onChange={(event) => {
               onNameChange(event.target.value);
             }}
           />
         </Field>
-        <p id={`${NAME_FIELD_ID}-help`} className="m-0 text-[13px] leading-[1.6] text-muted">
+        <p id={`${fieldId}-help`} className="m-0 text-[13px] leading-[1.6] text-muted">
           {t(locale, "connect", "create.nameDescription")}
         </p>
         <DialogFooter>

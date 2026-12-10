@@ -22,7 +22,8 @@ import (
 )
 
 const addJobProfile = `{"schema":"profile.v1","role_families":["engineering"],"target_titles":["Backend Engineer"],` +
-	`"seniority":"senior","skills":[{"name":"Go"}],"location":{"country":"CL"},"work_modes":["remote"]}`
+	`"seniority":"senior","skills":[{"name":"Go"}],"languages":[{"code":"en","level":"B2"}],` +
+	`"location":{"country":"CL"},"work_modes":["remote"]}`
 
 const addJobBody = `{"url":"https://careers.example.com/jobs/42","company":"Elsewhere Inc",` +
 	`"title":"Senior Backend Engineer","location":"Remote - Chile","notes":"Go. Fully remote."}`

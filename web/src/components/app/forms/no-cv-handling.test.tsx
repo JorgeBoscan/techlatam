@@ -17,7 +17,11 @@ import { ProfileForm } from "./profile-form";
 // The maintainer's rule (2026-12-05): the "Upload CV" cards (step 1 and Profile) are drawn disabled, and no code path
 // that handles a CV exists behind them. Never store CV files, raw CV text or contact details (AGENTS.md).
 const pushMock = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock, replace: vi.fn() }),
+  usePathname: () => "/en/onboarding",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const SRC = join(__dirname, "..", "..", "..");
 const UI_DIRS = [
