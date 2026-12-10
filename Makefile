@@ -11,6 +11,9 @@ endif
 
 .DEFAULT_GOAL := help
 
+# Go test binaries `make test` runs at once (go test -p). Why this number: DECISIONS, v0-32.
+GO_TEST_PARALLEL ?= 8
+
 .PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse ingest spec-kitty-patch
 
 help: ## List every target with its one-line description
@@ -39,41 +42,49 @@ lint: ## Run every linter with zero warnings: Go, website and Terraform
 		  done ); \
 	else echo "skip: infra/ has no Terraform yet (WP08)"; fi
 
-test: ## Reset the test database, then run Go (-race), integration and website tests
+test: ## Reset the test databases, then run Go (-race), integration and website tests in parallel
 	scripts/dev/testdb.sh
 	scripts/dev/env-parity_test.sh
 	scripts/dev/preflight_test.sh
 	scripts/dev/spec-kitty-patch_test.sh
-	# -count=1 is load-bearing, not hygiene: the line above resets the test
-	# database, and Go's test cache does not key on database state. Without it a
-	# cached pass is a pass against a database that was just wiped, and only the
-	# elapsed time betrays it (1.4s cached vs 5.6s real on this suite).
+	# -count=1 is load-bearing, not hygiene: Go's test cache does not key on
+	# database state, so a cached pass would be a pass against a database that
+	# was reset since (only the elapsed time betrays it).
 	#
-	# -p 1 runs package test binaries serially. internal/store and
-	# internal/ingest each DROP SCHEMA and re-run goose against the same
-	# TEST_DATABASE_URL, so the default cross-package parallelism makes
-	# this target intermittently red ("no schema has been selected to
-	# create in"). Maintainer-authorised fix, mission v0-02 -- observed on
-	# that tree only; main and v0-06's lane could not reproduce it across
-	# nine consecutive uncached runs, and it costs roughly 4x per run. See
-	# PR #10's "-p 1" section: keep or strip deliberately, not silently.
-	go tool gotestsum -- -race -count=1 -p 1 ./...
-	# The build is load-bearing, not convenience: web/src/app/not-found.build.test.ts
-	# asserts on web/out/404.html, so without a build this target fails with ENOENT
-	# on any clean checkout — and AGENTS.md mandates `make test` before every commit.
-	# CI hid this by building in a separate job. Building unconditionally rather than
-	# only when web/out is missing is deliberate: a stale out/ would let a build test
-	# pass against output that was never regenerated, which is the false green this
-	# test exists to prevent. (The test exists because a bare 404 shipped once.)
-	@if [ -f web/package.json ]; then cd web && npm run build && npm test; \
-		else echo "skip: web tests not set up yet (WP07)"; fi
-	# The deploy scripts' tests ran above against a pretend `aws` and local
-	# servers. These two also run them on the real export just built, so the
-	# page list, the short addresses and the pages the check compares come from
-	# what the website really produces. Without DEPLOY_TEST_BUILD_DIR they skip.
-	@if [ -f web/package.json ]; then \
-		DEPLOY_TEST_BUILD_DIR=web/out go tool gotestsum -- -race -count=1 -run 'RealBuild' ./scripts/deploy/...; \
-		else echo "skip: no web build to test the deploy scripts against"; fi
+	# Go packages run in parallel (v0-32; supersedes v0-02's -p 1): each package
+	# that touches Postgres resets and migrates a database of its own, named
+	# after TEST_DATABASE_URL plus the package path (internal/testdb), so no
+	# package drops another's schema mid-run ("no schema has been selected to
+	# create in"). The per-package databases are reused on the next run, not
+	# created anew. GO_TEST_PARALLEL (default at the top) caps the test
+	# binaries running at once; see DECISIONS, v0-32.
+	#
+	# The website build and unit tests run at the same time as the Go tests,
+	# each into its own log, printed one after the other once both finish;
+	# either failing fails the target. The build is
+	# load-bearing: web/src/app/not-found.build.test.ts asserts on
+	# web/out/404.html, and it rebuilds every run so a stale out/ cannot pass.
+	# Once built, the deploy scripts' RealBuild tests run on that real export in
+	# the same branch (the Go run above skips them without DEPLOY_TEST_BUILD_DIR),
+	# so the page list, the short addresses and the pages the check compares come
+	# from what the website really produces.
+	@logs="$$(mktemp -d)"; trap 'rm -f "$$logs/go.log" "$$logs/web.log"; rmdir "$$logs"' EXIT; \
+	SKIP_TIMING_TESTS=1 go tool gotestsum -- -race -count=1 -p $(GO_TEST_PARALLEL) ./... > "$$logs/go.log" 2>&1 & go_pid=$$!; \
+	web_pid=""; if [ -f web/package.json ]; then \
+		( (cd web && npm run build && npm test) && \
+		DEPLOY_TEST_BUILD_DIR=web/out go tool gotestsum -- -race -count=1 -run 'RealBuild' ./scripts/deploy/... \
+		) > "$$logs/web.log" 2>&1 & web_pid=$$!; \
+	else echo "skip: web tests not set up yet (WP07); no web build to test the deploy scripts against" \
+		> "$$logs/web.log"; fi; \
+	wait $$go_pid; go_status=$$?; web_status=0; \
+	if [ -n "$$web_pid" ]; then wait $$web_pid; web_status=$$?; fi; \
+	echo "==> Go tests (exit $$go_status)"; cat "$$logs/go.log"; \
+	echo "==> Website build, unit tests and deploy scripts on the build (exit $$web_status)"; cat "$$logs/web.log"; \
+	if [ $$go_status -ne 0 ] || [ $$web_status -ne 0 ]; then \
+		echo "FAILED: Go tests exit $$go_status, website exit $$web_status" >&2; exit 1; fi
+	# NFR timing tests skip in the parallel run above (SKIP_TIMING_TESTS) and are
+	# timed here alone, so the machine's load does not decide them (v0-32).
+	go tool gotestsum -- -race -count=1 -run 'UnderASecond' ./internal/jobs/... ./internal/httpapi/...
 
 # The eval reads the committed sample folder explicitly (-data ./data-sample, read through os.DirFS), not a data
 # folder setting: no program has one any more, and the sample is the invented data.

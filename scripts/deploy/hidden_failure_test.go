@@ -163,7 +163,8 @@ func TestMakeTestRunsEveryCommandAndFailsWhenOneFails(t *testing.T) {
 	t.Parallel()
 	calls, r := playMakeTest(t, "")
 	mustPass(t, r)
-	wantMain := "go tool gotestsum -- -race -count=1 -p 1 ./..."
+	// -p is the Makefile's GO_TEST_PARALLEL default (v0-32: packages run in parallel, each on its own database).
+	wantMain := "go tool gotestsum -- -race -count=1 -p 8 ./..."
 	wantScripts := "DEPLOY_TEST_BUILD_DIR=web/out go tool gotestsum -- -race -count=1 " +
 		"-run RealBuild ./scripts/deploy/..."
 	if !contains(calls, wantMain) {

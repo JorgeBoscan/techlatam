@@ -11,8 +11,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -23,23 +21,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
-
-var migrateOnce sync.Once
 
 type capFunc func(context.Context) (int, bool, error)
 
 // accountsPool resets TEST_DATABASE_URL to the migrated schema once per test
-// binary, then empties users for each test. Skips when the variable is unset.
-// ponytail: no shared helper exists (each package keeps its own); extract a testdb package when a third copy appears.
+// binary, then empties users for each test. Skips when TEST_DATABASE_URL is unset.
 func accountsPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-
+	dsn := testdb.Migrated(t)
 	ctx := context.Background()
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -48,20 +40,6 @@ func accountsPool(t *testing.T) *pgxpool.Pool {
 	}
 
 	t.Cleanup(pool.Close)
-
-	migrateOnce.Do(func() {
-		for _, q := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-			if _, err := pool.Exec(ctx, q); err != nil {
-				t.Fatalf("%s: %v", q, err)
-			}
-		}
-
-		// #nosec G204 G702 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
-		cmd := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "../store/migrations", "postgres", dsn, "up")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("apply migrations: %v\n%s", err, out)
-		}
-	})
 
 	if _, err := pool.Exec(ctx, "TRUNCATE users, deleted_subjects CASCADE"); err != nil {
 		t.Fatalf("truncate: %v", err)

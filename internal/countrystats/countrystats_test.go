@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,6 +17,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 const sampleDir = "../../data-sample"
@@ -40,26 +40,13 @@ type seeder struct {
 
 func migratedPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
+	dsn := testdb.Fresh(t)
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	for _, stmt := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-		if _, err := pool.Exec(ctx, stmt); err != nil {
-			t.Fatal(err)
-		}
-	}
-	goose := []string{"tool", "goose", "-dir", "../store/migrations", "postgres", dsn, "up"}
-	cmd := exec.CommandContext(ctx, "go", goose...) //nolint:gosec // dsn is TEST_DATABASE_URL, set by the developer
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("migrations: %v\n%s", err, out)
-	}
 	return pool
 }
 

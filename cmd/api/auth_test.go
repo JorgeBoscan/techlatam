@@ -5,18 +5,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"strings"
 	"testing"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 const (
@@ -141,42 +138,11 @@ func get(t *testing.T, port int, path, bearer string) int {
 	return resp.StatusCode
 }
 
-// migratedTestDB resets TEST_DATABASE_URL to the migrated schema and returns it; it skips when the variable is
-// unset. Read before setEnv, which blanks it.
-// ponytail: fourth copy of this helper (auth, store, httpapi, here); extract a testdb package, out of this WP's files.
+// migratedTestDB resets this package's test database (internal/testdb) to the migrated schema and returns it; it
+// skips when TEST_DATABASE_URL is unset. Read before setEnv, which blanks it.
 func migratedTestDB(t *testing.T) string {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		t.Fatalf("open pool: %v", err)
-	}
-	defer pool.Close()
-	for _, q := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-		if _, err = pool.Exec(ctx, q); err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
-	// #nosec G204 G702 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
-	cmd := exec.CommandContext(
-		ctx,
-		"go",
-		"tool",
-		"goose",
-		"-dir",
-		"../../internal/store/migrations",
-		"postgres",
-		dsn,
-		"up",
-	)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("apply migrations: %v\n%s", err, out)
-	}
-	return dsn
+	return testdb.Fresh(t)
 }
 
 // Dev mode against the real test database: the dev bearers sign in, anything else is refused.

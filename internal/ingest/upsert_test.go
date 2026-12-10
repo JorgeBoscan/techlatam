@@ -23,8 +23,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +37,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/source"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 // upsertLimitsYAML configures the four sources this mission supports, one
@@ -146,45 +145,16 @@ type upsertSnapshotRow struct {
 	ParsedAt        pgtype.Timestamptz
 }
 
-// upsertTestDSN returns the test database URL, or skips the test with a
-// clear reason when it is unset. Named distinctly (not "testDSN") because
-// internal/ingest is one package shared with WP06, WP07, WP09 and WP10's
-// own test files, each written in a separate worktree with no shared test
-// helper file; a generic name risks a redeclaration once all land here.
-func upsertTestDSN(t *testing.T) string {
-	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-	return dsn
-}
-
-// upsertFreshSchema resets TEST_DATABASE_URL to an empty schema, applies
-// every migration, and returns a querier plus the pool the tests read raw
+// upsertFreshSchema resets this package's test database (internal/testdb) to an
+// empty schema, applies every migration, and returns a querier plus the pool the tests read raw
 // columns from.
 func upsertFreshSchema(ctx context.Context, t *testing.T) (*store.Queries, *pgxpool.Pool) {
 	t.Helper()
-	dsn := upsertTestDSN(t)
+	dsn := testdb.Fresh(t)
 
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatalf("open pool: %v", err)
-	}
-	if _, err := pool.Exec(ctx, "DROP SCHEMA public CASCADE"); err != nil {
-		t.Fatalf("drop schema: %v", err)
-	}
-	if _, err := pool.Exec(ctx, "CREATE SCHEMA public"); err != nil {
-		t.Fatalf("create schema: %v", err)
-	}
-
-	// -dir is relative to this package's directory (internal/ingest), the
-	// working directory go test runs from.
-	// #nosec G204 -- dsn comes from TEST_DATABASE_URL, a developer-controlled
-	// local setting, never external input.
-	cmd := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "../store/migrations", "postgres", dsn, "up")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("apply migrations: %v\n%s", err, out)
 	}
 
 	t.Cleanup(pool.Close)

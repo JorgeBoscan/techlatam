@@ -6,10 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"reflect"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -22,6 +20,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 const defaultProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
@@ -33,8 +32,6 @@ const colombiaProfile = `{"schema":"profile.v1","role_families":["engineering"],
 	`"target_titles":["Backend Engineer"],"seniority":"senior",` +
 	`"skills":[{"name":"Go"},{"name":"Postgres"}],` +
 	`"location":{"country":"CO"},"work_modes":["remote"]}`
-
-var migrateOnce sync.Once
 
 // jobSpec is one seeded job. Zero values mean a remote senior job open to Chile, with no salary.
 type jobSpec struct {
@@ -58,17 +55,12 @@ type env struct {
 	seq     int
 }
 
-// testPool resets TEST_DATABASE_URL to the migrated schema once per test binary, then empties users and
-// jobs for each test. Skips when the variable is unset.
-// ponytail: fifth copy of this helper (auth, store, httpapi, profile, here); extract a testdb package next time.
+// testPool migrates this package's test database (internal/testdb) once per test binary, then empties users and
+// jobs for each test. Skips when TEST_DATABASE_URL is unset.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-
+	dsn := testdb.Migrated(t)
 	ctx := context.Background()
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -77,20 +69,6 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	}
 
 	t.Cleanup(pool.Close)
-
-	migrateOnce.Do(func() {
-		for _, q := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-			if _, err := pool.Exec(ctx, q); err != nil {
-				t.Fatalf("%s: %v", q, err)
-			}
-		}
-
-		// #nosec G204 G702 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
-		cmd := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "../store/migrations", "postgres", dsn, "up")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("apply migrations: %v\n%s", err, out)
-		}
-	})
 
 	for _, q := range []string{"TRUNCATE users CASCADE", "TRUNCATE jobs CASCADE", "TRUNCATE companies CASCADE"} {
 		if _, err := pool.Exec(ctx, q); err != nil {
@@ -537,6 +515,11 @@ func TestList_LimitIsClamped(t *testing.T) {
 func TestList_FirstPageOver5000JobsUnderASecond(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipped in short mode")
+	}
+	// make test's parallel step (packages and the website build at once) sets this, then times the test alone
+	// right after: one wall-clock sample on a saturated CPU measures the load, not the query (v0-32).
+	if os.Getenv("SKIP_TIMING_TESTS") != "" {
+		t.Skip("SKIP_TIMING_TESTS is set: make test times this test alone after the parallel run")
 	}
 
 	e := newEnv(t)
