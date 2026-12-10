@@ -197,7 +197,7 @@ func TestAdded_Statuses(t *testing.T) {
 
 	added := e.addJob(e.user, addedSpec{title: "Senior Backend Engineer"})
 	ctx := context.Background()
-	reason := "pays too little"
+	reason := "salary"
 
 	stored := func() (status, why *string) {
 		e.t.Helper()

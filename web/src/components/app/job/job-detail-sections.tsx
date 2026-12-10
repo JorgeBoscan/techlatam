@@ -11,7 +11,7 @@ type Analysis = components["schemas"]["Analysis"];
 
 /** The posting's 500-character summary, as plain text only (job text is untrusted: no markup, ever). */
 export function PostingSummary({ summary }: { readonly summary: string }): ReactElement {
-  return <p className="m-0 text-sm leading-[1.6] text-muted">{summary}</p>;
+  return <p className="m-0 text-sm leading-[1.6] whitespace-pre-line text-muted">{summary}</p>;
 }
 
 /** The score ring with its Confidence line, beside the reason (JobDetail.dc.html, both widths). */

@@ -8,7 +8,7 @@
     "step3": "Peça: «Leia meu CV e configure meu perfil no techlatam» e depois «O que há de novo para mim hoje?»."
   },
   "tools": {
-    "heading": "Ferramentas",
+    "heading": "Ferramentas e prompts",
     "read": "Leitura",
     "write": "Escrita",
     "colKind": "Tipo",
@@ -18,6 +18,10 @@
       "name": "set_profile",
       "what": "Envie seu perfil (do seu CV, montado pela sua IA)"
     },
+    "setPreferences": {
+      "name": "set_preferences",
+      "what": "País, modalidades, salário, exclusões"
+    },
     "getProfile": {
       "name": "get_profile",
       "what": "Seu perfil e a próxima atualização de CV permitida"
@@ -25,6 +29,10 @@
     "listNewJobs": {
       "name": "list_new_jobs",
       "what": "As vagas de hoje ordenadas, com as fontes"
+    },
+    "searchJobs": {
+      "name": "search_jobs",
+      "what": "Busque por função, habilidades, país, salário"
     },
     "getJob": {
       "name": "get_job",
@@ -34,7 +42,28 @@
       "name": "update_job_status",
       "what": "Salva, candidatado, entrevista, oferta, descartada"
     },
-    "later": "Mais ferramentas chegam depois do primeiro lançamento. Esta página sempre lista o que existe hoje, para você nunca programar contra algo que não está lá."
+    "getApplyKit": {
+      "name": "get_apply_kit",
+      "what": "Perguntas, requisitos atendidos e que faltam"
+    },
+    "reportJob": {
+      "name": "report_job",
+      "what": "Reporte local ou salário errado, ou uma vaga encerrada"
+    },
+    "addJob": {
+      "name": "add_job",
+      "what": "Adicione uma vaga que você achou em outro site (privada para você)"
+    },
+    "prompt": "Prompt",
+    "profileFromCv": {
+      "name": "profile_from_cv",
+      "what": "Transforme seu CV em um perfil, do seu lado"
+    },
+    "draftApplication": {
+      "name": "draft_application",
+      "what": "Redija as respostas de uma candidatura, só com fatos do seu perfil"
+    },
+    "later": "Esta página lista todas as ferramentas que o servidor oferece hoje."
   },
   "source": {
     "heading": "O objeto source",

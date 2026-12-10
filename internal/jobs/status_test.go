@@ -53,7 +53,12 @@ func TestSetStatus_StoresEveryApplicationStatus(t *testing.T) {
 	job := e.seed(jobSpec{title: "Senior Backend Engineer"})
 
 	for _, status := range ApplicationStatuses {
-		if err := e.setStatus(job, status, nil); err != nil {
+		var reason *string
+		if status == StatusDiscarded {
+			reason = str("other")
+		}
+
+		if err := e.setStatus(job, status, reason); err != nil {
 			t.Fatalf("SetStatus(%q): %v", status, err)
 		}
 
@@ -66,7 +71,7 @@ func TestSetStatus_StoresEveryApplicationStatus(t *testing.T) {
 			continue
 		}
 
-		if !found || row.status == nil || *row.status != status || row.reason != nil {
+		if !found || row.status == nil || *row.status != status || (row.reason != nil) != (reason != nil) {
 			t.Fatalf("after %q: row = %+v, found %v", status, row, found)
 		}
 	}
@@ -127,13 +132,13 @@ func TestSetStatus_ReasonDiscardsAndEmptyClears(t *testing.T) {
 	e.saveProfile(defaultProfile)
 	job := e.seed(jobSpec{title: "Senior Backend Engineer", summary: "Go and Postgres"})
 
-	if err := e.setStatus(job, "discarded", str("  not for me\x00\x1b[31m\t ")); err != nil {
+	if err := e.setStatus(job, "discarded", str("salary")); err != nil {
 		t.Fatal(err)
 	}
 
 	row, _ := e.userJob(e.user, job)
-	if row.reason == nil || *row.reason != "not for me[31m" {
-		t.Fatalf("stored reason = %v, want the trimmed text without control characters", row.reason)
+	if row.reason == nil || *row.reason != "salary" {
+		t.Fatalf("stored reason = %v, want salary", row.reason)
 	}
 
 	if got := ids(e.list(Query{})); len(got) != 0 {
@@ -155,17 +160,37 @@ func TestSetStatus_ReasonDiscardsAndEmptyClears(t *testing.T) {
 	}
 }
 
-func TestSetStatus_ReasonIsLimitedTo500Characters(t *testing.T) {
+// v0-33 FR-006: discarding needs one of the eight reasons, for a shared job and for the user's own added job. A
+// refused call stores nothing. Any other status still drops the reason.
+func TestSetStatus_DiscardNeedsOneOfTheEightReasons(t *testing.T) {
 	e := newEnv(t)
-	job := e.seed(jobSpec{})
+	shared := e.seed(jobSpec{})
+	added := e.addJob(e.user, addedSpec{title: "Added role"})
 
-	if err := e.setStatus(job, "discarded", str(strings.Repeat("é", 800))); err != nil {
-		t.Fatal(err)
+	for name, job := range map[string]uuid.UUID{"shared": shared, "added": added} {
+		for _, reason := range []*string{nil, str(""), str("too far"), str("Salary"), str(strings.Repeat("a", 800))} {
+			if err := e.setStatus(job, "discarded", reason); !errors.Is(err, ErrInvalidReason) {
+				t.Errorf("%s: discarded with %v = %v, want ErrInvalidReason", name, reason, err)
+			}
+		}
+
+		if err := e.setStatus(job, "saved", str("too far")); err != nil {
+			t.Errorf("%s: saved with a reason = %v, want ok (the reason is dropped)", name, err)
+		}
 	}
 
-	row, _ := e.userJob(e.user, job)
-	if row.reason == nil || len([]rune(*row.reason)) != maxReasonRunes {
-		t.Fatalf("stored reason has %d characters, want %d", len([]rune(*row.reason)), maxReasonRunes)
+	if row, found := e.userJob(
+		e.user,
+		shared,
+	); !found || row.status == nil || *row.status != "saved" ||
+		row.reason != nil {
+		t.Fatalf("a refused discard changed the shared job's row: %+v", row)
+	}
+
+	for _, reason := range DiscardReasons {
+		if err := e.setStatus(shared, "discarded", str(reason)); err != nil {
+			t.Errorf("discarded with %q: %v", reason, err)
+		}
 	}
 }
 
@@ -202,7 +227,7 @@ func TestSetStatus_AnotherUsersViewIsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := e.setStatus(job, "discarded", str("nope")); err != nil {
+	if err := e.setStatus(job, "discarded", str("other")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -213,5 +238,17 @@ func TestSetStatus_AnotherUsersViewIsUnchanged(t *testing.T) {
 	page, err := e.svc.List(context.Background(), other, Query{OnlyNew: true})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != job || page.Items[0].Status != nil {
 		t.Fatalf("the other user's new list = %+v, %v; want the job, with no status", page, err)
+	}
+}
+
+// v0-33 FR-006, no database: the reason check runs before any query, so a zero Service is enough.
+func TestSetStatus_DiscardReasonIsCheckedBeforeAnyQuery(t *testing.T) {
+	var svc Service
+
+	for _, reason := range []*string{nil, str(""), str("too far"), str("Salary"), str(strings.Repeat("a", 800))} {
+		err := svc.SetStatus(context.Background(), uuid.New(), uuid.New(), "discarded", reason)
+		if !errors.Is(err, ErrInvalidReason) {
+			t.Errorf("discarded with %v = %v, want ErrInvalidReason", reason, err)
+		}
 	}
 }

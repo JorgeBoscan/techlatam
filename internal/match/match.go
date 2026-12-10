@@ -96,7 +96,8 @@ type SkillsSummary struct {
 }
 
 // Rank filters and scores one job for one profile. It is pure: the same
-// inputs give the same result. A value that is unknown never excludes a job.
+// inputs give the same result. A value that is unknown never excludes a job, except an unknown eligibility for a
+// profile with a country (v0-33).
 func (c *Config) Rank(p Profile, j Job) Analysis {
 	maxima := c.personalized(c.weights(p), p.DiscardCounts)
 	txt := newText(j.Title, j.Summary)

@@ -26,7 +26,7 @@ Evidence names: `o390` = `open-390.png`, `o1440` = `open-1440.png`, `oDark` = `o
 
 | # | Item | Source (element / inline style) | 390 | 1440 | Dark | Result |
 |---|------|---------------------------------|-----|------|------|--------|
-| 9 | Reason radio group: 8 radios (Salary too low, Not my role, Wrong seniority, Missing skills, Location or time zone, Company not for me, Already applied elsewhere, Other), 18 px, 36 px rows, gap 8, `accent` checked colour, none pre-selected, legend "Reason" hidden | `fieldset` > `input type=radio name="dr"` | o390 | o1440 | oDark, o390D | closed (v0-15): the eight radios are drawn (`discard-dialog.tsx`, keys in `discard-reasons.ts`), none pre-selected, the answer optional; the chosen key goes to `PATCH /v1/jobs/{id}/status` as `reason` with `discarded`. This supersedes the earlier decision (2026-12-04) to leave the reasons out |
+| 9 | Reason radio group: 8 radios (Salary too low, Not my role, Wrong seniority, Missing skills, Location or time zone, Company not for me, Already applied elsewhere, Other), 18 px, 36 px rows, gap 8, `accent` checked colour, none pre-selected, legend "Reason" hidden | `fieldset` > `input type=radio name="dr"` | o390 | o1440 | oDark, o390D | closed (v0-15): the eight radios are drawn (`discard-dialog.tsx`, keys in `discard-reasons.ts`), none pre-selected, the answer required since v0-33 (see the v0-33 addition below); the chosen key goes to `PATCH /v1/jobs/{id}/status` as `reason` with `discarded`. This supersedes the earlier decision (2026-12-04) to leave the reasons out |
 | 10 | Close button: 44 x 44, radius 10, `line` border, `surface`, `ink` X icon (18 px, stroke 2.2), accessible name "Close" | `button aria-label="Close"` | o390 | o1440 | oDark, o390D | pass: 44 x 44, radius 10 (measured); WP03's `DialogCloseButton` |
 | 11 | Cancel: secondary, `surface`, `line` border, radius 12, padding 13/20, 15 / 600, min height 48 | `button` | o390 | o1440 | oDark, o390D | pass: 91 x 48, radius 12, padding 13/20, 15 / 600 (measured) |
 | 12 | Discard: primary, `accent` fill, `onAccent` text, same size | `button` | o390 | o1440 | oDark, o390D | pass: 97 x 48 (measured) |
@@ -52,7 +52,7 @@ Evidence names: `o390` = `open-390.png`, `o1440` = `open-1440.png`, `oDark` = `o
 | 17 | Cancel closes it and the status is unchanged | `button` Cancel | n/a | n/a | n/a | pass: `interactions/discard-dialog.spec.ts` |
 | 18 | Close button and Escape close it, the status unchanged | `button aria-label="Close"` | n/a | n/a | n/a | pass: `interactions/discard-dialog.spec.ts`. Rounds 2 and 3: on Escape, Cancel, Close and Discard focus returns to the Status select (WCAG 2.4.3; the dialog has no trigger, so the select takes it back in `onCloseAutoFocus`). After Discard the status request is still in flight, so the select is `aria-disabled` (changes ignored) rather than `disabled`, which cannot take focus; checked in a real browser at 390 and 1440 px by `interactions/discard-dialog.spec.ts` "Discard confirms: ... focus returns to the Status select" (focused right after the dialog closes and again once the request settles), a Playwright step for each of the four closers, unit-tested too; mutation-proved (fix removed, select re-disabled, focus call removed: each fails the steps) |
 | 19 | Discard confirms: the dialog closes and the job becomes closed | `button` Discard | n/a | n/a | n/a | pass: `interactions/discard-dialog.spec.ts` |
-| 20 | Choosing a reason | `input type=radio` | n/a | n/a | n/a | open: backend gap (row 9); no step because the control is not built |
+| 20 | Choosing a reason | `input type=radio` | n/a | n/a | n/a | pass (v0-33): choosing a reason clears the missing-reason error and Discard sends it; the API requires one of the 8 keys |
 | 21 | Full screen on a phone | `.tl-dlg` rules | o390 | n/a | o390D | pass: `interactions/discard-dialog.spec.ts` checks the dialog covers the viewport |
 
 ## Motion
@@ -72,8 +72,12 @@ Evidence names: `o390` = `open-390.png`, `o1440` = `open-1440.png`, `oDark` = `o
 
 | Screen | Element | Missing |
 |--------|---------|---------|
-| Discard dialog | The 8-reason radio group and the wording "Your answer tunes your ranking" | A discard reason on `PATCH /v1/jobs/{id}/status` (the contract carries `status` only) |
+| Discard dialog | (closed in v0-33) The 8-reason radio group | `PATCH /v1/jobs/{id}/status` now takes `reason` as the `DiscardReason` enum, required with `discarded` |
 
 ## v0-15 screenshot pass
 
 Captures in `docs/design/screenshots/v0-15/<screen>/` (390 and 1440 px, light and dark). Discard dialog: `open` and `reasonChosen` at both widths: the 480 px card, eight radios (18 px, 36 px rows, none pre-selected), Cancel and Discard match DiscardDialog.dc.html: pass.
+
+## v0-33 addition (maintainer, 2026-12-09)
+
+Missing-reason state, not in the render: Discard pressed with no reason keeps the job, shows "Choose a reason" (en/es/pt) under the radios in the danger text token, sets `aria-invalid="true"` and `aria-describedby` on the fieldset, and focuses the first radio; choosing a reason clears it. The reason is required, no longer optional. Screenshots of the error state at 390 and 1440 px.

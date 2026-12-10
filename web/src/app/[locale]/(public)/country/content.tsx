@@ -1,4 +1,5 @@
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { countryIn } from "@/i18n/country-locale";
 import { t } from "@/i18n/dictionaries";
 import { formatDate } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
@@ -47,7 +48,9 @@ export function CountryPageContent({
         ]}
       />
       <header className="flex max-w-[820px] flex-col gap-3">
-        <h1 className={pageTitleClass(44)}>{t(locale, "countries", "page.heading", { country: countryName })}</h1>
+        <h1 className={pageTitleClass(44)}>
+          {t(locale, "countries", "page.heading", { country: countryIn(locale, country.iso2, countryName) })}
+        </h1>
         {intro.map((paragraph) => (
           <p key={paragraph.slice(0, 40)} className="m-0 text-[17px] leading-[1.6] text-muted">
             {paragraph}

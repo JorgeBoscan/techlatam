@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { render, screen, within } from "@testing-library/react";
@@ -12,7 +12,16 @@ import { LimitsSection, SourceSection, ToolsSection } from "./docs-sections";
 // capability passes on an empty component").
 
 describe("ToolsSection (T087, PRD §12.1)", () => {
-  it("lists exactly v0's five tools by name, in order, and none of F8's later ones", () => {
+  it("lists every tool the MCP server offers, found in schemas/mcp, with its Read or Write badge", () => {
+    // The tool set is read from the contract, not listed a second time here: a new schema without a page row (or a
+    // row without a schema) fails this test (v0-33, DECISIONS 2026-12-09).
+    const dir = resolve(__dirname, "../../../../../../schemas/mcp");
+    const offered = readdirSync(dir)
+      .filter((file) => file.endsWith(".input.json"))
+      .map((file) => file.replace(".input.json", ""))
+      .sort((a, b) => a.localeCompare(b));
+    expect(offered.length, "schemas/mcp has tools").toBeGreaterThan(0);
+
     render(<ToolsSection locale="en" />);
     const rows = screen
       .getAllByRole("row")
@@ -22,35 +31,53 @@ describe("ToolsSection (T087, PRD §12.1)", () => {
           .getAllByRole("cell")
           .map((cell) => cell.textContent),
       );
-    expect(rows).toHaveLength(5);
-    expect(rows.map((cells) => cells[1])).toStrictEqual([
-      "set_profile",
-      "get_profile",
-      "list_new_jobs",
-      "get_job",
-      "update_job_status",
-    ]);
+    const toolRows = rows.filter(([kind]) => kind !== "Prompt");
+    expect(toolRows.map((cells) => cells[1]).sort((a, b) => (a ?? "").localeCompare(b ?? ""))).toStrictEqual(offered);
     // The first row is the screen-reader-only header.
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
-    // The WRITE / READ badge of ConnectAI.dc.html comes first in each row.
-    expect(rows.map((cells) => cells[0])).toStrictEqual(["Write", "Read", "Read", "Read", "Write"]);
+    // The WRITE / READ badge of ConnectAI.dc.html comes first in each row; the writers are the tools without
+    // readOnlyHint in internal/mcpserver/tools.go.
+    const writers = ["add_job", "report_job", "set_preferences", "set_profile", "update_job_status"];
+    for (const [kind, name] of toolRows) expect(kind, name).toBe(writers.includes(name ?? "") ? "Write" : "Read");
+  });
 
-    // The absence check that would pass vacuously on its own: it only
-    // means something paired with the five-item list just asserted above.
-    const bodyText = document.body.textContent.toLowerCase();
-    for (const unbuilt of ["search", "apply_kit", "report", "preferences"]) {
-      expect(bodyText).not.toContain(unbuilt);
-    }
+  it("lists every prompt the MCP server registers, found in internal/mcpserver/prompts.go, with a Prompt badge", () => {
+    // No schema file exists for prompts, so the registered names are read from the Go source: the `Prompt… = "name"`
+    // constants that `RegisterPrompts` uses as `Name: Prompt…` (maintainer Q9, v0-33).
+    const source = readFileSync(resolve(__dirname, "../../../../../../internal/mcpserver/prompts.go"), "utf8");
+    const values = new Map([...source.matchAll(/(Prompt\w+)\s*=\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]));
+    const registered = [...source.matchAll(/Name:\s+(Prompt\w+)/g)]
+      .map((m) => values.get(m[1] ?? ""))
+      .sort((a, b) => (a ?? "").localeCompare(b ?? ""));
+    expect(registered.length, "prompts.go registers prompts").toBeGreaterThan(0);
+
+    render(<ToolsSection locale="en" />);
+    const prompts = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => cell.textContent),
+      )
+      .filter(([kind]) => kind === "Prompt");
+    expect(prompts.map((cells) => cells[1]).sort((a, b) => (a ?? "").localeCompare(b ?? ""))).toStrictEqual(registered);
   });
 
   it("describes each tool in the words of ConnectAI.dc.html (en), word for word", () => {
     const design = readFileSync(resolve(__dirname, "../../../../../../docs/design/pages/ConnectAI.dc.html"), "utf8");
     const words = [
       "Send your profile (from your CV, built by your AI)",
+      "Country, work modes, salary, exclusions",
       "Your profile and next allowed CV update",
       "Today's ranked jobs, with sources",
+      "Search by role, skills, country, salary",
       "One job with its breakdown",
       "Saved, applied, interview, offer, discarded",
+      "Questions, requirements met and missing",
+      "Report wrong location, salary or a closed job",
+      "Add a job you found elsewhere (private to you)",
+      "Turn your CV into a profile, on your side",
     ];
     for (const sentence of words) expect(design, sentence).toContain(`>${sentence}<`);
     render(<ToolsSection locale="en" />);
@@ -58,7 +85,8 @@ describe("ToolsSection (T087, PRD §12.1)", () => {
       .getAllByRole("row")
       .slice(1)
       .map((row) => within(row).getAllByRole("cell")[2]?.textContent);
-    expect(what).toStrictEqual(words);
+    // The prompt rows follow the tools; the design's tailor_cv row is replaced by the server's draft_application.
+    expect(what.slice(0, words.length)).toStrictEqual(words);
   });
 });
 

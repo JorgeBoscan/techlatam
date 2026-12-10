@@ -29,6 +29,11 @@ const defaultProfile = `{"schema":"profile.v1","role_families":["engineering"],`
 	`"skills":[{"name":"Go"},{"name":"Postgres"},{"name":"Kubernetes"}],` +
 	`"location":{"country":"CL"},"work_modes":["remote"]}`
 
+const colombiaProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
+	`"target_titles":["Backend Engineer"],"seniority":"senior",` +
+	`"skills":[{"name":"Go"},{"name":"Postgres"}],` +
+	`"location":{"country":"CO"},"work_modes":["remote"]}`
+
 var migrateOnce sync.Once
 
 // jobSpec is one seeded job. Zero values mean a remote senior job open to Chile, with no salary.
@@ -577,5 +582,113 @@ func TestListAndGet_SkippedJobIsHidden(t *testing.T) {
 
 	if _, err := e.svc.Get(context.Background(), e.user, best, ""); !errors.Is(err, ErrNotFound) {
 		t.Errorf("Get(skipped) = %v, want ErrNotFound", err)
+	}
+}
+
+// seedUnknownLocation stores the four postings of the v0-33 report, whose location the rules read as unknown, and
+// one control that is open to Colombia. It returns the four ids and the control's.
+func (e *env) seedUnknownLocation() (four []uuid.UUID, control uuid.UUID) {
+	e.t.Helper()
+
+	unknown := geo.Eligibility{Status: geo.StatusUnknown}
+	for _, title := range []string{
+		"Staff Software Engineer", "Sr. People Partner", "Senior People Project Manager", "Sr. Communications Manager",
+	} {
+		four = append(four, e.seed(jobSpec{title: title, eligibility: unknown, workMode: "unknown"}))
+	}
+
+	control = e.seed(jobSpec{
+		title:       "Senior Backend Engineer",
+		summary:     "Go and Postgres",
+		eligibility: geo.Eligibility{Status: geo.StatusEligible, Countries: []string{"CO"}},
+	})
+
+	return four, control
+}
+
+// v0-33 (FR-009): the ranked feed lists only jobs known to be open to the user's country.
+func TestList_HidesUnknownEligibilityForAUserWithACountry(t *testing.T) {
+	e := newEnv(t)
+	e.saveProfile(colombiaProfile)
+
+	four, control := e.seedUnknownLocation()
+
+	// Open to CO with no stated work mode: an unknown work mode never hides a job, even for a Remote-only profile.
+	noMode := e.seed(jobSpec{
+		title: "Senior Backend Engineer", summary: "Go", workMode: "unknown",
+		eligibility: geo.Eligibility{Status: geo.StatusEligible, Countries: []string{"CO"}},
+	})
+
+	got := ids(e.list(Query{}))
+	if len(got) != 2 || !slices.Contains(got, control) || !slices.Contains(got, noMode) {
+		t.Fatalf(
+			"list = %v, want the two jobs open to CO (%v, %v); the four unknown ones are %v",
+			got,
+			control,
+			noMode,
+			four,
+		)
+	}
+}
+
+// A user with no country is not filtered on eligibility (and a profile with no work modes not on mode).
+func TestList_KeepsUnknownEligibilityForAUserWithoutACountry(t *testing.T) {
+	e := newEnv(t)
+	e.saveProfile(`{"schema":"profile.v1","role_families":["engineering"],"seniority":"senior"}`)
+
+	four, control := e.seedUnknownLocation()
+
+	got := ids(e.list(Query{}))
+	for _, id := range append(four, control) {
+		if !slices.Contains(got, id) {
+			t.Errorf("list = %v, missing %v", got, id)
+		}
+	}
+}
+
+// My applications (an application_status query) still lists the hidden jobs once saved, and so does the job page.
+func TestList_StatusFilterAndGetStillShowUnknownEligibility(t *testing.T) {
+	e := newEnv(t)
+	e.saveProfile(colombiaProfile)
+
+	four, _ := e.seedUnknownLocation()
+	for _, id := range four {
+		if err := e.svc.SetStatus(context.Background(), e.user, id, "saved", nil); err != nil {
+			t.Fatalf("SetStatus: %v", err)
+		}
+	}
+
+	got := ids(e.list(Query{ApplicationStatuses: []string{"saved"}}))
+	for _, id := range four {
+		if !slices.Contains(got, id) {
+			t.Errorf("application_status=saved = %v, missing %v", got, id)
+		}
+	}
+
+	item, err := e.svc.Get(context.Background(), e.user, four[0], "")
+	if err != nil || item.ID != four[0] {
+		t.Fatalf("Get = %v, %v; want the job", item.ID, err)
+	}
+
+	if item.Analysis.Excluded != match.FilterEligibility {
+		t.Errorf(
+			"Get excluded = %q, want %q (score 0, the why names the filter)",
+			item.Analysis.Excluded,
+			match.FilterEligibility,
+		)
+	}
+}
+
+// F18: a user-added job is shown to its owner whatever its eligibility.
+func TestList_UserAddedJobWithUnknownEligibilityIsStillListed(t *testing.T) {
+	e := newEnv(t)
+	e.saveProfile(colombiaProfile)
+
+	added := e.addJob(e.user, addedSpec{title: "Senior Backend Engineer"})
+	e.exec(`UPDATE added_jobs SET eligibility_json = '{"status":"unknown"}'::jsonb, features_json =
+		jsonb_set(features_json, '{work_mode,value}', '"unknown"') WHERE id = $1`, added)
+
+	if got := ids(e.list(Query{})); !slices.Contains(got, added) {
+		t.Fatalf("list = %v, want the user-added job %v", got, added)
 	}
 }

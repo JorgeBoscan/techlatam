@@ -78,7 +78,7 @@ export function JobDetailPhone({ job, locale }: { readonly job: Job; readonly lo
       <div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] flex gap-2 border-t border-border bg-surface py-3">
         <OpenPostingLink job={job} label={t(locale, "job", "detail.openPosting")} size="large" tone="primary" />
         <SetStatusButton
-          jobId={job.id}
+          job={job}
           target="saved"
           label={t(locale, "job", "card.save")}
           doneLabel={t(locale, "job", "status.saved")}

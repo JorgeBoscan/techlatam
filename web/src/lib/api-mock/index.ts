@@ -165,7 +165,7 @@ function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
   const nextCursor = nextOffset < matches.length ? String(nextOffset) : null;
 
   return {
-    jobs: page.map((record) => withDiscardReason(record.job, state)),
+    jobs: page.map((record) => withUserStatus(record.job, state)),
     next_cursor: nextCursor,
     total: matches.length,
     counts,
@@ -175,10 +175,12 @@ function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
   };
 }
 
-/** The job as this user sees it: `discard_reason` only while the status is discarded. */
-function withDiscardReason(job: JobRecord["job"], state: ReturnType<typeof currentUserState>): JobRecord["job"] {
+/** The job as this user sees it, like the real API: their `status`, and `discard_reason` only while discarded. */
+function withUserStatus(job: JobRecord["job"], state: ReturnType<typeof currentUserState>): JobRecord["job"] {
+  const status = state.statuses.get(job.id);
+  if (!status) return job;
   const reason = state.discardReasons.get(job.id);
-  return reason && state.statuses.get(job.id) === "discarded" ? { ...job, discard_reason: reason } : job;
+  return { ...job, status, ...(reason && status === "discarded" ? { discard_reason: reason } : {}) };
 }
 
 function handleGetJob(id: string): operations["getJob"]["responses"][200]["content"]["application/json"] {
@@ -186,7 +188,7 @@ function handleGetJob(id: string): operations["getJob"]["responses"][200]["conte
   if (!record) {
     throw new ApiError(404, "not_found", "Job not found.");
   }
-  return withReportedAt(withDiscardReason(record.job, currentUserState()));
+  return withReportedAt(withUserStatus(record.job, currentUserState()));
 }
 
 type CreateReportBody = operations["createJobReport"]["requestBody"]["content"]["application/json"];

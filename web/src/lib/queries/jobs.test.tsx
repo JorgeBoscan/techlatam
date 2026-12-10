@@ -115,45 +115,35 @@ describe("useSetJobStatus — the three-way invalidation (FR-039, T030)", () => 
     ).toBe(true);
   });
 
-  it("applies the status optimistically, then rolls back when the mutation fails", async () => {
+  it("sends the reason with discarded, and none with another status", async () => {
     const client = new QueryClient();
     const jobId = at(jobRecords, 11).job.id;
-    client.setQueryData(keys.me.jobStatuses(), { [jobId]: "saved" });
+    const { result } = renderWithClient(() => useSetJobStatus(), client);
+
+    await result.current.mutateAsync({ id: jobId, status: "discarded", reason: "salary" });
+    expect((await apiClient.request("/v1/jobs/{id}", "get", { params: { path: { id: jobId } } })).discard_reason).toBe(
+      "salary",
+    );
+
+    await result.current.mutateAsync({ id: jobId, status: "saved", reason: "salary" });
+    const job = await apiClient.request("/v1/jobs/{id}", "get", { params: { path: { id: jobId } } });
+    expect(job.status).toBe("saved");
+    expect(job.discard_reason).toBeUndefined();
+  });
+
+  it("leaves the stored status as the API returns it when the change fails", async () => {
+    const client = new QueryClient();
+    const jobId = at(jobRecords, 12).job.id;
+    const { result } = renderWithClient(() => useSetJobStatus(), client);
+    await result.current.mutateAsync({ id: jobId, status: "saved" });
 
     setMockRouteFailure("PATCH /v1/jobs/{id}/status", { status: 503, code: "paused" });
     try {
-      const { result } = renderWithClient(() => useSetJobStatus(), client);
-
-      // `onMutate` runs synchronously before the (failing) request even
-      // starts, so the optimistic write is already in the cache by the
-      // time `mutateAsync`'s promise settles — no need to race it.
-      await expect(result.current.mutateAsync({ id: jobId, status: "discarded" })).rejects.toThrow();
-
-      // eslint-disable-next-line security/detect-object-injection -- `jobId` is this test's own fixture id, not request input.
-      expect(client.getQueryData<Record<string, string>>(keys.me.jobStatuses())?.[jobId]).toBe("saved");
+      await expect(result.current.mutateAsync({ id: jobId, status: "applied" })).rejects.toThrow();
     } finally {
       clearMockRouteFailure("PATCH /v1/jobs/{id}/status");
     }
-  });
 
-  it("lets the later of two in-flight changes for the same job win (T030 edge case)", async () => {
-    const client = new QueryClient();
-    const jobId = at(jobRecords, 12).job.id;
-
-    const { result: first } = renderWithClient(() => useSetJobStatus(), client);
-    const { result: second } = renderWithClient(() => useSetJobStatus(), client);
-
-    setMockRouteFailure("PATCH /v1/jobs/{id}/status", { status: 503, code: "paused" });
-    const firstMutation = first.current.mutateAsync({ id: jobId, status: "applied" }).catch(() => undefined);
-    clearMockRouteFailure("PATCH /v1/jobs/{id}/status");
-    const secondMutation = second.current.mutateAsync({ id: jobId, status: "interview" });
-
-    await secondMutation;
-    await firstMutation;
-
-    // The first mutation's rollback must not clobber the second,
-    // newer optimistic value once the first settles after it.
-    // eslint-disable-next-line security/detect-object-injection -- `jobId` is this test's own fixture id, not request input.
-    expect(client.getQueryData<Record<string, string>>(keys.me.jobStatuses())?.[jobId]).toBe("interview");
+    expect((await apiClient.request("/v1/jobs/{id}", "get", { params: { path: { id: jobId } } })).status).toBe("saved");
   });
 });

@@ -6,7 +6,7 @@
 // the default `npm test`, not behind a flag.
 import http from "node:http";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ApiError, createRealTransport } from "@/lib/api-client";
 
@@ -118,5 +118,148 @@ describe("the real fetch transport against a stub server (T031)", () => {
     await transport.request("/healthz", "get");
 
     expect(lastRequest?.headers.authorization).toBeUndefined();
+  });
+});
+
+describe("array query parameters (v0-33 FR-003)", () => {
+  // The contract declares every array filter `style: form, explode: false`, so
+  // the Go binder rejects a repeated key with 400. Goes through the real URL
+  // builder (the mock transport never serializes, which hid this).
+  it("sends an array as one comma-joined value, never a repeated key", async () => {
+    nextResponse = { status: 200, body: "{}" };
+    const transport = createRealTransport({ baseUrl });
+
+    await transport.request("/v1/jobs", "get", {
+      params: { query: { application_status: ["saved", "applied", "interview", "offer", "rejected", "discarded"] } },
+    });
+
+    const query = new URL(lastRequest?.url ?? "", baseUrl).searchParams;
+    expect(query.getAll("application_status")).toEqual(["saved,applied,interview,offer,rejected,discarded"]);
+  });
+
+  it("joins a two-value Today facet and skips an empty array", async () => {
+    nextResponse = { status: 200, body: "{}" };
+    const transport = createRealTransport({ baseUrl });
+
+    await transport.request("/v1/jobs", "get", {
+      params: { query: { work_mode: ["remote", "hybrid"], seniority: [], limit: 20 } },
+    });
+
+    const query = new URL(lastRequest?.url ?? "", baseUrl).searchParams;
+    expect(query.getAll("work_mode")).toEqual(["remote,hybrid"]);
+    expect(query.has("seniority")).toBe(false);
+    expect(query.get("limit")).toBe("20");
+  });
+});
+
+describe("one automatic GET retry on 503 (v0-33 FR-002, NFR-002)", () => {
+  const unavailable = (retryAfter?: string): Response =>
+    new Response(JSON.stringify({ error: { code: "unavailable", message: "busy" } }), {
+      status: 503,
+      headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter },
+    });
+  const ok = (): Response => new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function stubFetch(...responses: Response[]) {
+    const fetchMock = vi.fn<() => Promise<Response>>();
+    for (const response of responses) fetchMock.mockResolvedValueOnce(response);
+    vi.stubGlobal("fetch", fetchMock);
+    vi.useFakeTimers();
+    return fetchMock;
+  }
+
+  it("retries a GET once after 500 ms when there is no Retry-After", async () => {
+    const fetchMock = stubFetch(unavailable(), ok());
+    const result = createRealTransport({ baseUrl }).request("/v1/me", "get");
+
+    await vi.advanceTimersByTimeAsync(499);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toEqual({ status: "ok" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits the Retry-After seconds", async () => {
+    const fetchMock = stubFetch(unavailable("1"), ok());
+    const result = createRealTransport({ baseUrl }).request("/v1/me", "get");
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toEqual({ status: "ok" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("caps the wait at 2000 ms", async () => {
+    const fetchMock = stubFetch(unavailable("30"), ok());
+    const result = createRealTransport({ baseUrl }).request("/v1/me", "get");
+
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toEqual({ status: "ok" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads an HTTP-date Retry-After, capped, and falls back to 500 ms when unparsable", async () => {
+    const fetchMock = stubFetch(unavailable(new Date(Date.now() + 90_000).toUTCString()), ok());
+    const dated = createRealTransport({ baseUrl }).request("/v1/me", "get");
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(dated).resolves.toEqual({ status: "ok" });
+
+    const second = stubFetch(unavailable("soon"), ok());
+    const garbled = createRealTransport({ baseUrl }).request("/v1/me", "get");
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(garbled).resolves.toEqual({ status: "ok" });
+    expect(second).toHaveBeenCalledTimes(2);
+  });
+
+  it("surfaces the 503 after exactly two calls", async () => {
+    const fetchMock = stubFetch(unavailable(), unavailable());
+    const result = createRealTransport({ baseUrl }).request("/v1/me", "get");
+    const settled = expect(result).rejects.toMatchObject({ status: 503 });
+
+    await vi.advanceTimersByTimeAsync(5000);
+    await settled;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("never retries a PATCH or POST, nor a GET with another status", async () => {
+    for (const method of ["patch", "post"] as const) {
+      const fetchMock = stubFetch(unavailable(), ok());
+      const result = createRealTransport({ baseUrl }).request("/v1/me", method);
+      const settled = expect(result).rejects.toMatchObject({ status: 503 });
+      await vi.advanceTimersByTimeAsync(5000);
+      await settled;
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+    const fetchMock = stubFetch(
+      new Response(JSON.stringify({ error: { code: "boom", message: "x" } }), { status: 500 }),
+      ok(),
+    );
+    const result = createRealTransport({ baseUrl }).request("/v1/me", "get");
+    const settled = expect(result).rejects.toMatchObject({ status: 500 });
+    await vi.advanceTimersByTimeAsync(5000);
+    await settled;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops waiting when the caller aborts", async () => {
+    const fetchMock = stubFetch(unavailable("2"), ok());
+    const controller = new AbortController();
+    const result = createRealTransport({ baseUrl }).request("/v1/me", "get", { signal: controller.signal });
+    const settled = expect(result).rejects.toMatchObject({ name: "AbortError" });
+
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await settled;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

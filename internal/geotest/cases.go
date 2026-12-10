@@ -146,3 +146,20 @@ func tags() []Case {
 			Unrecorded: []string{remote}},
 	}
 }
+
+// FeedUnknowns are the four postings of the v0-33 report. They are not part of Cases (the shared suite checks
+// only what the spec states): the feed's own test runs them through the registered rules. Without a city table
+// the rules read none of these places as open to any country, so eligibility is unknown, and the feed hides
+// unknown eligibility for a user with a country. If a city table later resolves one, its case changes with it.
+func FeedUnknowns() []Case {
+	unknown := func(name, mode string, places ...string) Case {
+		return Case{Name: name, Dataset: full, Input: in(mode, places...), Status: geo.StatusUnknown, Exact: true}
+	}
+
+	return []Case{
+		unknown("feed-unknown-dublin", "unknown", "Dublin"),
+		unknown("feed-unknown-remote-ca-and-us-cities", "remote", "Remote - CA", "Chicago", "DC", "NYC", "SF Bay Area"),
+		unknown("feed-unknown-nashville-tn", "unknown", "Nashville, TN"),
+		unknown("feed-unknown-remote-nyc-sf", "remote", "Remote - NYC", "SF Bay Area"),
+	}
+}

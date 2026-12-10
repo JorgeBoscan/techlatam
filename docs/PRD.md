@@ -161,7 +161,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 
 ### F5. Eligibility by country (no AI)
 - For each job: which countries can apply, work mode, time-zone or work-authorization requirements.
-- Remote jobs match when the user's country is eligible; hybrid and on-site jobs match on the same city area.
+- Remote jobs match when the user's country is eligible; hybrid and on-site jobs match on the same city area. In the ranked feed and the assistant's job lists, a job whose eligibility is unknown does not match a user who set a country; the job page and My applications still show any job the user opens or tracks (maintainer, 2026-12-09).
 - **AC:** accuracy and the share of unknown results are reported on a fixed test set.
 
 ### F6. Skills and roles vocabulary

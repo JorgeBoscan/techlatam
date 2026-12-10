@@ -8,7 +8,7 @@
     "step3": "Pídele: «Lee mi CV y configura mi perfil de techlatam» y luego «¿Qué hay nuevo para mí hoy?»."
   },
   "tools": {
-    "heading": "Herramientas",
+    "heading": "Herramientas y prompts",
     "read": "Lectura",
     "write": "Escritura",
     "colKind": "Tipo",
@@ -18,6 +18,10 @@
       "name": "set_profile",
       "what": "Envía tu perfil (de tu CV, armado por tu IA)"
     },
+    "setPreferences": {
+      "name": "set_preferences",
+      "what": "País, modalidades, sueldo, exclusiones"
+    },
     "getProfile": {
       "name": "get_profile",
       "what": "Tu perfil y la próxima actualización de CV permitida"
@@ -25,6 +29,10 @@
     "listNewJobs": {
       "name": "list_new_jobs",
       "what": "Los empleos de hoy ordenados, con sus fuentes"
+    },
+    "searchJobs": {
+      "name": "search_jobs",
+      "what": "Busca por rol, habilidades, país, sueldo"
     },
     "getJob": {
       "name": "get_job",
@@ -34,7 +42,28 @@
       "name": "update_job_status",
       "what": "Guardado, postulado, entrevista, oferta, descartado"
     },
-    "later": "Habrá más herramientas después del primer lanzamiento. Esta página siempre lista lo que existe hoy, para que nunca programes contra algo que no está."
+    "getApplyKit": {
+      "name": "get_apply_kit",
+      "what": "Preguntas, requisitos que cumples y que faltan"
+    },
+    "reportJob": {
+      "name": "report_job",
+      "what": "Reporta ubicación o sueldo erróneos, o un empleo cerrado"
+    },
+    "addJob": {
+      "name": "add_job",
+      "what": "Agrega un empleo que encontraste en otro sitio (privado para ti)"
+    },
+    "prompt": "Prompt",
+    "profileFromCv": {
+      "name": "profile_from_cv",
+      "what": "Convierte tu CV en un perfil, de tu lado"
+    },
+    "draftApplication": {
+      "name": "draft_application",
+      "what": "Redacta las respuestas de una postulación, solo con datos de tu perfil"
+    },
+    "later": "Esta página lista todas las herramientas que ofrece el servidor hoy."
   },
   "source": {
     "heading": "El objeto source",

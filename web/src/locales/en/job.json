@@ -75,6 +75,7 @@
     "cancel": "Cancel",
     "confirm": "Discard",
     "close": "Close",
+    "chooseReason": "Choose a reason",
     "reasonLegend": "Reason"
   },
   "facts": {

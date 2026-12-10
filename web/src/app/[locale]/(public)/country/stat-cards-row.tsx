@@ -1,3 +1,4 @@
+import { countryIn } from "@/i18n/country-locale";
 import { t } from "@/i18n/dictionaries";
 import { formatNumber, formatPercent } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
@@ -20,8 +21,10 @@ export function StatCardsRow({
     <div className="flex flex-wrap gap-4">
       <StatCard
         value={formatNumber(locale, country.eligible_jobs)}
-        // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
-        label={t(locale, "countries", "stats.eligibleJobs.label", { country: country.names[locale] })}
+        label={t(locale, "countries", "stats.eligibleJobs.label", {
+          // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
+          country: countryIn(locale, country.iso2, country.names[locale]),
+        })}
         note={t(locale, "countries", "stats.eligibleJobs.note")}
       />
       {showSalary && ranges !== undefined ? (

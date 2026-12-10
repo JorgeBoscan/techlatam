@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
+import type { ReactElement, RefObject } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   DialogClose,
@@ -25,8 +25,8 @@ export const DIALOG_BUTTON =
 /**
  * The confirmation for dismissing a job (T080), built from `docs/design/pages/DiscardDialog.dc.html`: a 480 px card
  * (full screen on a phone, from WP03's dialog), the title with its close button, the question, the eight reasons as a
- * radio group (none pre-selected; the answer is optional and goes to `PATCH /v1/jobs/{id}/status` as `reason`), Cancel
- * and Discard.
+ * radio group (none pre-selected; the answer is required and goes to `PATCH /v1/jobs/{id}/status` as `reason`), Cancel
+ * and Discard. Discard with no reason keeps the dialog open and says so (v0-33, DECISIONS 2026-12-09).
  *
  * Controlled by `open`/`onOpenChange` (Radix's dialog supports this without a `DialogTrigger`) so the card's
  * "Discard…" button and the detail view's status control drive the same component.
@@ -45,14 +45,28 @@ export function JobDiscardDialog({
   readonly title: string;
   readonly company: string;
   readonly locale: Locale;
-  readonly onConfirm: (reason?: DiscardReason) => void;
+  readonly onConfirm: (reason: DiscardReason) => void;
   /** Where focus goes when the dialog closes. Without a `DialogTrigger` Radix has nothing to return it to. */
   readonly onCloseAutoFocus?: (event: Event) => void;
 }): ReactElement {
   const [reason, setReason] = useState<DiscardReason | undefined>(undefined);
+  const [missing, setMissing] = useState(false);
+  const firstRadio = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (open) setReason(undefined);
+    if (open) {
+      setReason(undefined);
+      setMissing(false);
+    }
   }, [open]);
+  const confirm = () => {
+    if (!reason) {
+      setMissing(true);
+      firstRadio.current?.focus();
+      return;
+    }
+    onConfirm(reason);
+    onOpenChange(false);
+  };
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent maxWidth={480} onCloseAutoFocus={onCloseAutoFocus}>
@@ -63,38 +77,74 @@ export function JobDiscardDialog({
         <DialogDescription className="text-[14px]!">
           {t(locale, "job", "discardDialog.body", { title, company })}
         </DialogDescription>
-        <fieldset className="m-0 border-none p-0">
-          <legend className="sr-only">{t(locale, "job", "discardDialog.reasonLegend")}</legend>
-          {DISCARD_REASONS.map((key) => (
-            <label key={key} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-text">
-              <input
-                type="radio"
-                name="discard-reason"
-                value={key}
-                checked={reason === key}
-                onChange={() => {
-                  setReason(key);
-                }}
-                className="m-0 size-[18px] flex-none cursor-pointer accent-accent"
-              />
-              {t(locale, "job", `discardReason.${key}`)}
-            </label>
-          ))}
-        </fieldset>
+        <ReasonGroup
+          locale={locale}
+          reason={reason}
+          missing={missing}
+          firstRadio={firstRadio}
+          onChoose={(key) => {
+            setReason(key);
+            setMissing(false);
+          }}
+        />
         <DialogFooter>
           <DialogClose className={`${DIALOG_BUTTON} border-border bg-surface text-text`}>
             {t(locale, "job", "discardDialog.cancel")}
           </DialogClose>
-          <DialogClose
-            onClick={() => {
-              onConfirm(reason);
-            }}
-            className={`${DIALOG_BUTTON} border-accent bg-accent text-on-accent`}
-          >
+          <button type="button" onClick={confirm} className={`${DIALOG_BUTTON} border-accent bg-accent text-on-accent`}>
             {t(locale, "job", "discardDialog.confirm")}
-          </DialogClose>
+          </button>
         </DialogFooter>
       </DialogContent>
     </DialogRoot>
+  );
+}
+
+/** The eight reasons as one radio group; with `missing` it carries the "Choose a reason" error (v0-33). */
+function ReasonGroup({
+  locale,
+  reason,
+  missing,
+  firstRadio,
+  onChoose,
+}: {
+  readonly locale: Locale;
+  readonly reason: DiscardReason | undefined;
+  readonly missing: boolean;
+  readonly firstRadio: RefObject<HTMLInputElement | null>;
+  readonly onChoose: (reason: DiscardReason) => void;
+}): ReactElement {
+  const errorId = useId();
+  return (
+    <>
+      <fieldset
+        className="m-0 border-none p-0"
+        aria-invalid={missing ? true : undefined}
+        aria-describedby={missing ? errorId : undefined}
+      >
+        <legend className="sr-only">{t(locale, "job", "discardDialog.reasonLegend")}</legend>
+        {DISCARD_REASONS.map((key, index) => (
+          <label key={key} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-text">
+            <input
+              type="radio"
+              name="discard-reason"
+              value={key}
+              ref={index === 0 ? firstRadio : undefined}
+              checked={reason === key}
+              onChange={() => {
+                onChoose(key);
+              }}
+              className="m-0 size-[18px] flex-none cursor-pointer accent-accent"
+            />
+            {t(locale, "job", `discardReason.${key}`)}
+          </label>
+        ))}
+      </fieldset>
+      {missing ? (
+        <p id={errorId} role="alert" className="m-0 text-sm text-danger">
+          {t(locale, "job", "discardDialog.chooseReason")}
+        </p>
+      ) : null}
+    </>
   );
 }

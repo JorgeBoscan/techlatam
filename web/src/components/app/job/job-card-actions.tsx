@@ -156,7 +156,7 @@ export function JobCardActions({
   readonly locale: Locale;
   readonly phone?: boolean;
 }): ReactElement {
-  const { status, setStatus, isPending, isError } = useJobStatus(job.id);
+  const { status, setStatus, isPending, isError } = useJobStatus(job);
   const [discardOpen, setDiscardOpen] = useState(false);
   const discardRef = useRef<HTMLButtonElement>(null);
   const isSaved = status === "saved";

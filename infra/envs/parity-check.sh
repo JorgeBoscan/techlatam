@@ -287,8 +287,8 @@ var_default() {
 MUST_DIFFER=(
   environment
   log_retention_in_days
-  throttling_rate_limit
-  throttling_burst_limit
+  # throttling_rate_limit and throttling_burst_limit are off this list: v0-33, DECISIONS 2026-12-09:
+  # dev throttle equals prod on purpose.
   api_reserved_concurrent_executions
   mcp_reserved_concurrent_executions
   neon_branch_name

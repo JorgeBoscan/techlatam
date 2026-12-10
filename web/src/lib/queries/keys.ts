@@ -111,22 +111,6 @@ export const keys = {
     profile: () => ["me", "profile"] as const,
     preferences: () => ["me", "preferences"] as const,
     tokens: () => ["me", "tokens"] as const,
-    /**
-     * Not fetched from the network — there is no `GET` endpoint in the
-     * current contract for "my jobs by application status" (`api.d.ts`
-     * only has `GET /v1/jobs`, which filters by Today's New/Saved/All,
-     * not by `ApplicationStatus`). This key holds the client-tracked
-     * status of every job the user has moved: seeded from the mock
-     * store's `getMockJobStatuses()` (`api-mock/store.ts`) and written by
-     * `useSetJobStatus` (`queries/jobs.ts`); `useApplications`
-     * (`queries/applications.ts`) reads it to group jobs by status. See
-     * the WP06 handover note — this is a real contract gap for the
-     * maintainer, not a local workaround for a shape that exists. Its
-     * `gcTime` is pinned to `Infinity` in `query-provider.tsx` — it is
-     * state, not a GET cache, and must survive navigation within a
-     * session (review cycle 1, finding 2).
-     */
-    jobStatuses: () => ["me", "jobStatuses"] as const,
   },
 };
 

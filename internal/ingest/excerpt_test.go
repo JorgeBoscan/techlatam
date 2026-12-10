@@ -1,8 +1,24 @@
 package ingest
 
 import (
+	"encoding/json"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/JorgeBoscan/techlatam/internal/source"
+	"github.com/JorgeBoscan/techlatam/internal/source/ashby"
+	"github.com/JorgeBoscan/techlatam/internal/source/gem"
+	"github.com/JorgeBoscan/techlatam/internal/source/getonbrd"
+	"github.com/JorgeBoscan/techlatam/internal/source/greenhouse"
+	"github.com/JorgeBoscan/techlatam/internal/source/himalayas"
+	"github.com/JorgeBoscan/techlatam/internal/source/jobicy"
+	"github.com/JorgeBoscan/techlatam/internal/source/lever"
+	"github.com/JorgeBoscan/techlatam/internal/source/remoteok"
+	"github.com/JorgeBoscan/techlatam/internal/source/sourcetest"
+	"github.com/JorgeBoscan/techlatam/internal/source/teamtailor"
+	"github.com/JorgeBoscan/techlatam/internal/source/workday"
 )
 
 // excerptNoCap is a cap comfortably larger than any fixture's text below,
@@ -41,6 +57,9 @@ const excerptHostileFixture = `Intro
 </div>
 Plain trailing text after the markup.
 `
+
+// tagLike finds literal markup: a "<" followed by a letter or a slash.
+var tagLike = regexp.MustCompile(`<[A-Za-z/]`)
 
 // excerptCase is one Excerpt input class under test (T034-T037): raw is
 // fed straight to Excerpt, want is the exact expected output -- never a
@@ -86,7 +105,7 @@ func excerptCases() []excerptCase {
 			name:     "a br becomes a word separator",
 			raw:      "Line one<br>Line two",
 			maxChars: 200,
-			want:     "Line one Line two",
+			want:     "Line one\nLine two",
 		},
 		{
 			name:     "named and numeric entities, including a double-escaped sequence",
@@ -114,14 +133,14 @@ func excerptCases() []excerptCase {
 			name:     "unbalanced and unclosed tags",
 			raw:      "<div>Open<p>para one<p>para two<div>deep end",
 			maxChars: excerptNoCap,
-			want:     "Open para one para two deep end",
+			want:     "Open\n\npara one\n\npara two\n\ndeep end",
 		},
 		{
 			name: "deeply nested lists and tables",
 			raw: "<ul><li>Alpha<ul><li>Beta<ul><li>Gamma</li></ul></li></ul></li></ul>" +
 				"<table><tr><td>Delta</td><td>Epsilon</td></tr></table>",
 			maxChars: excerptNoCap,
-			want:     "Alpha Beta Gamma Delta Epsilon",
+			want:     "• Alpha\n• Beta\n• Gamma\n\nDelta Epsilon",
 		},
 		{
 			name:     "attribute containing sentence-like text",
@@ -283,4 +302,201 @@ func TestCapTitle(t *testing.T) {
 			}
 		})
 	}
+}
+
+// escapedGreenhouse is the entity-escaped description a Greenhouse board sends (fixture: invented company).
+func escapedGreenhouse(t *testing.T) string {
+	t.Helper()
+
+	b, err := os.ReadFile("testdata/greenhouse_escaped_content.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var f struct{ Content string }
+	if err := json.Unmarshal(b, &f); err != nil || f.Content == "" {
+		t.Fatalf("fixture: %v", err)
+	}
+
+	return f.Content
+}
+
+// FR-008: Greenhouse sends its HTML escaped, so one parse leaves literal tags. The excerpt decodes once more
+// when markup survives, keeps the structure as line breaks and bullets, and shows no entity.
+func TestExcerpt_EscapedHTMLIsReadableText(t *testing.T) {
+	got := Excerpt(escapedGreenhouse(t), excerptNoCap)
+
+	want := "Who we are\n\nNebula Labs builds invented things & shares them. Join us.\n\n" +
+		"What you will do\n\n• Build services in Go\n• Review code & mentor peers\n\n" +
+		"Salary & benefits are listed below."
+	if got != want {
+		t.Fatalf("Excerpt = %q, want %q", got, want)
+	}
+
+	if tagLike.MatchString(got) || strings.Contains(got, "&amp;") || strings.Contains(got, "&nbsp;") {
+		t.Fatalf("Excerpt still holds markup or an entity: %q", got)
+	}
+}
+
+// The second decode runs once: input escaped twice more than the parser undoes keeps its inner markup text.
+func TestExcerpt_DecodesAtMostOneExtraTime(t *testing.T) {
+	const raw = "&lt;p&gt;&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt;&lt;/p&gt;"
+
+	if got := Excerpt(raw, excerptNoCap); got != "<b>x</b>" {
+		t.Fatalf("Excerpt = %q, want one extra decode only (%q)", got, "<b>x</b>")
+	}
+}
+
+// The second decode runs only when the decoded text holds a closing tag, so prose that merely mentions "<b" keeps
+// every word. (Prose that quotes a whole tag pair, such as "<b>bold</b>", cannot be told from escaped markup.)
+func TestExcerpt_EscapedAngleBracketsInProseKeepTheirText(t *testing.T) {
+	const raw, want = "Plain text: a &lt;b and 3 &lt; 4", "Plain text: a <b and 3 < 4"
+	if got := Excerpt(raw, excerptNoCap); got != want {
+		t.Errorf("Excerpt(%q) = %q, want %q", raw, got, want)
+	}
+}
+
+func TestExcerpt_RawHTMLAndPlainTextKeepTheirText(t *testing.T) {
+	cases := map[string]string{
+		"<p>Hello <b>there</b></p><p>Next &amp; last</p>": "Hello there\n\nNext & last",
+		"Just plain text, a < b and 2 > 1.":               "Just plain text, a < b and 2 > 1.",
+		"<script>evil()</script><style>.x{}</style>Body":  "Body",
+	}
+	for raw, want := range cases {
+		if got := Excerpt(raw, excerptNoCap); got != want {
+			t.Errorf("Excerpt(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+// Breaks stay in the summary; the text the parser reads (cleanText) stays on one line, without bullets.
+func TestCleanText_StaysOneLine(t *testing.T) {
+	got := cleanText(escapedGreenhouse(t))
+	if strings.ContainsAny(got, "\n•") || !strings.Contains(got, "Build services in Go Review code & mentor peers") {
+		t.Fatalf("cleanText = %q, want one line without bullets", got)
+	}
+}
+
+// Every adapter's fixture, through its own adapter and Excerpt, leaves no literal tag in any summary.
+func TestExcerpt_NoAdapterFixtureLeavesTags(t *testing.T) {
+	const src = "../source/"
+
+	useSourcetestTransport(t) // sourcetest swaps http.DefaultTransport for the whole binary; this puts it back
+
+	cases := []struct {
+		key, fixture, target string
+		adapter              func(*source.Client) source.Source
+		replies              []string // extra pages after the fixture (workday detail)
+	}{
+		{
+			"ashby",
+			"ashby/testdata/normal.json",
+			"invented-zenith",
+			func(c *source.Client) source.Source { return ashby.New(c) },
+			nil,
+		},
+		{
+			"gem",
+			"gem/testdata/normal.json",
+			"tucan-works",
+			func(c *source.Client) source.Source { return gem.New(c) },
+			nil,
+		},
+		{
+			"greenhouse",
+			"greenhouse/testdata/normal.json",
+			"invented-nebula",
+			func(c *source.Client) source.Source { return greenhouse.New(c) },
+			nil,
+		},
+		{
+			"greenhouse",
+			"greenhouse/testdata/escaped_content.json",
+			"invented-nebula",
+			func(c *source.Client) source.Source { return greenhouse.New(c) },
+			nil,
+		},
+		{
+			"lever",
+			"lever/testdata/normal.json",
+			"invented-atlas",
+			func(c *source.Client) source.Source { return lever.New(c) },
+			nil,
+		},
+		{
+			"himalayas",
+			"himalayas/testdata/normal.json",
+			source.FirstPage,
+			func(c *source.Client) source.Source { return himalayas.New(c, "c") },
+			nil,
+		},
+		{
+			"jobicy",
+			"jobicy/testdata/normal.json",
+			source.FirstPage,
+			func(c *source.Client) source.Source { return jobicy.New(c, "c") },
+			nil,
+		},
+		{
+			"remoteok",
+			"remoteok/testdata/normal.json",
+			source.FirstPage,
+			func(c *source.Client) source.Source { return remoteok.New(c, "c") },
+			nil,
+		},
+		{
+			"teamtailor",
+			"teamtailor/testdata/normal.xml",
+			"careers.ceiba-studio.example",
+			func(c *source.Client) source.Source { return teamtailor.New(c, nil) },
+			nil,
+		},
+		{"getonbrd", "getonbrd/testdata/normal.json", "1", func(c *source.Client) source.Source {
+			a := getonbrd.New(c, "Get on Board")
+			a.PrimeCompanyName(1001, "Meridian Freight Collective")
+
+			return a
+		}, nil},
+		{
+			"workday",
+			"workday/testdata/normal.json",
+			"arrayan.wd5.myworkdayjobs.com/Careers",
+			func(c *source.Client) source.Source { return workday.New(c) },
+			[]string{"workday/testdata/detail.json"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.key+" "+tc.fixture, func(t *testing.T) {
+			pages := [][]byte{mustRead(t, src+tc.fixture)}
+			for _, r := range tc.replies {
+				pages = append(pages, mustRead(t, src+r))
+			}
+
+			client, _, cleanup := sourcetest.NewClientForPages(t, tc.key, pages...)
+			defer cleanup()
+
+			jobs, _, err := tc.adapter(client).List(t.Context(), tc.target)
+			if err != nil || len(jobs) == 0 {
+				t.Fatalf("List = %d jobs, %v", len(jobs), err)
+			}
+
+			for _, j := range jobs {
+				if got := Excerpt(j.RawDescription, excerptNoCap); tagLike.MatchString(got) {
+					t.Errorf("job %s: summary holds a literal tag: %q", j.ExternalID, got)
+				}
+			}
+		})
+	}
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+
+	b, err := os.ReadFile(path) //nolint:gosec // test fixture under this repository
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return b
 }
