@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -402,6 +403,10 @@ func TestAdminMetrics_SeededFigures(t *testing.T) {
 func TestAdminMetrics_TenThousandUsersUnderASecond(t *testing.T) {
 	if testing.Short() {
 		t.Skip("-short")
+	}
+	// make test times this alone after its parallel run (v0-32); see the Makefile's test target.
+	if os.Getenv("SKIP_TIMING_TESTS") != "" {
+		t.Skip("SKIP_TIMING_TESTS is set: make test times this test alone after the parallel run")
 	}
 
 	m := newMetricsRig(t, nil)

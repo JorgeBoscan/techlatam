@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -24,6 +23,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 const sampleData = "../../data-sample"
@@ -33,40 +33,14 @@ var sourceHosts = []string{
 	"api.gem.com", "careers.ceiba-studio.example", "arrayan.wd5.myworkdayjobs.com",
 }
 
-// freshPool resets TEST_DATABASE_URL to an empty schema with every migration applied, like the other packages'
-// integration tests do (make test runs packages one at a time).
+// freshPool resets this package's test database (internal/testdb) to an empty schema with every migration applied.
 func freshPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, dsn)
+	pool, err := pgxpool.New(context.Background(), testdb.Fresh(t))
 	if err != nil {
 		t.Fatalf("open pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	for _, sql := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-		if _, err := pool.Exec(ctx, sql); err != nil {
-			t.Fatalf("reset schema: %v", err)
-		}
-	}
-	//nolint:gosec // dsn is TEST_DATABASE_URL, a developer-controlled setting
-	goose := exec.CommandContext(
-		ctx,
-		"go",
-		"tool",
-		"goose",
-		"-dir",
-		"../../internal/store/migrations",
-		"postgres",
-		dsn,
-		"up",
-	)
-	if out, err := goose.CombinedOutput(); err != nil {
-		t.Fatalf("apply migrations: %v\n%s", err, out)
-	}
 	return pool
 }
 

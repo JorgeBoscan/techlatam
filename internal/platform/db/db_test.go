@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 // Each part of the address carries its own marker, so a leak says which part.
@@ -112,10 +112,7 @@ func TestNew_ValidAddressOpensLazily(t *testing.T) {
 // rather than failing — a contributor running unit tests without Docker
 // should not see a red suite (WP02 test strategy).
 func TestNew_AndPing_AgainstLocalPostgres(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
+	dsn := testdb.DSN(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

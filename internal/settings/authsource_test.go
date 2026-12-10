@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 // The settings-backed admin and user-cap sources (FR-023, FR-024). They check
@@ -223,7 +223,7 @@ func TestAuthSource_AFailedCheckFailsClosedAndNeverServesAStaleList(t *testing.T
 // waitlist, while a user who already has an account never reaches the cap.
 func TestAuthSource_ACapReadErrorRefusesNewSignUpsOnly(t *testing.T) {
 	s, pool := storeFor(t)
-	dsn := os.Getenv("TEST_DATABASE_URL")
+	dsn := testdb.DSN(t)
 	sp, err := pgxpool.New(context.Background(), dsn)
 	if err != nil {
 		t.Fatal(err)

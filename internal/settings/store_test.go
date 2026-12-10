@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -16,32 +15,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
-// storeFor resets TEST_DATABASE_URL to an empty, fully migrated schema and
+// storeFor resets this package's test database (internal/testdb) to an empty, fully migrated schema and
 // returns a Store on it.
 func storeFor(t *testing.T) (*settings.Store, *pgxpool.Pool) {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
+	dsn := testdb.Fresh(t)
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	for _, stmt := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-		if _, err := pool.Exec(ctx, stmt); err != nil {
-			t.Fatal(err)
-		}
-	}
-	goose := []string{"tool", "goose", "-dir", "../store/migrations", "postgres", dsn, "up"}
-	cmd := exec.CommandContext(ctx, "go", goose...) //nolint:gosec // dsn is TEST_DATABASE_URL, set by the developer
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("migrations: %v\n%s", err, out)
-	}
 	return settings.NewStore(pool, validator(t)), pool
 }
 

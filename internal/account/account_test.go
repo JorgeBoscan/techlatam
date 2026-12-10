@@ -10,10 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-	"os/exec"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -22,6 +19,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 const (
@@ -29,8 +27,6 @@ const (
 	secretHash  = "secret-token-hash-"
 	secretState = "secret-oauth-state" //nolint:gosec // a fake marker string for the export test, not a credential
 )
-
-var migrateOnce sync.Once
 
 // seeds holds one insert per user-keyed table: $1 the user, $2 a job, $3 a ranking id. A table the catalogue finds
 // with no entry here fails seedUser, so adding a table forces adding its seed (and its cascade check).
@@ -105,11 +101,7 @@ type userFK struct{ Table, Column, OnDelete string }
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-
+	dsn := testdb.Migrated(t)
 	ctx := context.Background()
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -118,20 +110,6 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	}
 
 	t.Cleanup(pool.Close)
-
-	migrateOnce.Do(func() {
-		for _, q := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-			if _, err := pool.Exec(ctx, q); err != nil {
-				t.Fatalf("%s: %v", q, err)
-			}
-		}
-
-		// #nosec G204 G702 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
-		cmd := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "../store/migrations", "postgres", dsn, "up")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("apply migrations: %v\n%s", err, out)
-		}
-	})
 
 	if _, err := pool.Exec(ctx, "TRUNCATE users, deleted_subjects, companies, jobs CASCADE"); err != nil {
 		t.Fatalf("truncate: %v", err)

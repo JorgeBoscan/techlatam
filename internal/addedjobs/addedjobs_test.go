@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -22,14 +20,13 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 const testProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
 	`"target_titles":["Backend Engineer"],"seniority":"senior",` +
 	`"skills":[{"name":"Go"},{"name":"Postgres"}],` +
 	`"location":{"country":"CL"},"work_modes":["remote"]}`
-
-var migrateOnce sync.Once
 
 type env struct {
 	t        *testing.T
@@ -40,16 +37,12 @@ type env struct {
 	user     uuid.UUID
 }
 
-// testPool resets TEST_DATABASE_URL to the migrated schema once per test binary, then empties the tables these tests
-// use. Skips when the variable is unset. (Same pattern as the other packages' tests.)
+// testPool migrates this package's test database (internal/testdb) once per test binary, then empties the tables
+// these tests use. Skips when TEST_DATABASE_URL is unset.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-
+	dsn := testdb.Migrated(t)
 	ctx := context.Background()
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -58,20 +51,6 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	}
 
 	t.Cleanup(pool.Close)
-
-	migrateOnce.Do(func() {
-		for _, q := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-			if _, err := pool.Exec(ctx, q); err != nil {
-				t.Fatalf("%s: %v", q, err)
-			}
-		}
-
-		// #nosec G204 G702 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
-		cmd := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "../store/migrations", "postgres", dsn, "up")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("apply migrations: %v\n%s", err, out)
-		}
-	})
 
 	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
 		t.Fatal(err)

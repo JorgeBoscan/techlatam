@@ -3,15 +3,13 @@ package aibudget_test
 import (
 	"context"
 	"errors"
-	"os"
-	"os/exec"
-	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/aibudget"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 // The guard's whole surface takes a context and nothing else: no user, no role. If a parameter is added, this stops
@@ -20,8 +18,6 @@ var (
 	_ func(*aibudget.Guard, context.Context) error                     = (*aibudget.Guard).Check
 	_ func(*aibudget.Guard, context.Context) (float64, float64, error) = (*aibudget.Guard).Status
 )
-
-var migrateOnce sync.Once
 
 func spentOf(v float64) aibudget.SpentFunc {
 	return func(context.Context) (float64, error) { return v, nil }
@@ -82,16 +78,12 @@ func TestNew_RefusesABudgetThatIsNotPositive(t *testing.T) {
 	}
 }
 
-// testPool resets TEST_DATABASE_URL to the migrated schema once per test binary. Skips when it is unset.
-// ponytail: same helper as httpapi, auth and store; extract a testdb package when one more needs it.
+// testPool migrates this package's test database (internal/testdb) once per test binary;
+// skips when TEST_DATABASE_URL is unset.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-
+	dsn := testdb.Migrated(t)
 	ctx := context.Background()
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -100,20 +92,6 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	}
 
 	t.Cleanup(pool.Close)
-
-	migrateOnce.Do(func() {
-		for _, q := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-			if _, err := pool.Exec(ctx, q); err != nil {
-				t.Fatalf("%s: %v", q, err)
-			}
-		}
-
-		// #nosec G204 G702 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
-		cmd := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "../store/migrations", "postgres", dsn, "up")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("apply migrations: %v\n%s", err, out)
-		}
-	})
 
 	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
 		t.Fatalf("truncate: %v", err)

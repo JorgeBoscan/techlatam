@@ -11,8 +11,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +24,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/mcpserver"
 	"github.com/JorgeBoscan/techlatam/internal/oauth"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 // bearer adds a token to every request.
@@ -38,37 +37,16 @@ func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(req)
 }
 
-// migratedPool resets TEST_DATABASE_URL to the migrated schema. Skips when the variable is unset.
-// ponytail: seventh copy of this helper; extract a testdb package when the next one is needed.
+// migratedPool resets this package's test database (internal/testdb) to the migrated schema. Skips when
+// TEST_DATABASE_URL is unset.
 func migratedPool(t *testing.T) (string, *pgxpool.Pool) {
 	t.Helper()
-
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-
-	ctx := context.Background()
-
-	pool, err := pgxpool.New(ctx, dsn)
+	dsn := testdb.Fresh(t)
+	pool, err := pgxpool.New(context.Background(), dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	t.Cleanup(pool.Close)
-
-	for _, q := range []string{"DROP SCHEMA public CASCADE", "CREATE SCHEMA public"} {
-		if _, err := pool.Exec(ctx, q); err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
-
-	// #nosec G204 G702 -- dsn comes from TEST_DATABASE_URL, a developer-controlled local setting.
-	if out, err := exec.CommandContext(ctx, "go", "tool", "goose", "-dir", "../../internal/store/migrations",
-		"postgres", dsn, "up").CombinedOutput(); err != nil {
-		t.Fatalf("apply migrations: %v\n%s", err, out)
-	}
-
 	return dsn, pool
 }
 

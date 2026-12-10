@@ -11,7 +11,6 @@ package store_test
 
 import (
 	"context"
-	"os"
 	"os/exec"
 	"sort"
 	"strings"
@@ -19,6 +18,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
 // expectedTables is ARCHITECTURE §15's table list, held here independently
@@ -52,15 +53,11 @@ type columnInfo struct {
 	column string
 }
 
-// testDSN returns the test database URL, or skips the test with a clear
-// reason when it is unset.
+// testDSN returns this package's own test database (internal/testdb), or
+// skips the test with a clear reason when TEST_DATABASE_URL is unset.
 func testDSN(t testing.TB) string {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL is not set; start the local Postgres (make up) to run this test")
-	}
-	return dsn
+	return testdb.DSN(t)
 }
 
 // newPool is the one place in this package's tests that opens a
@@ -75,17 +72,7 @@ func newPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 // not schema-level, and are deliberately left in place: migration
 // 00008's idempotent CREATE ROLE guard depends on that (data-model.md M8).
 func resetToEmpty(ctx context.Context, dsn string) error {
-	pool, poolErr := newPool(ctx, dsn)
-	if poolErr != nil {
-		return poolErr
-	}
-	defer pool.Close()
-
-	if _, execErr := pool.Exec(ctx, "DROP SCHEMA public CASCADE"); execErr != nil {
-		return execErr
-	}
-	_, execErr := pool.Exec(ctx, "CREATE SCHEMA public")
-	return execErr
+	return testdb.ResetSchema(ctx, dsn)
 }
 
 // applyMigrations runs `go tool goose ... up` against dsn from the
