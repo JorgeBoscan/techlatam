@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { LimitsSection, SourceSection, ToolsSection } from "./docs-sections";
+import { AgentSection, LimitsSection, SourceSection, ToolsSection } from "./docs-sections";
 
 // T087 — the page's prose sections. Each assertion below pairs an
 // absence check with a positive control so a near-empty section cannot
@@ -118,5 +118,31 @@ describe("LimitsSection (T087, ARCHITECTURE §16, C-010)", () => {
     // it — a specific limit number would always be one.
     expect(body.length).toBeGreaterThan(20);
     expect(/\d/.test(body)).toBe(false);
+  });
+});
+
+// v0-40 T010: the section for people who would rather run their own agent. Every claim in it is one the reference
+// agent's README makes (runs on your computer; a free local model or any OpenAI-compatible or Anthropic model; reads
+// the CV locally and never sends it to the job server; reviews today's jobs against the CV; never applies).
+describe("AgentSection (v0-40)", () => {
+  it.each([
+    ["en", "Run your own agent", "Never applies for you"],
+    ["es", "Ejecuta tu propio agente", "Nunca postula por ti"],
+    ["pt", "Rode seu próprio agente", "Nunca se candidata por você"],
+  ] as const)("has its heading, the claims and the repo link in %s", (locale, heading, neverApplies) => {
+    render(<AgentSection locale={locale} />);
+    screen.getByRole("heading", { level: 2, name: heading });
+    expect(screen.getByText(neverApplies, { exact: false })).toBeTruthy();
+    const link = screen.getByRole("link", { name: /techlatam-agent/ });
+    expect(link.getAttribute("href")).toBe("https://github.com/JorgeBoscan/techlatam-agent");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("shows the install line as a code block, framed as an example to follow or fork", () => {
+    render(<AgentSection locale="en" />);
+    expect(screen.getByTestId("agent-install").textContent).toBe(
+      "uv tool install git+https://github.com/JorgeBoscan/techlatam-agent",
+    );
+    expect(screen.getByText("Install it, as an example to follow or fork:")).toBeTruthy();
   });
 });

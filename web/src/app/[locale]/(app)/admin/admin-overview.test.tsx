@@ -75,9 +75,9 @@ describe("AdminOverview, loaded", () => {
     renderOverview();
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row");
-    expect(rows).toHaveLength(5); // header + four sources
+    expect(rows).toHaveLength(7); // header + six sources
     expect(within(table).getByRole("columnheader", { name: "Jobs" })).toBeTruthy();
-    const [, greenhouse, , , getonbrd] = rows.map((row) => within(row));
+    const [, greenhouse, lever, ashby, getonbrd, jobicy, remoteok] = rows.map((row) => within(row));
     expect(greenhouse?.getByText("Greenhouse")).toBeTruthy();
     expect(greenhouse?.getByText("OK")).toBeTruthy();
     expect(getonbrd?.getByText("Partial")).toBeTruthy();
@@ -85,6 +85,18 @@ describe("AdminOverview, loaded", () => {
     expect(greenhouse?.getAllByRole("cell").at(-1)?.textContent).toBe("9,120");
     expect(getonbrd?.getAllByRole("cell").at(-1)?.textContent).toBe("2,100");
     expect(getonbrd?.getByText("Get on Board")).toBeTruthy(); // the id `getonbrd`, shown by its public name
+    // v0-40: a source finished earlier today shows only its own finish and a skipped one says so; an unfinished one is
+    // "Running", never OK; a source the run never reached says so, never "OK".
+    expect(greenhouse?.queryByText("Skipped, done earlier today")).toBeNull();
+    expect(lever?.getByText("Skipped, done earlier today")).toBeTruthy();
+    expect(ashby?.getByText("Running")).toBeTruthy();
+    expect(ashby?.queryByText("OK")).toBeNull();
+    expect(jobicy?.getByText("Not reached")).toBeTruthy();
+    // An unfinished source past the run's time limit reads "Interrupted" (the API says so), never "Running" or "OK".
+    expect(remoteok?.getByText("Interrupted")).toBeTruthy();
+    expect(remoteok?.queryByText("Running")).toBeNull();
+    expect(remoteok?.queryByText("OK")).toBeNull();
+    expect(jobicy?.queryByText("OK")).toBeNull();
     // "Last run" never wraps at 390 px
     expect(greenhouse?.getAllByRole("cell")[1]?.className).toContain("whitespace-nowrap");
   });

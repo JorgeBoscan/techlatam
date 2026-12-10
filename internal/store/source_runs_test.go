@@ -58,7 +58,7 @@ func TestSourceRuns_FailureMustCarryAReason(t *testing.T) {
 
 	// A failure with no reason must be refused by the database.
 	err := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
-		Source: "greenhouse", FinishedAt: ts(started), Outcome: "failed",
+		Source: "greenhouse", StartedAt: ts(started), FinishedAt: ts(started), Outcome: "failed",
 		Error: pgtype.Text{}, Returned: 0, Stored: 0, Updated: 0, Rejected: 0,
 	})
 	if err == nil {
@@ -68,7 +68,7 @@ func TestSourceRuns_FailureMustCarryAReason(t *testing.T) {
 	// Positive control: the same row, with a reason, stores.
 	reason := "boards-api.greenhouse.io: 503"
 	if err := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
-		Source: "greenhouse", FinishedAt: ts(started), Outcome: "failed",
+		Source: "greenhouse", StartedAt: ts(started), FinishedAt: ts(started), Outcome: "failed",
 		Error: txt(reason), Returned: 0, Stored: 0, Updated: 0, Rejected: 0,
 	}); err != nil {
 		t.Fatalf("control: a 'failed' outcome with a reason must store: %v", err)
@@ -76,7 +76,7 @@ func TestSourceRuns_FailureMustCarryAReason(t *testing.T) {
 
 	// The mirror direction: 'ok' must not carry an error...
 	if err := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
-		Source: "greenhouse", FinishedAt: ts(started), Outcome: "ok",
+		Source: "greenhouse", StartedAt: ts(started), FinishedAt: ts(started), Outcome: "ok",
 		Error: txt(reason), Returned: 1, Stored: 1, Updated: 0, Rejected: 0,
 	}); err == nil {
 		t.Error("an 'ok' outcome carrying an error was stored; the check constraint is missing or wrong")
@@ -84,7 +84,7 @@ func TestSourceRuns_FailureMustCarryAReason(t *testing.T) {
 
 	// ...and its control.
 	if err := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
-		Source: "greenhouse", FinishedAt: ts(started), Outcome: "ok",
+		Source: "greenhouse", StartedAt: ts(started), FinishedAt: ts(started), Outcome: "ok",
 		Error: pgtype.Text{}, Returned: 1, Stored: 1, Updated: 0, Rejected: 0,
 	}); err != nil {
 		t.Fatalf("control: an 'ok' outcome with no error must store: %v", err)
@@ -103,7 +103,7 @@ func TestSourceRuns_CountsRoundTripAndStartResets(t *testing.T) {
 		t.Fatalf("start run: %v", err)
 	}
 	if err := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
-		Source: "lever", FinishedAt: ts(started.Add(time.Second)), Outcome: "ok",
+		Source: "lever", StartedAt: ts(started), FinishedAt: ts(started.Add(time.Second)), Outcome: "ok",
 		Error: pgtype.Text{}, Returned: 42, Stored: 7, Updated: 3, Rejected: 1,
 	}); err != nil {
 		t.Fatalf("finish run: %v", err)

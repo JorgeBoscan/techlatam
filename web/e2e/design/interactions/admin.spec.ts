@@ -114,12 +114,30 @@ test.describe("admin: measurements", () => {
     page,
   }) => {
     const table = page.getByRole("table");
-    await expect(table.getByRole("row")).toHaveCount(5);
+    await expect(table.getByRole("row")).toHaveCount(7);
     expect((await css(table.getByRole("columnheader", { name: "Source" }), "font-size"))["font-size"]).toBe("13px");
     expect((await css(table.getByRole("cell", { name: "Greenhouse" }), "font-size"))["font-size"]).toBe("14px");
     const chip = await css(table.getByText("OK").first(), "border-radius", "font-size", "font-weight");
     expect(chip).toMatchObject({ "font-size": "12px", "font-weight": "500" });
     await expectNoHorizontalPageScroll(page);
+  });
+
+  test("v0-40 states: Running, Not reached and the skip marker read as the checklist says (6.9)", async ({ page }) => {
+    const table = page.getByRole("table");
+    const running = table.getByText("Running", { exact: true });
+    const notReached = table.getByText("Not reached", { exact: true });
+    await expect(running).toHaveCount(1);
+    await expect(notReached).toHaveCount(1);
+    await expect(table.getByText("Skipped, done earlier today")).toHaveCount(1);
+    expect((await css(running, "font-weight"))["font-weight"]).toBe("600");
+    expect((await css(notReached, "font-weight"))["font-weight"]).toBe("600");
+    // v0-40: an unfinished source past the run's time limit is "Interrupted", in the Failed chip's style.
+    const interrupted = table.getByText("Interrupted", { exact: true });
+    await expect(interrupted).toHaveCount(1);
+    expect((await css(interrupted, "font-weight"))["font-weight"]).toBe("600");
+    await expect(table.getByRole("row", { name: /Remote OK/ }).getByText("Running")).toHaveCount(0);
+    // The running source is never shown as OK: its row has no "OK" chip.
+    await expect(table.getByRole("row", { name: /Ashby/ }).getByText("OK", { exact: true })).toHaveCount(0);
   });
 
   test("the menu lists 'Overview', 'Users and waitlist' and 'Job reports' (the pages that are built), and 'Overview' is the current page", async ({

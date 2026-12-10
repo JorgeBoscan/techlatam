@@ -30,10 +30,17 @@ const (
 // maxLabelRunes bounds an item label; the labels come from our vocabulary and the parsed facts, never free text.
 const maxLabelRunes = 100
 
+// maxValueRunes is the contract's maxLength for a line's value (KitItem.value in api/openapi.yaml).
+const maxValueRunes = 64
+
 // Item is one line of the kit.
 type Item struct {
 	Kind  string `json:"kind"`
 	Label string `json:"label"`
+	// Value and Level are the line's canonical vocabulary for the website to localize: a seniority value, a language
+	// code and its level, or an eligibility code. Never job text. Not in the MCP output, which keeps the English label.
+	Value string `json:"-"`
+	Level string `json:"-"`
 }
 
 // Kit is the Apply kit. Job is the ranked job the kit was built from (the transports render it, with its
@@ -129,7 +136,7 @@ func addSkills(it jobs.Item, add func(bool, Item)) {
 	for _, f := range required {
 		isMissing := missing[strings.ToLower(f.Value)]
 		if isMissing || complete {
-			add(!isMissing, Item{KindSkill, clip(f.Value)})
+			add(!isMissing, Item{Kind: KindSkill, Label: clip(f.Value)})
 		}
 	}
 }
@@ -142,7 +149,14 @@ func addSeniority(it jobs.Item, add func(bool, Item)) {
 		return
 	}
 
-	add(state == match.StateYes, Item{KindSeniority, clip(cases.Title(language.English).String(v) + " level")})
+	add(
+		state == match.StateYes,
+		Item{
+			Kind:  KindSeniority,
+			Label: clip(cases.Title(language.English).String(v) + " level"),
+			Value: clipTo(v, maxValueRunes),
+		},
+	)
 }
 
 // addLanguages adds a line for each language the posting requires, met or to confirm as the analysis says.
@@ -154,7 +168,10 @@ func addLanguages(it jobs.Item, add func(bool, Item)) {
 
 	for _, l := range it.Features.Languages {
 		if l.Required {
-			add(state == match.StateYes, Item{KindLanguage, languageLabel(l.Lang, l.Level)})
+			add(
+				state == match.StateYes,
+				Item{Kind: KindLanguage, Label: languageLabel(l.Lang, l.Level), Value: l.Lang, Level: cefr(l.Level)},
+			)
 		}
 	}
 }
@@ -174,13 +191,13 @@ func componentState(it jobs.Item, key string) string {
 func addEligibility(it jobs.Item, add func(bool, Item)) {
 	switch it.Eligibility {
 	case "eligible":
-		add(true, Item{KindEligibility, "Open to your location"})
+		add(true, Item{Kind: KindEligibility, Label: "Open to your location", Value: "eligible"})
 	case "restricted":
-		add(false, Item{KindEligibility, "Location or work authorization to confirm"})
+		add(false, Item{Kind: KindEligibility, Label: "Location or work authorization to confirm", Value: "restricted"})
 	}
 
 	if it.Features.HiringModel.Engagement == "contractor" {
-		add(false, Item{KindEligibility, "Contractor arrangement"})
+		add(false, Item{Kind: KindEligibility, Label: "Contractor arrangement", Value: "contractor"})
 	}
 }
 
@@ -194,16 +211,23 @@ func languageLabel(code, level string) string {
 		}
 	}
 
-	if len(level) == 2 { // a CEFR level such as c1
-		level = strings.ToUpper(level)
-	}
-
-	return clip(strings.TrimSpace(name + " " + level))
+	return clip(strings.TrimSpace(name + " " + cefr(level)))
 }
 
-func clip(s string) string {
-	if r := []rune(s); len(r) > maxLabelRunes {
-		return string(r[:maxLabelRunes])
+// cefr is the level as shown: a CEFR level such as c1 in capitals, any other level (native) as the vocabulary has it.
+func cefr(level string) string {
+	if len(level) == 2 {
+		return strings.ToUpper(level)
+	}
+
+	return level
+}
+
+func clip(s string) string { return clipTo(s, maxLabelRunes) }
+
+func clipTo(s string, limit int) string {
+	if r := []rune(s); len(r) > limit {
+		return string(r[:limit])
 	}
 
 	return s

@@ -46,6 +46,27 @@ test.describe("legal", () => {
     const tabs = page.getByRole("navigation", { name: "Legal documents" });
     await expect(tabs.getByRole("link", { name: "Remove my company" })).toHaveAttribute("href", /^mailto:/);
     await expect(tabs.getByRole("link", { name: "Support" })).toHaveAttribute("href", /^mailto:/);
+    // v0-40: the pill beside Support for GitHub Issues, in the same pill style and at least 44 px tall.
+    const issues = tabs.getByRole("link", { name: "Report a problem on GitHub Issues" });
+    await expect(issues).toHaveAttribute("href", "https://github.com/JorgeBoscan/techlatam/issues");
+    expect((await issues.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(await issues.getAttribute("class")).toBe(
+      await tabs.getByRole("link", { name: "Support" }).getAttribute("class"),
+    );
+  });
+
+  test("the footer's GitHub link sits after Support: GitHub's mark in the text color, named, 44 px tall", async ({
+    page,
+  }) => {
+    const footer = page.getByRole("contentinfo");
+    const links = footer.getByRole("link");
+    const github = footer.getByRole("link", { name: "techlatam on GitHub" });
+    await expect(github).toHaveAttribute("href", "https://github.com/JorgeBoscan/techlatam");
+    await expect(links.last()).toHaveAttribute("aria-label", "techlatam on GitHub");
+    expect((await github.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(await github.locator("svg").getAttribute("fill")).toBe("currentColor");
+    const color = await github.evaluate((el) => getComputedStyle(el).color);
+    expect(await github.locator("svg").evaluate((el) => getComputedStyle(el).fill)).toBe(color);
   });
 
   test("a section index link jumps to its section", async ({ page }) => {

@@ -136,3 +136,38 @@ export function LimitsSection({ locale }: { readonly locale: Locale }): ReactEle
     </Section>
   );
 }
+
+const AGENT_URL = "https://github.com/JorgeBoscan/techlatam-agent";
+const AGENT_INSTALL = `uv tool install git+${AGENT_URL}`;
+
+/**
+ * "Run your own agent" (v0-40): for people who would rather run an agent than use a chat client. No render shows it, so
+ * it is built from the page's own parts: the section heading, a bordered `panel` card like the limits note, the dark
+ * code block and a secondary link button. Every claim is one the agent repository's README makes.
+ */
+export function AgentSection({ locale }: { readonly locale: Locale }): ReactElement {
+  return (
+    <Section id="agent" gap="gap-3" heading={t(locale, "connect", "agent.heading")}>
+      <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "connect", "agent.intro")}</p>
+      <ul className="m-0 flex list-disc flex-col gap-1.5 rounded-[10px] border border-border bg-panel py-4 pr-4 pl-9 text-sm leading-[1.6] text-text">
+        <li>{t(locale, "connect", "agent.works")}</li>
+        <li>{t(locale, "connect", "agent.cv")}</li>
+        <li>{t(locale, "connect", "agent.review")}</li>
+        <li>{t(locale, "connect", "agent.never")}</li>
+      </ul>
+      <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "connect", "agent.install")}</p>
+      <CodeBlock code={AGENT_INSTALL} testId="agent-install" />
+      <div>
+        <a
+          href={AGENT_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="box-border inline-flex min-h-11 items-center justify-center rounded-[8px] border border-border bg-surface px-3.5 py-[9px] text-[14px] font-semibold text-text"
+        >
+          {t(locale, "connect", "agent.link")}
+          <span aria-hidden="true"> ↗</span>
+        </a>
+      </div>
+    </Section>
+  );
+}

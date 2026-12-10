@@ -65,6 +65,10 @@
     "ok": "OK",
     "failed": "Falhou",
     "partial": "Parcial",
+    "running": "Em andamento",
+    "notReached": "Não alcançada",
+    "interrupted": "Interrompida",
+    "skipped": "Ignorada, já feita hoje",
     "jobs": "Vagas"
   },
   "error": {

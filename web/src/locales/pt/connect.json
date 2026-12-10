@@ -165,6 +165,16 @@
     "close": "Fechar",
     "metaNever": "· criado em {created} · nunca usado"
   },
+  "agent": {
+    "heading": "Rode seu próprio agente",
+    "intro": "Prefere o seu próprio agente a um cliente de chat? O techlatam-agent é um agente de código aberto que roda no seu computador e fala com o techlatam por MCP, com um token de acesso pessoal desta página.",
+    "works": "Funciona com um modelo local gratuito (Ollama), qualquer modelo compatível com a OpenAI ou a Anthropic, com a sua própria chave.",
+    "cv": "Lê o seu CV no seu computador. O seu CV nunca é enviado ao techlatam; com um modelo local, nunca sai do seu computador.",
+    "review": "Revisa as vagas de hoje em relação ao seu CV.",
+    "never": "Nunca se candidata por você: você revisa e se candidata.",
+    "install": "Instale-o, como exemplo para seguir ou bifurcar:",
+    "link": "techlatam-agent no GitHub"
+  },
   "docs": {
     "label": "Nesta página",
     "eyebrow": "Documentação"

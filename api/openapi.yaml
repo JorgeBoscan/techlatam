@@ -219,7 +219,7 @@ components:
             open: { type: integer, minimum: 0 }
             oldest_days: { type: integer, minimum: 0, nullable: true, x-omitempty: false }
         parse_unknown_pct: { type: number, format: double, minimum: 0, maximum: 100 }
-        review_queue: { type: integer, minimum: 0 }
+        review_queue: { type: integer, minimum: 0, description: Place names the parser could not resolve (unknown terms of kind location only; skill terms are not counted). }
         sources:
           type: array
           items: { $ref: '#/components/schemas/AdminSourceRun' }
@@ -238,8 +238,31 @@ components:
       properties:
         source: { type: string }
         jobs: { type: integer, minimum: 0, description: Open jobs now from this source, skipped ones left out. }
-        status: { type: string, description: 'The last run outcome: ok, failed or partial.' }
-        last_run_at: { type: string, format: date-time, nullable: true, x-omitempty: false }
+        status:
+          type: string
+          description: >-
+            The last run outcome: ok, failed, partial or not_reached (none of this source's tasks were dispatched), or
+            interrupted. While finished_at is null the source's part of the run is still going and the outcome is not
+            final; when it began longer ago than the ingest run's own time limit (INGEST_TIMEOUT_SECONDS) it can no
+            longer be going, and the status is interrupted (derived when read, never stored).
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: false
+          description: When the source's part of the last run finished, or began while it is unfinished.
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: false
+          description: When the source's own part of the last run finished; null while it is running.
+        last_skipped_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: false
+          description: When a later run last skipped this source because it had finished ok earlier that UTC day.
     AdminCostDay:
       type: object
       additionalProperties: false
@@ -570,6 +593,17 @@ components:
       properties:
         kind: { type: string, enum: [skill, seniority, language, eligibility] }
         label: { type: string, maxLength: 200 }
+        value:
+          type: string
+          maxLength: 64
+          description: >-
+            The line's canonical vocabulary value, for the website to localize the label: a seniority value, a
+            language code, or an eligibility code (eligible, restricted or contractor). Absent on skill lines
+            and from older servers; show the label then.
+        level:
+          type: string
+          maxLength: 16
+          description: The language level the posting asks for (a language line only).
     KitQuestion:
       type: object
       additionalProperties: false

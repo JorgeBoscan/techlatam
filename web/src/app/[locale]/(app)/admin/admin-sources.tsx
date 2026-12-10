@@ -12,8 +12,33 @@ const CHIP = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12
 const TH = "border-b border-border px-3 py-2";
 const TD = "border-b border-border px-3 py-2.5 text-[14px]";
 
-/** Status chip: OK is the neutral `chip` of the render; the two others are built from the warning and danger tokens. */
-function statusChip(locale: Locale, status: string): ReactElement {
+/**
+ * Status chip: OK is the neutral `chip` of the render; "Interrupted" (the run died before this source finished) uses the
+ * danger tokens like "Failed"; "Running" (a source whose part of the run is unfinished) is the
+ * render's accent "Retrying" chip; the others are built from the warning and danger tokens.
+ */
+function statusChip(locale: Locale, status: string, running: boolean): ReactElement {
+  if (status === "interrupted") {
+    return (
+      <span className={`${CHIP} bg-danger-soft font-semibold text-danger`}>
+        {t(locale, "admin", "ingestion.interrupted")}
+      </span>
+    );
+  }
+  if (running) {
+    return (
+      <span className={`${CHIP} bg-accent-soft font-semibold text-accent-text`}>
+        {t(locale, "admin", "ingestion.running")}
+      </span>
+    );
+  }
+  if (status === "not_reached") {
+    return (
+      <span className={`${CHIP} bg-warning-soft font-semibold text-warning`}>
+        {t(locale, "admin", "ingestion.notReached")}
+      </span>
+    );
+  }
   if (status === "failed") {
     return (
       <span className={`${CHIP} bg-danger-soft font-semibold text-danger`}>
@@ -48,6 +73,22 @@ const TIME: Intl.DateTimeFormatOptions = { timeStyle: "short" };
 function lastRun(locale: Locale, at: string, now: string): string {
   const [run, today] = [new Date(at), new Date(now)];
   return formatDate(locale, run, run.toDateString() === today.toDateString() ? TIME : WHEN);
+}
+
+type SourceRun = AdminMetrics["sources"][number];
+
+/**
+ * A source whose part of the run has not finished: its row says "Running", never its provisional outcome. Past the run's
+ * time limit the API says "interrupted" instead (the run was killed), which is never "Running".
+ */
+function isRunning(run: SourceRun): boolean {
+  return run.finished_at === null && run.status !== "interrupted";
+}
+
+/** A later run skipped the source because it had already finished OK that day, and that skip is newer than the fetch. */
+function skippedAfterFinish(run: SourceRun): boolean {
+  if (!run.last_skipped_at || !run.finished_at) return false;
+  return new Date(run.last_skipped_at).getTime() > new Date(run.finished_at).getTime();
 }
 
 /** "Last ingestion run": the header line (date, jobs open, closed today) and one row per source. */
@@ -85,8 +126,11 @@ export function SourcesCard({ locale, data }: { readonly locale: Locale; readonl
                       {run.last_run_at === null || run.last_run_at === undefined
                         ? t(locale, "admin", "ingestion.never")
                         : lastRun(locale, run.last_run_at, data.generated_at)}
+                      {skippedAfterFinish(run) ? (
+                        <span className="block text-[12px] text-muted">{t(locale, "admin", "ingestion.skipped")}</span>
+                      ) : null}
                     </td>
-                    <td className={TD}>{statusChip(locale, run.status)}</td>
+                    <td className={TD}>{statusChip(locale, run.status, isRunning(run))}</td>
                     <td className={TD}>{formatNumber(locale, run.jobs)}</td>
                   </tr>
                 ))}

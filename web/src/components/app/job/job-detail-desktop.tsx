@@ -33,7 +33,7 @@ export function JobDetailDesktop({ job, locale }: { readonly job: Job; readonly 
             {job.title}
           </h1>
           <p className="m-0 text-base leading-[1.6] wrap-anywhere text-muted">{companyLine(job, locale)}</p>
-          <JobSourceTag source={job.source} locale={locale} />
+          <JobSourceTag source={job.source} locale={locale} company={job.company} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <JobStatusSelect job={job} locale={locale} />

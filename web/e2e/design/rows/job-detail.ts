@@ -39,6 +39,18 @@ const row: ScreenRow = {
       },
     },
     {
+      // v0-40: the kit's seniority, language and eligibility lines in Spanish, and the source line naming a board once.
+      name: "kitEs",
+      prepare: async (page: Page): Promise<void> => {
+        await page.goto(JOB_ROUTE.replace("/en/", "/es/"));
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        if (isPhone(page)) await page.getByText("Kit de postulación", { exact: true }).click();
+        await page.getByText("Cumples", { exact: true }).waitFor({ state: "attached" });
+        await expect(page.getByText("Nivel Senior")).toBeVisible();
+        await expect(page.getByText("Inglés C1")).toBeVisible();
+      },
+    },
+    {
       // The phone's Apply kit is an accordion, closed to begin with; this opens it on the job with questions.
       name: "kitOpen",
       prepare: async (page: Page): Promise<void> => {

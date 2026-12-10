@@ -313,13 +313,15 @@ type SourceRun struct {
 	Source     string             `db:"source" json:"source"`
 	StartedAt  pgtype.Timestamptz `db:"started_at" json:"started_at"`
 	FinishedAt pgtype.Timestamptz `db:"finished_at" json:"finished_at"`
-	// ok | failed | partial. partial is a source some of whose replies failed: a job board whose first pages succeeded and a later page did not, or an ATS where some companies answered and others did not. It describes the source's record and must not suppress closure for the targets that answered (FR-014).
+	// ok | failed | partial | not_reached. partial is a source some of whose replies failed, or some of whose tasks the run never dispatched; not_reached is a source none of whose tasks were dispatched. Neither describes a source that answered, so neither may suppress closure for the targets that did (FR-014).
 	Outcome  string      `db:"outcome" json:"outcome"`
 	Error    pgtype.Text `db:"error" json:"error"`
 	Returned int32       `db:"returned" json:"returned"`
 	Stored   int32       `db:"stored" json:"stored"`
 	Updated  int32       `db:"updated" json:"updated"`
 	Rejected int32       `db:"rejected" json:"rejected"`
+	// When a run last skipped this source because it had finished ok earlier that UTC day (resume). Null if never.
+	LastSkippedAt pgtype.Timestamptz `db:"last_skipped_at" json:"last_skipped_at"`
 }
 
 type Tailoring struct {

@@ -28,6 +28,10 @@ const (
 	auditReason = "admin overview"
 )
 
+// StatusInterrupted is shown for a row that never finished and is older than the ingest run's time limit: the run
+// was killed before it could write its end. It is derived here, never stored.
+const StatusInterrupted = "interrupted"
+
 // features is how many parsed features a job is judged on (work mode, seniority, salary).
 const features = 3
 
@@ -66,6 +70,9 @@ type Config struct {
 	CeilingUSD, AlertUSD float64
 	// Cap is the active-user cap from the active settings; nil, or a nil result, means no cap.
 	Cap func(ctx context.Context) *int
+	// IngestTimeout is the ingest run's own time limit (INGEST_TIMEOUT_SECONDS, from the same Terraform variable that
+	// sets the ingest function's timeout); zero means unknown, and then no row is called interrupted.
+	IngestTimeout time.Duration
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }
@@ -76,9 +83,13 @@ type Service struct{ cfg Config }
 // Source is the last run of one ingestion source.
 type Source struct {
 	Name      string
-	Status    string // the run's outcome: ok, failed or partial
+	Status    string // the run's outcome: ok, failed, partial, not_reached; or interrupted (derived, never stored)
 	Jobs      int    // open jobs now from this source
 	LastRunAt *time.Time
+	// FinishedAt is when the source's own part of its last run finished; nil while it is running.
+	FinishedAt *time.Time
+	// LastSkippedAt is when a later run last skipped it because it had finished ok that UTC day.
+	LastSkippedAt *time.Time
 }
 
 // Day is one UTC day of the two 30-day charts.
@@ -278,15 +289,37 @@ func (s *Service) sources(ctx context.Context, o *Overview) error {
 	o.Sources = make([]Source, 0, len(runs))
 	for _, r := range runs {
 		src := Source{Name: r.Source, Status: r.Outcome, Jobs: int(r.OpenJobs)}
-		if r.LastRunAt.Valid {
-			at := r.LastRunAt.Time.UTC()
-			src.LastRunAt = &at
+		if s.interrupted(r) {
+			src.Status = StatusInterrupted
+		}
+		src.FinishedAt = utcTime(r.FinishedAt)
+		src.LastSkippedAt = utcTime(r.LastSkippedAt)
+		src.LastRunAt = utcTime(r.FinishedAt)
+		if src.LastRunAt == nil {
+			src.LastRunAt = utcTime(r.StartedAt)
 		}
 
 		o.Sources = append(o.Sources, src)
 	}
 
 	return nil
+}
+
+// interrupted reports whether r never finished and began longer ago than the ingest run is allowed to last.
+func (s *Service) interrupted(r store.AdminSourceRunsRow) bool {
+	return s.cfg.IngestTimeout > 0 && !r.FinishedAt.Valid && r.StartedAt.Valid &&
+		s.cfg.Now().Sub(r.StartedAt.Time) > s.cfg.IngestTimeout
+}
+
+// utcTime is t in UTC, or nil when it is null.
+func utcTime(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+
+	at := t.Time.UTC()
+
+	return &at
 }
 
 func (s *Service) series(ctx context.Context, o *Overview) error {

@@ -39,25 +39,49 @@
       "source": "greenhouse",
       "jobs": 9120,
       "status": "ok",
-      "last_run_at": "2026-12-06T13:10:00Z"
+      "last_run_at": "2026-12-06T13:10:00Z",
+      "finished_at": "2026-12-06T13:10:00Z",
+      "last_skipped_at": null
     },
     {
       "source": "lever",
       "jobs": 4310,
       "status": "ok",
-      "last_run_at": "2026-12-06T13:12:00Z"
+      "last_run_at": "2026-12-06T13:12:00Z",
+      "finished_at": "2026-12-06T13:12:00Z",
+      "last_skipped_at": "2026-12-06T13:40:00Z"
     },
     {
       "source": "ashby",
       "jobs": 2890,
       "status": "ok",
-      "last_run_at": "2026-12-06T13:15:00Z"
+      "last_run_at": "2026-12-06T13:15:00Z",
+      "finished_at": null,
+      "last_skipped_at": null
     },
     {
       "source": "getonbrd",
       "jobs": 2100,
       "status": "partial",
-      "last_run_at": "2026-12-06T13:02:00Z"
+      "last_run_at": "2026-12-06T13:02:00Z",
+      "finished_at": "2026-12-06T13:02:00Z",
+      "last_skipped_at": null
+    },
+    {
+      "source": "jobicy",
+      "jobs": 0,
+      "status": "not_reached",
+      "last_run_at": "2026-12-06T13:20:00Z",
+      "finished_at": "2026-12-06T13:20:00Z",
+      "last_skipped_at": null
+    },
+    {
+      "source": "remoteok",
+      "jobs": 1500,
+      "status": "interrupted",
+      "last_run_at": "2026-12-06T11:05:00Z",
+      "finished_at": null,
+      "last_skipped_at": null
     }
   ],
   "cost_by_day": [

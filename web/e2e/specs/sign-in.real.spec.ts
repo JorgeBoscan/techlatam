@@ -173,6 +173,31 @@ test("a double click on Continue with Google starts one authorize redirect, and 
   expect(grants(seen)[0]).toBe("authorization_code");
 });
 
+// SignIn.dc.html (and every render) sets `cursor: pointer` on what can be clicked. Tailwind's preflight resets a
+// <button> to the default arrow, so one base rule in globals.css gives it back; a disabled control keeps no pointer.
+test("a button shows the pointer cursor, and a disabled one does not (the render's cursor: pointer)", async ({
+  page,
+}, testInfo) => {
+  // A touch device has no cursor: Chromium's phone emulation reports none.
+  test.skip(testInfo.project.name === "phone", "a phone has no mouse cursor");
+  await page.goto("/en/sign-in");
+  const cursor = (locator: ReturnType<Page["locator"]>): Promise<string> =>
+    locator.evaluate((el) => getComputedStyle(el).cursor);
+  expect(await cursor(page.getByRole("button", { name: "Continue with Google" }))).toBe("pointer");
+  expect(
+    await cursor(
+      page.getByRole("banner").getByRole("button", { name: "Switch light or dark theme" }).locator("visible=true"),
+    ),
+  ).toBe("pointer");
+  const disabled = await page.evaluate(() => {
+    const b = document.createElement("button");
+    b.disabled = true;
+    document.body.append(b);
+    return getComputedStyle(b).cursor;
+  });
+  expect(disabled).not.toBe("pointer");
+});
+
 test("a reload stays signed in by refreshing the stored refresh token", async ({ page }) => {
   const seen = newSeen();
   await fakeApi(page, seen);

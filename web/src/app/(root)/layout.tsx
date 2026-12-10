@@ -4,11 +4,13 @@ import type { Metadata } from "next";
 
 import { fontVariableClasses } from "@/fonts/fonts";
 import { brandIcons } from "@/lib/seo/brand-icons";
+import { siteOrigin } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: "techlatam",
-  description: "techlatam website skeleton.",
   ...brandIcons,
+  // Without it Next resolves the sharing image (`opengraph-image.tsx`) and `twitter:image` against
+  // `http://localhost:3000`; same origin, from the same place, as `[locale]/layout.tsx`.
+  metadataBase: new URL(siteOrigin()),
 };
 
 /**

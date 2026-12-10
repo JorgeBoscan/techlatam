@@ -135,7 +135,8 @@
       "privacy": "Política de privacidade",
       "terms": "Termos de uso",
       "removal": "Remover minha empresa",
-      "support": "Suporte"
+      "support": "Suporte",
+      "issues": "Relatar um problema no GitHub Issues"
     }
   },
   "notFound": {

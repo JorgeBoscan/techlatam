@@ -18,7 +18,9 @@ SET started_at = EXCLUDED.started_at,
     rejected = 0;
 
 -- FinishSourceRun records the outcome and the tally. A non-'ok' outcome
--- must carry an error: the table's check constraint enforces it.
+-- must carry an error: the table's check constraint enforces it. It only
+-- finishes the run that opened the row (started_at is that run's own), so a
+-- run that was overtaken by a newer one never overwrites the newer run's row.
 -- name: FinishSourceRun :exec
 UPDATE source_runs
 SET finished_at = sqlc.narg('finished_at'),
@@ -28,11 +30,16 @@ SET finished_at = sqlc.narg('finished_at'),
     stored = $4,
     updated = $5,
     rejected = $6
-WHERE source = $1;
+WHERE source = $1 AND started_at = sqlc.arg('started_at');
+
+-- MarkSourceSkipped records that a run skipped this source: it had already
+-- finished ok that UTC day. Nothing else in the row changes.
+-- name: MarkSourceSkipped :exec
+UPDATE source_runs SET last_skipped_at = $2 WHERE source = $1;
 
 -- name: GetSourceRun :one
 SELECT source, started_at, finished_at, outcome, error,
-       returned, stored, updated, rejected
+       returned, stored, updated, rejected, last_skipped_at
 FROM source_runs
 WHERE source = $1;
 
@@ -40,7 +47,7 @@ WHERE source = $1;
 -- source at once (NFR-014).
 -- name: ListSourceRuns :many
 SELECT source, started_at, finished_at, outcome, error,
-       returned, stored, updated, rejected
+       returned, stored, updated, rejected, last_skipped_at
 FROM source_runs
 ORDER BY source;
 

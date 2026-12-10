@@ -165,6 +165,16 @@
     "close": "Close",
     "metaNever": "· created {created} · never used"
   },
+  "agent": {
+    "heading": "Run your own agent",
+    "intro": "Prefer your own agent to a chat client? techlatam-agent is an open-source agent that runs on your computer and talks to techlatam over MCP, with a personal access token from this page.",
+    "works": "Works with a free local model (Ollama), any OpenAI-compatible model or Anthropic, with your own key.",
+    "cv": "Reads your CV on your computer. Your CV is never sent to techlatam; with a local model it never leaves your computer.",
+    "review": "Reviews today's jobs against your CV.",
+    "never": "Never applies for you: you review and apply yourself.",
+    "install": "Install it, as an example to follow or fork:",
+    "link": "techlatam-agent on GitHub"
+  },
   "docs": {
     "label": "On this page",
     "eyebrow": "Docs"

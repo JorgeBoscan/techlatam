@@ -9,6 +9,7 @@ import { type ApplyKit, useApplyKit } from "@/lib/queries/reports";
 import type { components } from "@/types/api";
 
 import { OpenPostingLink, SetStatusButton } from "./job-detail-parts";
+import { kitLabel } from "./kit-label";
 
 type Job = components["schemas"]["Job"];
 type KitItem = components["schemas"]["KitItem"];
@@ -35,7 +36,15 @@ function Column({
 }
 
 /** The render's rows are plain checkboxes (36 px high; 44 on a phone, where every target is built at 44 or more): ticked for what the person meets, unticked for the rest. */
-function Items({ items, checked }: { readonly items: readonly KitItem[]; readonly checked: boolean }): ReactElement {
+function Items({
+  items,
+  checked,
+  locale,
+}: {
+  readonly items: readonly KitItem[];
+  readonly checked: boolean;
+  readonly locale: Locale;
+}): ReactElement {
   return (
     <>
       {items.map((item) => (
@@ -48,7 +57,7 @@ function Items({ items, checked }: { readonly items: readonly KitItem[]; readonl
             defaultChecked={checked}
             className="m-0 size-[18px] flex-none cursor-pointer accent-accent"
           />
-          <span className="min-w-0 wrap-anywhere">{item.label}</span>
+          <span className="min-w-0 wrap-anywhere">{kitLabel(locale, item)}</span>
         </label>
       ))}
     </>
@@ -72,12 +81,12 @@ export function ApplyKitSections({
     <div className="flex flex-wrap gap-6">
       {kit.meets.length > 0 && (
         <Column title={t(locale, "job", "detail.applyKitMeets")} gap="gap-1">
-          <Items items={kit.meets} checked />
+          <Items items={kit.meets} checked locale={locale} />
         </Column>
       )}
       {kit.to_confirm.length > 0 && (
         <Column title={t(locale, "job", "detail.applyKitToConfirm")} gap="gap-1">
-          <Items items={kit.to_confirm} checked={false} />
+          <Items items={kit.to_confirm} checked={false} locale={locale} />
         </Column>
       )}
       {kit.questions.length > 0 && (

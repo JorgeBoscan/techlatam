@@ -176,6 +176,7 @@ function BlockView({
 type HeadingBlockType = Extract<Block, { kind: "heading" }>;
 
 const CONTACT_EMAIL = "hola@techlatam.dev";
+const GITHUB_ISSUES_URL = "https://github.com/JorgeBoscan/techlatam/issues";
 
 // Legal.dc.html `role=tablist` pills: radius 999, padding 8/14, 16 px (`font: inherit`), min height 40 (built at 44:
 // buttons are at least 44 px, maintainer 2026-12-04). Active = `ink` fill with `bg` text.
@@ -191,6 +192,8 @@ function LegalTabs({ locale, kind }: { readonly locale: Locale; readonly kind: L
     { href: `${root}/terms`, label: t(locale, "content", "legal.tabs.terms"), current: kind === "terms" },
     { href: `mailto:${CONTACT_EMAIL}`, label: t(locale, "content", "legal.tabs.removal"), current: false },
     { href: `mailto:${CONTACT_EMAIL}`, label: t(locale, "content", "legal.tabs.support"), current: false },
+    // The code is public (v0-40): bug reports can go to GitHub Issues as well as the email above (PRD F9).
+    { href: GITHUB_ISSUES_URL, label: t(locale, "content", "legal.tabs.issues"), current: false },
   ];
   return (
     <nav aria-label={t(locale, "content", "legal.documentsLabel")} className="flex flex-wrap gap-2">

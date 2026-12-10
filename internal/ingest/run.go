@@ -158,7 +158,7 @@ type Deps struct {
 // never has to re-read source_runs to see what just happened (NFR-014).
 type SourceOutcome struct {
 	Source   string
-	Outcome  string // "ok" | "failed" | "partial"
+	Outcome  string // "ok" | "failed" | "partial" | "not_reached"
 	Error    string
 	Returned int
 	Stored   int
@@ -242,6 +242,10 @@ type sourceTally struct {
 	crashed, unsaved, skipped           int
 	anySuccess, anyFailure              bool
 	failures                            []string
+	// dispatched and undispatched count this source's tasks that did and did not start; finishedAt is when the
+	// last dispatched one finished (zero if none did).
+	dispatched, undispatched int
+	finishedAt               time.Time
 }
 
 // accumulator collects every task's outcome across the whole pool
@@ -345,7 +349,13 @@ func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, erro
 
 	runTasks(ctx, orderTasks(runnable), deps, adapters, acc)
 
-	result, failed := finishSources(ctx, q, active, acc, now)
+	// A run cut short by its context still records every source: the write is not cancelled with it.
+	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordMargin)
+	defer cancel()
+	result, failed := finishSources(recordCtx, q, active, acc, now, deps.Now())
+	if undispatched := acc.undispatchedTotal(); undispatched > 0 {
+		slog.Warn("ingest: run: tasks not dispatched", "undispatched", undispatched)
+	}
 	if len(failed) > 0 {
 		return result, fmt.Errorf("ingest: run: source(s) failed or partial: %s", strings.Join(failed, ", "))
 	}
@@ -374,6 +384,11 @@ func startSources(
 			return nil, nil, fmt.Errorf("ingest: run: resume check %q (%s)", s.Key, safeErrorText(skipErr))
 		}
 		if skip {
+			if markErr := q.MarkSourceSkipped(ctx, store.MarkSourceSkippedParams{
+				Source: s.Key, LastSkippedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			}); markErr != nil {
+				return nil, nil, fmt.Errorf("ingest: run: mark skipped %q (%s)", s.Key, safeErrorText(markErr))
+			}
 			continue
 		}
 		if startErr := q.StartSourceRun(ctx, store.StartSourceRunParams{
@@ -442,15 +457,30 @@ func runTasks(ctx context.Context, tasks []Task, deps Deps, adapters adapterSet,
 	g := new(errgroup.Group)
 	g.SetLimit(deps.Limits.Run.GlobalConcurrency)
 	for _, task := range tasks {
-		if ctx.Err() != nil {
-			break
-		}
 		g.Go(func() error {
+			// Checked when the task gets its worker, so a task that waited through the cancellation is counted
+			// as not dispatched, never silently dropped.
+			if cutShort(ctx) {
+				acc.undispatch(task.Source)
+				return nil
+			}
+			acc.dispatch(task.Source)
 			runOneTask(ctx, task, deps, adapters, acc)
+			acc.finish(task.Source, deps.Now())
 			return nil // a task's own failure must never cancel the group (T052 step 3)
 		})
 	}
 	_ = g.Wait()
+}
+
+// cutShort reports whether the run must stop starting tasks: ctx is done, or less than recordMargin is left of
+// its deadline, which is kept for writing the sources' records.
+func cutShort(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return true
+	}
+	deadline, ok := ctx.Deadline()
+	return ok && time.Until(deadline) < recordMargin
 }
 
 // countryFallback reads location_country for a Teamtailor career site from the
@@ -688,7 +718,7 @@ func companyIDFor(ctx context.Context, q *store.Queries, task Task, raw source.R
 // Result together with the subset of active that did not finish 'ok' --
 // the names RunIngestion's own returned error reports (T054).
 func finishSources(
-	ctx context.Context, q *store.Queries, active []string, acc *accumulator, now time.Time,
+	ctx context.Context, q *store.Queries, active []string, acc *accumulator, startedAt, doneAt time.Time,
 ) (RunResult, []string) {
 	var result RunResult
 	var failed []string
@@ -697,12 +727,13 @@ func finishSources(
 		outcome, errText := classify(t)
 		if finishErr := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
 			Source:     src,
+			StartedAt:  pgtype.Timestamptz{Time: startedAt, Valid: true},
 			Outcome:    outcome,
 			Returned:   int32(t.returned), //nolint:gosec // bounded by one run's postings, never near int32's range
 			Stored:     int32(t.stored),   //nolint:gosec // bounded by one run's postings, never near int32's range
 			Updated:    int32(t.updated),  //nolint:gosec // bounded by one run's postings, never near int32's range
 			Rejected:   int32(t.rejected), //nolint:gosec // bounded by one run's postings, never near int32's range
-			FinishedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			FinishedAt: pgtype.Timestamptz{Time: cmp.Or(t.finishedAt, doneAt), Valid: true},
 			Error:      optionalText(errText),
 		}); finishErr != nil {
 			slog.Error("ingest: run: finish source run failed", "source", src, "error_type", errType(finishErr))
@@ -736,24 +767,44 @@ func finishSources(
 // source that lost any job is never 'ok'. A non-'ok' outcome always carries
 // a non-empty, length-bounded error text (source_runs' own check
 // constraint; T053 steps 4-5), and when jobs were damaged the two counts
-// come first, so the cut keeps them.
+// come first, so the cut keeps them. A source with tasks of which none were
+// dispatched (the run was cut short) is 'not_reached'; with some dispatched it
+// is 'partial', and either way the error says "not reached: N tasks".
 func classify(t sourceTally) (outcome, errText string) {
+	if t.undispatched > 0 && t.dispatched == 0 {
+		return "not_reached", notReachedText(t)
+	}
 	damaged := t.crashed > 0 || t.unsaved > 0
-	if !t.anyFailure && !damaged {
+	if !t.anyFailure && !damaged && t.undispatched == 0 {
 		return "ok", ""
 	}
-	text := strings.Join(t.failures, "; ")
+	text := truncateError(failureText(t, damaged))
+	if !t.anySuccess && t.undispatched == 0 {
+		return "failed", text
+	}
+	return "partial", text
+}
+
+// failureText is the error text of a source that is not ok: the tasks not reached first, then the damaged-job counts,
+// then each failure, so truncation keeps the first two.
+func failureText(t sourceTally, damaged bool) string {
+	failures := t.failures
+	if t.undispatched > 0 {
+		failures = append([]string{notReachedText(t)}, failures...)
+	}
+	text := strings.Join(failures, "; ")
 	if damaged {
 		text = strings.TrimSuffix(
 			fmt.Sprintf("crashed jobs: %d; unsaved jobs: %d; %s", t.crashed, t.unsaved, text),
 			"; ",
 		)
 	}
-	text = truncateError(text)
-	if !t.anySuccess {
-		return "failed", text
-	}
-	return "partial", text
+	return text
+}
+
+// notReachedText is the error text of tasks the run never dispatched.
+func notReachedText(t sourceTally) string {
+	return fmt.Sprintf("not reached: %d tasks", t.undispatched)
 }
 
 // truncateError clips s to maxErrorChars on a rune boundary. The failure
@@ -790,6 +841,38 @@ func (a *accumulator) ensureLocked(src string) *sourceTally {
 		a.sources[src] = t
 	}
 	return t
+}
+
+// dispatch, undispatch and finish count a source's tasks that started, never started, and finished (at).
+func (a *accumulator) dispatch(src string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.ensureLocked(src).dispatched++
+}
+
+func (a *accumulator) undispatch(src string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.ensureLocked(src).undispatched++
+}
+
+func (a *accumulator) finish(src string, at time.Time) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if t := a.ensureLocked(src); at.After(t.finishedAt) {
+		t.finishedAt = at
+	}
+}
+
+// undispatchedTotal is the number of tasks, over every source, the run never started.
+func (a *accumulator) undispatchedTotal() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := 0
+	for _, t := range a.sources {
+		n += t.undispatched
+	}
+	return n
 }
 
 // addOutcome tallies one posting's Upsert outcome against src: a new

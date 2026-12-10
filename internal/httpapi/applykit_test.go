@@ -392,3 +392,28 @@ func TestAdminReports_NoRulesURLWhenNoRepositoryIsConfigured(t *testing.T) {
 		t.Errorf("rules_url = %v, %v; want it left out", list.RulesUrl, err)
 	}
 }
+
+// v0-40 FR-004: the kit item carries its canonical value and level for the website; a skill line carries neither.
+func TestKitItems_CarryTheCanonicalValueAndLevel(t *testing.T) {
+	got := kitItems([]applykit.Item{
+		{Kind: applykit.KindLanguage, Label: "English C1", Value: "en", Level: "C1"},
+		{Kind: applykit.KindSkill, Label: "Go"},
+	})
+
+	if v := got[0].Value; v == nil || *v != "en" {
+		t.Errorf("language value = %v, want en", v)
+	}
+
+	if l := got[0].Level; l == nil || *l != "C1" {
+		t.Errorf("language level = %v, want C1", l)
+	}
+
+	if got[1].Value != nil || got[1].Level != nil {
+		t.Errorf("skill line = %+v, want no value and no level", got[1])
+	}
+
+	raw, _ := json.Marshal(got[1])
+	if strings.Contains(string(raw), "value") || strings.Contains(string(raw), "level") {
+		t.Errorf("skill json = %s, want the optional fields left out", raw)
+	}
+}

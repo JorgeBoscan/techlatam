@@ -146,10 +146,11 @@ func (q *Queries) AdminParseUnknown(ctx context.Context) (AdminParseUnknownRow, 
 }
 
 const adminReviewQueue = `-- name: AdminReviewQueue :one
-SELECT count(*) AS queued FROM unknown_terms
+SELECT count(*) AS queued FROM unknown_terms WHERE kind = 'location'
 `
 
-// Terms the parser could not resolve, until promoted by hand into the data files.
+// Locations the parser could not resolve, until promoted by hand into the data files. unknown_terms also holds other
+// kinds (skill terms, titles), which are not the "Unresolved locations" figure, so only kind = 'location' counts.
 func (q *Queries) AdminReviewQueue(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, adminReviewQueue)
 	var queued int64
@@ -177,7 +178,9 @@ const adminSourceRuns = `-- name: AdminSourceRuns :many
 SELECT
     r.source,
     r.outcome,
-    COALESCE(r.finished_at, r.started_at)::timestamptz AS last_run_at,
+    r.started_at,
+    r.finished_at,
+    r.last_skipped_at,
     (
         SELECT count(*) FROM jobs j WHERE j.source = r.source AND j.status = 'open' AND j.skip_reason IS NULL
     ) AS open_jobs
@@ -186,14 +189,17 @@ ORDER BY r.source
 `
 
 type AdminSourceRunsRow struct {
-	Source    string             `db:"source" json:"source"`
-	Outcome   string             `db:"outcome" json:"outcome"`
-	LastRunAt pgtype.Timestamptz `db:"last_run_at" json:"last_run_at"`
-	OpenJobs  int64              `db:"open_jobs" json:"open_jobs"`
+	Source        string             `db:"source" json:"source"`
+	Outcome       string             `db:"outcome" json:"outcome"`
+	StartedAt     pgtype.Timestamptz `db:"started_at" json:"started_at"`
+	FinishedAt    pgtype.Timestamptz `db:"finished_at" json:"finished_at"`
+	LastSkippedAt pgtype.Timestamptz `db:"last_skipped_at" json:"last_skipped_at"`
+	OpenJobs      int64              `db:"open_jobs" json:"open_jobs"`
 }
 
 // source_runs holds one row per source: its last run. open_jobs is what that source has open now, counted as
-// AdminJobCounts does (open, not skipped); a source with none shows 0.
+// AdminJobCounts does (open, not skipped); a source with none shows 0. finished_at is null while the source's part of
+// a run is unfinished; started_at is then when it began.
 func (q *Queries) AdminSourceRuns(ctx context.Context) ([]AdminSourceRunsRow, error) {
 	rows, err := q.db.Query(ctx, adminSourceRuns)
 	if err != nil {
@@ -206,7 +212,9 @@ func (q *Queries) AdminSourceRuns(ctx context.Context) ([]AdminSourceRunsRow, er
 		if err := rows.Scan(
 			&i.Source,
 			&i.Outcome,
-			&i.LastRunAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.LastSkippedAt,
 			&i.OpenJobs,
 		); err != nil {
 			return nil, err

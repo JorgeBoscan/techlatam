@@ -101,7 +101,7 @@ describe("JobDetailView (T078)", () => {
     // The source is always disclosed (name, attribution, retrieval date) in the mono tag.
     const tag = screen.getByTestId("source-tag");
     expect(tag.textContent).toContain(ADVERSARIAL_JOB.source.name);
-    expect(tag.textContent).toContain(ADVERSARIAL_JOB.source.attribution);
+    expect(tag.textContent).toContain(`${ADVERSARIAL_JOB.company}'s job board`); // an ATS credit "via X" reads as the company's board (v0-40)
     expect(tag.textContent).toContain("retrieved");
     expect(screen.getByText("Our analysis")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();

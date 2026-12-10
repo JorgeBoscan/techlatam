@@ -279,14 +279,22 @@ export function checkHreflangReciprocity(outDir: string): Violation[] {
   return violations;
 }
 
+/** Records that `page` has `text`, once per page; nothing for an absent text. */
+function addPage(byText: Map<string, string[]>, text: string | undefined, page: string): void {
+  if (text !== undefined) byText.set(text, [...new Set([...(byText.get(text) ?? []), page])]);
+}
+
 /** T053's uniqueness proof: no two pages in the SEO surface share a `<title>` or a `<meta name="description">`, checked mechanically over the real built output rather than trusted per-page. */
 export function checkTitleDescriptionUniqueness(outDir: string): Violation[] {
   const violations: Violation[] = [];
   const byTitle = new Map<string, string[]>();
   const byDescription = new Map<string, string[]>();
   for (const [file, { title, description }] of readSeoSurface(outDir)) {
-    if (title !== undefined) byTitle.set(title, [...(byTitle.get(title) ?? []), file]);
-    if (description !== undefined) byDescription.set(description, [...(byDescription.get(description) ?? []), file]);
+    // `/` (index.html) is the language-neutral entry whose title, description and Open Graph tags are the en landing's
+    // on purpose (v0-40): it counts as that page, so it may repeat them but nothing else may.
+    const page = file === "index.html" ? "en.html" : file;
+    addPage(byTitle, title, page);
+    addPage(byDescription, description, page);
   }
   for (const [title, files] of byTitle) {
     if (files.length > 1) {

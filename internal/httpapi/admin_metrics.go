@@ -76,10 +76,10 @@ func adminMetricsBody(o metrics.Overview) AdminMetrics {
 func sourcesBody(in []metrics.Source) []AdminSourceRun {
 	out := make([]AdminSourceRun, 0, len(in))
 	for _, src := range in {
-		out = append(
-			out,
-			AdminSourceRun{Source: src.Name, Status: src.Status, Jobs: src.Jobs, LastRunAt: src.LastRunAt},
-		)
+		out = append(out, AdminSourceRun{
+			Source: src.Name, Status: src.Status, Jobs: src.Jobs, LastRunAt: src.LastRunAt,
+			FinishedAt: src.FinishedAt, LastSkippedAt: src.LastSkippedAt,
+		})
 	}
 
 	return out

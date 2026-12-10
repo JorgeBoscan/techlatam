@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -143,6 +144,76 @@ func TestBuild_LanguagesSeniorityEligibilityAndContractor(t *testing.T) {
 	it.Eligibility = "eligible"
 	if got := labels(Build(it, nil).Meets, KindEligibility); len(got) != 1 {
 		t.Errorf("meets eligibility = %v", got)
+	}
+}
+
+// v0-40 FR-004: the web localizes a line from its canonical value (and level), never from the English label. Only
+// vocabulary goes there (a seniority value, a language code, a CEFR level, an eligibility code), never job text, and
+// skills carry none.
+// The contract caps Item.value at 64 characters, as the label: an over-long seniority value is clipped, not sent on.
+func TestBuild_ASeniorityValueIsClippedToTheContractsLimit(t *testing.T) {
+	it := item()
+	it.Features.Seniority = parse.Field{Value: strings.Repeat("s", 200)}
+
+	for _, i := range slices.Concat(Build(it, nil).Meets, Build(it, nil).ToConfirm) {
+		if i.Kind == KindSeniority && len([]rune(i.Value)) > 64 {
+			t.Errorf("seniority value has %d characters, want at most 64", len([]rune(i.Value)))
+		}
+	}
+}
+
+func TestBuild_ItemsCarryCanonicalValues(t *testing.T) {
+	it := item()
+	it.Features.Languages = []parse.Language{{Lang: "pt", Level: "c1", Required: true}}
+	it.Features.HiringModel.Engagement = "contractor"
+	it.Eligibility = "restricted"
+	it.Analysis.Components = components(map[string]string{
+		match.KeyLanguages: match.StateYes, match.KeySeniority: match.StateYes,
+	})
+
+	kit := Build(it, nil)
+	got := map[string][2]string{}
+
+	for _, i := range slices.Concat(kit.Meets, kit.ToConfirm) {
+		got[i.Kind+"/"+i.Value] = [2]string{i.Label, i.Level}
+	}
+
+	want := map[string][2]string{
+		"seniority/senior":       {"Senior level", ""},
+		"language/pt":            {"Portuguese C1", "C1"},
+		"eligibility/restricted": {"Location or work authorization to confirm", ""},
+		"eligibility/contractor": {"Contractor arrangement", ""},
+	}
+
+	for _, i := range slices.Concat(kit.Meets, kit.ToConfirm) {
+		if i.Kind == KindSkill && (i.Value != "" || i.Level != "") {
+			t.Errorf("skill line %+v carries a value, want none", i)
+		}
+	}
+
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("item %q = %v, want %v", k, got[k], v)
+		}
+	}
+
+	it.Eligibility = "eligible"
+	if g := Build(
+		it,
+		nil,
+	).Meets; !slices.ContainsFunc(
+		g,
+		func(i Item) bool { return i.Kind == KindEligibility && i.Value == "eligible" },
+	) {
+		t.Errorf("meets = %v, want an eligibility line with value eligible", g)
+	}
+}
+
+// The fields are for the website only: MCP serializes Item as it always did, labels in English.
+func TestItem_MCPJSONIsUnchanged(t *testing.T) {
+	raw, err := json.Marshal(Item{Kind: KindLanguage, Label: "English C1", Value: "en", Level: "C1"})
+	if err != nil || string(raw) != `{"kind":"language","label":"English C1"}` {
+		t.Errorf("json = %s, %v", raw, err)
 	}
 }
 

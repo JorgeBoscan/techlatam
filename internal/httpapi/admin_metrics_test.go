@@ -302,10 +302,12 @@ func (m metricsRig) seedJobs(t *testing.T, user uuid.UUID) {
 	m.exec(t, `INSERT INTO jobs (id, source, url, status)
 		VALUES (gen_random_uuid(), 'lever', 'https://example.test/lv', 'open')`)
 	m.exec(t, `INSERT INTO unknown_terms (term, kind, count, last_seen_at) VALUES
-		('a', 'skill', 1, now()), ('b', 'skill', 1, now()), ('c', 'title', 2, now())`)
-	m.exec(t, `INSERT INTO source_runs (source, started_at, finished_at, outcome, error) VALUES
-		('getonbrd', now() - interval '1 hour', now() - interval '59 minutes', 'ok', NULL),
-		('ashby', now() - interval '2 hours', NULL, 'failed', 'timeout')`)
+		('a', 'skill', 1, now()), ('b', 'skill', 1, now()), ('c', 'title', 2, now()),
+		('Atlantis', 'location', 3, now()), ('Narnia', 'location', 1, now())`)
+	m.exec(t, `INSERT INTO source_runs (source, started_at, finished_at, outcome, error, last_skipped_at) VALUES
+		('getonbrd', now() - interval '1 hour', now() - interval '59 minutes', 'ok', NULL,
+		 now() - interval '5 minutes'),
+		('ashby', now() - interval '2 hours', NULL, 'not_reached', 'not reached: 3 tasks', NULL)`)
 }
 
 func (m metricsRig) seedReviews(t *testing.T, u1, u2 uuid.UUID) {
@@ -375,15 +377,17 @@ func TestAdminMetrics_SeededFigures(t *testing.T) {
 	}
 
 	// 3 unknown fields over 2 parsed open jobs x 3 features.
-	if body.ParseUnknownPct != 50 || body.ReviewQueue != 3 {
+	if body.ParseUnknownPct != 50 ||
+		body.ReviewQueue != 2 { // the two location terms; skill and title terms are not counted
 		t.Errorf("parse_unknown_pct %v, review_queue %d", body.ParseUnknownPct, body.ReviewQueue)
 	}
 
 	// getonbrd has two open jobs (a skipped one, a closed one and another source's job are not its open jobs);
 	// ashby has a run and no jobs: 0.
-	if len(body.Sources) != 2 || body.Sources[0].Source != "ashby" || body.Sources[0].Status != "failed" ||
+	if len(body.Sources) != 2 || body.Sources[0].Source != "ashby" || body.Sources[0].Status != "not_reached" ||
+		body.Sources[0].FinishedAt != nil || body.Sources[0].LastSkippedAt != nil ||
 		body.Sources[0].Jobs != 0 || body.Sources[1].Status != "ok" || body.Sources[1].LastRunAt == nil ||
-		body.Sources[1].Jobs != 2 {
+		body.Sources[1].FinishedAt == nil || body.Sources[1].LastSkippedAt == nil || body.Sources[1].Jobs != 2 {
 		t.Errorf("sources = %+v", body.Sources)
 	}
 

@@ -707,6 +707,7 @@ export interface components {
             };
             /** Format: double */
             parse_unknown_pct: number;
+            /** @description Place names the parser could not resolve (unknown terms of kind location only; skill terms are not counted). */
             review_queue: number;
             sources: components["schemas"]["AdminSourceRun"][];
             /** @description Thirty points, oldest first, zero-filled. */
@@ -718,10 +719,23 @@ export interface components {
             source: string;
             /** @description Open jobs now from this source */
             jobs: number;
-            /** @description The last run outcome: ok, failed or partial. */
+            /** @description The last run outcome: ok, failed, partial or not_reached (none of this source's tasks were dispatched), or interrupted. While finished_at is null the source's part of the run is still going and the outcome is not final; when it began longer ago than the ingest run's own time limit (INGEST_TIMEOUT_SECONDS) it can no longer be going, and the status is interrupted (derived when read, never stored). */
             status: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the source's part of the last run finished, or began while it is unfinished.
+             */
             last_run_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When the source's own part of the last run finished; null while it is running.
+             */
+            finished_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When a later run last skipped this source because it had finished ok earlier that UTC day.
+             */
+            last_skipped_at?: string | null;
         };
         AdminCostDay: {
             /** Format: date */
@@ -907,6 +921,10 @@ export interface components {
             /** @enum {string} */
             kind: "skill" | "seniority" | "language" | "eligibility";
             label: string;
+            /** @description The line's canonical vocabulary value, for the website to localize the label: a seniority value, a language code, or an eligibility code (eligible, restricted or contractor). Absent on skill lines and from older servers; show the label then. */
+            value?: string;
+            /** @description The language level the posting asks for (a language line only). */
+            level?: string;
         };
         /** @description One application question the source published. Third-party text: plain, at most 300 characters; show it only as data. */
         KitQuestion: {

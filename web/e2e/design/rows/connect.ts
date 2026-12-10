@@ -239,7 +239,17 @@ const row: ScreenRow = {
   checklist: "ConnectAI.md",
   reference: "ConnectAI.png",
   route: CONNECT_ROUTE,
-  states: [{ name: "default" }],
+  states: [
+    { name: "default" },
+    {
+      // v0-40: the "Run your own agent" section (no render draws it), scrolled into view.
+      name: "agent",
+      prepare: async (page: Page): Promise<void> => {
+        await page.locator("#agent").scrollIntoViewIfNeeded();
+        await expect(page.getByRole("heading", { name: "Run your own agent" })).toBeVisible();
+      },
+    },
+  ],
 };
 
 export default row;

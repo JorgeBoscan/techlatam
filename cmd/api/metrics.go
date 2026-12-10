@@ -40,7 +40,7 @@ func metricsOptions(
 	}
 	svc, err := metrics.New(metrics.Config{
 		Store: q, AIBudget: guard, Log: logger, Paused: src.Paused, Spend: spend,
-		CeilingUSD: cfg.CostCeilingUSD, AlertUSD: cfg.CostAlertUSD, Cap: capFrom(src),
+		CeilingUSD: cfg.CostCeilingUSD, AlertUSD: cfg.CostAlertUSD, Cap: capFrom(src), IngestTimeout: cfg.IngestTimeout,
 	})
 	if err != nil {
 		return nil, err

@@ -7,6 +7,7 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
 
+import { GitHubMark } from "./github-mark";
 import { isLandingPath } from "./header-nav";
 
 // General contact address used across the legal content files
@@ -16,6 +17,9 @@ import { isLandingPath } from "./header-nav";
 // this WP's handover note, since the two links sharing one address is
 // not obvious from the footer alone.
 const CONTACT_EMAIL = "hola@techlatam.dev";
+
+// The public code (a mirror; work stays private), linked beside Support (v0-40, maintainer-approved 2026-12-10).
+const GITHUB_URL = "https://github.com/JorgeBoscan/techlatam";
 
 // Where the footer stacks into a centred column: every page at 640 px (the
 // design's `.tl-foot` rule), the landing at 820 px (`Main.dc.html`).
@@ -49,6 +53,9 @@ export function PublicFooter({ locale }: { readonly locale: Locale }): React.Rea
   const root = localePath(locale);
   const bar = isLandingPath(usePathname(), locale) ? FOOTER_BAR.landing : FOOTER_BAR.page;
   const linkClass = "-mx-2.5 -my-[13.5px] inline-flex min-h-11 items-center px-2.5 underline hover:text-text";
+  // The mark is 20 px wide, so its box is 44 px wide (10 px padding on its left, 14 on its right) and the margins give
+  // back all but the mark's own 20 px: the gaps stay the design's and the target is a full 44 px, even on its own line.
+  const iconLinkClass = linkClass.replace("-mx-2.5", "-ml-2.5 -mr-3.5").replace("px-2.5", "pl-2.5 pr-3.5");
   return (
     <footer className="mt-auto border-t border-border bg-bg">
       <div
@@ -82,6 +89,9 @@ export function PublicFooter({ locale }: { readonly locale: Locale }): React.Rea
           </a>
           <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
             {t(locale, "nav", "footer.support")}
+          </a>
+          <a href={GITHUB_URL} aria-label={t(locale, "nav", "footer.github")} className={iconLinkClass}>
+            <GitHubMark />
           </a>
         </nav>
       </div>

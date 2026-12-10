@@ -72,7 +72,7 @@ describe("LegalPage", () => {
     expect(screen.getByRole("link", { name: "Terms of use" }).getAttribute("aria-current")).toBeNull();
   });
 
-  it("has the four pills of Legal.dc.html: two pages, and the footer's two mailto links (no page invented)", () => {
+  it("has the four pills of Legal.dc.html (two pages, the footer's two mailto links; no page invented) and, v0-40, the GitHub Issues pill beside Support", () => {
     render(<LegalPage locale="en" kind="terms" doc={loadLegalDocument("terms", "en")} />);
     const pills = within(screen.getByRole("navigation", { name: "Legal documents" })).getAllByRole("link");
     expect(pills.map((pill) => [pill.textContent, pill.getAttribute("href")])).toEqual([
@@ -80,8 +80,19 @@ describe("LegalPage", () => {
       ["Terms of use", "/en/terms"],
       ["Remove my company", "mailto:hola@techlatam.dev"],
       ["Support", "mailto:hola@techlatam.dev"],
+      ["Report a problem on GitHub Issues", "https://github.com/JorgeBoscan/techlatam/issues"],
     ]);
     expect(screen.getByRole("link", { name: "Terms of use" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it.each([
+    ["es", "Reportar un problema en GitHub Issues"],
+    ["pt", "Relatar um problema no GitHub Issues"],
+  ] as const)("names the GitHub Issues pill in %s", (locale, name) => {
+    render(<LegalPage locale={locale} kind="terms" doc={loadLegalDocument("terms", locale)} />);
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(
+      "https://github.com/JorgeBoscan/techlatam/issues",
+    );
   });
 
   it("groups the text into one section per index entry, each with the id its index link jumps to", () => {

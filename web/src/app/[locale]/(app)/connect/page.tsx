@@ -5,7 +5,7 @@ import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale, type Locale, SUPPORTED_LOCALES } from "@/i18n/locales";
 
 import { DocsNav } from "./docs-nav";
-import { LimitsSection, QuickStartSection, SourceSection, ToolsSection } from "./docs-sections";
+import { AgentSection, LimitsSection, QuickStartSection, SourceSection, ToolsSection } from "./docs-sections";
 
 /**
  * "Connect your AI" (T087, FR-042). Built from
@@ -56,6 +56,7 @@ export default async function ConnectPage({
           <ToolsSection locale={locale} />
           <SourceSection locale={locale} />
           <LimitsSection locale={locale} />
+          <AgentSection locale={locale} />
         </article>
       </div>
     </div>

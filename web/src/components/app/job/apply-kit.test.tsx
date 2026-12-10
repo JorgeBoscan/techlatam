@@ -103,6 +103,75 @@ describe("ApplyKitSections (JobDetail.dc.html Apply kit card)", () => {
   });
 });
 
+describe("ApplyKitSections, localized lines (v0-40)", () => {
+  const items = [
+    { kind: "seniority", label: "Senior level", value: "senior" },
+    { kind: "language", label: "English C1", value: "en", level: "C1" },
+    { kind: "eligibility", label: "Open to your location", value: "eligible" },
+    { kind: "eligibility", label: "Location or work authorization to confirm", value: "restricted" },
+    { kind: "eligibility", label: "Contractor arrangement", value: "contractor" },
+    { kind: "skill", label: "Go" },
+  ] as const;
+
+  it.each([
+    [
+      "es",
+      [
+        "Nivel Senior",
+        "Inglés C1",
+        "Abierto a tu ubicación",
+        "Ubicación o autorización de trabajo por confirmar",
+        "Modalidad de contratista",
+        "Go",
+      ],
+    ],
+    [
+      "pt",
+      [
+        "Nível Sênior",
+        "Inglês C1",
+        "Aberto à sua localização",
+        "Localização ou autorização de trabalho a confirmar",
+        "Regime de prestador de serviços",
+        "Go",
+      ],
+    ],
+    [
+      "en",
+      [
+        "Senior level",
+        "English C1",
+        "Open to your location",
+        "Location or work authorization to confirm",
+        "Contractor arrangement",
+        "Go",
+      ],
+    ],
+  ] as const)("shows every seniority, language and eligibility line in %s", (locale, expected) => {
+    render(<ApplyKitSections locale={locale} kit={kit({ meets: [...items], to_confirm: [] })} />);
+    expect(screen.getAllByRole("checkbox").map((box) => box.closest("label")?.textContent)).toEqual([...expected]);
+  });
+
+  it("falls back to the label when the API sent no value or the value is unknown", () => {
+    render(
+      <ApplyKitSections
+        locale="es"
+        kit={kit({
+          meets: [
+            { kind: "seniority", label: "Senior level" },
+            { kind: "eligibility", label: "Odd", value: "mystery" },
+          ],
+          to_confirm: [],
+        })}
+      />,
+    );
+    expect(screen.getAllByRole("checkbox").map((box) => box.closest("label")?.textContent)).toEqual([
+      "Senior level",
+      "Odd",
+    ]);
+  });
+});
+
 describe("ApplyKitBody", () => {
   it("fetches the kit and shows the three sections above the two actions, with no tailor button", async () => {
     renderBody(WITH_QUESTIONS);

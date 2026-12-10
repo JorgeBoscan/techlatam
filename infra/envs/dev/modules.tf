@@ -91,9 +91,11 @@ module "api" {
     PROFILE_CORRECTION_WINDOW_HOURS = tostring(var.profile_correction_window_hours)
     # Admin overview (v0-21): the AWS spend limits are the two budget thresholds, so they cannot drift from
     # the alerts; the AI budget is the global monthly cap every AI call checks (ARCHITECTURE §16).
-    COST_CEILING_USD      = tostring(max(var.budget_thresholds...))
-    COST_ALERT_USD        = tostring(min(var.budget_thresholds...))
-    AI_MONTHLY_BUDGET_USD = tostring(var.ai_monthly_budget_usd)
+    COST_CEILING_USD = tostring(max(var.budget_thresholds...))
+    COST_ALERT_USD   = tostring(min(var.budget_thresholds...))
+    # The ingest function's own time limit: the overview calls a source row that never finished past it "interrupted".
+    INGEST_TIMEOUT_SECONDS = tostring(var.ingest_timeout)
+    AI_MONTHLY_BUDGET_USD  = tostring(var.ai_monthly_budget_usd)
   }
 
   # This month's AWS spend is read from the ceiling budget (DescribeBudget, read-only; AGENTS.md exception 4).

@@ -43,6 +43,7 @@ Open-item vocabulary: `closed (WP15): WP02's shell is in the integrated build` (
 | 21 | Code block: `ink` background, `panel` text, 13 px mono, line height 1.5, radius 10, padding 16 | `pre` in `#source` | d390 | d1440 | dDark | pass (13 px / 19.5 px, radius 10, padding 16; contrast 16.05 light and 16.01 dark, asserted in both themes) |
 | 22 | Mono font is `ui-monospace, SFMono-Regular, Menlo, monospace` | `pre`, tool names | d390 | d1440 | dDark | pass (the site's self-hosted JetBrains Mono replaces the system mono stack: allowed difference A3) |
 | 22a | Limits: heading, 14 px `muted` paragraph; the built page adds a bordered `panel` box (radius 10, padding 16) with the no-admin statement | `#limits` | d390 | d1440 | dDark | pass (A7 for the copy) |
+| 22b | v0-40: "Run your own agent" section after Limits (`#agent`, not in the side nav): a 20 px display heading, a 14 px `muted` intro, a bordered `panel` card (radius 10) with four bullets, the dark code block with the install line, and a secondary link button (44 px high, radius 8, `border`, `surface`) to the agent repository. Built from the page's own section, card and code-block styles; no render draws it. en / es / pt | not in render; built from Limits (card) and Source (code block) | agent-390 | agent-1440 | agent-1440-dark | pass (images 2026-12-10: connect agent 390/1440 light/dark; unit and interaction tests pass) |
 
 ## Components
 

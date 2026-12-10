@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 
+import { t } from "@/i18n/dictionaries";
+
 import { OAuthRedirect } from "./oauth-redirect";
 
 export const metadata: Metadata = {
-  title: "techlatam",
+  title: t("en", "oauth", "loading"),
   robots: { index: false, follow: false },
 };
 

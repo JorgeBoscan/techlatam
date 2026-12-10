@@ -68,6 +68,7 @@ The shell is WP02's and reaches this lane at consolidate (`closed (WP15): WP02's
 | # | Item | Source (element / inline style) | 390 | 1440 | Dark | Result |
 |---|------|---------------------------------|-----|------|------|--------|
 | 22 | No transitions or animations declared | none in the source | n/a | n/a | n/a | pass |
+| 22a | v0-40: a fifth pill after Support, "Report a problem on GitHub Issues" (es "Reportar un problema en GitHub Issues", pt "Relatar um problema no GitHub Issues"), in the same idle pill style as Support (radius 999, padding 8 / 14, 16 px, 44 px high); the pill row wraps at 390. No render shows it; there is still no support page of its own | not in render (PRD F9) | default-390 | default-1440 | default-1440-dark | pass (images 2026-12-10: Issues pill beside Support in the pill row; interactions/legal.spec.ts passes) |
 
 ## Allowed differences
 

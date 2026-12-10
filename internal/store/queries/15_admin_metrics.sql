@@ -102,16 +102,20 @@ JOIN job_features f ON f.job_id = j.id
 WHERE j.status = 'open' AND j.skip_reason IS NULL AND f.features_json IS NOT NULL;
 
 -- name: AdminReviewQueue :one
--- Terms the parser could not resolve, until promoted by hand into the data files.
-SELECT count(*) AS queued FROM unknown_terms;
+-- Locations the parser could not resolve, until promoted by hand into the data files. unknown_terms also holds other
+-- kinds (skill terms, titles), which are not the "Unresolved locations" figure, so only kind = 'location' counts.
+SELECT count(*) AS queued FROM unknown_terms WHERE kind = 'location';
 
 -- name: AdminSourceRuns :many
 -- source_runs holds one row per source: its last run. open_jobs is what that source has open now, counted as
--- AdminJobCounts does (open, not skipped); a source with none shows 0.
+-- AdminJobCounts does (open, not skipped); a source with none shows 0. finished_at is null while the source's part of
+-- a run is unfinished; started_at is then when it began.
 SELECT
     r.source,
     r.outcome,
-    COALESCE(r.finished_at, r.started_at)::timestamptz AS last_run_at,
+    r.started_at,
+    r.finished_at,
+    r.last_skipped_at,
     (
         SELECT count(*) FROM jobs j WHERE j.source = r.source AND j.status = 'open' AND j.skip_reason IS NULL
     ) AS open_jobs

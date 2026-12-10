@@ -168,7 +168,11 @@ describe("every job shown discloses its source (AGENTS.md, always disclose the s
         renderDetail(job, phone);
         const tag = screen.getByTestId("source-tag");
         expect(tag.textContent).toContain(job.source.name);
-        expect(tag.textContent).toContain(job.source.attribution);
+        // The credit is shown once: a board's own name, or an ATS's "via <Publisher>", is not repeated (v0-40).
+        const { name, attribution } = job.source;
+        if (attribution === `via ${name}`) expect(tag.textContent).toContain(`${job.company}'s job board`);
+        else if (attribution !== name) expect(tag.textContent).toContain(attribution);
+        expect(tag.textContent.split(name).length - 1).toBe(1);
         expect(tag.textContent).toMatch(/retrieved \w{3} \d{1,2}, 2026/);
         // Maintainer decision 2026-12-04: the phone drops the "Source:" prefix (and wraps); desktop keeps it.
         expect(tag.textContent.startsWith("Source: ")).toBe(!phone);

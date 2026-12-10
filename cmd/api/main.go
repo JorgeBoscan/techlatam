@@ -60,7 +60,7 @@ const (
 var requiredSettings = []string{
 	"LOG_LEVEL", "API_PORT", "AUTH_MODE", "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID", config.DatabaseSource,
 	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS", "ID_TOKEN_TTL_MINUTES",
-	"AI_MONTHLY_BUDGET_USD", "COST_CEILING_USD", "COST_ALERT_USD",
+	"AI_MONTHLY_BUDGET_USD", "COST_CEILING_USD", "COST_ALERT_USD", "INGEST_TIMEOUT_SECONDS",
 	"SITE_URL", "API_URL", "MCP_URL", // the OAuth endpoints build their redirects and metadata from these (v0-23)
 }
 

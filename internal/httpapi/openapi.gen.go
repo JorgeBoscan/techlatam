@@ -828,8 +828,10 @@ type AdminMetrics struct {
 		Open        int `json:"open"`
 	} `json:"jobs"`
 	ParseUnknownPct float64 `json:"parse_unknown_pct"`
-	ReviewQueue     int     `json:"review_queue"`
-	ServiceRating   struct {
+
+	// ReviewQueue Place names the parser could not resolve (unknown terms of kind location only; skill terms are not counted).
+	ReviewQueue   int `json:"review_queue"`
+	ServiceRating struct {
 		Average *float64 `json:"average"`
 		Reviews int      `json:"reviews"`
 	} `json:"service_rating"`
@@ -891,12 +893,20 @@ type AdminResetResult struct {
 
 // AdminSourceRun defines model for AdminSourceRun.
 type AdminSourceRun struct {
-	// Jobs Open jobs now from this source
-	Jobs      int        `json:"jobs"`
-	LastRunAt *time.Time `json:"last_run_at"`
-	Source    string     `json:"source"`
+	// FinishedAt When the source's own part of the last run finished; null while it is running.
+	FinishedAt *time.Time `json:"finished_at"`
 
-	// Status The last run outcome: ok, failed or partial.
+	// Jobs Open jobs now from this source
+	Jobs int `json:"jobs"`
+
+	// LastRunAt When the source's part of the last run finished, or began while it is unfinished.
+	LastRunAt *time.Time `json:"last_run_at"`
+
+	// LastSkippedAt When a later run last skipped this source because it had finished ok earlier that UTC day.
+	LastSkippedAt *time.Time `json:"last_skipped_at"`
+	Source        string     `json:"source"`
+
+	// Status The last run outcome: ok, failed, partial or not_reached (none of this source's tasks were dispatched), or interrupted. While finished_at is null the source's part of the run is still going and the outcome is not final; when it began longer ago than the ingest run's own time limit (INGEST_TIMEOUT_SECONDS) it can no longer be going, and the status is interrupted (derived when read, never stored).
 	Status string `json:"status"`
 }
 
@@ -1145,6 +1155,12 @@ type JobReportFiled struct {
 type KitItem struct {
 	Kind  KitItemKind `json:"kind"`
 	Label string      `json:"label"`
+
+	// Level The language level the posting asks for (a language line only).
+	Level *string `json:"level,omitempty"`
+
+	// Value The line's canonical vocabulary value, for the website to localize the label: a seniority value, a language code, or an eligibility code (eligible, restricted or contractor). Absent on skill lines and from older servers; show the label then.
+	Value *string `json:"value,omitempty"`
 }
 
 // KitItemKind defines model for KitItem.Kind.

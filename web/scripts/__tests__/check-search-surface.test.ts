@@ -203,6 +203,16 @@ describe("checkTitleDescriptionUniqueness", () => {
     expect(checkTitleDescriptionUniqueness(base)).toEqual([]);
   });
 
+  it("lets `/` (index.html) repeat the en landing's title and description, but nothing else", () => {
+    const base = makeDir();
+    writeReciprocalPair(base);
+    write(base, "en.html", seoPage({ ...EN_ES.en, title: "Landing", description: "Landing text", alternates: {} }));
+    write(base, "index.html", seoPage({ ...EN_ES.en, title: "Landing", description: "Landing text", alternates: {} }));
+    expect(checkTitleDescriptionUniqueness(base)).toEqual([]);
+    write(base, "index.html", seoPage({ ...EN_ES.es, canonical: "https://techlatam.dev/", alternates: {} }));
+    expect(checkTitleDescriptionUniqueness(base).length).toBeGreaterThan(0);
+  });
+
   it("FAILS a duplicate <title> shared across two pages, naming both files", () => {
     const base = makeDir();
     writeReciprocalPair(base);

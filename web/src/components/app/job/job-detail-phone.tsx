@@ -55,7 +55,7 @@ export function JobDetailPhone({ job, locale }: { readonly job: Job; readonly lo
         {job.title}
       </h1>
       <p className="m-0 text-sm leading-[1.6] wrap-anywhere text-muted">{companyLine(job, locale)}</p>
-      <JobSourceTag source={job.source} locale={locale} fill />
+      <JobSourceTag source={job.source} locale={locale} company={job.company} fill />
       <div className="flex flex-wrap items-center gap-2">
         <JobStatusSelect job={job} locale={locale} />
       </div>

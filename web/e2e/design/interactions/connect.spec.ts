@@ -30,6 +30,18 @@ test("the docs nav lists the five sections and each link jumps to its own", asyn
   }
 });
 
+test("the 'Run your own agent' section links the agent repository and shows the install line", async ({ page }) => {
+  const section = page.locator("#agent");
+  await section.scrollIntoViewIfNeeded();
+  await expect(section.getByRole("heading", { name: "Run your own agent" })).toBeVisible();
+  await expect(section.getByTestId("agent-install")).toHaveText(
+    "uv tool install git+https://github.com/JorgeBoscan/techlatam-agent",
+  );
+  const link = section.getByRole("link", { name: /techlatam-agent on GitHub/ });
+  await expect(link).toHaveAttribute("href", "https://github.com/JorgeBoscan/techlatam-agent");
+  expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+});
+
 test("the docs nav is a 240 px column beside the content on desktop and stacks above it on phone", async ({
   page,
 }, testInfo) => {

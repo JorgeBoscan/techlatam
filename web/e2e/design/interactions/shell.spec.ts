@@ -356,7 +356,12 @@ test.describe("public nav and footer", () => {
       "Terms",
       "Remove my company",
       "Support",
+      "", // the GitHub mark: a link with no text, named "techlatam on GitHub" by its aria-label
     ]);
+    await expect(footer.getByRole("link", { name: "techlatam on GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/JorgeBoscan/techlatam",
+    );
     await footer.getByRole("link", { name: "Sources" }).click();
     await expect(page).toHaveURL(/\/en\/sources/);
     await page.getByRole("contentinfo").getByRole("link", { name: "Terms" }).click();
@@ -609,7 +614,8 @@ test.describe("geometry (1440 px)", () => {
     expect((await box(page.getByRole("banner").getByRole("link", { name: "techlatam home" }))).x).toBe(120);
     const footerText = page.getByRole("contentinfo").getByText("techlatam · Free · No trackers");
     expect((await box(footerText)).x).toBe(120);
-    const last = await textBox(page.getByRole("contentinfo").getByRole("link", { name: "Support" }));
+    // The last item is the GitHub mark (v0-40), which ends where the text links ended.
+    const last = await textBox(page.getByRole("contentinfo").getByRole("link", { name: "techlatam on GitHub" }));
     expect(Math.round(last.x + last.width)).toBe(1320);
   });
 
@@ -643,7 +649,7 @@ test.describe("every width", () => {
   test("the footer links keep the design's gaps while each is a 44 px target", async ({ page }) => {
     await page.goto(PUBLIC);
     const links = await page.getByRole("contentinfo").getByRole("link").all();
-    expect(links).toHaveLength(6);
+    expect(links).toHaveLength(7);
     const rects: Awaited<ReturnType<typeof textBox>>[] = [];
     for (const link of links) {
       const target = await box(link);

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -114,6 +115,71 @@ func build(t *testing.T, st fakeStore, mut func(*metrics.Config)) (*metrics.Serv
 	return svc, logs
 }
 
+// v0-40 FR-013: a finished source shows its own finish; an unfinished one has no finish (the page says running) and
+// its time is when it began; the skip record passes through.
+func TestOverview_SourceTimesAreTheSourcesOwn(t *testing.T) {
+	at := func(d time.Duration) pgtype.Timestamptz { return pgtype.Timestamptz{Time: now.Add(d), Valid: true} }
+	svc, _ := build(t, fakeStore{runs: []store.AdminSourceRunsRow{
+		{
+			Source:        "a",
+			Outcome:       "ok",
+			StartedAt:     at(-time.Hour),
+			FinishedAt:    at(-30 * time.Minute),
+			LastSkippedAt: at(-time.Minute),
+		},
+		{Source: "b", Outcome: "ok", StartedAt: at(-time.Hour)},
+	}}, nil)
+
+	o, err := svc.Overview(context.Background(), admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a, b := o.Sources[0], o.Sources[1]
+	if a.FinishedAt == nil || !a.FinishedAt.Equal(now.Add(-30*time.Minute)) || !a.LastRunAt.Equal(*a.FinishedAt) ||
+		a.LastSkippedAt == nil || !a.LastSkippedAt.Equal(now.Add(-time.Minute)) {
+		t.Errorf("finished source = %+v", a)
+	}
+
+	if b.FinishedAt != nil || b.LastSkippedAt != nil || b.LastRunAt == nil || !b.LastRunAt.Equal(now.Add(-time.Hour)) {
+		t.Errorf("unfinished source = %+v, want no finish and its start as the time", b)
+	}
+}
+
+// v0-40: an unfinished row older than the ingest run's own timeout can no longer be running (Lambda killed it), so the
+// overview says "interrupted"; one inside the timeout, and a finished one, keep their outcome; with no timeout
+// configured nothing is derived.
+func TestOverview_AnUnfinishedRowPastTheRunTimeoutIsInterrupted(t *testing.T) {
+	const timeout = 15 * time.Minute
+	at := func(d time.Duration) pgtype.Timestamptz { return pgtype.Timestamptz{Time: now.Add(d), Valid: true} }
+	runs := []store.AdminSourceRunsRow{
+		{Source: "past", Outcome: "ok", StartedAt: at(-timeout - time.Second)},
+		{Source: "inside", Outcome: "ok", StartedAt: at(-timeout + time.Second)},
+		{Source: "done", Outcome: "partial", StartedAt: at(-3 * timeout), FinishedAt: at(-2 * timeout)},
+	}
+	statuses := func(timeout time.Duration) []string {
+		svc, _ := build(t, fakeStore{runs: runs}, func(c *metrics.Config) { c.IngestTimeout = timeout })
+		o, err := svc.Overview(context.Background(), admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := make([]string, len(o.Sources))
+		for i, src := range o.Sources {
+			got[i] = src.Status
+		}
+
+		return got
+	}
+
+	if got := statuses(timeout); !slices.Equal(got, []string{"interrupted", "ok", "partial"}) {
+		t.Errorf("statuses = %v, want [interrupted ok partial]", got)
+	}
+
+	if got := statuses(0); !slices.Equal(got, []string{"ok", "ok", "partial"}) {
+		t.Errorf("with no timeout, statuses = %v, want the stored outcomes", got)
+	}
+}
+
 func TestOverview_FillsTheTiles(t *testing.T) {
 	oldest := pgtype.Timestamptz{Time: now.Add(-50 * time.Hour), Valid: true}
 	svc, _ := build(t, fakeStore{
@@ -121,7 +187,7 @@ func TestOverview_FillsTheTiles(t *testing.T) {
 		parse:   store.AdminParseUnknownRow{ParsedJobs: 10, UnknownFields: 6},
 		rating:  store.AdminServiceRatingRow{Average: 4.25, Reviews: 8},
 		runs: []store.AdminSourceRunsRow{
-			{Source: "getonbrd", Outcome: "ok", OpenJobs: 6, LastRunAt: pgtype.Timestamptz{Time: now, Valid: true}},
+			{Source: "getonbrd", Outcome: "ok", OpenJobs: 6, FinishedAt: pgtype.Timestamptz{Time: now, Valid: true}},
 		},
 	}, func(c *metrics.Config) {
 		c.Paused = func(context.Context) bool { return true }

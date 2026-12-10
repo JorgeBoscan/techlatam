@@ -20,7 +20,7 @@ SET finished_at = $7,
     stored = $4,
     updated = $5,
     rejected = $6
-WHERE source = $1
+WHERE source = $1 AND started_at = $9
 `
 
 type FinishSourceRunParams struct {
@@ -32,10 +32,13 @@ type FinishSourceRunParams struct {
 	Rejected   int32              `db:"rejected" json:"rejected"`
 	FinishedAt pgtype.Timestamptz `db:"finished_at" json:"finished_at"`
 	Error      pgtype.Text        `db:"error" json:"error"`
+	StartedAt  pgtype.Timestamptz `db:"started_at" json:"started_at"`
 }
 
 // FinishSourceRun records the outcome and the tally. A non-'ok' outcome
-// must carry an error: the table's check constraint enforces it.
+// must carry an error: the table's check constraint enforces it. It only
+// finishes the run that opened the row (started_at is that run's own), so a
+// run that was overtaken by a newer one never overwrites the newer run's row.
 func (q *Queries) FinishSourceRun(ctx context.Context, arg FinishSourceRunParams) error {
 	_, err := q.db.Exec(ctx, finishSourceRun,
 		arg.Source,
@@ -46,13 +49,14 @@ func (q *Queries) FinishSourceRun(ctx context.Context, arg FinishSourceRunParams
 		arg.Rejected,
 		arg.FinishedAt,
 		arg.Error,
+		arg.StartedAt,
 	)
 	return err
 }
 
 const getSourceRun = `-- name: GetSourceRun :one
 SELECT source, started_at, finished_at, outcome, error,
-       returned, stored, updated, rejected
+       returned, stored, updated, rejected, last_skipped_at
 FROM source_runs
 WHERE source = $1
 `
@@ -70,6 +74,7 @@ func (q *Queries) GetSourceRun(ctx context.Context, source string) (SourceRun, e
 		&i.Stored,
 		&i.Updated,
 		&i.Rejected,
+		&i.LastSkippedAt,
 	)
 	return i, err
 }
@@ -90,7 +95,7 @@ func (q *Queries) LastJobsRefresh(ctx context.Context) (pgtype.Timestamptz, erro
 
 const listSourceRuns = `-- name: ListSourceRuns :many
 SELECT source, started_at, finished_at, outcome, error,
-       returned, stored, updated, rejected
+       returned, stored, updated, rejected, last_skipped_at
 FROM source_runs
 ORDER BY source
 `
@@ -116,6 +121,7 @@ func (q *Queries) ListSourceRuns(ctx context.Context) ([]SourceRun, error) {
 			&i.Stored,
 			&i.Updated,
 			&i.Rejected,
+			&i.LastSkippedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -125,6 +131,22 @@ func (q *Queries) ListSourceRuns(ctx context.Context) ([]SourceRun, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const markSourceSkipped = `-- name: MarkSourceSkipped :exec
+UPDATE source_runs SET last_skipped_at = $2 WHERE source = $1
+`
+
+type MarkSourceSkippedParams struct {
+	Source        string             `db:"source" json:"source"`
+	LastSkippedAt pgtype.Timestamptz `db:"last_skipped_at" json:"last_skipped_at"`
+}
+
+// MarkSourceSkipped records that a run skipped this source: it had already
+// finished ok that UTC day. Nothing else in the row changes.
+func (q *Queries) MarkSourceSkipped(ctx context.Context, arg MarkSourceSkippedParams) error {
+	_, err := q.db.Exec(ctx, markSourceSkipped, arg.Source, arg.LastSkippedAt)
+	return err
 }
 
 const startSourceRun = `-- name: StartSourceRun :exec

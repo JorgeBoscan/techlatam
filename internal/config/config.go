@@ -64,6 +64,8 @@ const (
 	keyIDTokenTTLMinutes     = "ID_TOKEN_TTL_MINUTES" //nolint:gosec // an environment variable name, not a credential
 	keyCostCeilingUSD        = "COST_CEILING_USD"
 	keyCostAlertUSD          = "COST_ALERT_USD"
+	keyIngestTimeoutSeconds  = "INGEST_TIMEOUT_SECONDS"
+	maxIngestTimeoutSeconds  = 900 // Lambda's own ceiling, the one infra's ingest_timeout is validated against
 	keyAWSBudgetName         = "AWS_BUDGET_NAME"
 	keyAWSAccountID          = "AWS_ACCOUNT_ID"
 	defaultIDTokenTTLMinutes = 60
@@ -167,6 +169,11 @@ var settings = []setting{
 	// AWS spend (v0-21): the ceiling and alert amounts the overview shows beside this month's AWS total, and the one
 	// budget it is read from (AGENTS.md exception 4). The budget pair is optional, but both or neither.
 	{keyCostCeilingUSD, false, func(v *validator, c *Config, k string) { c.CostCeilingUSD = v.positiveFloat(k) }},
+	// The ingest function's own time limit, so the overview can call a row that began longer ago and never finished
+	// "interrupted" (v0-40). Terraform sets it from the variable that sets that function's timeout.
+	{keyIngestTimeoutSeconds, false, func(v *validator, c *Config, k string) {
+		c.IngestTimeout = time.Duration(v.intRangeDefault(k, 1, maxIngestTimeoutSeconds, 0)) * time.Second
+	}},
 	{keyCostAlertUSD, false, func(v *validator, c *Config, k string) { c.CostAlertUSD = v.positiveFloat(k) }},
 	{
 		keyAWSBudgetName,
@@ -308,7 +315,9 @@ type Config struct {
 	// program did not require them. AWSBudgetName and AWSAccountID name the one budget this month's spend is read
 	// from; both are set or both are empty (Load enforces it).
 	CostCeilingUSD, CostAlertUSD float64
-	AWSBudgetName, AWSAccountID  string
+	// IngestTimeout is the ingest run's own time limit (INGEST_TIMEOUT_SECONDS); zero when unset.
+	IngestTimeout               time.Duration
+	AWSBudgetName, AWSAccountID string
 	// The settings repository the admin refresh reads (v0-09). SettingsRef defaults to main.
 	SettingsRepo       string
 	SettingsRef        string

@@ -39,6 +39,22 @@ export function BackLink({ locale, label }: { readonly locale: Locale; readonly 
   );
 }
 
+const DESKTOP_KEYS = {
+  plain: "detail.source",
+  once: "detail.sourceOnce",
+  company: "detail.sourceCompany",
+} as const;
+const PHONE_KEYS = {
+  plain: "detail.sourcePhone",
+  once: "detail.sourcePhoneOnce",
+  company: "detail.sourcePhoneCompany",
+} as const;
+
+function sourceVariant(once: boolean, withCompany: boolean): "plain" | "once" | "company" {
+  if (withCompany) return "company";
+  return once ? "once" : "plain";
+}
+
 /**
  * The mono source tag under the title (a dashed `line` border, 11 px). `source` is a required prop and the name,
  * attribution and retrieval date are always rendered: a job on this page cannot lose its source (AGENTS.md, "Always
@@ -51,16 +67,29 @@ export function JobSourceTag({
   source,
   locale,
   fill = false,
+  company,
 }: {
   readonly source: Source;
   readonly locale: Locale;
   readonly fill?: boolean;
+  /** The posting's company, for the form of an ATS posting's line. */
+  readonly company?: string;
 }): ReactElement {
   // Pinned to UTC: the audience spans many time zones, so no local day is more correct (see SourceBadge).
   const date = formatDate(locale, new Date(source.retrieved_at), { dateStyle: "medium", timeZone: "UTC" });
-  const text = t(locale, "job", fill ? "detail.sourcePhone" : "detail.source", {
+  // A job board credits itself by its own name, and the server's credit for an ATS posting is "via <Publisher>": either
+  // way the line names the publisher once. An ATS posting reads as JobDetail.dc.html draws it, "<Publisher> ·
+  // <Company>'s job board", when the company is known.
+  const credit = source.attribution.trim().toLowerCase();
+  const name = source.name.trim().toLowerCase();
+  const viaPublisher = credit === `via ${name}`;
+  const once = credit === name || viaPublisher;
+  const withCompany = viaPublisher && Boolean(company);
+  const key = fill ? PHONE_KEYS[sourceVariant(once, withCompany)] : DESKTOP_KEYS[sourceVariant(once, withCompany)];
+  const text = t(locale, "job", key, {
     name: source.name,
     attribution: source.attribution,
+    company: company ?? "",
     date,
   });
   return (

@@ -66,6 +66,22 @@ body {
   line-height: normal;
 }
 
+/*
+ * Clickable controls show the pointer, as every render sets (`cursor: pointer` on its buttons, links, selects, summaries
+ * and `label for`). Tailwind v4's preflight resets a <button> to the default arrow, so this one base rule gives it back
+ * to all of them; a disabled one keeps the default (the `:not` parts), and a utility such as `cursor-not-allowed` still
+ * wins because utilities are in a later layer.
+ */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+}
+
 /* Theme toggle: sun in light, moon in dark, chosen by CSS before hydration (no flash). Dark is an explicit
    html.dark, or the system setting when no explicit .light is set (same rule as colors.css). */
 .theme-icon-light,

@@ -1245,6 +1245,34 @@ func TestLoad_AddedJobsLimits(t *testing.T) {
 
 // --- AWS spend (v0-21) ---
 
+func TestLoad_IngestTimeoutIsSecondsWithinLambdasCeiling(t *testing.T) {
+	m := validEnv()
+	if cfg, err := load(getenvFrom(m), alwaysExists); err != nil || cfg.IngestTimeout != 0 {
+		t.Fatalf("unset: load() = %v, %v; want no timeout and no error", cfg.IngestTimeout, err)
+	}
+
+	// Named as required by the API but not set (a deploy older than the Terraform change): it still loads, with 0.
+	if cfg, err := load(getenvFrom(m), alwaysExists, "INGEST_TIMEOUT_SECONDS"); err != nil || cfg.IngestTimeout != 0 {
+		t.Fatalf("required but unset: load() = %v, %v; want no timeout and no error", cfg.IngestTimeout, err)
+	}
+
+	m["INGEST_TIMEOUT_SECONDS"] = "900"
+	if cfg, err := load(getenvFrom(m), alwaysExists); err != nil || cfg.IngestTimeout != 15*time.Minute {
+		t.Fatalf("900: load() = %v, %v; want 15m", cfg.IngestTimeout, err)
+	}
+
+	for _, bad := range []string{"0", "-5", "901", "abc"} {
+		m["INGEST_TIMEOUT_SECONDS"] = bad
+		if _, err := load(
+			getenvFrom(m),
+			alwaysExists,
+		); err == nil ||
+			!strings.Contains(err.Error(), "INGEST_TIMEOUT_SECONDS") {
+			t.Errorf("INGEST_TIMEOUT_SECONDS=%q: load() = %v, want an error naming the key", bad, err)
+		}
+	}
+}
+
 func TestLoad_CostLimitsArePositiveNumbersWhenRequired(t *testing.T) {
 	required := []string{"COST_CEILING_USD", "COST_ALERT_USD"}
 	m := validEnv()

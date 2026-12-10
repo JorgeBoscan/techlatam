@@ -113,12 +113,12 @@ export function handleGetApplyKit(id: string): ApplyKit {
     official_url: record.job.source.url,
     meets: [
       { kind: "skill", label: "Go, PostgreSQL, AWS, gRPC, Terraform" },
-      { kind: "seniority", label: "Senior level" },
-      { kind: "language", label: "English C1" },
+      { kind: "seniority", label: "Senior level", value: "senior" },
+      { kind: "language", label: "English C1", value: "en", level: "C1" },
     ],
     to_confirm: [
       { kind: "skill", label: "Kubernetes" },
-      { kind: "eligibility", label: "Contractor setup in Chile" },
+      { kind: "eligibility", label: "Contractor arrangement", value: "contractor" },
     ],
     questions: hasQuestions
       ? [

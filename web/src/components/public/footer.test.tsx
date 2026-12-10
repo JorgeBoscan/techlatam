@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PublicFooter } from "./footer";
 
+const GITHUB = "https://github.com/JorgeBoscan/techlatam";
+
 const usePathname = vi.fn<() => string>(() => "/en/sources");
 vi.mock("next/navigation", () => ({ usePathname: () => usePathname() }));
 
@@ -14,10 +16,10 @@ describe("PublicFooter", () => {
   it("every footer link resolves to a real, locale-prefixed path or a mailto address", () => {
     render(<PublicFooter locale="en" />);
     const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(6);
+    expect(links).toHaveLength(7);
     for (const link of links) {
       const href = link.getAttribute("href") ?? "";
-      expect(href.startsWith("/en/") || href.startsWith("mailto:")).toBe(true);
+      expect(href.startsWith("/en/") || href.startsWith("mailto:") || href === GITHUB).toBe(true);
     }
   });
 
@@ -40,8 +42,29 @@ describe("PublicFooter", () => {
       "Terms",
       "Remove my company",
       "Support",
+      "", // the GitHub mark: its name is the accessible name, below
     ]);
     expect(screen.queryByRole("link", { name: "Countries" })).toBeNull();
+  });
+
+  // v0-40 FR-014 / C-005: GitHub's own mark, monochrome so it follows the theme, next to Support.
+  it.each([
+    ["en", "techlatam on GitHub"],
+    ["es", "techlatam en GitHub"],
+    ["pt", "techlatam no GitHub"],
+  ] as const)("has a GitHub link after Support, named for assistive tech in %s", (locale, name) => {
+    render(<PublicFooter locale={locale} />);
+    const link = screen.getByRole("link", { name });
+    expect(link.getAttribute("href")).toBe(GITHUB);
+    expect(screen.getAllByRole("link").at(-1)).toBe(link);
+    const svg = link.querySelector("svg");
+    expect(svg?.getAttribute("fill")).toBe("currentColor");
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    // A 20 px mark in a 44 px wide box (10 + 20 + 14), the margins giving back all but the mark's own width.
+    expect(link.className).toContain("min-h-11");
+    expect(link.className).toContain("pl-2.5");
+    expect(link.className).toContain("pr-3.5");
+    expect(link.className).toContain("-mr-3.5");
   });
 
   it.each([
@@ -54,7 +77,7 @@ describe("PublicFooter", () => {
 
   it("links are underlined, 14 px muted text, and keep a 44 px target", () => {
     render(<PublicFooter locale="en" />);
-    for (const link of screen.getAllByRole("link")) {
+    for (const link of screen.getAllByRole("link").filter((l) => l.querySelector("svg") === null)) {
       expect(link.className).toContain("underline");
       expect(link.className).toContain("min-h-11");
       // The target grows by padding that a negative margin gives back, never by a min width

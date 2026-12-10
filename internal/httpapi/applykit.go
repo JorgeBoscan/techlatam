@@ -80,10 +80,22 @@ func toApplyKit(kit applykit.Kit, job Job) ApplyKit {
 	return out
 }
 
+// nonEmpty is s as an optional field: absent when empty.
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+
+	return &s
+}
+
 func kitItems(in []applykit.Item) []KitItem {
 	out := make([]KitItem, 0, len(in))
 	for _, it := range in {
-		out = append(out, KitItem{Kind: KitItemKind(it.Kind), Label: it.Label})
+		out = append(
+			out,
+			KitItem{Kind: KitItemKind(it.Kind), Label: it.Label, Value: nonEmpty(it.Value), Level: nonEmpty(it.Level)},
+		)
 	}
 
 	return out
