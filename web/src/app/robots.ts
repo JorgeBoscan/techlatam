@@ -39,6 +39,7 @@ const SIGNED_IN_PATH_SEGMENTS = [
   "settings",
   "connect",
   "account-deleted",
+  "account-suspended",
 ];
 
 export default function robots(): MetadataRoute.Robots {

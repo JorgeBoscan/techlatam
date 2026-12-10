@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
+import { resetHostedSessionEnd } from "@/lib/auth/after-logout";
 import { clear as clearTokens } from "@/lib/auth/session-tokens";
 import { useProfile } from "@/lib/queries/me";
 
@@ -29,6 +30,7 @@ function renderSession(client: QueryClient) {
 }
 
 beforeEach(() => {
+  resetHostedSessionEnd();
   resetMockState();
   setMockLatencyMs(0);
 });
@@ -124,6 +126,39 @@ describe("SessionProvider (T059)", () => {
 
     Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
   });
+
+  it("mock mode: a ban goes straight to the account-suspended page, with no hosted sign-in address", async () => {
+    vi.stubEnv("NEXT_PUBLIC_E2E_MOCK_BUILD", "1");
+    localStorage.setItem("tl.e2eSuspended", "1");
+    const hrefs: string[] = [];
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        pathname: "/en/today",
+        search: "",
+        replace(value: string) {
+          hrefs.push(value);
+        },
+      },
+    });
+    try {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <SessionProvider locale="en">
+            <p>the app</p>
+          </SessionProvider>
+        </QueryClientProvider>,
+      );
+      await waitFor(() => {
+        expect(hrefs).toStrictEqual(["/en/account-suspended"]);
+      });
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+      localStorage.removeItem("tl.e2eSuspended");
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("SessionProvider in real mode", () => {
@@ -150,6 +185,22 @@ describe("SessionProvider in real mode", () => {
 
   function authorization(init: RequestInit | undefined): string | undefined {
     return (init?.headers as Record<string, string> | undefined)?.["Authorization"];
+  }
+
+  const RETURN_KEY = "techlatam.return_path";
+
+  /** The hosted logout that returns to `/en/<page>`: the exact address registered on the app client. */
+  function logoutTo(page: string): string {
+    const logoutUri = encodeURIComponent("https://e2e.test/en/" + page);
+    return "https://auth.example.test/logout?client_id=exampleclientid&logout_uri=" + logoutUri;
+  }
+
+  /** `window.location` stand-in that records every `replace` call (the hosted session ends by replace, not href). */
+  function recordHrefs(pathname = "/en/applications", search = ""): string[] {
+    const hrefs: string[] = [];
+    replace.mockImplementation((value: string) => hrefs.push(value));
+    setLocation(pathname, undefined, search);
+    return hrefs;
   }
 
   function setLocation(pathname = "/en/applications", onHref?: (value: string) => void, search = ""): void {
@@ -197,25 +248,39 @@ describe("SessionProvider in real mode", () => {
     expect(authorization(calls("/v1/me")[0]?.[1])).toBe("Bearer id-fresh");
   });
 
-  it("does not wait on anything, and sends no token, when nothing is stored; the 401 sends the person to sign-in and back", async () => {
+  it("does not wait on anything, and sends no token, when nothing is stored; the 401 ends the hosted session and sends the person to sign-in and back", async () => {
     fetchMock.mockImplementation(() => Promise.resolve(json({ error: { code: "no_session", message: "no" } }, 401)));
+    const hrefs = recordHrefs();
     renderSession(new QueryClient());
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Fapplications");
+      expect(hrefs).toStrictEqual([logoutTo("sign-in")]);
     });
+    expect(sessionStorage.getItem(RETURN_KEY)).toBe("/en/applications");
     expect(calls("/oauth2/token")).toHaveLength(0);
     expect(authorization(calls("/v1/me")[0]?.[1])).toBeUndefined();
   });
 
+  it("stays 'loading' for the signed-in shell while the 401 is on its way to the hosted logout (the shell's own guard would replace that navigation)", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json({ error: { code: "no_session", message: "no" } }, 401)));
+    const hrefs = recordHrefs();
+    const { result } = renderSession(new QueryClient());
+    await waitFor(() => {
+      expect(hrefs).toHaveLength(1);
+    });
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.error).toBeUndefined();
+  });
+
   it("keeps the query string in the return path after a 401", async () => {
-    setLocation("/en/oauth", undefined, "?request=abc-123");
+    const hrefs = recordHrefs("/en/oauth", "?request=abc-123");
     fetchMock.mockImplementation(() => Promise.resolve(json({ error: { code: "no_session", message: "no" } }, 401)));
     renderSession(new QueryClient());
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Foauth%3Frequest%3Dabc-123");
+      expect(hrefs).toStrictEqual([logoutTo("sign-in")]);
     });
+    expect(sessionStorage.getItem(RETURN_KEY)).toBe("/en/oauth?request=abc-123");
   });
 
   it("clears the stored refresh token and goes to sign-in on a 401 from the API", async () => {
@@ -227,12 +292,14 @@ describe("SessionProvider in real mode", () => {
           : json({ error: { code: "invalid_token", message: "no" } }, 401),
       ),
     );
+    const hrefs = recordHrefs();
     renderSession(new QueryClient());
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Fapplications");
+      expect(hrefs).toStrictEqual([logoutTo("sign-in")]);
     });
     expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(sessionStorage.getItem(RETURN_KEY)).toBe("/en/applications");
   });
 
   it("goes to sign-in when the refresh token is rejected", async () => {
@@ -240,22 +307,26 @@ describe("SessionProvider in real mode", () => {
     fetchMock.mockImplementation((url) =>
       Promise.resolve(requestUrl(url).endsWith("/oauth2/token") ? json({ error: "invalid_grant" }, 400) : json(me)),
     );
+    const hrefs = recordHrefs();
     renderSession(new QueryClient());
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/en/sign-in?return=%2Fen%2Fapplications");
+      expect(hrefs).toStrictEqual([logoutTo("sign-in")]);
     });
     expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(sessionStorage.getItem(RETURN_KEY)).toBe("/en/applications");
   });
 
   it("does not redirect again when it is already on the sign-in page", async () => {
-    setLocation("/en/sign-in");
+    const hrefs = recordHrefs("/en/sign-in");
     fetchMock.mockImplementation(() => Promise.resolve(json({ error: { code: "no_session", message: "no" } }, 401)));
     const { result } = renderSession(new QueryClient());
     await waitFor(() => {
       expect(result.current.error?.status).toBe(401);
     });
     expect(replace).not.toHaveBeenCalled();
+    expect(hrefs).toHaveLength(0); // no hosted logout either: that would loop through this page forever
+    expect(sessionStorage.getItem(RETURN_KEY)).toBeNull();
   });
 
   it("signs out: clears the cache, the refresh token and the API token, then goes to the hosted logout", async () => {
@@ -360,8 +431,34 @@ describe("SessionProvider in real mode", () => {
     await waitFor(() => {
       expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
     });
-    expect(replace).not.toHaveBeenCalled();
+    // The only navigation is the hosted sign-out back to the suspended page, never a sign-in redirect hiding the notice.
+    expect(replace.mock.calls).toStrictEqual([[logoutTo("account-suspended")]]);
     expect(screen.getByRole("main").textContent).not.toContain("marker@example.test");
+  });
+
+  it("ends the hosted session on a ban: the suspended session read goes to the hosted logout, which returns to the account-suspended page", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json({ error: { code: "account_suspended", message: "suspended" } }, 403)),
+    );
+    const hrefs = recordHrefs();
+    renderApp(new QueryClient(), <p>the app</p>);
+    await waitFor(() => {
+      expect(hrefs).toStrictEqual([logoutTo("account-suspended")]);
+    });
+    expect(sessionStorage.getItem(RETURN_KEY)).toBeNull();
+  });
+
+  it("does not follow a 403 account_inactive (a paused account keeps its session to reactivate)", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json({ error: { code: "account_inactive", message: "paused" } }, 403)),
+    );
+    const hrefs = recordHrefs();
+    const { result } = renderSession(new QueryClient());
+    await waitFor(() => {
+      expect(result.current.error?.code).toBe("account_inactive");
+    });
+    expect(hrefs).toHaveLength(0);
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("reads the session again, and shows the notice, when another route refuses with 403 account_suspended", async () => {

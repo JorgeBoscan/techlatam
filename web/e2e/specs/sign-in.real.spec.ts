@@ -19,6 +19,8 @@ test.use({ baseURL: BASE_URL });
 interface Seen {
   tokenBodies: URLSearchParams[];
   apiAuthorization: (string | undefined)[];
+  /** The `logout_uri` of every hosted sign-out. */
+  logouts: string[];
 }
 
 const ME = {
@@ -69,6 +71,13 @@ async function fakeCognito(page: Page, seen: Seen, answers: TokenAnswer[]): Prom
       headers: { location: `${BASE_URL}/auth/callback?code=fake-code&state=${encodeURIComponent(state)}` },
     });
   });
+  // Cognito's hosted sign-out: ends its session, then goes to `logout_uri` (which must be a registered address; here
+  // the site is served from BASE_URL, not the https://e2e.test the build knows).
+  await page.route(`${COGNITO}/logout*`, (route) => {
+    seen.logouts.push(new URL(route.request().url()).searchParams.get("logout_uri") ?? "");
+    const target = new URL(seen.logouts.at(-1) ?? "");
+    return route.fulfill({ status: 302, headers: { location: `${BASE_URL}${target.pathname}${target.search}` } });
+  });
   await page.route(`${COGNITO}/oauth2/token`, (route) => {
     const request = route.request();
     seen.tokenBodies.push(new URLSearchParams(request.postData() ?? ""));
@@ -96,7 +105,7 @@ const grants = (seen: Seen): (string | null)[] => seen.tokenBodies.map((body) =>
 // Landing on the return path is a full page load, and a page load with a stored refresh token starts by refreshing it
 // (`restore`), so every sign-in below is followed by one `refresh_token` call before the test's own steps.
 function newSeen(): Seen {
-  return { tokenBodies: [], apiAuthorization: [] };
+  return { tokenBodies: [], apiAuthorization: [], logouts: [] };
 }
 
 async function signIn(page: Page, seen: Seen): Promise<URL> {
@@ -193,17 +202,27 @@ test("a refresh that fails on the network is retried once, and the person stays 
   await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
 });
 
-test("a refresh the sign-in service refuses signs out at once, with no retry", async ({ page }) => {
+test("a refresh the sign-in service refuses signs out at once, with no retry, ends the hosted session, and returns after the next sign-in (v0-38)", async ({
+  page,
+}) => {
   const seen = newSeen();
   await fakeApi(page, seen);
-  await fakeCognito(page, seen, ["ok", "ok", "refused"]);
+  await fakeCognito(page, seen, ["ok", "ok", "refused", "ok", "ok"]);
   await signIn(page, seen);
   await page.reload();
 
-  await expect(page).toHaveURL(/\/en\/sign-in\?return=/);
+  // The hosted sign-out comes first (its cookie would sign the same account straight back in), and it comes back to the
+  // exact registered sign-in address: the page to return to waits in sessionStorage, not in the address.
+  await expect(page).toHaveURL(`${BASE_URL}/en/sign-in`);
+  expect(seen.logouts).toEqual(["https://e2e.test/en/sign-in"]);
   // One refusal is the 3rd token call. A retry would come before the sign-out, so none can follow it.
   expect(grants(seen)).toEqual(["authorization_code", "refresh_token", "refresh_token"]);
   expect(await page.evaluate((key) => localStorage.getItem(key), REFRESH_KEY)).toBeNull();
+
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
+  // One-shot: the kept page is gone once sign-in has started.
+  expect(await page.evaluate(() => sessionStorage.getItem("techlatam.return_path"))).toBeNull();
 });
 
 /** A second tab of the same browser, with the same fakes. */
@@ -246,6 +265,7 @@ test("signing out in one tab signs out the others (v0-29)", async ({ page }, tes
     await other.getByRole("menuitem", { name: "Sign out" }).click();
   }
 
-  await expect(page).toHaveURL(/\/en\/sign-in\?return=/);
+  await expect(page).toHaveURL(`${BASE_URL}/en/sign-in`);
+  expect(seen.logouts).toContain("https://e2e.test/en/sign-in");
   expect(await page.evaluate((key) => localStorage.getItem(key), REFRESH_KEY)).toBeNull();
 });

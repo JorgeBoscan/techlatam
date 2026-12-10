@@ -55,7 +55,7 @@ export function SiteChrome({
       <PublicFooter locale={locale} />
       {state.status === "in" && (
         <Suspense fallback={null}>
-          <SignedInTabBar locale={locale} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
+          <SignedInTabBar locale={locale} />
         </Suspense>
       )}
     </div>

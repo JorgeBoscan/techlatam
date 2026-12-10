@@ -70,4 +70,23 @@ describe("URLs", () => {
       logout_uri: "https://e2e.test/",
     });
   });
+
+  it("logoutUrl returns to the page asked for: the exact logout_uri Cognito has registered", () => {
+    const url = new URL(logoutUrl(config, "/es/account-deleted"));
+    expect(url.searchParams.get("logout_uri")).toBe("https://e2e.test/es/account-deleted");
+  });
+
+  it.each([
+    "//evil.example",
+    "https://evil.example/",
+    "es/account-deleted",
+    "/es/sign-in?return=%2Fen%2Ftoday",
+    "/es/x#y",
+    "",
+  ])(
+    "logoutUrl refuses %j as a page: only a local path with no query or fragment can match a registered address",
+    (path) => {
+      expect(() => logoutUrl(config, path)).toThrow();
+    },
+  );
 });

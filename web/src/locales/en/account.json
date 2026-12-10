@@ -30,8 +30,7 @@
   },
   "tabBar": {
     "applications": "Applications",
-    "connectAi": "Connect AI",
-    "menu": "Menu"
+    "connectAi": "Connect AI"
   },
   "menuPanel": {
     "title": "Menu",

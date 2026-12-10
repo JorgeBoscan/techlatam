@@ -2,8 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
-import { PublicFooter } from "@/components/public/footer";
-import { PublicHeader } from "@/components/public/header";
+import { SiteChrome } from "@/components/public/site-chrome";
 import { t } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE, isSupportedLocale, type Locale, localePath } from "@/i18n/locales";
 
@@ -11,11 +10,9 @@ import { BUTTON_PRIMARY, BUTTON_SECONDARY, pageTitleClass } from "./(public)/con
 
 /**
  * The localized 404 (T041, FR-013), from `docs/design/pages/NotFound.dc.html`:
- * eyebrow, heading, body and two buttons ("Go home", "Jobs by country"), inside the full public shell (`PublicHeader`/`PublicFooter`, the
- * same components the rest of `(public)/` uses — this file sits outside
- * that route group, so the shell is composed here by hand rather than
- * inherited from `(public)/layout.tsx`, which only wraps routes actually
- * inside it).
+ * eyebrow, heading, body and two buttons ("Go home", "Jobs by country"), inside `SiteChrome`, the frame of every public
+ * page: the public header signed out, the app header and phone tab bar signed in (v0-38; `(public)/layout.tsx` uses
+ * the same frame, but this file sits outside that route group, so it wraps itself).
  *
  * A Client Component, not a Server Component reading `params`: Next's
  * `not-found.tsx` is never given route params, in any rendering mode —
@@ -64,32 +61,28 @@ export default function NotFound(): React.ReactElement {
   const locale = localeFromPathname(pathname);
   const root = localePath(locale);
   return (
-    <div className="flex min-h-screen flex-col bg-bg text-text">
+    <SiteChrome locale={locale}>
       <title>{t(locale, "content", "notFound.title")}</title>
       <meta name="robots" content="noindex, nofollow" />
-      <PublicHeader locale={locale} />
-      <main id="main-content" className="flex-1">
-        {/* NotFound.dc.html: main padding 40/24 (24/16 on a phone), then one centred column, gap 16, padding 80/0. */}
-        <div className="mx-auto w-full max-w-[1200px] px-4 py-6 leading-[normal] min-[641px]:px-6 min-[641px]:py-10">
-          <div className="flex flex-col items-center gap-4 py-20 text-center">
-            <span className="text-[12px] font-bold tracking-[0.08em] text-accent-text uppercase">
-              {t(locale, "content", "notFound.eyebrow")}
-            </span>
-            <h1 className={pageTitleClass(36)}>{t(locale, "content", "notFound.heading")}</h1>
-            <p className="m-0 text-[16px] leading-[1.6] text-muted">{t(locale, "content", "notFound.body")}</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <a href={root} className={BUTTON_PRIMARY}>
-                {t(locale, "content", "notFound.home")}
-              </a>
-              <a href={`${root}/countries`} className={BUTTON_SECONDARY}>
-                {t(locale, "content", "notFound.countries")}
-              </a>
-            </div>
+      {/* NotFound.dc.html: main padding 40/24 (24/16 on a phone), then one centred column, gap 16, padding 80/0. */}
+      <div className="mx-auto w-full max-w-[1200px] px-4 py-6 leading-[normal] min-[641px]:px-6 min-[641px]:py-10">
+        <div className="flex flex-col items-center gap-4 py-20 text-center">
+          <span className="text-[12px] font-bold tracking-[0.08em] text-accent-text uppercase">
+            {t(locale, "content", "notFound.eyebrow")}
+          </span>
+          <h1 className={pageTitleClass(36)}>{t(locale, "content", "notFound.heading")}</h1>
+          <p className="m-0 text-[16px] leading-[1.6] text-muted">{t(locale, "content", "notFound.body")}</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <a href={root} className={BUTTON_PRIMARY}>
+              {t(locale, "content", "notFound.home")}
+            </a>
+            <a href={`${root}/countries`} className={BUTTON_SECONDARY}>
+              {t(locale, "content", "notFound.countries")}
+            </a>
           </div>
         </div>
-      </main>
-      <PublicFooter locale={locale} />
-    </div>
+      </div>
+    </SiteChrome>
   );
 }
 

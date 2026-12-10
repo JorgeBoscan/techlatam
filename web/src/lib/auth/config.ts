@@ -49,9 +49,15 @@ export function authorizeUrl(config: AuthConfig, params: { state: string; codeCh
   return url.toString();
 }
 
-export function logoutUrl(config: AuthConfig): string {
+/**
+ * The hosted sign-out, then back to `path` on this site. Cognito only accepts a `logout_uri` that matches a registered
+ * address exactly (infra/modules/auth/client.tf), so `path` is a plain local path: no query, no fragment, never a
+ * full address. Anything else throws instead of building an address the hosted UI would refuse or, worse, follow.
+ */
+export function logoutUrl(config: AuthConfig, path = "/"): string {
+  if (!/^\/(?!\/)[^?#]*$/.test(path)) throw new Error("logout path must be a local path without a query or fragment");
   const url = new URL(`https://${config.domain}/logout`);
   url.searchParams.set("client_id", config.clientId);
-  url.searchParams.set("logout_uri", config.logoutUri);
+  url.searchParams.set("logout_uri", config.logoutUri.replace(/\/$/, "") + path);
   return url.toString();
 }
