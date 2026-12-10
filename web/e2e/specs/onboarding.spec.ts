@@ -45,12 +45,31 @@
 // which is true for this build and false for every other one, so this
 // does not change — and does not need to re-enable — `DevRoleSwitch`
 // itself, which stays `null` in the e2e build exactly as T059 requires.
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /** Mirrors `api-mock/role.ts`'s `E2E_ROLE_STORAGE_KEY` — not imported from there, kept self-contained like the rest of this file (see the header comment). */
 const E2E_ROLE_STORAGE_KEY = "tl.e2eRole";
 
 const LOCALES = ["en", "es", "pt"] as const;
+
+/** The profile prompt in a locale: the shared body plus its ending, read from the files the Go server embeds (v0-37). */
+function promptText(locale: (typeof LOCALES)[number], ending: "mcp_end" | "paste_end"): string {
+  const part = (name: string): string =>
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file names in internal/mcpserver, never input
+    readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../../internal/mcpserver",
+        `profile_prompt_${name}.${locale}.txt`,
+      ),
+      "utf8",
+    ).trim();
+  return `${part("body")} ${part(ending)}`;
+}
 const VIEWPORTS: readonly { readonly width: number; readonly height: number; readonly label: string }[] = [
   { width: 360, height: 640, label: "360x640" },
   { width: 390, height: 844, label: "390x844" },
@@ -187,6 +206,9 @@ for (const locale of LOCALES) {
         await expect(panel).toBeVisible();
         await expect(panel.getByRole("heading", { level: 3 })).toHaveCount(3);
         await expect(panel.locator('a[href$="/connect"]')).toHaveCount(0);
+        // The prompt is in the page's language and names set_profile, the same text in every language (v0-37).
+        await expect(page.getByTestId("prompt-box-text")).toHaveText(promptText(locale, "mcp_end"));
+        await expect(page.getByTestId("prompt-box-text")).toContainText("set_profile");
         await assertNoHorizontalScroll(page);
 
         // The assistant has sent nothing yet: Continue stays, says so, and focuses the panel's first control.
@@ -242,6 +264,7 @@ for (const locale of LOCALES) {
 
       // eslint-disable-next-line security/detect-object-injection -- locale: (typeof LOCALES)[number] is a closed three-member union, never external input.
       await page.getByRole("radio", { name: PASTE_METHOD_NAME[locale] }).click();
+      await expect(page.getByTestId("prompt-box-text")).toHaveText(promptText(locale, "paste_end"));
       const paste = page.getByLabel(/json/i);
       await paste.fill(
         JSON.stringify({

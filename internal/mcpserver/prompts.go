@@ -2,9 +2,10 @@ package mcpserver
 
 import (
 	"context"
-	_ "embed" // the profile prompt files
+	"embed"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/google/uuid"
@@ -31,20 +32,47 @@ const (
 	draftApplicationDataTail = "\n</job-data>"
 )
 
-// The profile_from_cv instruction is a shared body plus the MCP ending. The website's paste box shows the same body
-// with its own ending, which asks for the JSON document instead of naming a tool (web/scripts/write-mcp-prompt.ts reads
-// these files at build time): one source, never a copy.
-var (
-	//go:embed profile_prompt_body.txt
-	profilePromptBody string
-	//go:embed profile_prompt_mcp_end.txt
-	profilePromptMCPEnd string
+// The profile_from_cv instruction is a shared body plus the MCP ending, one pair per language. The website's paste box
+// shows the same body with its own ending, which asks for the JSON document instead of naming a tool
+// (web/scripts/write-mcp-prompt.ts reads these files at build time): one source per language, never a copy.
+//
+//go:embed profile_prompt_*.txt
+var profilePromptFiles embed.FS
 
-	profileFromCVText = strings.TrimSpace(profilePromptBody) + " " + strings.TrimSpace(profilePromptMCPEnd)
-)
+// promptLocales are the languages the prompt exists in: the account locales (ARCHITECTURE §12). English is the
+// fallback.
+var promptLocales = []string{"en", "es", "pt"}
+
+// profilePrompts is the MCP text by locale, built at start. A missing file panics here; a test covers every part.
+var profilePrompts = func() map[string]string {
+	read := func(part, locale string) string {
+		data, err := profilePromptFiles.ReadFile("profile_prompt_" + part + "." + locale + ".txt")
+		if err != nil {
+			panic("mcpserver: " + err.Error())
+		}
+
+		return strings.TrimSpace(string(data))
+	}
+
+	out := make(map[string]string, len(promptLocales))
+	for _, loc := range promptLocales {
+		out[loc] = read("body", loc) + " " + read("mcp_end", loc)
+	}
+
+	return out
+}()
 
 // errPrompt is what a prompt that could not be built answers: nothing from the request or the job.
 var errPrompt = errors.New("the prompt could not be built")
+
+// profilePromptFor is the profile_from_cv text for a locale: English for any other value.
+func profilePromptFor(locale string) string {
+	if p, ok := profilePrompts[locale]; ok {
+		return p
+	}
+
+	return profilePrompts["en"]
+}
 
 // RegisterPrompts registers the two prompts. Their instruction text is fixed here; the job's own fields travel in a
 // separate message, as JSON between markers (JSON encoding escapes the angle brackets, so the job text cannot close
@@ -60,11 +88,14 @@ func RegisterPrompts(server *mcp.Server, svc *Services) {
 		Name:        PromptProfileFromCV,
 		Description: "Build a techlatam profile from the CV your assistant holds, then save it with set_profile.",
 	}, func(ctx context.Context, _ *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		if _, ok := auth.FromContext(ctx); !ok {
+		id, ok := auth.FromContext(ctx)
+		if !ok {
 			return nil, errors.New("sign in with a personal access token")
 		}
 
-		return &mcp.GetPromptResult{Messages: []*mcp.PromptMessage{text(profileFromCVText)}}, nil
+		return &mcp.GetPromptResult{
+			Messages: []*mcp.PromptMessage{text(profilePromptFor(t.locale(ctx, id.UserID)))},
+		}, nil
 	})
 
 	server.AddPrompt(&mcp.Prompt{
@@ -73,6 +104,23 @@ func RegisterPrompts(server *mcp.Server, svc *Services) {
 			"The job's fields come as data in a separate message.",
 		Arguments: []*mcp.PromptArgument{{Name: "job_id", Description: "The job's id.", Required: true}},
 	}, t.draftApplication)
+}
+
+// locale is the account's stored language, "en" when it cannot be read: the prompt never fails on the lookup, and the
+// log line carries no user id and no error text from the database.
+func (t *tools) locale(ctx context.Context, userID uuid.UUID) string {
+	if t.svc.UserLocale == nil {
+		return "en"
+	}
+
+	loc, err := t.svc.UserLocale(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "mcp prompt: reading the account language failed; using English")
+
+		return "en"
+	}
+
+	return loc
 }
 
 func text(s string) *mcp.PromptMessage {

@@ -412,3 +412,22 @@ describe("ProfileForm: the paste is checked after the overlay (v0-36, FR-018)", 
     expect((await apiClient.request("/v1/me/profile", "get")).target_titles).toEqual(["Data Engineer"]);
   });
 });
+
+describe("ProfileForm seniority select (v0-37)", () => {
+  it("offers the seven taxonomy levels in order, with their labels", () => {
+    renderForm();
+    const select = screen.getByLabelText<HTMLSelectElement>("Seniority");
+    expect([...select.options].map((o) => o.value)).toEqual([
+      "",
+      "intern",
+      "junior",
+      "mid",
+      "senior",
+      "staff",
+      "principal",
+      "lead",
+    ]);
+    expect([...select.options].map((o) => o.textContent)[1]).toBe("Intern");
+    expect([...select.options].map((o) => o.textContent)[7]).toBe("Lead");
+  });
+});

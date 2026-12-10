@@ -1,4 +1,5 @@
 import { isServedCountry } from "@/components/app/forms/onboarding-options";
+import periodSynonyms from "@/lib/salary-periods.json";
 import type { components } from "@/types/api";
 
 type Profile = components["schemas"]["profile.v1"];
@@ -107,6 +108,24 @@ function mapLocation(profile: Profile, preferences: Preferences): Pick<ProfileFo
   return { country: profile.location?.country ?? preferences.country ?? "", city: profile.location?.city ?? "" };
 }
 
+/** Trimmed, lowercase, single spaces: the first step of the server's canonical forms (profile.canonSpace). */
+function lowerValue(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/** A stored seniority as the select spells it, as the server does (profile.CanonicalSeniority): "Lead / Staff" is staff. */
+function seniorityValue(value: string): string {
+  const v = lowerValue(value).replace(/ ?\/ ?/g, "/");
+  return v === "lead/staff" || v === "staff/lead" ? "staff" : v;
+}
+
+/** A stored period as the select spells it, through the server's synonyms (profile.CanonicalPeriod). */
+function periodValue(value: string): string {
+  const v = lowerValue(value);
+  const entry = Object.entries(periodSynonyms as Record<string, string[]>).find(([, synonyms]) => synonyms.includes(v));
+  return entry ? entry[0] : v;
+}
+
 function mapSalary(
   profile: Profile,
   preferences: Preferences,
@@ -114,7 +133,7 @@ function mapSalary(
   return {
     salaryAmount: orValue(profile.min_salary?.amount, preferences.min_salary?.amount, undefined),
     salaryCurrency: orValue(profile.min_salary?.currency, preferences.min_salary?.currency, "USD"),
-    salaryPeriod: orValue(profile.min_salary?.period, undefined, "month"),
+    salaryPeriod: periodValue(orValue(profile.min_salary?.period, undefined, "month")),
     salaryBasis: orValue(profile.min_salary?.basis, undefined, "gross"),
   };
 }
@@ -124,7 +143,7 @@ export function fromServerData(profile: Profile, preferences: Preferences): Prof
   return {
     ...emptyFormState(),
     targetTitles: orValue(profile.target_titles, preferences.target_titles, []),
-    seniority: orValue(profile.seniority, preferences.seniority, ""),
+    seniority: seniorityValue(orValue(profile.seniority, preferences.seniority, "")),
     yearsExperience: profile.years_experience,
     skills: mapSkills(profile),
     languages: mapLanguages(profile),

@@ -104,6 +104,8 @@ type Services struct {
 	Reports   ReportsService
 	AddedJobs AddedJobsService
 	Schemas   *schema.Validator
+	// UserLocale reads an account's stored language (en, es or pt) for the profile_from_cv prompt. Nil means English.
+	UserLocale func(ctx context.Context, userID uuid.UUID) (string, error)
 }
 
 // tools holds the services for the handlers.

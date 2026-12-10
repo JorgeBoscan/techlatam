@@ -130,11 +130,13 @@
     "length": "Values are limited to {max} characters."
   },
   "seniorityOptions": {
+    "intern": "Intern",
     "junior": "Junior",
     "mid": "Mid",
     "senior": "Senior",
     "staff": "Lead / Staff",
-    "principal": "Principal"
+    "principal": "Principal",
+    "lead": "Lead"
   },
   "errors": {
     "notJson": "That is not valid JSON. Check for a missing or extra comma, quote or bracket.",

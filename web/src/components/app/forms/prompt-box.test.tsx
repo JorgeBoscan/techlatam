@@ -6,14 +6,21 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { stubClipboard } from "@/components/app/tokens/clipboard-test-helper";
+import { SUPPORTED_LOCALES } from "@/i18n/locales";
+import prompts from "@/lib/mcp-prompt.json";
 
 import { PromptBox } from "./prompt-box";
 
-// The MCP profile_from_cv prompt's shared body with the paste ending, read from the files the Go server embeds.
-const part = (name: string): string =>
+// The MCP profile_from_cv prompt's shared body with an ending, per language, read from the files the Go server embeds.
+const part = (name: string, locale: string): string =>
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file names in internal/mcpserver, never input
-  readFileSync(resolve(__dirname, "../../../../../internal/mcpserver", name), "utf8").trim();
-const MCP_PROMPT = `${part("profile_prompt_body.txt")} ${part("profile_prompt_paste_end.txt")}`;
+  readFileSync(
+    resolve(__dirname, "../../../../../internal/mcpserver", `profile_prompt_${name}.${locale}.txt`),
+    "utf8",
+  ).trim();
+const pasteFor = (locale: string): string => `${part("body", locale)} ${part("paste_end", locale)}`;
+const mcpFor = (locale: string): string => `${part("body", locale)} ${part("mcp_end", locale)}`;
+const MCP_PROMPT = pasteFor("en");
 
 describe("PromptBox", () => {
   let restore: (() => void) | undefined;
@@ -33,7 +40,7 @@ describe("PromptBox", () => {
   it("the MCP variant ends with the set_profile call, shows a numbered h3 heading and copies that text", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     restore = stubClipboard(writeText);
-    const mcp = `${part("profile_prompt_body.txt")} ${part("profile_prompt_mcp_end.txt")}`;
+    const mcp = mcpFor("en");
     render(<PromptBox locale="en" variant="mcp" heading="3. Copy the prompt" intro="Paste it into your assistant." />);
     expect(screen.getByRole("heading", { level: 3, name: "3. Copy the prompt" })).not.toBeNull();
     expect(screen.getByTestId("prompt-box-text").textContent).toBe(mcp);
@@ -42,12 +49,39 @@ describe("PromptBox", () => {
     expect(writeText).toHaveBeenCalledWith(mcp);
   });
 
-  it("shows the shared profile prompt with the paste ending, in every locale (the prompt is English only)", () => {
-    for (const locale of ["en", "es", "pt"] as const) {
-      const { unmount } = render(<PromptBox locale={locale} />);
-      expect(screen.getByTestId("prompt-box-text").textContent).toBe(MCP_PROMPT);
-      unmount();
+  it("shows the profile prompt in the page's language, paste and MCP variants, and the three differ", () => {
+    const seen = new Set<string>();
+    for (const locale of SUPPORTED_LOCALES) {
+      for (const [variant, want] of [
+        ["paste", pasteFor(locale)],
+        ["mcp", mcpFor(locale)],
+      ] as const) {
+        const { unmount } = render(<PromptBox locale={locale} variant={variant} />);
+        expect(screen.getByTestId("prompt-box-text").textContent).toBe(want);
+        if (variant === "paste") seen.add(want);
+        unmount();
+      }
     }
+    expect(seen.size).toBe(SUPPORTED_LOCALES.length);
+  });
+
+  it("copies the shown language's text, not the English one", async () => {
+    for (const locale of ["es", "pt"] as const) {
+      const writeText = vi.fn(() => Promise.resolve());
+      const undo = stubClipboard(writeText);
+      const { unmount } = render(<PromptBox locale={locale} variant="mcp" />);
+      await userEvent.click(screen.getByRole("button", { name: /./u }));
+      expect(writeText).toHaveBeenCalledWith(mcpFor(locale));
+      expect(writeText).not.toHaveBeenCalledWith(mcpFor("en"));
+      unmount();
+      undo();
+    }
+  });
+
+  it("the generated file holds exactly the supported locales", () => {
+    expect(Object.keys(prompts).sort((a, b) => a.localeCompare(b))).toEqual(
+      [...SUPPORTED_LOCALES].sort((a, b) => a.localeCompare(b)),
+    );
   });
 
   it("copies the prompt and says Copied for 2 seconds", async () => {

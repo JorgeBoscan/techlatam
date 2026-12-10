@@ -1,0 +1,11 @@
+{
+  "month": [
+    "monthly", "per month", "a month", "mensual", "mensualmente", "por mes", "al mes", "mes",
+    "mensal", "por mês", "ao mês", "mês"
+  ],
+  "year": [
+    "yearly", "annual", "annually", "per year", "a year", "per annum", "anual", "anualmente", "por año", "al año",
+    "año", "por ano", "ao ano", "ano"
+  ],
+  "hour": ["hourly", "per hour", "an hour", "por hora", "a hora", "hora"]
+}

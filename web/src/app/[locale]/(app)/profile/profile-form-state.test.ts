@@ -66,4 +66,28 @@ describe("profile-form-state (T093)", () => {
       false,
     );
   });
+
+  // v0-37: the same mapping as the server (profile.CanonicalSeniority, CanonicalPeriod and salary_periods.json).
+  it.each([
+    ["Lead / Staff", "staff"],
+    ["staff/lead", "staff"],
+    [" Staff  /  Lead ", "staff"],
+    ["Lead", "lead"],
+    [" Mid  Level ", "mid level"],
+  ])("loads the stored seniority %j as %j", (stored, shown) => {
+    expect(fromServerData({ ...EMPTY_PROFILE, seniority: stored }, EMPTY_PREFERENCES).seniority).toBe(shown);
+  });
+
+  it.each([
+    ["Monthly", "month"],
+    ["Mensal", "month"],
+    ["por  mês", "month"],
+    ["Anual", "year"],
+    ["Per Hour", "hour"],
+    ["Month", "month"],
+    ["fortnight", "fortnight"],
+  ])("loads the stored salary period %j as %j", (stored, shown) => {
+    const min_salary = { amount: 1, currency: "USD", period: stored, basis: "gross" as const };
+    expect(fromServerData({ ...EMPTY_PROFILE, min_salary }, EMPTY_PREFERENCES).salaryPeriod).toBe(shown);
+  });
 });

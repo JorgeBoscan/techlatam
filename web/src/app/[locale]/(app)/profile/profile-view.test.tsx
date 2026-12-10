@@ -51,6 +51,83 @@ describe("ProfileView (T093)", () => {
     expect(await screen.findByText(firstTitle)).toBeTruthy();
   });
 
+  // v0-37 (FR-010): an assistant stored the values in another case; the selects still show them as chosen.
+  it("shows a stored 'Senior' and period 'Month' as selected, whatever their case or spacing", async () => {
+    await apiClient.request("/v1/me/profile", "put", {
+      body: {
+        ...USER_PROFILE,
+        seniority: " Senior ",
+        min_salary: { amount: 3000, currency: "USD", period: "Month", basis: "gross" },
+      },
+    });
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const seniority = screen.getByLabelText<HTMLSelectElement>("Seniority");
+    expect(seniority.selectedOptions[0]?.textContent).toBe("Senior");
+    const period = screen.getByLabelText<HTMLSelectElement>("Period");
+    expect(period.value).toBe("month");
+  });
+
+  it("shows a stored 'Lead / Staff' as Lead / Staff and period 'Mensal' as month", async () => {
+    await apiClient.request("/v1/me/profile", "put", {
+      body: {
+        ...USER_PROFILE,
+        seniority: "Lead / Staff",
+        min_salary: { amount: 3000, currency: "USD", period: "Mensal", basis: "gross" },
+      },
+    });
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const seniority = screen.getByLabelText<HTMLSelectElement>("Seniority");
+    expect(seniority.value).toBe("staff");
+    expect(seniority.selectedOptions[0]?.textContent).toBe("Lead / Staff");
+    expect(screen.getByLabelText<HTMLSelectElement>("Period").value).toBe("month");
+  });
+
+  // v0-37 (Q1): all seven taxonomy levels, in taxonomy order, in the Profile page's select.
+  it("offers every taxonomy seniority level in order", async () => {
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const seniority = screen.getByLabelText<HTMLSelectElement>("Seniority");
+    expect([...seniority.options].map((o) => o.value)).toEqual([
+      "",
+      "intern",
+      "junior",
+      "mid",
+      "senior",
+      "staff",
+      "principal",
+      "lead",
+    ]);
+    expect([...seniority.options].map((o) => o.textContent).slice(1)).toEqual([
+      "Intern",
+      "Junior",
+      "Mid",
+      "Senior",
+      "Lead / Staff",
+      "Principal",
+      "Lead",
+    ]);
+  });
+
+  // v0-37 (Q3): a stored currency the select does not list stays selected and is saved unchanged.
+  it("keeps a stored currency the list does not offer, selected and saved", async () => {
+    const user = userEvent.setup();
+    await apiClient.request("/v1/me/profile", "put", {
+      body: { ...USER_PROFILE, min_salary: { amount: 3000, currency: "EUR", period: "month", basis: "gross" } },
+    });
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const currency = screen.getByLabelText<HTMLSelectElement>("Currency");
+    expect(currency.value).toBe("EUR");
+    expect([...currency.options].map((o) => o.value)).toContain("USD");
+
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+    await screen.findByText(/^saved\.$/i);
+    const stored = await apiClient.request("/v1/me/profile", "get");
+    expect(stored.min_salary?.currency).toBe("EUR");
+  });
+
   it("persists an edit and shows it without a reload", async () => {
     const user = userEvent.setup();
     renderProfile();

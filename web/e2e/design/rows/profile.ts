@@ -7,14 +7,27 @@ import type { ScreenRow } from "../lib/rows";
 // `empty` the blank account, whose banner says nothing is saved yet.
 const PROFILE_ROUTE = "/en/profile";
 
-async function ready(page: Page): Promise<void> {
+async function ready(page: Page, route: string = PROFILE_ROUTE): Promise<void> {
   await page.evaluate(() => {
     window.sessionStorage.removeItem("tl.profileDraft");
   });
-  await page.goto(PROFILE_ROUTE);
+  await page.goto(route);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { level: 2, name: "Your profile" })).toBeVisible();
+  const heading =
+    route === PROFILE_ROUTE
+      ? page.getByRole("heading", { level: 2, name: "Your profile" })
+      : page.getByRole("heading", { level: 2 }).first();
+  await expect(heading).toBeVisible();
 }
+
+/** The paste box in es and pt (v0-37): the prompt is in the page's language. */
+const pasteIn =
+  (locale: string, method: string) =>
+  async (page: Page): Promise<void> => {
+    await ready(page, `/${locale}/profile`);
+    await page.getByRole("radio", { name: method }).check();
+    await expect(page.getByTestId("prompt-box")).toBeVisible();
+  };
 
 const row: ScreenRow = {
   screen: "profile",
@@ -48,6 +61,8 @@ const row: ScreenRow = {
         await expect(page.getByTestId("prompt-box")).toBeVisible();
       },
     },
+    { name: "pasteEs", prepare: pasteIn("es", "Pegar perfil") },
+    { name: "pastePt", prepare: pasteIn("pt", "Colar perfil") },
     {
       name: "connect",
       prepare: async (page: Page): Promise<void> => {

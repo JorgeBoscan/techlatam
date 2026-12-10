@@ -19,9 +19,10 @@ export type ServedCountry = NonNullable<NonNullable<components["schemas"]["profi
  * The values match WP06's job fixtures (`api-mock/fixtures/jobs.ts`
  * `SENIORITIES`/`WORK_MODES`) so a preference actually filters the list
  * the stand-in returns; the server normalizes them on save either way
- * (`schemas/profile.v1.json`).
+ * (`schemas/profile.v1.json`). The seniority levels are the taxonomy's seven, in its order (v0-37), and the
+ * profile prompt (`internal/mcpserver/profile_prompt_body.*.txt`) lists the same seven.
  */
-export const SENIORITY_OPTIONS = ["senior", "mid", "staff", "principal", "junior"] as const;
+export const SENIORITY_OPTIONS = ["intern", "junior", "mid", "senior", "staff", "principal", "lead"] as const;
 
 export const WORK_MODE_OPTIONS = ["remote", "hybrid", "onsite"] as const;
 

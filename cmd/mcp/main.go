@@ -19,6 +19,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/addedjobs"
@@ -205,6 +207,15 @@ func withMetadata(cfg *config.Config, gate http.Handler) http.Handler {
 	})
 }
 
+// userLocale reads an account's stored language for the profile_from_cv prompt: one single-row read by primary key.
+func userLocale(q *store.Queries) func(context.Context, uuid.UUID) (string, error) {
+	return func(ctx context.Context, id uuid.UUID) (string, error) {
+		u, err := q.GetUserByID(ctx, pgtype.UUID{Bytes: id, Valid: true})
+
+		return u.Locale, err
+	}
+}
+
 // newServices builds what the tools call. The scoring file comes from the active settings set, read on the first
 // ranking request.
 func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, error) {
@@ -231,6 +242,7 @@ func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, e
 	return &mcpserver.Services{
 		Profiles: profiles, Jobs: jobsSvc, AddedJobs: added, Schemas: validator,
 		Kit: applykit.NewService(jobsSvc, global), Reports: reports.NewService(pool, jobsSvc, global),
+		UserLocale: userLocale(store.New(pool)),
 	}, nil
 }
 

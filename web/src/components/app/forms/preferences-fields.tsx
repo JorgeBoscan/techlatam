@@ -180,6 +180,13 @@ function AmountInput({
   );
 }
 
+/** The offered currencies, plus a stored one the list lacks (EUR, say), so it stays selected and saved (v0-37). */
+function currencyChoices(stored: string): readonly string[] {
+  return stored === "" || (CURRENCY_OPTIONS as readonly string[]).includes(stored)
+    ? CURRENCY_OPTIONS
+    : [...CURRENCY_OPTIONS, stored];
+}
+
 function SalaryRow({ locale, state, onChange, salaryError }: Readonly<PreferencesFieldsProps>): ReactElement {
   return (
     <div className={GRID}>
@@ -198,7 +205,7 @@ function SalaryRow({ locale, state, onChange, salaryError }: Readonly<Preference
             onChange({ salaryCurrency: event.target.value });
           }}
         >
-          {CURRENCY_OPTIONS.map((currency) => (
+          {currencyChoices(state.salaryCurrency).map((currency) => (
             <option key={currency} value={currency}>
               {currency}
             </option>
