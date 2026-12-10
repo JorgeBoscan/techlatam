@@ -25,7 +25,6 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -40,12 +39,6 @@ import (
 // [mcp.StreamableHTTPOptions.MaxRequestBodyBytes]), rejecting an oversized
 // request with 413 before any handler code runs.
 const maxRequestBodyBytes = 1 << 20 // 1 MiB
-
-// sessionIdleTimeout closes a stateful session that has received no
-// request for this long, so an abandoned client connection cannot hold
-// server resources indefinitely. The listener-level read/write/idle/header
-// timeouts belong to cmd/mcp, which owns the net/http.Server.
-const sessionIdleTimeout = 10 * time.Minute
 
 // methodCallTool is the JSON-RPC method of a tool call.
 const methodCallTool = "tools/call"
@@ -127,14 +120,17 @@ func countToolCalls(count func(context.Context)) mcp.Middleware {
 	}
 }
 
-// wrap applies this package's Streamable HTTP transport settings (body
-// size limit, idle session timeout) to server.
+// wrap applies this package's Streamable HTTP transport settings to server: a body size limit, stateless
+// (no Mcp-Session-Id, each request is answered on its own by whichever instance receives it, GET and DELETE
+// answer 405, the server cannot send requests to the client) and JSON responses (one application/json answer,
+// never an event stream). The listener-level read/write/idle/header timeouts belong to cmd/mcp.
 func wrap(server *mcp.Server) http.Handler {
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return server
 	}, &mcp.StreamableHTTPOptions{
 		MaxRequestBodyBytes: maxRequestBodyBytes,
-		SessionTimeout:      sessionIdleTimeout,
+		Stateless:           true,
+		JSONResponse:        true,
 	})
 
 	return handler
