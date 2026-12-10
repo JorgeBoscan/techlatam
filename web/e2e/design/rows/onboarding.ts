@@ -18,6 +18,16 @@ export async function openAsBlankAccount(page: Page, route: string): Promise<voi
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
+/**
+ * Step 1's three required fields (v0-36): a title, a skill and a language, typed as a user would. "español nativo"
+ * matches the language list in every locale.
+ */
+export async function fillRequiredStepOne(page: Page): Promise<void> {
+  await addTags(page, "Target titles", ["Backend Engineer"]);
+  await addTags(page, "Skills", ["Go"]);
+  await addTags(page, "Languages", ["español nativo"]);
+}
+
 /** Types each value into a tag field and presses Enter after it. */
 export async function addTags(page: Page, label: string, tags: string[]): Promise<void> {
   const input = page.getByLabel(label, { exact: true });
@@ -170,6 +180,9 @@ export async function expectColumnPaddingSwitch(page: Page, top: readonly [strin
 // The design page draws its card filled with example data (tags, seniority, years); `filled` types the same into
 // the built form, as a user would. `acctOpen` and `menuOpen` are the shell's (WP02): the header menus the design
 // carries on every page.
+const CONNECT_CARD = "Connect your AI";
+const SUBMIT_ID = "profile-submit";
+const PASTE_CARD = "Paste a profile";
 const blankAccount = (page: Page): Promise<void> => openAsBlankAccount(page, "/en/onboarding");
 
 const row: ScreenRow = {
@@ -192,11 +205,70 @@ const row: ScreenRow = {
       },
     },
     {
+      // Continue pressed on the empty form: each required field names itself (E, `Field` error look), focus on the first.
+      name: "requiredErrors",
+      prepare: async (page: Page): Promise<void> => {
+        await blankAccount(page);
+        await page.getByTestId(SUBMIT_ID).click();
+        await expect(page.getByText("Add at least one target title.")).toBeVisible();
+        await page.evaluate(() => {
+          window.scrollTo(0, 0);
+        });
+      },
+    },
+    {
+      // No render shows the connect panel (v0-36): stacked cards, numbered h3 steps, built from the design system.
+      name: "connectIdle",
+      prepare: async (page: Page): Promise<void> => {
+        await blankAccount(page);
+        await page.getByRole("radio", { name: CONNECT_CARD }).check();
+        await expect(page.getByTestId("connect-panel")).toBeVisible();
+      },
+    },
+    {
+      name: "connectTokenCreated",
+      prepare: async (page: Page): Promise<void> => {
+        await blankAccount(page);
+        await page.getByRole("radio", { name: CONNECT_CARD }).check();
+        await page.getByTestId("token-name").fill("Claude on my laptop");
+        await page.getByTestId("token-submit").click();
+        await expect(page.getByTestId("token-value")).toBeVisible();
+      },
+    },
+    {
+      // Continue with no profile from the assistant: the alert under the panel (discard dialog's pattern).
+      name: "connectError",
+      prepare: async (page: Page): Promise<void> => {
+        await blankAccount(page);
+        await page.getByRole("radio", { name: CONNECT_CARD }).check();
+        await page.getByTestId(SUBMIT_ID).click();
+        await expect(page.getByTestId("connect-panel")).toHaveAttribute("aria-invalid", "true");
+      },
+    },
+    {
+      // A CV-only paste on an empty account: the refusal names the missing preferences.
+      name: "pasteRefused",
+      prepare: async (page: Page): Promise<void> => {
+        await blankAccount(page);
+        await page.getByRole("radio", { name: PASTE_CARD }).check();
+        await page.getByLabel("Your profile as JSON").fill(
+          JSON.stringify({
+            schema: "profile.v1",
+            target_titles: ["Backend Engineer"],
+            skills: [{ name: "Go" }],
+            languages: [{ code: "es", level: "native" }],
+          }),
+        );
+        await page.getByTestId(SUBMIT_ID).click();
+        await expect(page.getByTestId("profile-issues")).toBeVisible();
+      },
+    },
+    {
       name: "pasteSelected",
       prepare: async (page: Page): Promise<void> => {
         await blankAccount(page);
-        await page.getByRole("radio", { name: "Paste a profile" }).check();
-        await expect(page.getByRole("radio", { name: "Paste a profile" })).toBeChecked();
+        await page.getByRole("radio", { name: PASTE_CARD }).check();
+        await expect(page.getByRole("radio", { name: PASTE_CARD })).toBeChecked();
       },
     },
   ],

@@ -11,6 +11,7 @@ import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 import { TodayView } from "./today-view";
 
 const pushMock = vi.fn();
+const replaceMock = vi.fn();
 
 // The admin seed's own fixture reserves `role_family=design&seniority=staff`
 // to match zero jobs (job-list.test.tsx uses the same trick) — that, plus
@@ -22,7 +23,7 @@ const EMPTY_AND_INCOMPLETE_SEARCH = "role_family=design&seniority=staff";
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en/today",
   useSearchParams: () => new URLSearchParams(EMPTY_AND_INCOMPLETE_SEARCH),
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, replace: replaceMock }),
   useParams: () => ({ locale: "en" }),
 }));
 
@@ -40,6 +41,7 @@ beforeEach(() => {
   setMockLatencyMs(0);
   setMockRole("admin");
   pushMock.mockClear();
+  replaceMock.mockClear();
   stubViewport(false);
 });
 
@@ -48,22 +50,20 @@ afterEach(() => {
 });
 
 /**
- * TodayEmpty.dc.html "State: no profile yet": an empty list for an account without a profile (FR-031) shows the
- * design's card, with "Set up profile" (onboarding) and "Connect your AI", in each language.
+ * FR-012: an account without a complete profile never sees Today's list or an error. It is sent to onboarding step 1
+ * (the old "Set up your profile" card is replaced by this redirect), in each language.
  */
-describe("TodayView — the no-profile card (FR-031, TodayEmpty.dc.html)", () => {
-  it.each([
-    ["en", "Set up your profile to see jobs", "Set up profile", "Connect your AI"],
-    ["es", "Configura tu perfil para ver empleos", "Configurar perfil", "Conecta tu IA"],
-    ["pt", "Configure seu perfil para ver vagas", "Configurar perfil", "Conecte sua IA"],
-  ] as const)("renders the card, its two buttons and their links (%s)", async (locale, title, setUp, connect) => {
-    renderToday(locale);
-    await waitFor(() => {
-      expect(screen.getByTestId("profile-incomplete-slot")).not.toBeNull();
-    });
-
-    expect(screen.getByRole("heading", { name: title, level: 2 })).not.toBeNull();
-    expect(screen.getByRole("link", { name: setUp }).getAttribute("href")).toBe(`/${locale}/onboarding`);
-    expect(screen.getByRole("link", { name: connect }).getAttribute("href")).toBe(`/${locale}/connect`);
-  });
+describe("TodayView — no complete profile (FR-012)", () => {
+  it.each(["en", "es", "pt"] as const)(
+    "replaces to /%s/onboarding and paints no list, card or error",
+    async (locale) => {
+      renderToday(locale);
+      await waitFor(() => {
+        expect(replaceMock).toHaveBeenCalledWith(`/${locale}/onboarding`);
+      });
+      expect(screen.queryByTestId("profile-incomplete-slot")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByRole("article")).toBeNull();
+    },
+  );
 });

@@ -1,6 +1,7 @@
 import type { components } from "@/types/api";
 
 import { COUNTRY_OPTIONS } from "./onboarding-options";
+import { missingPointers, overlayPaste, pointerField } from "./required-profile";
 
 export type Profile = components["schemas"]["profile.v1"];
 
@@ -87,7 +88,8 @@ export type IssueCode =
   | "badBasis"
   | "serverRefused"
   | "serverRefusedRoot"
-  | "missingLanguageField";
+  | "missingLanguageField"
+  | "missing";
 
 export interface ProfileIssue {
   readonly code: IssueCode;
@@ -313,9 +315,22 @@ export function validateProfileDocument(input: unknown): ProfileValidation {
 }
 
 /**
+ * A pasted document that passed `profile.v1`, checked against the required set the way the server checks `set_profile`
+ * (v0-36): overlaid on what the account already holds (`overlayPaste`), then every required field still missing is one
+ * `missing` issue. Nothing is saved when any is reported. `stored` is `undefined` while the account's profile loads,
+ * which reads as an empty one.
+ */
+export function requireCompleteProfile(result: ProfileValidation, stored: Profile | undefined): ProfileValidation {
+  if (!result.ok) return result;
+  const missing = missingPointers(overlayPaste(stored, result.profile));
+  if (missing.length === 0) return result;
+  return { ok: false, issues: missing.map((pointer) => ({ code: "missing", field: pointerField(pointer) })) };
+}
+
+/**
  * Parses and validates a pasted document. "This is not JSON" and "this
  * JSON is not a profile" are kept apart on purpose — they are different
- * problems with different fixes (T065 edge case).
+ * problems with different fixes (T065 edge case). The required set is a separate step: `requireCompleteProfile`.
  */
 export function parseProfilePaste(raw: string): ProfileValidation {
   if (raw.length > MAX_PASTE_CHARS) {

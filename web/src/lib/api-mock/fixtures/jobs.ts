@@ -1,4 +1,5 @@
 import { t } from "@/i18n/dictionaries";
+import { canonicalWorkMode } from "@/lib/api-mock/work-mode";
 import {
   EMPLOYMENT_TYPES,
   type EmploymentType,
@@ -179,7 +180,8 @@ function languagesFor(index: number): Language[] {
 }
 
 function buildRecord(index: number): JobRecord {
-  const workMode = at(WORK_MODES, index % WORK_MODES.length);
+  // Canonical whatever spelling the web taxonomy uses ("on_site" or "onsite"): the API only ever returns "onsite".
+  const workMode = canonicalWorkMode(at(WORK_MODES, index % WORK_MODES.length)) as WorkMode;
   const employmentType = at(EMPLOYMENT_TYPES, index % EMPLOYMENT_TYPES.length);
   const roleFamily = at(ROLE_FAMILIES, index % ROLE_FAMILIES.length);
   const seniority = seniorityFor(index, roleFamily);
@@ -191,10 +193,10 @@ function buildRecord(index: number): JobRecord {
     id: jobId(index),
     title: `${seniority} ${roleFamily} role #${String(index)}`,
     company,
-    summary: `A ${workMode.replace("_", "-")} ${roleFamily} position for a ${seniority} candidate (fixture #${String(index)}).`,
+    summary: `A ${workMode} ${roleFamily} position for a ${seniority} candidate (fixture #${String(index)}).`,
     source: source(index),
     analysis: analysis(index, hasSalary),
-    work_mode: workMode === "on_site" ? "onsite" : workMode,
+    work_mode: workMode,
     eligibility: at(ELIGIBILITIES, index % ELIGIBILITIES.length),
   };
   // Like the real API, a fact the posting doesn't give is absent, not empty.

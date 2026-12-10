@@ -23,7 +23,7 @@
       "legend": "Work mode",
       "remote": "Remote",
       "hybrid": "Hybrid",
-      "on_site": "On-site"
+      "onsite": "On-site"
     },
     "roleFamily": {
       "legend": "Role family",

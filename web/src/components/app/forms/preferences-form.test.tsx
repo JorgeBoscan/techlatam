@@ -16,6 +16,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
+/** The two required fields of step 2 (v0-36): the country, and at least one work mode (Remote if none is ticked). */
+async function fillRequired(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+  const remote = screen.getByRole<HTMLInputElement>("checkbox", { name: "Remote" });
+  if (!remote.checked) await user.click(remote);
+}
+
 function renderForm() {
   const client = new QueryClient();
   return render(
@@ -58,25 +65,55 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     expect(screen.getByRole("group", { name: "Employment types" })).not.toBeNull();
   });
 
-  it("requires the country you live in: without one it explains why, saves nothing and does not move on", async () => {
+  it("requires the country and a work mode: it says why, focuses the first, saves nothing and does not move on", async () => {
     const user = userEvent.setup();
     renderForm();
 
     expect(screen.queryByRole("alert")).toBeNull();
     await user.click(screen.getByTestId("preferences-submit"));
 
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toBe("Choose the country you live in.");
-    expect(screen.getByLabelText("Country you live in").getAttribute("aria-invalid")).toBe("true");
+    const country = screen.getByLabelText("Country you live in");
+    const group = screen.getByRole("group", { name: "Work modes" });
+    expect((await screen.findByText("Choose the country you live in.")).getAttribute("role")).toBe("alert");
+    expect(country.getAttribute("aria-invalid")).toBe("true");
+    // The work-mode error is danger text under the group with aria-invalid on the group, and no outline (D4).
+    const modesAlert = screen.getByText("Choose at least one work mode.");
+    expect(modesAlert.getAttribute("role")).toBe("alert");
+    expect(modesAlert.className).toContain("text-danger");
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(group.getAttribute("aria-describedby")).toBe(modesAlert.id);
+    expect(group.className).not.toMatch(/outline|border-danger|ring/);
+    expect(document.activeElement).toBe(country);
     expect(pushMock).not.toHaveBeenCalled();
     expect((await apiClient.request("/v1/me", "get")).onboarding.has_preferences).toBe(false);
 
-    await user.selectOptions(screen.getByLabelText("Country you live in"), "MX");
-    expect(screen.queryByRole("alert")).toBeNull();
+    await user.selectOptions(country, "MX");
+    expect(screen.queryByText("Choose the country you live in.")).toBeNull();
+    await user.click(screen.getByTestId("preferences-submit"));
+    // Only the work mode is left: the focus moves to the group's first checkbox.
+    expect(document.activeElement).toBe(screen.getByRole("checkbox", { name: "Remote" }));
+    expect(pushMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("checkbox", { name: "Remote" }));
+    expect(screen.queryByText("Choose at least one work mode.")).toBeNull();
+    expect(group.getAttribute("aria-invalid")).toBeNull();
     await user.click(screen.getByTestId("preferences-submit"));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
     });
+  });
+
+  it("sends On-site as onsite, the value the server and the filters use (FR-021)", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await user.click(screen.getByRole("checkbox", { name: "On-site" }));
+    await user.click(screen.getByTestId("preferences-submit"));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
+    });
+    expect((await apiClient.request("/v1/me/preferences", "get")).work_modes).toEqual(["onsite"]);
   });
 
   it("removes an exclusion by keyboard, one value at a time", async () => {
@@ -108,7 +145,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     renderForm();
 
     await user.type(screen.getByLabelText("Minimum salary"), "lots");
-    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await fillRequired(user);
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
@@ -121,7 +158,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     renderForm();
 
     await user.type(screen.getByLabelText("Minimum salary"), "99999999");
-    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await fillRequired(user);
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
@@ -146,7 +183,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
         expect(screen.getByRole<HTMLInputElement>("checkbox", { name: box }).checked).toBe(!expected);
       });
       await user.click(screen.getByRole("checkbox", { name: box }));
-      await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+      await fillRequired(user);
       await user.click(screen.getByTestId("preferences-submit"));
       await waitFor(() => {
         expect(pushMock).toHaveBeenCalledTimes(1);
@@ -209,7 +246,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
 
     await user.type(screen.getByLabelText("Exclude jobs mentioning (optional)"), "PHP{Enter}crypto{Enter}");
     await user.type(screen.getByLabelText("City (for hybrid and on-site jobs)"), "Lima");
-    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await fillRequired(user);
     await user.click(screen.getByTestId("preferences-submit"));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
@@ -224,7 +261,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     renderForm();
     setMockRouteFailure("PUT /v1/me/preferences", { status: 500, code: "internal" });
 
-    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await fillRequired(user);
     await user.click(screen.getByTestId("preferences-submit"));
 
     const alert = await screen.findByRole("alert");
@@ -236,7 +273,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await fillRequired(user);
     await user.click(screen.getByTestId("preferences-submit"));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
@@ -244,6 +281,8 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     expect((await apiClient.request("/v1/me", "get")).onboarding).toEqual({
       has_profile: false,
       has_preferences: true,
+      profile_source: null,
+      profile_complete: false,
     });
   });
 
@@ -259,7 +298,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await fillRequired(user);
     await user.click(screen.getByTestId("preferences-submit"));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
@@ -285,7 +324,7 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     );
 
     renderForm();
-    await user.selectOptions(screen.getByLabelText("Country you live in"), "CL");
+    await fillRequired(user);
     await user.click(screen.getByTestId("preferences-submit"));
 
     await waitFor(() => {
@@ -301,9 +340,10 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
     invalidateSpy.mockRestore();
   });
 
-  it("goes back to step 1 (as an edit, so the resume redirect leaves it there) and skips to Today without saving", () => {
+  it("goes back to step 1 as an edit, so the resume redirect leaves it there; there is no Skip for now (D5)", () => {
     renderForm();
     expect(screen.getByTestId("preferences-back").getAttribute("href")).toBe("/en/onboarding?edit=1");
-    expect(screen.getByTestId("preferences-skip").getAttribute("href")).toBe("/en/today");
+    expect(screen.queryByTestId("preferences-skip")).toBeNull();
+    expect(screen.queryByText("Skip for now")).toBeNull();
   });
 });

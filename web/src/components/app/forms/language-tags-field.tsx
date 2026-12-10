@@ -16,6 +16,8 @@ interface LanguageTagsFieldProps {
   description: string;
   value: readonly LanguageEntry[];
   onChange: (next: LanguageEntry[]) => void;
+  /** Shown under the field, with `aria-invalid` and the danger border (a required field left empty). */
+  error?: string | undefined;
 }
 
 /**
@@ -30,6 +32,7 @@ export function LanguageTagsField({
   description,
   value,
   onChange,
+  error,
 }: Readonly<LanguageTagsFieldProps>): ReactElement {
   function handleChange(next: string[]): void {
     const entries: LanguageEntry[] = [];
@@ -46,6 +49,7 @@ export function LanguageTagsField({
     <TagInput
       label={label}
       description={description}
+      error={error}
       placeholder={t(locale, "onboarding", "profile.languagesPlaceholder")}
       value={value.map((entry) => formatLanguageTag(locale, entry))}
       onChange={handleChange}

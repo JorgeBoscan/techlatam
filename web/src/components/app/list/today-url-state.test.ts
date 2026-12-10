@@ -36,6 +36,14 @@ describe("todayStateToSearch / parseTodayUrlState (T071/T073 — survives a relo
   });
 });
 
+describe("the on-site work mode (FR-021)", () => {
+  it("maps an old ?work_mode=on_site link to onsite and writes onsite back", () => {
+    const parsed = parseTodayUrlState(new URLSearchParams("work_mode=remote,on_site"));
+    expect(parsed.filters.workMode).toEqual(["remote", "onsite"]);
+    expect(todayStateToSearch(parsed)).toContain("work_mode=remote%2Consite");
+  });
+});
+
 describe("todayStateKey", () => {
   it("is order-insensitive for every facet array, like keys.ts's own normalisation", () => {
     const a: TodayState = {

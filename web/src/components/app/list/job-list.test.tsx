@@ -3,14 +3,30 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type * as Navigation from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { apiClient } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
+import { USER_PREFERENCES, USER_PROFILE } from "@/lib/api-mock/fixtures/users";
 
 import { JobList } from "./job-list";
 import { stubViewport } from "./stub-viewport";
 import { DEFAULT_TODAY_STATE, EMPTY_FACET_FILTERS, type TodayState } from "./types";
 import type { TodayListStateApi } from "./use-today-list-state";
+
+const replaceMock = vi.fn();
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof Navigation>()),
+  useRouter: () => ({ replace: replaceMock }),
+}));
+
+/** The admin seed has no profile; this gives it a complete one and still no saved or applied statuses. */
+async function giveAdminACompleteProfile(): Promise<void> {
+  setMockRole("admin");
+  await apiClient.request("/v1/me/profile", "put", { body: USER_PROFILE });
+  await apiClient.request("/v1/me/preferences", "put", { body: USER_PREFERENCES });
+}
 
 /**
  * `jsdom` has no `IntersectionObserver` (T074 edge case) — stubbed here,
@@ -80,6 +96,7 @@ function renderJobList(initial: TodayState = DEFAULT_TODAY_STATE) {
 }
 
 beforeEach(() => {
+  replaceMock.mockClear();
   resetMockState();
   setMockLatencyMs(0);
   FakeIntersectionObserver.instances.length = 0;
@@ -108,7 +125,7 @@ describe("JobList — empty states (Review Guidance #2/#3)", () => {
     // The default ("user") seed has one job pre-saved (fixtures/users.ts,
     // USER_INITIAL_STATUSES) precisely so other tests can exercise a
     // populated Saved tab — the admin seed starts with no statuses at all.
-    setMockRole("admin");
+    await giveAdminACompleteProfile();
     renderJobList({ ...DEFAULT_TODAY_STATE, tab: "saved" });
     await waitFor(() => {
       expect(screen.getByText("Nothing saved yet")).not.toBeNull();
@@ -128,23 +145,25 @@ describe("JobList — empty states (Review Guidance #2/#3)", () => {
     expect(screen.getAllByText(/Design/).length).toBeGreaterThan(0);
   });
 
-  it("no profile at all (admin seed), primary empty, explains the missing profile — outranking no-jobs-at-all/no-matches", async () => {
+  it("no complete profile (admin seed): goes to onboarding and paints neither the list nor an error (FR-012)", async () => {
     setMockRole("admin");
-    // The admin seed has no saved/applied statuses at all, so every job
-    // counts as "new" (matchesStatusTab) — a facet combination the
-    // fixture reserves to match nothing is what makes the primary query
-    // empty here; derive-list-state.ts's precedence then has
-    // `!onboardingDone` win before the filters-vs-baseline check is even
-    // reached (its own test file covers that precedence directly too).
-    renderJobList({
-      ...DEFAULT_TODAY_STATE,
-      tab: "all",
-      filters: { ...EMPTY_FACET_FILTERS, roleFamily: ["design"], seniority: ["staff"] },
-    });
+    renderJobList();
     await waitFor(() => {
-      expect(screen.getByTestId("profile-incomplete-slot")).not.toBeNull();
+      expect(replaceMock).toHaveBeenCalledWith("/en/onboarding");
     });
-    expect(screen.queryByText(/the list fills in/i)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(screen.queryByTestId("profile-incomplete-slot")).toBeNull();
+  });
+
+  it("a 409 profile_required (stale session) goes to onboarding too, with no error", async () => {
+    await giveAdminACompleteProfile();
+    setMockRouteFailure("GET /v1/jobs", { status: 409, code: "profile_required" });
+    renderJobList();
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith("/en/onboarding");
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -188,7 +207,7 @@ describe("JobList — tabs (T071)", () => {
   });
 
   it("switching tabs calls the state API's setTab, not a router/navigation call", async () => {
-    setMockRole("admin");
+    await giveAdminACompleteProfile();
     const { setTab } = renderJobList();
     await waitFor(() => {
       expect(screen.getAllByRole("article").length).toBeGreaterThan(0);
@@ -202,7 +221,7 @@ describe("JobList — tabs (T071)", () => {
   });
 
   it("returning to a previously-viewed tab renders its jobs from cache — no loading skeleton flash", async () => {
-    setMockRole("admin");
+    await giveAdminACompleteProfile();
     const { setTab } = renderJobList();
     await waitFor(() => {
       expect(screen.getAllByRole("article").length).toBeGreaterThan(0);

@@ -23,26 +23,10 @@ async function closeEveryJob(page: Page): Promise<void> {
 }
 
 test.describe("State: no profile yet", () => {
-  test("shows the card with Set up profile and Connect your AI, each going where the design sends it", async ({
-    page,
-  }) => {
+  test("a blank account is sent to onboarding and never shown the card (v0-36)", async ({ page }) => {
     await blankAccount(page);
-    await expect(page.getByRole("heading", { name: "Set up your profile to see jobs", level: 2 })).toBeVisible();
-    await expect(page.getByText("We rank jobs against your profile. It takes about 3 minutes")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Set up profile" })).toHaveAttribute("href", "/en/onboarding");
-    await expect(
-      page.getByTestId("profile-incomplete-slot").getByRole("link", { name: "Connect your AI" }),
-    ).toHaveAttribute("href", "/en/connect");
-    await page.getByRole("link", { name: "Set up profile" }).click();
-    await expect(page).toHaveURL(/\/en\/onboarding/);
-  });
-
-  test("the buttons are 48 px high with radius 12 (as drawn)", async ({ page }) => {
-    await blankAccount(page);
-    const button = page.getByRole("link", { name: "Set up profile" });
-    const box = await button.boundingBox();
-    expect(Math.round(box?.height ?? 0)).toBe(48);
-    expect(await button.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("12px");
+    await expect(page).toHaveURL(/\/en\/onboarding$/);
+    await expect(page.getByRole("heading", { name: "Set up your profile to see jobs" })).toHaveCount(0);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   setMockLatencyMs,
   setMockRole,
   setMockRouteFailure,
+  simulateMockSetProfile,
 } from "@/lib/api-mock";
 import {
   ADVERSARIAL_TEXT_JOB_ID,
@@ -16,6 +17,10 @@ import {
   LONG_TITLE_JOB_ID,
   NO_SUMMARY_NO_ANALYSIS_JOB_ID,
 } from "@/lib/api-mock/fixtures/jobs";
+import { missingPointers, REQUIRED_POINTERS } from "@/lib/api-mock/profile-rules";
+import { canonicalWorkMode } from "@/lib/api-mock/work-mode";
+
+import setProfileSchema from "../../../../schemas/mcp/set_profile.input.json";
 
 beforeEach(() => {
   resetMockState();
@@ -195,7 +200,7 @@ describe("job fixtures (T028)", () => {
 
   it("returns something for every filter value the UI offers, and nothing for the reserved empty combination", async () => {
     const byMode = (await mockTransport.request("/v1/jobs", "get", {
-      params: { query: { work_mode: ["on_site"] } },
+      params: { query: { work_mode: ["onsite"] } },
     })) as { jobs: unknown[] };
     expect(byMode.jobs.length).toBeGreaterThan(0);
 
@@ -243,5 +248,187 @@ describe("the stand-in's waitlist place (WP16)", () => {
     await mockTransport.request("/v1/me/preferences", "put", { body: { include_no_salary: false } });
     const salaried = (await mockTransport.request("/v1/jobs", "get", {})) as { total: number };
     expect(salaried.total).toBeLessThan(first.total);
+  });
+});
+
+interface Onboarding {
+  has_profile: boolean;
+  has_preferences: boolean;
+  profile_source: string | null;
+  profile_complete: boolean;
+}
+const COMPLETE_BODY = {
+  schema: "profile.v1",
+  target_titles: ["Backend Engineer"],
+  skills: [{ name: "Go" }],
+  languages: [{ code: "en", level: "B2" }],
+  location: { country: "CL" },
+  work_modes: ["remote"],
+};
+const onboarding = async (): Promise<Onboarding> =>
+  ((await mockTransport.request("/v1/me", "get")) as { onboarding: Onboarding }).onboarding;
+const putProfile = (body: object, source?: "paste") =>
+  mockTransport.request("/v1/me/profile", "put", {
+    body: body as never,
+    ...(source ? { params: { query: { source } } } : {}),
+  });
+
+describe("the required profile set and the profile source (v0-36)", () => {
+  it("reads the required list from the schema file, never from a copy", () => {
+    // the generated copy (scripts/write-required-profile.ts) must equal the schema keyword: fails on any drift
+    expect(REQUIRED_POINTERS).toEqual(setProfileSchema["x-required-profile"]);
+    expect(REQUIRED_POINTERS.length).toBeGreaterThan(0);
+    expect(missingPointers({ schema: "profile.v1" } as never)).toEqual(REQUIRED_POINTERS);
+  });
+
+  it("reports source and completeness: seeded user, blank admin, form, paste", async () => {
+    expect(await onboarding()).toMatchObject({ profile_source: "form", profile_complete: true });
+
+    setMockRole("admin");
+    expect(await onboarding()).toMatchObject({ has_profile: false, profile_source: null, profile_complete: false });
+
+    await putProfile({ schema: "profile.v1", target_titles: ["Dev"], skills: [{ name: "Go" }] });
+    expect(await onboarding()).toMatchObject({ profile_source: "form", profile_complete: false });
+  });
+
+  it("source=paste refuses an incomplete result with 422 naming every missing pointer, and stores nothing", async () => {
+    setMockRole("admin");
+    const refused = await putProfile(
+      { schema: "profile.v1", target_titles: ["Dev"], skills: [{ name: "Go" }] },
+      "paste",
+    ).catch((e: unknown) => e as { status: number; code: string; body: { error: { fields: string[] } } });
+    expect(refused).toMatchObject({ status: 422, code: "invalid_profile" });
+    expect((refused as { body: { error: { fields: string[] } } }).body.error.fields).toEqual([
+      "/location/country",
+      "/work_modes",
+      "/languages",
+    ]);
+    expect((await onboarding()).has_profile).toBe(false);
+
+    await putProfile(
+      {
+        schema: "profile.v1",
+        target_titles: ["Dev"],
+        skills: [{ name: "Go" }],
+        languages: [{ code: "en", level: "B2" }],
+        location: { country: "CL" },
+        work_modes: ["remote"],
+      },
+      "paste",
+    );
+    expect(await onboarding()).toMatchObject({ profile_source: "paste", profile_complete: true });
+  });
+
+  it("a paste without preferences keeps the stored ones, like set_profile", async () => {
+    await putProfile(
+      {
+        schema: "profile.v1",
+        target_titles: ["Dev"],
+        skills: [{ name: "Go" }],
+        languages: [{ code: "en", level: "B2" }],
+      },
+      "paste",
+    );
+    const stored = (await mockTransport.request("/v1/me/profile", "get")) as { location?: { country?: string } };
+    expect(stored.location?.country).toBe("CO");
+  });
+
+  it("a save without source keeps the stored source; step 1 sends form explicitly", async () => {
+    setMockRole("admin");
+    simulateMockSetProfile();
+    await putProfile({ ...COMPLETE_BODY, target_titles: ["Dev"] });
+    expect(await onboarding()).toMatchObject({ profile_source: "mcp" });
+    await mockTransport.request("/v1/me/profile", "put", {
+      body: COMPLETE_BODY as never,
+      params: { query: { source: "form" } },
+    });
+    expect(await onboarding()).toMatchObject({ profile_source: "form" });
+  });
+
+  it("the e2e hook simulates an assistant's set_profile: complete, source mcp", async () => {
+    setMockRole("admin");
+    simulateMockSetProfile();
+    expect(await onboarding()).toMatchObject({ has_profile: true, profile_source: "mcp", profile_complete: true });
+  });
+});
+
+describe("the mock seeds, the complete-never-incomplete rule and canonical work modes (v0-36)", () => {
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it("the profile-saved seed is step 1 only: titles, skills and languages, no location, no work modes", async () => {
+    window.sessionStorage.setItem("tl.mockProfileSaved.admin", "1");
+    resetMockState();
+    setMockRole("admin");
+    expect(await onboarding()).toMatchObject({ has_profile: true, has_preferences: false, profile_complete: false });
+    const stored = (await mockTransport.request("/v1/me/profile", "get")) as Record<string, unknown>;
+    expect(stored).toHaveProperty("target_titles");
+    expect(stored).toHaveProperty("skills");
+    expect(stored).toHaveProperty("languages");
+    expect(stored).not.toHaveProperty("location");
+    expect(stored).not.toHaveProperty("work_modes");
+  });
+
+  it("the profile-complete seed is a finished onboarding", async () => {
+    window.sessionStorage.setItem("tl.mockProfileComplete.admin", "1");
+    resetMockState();
+    setMockRole("admin");
+    expect(await onboarding()).toMatchObject({ has_preferences: true, profile_source: "form", profile_complete: true });
+  });
+
+  it("refuses a write that would turn a complete profile into an incomplete one, from any path, and stores nothing", async () => {
+    const refusals = [
+      () => putProfile({ ...COMPLETE_BODY, skills: [] }),
+      () => putProfile({ ...COMPLETE_BODY, location: {} }),
+      () => mockTransport.request("/v1/me/preferences", "put", { body: { work_modes: [] } }),
+    ];
+    for (const attempt of refusals) {
+      const refused = (await attempt().catch((e: unknown) => e)) as {
+        status?: number;
+        body?: { error: { fields: string[] } };
+      };
+      expect(refused.status).toBe(422);
+      expect(refused.body?.error.fields.length).toBeGreaterThan(0);
+    }
+    expect(await onboarding()).toMatchObject({ profile_complete: true });
+    const stored = (await mockTransport.request("/v1/me/profile", "get")) as {
+      skills: unknown[];
+      work_modes: string[];
+    };
+    expect(stored.skills.length).toBeGreaterThan(0);
+    expect(stored.work_modes.length).toBeGreaterThan(0);
+  });
+
+  it("still lets an incomplete profile save its halves (onboarding steps 1 and 2)", async () => {
+    window.sessionStorage.setItem("tl.mockProfileSaved.admin", "1");
+    resetMockState();
+    setMockRole("admin");
+    await mockTransport.request("/v1/me/preferences", "put", { body: { country: "CL" } });
+    expect(await onboarding()).toMatchObject({ profile_complete: false });
+    await mockTransport.request("/v1/me/preferences", "put", { body: { work_modes: ["Remote"] } });
+    expect(await onboarding()).toMatchObject({ profile_complete: true });
+  });
+
+  it("stores work modes canonical on every write path", async () => {
+    expect(canonicalWorkMode("On Site")).toBe("onsite");
+    expect(canonicalWorkMode("on_site")).toBe("onsite");
+    expect(canonicalWorkMode("ON-SITE")).toBe("onsite");
+    expect(canonicalWorkMode(" Hy brid ")).toBe("hybrid");
+    expect(canonicalWorkMode("REMOTE")).toBe("remote");
+    expect(canonicalWorkMode("Part Time")).toBe("part time");
+    // Only space, hyphen and underscore are ignored, as on the server: a tab is not.
+    expect(canonicalWorkMode("on\tsite")).toBe("on\tsite");
+
+    await putProfile({ ...COMPLETE_BODY, work_modes: ["ON_SITE", "on-site", "Remote"] });
+    const afterProfile = (await mockTransport.request("/v1/me/profile", "get")) as { work_modes: string[] };
+    expect(afterProfile.work_modes).toEqual(["onsite", "remote"]);
+
+    const saved = (await mockTransport.request("/v1/me/preferences", "put", {
+      body: { work_modes: ["on site", "HYBRID"] },
+    })) as { work_modes: string[] };
+    expect(saved.work_modes).toEqual(["onsite", "hybrid"]);
+    const afterPrefs = (await mockTransport.request("/v1/me/profile", "get")) as { work_modes: string[] };
+    expect(afterPrefs.work_modes).toEqual(["onsite", "hybrid"]);
   });
 });

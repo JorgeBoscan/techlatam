@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { addTags, openAsBlankAccount } from "../rows/onboarding";
+import { expectNoAccessibilityViolations } from "../../helpers";
+import { addTags, fillRequiredStepOne, openAsBlankAccount } from "../rows/onboarding";
 import {
   computed,
   expectColumnPaddingSwitch,
@@ -13,7 +14,8 @@ import {
 } from "../rows/onboarding";
 
 // Interactions of docs/design/pages/Onboarding.dc.html (step 1) on the built page, at 390 and 1440: the method
-// cards, the tag fields, Skip for now and Continue. Reached as the blank account (see ../rows/onboarding.ts).
+// cards, the tag fields and Continue (there is no Skip for now since v0-36), and the connect panel and its errors,
+// which no render shows (built from the design system: FormCard, the token dialog's and the prompt box's parts). Reached as the blank account (see ../rows/onboarding.ts).
 const ROUTE = "/en/onboarding";
 const open = (page: Page): Promise<void> => openAsBlankAccount(page, ROUTE);
 const radio = (page: Page, name: string | RegExp) => page.getByRole("radio", { name });
@@ -31,7 +33,9 @@ test.describe("Onboarding step 1: the method cards", () => {
     await expect(page.getByLabel("Target titles", { exact: true })).toHaveCount(0);
 
     await radio(page, "Connect your AI").check();
-    await expect(page.getByTestId("profile-connect-link")).toHaveAttribute("href", "/en/connect");
+    await expect(page).toHaveURL(/\?method=connect$/);
+    await expect(page.getByTestId("connect-panel")).toBeVisible();
+    await expect(page.getByTestId("connect-panel").locator('a[href$="/connect"]')).toHaveCount(0);
     await expect(page.getByLabel("Your profile as JSON")).toHaveCount(0);
 
     await radio(page, "Short form").check();
@@ -72,7 +76,7 @@ test.describe("Onboarding step 1: the method cards", () => {
   });
 });
 
-test.describe("Onboarding step 1: tags, Skip for now, Continue", () => {
+test.describe("Onboarding step 1: tags and Continue", () => {
   test("a tag is added with Enter, removed with its own button, and a duplicate is refused with a message", async ({
     page,
   }) => {
@@ -125,18 +129,39 @@ test.describe("Onboarding step 1: tags, Skip for now, Continue", () => {
     page,
   }) => {
     await open(page);
-    await addTags(page, "Target titles", ["Backend Engineer"]);
+    await fillRequiredStepOne(page);
     await page.getByTestId("profile-submit").click();
     await expect(page).toHaveURL(/\/en\/onboarding\/preferences$/);
     await expect(page.getByTestId("onboarding-progress-text")).toHaveText("Step 2 of 3");
   });
 
-  test("Skip for now leaves for Today and saves nothing", async ({ page }) => {
+  test("there is no Skip for now: Continue is the only action", async ({ page }) => {
     await open(page);
-    await addTags(page, "Target titles", ["Backend Engineer"]);
-    await page.getByTestId("profile-skip").click();
-    await expect(page).toHaveURL(/\/en\/today$/);
-    await expect(page.getByTestId("profile-incomplete-slot")).toHaveCount(0);
+    await expect(page.getByTestId("profile-skip")).toHaveCount(0);
+    await expect(page.getByText("Skip for now")).toHaveCount(0);
+    await expect(page.getByTestId("profile-submit")).toBeVisible();
+  });
+
+  test("Continue with a required field empty names it under the field, in danger, and focuses the first", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+    await page.getByTestId("profile-submit").click();
+    for (const message of [
+      "Add at least one target title.",
+      "Add at least one skill.",
+      "Add at least one language, with your level.",
+    ]) {
+      const alert = page.getByRole("main").getByRole("alert").filter({ hasText: message });
+      await expect(alert).toBeVisible();
+      await expect(alert).toHaveClass(/text-danger/);
+      expect((await computed(alert, ["font-size"]))["font-size"]).toBe("13px");
+    }
+    await expect(page.getByLabel("Target titles", { exact: true })).toBeFocused();
+    await expect(page.getByLabel("Target titles", { exact: true })).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/\/en\/onboarding(\?method=form)?$/);
+    await expectNoHorizontalScroll(page);
   });
 
   test("a pasted contact field is refused with its reason and nothing moves on", async ({ page }) => {
@@ -147,14 +172,14 @@ test.describe("Onboarding step 1: tags, Skip for now, Continue", () => {
       .fill(JSON.stringify({ schema: "profile.v1", email: "a@example.test" }));
     await page.getByTestId("profile-submit").click();
     await expect(page.getByTestId("profile-issues")).toContainText("cannot be part of a profile");
-    await expect(page).toHaveURL(/\/en\/onboarding$/);
+    await expect(page).toHaveURL(/\/en\/onboarding(\?method=paste)?$/);
   });
 });
 
 test.describe("Onboarding step 1: measured", () => {
-  test("Skip for now and Continue are 48 px buttons with a full tap area", async ({ page }) => {
+  test("Continue is a 48 px button with a full tap area", async ({ page }) => {
     await open(page);
-    for (const id of ["profile-skip", "profile-submit"]) {
+    for (const id of ["profile-submit"]) {
       const button = page.getByTestId(id);
       await expectTapArea(button, 48, 44);
       expect(await computed(button, ["border-radius", "font-size", "font-weight"])).toEqual({
@@ -219,5 +244,153 @@ test.describe("Onboarding step 1: measured", () => {
       "30px",
       "34px",
     );
+  });
+});
+
+const connect = async (page: Page): Promise<void> => {
+  await open(page);
+  await radio(page, "Connect your AI").check();
+  await expect(page.getByTestId("connect-panel")).toBeVisible();
+};
+
+test.describe("Onboarding step 1: the connect panel (v0-36)", () => {
+  test("three stacked cards, each a numbered 18 px h3, with the card's radius and padding", async ({ page }) => {
+    await connect(page);
+    const headings = page.getByTestId("connect-panel").getByRole("heading", { level: 3 });
+    await expect(headings).toHaveText([
+      "1. Create a token",
+      "2. Pick your assistant and copy its setup",
+      "3. Copy the prompt",
+    ]);
+    for (const heading of await headings.all()) {
+      expect(await computed(heading, ["font-size", "font-weight", "letter-spacing"])).toMatchObject({
+        "font-size": "18px",
+        "font-weight": "700",
+      });
+    }
+    for (const card of [
+      page.getByTestId("connect-step-token"),
+      page.getByTestId("connect-step-setup"),
+      page.getByTestId("prompt-box"),
+    ]) {
+      const style = await computed(card, ["border-radius", "padding-left"]);
+      expect(style["border-radius"]).toBe("18px");
+      expect(style["padding-left"]).toBe(isPhone(page) ? "16px" : "24px");
+    }
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("the token form: a 46 px name field, a 48 px Create token button, and Enter creates without submitting the page", async ({
+    page,
+  }) => {
+    await connect(page);
+    const name = page.getByTestId("token-name");
+    expect(parseFloat((await computed(name, ["height"]))["height"] ?? "0")).toBeGreaterThanOrEqual(46);
+    await expectTapArea(page.getByTestId("token-submit"), 48, 44);
+    await name.fill("Claude on my laptop");
+    await name.press("Enter");
+    await expect(page.getByTestId("token-value")).toBeVisible();
+    await expect(page).toHaveURL(/\?method=connect$/);
+    await expect(page.getByTestId("connect-panel")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("an empty name is refused under the field and creates nothing", async ({ page }) => {
+    await connect(page);
+    await page.getByTestId("token-submit").click();
+    await expect(page.getByTestId("token-name")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("main").getByRole("alert").filter({ hasText: "Give the token a name" })).toBeVisible();
+    await expect(page.getByTestId("token-value")).toHaveCount(0);
+  });
+
+  test("the token replaces the name field in place: the warning, the token and its copy button, no Done button, and the setup fills it in", async ({
+    page,
+  }) => {
+    await connect(page);
+    await page.getByTestId("token-name").fill("Claude on my laptop");
+    await page.getByTestId("token-submit").click();
+    const token = (await page.getByTestId("token-value").textContent()) ?? "";
+    expect(token).toMatch(/^tl_/);
+    await expect(page.getByTestId("token-once-warning")).toHaveAttribute("role", "note");
+    await expect(page.getByTestId("token-name")).toHaveCount(0);
+    await expect(page.getByTestId("token-confirm")).toHaveCount(0);
+    await expectTapArea(page.getByTestId("token-value-copy"), 46, 44);
+    await expect(page.getByTestId("setup-code-claudeDesktop")).toContainText(token);
+    await expect(page.getByTestId("setup-code-claudeDesktop")).not.toContainText("YOUR_TOKEN");
+    // The secret is never written to the URL or to storage.
+    expect(page.url()).not.toContain(token);
+    const stored = await page.evaluate(() =>
+      JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]),
+    );
+    expect(stored).not.toContain(token);
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("the prompt is the MCP one, and its copy button is 44 px", async ({ page }) => {
+    await connect(page);
+    await expect(page.getByTestId("prompt-box-text")).toContainText("set_profile");
+    await expectTapArea(page.getByTestId("prompt-box").getByRole("button", { name: "Copy prompt" }), 44, 44);
+  });
+
+  test("Continue with no profile from the assistant: an alert under the panel, the panel marked, focus on its first control", async ({
+    page,
+  }) => {
+    await connect(page);
+    await page.getByTestId("profile-submit").click();
+    const panel = page.getByTestId("connect-panel");
+    const alert = page.getByRole("main").getByRole("alert").filter({ hasText: "hasn't sent a complete profile yet" });
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveClass(/text-danger/);
+    expect((await computed(alert, ["font-size", "margin-top"]))["font-size"]).toBe("14px");
+    await expect(panel).toHaveAttribute("aria-invalid", "true");
+    await expect(panel).toHaveAttribute("aria-describedby", (await alert.getAttribute("id")) ?? "");
+    await expect(page.getByTestId("token-name")).toBeFocused();
+    await expect(page).toHaveURL(/\?method=connect$/);
+    await expectNoHorizontalScroll(page);
+
+    // The error goes when the method changes.
+    await radio(page, "Short form").check();
+    await expect(alert).toHaveCount(0);
+  });
+
+  test("a CV-only paste is refused naming the missing preferences, in the issue list", async ({ page }) => {
+    await open(page);
+    await radio(page, "Paste a profile").check();
+    await page.getByLabel("Your profile as JSON").fill(
+      JSON.stringify({
+        schema: "profile.v1",
+        target_titles: ["Backend Engineer"],
+        skills: [{ name: "Go" }],
+        languages: [{ code: "es", level: "native" }],
+      }),
+    );
+    await page.getByTestId("profile-submit").click();
+    const issues = page.getByTestId("profile-issues");
+    await expect(issues).toHaveAttribute("role", "alert");
+    await expect(issues).toContainText("location.country");
+    await expect(issues).toContainText("work_modes");
+    await expect(page).toHaveURL(/\/en\/onboarding\?method=paste$/);
+  });
+});
+
+// The project's structural accessibility pass (e2e/helpers/a11y.ts: lang, image alt, names, labels, duplicate ids)
+// on step 1 for each method and on its error states.
+test.describe("Onboarding step 1: accessibility", () => {
+  for (const method of ["Short form", "Paste a profile", "Connect your AI"]) {
+    test(`${method}: no structural violations`, async ({ page }) => {
+      await open(page);
+      await radio(page, method).check();
+      await expectNoAccessibilityViolations(page);
+    });
+  }
+
+  test("the required-field errors and the connect panel's error add no violations", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("profile-submit").click();
+    await expect(page.getByRole("main").getByRole("alert").first()).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await radio(page, "Connect your AI").check();
+    await page.getByTestId("profile-submit").click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(1);
+    await expectNoAccessibilityViolations(page);
   });
 });

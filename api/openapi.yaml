@@ -424,10 +424,27 @@ components:
             (data-model.md, Onboarding).
           type: object
           additionalProperties: false
-          required: [has_profile, has_preferences]
+          required: [has_profile, has_preferences, profile_source, profile_complete]
           properties:
             has_profile: { type: boolean }
             has_preferences: { type: boolean }
+            profile_source:
+              type: string
+              enum: [form, paste, mcp]
+              nullable: true
+              x-omitempty: false
+              x-go-type: '*string' # an enum with nullable generates a plain value that cannot be null
+              description: >-
+                How the stored profile was last written through a profile
+                route: `form` (website form), `paste` (pasted assistant
+                output) or `mcp` (the assistant's `set_profile`). Null when
+                there is no profile; a profile saved before this field existed
+                reads as `form`. The preferences route leaves it unchanged.
+            profile_complete:
+              type: boolean
+              description: >-
+                A profile exists and holds every field of the required set
+                (`x-required-profile` in `schemas/mcp/set_profile.input.json`).
       x-provisional: true
 
     PersonalToken:
@@ -1400,7 +1417,32 @@ paths:
         `languages`) follows the 30-day rule: a CV part that differs while the
         limit runs refuses the whole request with 409 `cv_change_blocked` and
         stores nothing. An invalid body is a 422 with `error.fields`.
+
+        `source=paste` (pasted assistant output) overlays the body on the
+        stored profile like `set_profile` does and refuses an incomplete
+        result with 422 `invalid_profile`, whose `error.fields` lists the
+        missing JSON pointers (never values); nothing is stored. `source=form`
+        is not checked, because the short form saves its first step alone.
+        A save from any source (`form` and no `source` included) that would
+        turn a complete stored profile into an incomplete one is refused the
+        same way (422, nothing stored); over a profile that is already
+        incomplete a form save is accepted. While the stored profile is
+        incomplete the 30-day limit treats it as no CV yet, so a CV change is
+        not refused with 409 and the save that completes it starts the
+        window and the cooldown. Work modes are stored canonical (`on_site`
+        becomes `onsite`).
+        Without `source` the save is not checked either and the stored source
+        is left as it is (a first save stores none, which reads as `form`), so
+        the Profile page's own save never changes how the profile arrived.
       security: [{ cognitoSession: [] }, { personalToken: [] }]
+      parameters:
+        - name: source
+          in: query
+          required: false
+          description: >-
+            Where the document comes from; recorded as the profile's source.
+            Omitted means keep the stored source.
+          schema: { type: string, enum: [form, paste] }
       requestBody:
         required: true
         content:
@@ -1441,6 +1483,15 @@ paths:
       tags: [profile]
       operationId: putMyPreferences
       summary: Preferences. Never rate-limited by the CV cooldown (F2).
+      description: >-
+        Work modes are stored in their canonical form (`remote`, `hybrid`,
+        `onsite`): case, spaces, hyphens and underscores are ignored, so
+        `on_site` is stored as `onsite`. A save that would turn a complete
+        stored profile into an incomplete one (for example an empty
+        `work_modes`) is refused with 422 `invalid_profile`, whose
+        `error.fields` lists the missing JSON pointers (never values);
+        nothing is stored. Over a profile that is already incomplete the
+        save is accepted, so onboarding step 2 can save its half.
       security: [{ cognitoSession: [] }, { personalToken: [] }]
       requestBody:
         required: true

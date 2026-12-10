@@ -12,7 +12,7 @@ import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
 import { hasSignedInMark, takeSignedInMark } from "@/lib/auth/landing";
-import { useSession } from "@/lib/queries/me";
+import { useProfile, useSession } from "@/lib/queries/me";
 
 import { AppHeader } from "./app-header";
 import { BottomTabBar } from "./bottom-tab-bar";
@@ -111,9 +111,10 @@ function SignedInGate({
 }
 
 /**
- * Right after sign-in, a user who lands on Today with onboarding unfinished (no preferences: signInLanding) goes to
- * the first unfinished step instead, once. A deep link the user signed in for is kept, and so is every later visit
- * to Today, where the "Set up profile" card points the way.
+ * Right after sign-in, a user who lands on Today without a complete profile goes to the first incomplete step instead,
+ * once (signInLanding). A deep link the user signed in for is kept. Every later visit to Today without a complete
+ * profile is sent to onboarding by the page itself (useProfileRedirect), so nothing here can loop: the mark is taken
+ * once, and onboarding never sends an incomplete profile back to Today.
  */
 function SignInLanding({
   locale,
@@ -123,19 +124,22 @@ function SignInLanding({
   readonly children: React.ReactNode;
 }): React.ReactElement | null {
   const onboarding = useSession().data?.onboarding;
+  const profile = useProfile();
+  // Which step is first incomplete needs the stored profile, but only for an account that is not complete yet.
+  const waitingForProfile = onboarding?.profile_complete === false && profile.isLoading;
   const pathname = usePathname();
   // While a fresh sign-in's mark is pending, show nothing, so Today never flashes before the redirect.
   const [deciding, setDeciding] = useState(hasSignedInMark);
 
   useEffect(() => {
-    if (onboarding === undefined || !takeSignedInMark()) return;
-    const step = signInLanding(onboarding);
+    if (onboarding === undefined || waitingForProfile || !takeSignedInMark()) return;
+    const step = signInLanding(onboarding, profile.data);
     if (step !== undefined && pathname === todayPath(locale)) {
       window.location.replace(stepPath(locale, step));
       return;
     }
     setDeciding(false);
-  }, [onboarding, pathname, locale]);
+  }, [onboarding, waitingForProfile, profile.data, pathname, locale]);
 
   return deciding ? null : <>{children}</>;
 }

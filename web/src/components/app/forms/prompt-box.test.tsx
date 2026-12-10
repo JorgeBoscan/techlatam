@@ -30,6 +30,18 @@ describe("PromptBox", () => {
     expect(text).not.toMatch(/set_profile|tool/);
   });
 
+  it("the MCP variant ends with the set_profile call, shows a numbered h3 heading and copies that text", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    restore = stubClipboard(writeText);
+    const mcp = `${part("profile_prompt_body.txt")} ${part("profile_prompt_mcp_end.txt")}`;
+    render(<PromptBox locale="en" variant="mcp" heading="3. Copy the prompt" intro="Paste it into your assistant." />);
+    expect(screen.getByRole("heading", { level: 3, name: "3. Copy the prompt" })).not.toBeNull();
+    expect(screen.getByTestId("prompt-box-text").textContent).toBe(mcp);
+    expect(mcp).toContain("set_profile");
+    await userEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+    expect(writeText).toHaveBeenCalledWith(mcp);
+  });
+
   it("shows the shared profile prompt with the paste ending, in every locale (the prompt is English only)", () => {
     for (const locale of ["en", "es", "pt"] as const) {
       const { unmount } = render(<PromptBox locale={locale} />);

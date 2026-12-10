@@ -61,7 +61,11 @@ function job(overrides: Partial<Job> = {}): Job {
   };
 }
 
-function withOnboarding(hasProfile: boolean, hasPreferences: boolean): Session {
+function withOnboarding(
+  hasProfile: boolean,
+  hasPreferences: boolean,
+  source: "form" | "paste" | "mcp" | null = hasProfile ? "form" : null,
+): Session {
   return {
     id: "00000000-0000-4000-8000-000000000101",
     email: "ana@example.test",
@@ -69,7 +73,12 @@ function withOnboarding(hasProfile: boolean, hasPreferences: boolean): Session {
     status: "active",
     locale: "en",
     theme: "system",
-    onboarding: { has_profile: hasProfile, has_preferences: hasPreferences },
+    onboarding: {
+      has_profile: hasProfile,
+      has_preferences: hasPreferences,
+      profile_source: source,
+      profile_complete: hasProfile && hasPreferences,
+    },
   };
 }
 
@@ -144,28 +153,24 @@ describe("OnboardingList (T067) — the first ranked list and Go to Today", () =
 
     expect(screen.getByText("No jobs match yet")).not.toBeNull();
     await user.click(screen.getByText("Adjust my preferences"));
-    expect(pushMock).toHaveBeenCalledWith("/en/onboarding/preferences");
-  });
-
-  it("tells a user who skipped step 1 that the ranking is limited, with a link back to the profile step", () => {
-    mockSessionData = withOnboarding(false, true);
-    mockJobListResult = { jobs: [job()], isLoading: false, error: null };
-    render(<OnboardingList locale="en" />);
-    expect(screen.getByTestId("onboarding-limited-notice")).not.toBeNull();
-  });
-
-  it("does not show the limited-ranking notice for an account that has a profile", () => {
-    mockSessionData = withOnboarding(true, true);
-    mockJobListResult = { jobs: [job()], isLoading: false, error: null };
-    render(<OnboardingList locale="en" />);
-    expect(screen.queryByTestId("onboarding-limited-notice")).toBeNull();
+    expect(pushMock).toHaveBeenCalledWith("/en/onboarding/preferences?edit=1");
   });
 
   it("completes onboarding by landing on Today, not by setting a local flag", () => {
     mockJobListResult = { jobs: [job()], isLoading: false, error: null };
     render(<OnboardingList locale="en" />);
     expect(screen.getByTestId("onboarding-go-to-today").getAttribute("href")).toBe("/en/today");
-    expect(screen.getByTestId("onboarding-list-back").getAttribute("href")).toBe("/en/onboarding/preferences");
+    expect(screen.getByTestId("onboarding-list-back").getAttribute("href")).toBe("/en/onboarding/preferences?edit=1");
+  });
+
+  it.each([
+    ["paste", "/en/onboarding?edit=1&method=paste"],
+    ["mcp", "/en/onboarding?edit=1&method=connect"],
+  ] as const)("on the two-step path (%s) Back goes to step 1 with its method chosen", (source, href) => {
+    mockSessionData = withOnboarding(true, true, source);
+    mockJobListResult = { jobs: [job()], isLoading: false, error: null };
+    render(<OnboardingList locale="en" />);
+    expect(screen.getByTestId("onboarding-list-back").getAttribute("href")).toBe(href);
   });
 
   it("renders job text as text only — an adversarial title is never interpreted as markup", () => {

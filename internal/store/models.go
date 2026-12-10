@@ -257,6 +257,7 @@ type Profile struct {
 	CorrectionUntil pgtype.Timestamptz `db:"correction_until" json:"correction_until"`
 	NextCvUploadAt  pgtype.Timestamptz `db:"next_cv_upload_at" json:"next_cv_upload_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	Source          pgtype.Text        `db:"source" json:"source"`
 }
 
 // Append-only prior CV parts, one row per accepted change. No UPDATE or DELETE by the application role except as part of account deletion.

@@ -50,7 +50,8 @@ for (const viewport of VIEWPORTS) {
     // visitor who has never onboarded, which is the only account shape
     // this journey's onboarding step is actually built for.
     await page.addInitScript((key: string) => {
-      window.localStorage.setItem(key, "admin");
+      // Seeds only a first load, so the journey can later carry on as the seeded account (step 6).
+      if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, "admin");
     }, E2E_ROLE_STORAGE_KEY);
 
     // 1. Arrive at "/" and land under /es/ (WP04's negotiation chain).
@@ -76,10 +77,19 @@ for (const viewport of VIEWPORTS) {
     await expect(page).toHaveURL(/\/onboarding$/);
     await page.getByLabel(/puestos que buscas|target titles|cargos desejados/i).fill("Backend Engineer");
     await page.getByLabel(/puestos que buscas|target titles|cargos desejados/i).press("Enter");
+    // Step 1 also requires a skill and a language (v0-36); "español nativo" matches in every locale.
+    const skills = page.getByLabel(/^(skills|habilidades)$/i);
+    await skills.fill("Go");
+    await skills.press("Enter");
+    const languages = page.getByRole("combobox", { name: /^(languages|idiomas)$/i });
+    await languages.fill("español nativo");
+    await languages.press("Enter");
     await page.getByTestId("profile-submit").click();
 
     await expect(page).toHaveURL(/\/onboarding\/preferences$/);
     await page.getByLabel(/country you live in|país donde vives|país onde você mora/i).selectOption("CL");
+    // ...and step 2 requires a work mode: Remote.
+    await page.getByRole("checkbox", { name: /^(remote|remoto)$/i }).check();
     await page.getByTestId("preferences-submit").click();
 
     await expect(page).toHaveURL(/\/onboarding\/list$/);
@@ -99,6 +109,11 @@ for (const viewport of VIEWPORTS) {
 
     // 6. Open a job detail, change its status, confirm it appears in My
     // applications.
+    // The stand-in API lives in memory, so a full page load forgets the profile just onboarded and the applications
+    // guard (FR-012) would send the blank account back to step 1: carry on as the seeded account that holds one.
+    await page.evaluate((key: string) => {
+      window.localStorage.setItem(key, "user");
+    }, E2E_ROLE_STORAGE_KEY);
     await page.goto(`/es/jobs?id=${JOB_ID}`);
     const statusCombobox = page.getByRole("combobox", { name: /status|estado/i });
     await expect(statusCombobox).toBeVisible();

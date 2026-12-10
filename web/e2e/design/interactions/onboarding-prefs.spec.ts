@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { addTags, openAsBlankAccount } from "../rows/onboarding";
+import { addTags, fillRequiredStepOne, openAsBlankAccount } from "../rows/onboarding";
 import {
   computed,
   expectColumnPaddingSwitch,
@@ -96,23 +96,49 @@ test.describe("Onboarding step 2: the fields", () => {
   });
 });
 
-test.describe("Onboarding step 2: Back, Skip for now, Continue", () => {
+test.describe("Onboarding step 2: Back and Continue (no Skip for now since v0-36)", () => {
   test("Back returns to step 1 without saving", async ({ page }) => {
     await open(page);
     await page.getByTestId("preferences-back").click();
     await expect(page).toHaveURL(/\/en\/onboarding(\?edit=1)?$/);
   });
 
-  test("Skip for now leaves for Today", async ({ page }) => {
+  test("there is no Skip for now", async ({ page }) => {
     await open(page);
-    await page.getByTestId("preferences-skip").click();
-    await expect(page).toHaveURL(/\/en\/today$/);
+    await expect(page.getByTestId("preferences-skip")).toHaveCount(0);
+    await expect(page.getByText("Skip for now")).toHaveCount(0);
+  });
+
+  test("Continue without a work mode: danger text under the group, aria-invalid on it, no outline, focus on its first box", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByLabel("Country you live in").selectOption({ label: "Chile" });
+    await page.getByTestId("preferences-submit").click();
+    const group = page.getByRole("group", { name: "Work modes" });
+    const alert = page.getByRole("main").getByRole("alert").filter({ hasText: "Choose at least one work mode." });
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveClass(/text-danger/);
+    expect((await computed(alert, ["font-size"]))["font-size"]).toBe("13px");
+    await expect(group).toHaveAttribute("aria-invalid", "true");
+    await expect(group).toHaveAttribute("aria-describedby", (await alert.getAttribute("id")) ?? "");
+    expect((await computed(group, ["outline-style", "border-top-style"]))["border-top-style"]).toBe("none");
+    await expect(group.getByRole("checkbox").first()).toBeFocused();
+    await expect(page).toHaveURL(/\/onboarding\/preferences$/);
+    await group.getByRole("checkbox", { name: "Remote" }).check();
+    await expect(alert).toHaveCount(0);
+    await expect(group).not.toHaveAttribute("aria-invalid", "true");
+    await expectNoHorizontalScroll(page);
   });
 
   test("Continue saves the choices and goes to step 3, whose lead names the country that was chosen", async ({
     page,
   }) => {
-    await open(page);
+    // The account is finished only with the whole required set, so step 1 is filled in first (v0-36).
+    await openAsBlankAccount(page, "/en/onboarding");
+    await fillRequiredStepOne(page);
+    await page.getByTestId("profile-submit").click();
+    await expect(page).toHaveURL(/\/en\/onboarding\/preferences$/);
     await page.getByLabel("Country you live in").selectOption({ label: "Chile" });
     await page.getByRole("checkbox", { name: "Remote" }).check();
     await page.getByTestId("preferences-submit").click();
@@ -134,11 +160,9 @@ test.describe("Onboarding step 2: measured", () => {
     }
   });
 
-  test("Back, Skip for now and Continue are 12-radius buttons of at least 48 px with a full tap area", async ({
-    page,
-  }) => {
+  test("Back and Continue are 12-radius buttons of at least 48 px with a full tap area", async ({ page }) => {
     await open(page);
-    for (const id of ["preferences-back", "preferences-skip", "preferences-submit"]) {
+    for (const id of ["preferences-back", "preferences-submit"]) {
       await expectTapArea(page.getByTestId(id), 48, 44);
       expect((await computed(page.getByTestId(id), ["border-radius"]))["border-radius"]).toBe("12px");
     }

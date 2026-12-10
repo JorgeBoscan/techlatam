@@ -26,11 +26,13 @@ import (
 const defaultProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
 	`"target_titles":["Backend Engineer"],"seniority":"senior",` +
 	`"skills":[{"name":"Go"},{"name":"Postgres"},{"name":"Kubernetes"}],` +
+	`"languages":[{"code":"en","level":"B2"}],` +
 	`"location":{"country":"CL"},"work_modes":["remote"]}`
 
 const colombiaProfile = `{"schema":"profile.v1","role_families":["engineering"],` +
 	`"target_titles":["Backend Engineer"],"seniority":"senior",` +
 	`"skills":[{"name":"Go"},{"name":"Postgres"}],` +
+	`"languages":[{"code":"en","level":"B2"}],` +
 	`"location":{"country":"CO"},"work_modes":["remote"]}`
 
 // jobSpec is one seeded job. Zero values mean a remote senior job open to Chile, with no salary.
@@ -114,8 +116,9 @@ func (e *env) exec(sql string, args ...any) {
 func (e *env) saveProfile(body string) {
 	e.t.Helper()
 
-	if _, err := e.profile.SetProfile(context.Background(), e.user, json.RawMessage(body)); err != nil {
-		e.t.Fatalf("SetProfile: %v", err)
+	// The website form's path: it does not check the required set, so a test can hold a partial profile.
+	if _, err := e.profile.PutCV(context.Background(), e.user, json.RawMessage(body), profile.SourceForm); err != nil {
+		e.t.Fatalf("PutCV: %v", err)
 	}
 }
 
@@ -678,5 +681,35 @@ func TestList_UserAddedJobWithUnknownEligibilityIsStillListed(t *testing.T) {
 
 	if got := ids(e.list(Query{})); !slices.Contains(got, added) {
 		t.Fatalf("list = %v, want the user-added job %v", got, added)
+	}
+}
+
+// Regression (v0-36): the website saved work_modes ["on_site"] through PUT /v1/me/preferences, jobs carry "onsite", so
+// an on-site job never matched and was filtered out. The write now stores the canonical form and the job is listed
+// and ranked as matching the work mode.
+func TestList_OnSiteSpelledOnSiteMatchesAnOnsiteJob(t *testing.T) {
+	e := newEnv(t)
+	e.saveProfile(defaultProfile)
+
+	onsite := e.seed(jobSpec{title: "Senior Backend Engineer", summary: "Go Postgres", workMode: "onsite"})
+
+	if slices.Contains(ids(e.list(Query{})), onsite) {
+		t.Fatalf("an on-site job is listed for a remote-only profile: the control of this test is broken")
+	}
+
+	if _, err := e.profile.PutPreferences(context.Background(), e.user,
+		json.RawMessage(`{"work_modes":["on_site"]}`)); err != nil {
+		t.Fatalf("PutPreferences: %v", err)
+	}
+
+	page := e.list(Query{})
+	if !slices.Contains(ids(page), onsite) {
+		t.Fatalf("the on-site job is not listed for a profile with work mode on_site: %v", ids(page))
+	}
+
+	for _, it := range page.Items {
+		if it.ID == onsite && (it.Analysis.Excluded != "" || it.Analysis.Score == 0) {
+			t.Errorf("the on-site job is not ranked as a match: %+v", it.Analysis)
+		}
 	}
 }

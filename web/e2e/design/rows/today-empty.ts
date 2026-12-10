@@ -3,21 +3,14 @@ import { expect, type Page } from "@playwright/test";
 import type { ScreenRow } from "../lib/rows";
 
 // docs/design/pages/TodayEmpty.dc.html: the special states of Today, one card each. The design page is a gallery
-// of the four cards; the built page shows one at a time, as the user meets it. The mock reaches three of them:
-//   noProfile  the blank account (the e2e admin seed has no profile) with a filter nothing matches;
+// of the four cards; the built page shows one at a time, as the user meets it. The mock reaches two of them:
 //   noNew      every job already has a status, so the New tab is empty;
 //   loading    the first fetch of a tab held open (the mock's 10 ms latency never fires).
+// "State: no profile yet" has no state to reach since v0-36: an account without a complete profile is sent to
+// onboarding (FR-012), never shown the card; interactions/today-empty.spec.ts pins that.
 // "State: account paused" (Your account is paused, Resume) has no state to reach: see TodayEmpty.md.
 // The mock has 45 fixture jobs, ids 00000000-0000-4000-8000-<index padded to 12> (api-mock/fixtures/jobs.ts).
 const FIXTURE_JOBS = 45;
-
-async function blankAccount(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.localStorage.setItem("tl.e2eRole", "admin");
-  });
-  await page.goto("/en/today?role_family=design&seniority=staff");
-  await page.waitForLoadState("networkidle");
-}
 
 async function closeEveryJob(page: Page): Promise<void> {
   await page.evaluate((count) => {
@@ -38,13 +31,6 @@ const row: ScreenRow = {
   reference: "TodayEmpty.png",
   route: "/en/today",
   states: [
-    {
-      name: "noProfile",
-      prepare: async (page: Page): Promise<void> => {
-        await blankAccount(page);
-        await expect(page.getByRole("heading", { name: "Set up your profile to see jobs" })).toBeVisible();
-      },
-    },
     {
       name: "noNew",
       prepare: async (page: Page): Promise<void> => {

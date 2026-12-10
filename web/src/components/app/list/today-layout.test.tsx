@@ -3,6 +3,7 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type * as Navigation from "next/navigation";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,12 @@ import { NoNewMatches } from "./empty-states/no-new-matches";
 import { JobList } from "./job-list";
 import { stubViewport } from "./stub-viewport";
 import { DEFAULT_TODAY_STATE, type TodayState } from "./types";
+
+// JobList redirects an incomplete profile with the router; these accounts are complete, so it is never called.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof Navigation>()),
+  useRouter: () => ({ replace: vi.fn() }),
+}));
 
 class FakeIntersectionObserver {
   observe(): void {

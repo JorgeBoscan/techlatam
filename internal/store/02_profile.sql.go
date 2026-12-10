@@ -13,7 +13,7 @@ import (
 
 const getProfile = `-- name: GetProfile :one
 
-SELECT user_id, cv_json, prefs_json, schema_version, updated_at
+SELECT user_id, cv_json, prefs_json, schema_version, updated_at, source
 FROM profiles
 WHERE user_id = $1
 `
@@ -24,6 +24,7 @@ type GetProfileRow struct {
 	PrefsJson     []byte             `db:"prefs_json" json:"prefs_json"`
 	SchemaVersion string             `db:"schema_version" json:"schema_version"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	Source        pgtype.Text        `db:"source" json:"source"`
 }
 
 // M2 — profile and consent. Shape proved: a jsonb column (cv_json,
@@ -37,6 +38,7 @@ func (q *Queries) GetProfile(ctx context.Context, userID pgtype.UUID) (GetProfil
 		&i.PrefsJson,
 		&i.SchemaVersion,
 		&i.UpdatedAt,
+		&i.Source,
 	)
 	return i, err
 }

@@ -4,9 +4,11 @@ import type { ReactElement } from "react";
 import { Suspense } from "react";
 
 import { LoadingSkeleton } from "@/components/app/list/empty-states/loading-skeleton";
+import { useProfileRedirect } from "@/components/app/onboarding-redirect";
 import type { Locale } from "@/i18n/locales";
 import type { ApplicationsResult } from "@/lib/queries/applications";
 import { useApplications } from "@/lib/queries/applications";
+import { useSession } from "@/lib/queries/me";
 
 import { ApplicationsEmptyState } from "./applications-empty-state";
 import { ApplicationsError } from "./applications-error";
@@ -69,7 +71,12 @@ function ApplicationsFromUrl({ locale }: { readonly locale: Locale }): ReactElem
   const base = useApplications({ showClosed: view.state.showClosed });
   const filtered = useApplications({ showClosed: view.state.showClosed, q: view.state.q });
 
-  if (view.isDesktop === undefined || base.isLoading) {
+  // Without a complete profile the page is on its way to onboarding: the loading state, never an error.
+  const redirecting = useProfileRedirect(locale, base.error);
+  // Wait for the session too, as the job list does, so an incomplete account never flashes the empty state first.
+  const session = useSession();
+
+  if (view.isDesktop === undefined || base.isLoading || session.isLoading || redirecting) {
     return <LoadingSkeleton />;
   }
 

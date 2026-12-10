@@ -7,7 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COUNTRY_OPTIONS } from "@/components/app/forms/onboarding-options";
 import { apiClient, ApiError } from "@/lib/api-client";
-import { clearMockRouteFailure, resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
+import {
+  clearMockRouteFailure,
+  resetMockState,
+  setMockLatencyMs,
+  setMockRole,
+  setMockRouteFailure,
+} from "@/lib/api-mock";
 import { USER_PROFILE } from "@/lib/api-mock/fixtures/users";
 
 import { clearProfileDraft } from "./profile-form-state";
@@ -28,6 +34,14 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
+
+const CV_ONLY = {
+  schema: "profile.v1",
+  target_titles: ["Data Engineer"],
+  seniority: "staff",
+  skills: [{ name: "SQL" }],
+  languages: [{ code: "en", level: "C1" }],
+};
 
 describe("ProfileView (T093)", () => {
   it("shows what is already stored before any editing happens", async () => {
@@ -104,6 +118,32 @@ describe("ProfileView (T093)", () => {
     const issues = await screen.findByTestId("profile-issues");
     expect(issues.textContent).toContain("languages[0].level");
     expect(screen.queryByText(/Your edits are still here/)).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("names the required field an edit emptied when the server answers 422 (v0-36, FR-020)", async () => {
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    const real = apiClient.request.bind(apiClient);
+    const body = { error: { code: "invalid_profile", message: "x", fields: ["/skills"] } };
+    // The server's rule: a complete profile is never saved incomplete, and the 422 names what is missing.
+    const spy = vi
+      .spyOn(apiClient, "request")
+      .mockImplementation(((path: string, method: string, ...rest: unknown[]) =>
+        method === "put" && path === "/v1/me/profile"
+          ? Promise.reject(new ApiError(422, "invalid_profile", "x", body))
+          : (real as (...a: unknown[]) => unknown)(path, method, ...rest)) as typeof apiClient.request);
+
+    for (const row of screen.getAllByTestId("profile-skill-row")) {
+      await user.click(within(row).getByRole("button", { name: /^Remove / }));
+    }
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+
+    const issues = await screen.findByTestId("profile-issues");
+    expect(issues.getAttribute("role")).toBe("alert");
+    expect(issues.textContent).toContain("skills");
+    expect(screen.queryByText(/^saved\.$/i)).toBeNull();
     spy.mockRestore();
   });
 
@@ -195,7 +235,9 @@ describe("ProfileView (T093)", () => {
     expect(screen.queryByLabelText("Target titles")).toBeNull();
 
     await user.click(tab("Connect your AI"));
-    expect(screen.getByTestId("profile-connect-link")).not.toBeNull();
+    // The v0-31 link card, not onboarding's inline panel (FR-001: that is step 1 only).
+    expect(screen.getByTestId("profile-connect-link").getAttribute("href")).toMatch(/\/connect$/);
+    expect(screen.queryByTestId("connect-panel")).toBeNull();
     expect(screen.queryByTestId("prompt-box")).toBeNull();
   });
 
@@ -205,15 +247,35 @@ describe("ProfileView (T093)", () => {
     await screen.findByRole("button", { name: /save profile/i });
     await user.click(screen.getByRole("radio", { name: "Paste a profile" }));
     await user.click(screen.getByLabelText("Your profile as JSON"));
-    await user.paste(JSON.stringify({ schema: "profile.v1", target_titles: ["Data Engineer"], seniority: "staff" }));
+    await user.paste(JSON.stringify(CV_ONLY));
     await user.click(screen.getByRole("button", { name: "Use this profile" }));
 
-    // Back on the short form, with the pasted titles loaded and nothing saved yet.
+    // Back on the short form, with the pasted titles loaded and nothing saved yet. The preferences the paste left
+    // out are the stored ones (the overlay), so the country is still there.
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Short form" }).checked).toBe(true);
     expect(screen.getByText("Data Engineer")).not.toBeNull();
+    expect(screen.getByLabelText<HTMLSelectElement>("Country you live in").value).not.toBe("");
     expect(screen.queryByLabelText("Your profile as JSON")).toBeNull();
     const stored = await apiClient.request("/v1/me/profile", "get");
     expect(stored.target_titles).not.toContain("Data Engineer");
+  });
+
+  it("refuses a CV-only paste on an empty account, naming the missing fields, and loads nothing (v0-36)", async () => {
+    setMockRole("admin");
+    const user = userEvent.setup();
+    renderProfile();
+    await screen.findByRole("button", { name: /save profile/i });
+    await user.click(screen.getByRole("radio", { name: "Paste a profile" }));
+    await user.click(screen.getByLabelText("Your profile as JSON"));
+    await user.paste(JSON.stringify(CV_ONLY));
+    await user.click(screen.getByRole("button", { name: "Use this profile" }));
+
+    const issues = await screen.findByTestId("profile-issues");
+    expect(issues.getAttribute("role")).toBe("alert");
+    expect(issues.textContent).toContain("location.country");
+    expect(issues.textContent).toContain("work_modes");
+    expect(screen.getByLabelText("Your profile as JSON")).not.toBeNull();
+    await expect(apiClient.request("/v1/me/profile", "get")).rejects.toMatchObject({ status: 404 });
   });
 
   it("refuses a pasted contact field with the same explanation as onboarding", async () => {

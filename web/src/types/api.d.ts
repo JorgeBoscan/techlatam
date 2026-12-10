@@ -280,6 +280,7 @@ export interface paths {
         /**
          * Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details.
          * @description The body is a `profile.v1` document. Preference fields in it (`location`, `work_modes`, `employment_types`, `min_salary`, `exclude_keywords`) are saved as sent; those it leaves out keep their stored values. The CV part (`role_families`, `target_titles`, `seniority`, `years_experience`, `skills`, `leadership`, `domains`, `languages`) follows the 30-day rule: a CV part that differs while the limit runs refuses the whole request with 409 `cv_change_blocked` and stores nothing. An invalid body is a 422 with `error.fields`.
+         *     `source=paste` (pasted assistant output) overlays the body on the stored profile like `set_profile` does and refuses an incomplete result with 422 `invalid_profile`, whose `error.fields` lists the missing JSON pointers (never values); nothing is stored. `source=form` is not checked, because the short form saves its first step alone. A save from any source (`form` and no `source` included) that would turn a complete stored profile into an incomplete one is refused the same way (422, nothing stored); over a profile that is already incomplete a form save is accepted. While the stored profile is incomplete the 30-day limit treats it as no CV yet, so a CV change is not refused with 409 and the save that completes it starts the window and the cooldown. Work modes are stored canonical (`on_site` becomes `onsite`). Without `source` the save is not checked either and the stored source is left as it is (a first save stores none, which reads as `form`), so the Profile page's own save never changes how the profile arrived.
          */
         put: operations["putMyProfile"];
         post?: never;
@@ -298,7 +299,10 @@ export interface paths {
         };
         /** Preferences. Never rate-limited by the CV cooldown (F2). */
         get: operations["getMyPreferences"];
-        /** Preferences. Never rate-limited by the CV cooldown (F2). */
+        /**
+         * Preferences. Never rate-limited by the CV cooldown (F2).
+         * @description Work modes are stored in their canonical form (`remote`, `hybrid`, `onsite`): case, spaces, hyphens and underscores are ignored, so `on_site` is stored as `onsite`. A save that would turn a complete stored profile into an incomplete one (for example an empty `work_modes`) is refused with 422 `invalid_profile`, whose `error.fields` lists the missing JSON pointers (never values); nothing is stored. Over a profile that is already incomplete the save is accepted, so onboarding step 2 can save its half.
+         */
         put: operations["putMyPreferences"];
         post?: never;
         delete?: never;
@@ -844,6 +848,13 @@ export interface components {
             onboarding: {
                 has_profile: boolean;
                 has_preferences: boolean;
+                /**
+                 * @description How the stored profile was last written through a profile route: `form` (website form), `paste` (pasted assistant output) or `mcp` (the assistant's `set_profile`). Null when there is no profile; a profile saved before this field existed reads as `form`. The preferences route leaves it unchanged.
+                 * @enum {string|null}
+                 */
+                profile_source: "form" | "paste" | "mcp" | null;
+                /** @description A profile exists and holds every field of the required set (`x-required-profile` in `schemas/mcp/set_profile.input.json`). */
+                profile_complete: boolean;
             };
         };
         /** @description The list item for `GET /v1/me/tokens`. Never carries the token value — that exists once and only in the `POST /v1/me/tokens` creation response (`PersonalTokenCreated`), which is a distinct schema and not an `allOf` of this one, so a future field added here cannot leak into the list. */
@@ -1890,7 +1901,10 @@ export interface operations {
     };
     putMyProfile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Where the document comes from; recorded as the profile's source. Omitted means keep the stored source. */
+                source?: "form" | "paste";
+            };
             header?: never;
             path?: never;
             cookie?: never;

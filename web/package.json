@@ -25,7 +25,7 @@
     "test:watch": "vitest",
     "test:e2e-violation": "node scripts/e2e-violation-check.ts",
     "gen:colors": "node scripts/gen-colors.ts",
-    "write:generated": "node scripts/write-country-slugs.ts && node scripts/write-mcp-prompt.ts",
+    "write:generated": "node scripts/write-country-slugs.ts && node scripts/write-mcp-prompt.ts && node scripts/write-required-profile.ts",
     "check:colors": "node scripts/check-colors.ts",
     "check:locales": "node scripts/check-locales.ts",
     "check:no-dangerous-html": "node scripts/check-no-dangerous-html.ts",

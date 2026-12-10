@@ -60,7 +60,15 @@ test.describe("Profile: onboarding's method tabs", () => {
     await page.getByRole("button", { name: "Use this profile" }).click();
     await expect(page.getByTestId("profile-issues")).toContainText("cannot be part of a profile");
 
-    await box.fill(JSON.stringify({ schema: "profile.v1", target_titles: ["Data Engineer"], seniority: "staff" }));
+    await box.fill(
+      JSON.stringify({
+        schema: "profile.v1",
+        target_titles: ["Data Engineer"],
+        seniority: "staff",
+        skills: [{ name: "SQL" }],
+        languages: [{ code: "en", level: "C1" }],
+      }),
+    );
     await page.getByRole("button", { name: "Use this profile" }).click();
     await expect(page.getByRole("button", { name: "Remove Data Engineer" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Short form" })).toBeChecked();

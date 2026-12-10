@@ -3,24 +3,24 @@
 
 -- GetProfileState reads one user's whole profile row, with the dates the 30-day rule needs.
 -- name: GetProfileState :one
-SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at
+SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at, source
 FROM profiles
 WHERE user_id = $1;
 
 -- GetProfileStateForUpdate is the same read inside a transaction that is about to write: it locks the row, so
 -- two saves by one user cannot both pass the 30-day rule.
 -- name: GetProfileStateForUpdate :one
-SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at
+SELECT user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until, next_cv_upload_at, updated_at, source
 FROM profiles
 WHERE user_id = $1
 FOR UPDATE;
 
 -- UpsertProfile creates or replaces the profile row. The caller decides every date (the pure rule in
--- internal/profile); this only stores them.
+-- internal/profile); this only stores them. A NULL source (the preferences write) keeps the stored one.
 -- name: UpsertProfile :exec
 INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until,
-                      next_cv_upload_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+                      next_cv_upload_at, source, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, sqlc.narg('source'), now())
 ON CONFLICT (user_id) DO UPDATE
 SET cv_json = EXCLUDED.cv_json,
     prefs_json = EXCLUDED.prefs_json,
@@ -28,6 +28,7 @@ SET cv_json = EXCLUDED.cv_json,
     cv_uploaded_at = EXCLUDED.cv_uploaded_at,
     correction_until = EXCLUDED.correction_until,
     next_cv_upload_at = EXCLUDED.next_cv_upload_at,
+    source = COALESCE(EXCLUDED.source, profiles.source),
     updated_at = now();
 
 -- InsertProfileHistory appends one accepted CV part. Always in the same transaction as the UpsertProfile it

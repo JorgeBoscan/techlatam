@@ -70,10 +70,24 @@ function withoutDefs(profile: Profile): Profile {
   return body as Profile;
 }
 
-export function useUpdateProfile(): UseMutationResult<Profile, Error, Profile> {
+/**
+ * `source` is where the document comes from: `paste` also makes the server refuse an incomplete result (422, the
+ * missing pointers in `fields`); `form` is recorded as the source without that check. Left out, nothing is sent and the
+ * server keeps the stored source (the Profile page's own save), so it never changes how the profile arrived.
+ */
+export interface UpdateProfileOptions {
+  source?: "form" | "paste";
+}
+
+export function useUpdateProfile(options?: UpdateProfileOptions): UseMutationResult<Profile, Error, Profile> {
   const queryClient = useQueryClient();
+  const source = options?.source;
   return useMutation({
-    mutationFn: (profile: Profile) => apiClient.request("/v1/me/profile", "put", { body: withoutDefs(profile) }),
+    mutationFn: (profile: Profile) =>
+      apiClient.request("/v1/me/profile", "put", {
+        body: withoutDefs(profile),
+        ...(source ? { params: { query: { source } } } : {}),
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.me.profile() });
       void queryClient.invalidateQueries({ queryKey: keys.me.session() });

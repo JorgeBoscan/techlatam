@@ -2,7 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://techlatam.dev/schemas/mcp/set_profile.input.json",
   "title": "set_profile input",
-  "description": "A whole profile.v1 document (mission v0-04, FR-020): the CV part (role_families, target_titles, seniority, years_experience, skills, leadership, domains, languages), which follows the 30-day upload rule, and the preferences (location, work_modes, employment_types, min_salary, exclude_keywords), which are always saved. Preferences left out keep their stored values. It is profile.v1 itself, by absolute $ref, so the tool and the stored profile cannot drift apart.",
+  "description": "A whole profile.v1 document (mission v0-04, FR-020): the CV part (role_families, target_titles, seniority, years_experience, skills, leadership, domains, languages), which follows the 30-day upload rule, and the preferences (location, work_modes, employment_types, min_salary, exclude_keywords), which are always saved. Preferences left out keep their stored values. It is profile.v1 itself, by absolute $ref, so the tool and the stored profile cannot drift apart. Required after merging with the stored profile (x-required-profile): location.country, at least one work_modes, target_titles, skills and languages entry. Fields left out keep their stored values; a call that leaves any of these missing is refused, naming every missing field.",
+  "x-required-profile": ["/location/country", "/work_modes", "/target_titles", "/skills", "/languages"],
   "type": "object",
   "$ref": "https://techlatam.dev/schemas/profile.v1.json"
 }

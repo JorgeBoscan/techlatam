@@ -29,7 +29,6 @@
     "pastePlaceholder": "{\"schema\": \"profile.v1\", \"target_titles\": [\"Backend Engineer\"]}",
     "submit": "Continuar",
     "submitting": "Salvando…",
-    "skip": "Pular por enquanto",
     "submitError": "Não foi possível salvar seu perfil. Tente novamente.",
     "issuesTitle": "Este perfil não foi salvo:",
     "methodConnect": "Conectar seu assistente de IA",
@@ -41,13 +40,23 @@
     "methodConnectShort": "Conectar sua IA",
     "methodUploadShort": "Enviar CV",
     "methodUploadHint": "Uma IA lê uma vez para montar seu perfil e depois descarta.",
-    "connectBody": "Seu assistente monta o perfil do seu lado e o envia ao techlatam. Conecte-o na página Conecte sua IA e volte para continuar.",
-    "connectLink": "Conecte sua IA",
     "cardHeading": "Seu perfil",
     "languagePick": "Escolha um idioma da lista",
     "languageSuggestions": "Idiomas e níveis",
     "tagPlaceholder": "Digite e pressione Enter",
-    "languagesPlaceholder": "Digite um idioma"
+    "languagesPlaceholder": "Digite um idioma",
+    "connectBody": "Seu assistente monta o perfil do seu lado e o envia ao techlatam. Conecte-o na página Conecte sua IA e volte para continuar.",
+    "connectLink": "Conecte sua IA",
+    "connectStep1": "1. Crie um token",
+    "connectStep2": "2. Escolha seu assistente e copie a configuração dele",
+    "connectStep3": "3. Copie o prompt",
+    "connectPromptIntro": "Cole no seu assistente. Ele lê seu currículo do seu lado e envia o perfil completo com set_profile: país onde você mora, pelo menos uma modalidade de trabalho, um cargo desejado, uma habilidade e um idioma. Quando terminar, clique em Continuar.",
+    "connectIncomplete": "Seu assistente ainda não enviou um perfil completo. Peça a ele que chame set_profile com o perfil inteiro: país onde você mora, pelo menos uma modalidade de trabalho, um cargo desejado, uma habilidade e um idioma. Depois clique em Continuar de novo.",
+    "required": {
+      "target_titles": "Adicione pelo menos um cargo desejado.",
+      "skills": "Adicione pelo menos uma habilidade.",
+      "languages": "Adicione pelo menos um idioma, com o seu nível."
+    }
   },
   "preferences": {
     "heading": "Onde e como você quer trabalhar?",
@@ -55,6 +64,7 @@
     "countryLabel": "País onde você mora",
     "countryPlaceholder": "Escolha um país",
     "countryRequired": "Escolha o país onde você mora.",
+    "workModesRequired": "Escolha pelo menos uma modalidade de trabalho.",
     "workModesLabel": "Modalidades de trabalho",
     "workModeRemote": "Remoto",
     "workModeHybrid": "Híbrido",
@@ -76,7 +86,6 @@
     "salaryPeriodLabel": "Período",
     "salaryBasisLabel": "Base",
     "excludedPlaceholder": "Por exemplo: PHP, cripto, plantão",
-    "skip": "Pular por enquanto",
     "period": {
       "month": "Mês",
       "year": "Ano",
@@ -92,7 +101,6 @@
     "heading": "Sua primeira lista está pronta",
     "lead": "Encontramos {count} vagas para as quais você pode se candidatar a partir de {country}. Aqui estão as {shown} melhores; o resto está em Hoje.",
     "count": "Encontramos {count} vagas que combinam com suas preferências. Estas são as suas {shown} melhores; o resto está em Hoje.",
-    "limitedWithoutProfile": "Você pulou seu perfil, então esta ordenação usa apenas suas preferências. Adicionar um perfil melhora bastante o resultado.",
     "addProfile": "Adicionar meu perfil",
     "loading": "Montando sua primeira lista…",
     "error": "Não foi possível carregar sua primeira lista. Tente novamente.",
@@ -150,6 +158,7 @@
     "badEmploymentType": "“{field}” deve ser employee ou contractor.",
     "badBasis": "“{field}” deve ser gross ou net.",
     "missingLanguageField": "Cada idioma em “{field}” precisa de um código e de um nível, como pt:native.",
+    "missing": "“{field}” é obrigatório: adicione ao perfil e cole de novo.",
     "serverRefused": "O servidor recusou {field}. Confira e salve de novo.",
     "serverRefusedRoot": "O servidor recusou o perfil inteiro. Tente de novo."
   },

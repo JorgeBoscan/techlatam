@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { components } from "@/types/api";
@@ -12,6 +12,13 @@ const replaceMock = vi.fn();
 let mockPathname = "/en/onboarding";
 let mockSessionData: Session | undefined;
 let mockSearch = "";
+let mockFetching = false;
+let mockProfile: unknown = {
+  schema: "profile.v1",
+  target_titles: ["Backend Engineer"],
+  skills: [{ name: "Go" }],
+  languages: [{ code: "es", level: "native" }],
+};
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
@@ -20,10 +27,15 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/queries/me", () => ({
-  useSession: () => ({ data: mockSessionData }),
+  useSession: () => ({ data: mockSessionData, isFetching: mockFetching }),
+  useProfile: () => ({ data: mockProfile, isLoading: false, isFetching: false }),
 }));
 
-function withOnboarding(hasProfile: boolean, hasPreferences: boolean): Session {
+function withOnboarding(
+  hasProfile: boolean,
+  hasPreferences: boolean,
+  source: "form" | "paste" | "mcp" | null = hasProfile ? "form" : null,
+): Session {
   return {
     id: "00000000-0000-4000-8000-000000000101",
     email: "ana@example.test",
@@ -31,7 +43,12 @@ function withOnboarding(hasProfile: boolean, hasPreferences: boolean): Session {
     status: "active",
     locale: "en",
     theme: "system",
-    onboarding: { has_profile: hasProfile, has_preferences: hasPreferences },
+    onboarding: {
+      has_profile: hasProfile,
+      has_preferences: hasPreferences,
+      profile_source: source,
+      profile_complete: hasProfile && hasPreferences,
+    },
   };
 }
 
@@ -41,6 +58,13 @@ beforeEach(() => {
   mockPathname = "/en/onboarding";
   mockSessionData = undefined;
   mockSearch = "";
+  mockFetching = false;
+  mockProfile = {
+    schema: "profile.v1",
+    target_titles: ["Backend Engineer"],
+    skills: [{ name: "Go" }],
+    languages: [{ code: "es", level: "native" }],
+  };
 });
 
 describe("OnboardingShell — the progress indicator (T064, F9)", () => {
@@ -154,6 +178,89 @@ describe("OnboardingShell — the progress indicator (T064, F9)", () => {
         <div data-testid="step-content">step content</div>
       </OnboardingShell>,
     );
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("step-content")).not.toBeNull();
+  });
+});
+
+function renderShell(): void {
+  render(
+    <OnboardingShell locale="en">
+      <div data-testid="step-content">step content</div>
+    </OnboardingShell>,
+  );
+}
+
+function segments(): [string | null, boolean][] {
+  const group = screen.getByRole("group", { name: "Setup progress" });
+  return [...group.querySelectorAll("[data-testid^='onboarding-step-']")].map((el): [string | null, boolean] => [
+    el.getAttribute("data-state"),
+    el.className.includes("bg-accent"),
+  ]);
+}
+
+describe("OnboardingShell — one indicator per path, read from the URL and the account (FR-011)", () => {
+  it.each([
+    ["", "Step 1 of 3", 3],
+    ["method=form", "Step 1 of 3", 3],
+    ["method=paste", "Step 1 of 2", 2],
+    ["method=connect", "Step 1 of 2", 2],
+  ])("step 1 with ?%s reads %s with %i segments", (search, text, count) => {
+    mockSessionData = withOnboarding(false, false);
+    mockSearch = search;
+    renderShell();
+    expect(screen.getByTestId("onboarding-progress-text").textContent).toBe(text);
+    expect(segments()).toHaveLength(count);
+    expect(segments()[0]).toEqual(["current", true]);
+  });
+
+  it("the list of a paste or connect account is Step 2 of 2, both segments in accent", () => {
+    for (const source of ["paste", "mcp"] as const) {
+      mockSessionData = withOnboarding(true, true, source);
+      mockPathname = "/en/onboarding/list";
+      renderShell();
+      expect(screen.getAllByTestId("onboarding-progress-text").at(-1)?.textContent).toBe("Step 2 of 2");
+      expect(segments()).toEqual([
+        ["done", true],
+        ["current", true],
+      ]);
+      cleanup();
+    }
+  });
+
+  it("the list of a form account is Step 3 of 3, and preferences stays Step 2 of 3 for any account", () => {
+    mockSessionData = withOnboarding(true, true, "form");
+    mockPathname = "/en/onboarding/list";
+    renderShell();
+    expect(screen.getByTestId("onboarding-progress-text").textContent).toBe("Step 3 of 3");
+    expect(segments()).toHaveLength(3);
+    cleanup();
+    mockSessionData = withOnboarding(true, true, "paste");
+    mockPathname = "/en/onboarding/preferences";
+    mockSearch = "edit=1";
+    renderShell();
+    expect(screen.getByTestId("onboarding-progress-text").textContent).toBe("Step 2 of 3");
+  });
+
+  it("resumes at the first step with something missing: an old profile without languages goes back to step 1", () => {
+    mockSessionData = withOnboarding(true, false);
+    mockProfile = { schema: "profile.v1", target_titles: ["Backend Engineer"], skills: [{ name: "Go" }] };
+    mockPathname = "/en/onboarding/list";
+    renderShell();
+    expect(replaceMock).toHaveBeenCalledWith("/en/onboarding");
+  });
+
+  it("sends a complete two-step account that opens step 1 to the list", () => {
+    mockSessionData = withOnboarding(true, true, "paste");
+    renderShell();
+    expect(replaceMock).toHaveBeenCalledWith("/en/onboarding/list");
+  });
+
+  it("does not decide while the session is being refetched after a save", () => {
+    mockSessionData = withOnboarding(true, false);
+    mockPathname = "/en/onboarding/list";
+    mockFetching = true;
+    renderShell();
     expect(replaceMock).not.toHaveBeenCalled();
     expect(screen.getByTestId("step-content")).not.toBeNull();
   });

@@ -101,6 +101,53 @@ func cvBody(skills ...string) json.RawMessage {
 			`"seniority":"senior","skills":[%s]}`, strings.Join(list, ",")))
 }
 
+// completeBody is a profile.v1 document holding the whole required set.
+func completeBody(skills ...string) json.RawMessage {
+	list := make([]string, len(skills))
+	for i, s := range skills {
+		list[i] = fmt.Sprintf(`{"name":%q}`, s)
+	}
+
+	return json.RawMessage(fmt.Sprintf(
+		`{"schema":"profile.v1","target_titles":["Backend Engineer"],"skills":[%s],`+
+			`"languages":[{"code":"en","level":"B2"}],"location":{"country":"CL"},"work_modes":["remote"],`+
+			`"employment_types":["employee"],"exclude_keywords":["gambling"]}`, strings.Join(list, ",")))
+}
+
+// cvOnlyBody is a complete CV part (titles, skills, languages) and no preferences, like a CV-only set_profile.
+func cvOnlyBody(skills ...string) json.RawMessage {
+	list := make([]string, len(skills))
+	for i, s := range skills {
+		list[i] = fmt.Sprintf(`{"name":%q}`, s)
+	}
+
+	return json.RawMessage(fmt.Sprintf(
+		`{"schema":"profile.v1","target_titles":["Backend Engineer"],"skills":[%s],`+
+			`"languages":[{"code":"en","level":"B2"}]}`, strings.Join(list, ",")))
+}
+
+func (f *fixture) sourceOf() (src *string) {
+	f.t.Helper()
+
+	err := f.pool.QueryRow(context.Background(), "SELECT source FROM profiles WHERE user_id = $1", f.user).Scan(&src)
+	if err != nil {
+		f.t.Fatalf("read source: %v", err)
+	}
+
+	return src
+}
+
+func (f *fixture) profileRows() (n int) {
+	f.t.Helper()
+
+	if err := f.pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM profiles WHERE user_id = $1", f.user).Scan(&n); err != nil {
+		f.t.Fatalf("count profiles: %v", err)
+	}
+
+	return n
+}
+
 func (f *fixture) historyCount() int {
 	f.t.Helper()
 
@@ -116,7 +163,7 @@ func (f *fixture) historyCount() int {
 func (f *fixture) mustPutCV(body json.RawMessage) Result {
 	f.t.Helper()
 
-	res, err := f.svc.PutCV(context.Background(), f.user, body)
+	res, err := f.svc.PutCV(context.Background(), f.user, body, SourceForm)
 	if err != nil {
 		f.t.Fatalf("PutCV: %v", err)
 	}
@@ -167,10 +214,11 @@ func TestPutCV_FirstSaveStoresDatesAndHistory(t *testing.T) {
 func TestPutCVAndSetProfile_IgnoreATopLevelDefsBlock(t *testing.T) {
 	body := json.RawMessage(`{"schema":"profile.v1","$defs":{"skill":{},"language":{"code":"en","level":"A1"},` +
 		`"leadership":{}},"target_titles":["Engineer"],"seniority":"senior","years_experience":12,` +
-		`"skills":[{"name":"Java"}],"languages":[{"code":"en","level":"C1"}]}`)
+		`"skills":[{"name":"Java"}],"languages":[{"code":"en","level":"C1"}],` +
+		`"location":{"country":"CL"},"work_modes":["remote"]}`)
 
 	f := newFixture(t)
-	if _, err := f.svc.PutCV(context.Background(), f.user, body); err != nil {
+	if _, err := f.svc.PutCV(context.Background(), f.user, body, SourceForm); err != nil {
 		t.Fatalf("PutCV with $defs: %v", err)
 	}
 
@@ -188,11 +236,11 @@ func TestPutCVAndSetProfile_IgnoreATopLevelDefsBlock(t *testing.T) {
 // US1 scenario 2: day 2, window closed, different CV part: refused with the date, nothing changes.
 func TestPutCV_BlockedOutsideTheWindow(t *testing.T) {
 	f := newFixture(t)
-	f.mustPutCV(cvBody("Go"))
+	f.mustPutCV(completeBody("Go"))
 
 	f.now = t0.Add(2 * day)
 
-	_, err := f.svc.PutCV(context.Background(), f.user, cvBody("Go", "Rust"))
+	_, err := f.svc.PutCV(context.Background(), f.user, completeBody("Go", "Rust"), SourceForm)
 
 	var blocked *ErrBlocked
 	if !errors.As(err, &blocked) || !blocked.NextAllowed.Equal(t0.Add(cooldown)) {
@@ -212,10 +260,10 @@ func TestPutCV_BlockedOutsideTheWindow(t *testing.T) {
 // US1 scenario 3: inside the window a correction is accepted and the next date does not move.
 func TestPutCV_CorrectionInsideTheWindow(t *testing.T) {
 	f := newFixture(t)
-	f.mustPutCV(cvBody("Go"))
+	f.mustPutCV(completeBody("Go"))
 
 	f.now = t0.Add(3 * time.Hour)
-	res := f.mustPutCV(cvBody("Go", "Rust"))
+	res := f.mustPutCV(completeBody("Go", "Rust"))
 
 	if !equalTime(res.Dates.NextAllowed, t0.Add(cooldown)) || !equalTime(res.Dates.CorrectionUntil, t0.Add(window)) ||
 		!equalTime(res.Dates.UploadedAt, t0) {
@@ -308,7 +356,7 @@ func TestPutPreferences_NeverBlockedAndUnchangedCVFieldsDoNotCount(t *testing.T)
 // US1 scenario 6: different skills through preferences refuse the whole request.
 func TestPutPreferences_DifferentSkillsInsideTheBlockRefuseEverything(t *testing.T) {
 	f := newFixture(t)
-	f.mustPutCV(cvBody("Go"))
+	f.mustPutCV(completeBody("Go"))
 
 	f.now = t0.Add(2 * day)
 
@@ -321,7 +369,7 @@ func TestPutPreferences_DifferentSkillsInsideTheBlockRefuseEverything(t *testing
 	}
 
 	got, _ := f.svc.Get(context.Background(), f.user)
-	if len(got.Profile.WorkModes) != 0 || len(skillNames(got)) != 1 {
+	if got.Profile.WorkModes[0] != "remote" || len(skillNames(got)) != 1 {
 		t.Errorf("a refused request changed the profile: %+v", got.Profile)
 	}
 }
@@ -378,12 +426,12 @@ func TestGet_NoProfileIsNotFound(t *testing.T) {
 // SetProfile: preferences are always saved; a blocked CV part is left unchanged and reported.
 func TestSetProfile_BlockedCVPartIsReportedNotFatal(t *testing.T) {
 	f := newFixture(t)
-	f.mustPutCV(cvBody("Go"))
+	f.mustPutCV(completeBody("Go"))
 
 	f.now = t0.Add(2 * day)
 
 	full := json.RawMessage(`{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Rust"}],` +
-		`"work_modes":["remote"],"location":{"country":"CL"}}`)
+		`"work_modes":["hybrid"],"location":{"country":"CL"}}`)
 
 	res, err := f.svc.SetProfile(context.Background(), f.user, full)
 	if err != nil {
@@ -399,7 +447,7 @@ func TestSetProfile_BlockedCVPartIsReportedNotFatal(t *testing.T) {
 		t.Errorf("blocked CV part changed: %v", names)
 	}
 
-	if len(got.Profile.WorkModes) != 1 || f.historyCount() != 1 {
+	if len(got.Profile.WorkModes) != 1 || got.Profile.WorkModes[0] != "hybrid" || f.historyCount() != 1 {
 		t.Errorf("preferences not saved (%v) or history written (%d)", got.Profile.WorkModes, f.historyCount())
 	}
 }
@@ -408,7 +456,8 @@ func TestSetProfile_AllowedStoresBothParts(t *testing.T) {
 	f := newFixture(t)
 
 	res, err := f.svc.SetProfile(context.Background(), f.user,
-		json.RawMessage(`{"schema":"profile.v1","skills":[{"name":"Go","years":3}],"work_modes":["remote"]}`))
+		json.RawMessage(`{"schema":"profile.v1","target_titles":["Engineer"],"skills":[{"name":"Go","years":3}],`+
+			`"languages":[{"code":"en","level":"C1"}],"location":{"country":"CL"},"work_modes":["remote"]}`))
 	if err != nil || res.CVBlocked {
 		t.Fatalf("SetProfile = %+v, %v", res, err)
 	}
@@ -435,25 +484,32 @@ func TestInvalidRequestsNameFieldsAndStoreNothing(t *testing.T) {
 				context.Background(),
 				f.user,
 				json.RawMessage(`{"schema":"profile.v1","`+secret+`":1}`),
+				SourceForm,
 			)
 			return err
 		}, []string{"/"}, secret},
 		{"cv: bad preference value", func() error {
-			_, err := f.svc.PutCV(context.Background(), f.user,
-				json.RawMessage(`{"schema":"profile.v1","min_salary":{"amount":-1},"location":{"country":"chile"}}`))
+			_, err := f.svc.PutCV(
+				context.Background(),
+				f.user,
+				json.RawMessage(
+					`{"schema":"profile.v1","min_salary":{"amount":-1},"location":{"country":"chile"}}`,
+				),
+				SourceForm,
+			)
 			return err
 		}, []string{"/min_salary/amount", "/location/country"}, ""},
 		{"cv: wrong schema", func() error {
-			_, err := f.svc.PutCV(context.Background(), f.user, json.RawMessage(`{"schema":"profile.v2"}`))
+			_, err := f.svc.PutCV(context.Background(), f.user, json.RawMessage(`{"schema":"profile.v2"}`), SourceForm)
 			return err
 		}, []string{"/schema"}, ""},
 		{"cv: not an object", func() error {
-			_, err := f.svc.PutCV(context.Background(), f.user, json.RawMessage(`"`+secret+`"`))
+			_, err := f.svc.PutCV(context.Background(), f.user, json.RawMessage(`"`+secret+`"`), SourceForm)
 			return err
 		}, []string{""}, secret},
 		{"cv: seniority too long", func() error {
 			_, err := f.svc.PutCV(context.Background(), f.user,
-				json.RawMessage(`{"schema":"profile.v1","seniority":"`+strings.Repeat(secret, 5)+`"}`))
+				json.RawMessage(`{"schema":"profile.v1","seniority":"`+strings.Repeat(secret, 5)+`"}`), SourceForm)
 			return err
 		}, []string{"/seniority"}, secret},
 		{"preferences: bad country and negative salary", func() error {
@@ -548,11 +604,11 @@ func containsString(list []string, s string) bool {
 // NFR-002: refusals and blocks never print a profile value.
 func TestBlockedErrorNamesNoProfileValue(t *testing.T) {
 	f := newFixture(t)
-	f.mustPutCV(cvBody("SENTINELSKILL"))
+	f.mustPutCV(completeBody("SENTINELSKILL"))
 
 	f.now = t0.Add(2 * day)
 
-	_, err := f.svc.PutCV(context.Background(), f.user, cvBody("SENTINELSKILL", "OTHERSKILL"))
+	_, err := f.svc.PutCV(context.Background(), f.user, completeBody("SENTINELSKILL", "OTHERSKILL"), SourceForm)
 	if err == nil || strings.Contains(err.Error(), "SKILL") {
 		t.Fatalf("blocked error = %v, want one that names no skill", err)
 	}
@@ -584,7 +640,7 @@ func TestWrite_FailedHistoryInsertLeavesTheProfileUnchanged(t *testing.T) {
 	broken := NewService(failingHistoryDB{f.pool}, f.svc.v, cooldown, window)
 	broken.clock = f.svc.clock
 
-	if _, err := broken.PutCV(context.Background(), f.user, cvBody("Go", "Rust")); err == nil {
+	if _, err := broken.PutCV(context.Background(), f.user, cvBody("Go", "Rust"), SourceForm); err == nil {
 		t.Fatal("PutCV succeeded although the history insert failed")
 	}
 
@@ -603,7 +659,7 @@ func TestWrite_FailedHistoryInsertLeavesTheProfileUnchanged(t *testing.T) {
 
 	// The first save has the same property: no profile row without its history entry.
 	other := newUser(t, f.pool)
-	if _, err = broken.PutCV(context.Background(), other, cvBody("Go")); err == nil {
+	if _, err = broken.PutCV(context.Background(), other, cvBody("Go"), SourceForm); err == nil {
 		t.Fatal("first PutCV succeeded although the history insert failed")
 	}
 
@@ -620,6 +676,7 @@ func TestConfigErrorsAreReadable(t *testing.T) {
 
 func fullBody(skill, workMode string) json.RawMessage {
 	return json.RawMessage(`{"schema":"profile.v1","seniority":"senior","skills":[{"name":"` + skill + `"}],` +
+		`"target_titles":["Engineer"],"languages":[{"code":"en","level":"B2"}],` +
 		`"location":{"country":"CL"},"work_modes":["` + workMode + `"],"min_salary":{"amount":5000,"currency":"USD"}}`)
 }
 
@@ -637,7 +694,8 @@ func TestPutCV_FullDocumentStoresPreferencesAndKeepsTheOnesLeftOut(t *testing.T)
 	// Same CV part, the preferences it carries change, and the ones it leaves out (min_salary, location) stay.
 	res = f.mustPutCV(
 		json.RawMessage(
-			`{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Go"}],"work_modes":["hybrid"]}`,
+			`{"schema":"profile.v1","seniority":"senior","skills":[{"name":"Go"}],"target_titles":["Engineer"],` +
+				`"languages":[{"code":"en","level":"B2"}],"work_modes":["hybrid"]}`,
 		),
 	)
 
@@ -659,7 +717,7 @@ func TestPutCV_BlockedCVPartStoresNothingNotEvenPreferences(t *testing.T) {
 
 	f.now = t0.Add(2 * day)
 
-	_, err := f.svc.PutCV(context.Background(), f.user, fullBody("Rust", "onsite"))
+	_, err := f.svc.PutCV(context.Background(), f.user, fullBody("Rust", "onsite"), SourceForm)
 
 	var blocked *ErrBlocked
 	if !errors.As(err, &blocked) || !blocked.NextAllowed.Equal(t0.Add(cooldown)) {
@@ -673,5 +731,356 @@ func TestPutCV_BlockedCVPartStoresNothingNotEvenPreferences(t *testing.T) {
 
 	if f.historyCount() != 1 {
 		t.Errorf("history rows = %d, want 1", f.historyCount())
+	}
+}
+
+// Required set (v0-36): the check is on the result of the overlay, inside the write.
+
+// (a) An empty account and a CV-only set_profile: refused, naming every missing field, nothing stored.
+func TestSetProfile_EmptyAccountCVOnlyIsRefusedAndStoresNothing(t *testing.T) {
+	f := newFixture(t)
+
+	_, err := f.svc.SetProfile(context.Background(), f.user, cvBody("Go"))
+
+	var inc *ErrIncomplete
+	if !errors.As(err, &inc) {
+		t.Fatalf("SetProfile = %v, want ErrIncomplete", err)
+	}
+
+	want := []string{"/location/country", "/work_modes", "/languages"}
+	if strings.Join(inc.Fields, ",") != strings.Join(want, ",") {
+		t.Errorf("missing = %v, want %v", inc.Fields, want)
+	}
+
+	if f.profileRows() != 0 || f.historyCount() != 0 {
+		t.Errorf("an incomplete set_profile stored something: rows %d, history %d", f.profileRows(), f.historyCount())
+	}
+}
+
+// (b) A complete stored profile and a CV-only set_profile: accepted, and the stored preferences stay.
+// The old behaviour replaced the preferences with the empty ones the call did not send (data loss).
+func TestSetProfile_CVOnlyKeepsTheStoredPreferences(t *testing.T) {
+	f := newFixture(t)
+	f.mustPutCV(completeBody("Go"))
+
+	f.now = t0.Add(31 * day) // past the cooldown, so the new CV part is accepted
+
+	res, err := f.svc.SetProfile(context.Background(), f.user, cvOnlyBody("Go", "Rust"))
+	if err != nil {
+		t.Fatalf("SetProfile = %v, want accepted", err)
+	}
+
+	got, _ := f.svc.Get(context.Background(), f.user)
+	if names := skillNames(got); len(names) != 2 {
+		t.Errorf("the CV part was not replaced: %v", names)
+	}
+
+	p := got.Profile
+	if p.Location == nil || p.Location.Country == nil || *p.Location.Country != "CL" || len(p.WorkModes) != 1 ||
+		len(p.EmploymentTypes) != 1 || len(p.ExcludeKeywords) != 1 {
+		t.Errorf("stored preferences were lost: %+v", p.Prefs)
+	}
+
+	if res.Profile.WorkModes == nil {
+		t.Errorf("the result does not show the kept preferences")
+	}
+}
+
+// (c) A profile stored before the country was required still loads and reads.
+func TestGet_OldProfileWithoutACountryStillLoads(t *testing.T) {
+	f := newFixture(t)
+	f.mustPutCV(cvBody("Go"))
+
+	got, err := f.svc.Get(context.Background(), f.user)
+	if err != nil || got.Profile.Location != nil {
+		t.Fatalf("Get = %+v, %v", got, err)
+	}
+
+	if len(Missing(got.Profile)) == 0 {
+		t.Errorf("an old profile without a country counts as complete")
+	}
+}
+
+// (d) Paste is checked, form is not (step 1 saves its half alone).
+func TestPutCV_PasteIsCheckedFormIsNot(t *testing.T) {
+	f := newFixture(t)
+
+	_, err := f.svc.PutCV(context.Background(), f.user, cvBody("Go"), SourcePaste)
+
+	var inc *ErrIncomplete
+	if !errors.As(err, &inc) || f.profileRows() != 0 {
+		t.Fatalf(
+			"paste of an incomplete profile = %v (rows %d), want ErrIncomplete and nothing stored",
+			err,
+			f.profileRows(),
+		)
+	}
+
+	if _, err = f.svc.PutCV(context.Background(), f.user, cvBody("Go"), SourceForm); err != nil {
+		t.Fatalf("form save without a country = %v, want accepted", err)
+	}
+
+	f2 := newFixture(t)
+	if _, err = f2.svc.PutCV(context.Background(), f2.user, completeBody("Go"), SourcePaste); err != nil {
+		t.Fatalf("complete paste = %v, want accepted", err)
+	}
+}
+
+// (e) The source is recorded per path, and the preferences write keeps it.
+func TestProfileSource_RecordedPerPath(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	if _, err := f.svc.PutPreferences(ctx, f.user, json.RawMessage(`{"country":"CL"}`)); err != nil {
+		t.Fatalf("PutPreferences: %v", err)
+	}
+
+	if got := f.sourceOf(); got != nil {
+		t.Errorf("source after a preferences-only first write = %q, want NULL", *got)
+	}
+
+	steps := []struct {
+		name string
+		run  func() error
+		want string
+	}{
+		{"form", func() error { _, err := f.svc.PutCV(ctx, f.user, cvBody("Go"), SourceForm); return err }, "form"},
+		{"prefs keep it", func() error {
+			_, err := f.svc.PutPreferences(ctx, f.user, json.RawMessage(`{"work_modes":["remote"]}`))
+			return err
+		}, "form"},
+		{
+			"paste",
+			func() error { _, err := f.svc.PutCV(ctx, f.user, completeBody("Go"), SourcePaste); return err },
+			"paste",
+		},
+		{"prefs keep paste", func() error {
+			_, err := f.svc.PutPreferences(ctx, f.user, json.RawMessage(`{"min_salary":null}`))
+			return err
+		}, "paste"},
+		{"mcp", func() error { _, err := f.svc.SetProfile(ctx, f.user, completeBody("Go")); return err }, "mcp"},
+		{
+			"no source keeps mcp",
+			func() error { _, err := f.svc.PutCV(ctx, f.user, completeBody("Go"), ""); return err },
+			"mcp",
+		},
+	}
+
+	for _, st := range steps {
+		if err := st.run(); err != nil {
+			t.Fatalf("%s: %v", st.name, err)
+		}
+
+		if got := f.sourceOf(); got == nil || *got != st.want {
+			t.Errorf("%s: source = %v, want %q", st.name, got, st.want)
+		}
+	}
+}
+
+// A refusal because of the 30-day rule or the required set never changes the stored source.
+func TestSetProfile_RefusedCallKeepsSourceAndProfile(t *testing.T) {
+	f := newFixture(t)
+	f.mustPutCV(completeBody("Go"))
+
+	if _, err := f.svc.SetProfile(
+		context.Background(),
+		f.user,
+		json.RawMessage(`{"schema":"profile.v1","location":{}}`),
+	); err == nil {
+		t.Fatalf("a call that empties the country was accepted")
+	}
+
+	if got := f.sourceOf(); got == nil || *got != "form" {
+		t.Errorf("source = %v after a refused call, want form", got)
+	}
+
+	if got, _ := f.svc.Get(
+		context.Background(),
+		f.user,
+	); got.Profile.Location == nil ||
+		len(got.Profile.WorkModes) != 1 {
+		t.Errorf("a refused call changed the stored profile: %+v", got.Profile.Prefs)
+	}
+}
+
+// v0-36 (maintainer): a stored profile missing a required field counts as no CV yet, so any path may save the CV
+// part inside the cooldown, and the save starts the usual dates.
+
+// noLanguagesBody is a complete profile minus its languages.
+func noLanguagesBody() json.RawMessage {
+	var m map[string]any
+	_ = json.Unmarshal(completeBody("Go"), &m)
+	delete(m, "languages")
+
+	b, _ := json.Marshal(m)
+
+	return b
+}
+
+// fixtureInsideCooldown stores body at t0 and moves the clock two days on: past the correction window, inside the
+// 30-day cooldown.
+func fixtureInsideCooldown(t *testing.T, body json.RawMessage) *fixture {
+	t.Helper()
+
+	f := newFixture(t)
+	f.mustPutCV(body)
+	f.now = t0.Add(2 * day)
+
+	return f
+}
+
+func (f *fixture) wantFreshDates(res Result) {
+	f.t.Helper()
+
+	if res.CVBlocked || res.Dates.UploadedAt == nil || !equalTime(res.Dates.UploadedAt, f.now) ||
+		!equalTime(
+			res.Dates.NextAllowed,
+			f.now.Add(cooldown),
+		) || !equalTime(res.Dates.CorrectionUntil, f.now.Add(window)) {
+		f.t.Errorf("result = %+v, want the CV saved with dates started at %v", res, f.now)
+	}
+}
+
+// (1) and (2): completing the profile inside the cooldown, through every path.
+func TestIncompleteStoredProfile_AnyPathMayCompleteItInsideTheCooldown(t *testing.T) {
+	paths := map[string]func(f *fixture) (Result, error){
+		"set_profile": func(f *fixture) (Result, error) {
+			return f.svc.SetProfile(context.Background(), f.user, cvOnlyBody("Go"))
+		},
+		"form": func(f *fixture) (Result, error) {
+			return f.svc.PutCV(context.Background(), f.user, cvOnlyBody("Go"), SourceForm)
+		},
+		"paste": func(f *fixture) (Result, error) {
+			return f.svc.PutCV(context.Background(), f.user, cvOnlyBody("Go"), SourcePaste)
+		},
+		"no source": func(f *fixture) (Result, error) {
+			return f.svc.PutCV(context.Background(), f.user, cvOnlyBody("Go"), "")
+		},
+	}
+
+	for name, run := range paths {
+		t.Run(name, func(t *testing.T) {
+			f := fixtureInsideCooldown(t, noLanguagesBody())
+
+			res, err := run(f)
+			if err != nil {
+				t.Fatalf("completing the profile inside the cooldown = %v, want accepted", err)
+			}
+
+			f.wantFreshDates(res)
+
+			if f.historyCount() != 2 {
+				t.Errorf("history entries = %d, want 2 (the incomplete CV and the completing one)", f.historyCount())
+			}
+		})
+	}
+}
+
+// (3) Once the stored profile is complete the normal rule applies.
+func TestCompleteStoredProfile_CVChangeInsideTheCooldownIsStillBlocked(t *testing.T) {
+	f := fixtureInsideCooldown(t, completeBody("Go"))
+
+	var blocked *ErrBlocked
+
+	_, err := f.svc.PutCV(context.Background(), f.user, cvOnlyBody("Rust"), SourceForm)
+	if !errors.As(err, &blocked) {
+		t.Fatalf("PutCV = %v, want ErrBlocked", err)
+	}
+
+	if _, err = f.svc.PutCV(context.Background(), f.user, cvOnlyBody("Rust"), SourcePaste); !errors.As(err, &blocked) {
+		t.Fatalf("paste PutCV = %v, want ErrBlocked", err)
+	}
+
+	res, err := f.svc.SetProfile(context.Background(), f.user, cvOnlyBody("Rust"))
+	if err != nil || !res.CVBlocked {
+		t.Fatalf("SetProfile = %+v, %v, want the CV part reported as blocked", res, err)
+	}
+}
+
+// (4) An incomplete stored profile, inside its cooldown, saving a CV that is still incomplete: accepted.
+func TestIncompleteStoredProfile_StillIncompleteCVIsAccepted(t *testing.T) {
+	f := fixtureInsideCooldown(t, noLanguagesBody())
+
+	res, err := f.svc.PutCV(context.Background(), f.user, cvBody("Go", "Rust"), SourceForm)
+	if err != nil {
+		t.Fatalf("PutCV = %v, want accepted", err)
+	}
+
+	f.wantFreshDates(res)
+}
+
+// v0-36 (maintainer): a stored profile never ends up without the required set. A write that would turn a complete
+// stored profile into an incomplete one is refused with ErrIncomplete and writes nothing, on every path.
+
+func (f *fixture) wantRefusedAndUnchanged(err error, want ...string) {
+	f.t.Helper()
+
+	var inc *ErrIncomplete
+	if !errors.As(err, &inc) || strings.Join(inc.Fields, ",") != strings.Join(want, ",") {
+		f.t.Fatalf("err = %v (%+v), want ErrIncomplete naming %v", err, inc, want)
+	}
+
+	got, _ := f.svc.Get(context.Background(), f.user)
+	if len(Missing(got.Profile)) != 0 || f.historyCount() != 1 {
+		f.t.Errorf("a refused write changed the stored profile: %+v (history %d)", got.Profile, f.historyCount())
+	}
+}
+
+// (1) set_preferences' path (PutPreferences) emptying the work modes of a complete profile.
+func TestCompleteStoredProfile_PreferencesCannotEmptyAWorkMode(t *testing.T) {
+	f := newFixture(t)
+	f.mustPutCV(completeBody("Go"))
+
+	_, err := f.svc.PutPreferences(context.Background(), f.user, json.RawMessage(`{"work_modes":[]}`))
+	f.wantRefusedAndUnchanged(err, "/work_modes")
+}
+
+// (2) A form save that sends a location without a country overwrites the stored one (the preferences route
+// cannot clear a country at all: a null or missing country leaves it).
+func TestCompleteStoredProfile_FormSaveCannotDropTheCountry(t *testing.T) {
+	f := newFixture(t)
+	f.mustPutCV(completeBody("Go"))
+
+	body := strings.Replace(
+		string(completeBody("Go")),
+		`"location":{"country":"CL"}`,
+		`"location":{"city":"Santiago"}`,
+		1,
+	)
+
+	_, err := f.svc.PutCV(context.Background(), f.user, json.RawMessage(body), SourceForm)
+	f.wantRefusedAndUnchanged(err, "/location/country")
+}
+
+// (3) A form save is not checked for completeness, but it may not empty a complete profile either.
+func TestCompleteStoredProfile_FormSaveCannotEmptyTheSkills(t *testing.T) {
+	f := newFixture(t)
+	f.mustPutCV(completeBody("Go"))
+
+	f.now = t0.Add(31 * day) // the cooldown is not what refuses it
+
+	_, err := f.svc.PutCV(
+		context.Background(),
+		f.user,
+		json.RawMessage(
+			`{"schema":"profile.v1","target_titles":["Dev"],"skills":[],"languages":[{"code":"en","level":"B2"}]}`,
+		),
+		SourceForm,
+	)
+	f.wantRefusedAndUnchanged(err, "/skills")
+}
+
+// (4) An incomplete stored profile (onboarding: CV saved, no preferences) keeps saving its halves.
+func TestIncompleteStoredProfile_PreferencesHalfStillSaves(t *testing.T) {
+	f := newFixture(t)
+	f.mustPutCV(cvBody("Go"))
+
+	res, err := f.svc.PutPreferences(context.Background(), f.user, json.RawMessage(`{"country":"CL"}`))
+	if err != nil {
+		t.Fatalf("PutPreferences on an incomplete profile = %v, want accepted", err)
+	}
+
+	if len(Missing(res.Profile)) == 0 {
+		t.Errorf("the profile was complete after a country alone: %+v", res.Profile)
 	}
 }
