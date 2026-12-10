@@ -951,6 +951,11 @@ export interface components {
             outcome: "resolved" | "not_a_problem";
         };
         /**
+         * @description Why the user discards a job (DECISIONS 2026-12-09). Required when the status is `discarded`, otherwise 400; ignored for any other status. The response `discard_reason` stays a free string so older stored text keeps reading.
+         * @enum {string}
+         */
+        DiscardReason: "salary" | "role" | "seniority" | "skills" | "location" | "company" | "applied_elsewhere" | "other";
+        /**
          * @description The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
          * @enum {string}
          */
@@ -2132,8 +2137,7 @@ export interface operations {
             content: {
                 "application/json": {
                     status: components["schemas"]["ApplicationStatus"];
-                    /** @description Optional discard reason; kept only with `discarded`. */
-                    reason?: string;
+                    reason?: components["schemas"]["DiscardReason"];
                 };
             };
         };

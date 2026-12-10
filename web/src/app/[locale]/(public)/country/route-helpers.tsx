@@ -8,6 +8,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { countryIn } from "@/i18n/country-locale";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, SUPPORTED_LOCALES } from "@/i18n/locales";
 import type { CountryStats } from "@/lib/country-stats";
@@ -81,7 +82,7 @@ export function metadataForLocale(locale: Locale): (props: { params: Promise<Rou
     const countryName = country.names[locale];
     return pageMetadata({
       locale,
-      title: t(locale, "countries", "page.heading", { country: countryName }),
+      title: t(locale, "countries", "page.heading", { country: countryIn(locale, country.iso2, countryName) }),
       description: t(locale, "countries", "page.description", { country: countryName }),
       pathsByLocale: countryPathsByLocale(locale, slug),
       // Below threshold: `follow: true` (a real, reachable page other

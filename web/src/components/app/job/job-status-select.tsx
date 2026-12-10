@@ -26,7 +26,7 @@ const JOB_STATUS_OPTIONS: readonly ApplicationStatus[] = ["new", ...APPLICATION_
  * Discarded). "New" clears the user's status; a discarded job can be moved back from here.
  */
 export function JobStatusSelect({ job, locale }: { readonly job: Job; readonly locale: Locale }): ReactElement {
-  const { status, setStatus, isPending, isError } = useJobStatus(job.id);
+  const { status, setStatus, isPending, isError } = useJobStatus(job);
   const [discardOpen, setDiscardOpen] = useState(false);
   const id = useId();
 

@@ -113,7 +113,7 @@ export function ApplyKitBody({ job, locale }: { readonly job: Job; readonly loca
       <div className="flex flex-wrap gap-3">
         <OpenPostingLink job={job} label={t(locale, "job", "detail.openOfficialPosting")} size="large" />
         <SetStatusButton
-          jobId={job.id}
+          job={job}
           target="applied"
           label={t(locale, "job", "detail.markApplied")}
           size="large"

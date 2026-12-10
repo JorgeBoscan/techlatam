@@ -141,6 +141,42 @@ func (e ApplicationStatus) Valid() bool {
 	}
 }
 
+// Defines values for DiscardReason.
+const (
+	DiscardReasonAppliedElsewhere DiscardReason = "applied_elsewhere"
+	DiscardReasonCompany          DiscardReason = "company"
+	DiscardReasonLocation         DiscardReason = "location"
+	DiscardReasonOther            DiscardReason = "other"
+	DiscardReasonRole             DiscardReason = "role"
+	DiscardReasonSalary           DiscardReason = "salary"
+	DiscardReasonSeniority        DiscardReason = "seniority"
+	DiscardReasonSkills           DiscardReason = "skills"
+)
+
+// Valid indicates whether the value is a known member of the DiscardReason enum.
+func (e DiscardReason) Valid() bool {
+	switch e {
+	case DiscardReasonAppliedElsewhere:
+		return true
+	case DiscardReasonCompany:
+		return true
+	case DiscardReasonLocation:
+		return true
+	case DiscardReasonOther:
+		return true
+	case DiscardReasonRole:
+		return true
+	case DiscardReasonSalary:
+		return true
+	case DiscardReasonSeniority:
+		return true
+	case DiscardReasonSkills:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobEligibility.
 const (
 	JobEligibilityEligible   JobEligibility = "eligible"
@@ -956,6 +992,9 @@ type ApplyKit struct {
 	ToConfirm   []KitItem     `json:"to_confirm"`
 }
 
+// DiscardReason Why the user discards a job (DECISIONS 2026-12-09). Required when the status is `discarded`, otherwise 400; ignored for any other status. The response `discard_reason` stays a free string so older stored text keeps reading.
+type DiscardReason string
+
 // Error The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Error struct {
 	// Error code is a short machine-readable identifier (e.g. "not_implemented"); message is for humans and must never contain a value from the request (no echoed CV text, contact details or other personal data).
@@ -1443,8 +1482,8 @@ type GetJobApplyKitParams struct {
 
 // UpdateJobStatusJSONBody defines body for UpdateJobStatus for application/json ContentType.
 type UpdateJobStatusJSONBody struct {
-	// Reason Optional discard reason; kept only with `discarded`.
-	Reason *string `json:"reason,omitempty"`
+	// Reason Why the user discards a job (DECISIONS 2026-12-09). Required when the status is `discarded`, otherwise 400; ignored for any other status. The response `discard_reason` stays a free string so older stored text keeps reading.
+	Reason *DiscardReason `json:"reason,omitempty"`
 
 	// Status The seven statuses (DECISIONS 2026-12-04). Setting `new` clears the user's status; a `discarded` job leaves the feed and can be moved back. The single definition of the applications-board status set (FR-038, FR-039), referenced by both `PATCH /v1/jobs/{id}/status`'s request and response. Distinct from the `GET /v1/jobs` `status` query enum (`new`/`saved`/`all`), which filters Today's tabs rather than naming a board column; the two sets overlap on "saved" but are not the same set.
 	Status ApplicationStatus `json:"status"`

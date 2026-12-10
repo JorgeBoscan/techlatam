@@ -13,10 +13,8 @@ type ApplicationStatus = components["schemas"]["ApplicationStatus"];
 
 // The contract's own page-size ceiling (api/openapi.yaml, `Limit` schema:
 // `maximum: 100`), not a number we chose. There is no status-filtered
-// endpoint to page through instead (see the hook's own comment below), so
-// a user with more than 100 Today jobs silently loses the overflow from
-// My applications until the read side below lands. Undocumented until
-// review cycle 1, finding 4 — now documented here.
+// endpoint to page through instead, so a user with more than 100 statused
+// jobs silently loses the overflow from My applications.
 const APPLICATIONS_FETCH_LIMIT = 100;
 
 /**
@@ -35,33 +33,8 @@ export function normalizeForSearch(value: string): string {
 }
 
 /**
- * The stand-in's status map, loaded only when the build enables the mock.
- *
- * There is no `GET` endpoint for application statuses (see
- * `keys.me.jobStatuses()`), so this reads the mock store directly rather
- * than going through `apiClient`. The `import()` sits behind the inlined
- * `NEXT_PUBLIC_API_MOCK` literal (pinned in `next.config.ts`) so the
- * whole branch is statically dead in a production build and the bundler
- * never pulls `api-mock/**` — fixtures included — into it, lazily or
- * otherwise (C-011; `scripts/check-no-job-text.ts` enforces it).
- */
-function mockJobStatuses(): Promise<Record<string, ApplicationStatus>> {
-  if (process.env.NEXT_PUBLIC_API_MOCK === "1") {
-    return import("@/lib/api-mock/store").then((store) => store.getMockJobStatuses());
-  }
-  return Promise.resolve({});
-}
-
-/**
- * My applications (FR-038/FR-039). There is no `GET` endpoint in the
- * current contract for "my jobs by application status" — see
- * `keys.ts`'s `me.jobStatuses()` comment for the gap. This hook composes
- * two things the contract does provide: `GET /v1/jobs` (status=all, a
- * wide page) for job data, and the client-tracked status map that
- * `useSetJobStatus` (`queries/jobs.ts`) writes on every status change and
- * the mock store seeds (`getMockJobStatuses`). That composition is what
- * makes the three-way invalidation testable here and now; the maintainer
- * may want a dedicated endpoint later.
+ * My applications (FR-038/FR-039): `GET /v1/jobs` with `status=all` and every `application_status`, at the contract's
+ * page-size ceiling. Each job carries the user's own `status`, which groups it here; a job without one is not listed.
  */
 export interface ApplicationsResult {
   applications: { job: Job; status: ApplicationStatus }[];
@@ -70,20 +43,6 @@ export interface ApplicationsResult {
 }
 
 export function useApplications(filters: ApplicationsFilters = {}): ApplicationsResult {
-  const statusesQuery = useQuery({
-    queryKey: keys.me.jobStatuses(),
-    // Reads the mock store's status map directly (review cycle 1, finding
-    // 1) — there is no `GET` endpoint for it, so this is not a network
-    // call through `apiClient`, the same category as `setMockRole`. The
-    // map's lifetime is pinned in `query-provider.tsx`'s `setQueryDefaults`
-    // (finding 2), not here.
-    // Guard against reading mock state on the production path (review
-    // cycle 2, note 2) — harmless today since fixture ids never match
-    // real ids, but a real build must not touch the mock store at all.
-    queryFn: mockJobStatuses,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-
   // The request never varies by `filters` — it always asks for every
   // status at the contract's page-size ceiling, then filters client-side
   // below — so the query key must not vary by `filters` either (review
@@ -106,11 +65,10 @@ export function useApplications(filters: ApplicationsFilters = {}): Applications
       }),
   });
 
-  const statuses = statusesQuery.data ?? {};
   const search = filters.q ? normalizeForSearch(filters.q) : undefined;
 
   const applications: { job: Job; status: ApplicationStatus }[] = (jobsQuery.data?.jobs ?? [])
-    .map((job) => ({ job, status: statuses[job.id] }))
+    .map((job) => ({ job, status: job.status }))
     .filter((entry): entry is { job: Job; status: ApplicationStatus } => {
       if (!entry.status) return false;
       if (!filters.showClosed && CLOSED_STATUSES.includes(entry.status)) return false;
@@ -127,7 +85,7 @@ export function useApplications(filters: ApplicationsFilters = {}): Applications
 
   return {
     applications,
-    isLoading: jobsQuery.isLoading || statusesQuery.isLoading,
-    error: jobsQuery.error ?? statusesQuery.error,
+    isLoading: jobsQuery.isLoading,
+    error: jobsQuery.error,
   };
 }

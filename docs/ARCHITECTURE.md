@@ -289,6 +289,7 @@ Source policy and per-source conditions: PRD §8.
 ## 10. Matching
 
 - **Filters:** eligibility, work mode, employment type, published salary below the minimum (only when bases match; gross↔net is never converted, it's `unknown`), required languages missing from the profile, seniority distance, excluded keywords, discarded/closed.
+  Unknown eligibility excludes when the profile has a country (feed and MCP lists; v0-33, maintainer 2026-12-09, superseding v0-04 FR-008's "unknown never excludes" for that field); unknown work mode never excludes. Status-filtered lists and the job page keep such jobs.
 - **Score 0–100, weights in config:** role/title match, skills coverage (required > nice-to-have; partial credit via related skills; penalty when required years exceed the profile), seniority distance, salary (`yes`/`near`/`no`/`unknown`), language fit, work mode and employment type. Role/title weigh more for non-engineering families.
 - **Confidence:** share of the job's fields that are known.
 - **Explanations:** generated from templates using the breakdown.

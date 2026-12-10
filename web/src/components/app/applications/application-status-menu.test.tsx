@@ -94,7 +94,11 @@ describe("ApplicationStatusMenu (T082)", () => {
     // Not moved yet — the mock store's status map is untouched until confirmed.
     expect(getMockJobStatuses()[job.id]).toBeUndefined();
 
-    await user.click(screen.getByRole("button", { name: /discard/i }));
+    // No reason: Discard keeps the dialog and the job as they are.
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(getMockJobStatuses()[job.id]).toBeUndefined();
+    await user.click(screen.getByRole("radio", { name: "Not my role" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
     await waitFor(() => {
       expect(getMockJobStatuses()[job.id]).toBe("discarded");
     });

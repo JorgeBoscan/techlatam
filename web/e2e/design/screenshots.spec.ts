@@ -25,7 +25,10 @@ async function shoot(page: Page, row: Shot, state: ScreenState, file: string): P
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dir is out/<screen>, the screen name comes from a rows file.
   mkdirSync(dir, { recursive: true });
   const path = join(dir, file);
-  await page.screenshot({ path, fullPage: true, animations: "disabled" });
+  // A fullPage capture resizes the viewport to the page height, which can close an open dialog; a dialog is modal and
+  // fills the viewport, so such a state is captured as the viewport instead.
+  const dialogOpen = (await page.getByRole("dialog").count()) > 0;
+  await page.screenshot({ path, fullPage: !dialogOpen, animations: "disabled" });
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- the path written on the line above.
   expect(statSync(path).size).toBeGreaterThan(0);
 }

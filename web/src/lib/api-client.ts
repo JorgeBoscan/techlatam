@@ -77,6 +77,8 @@ export interface ApiRequestInit<P extends keyof paths, M extends DefinedMethods<
    * "Contract-typed shapes the pages read" § Export).
    */
   responseType?: "json" | "blob";
+  /** Cancels the request, and the wait before the one GET retry. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -125,7 +127,9 @@ function appendQueryParams(url: URL, query: QueryParams | undefined): void {
   for (const [key, value] of Object.entries(query)) {
     if (value === undefined) continue;
     if (Array.isArray(value)) {
-      for (const item of value) url.searchParams.append(key, String(item));
+      // The contract declares every array filter `form, explode: false`: one
+      // comma-joined value. Repeated keys are a 400 from the Go binder.
+      if (value.length > 0) url.searchParams.set(key, value.map(String).join(","));
     } else {
       url.searchParams.set(key, String(value));
     }
@@ -163,9 +167,9 @@ export interface RealTransportOptions {
  * so T031 can point an instance at a stub server — `apiClient` below is
  * still the single production-facing export.
  */
-function buildFetchInit(method: string, body: unknown): RequestInit {
+function buildFetchInit(method: string, body: unknown, signal?: AbortSignal): RequestInit {
   const headers: Record<string, string> = {};
-  const requestInit: RequestInit = { method: method.toUpperCase(), headers };
+  const requestInit: RequestInit = { method: method.toUpperCase(), headers, ...(signal ? { signal } : {}) };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     requestInit.body = JSON.stringify(body);
@@ -190,6 +194,43 @@ async function throwForFailedResponse(response: Response): Promise<never> {
   );
 }
 
+const RETRY_DEFAULT_MS = 500;
+const RETRY_MAX_MS = 2000;
+
+/** `Retry-After` as integer seconds or an HTTP date, in ms, capped; 500 ms when absent or unparsable. */
+function retryDelayMs(response: Response): number {
+  const header = response.headers.get("Retry-After")?.trim();
+  if (!header) return RETRY_DEFAULT_MS;
+  const seconds = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  return Number.isNaN(seconds) ? RETRY_DEFAULT_MS : Math.min(Math.max(seconds, 0), RETRY_MAX_MS);
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason as Error);
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason as Error);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/** One retry, for a throttled or briefly unavailable GET only; writes are never repeated. */
+async function fetchWithGetRetry(url: string, init: RequestInit): Promise<Response> {
+  const response = await fetch(url, init);
+  if (response.status !== 503 || init.method !== "GET") return response;
+  await wait(retryDelayMs(response), init.signal ?? undefined);
+  return fetch(url, init);
+}
+
 export function createRealTransport(options: RealTransportOptions): Transport {
   return {
     async request(path, method, init) {
@@ -197,12 +238,12 @@ export function createRealTransport(options: RealTransportOptions): Transport {
       const url = buildUrl(options.baseUrl, path, params);
       const token = options.getToken?.();
 
-      const requestInit = buildFetchInit(method, init?.body);
+      const requestInit = buildFetchInit(method, init?.body, init?.signal);
       if (token) {
         (requestInit.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
       }
 
-      const response = await fetch(url, requestInit);
+      const response = await fetchWithGetRetry(url, requestInit);
       if (!response.ok) await throwForFailedResponse(response);
 
       return (await readSuccessResponse(response, init?.responseType)) as never;

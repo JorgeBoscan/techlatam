@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -383,14 +385,14 @@ func TestUpdateJobStatus_ValidatesAndAnswers(t *testing.T) {
 	id := f.seedJob("Senior Backend Engineer", "Go", "remote")
 	path := "/v1/jobs/" + id.String() + "/status"
 
-	rec := f.mustSend(http.StatusOK, http.MethodPatch, path, `{"status":"discarded","reason":"not for me"}`)
+	rec := f.mustSend(http.StatusOK, http.MethodPatch, path, `{"status":"discarded","reason":"role"}`)
 	if !strings.Contains(rec.Body.String(), `"status":"discarded"`) ||
 		!strings.Contains(rec.Body.String(), `"updated_at"`) {
 		t.Fatalf("body = %s", rec.Body)
 	}
 
 	if got := f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs/"+id.String(), "").Body.String(); !strings.Contains(
-		got, `"discard_reason":"not for me"`) {
+		got, `"discard_reason":"role"`) {
 		t.Fatalf("GET after discard = %s, want the stored discard_reason", got)
 	}
 
@@ -502,7 +504,12 @@ func TestJobs_ApplicationStatusFilter(t *testing.T) {
 	f.seedJob("Senior Backend Engineer", "Go on AWS", "remote") // no status
 	f.saveProfile()
 	f.mustSend(http.StatusOK, http.MethodPatch, "/v1/jobs/"+saved.String()+"/status", `{"status":"saved"}`)
-	f.mustSend(http.StatusOK, http.MethodPatch, "/v1/jobs/"+gone.String()+"/status", `{"status":"discarded"}`)
+	f.mustSend(
+		http.StatusOK,
+		http.MethodPatch,
+		"/v1/jobs/"+gone.String()+"/status",
+		`{"status":"discarded","reason":"other"}`,
+	)
 
 	ids := func(query string) []uuid.UUID {
 		got := decodeList(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs"+query, "").Body)
@@ -537,6 +544,14 @@ func TestJobs_ApplicationStatusFilter(t *testing.T) {
 	if got := ids("?application_status=saved,applied,discarded"); len(got) != 2 {
 		t.Errorf("applications with include_no_salary off = %v, want both statused jobs", got)
 	}
+}
+
+// The filter is one comma-separated value; a repeated parameter is refused (why the web client comma-joins).
+func TestJobs_RepeatedApplicationStatusIs400(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.saveProfile()
+	path := "/v1/jobs?application_status=saved&application_status=applied"
+	f.mustSend(http.StatusBadRequest, http.MethodGet, path, "")
 }
 
 // Privacy path: a discard reason is returned only to the user who wrote it.
@@ -737,5 +752,132 @@ func TestJobs_AnalysisComponentsAndSkillsSummary(t *testing.T) {
 	bComps, _ := b["components"].([]any)
 	if c := asMap(bComps[1]); c["key"] != "skills" || c["state"] != "unknown" {
 		t.Errorf("skills component of a job listing none = %v, want unknown", c)
+	}
+}
+
+// v0-33 FR-003: the exact query the website sends for My applications (one comma-joined value, never repeated
+// keys) and a two-value Today facet both return 200 with the statused jobs.
+func TestJobs_WebsiteQueriesAreAccepted(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.saveProfile()
+	saved := f.seedJob("Senior Backend Engineer", "Go and Postgres", "remote")
+	gone := f.seedJob("Senior Backend Engineer", "Go", "hybrid")
+	f.mustSend(http.StatusOK, http.MethodPatch, "/v1/jobs/"+saved.String()+"/status", `{"status":"saved"}`)
+	f.mustSend(http.StatusOK, http.MethodPatch, "/v1/jobs/"+gone.String()+"/status",
+		`{"status":"discarded","reason":"other"}`)
+
+	applications := "/v1/jobs?status=all&limit=100" +
+		"&application_status=saved%2Capplied%2Cinterview%2Coffer%2Crejected%2Cdiscarded"
+	got := decodeList(t, f.mustSend(http.StatusOK, http.MethodGet, applications, "").Body)
+
+	statuses := map[uuid.UUID]ApplicationStatus{}
+	for _, j := range got.Jobs {
+		if j.Status != nil {
+			statuses[j.Id] = *j.Status
+		}
+	}
+
+	if len(statuses) != 2 || statuses[saved] != ApplicationStatusSaved || statuses[gone] != ApplicationStatusDiscarded {
+		t.Errorf("My applications query returned %v, want saved and discarded with their statuses", statuses)
+	}
+
+	facet := decodeList(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs?work_mode=remote%2Chybrid", "").Body)
+	if len(facet.Jobs) == 0 {
+		t.Error("a two-value work_mode facet returned no jobs")
+	}
+}
+
+// v0-33 FR-005: a job the user added shows on My applications once it has a status, with its own source type.
+func TestJobs_AddedJobWithStatusIsOnMyApplications(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.saveProfile()
+
+	var user uuid.UUID
+	if err := f.pool.QueryRow(context.Background(), "SELECT id FROM users WHERE email = $1", auth.DevUserEmail).
+		Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+
+	added := uuid.New()
+	features, _ := json.Marshal(
+		parse.Features{WorkMode: parse.Field{Value: "remote"}, Seniority: parse.Field{Value: "senior"}},
+	)
+	eligibility, _ := json.Marshal(geo.Eligibility{Status: geo.StatusEligible, Countries: []string{"CL"}})
+
+	if _, err := f.pool.Exec(context.Background(),
+		`INSERT INTO added_jobs (id, user_id, url, site_domain, company, title, location_text, notes,
+			features_json, eligibility_json) VALUES ($1, $2, $3, 'jobs.example.com', 'Elsewhere Inc',
+			'Added Backend Role', 'Chile', '', $4, $5)`,
+		added, user, "https://jobs.example.com/"+added.String(), features, eligibility); err != nil {
+		t.Fatal(err)
+	}
+
+	f.mustSend(http.StatusOK, http.MethodPatch, "/v1/jobs/"+added.String()+"/status", `{"status":"saved"}`)
+
+	got := decodeList(t, f.mustSend(http.StatusOK, http.MethodGet,
+		"/v1/jobs?status=all&application_status=saved%2Capplied%2Cdiscarded&limit=100", "").Body)
+
+	for _, j := range got.Jobs {
+		if j.Id == added {
+			if j.Source.Type != "user_added" || j.Status == nil || *j.Status != ApplicationStatusSaved {
+				t.Errorf("added job = source %q status %v, want user_added and saved", j.Source.Type, j.Status)
+			}
+
+			return
+		}
+	}
+
+	t.Fatalf("the added job with a status is missing from My applications: %+v", got.Jobs)
+}
+
+// v0-33 FR-006, data-integrity path: discarding needs one of the eight reasons.
+func TestUpdateJobStatus_DiscardNeedsAReason(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.saveProfile()
+	id := f.seedJob("Senior Backend Engineer", "Go", "remote")
+	path := "/v1/jobs/" + id.String() + "/status"
+
+	for _, body := range []string{
+		`{"status":"discarded"}`,
+		`{"status":"discarded","reason":""}`,
+		`{"status":"discarded","reason":null}`,
+		`{"status":"discarded","reason":"too far"}`,
+		`{"status":"discarded","reason":"Salary"}`,
+	} {
+		rec := f.mustSend(http.StatusBadRequest, http.MethodPatch, path, body)
+		if !strings.Contains(rec.Body.String(), `"bad_request"`) ||
+			!strings.Contains(rec.Body.String(), "applied_elsewhere") {
+			t.Errorf("%s: body = %s, want bad_request listing the allowed reasons", body, rec.Body)
+		}
+	}
+
+	if status, rows := f.userJobStatus(id); rows != 0 {
+		t.Fatalf("a refused discard left status %q (%d rows)", status, rows)
+	}
+
+	for _, reason := range jobs.DiscardReasons {
+		f.mustSend(http.StatusOK, http.MethodPatch, path, `{"status":"discarded","reason":"`+reason+`"}`)
+	}
+
+	f.mustSend(http.StatusOK, http.MethodPatch, path, `{"status":"saved"}`)
+}
+
+// jobs.DiscardReasons (which cannot import this package) must be exactly the generated enum.
+func TestDiscardReasons_MatchTheContractEnum(t *testing.T) {
+	for _, r := range jobs.DiscardReasons {
+		if !DiscardReason(r).Valid() {
+			t.Errorf("jobs.DiscardReasons has %q, which the contract's DiscardReason does not", r)
+		}
+	}
+
+	src, err := os.ReadFile("openapi.gen.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	declared := regexp.MustCompile(`(?m)^\s+DiscardReason\w+\s+DiscardReason = "`).FindAll(src, -1)
+	if len(declared) != len(jobs.DiscardReasons) {
+		t.Fatalf("the contract declares %d discard reasons, jobs.DiscardReasons has %d",
+			len(declared), len(jobs.DiscardReasons))
 	}
 }

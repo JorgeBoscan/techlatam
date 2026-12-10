@@ -24,7 +24,9 @@ const (
 )
 
 // excluded returns the key of the first filter that removes the job, or "". The
-// order is fixed. A value that is unknown never excludes.
+// order is fixed. A value that is unknown never excludes, with one exception the maintainer set for the feed
+// (v0-33): an unknown eligibility when the profile has a country, because the job is not known to be open to the
+// user. An unknown work mode never excludes, also for a Remote-only profile.
 func (c *Config) excluded(p Profile, j Job, txt text, ev evaluation) string {
 	steps := []struct {
 		hit bool
@@ -50,10 +52,9 @@ func (c *Config) excluded(p Profile, j Job, txt text, ev evaluation) string {
 	return ""
 }
 
-// closedToCountry says whether the job is known to be closed to the profile's
-// country: restricted for everyone, or eligible only in other countries.
-// Unknown eligibility, or a profile without a country, never excludes
-// beyond the restricted case.
+// closedToCountry says whether the job is not open to the profile's country: restricted for everyone, eligible only
+// in other countries, or (for a profile with a country) unknown. A profile without a country is excluded only by
+// the restricted case.
 func closedToCountry(p Profile, e geo.Eligibility) bool {
 	switch e.Status {
 	case geo.StatusRestricted:
@@ -62,9 +63,9 @@ func closedToCountry(p Profile, e geo.Eligibility) bool {
 		country := strings.ToUpper(strings.TrimSpace(p.Country))
 
 		return country != "" && len(e.Countries) > 0 && !slices.Contains(e.Countries, country)
+	default: // unknown or empty
+		return strings.TrimSpace(p.Country) != ""
 	}
-
-	return false
 }
 
 func hasExcludedKeyword(p Profile, txt text) bool {

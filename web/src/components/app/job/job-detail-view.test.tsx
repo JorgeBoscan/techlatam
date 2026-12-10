@@ -151,6 +151,9 @@ describe("JobDetailView (T078)", () => {
     expect(screen.getByRole("dialog", { name: "Discard this job" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByRole("dialog", { name: "Discard this job" })).toBeTruthy(); // no reason: it stays open
+    await user.click(screen.getByRole("radio", { name: "Not my role" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });

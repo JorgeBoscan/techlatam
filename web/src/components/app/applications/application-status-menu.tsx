@@ -51,7 +51,7 @@ export function ApplicationStatusMenu({
   readonly status: ApplicationStatus;
   readonly locale: Locale;
 }): ReactElement {
-  const { setStatus, isPending, isError } = useJobStatus(job.id);
+  const { setStatus, isPending, isError } = useJobStatus(job);
   const [discardOpen, setDiscardOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const triggerId = `application-status-trigger-${job.id}`;

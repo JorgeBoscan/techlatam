@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -348,9 +349,16 @@ func (s *Server) UpdateJobStatus(w http.ResponseWriter, r *http.Request, jobID o
 		return
 	}
 
-	if err := s.jobs.SetStatus(r.Context(), id.UserID, jobID, string(body.Status), body.Reason); err != nil {
+	if err := s.jobs.SetStatus(r.Context(), id.UserID, jobID, string(body.Status), (*string)(body.Reason)); err != nil {
 		if errors.Is(err, jobs.ErrInvalidStatus) {
 			writeError(w, http.StatusBadRequest, "bad_request", "The status is not valid.")
+
+			return
+		}
+
+		if errors.Is(err, jobs.ErrInvalidReason) {
+			writeError(w, http.StatusBadRequest, "bad_request",
+				"A discarded job needs a reason: one of "+strings.Join(jobs.DiscardReasons, ", ")+".")
 
 			return
 		}

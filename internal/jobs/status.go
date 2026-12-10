@@ -22,17 +22,37 @@ const maxReasonRunes = 500
 // internal/httpapi keeps this list equal to the generated type; this package cannot import it.
 var ApplicationStatuses = []string{"new", "saved", "applied", "interview", "offer", "rejected", "discarded"}
 
+// DiscardReasons are the values of the contract's DiscardReason enum (api/openapi.yaml), the only reasons a job can
+// be discarded with (DECISIONS 2026-12-09). A test in internal/httpapi keeps this list equal to the generated type.
+var DiscardReasons = []string{
+	"salary",
+	"role",
+	"seniority",
+	"skills",
+	"location",
+	"company",
+	"applied_elsewhere",
+	"other",
+}
+
+// ErrInvalidReason means the status is discarded and the reason is missing or not one of DiscardReasons.
+var ErrInvalidReason = errors.New("jobs: discarded needs one of the discard reasons")
+
 // ErrInvalidStatus means the status is not one of ApplicationStatuses.
 var ErrInvalidStatus = errors.New("jobs: invalid status")
 
 // SetStatus stores the user's application status for a job. `new` deletes the user's own row (no status); any
-// other status upserts it. The optional reason is kept only with `discarded` and cleared otherwise. It writes
-// the user's own user_jobs row and nothing else: never a score (spec C-003).
+// other status upserts it. `discarded` needs one of DiscardReasons (else ErrInvalidReason); any other status clears
+// the reason. It writes the user's own user_jobs row and nothing else: never a score (spec C-003).
 // A closed job can still be given a status; an unknown or unparsed one is ErrNotFound. An id that is not a shared job
 // is tried as one of the user's own added jobs (F18), whose status is stored on the added job itself.
 func (s *Service) SetStatus(ctx context.Context, userID, jobID uuid.UUID, status string, reason *string) error {
 	if !slices.Contains(ApplicationStatuses, status) {
 		return ErrInvalidStatus
+	}
+
+	if status == StatusDiscarded && (reason == nil || !slices.Contains(DiscardReasons, *reason)) {
+		return ErrInvalidReason
 	}
 
 	_, err := s.q.GetRankableJob(ctx, store.GetRankableJobParams{

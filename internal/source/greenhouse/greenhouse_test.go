@@ -196,3 +196,23 @@ func TestGreenhouse_PostedAtIsFirstPublished(t *testing.T) {
 		t.Errorf("PostedAt = %s, want first_published %s", jobs[0].PostedAt, want)
 	}
 }
+
+// TestGreenhouse_EscapedContentPassesThroughUntouched: Greenhouse's boards API sends content entity-escaped
+// (&lt;h2&gt;...). The adapter keeps it byte-for-byte; turning it into readable text is internal/ingest's job.
+func TestGreenhouse_EscapedContentPassesThroughUntouched(t *testing.T) {
+	const wantPrefix = "&lt;h2&gt;&lt;strong&gt;Who we are&lt;/strong&gt;&lt;/h2&gt;"
+
+	client, _, cleanup := sourcetest.NewClientForFixture(t, "greenhouse", "testdata/escaped_content.json")
+	defer cleanup()
+
+	jobs, _, err := greenhouse.New(client).List(t.Context(), "invented-nebula")
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("List() = %d jobs, %v; want 1, nil", len(jobs), err)
+	}
+
+	got := jobs[0].RawDescription
+	if !strings.HasPrefix(got, wantPrefix) || !strings.Contains(got, "&amp;nbsp;") ||
+		!strings.Contains(got, "&amp;amp;") {
+		t.Errorf("RawDescription = %q, want the escaped content untouched", got)
+	}
+}

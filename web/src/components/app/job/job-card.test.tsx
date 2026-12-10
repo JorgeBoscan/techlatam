@@ -12,6 +12,7 @@ import {
   LONG_TITLE_JOB_ID,
   NO_SUMMARY_NO_ANALYSIS_JOB_ID,
 } from "@/lib/api-mock/fixtures/jobs";
+import { LiveJob } from "@/lib/api-mock/live-job";
 import { resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock/store";
 import type { components } from "@/types/api";
 
@@ -23,7 +24,7 @@ function renderCard(job: Job, phone = false, locale: Locale = "en") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <JobCard job={job} locale={locale} phone={phone} />
+      <LiveJob job={job}>{(live) => <JobCard job={live} locale={locale} phone={phone} />}</LiveJob>
     </QueryClientProvider>,
   );
 }

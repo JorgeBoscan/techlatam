@@ -118,6 +118,18 @@ test.describe(`My applications (${LOCALE})`, () => {
     await expect(interviewColumn.locator(`a[href*="id=${JOB_ID}"]`)).toBeVisible();
   });
 
+  test("the status set on the job page is still there after a reload (v0-33: read from the API, not the page)", async ({
+    page,
+  }) => {
+    await page.goto(jobUrl(JOB_ID));
+    await statusCombobox(page).selectOption("applied");
+    await expect(statusCombobox(page)).toHaveValue("applied");
+    await waitForSettled(statusCombobox(page));
+
+    await page.reload();
+    await expect(statusCombobox(page)).toHaveValue("applied");
+  });
+
   test("propagates a status change made on My applications (the board's move menu) to Today and the detail view", async ({
     page,
   }) => {

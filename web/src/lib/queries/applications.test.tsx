@@ -2,15 +2,13 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { createQueryClient } from "@/components/providers/query-provider";
 import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { USER_INITIAL_STATUSES } from "@/lib/api-mock/fixtures/users";
 import { normalizeForSearch, useApplications } from "@/lib/queries/applications";
 import { useSetJobStatus } from "@/lib/queries/jobs";
-import { keys } from "@/lib/queries/keys";
 
 function renderWithClient<T>(hook: () => T, client: QueryClient) {
   return renderHook(hook, {
@@ -113,55 +111,31 @@ describe("useApplications search (T084)", () => {
   });
 });
 
-describe("the status map survives navigating away and back (review cycle 1, finding 2)", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("is still readable after an unmount and a remount, past the default gcTime", async () => {
-    // Fake timers must be installed *before* `createQueryClient()` —
-    // TanStack's `Query` constructor calls `scheduleGc()` immediately, so
-    // the garbage-collection timeout is scheduled against whichever timer
-    // implementation is active at creation time. Installing fake timers
-    // afterward leaves that collection timeout on real timers, so
-    // `vi.advanceTimersByTime` below is a no-op against it and the test
-    // cannot fail even with the `gcTime: Infinity` pin removed (review
-    // cycle 2, finding 1).
-    vi.useFakeTimers();
-
-    // Uses the production `createQueryClient` (not a bare `new QueryClient()`)
-    // so this exercises the actual `gcTime` pinning shipped in
-    // `query-provider.tsx`, not just the hook's own options.
-    const client = createQueryClient();
+describe("the status comes from the API's jobs (v0-33 FR-005)", () => {
+  it("lists each job under the status its own response carries, with a brand-new client", async () => {
     const jobId = USER_INITIAL_STATUSES[0]?.[0];
     if (!jobId) throw new Error("fixture must seed at least one status");
+    const setter = renderWithClient(() => useSetJobStatus(), new QueryClient());
+    await setter.result.current.mutateAsync({ id: jobId, status: "applied" });
+    setter.unmount();
 
-    const mutate = renderWithClient(() => useSetJobStatus(), client);
-    await mutate.result.current.mutateAsync({ id: jobId, status: "applied" });
-    mutate.unmount();
-
-    // No observer at all holds `keys.me.jobStatuses()` here — this is
-    // exactly the gap the previous version of this test (FR-039's, which
-    // never unmounted) could not catch.
-    expect(client.getQueryCache().find({ queryKey: keys.me.jobStatuses() })).toBeDefined();
-
-    vi.advanceTimersByTime(10 * 60 * 1000); // past TanStack's 5-minute default gcTime
-
-    // Assert the cache entry's survival directly, before re-rendering.
-    // Without this, a refetch below would mask eviction: the mock
-    // store's own state keeps the "applied" status regardless of
-    // whether the query cache entry survived, so checking only the
-    // final rendered status (as the previous version of this test did)
-    // cannot distinguish a pinned `gcTime` from an evicted-and-refetched
-    // one (review cycle 2, finding 1).
-    expect(client.getQueryCache().find({ queryKey: keys.me.jobStatuses() })).toBeDefined();
-    vi.useRealTimers();
-
-    const after = renderWithClient(() => useApplications({ showClosed: true }), client);
+    // A new client is a reload: nothing client-side remembers the change, only the API does.
+    const after = renderWithClient(() => useApplications({ showClosed: true }), new QueryClient());
     await waitFor(() => {
       expect(after.result.current.isLoading).toBe(false);
     });
-    const marked = after.result.current.applications.find((entry) => entry.job.id === jobId);
-    expect(marked?.status).toBe("applied");
+    expect(after.result.current.applications.find((entry) => entry.job.id === jobId)?.status).toBe("applied");
+    for (const entry of after.result.current.applications) expect(entry.status).toBe(entry.job.status);
+  });
+
+  it("drops a job the API returns without a status", async () => {
+    const withoutStatus = jobRecords.find((record) => !USER_INITIAL_STATUSES.some(([id]) => id === record.job.id))?.job;
+    if (!withoutStatus) throw new Error("fixture without a status");
+
+    const { result } = renderWithClient(() => useApplications({ showClosed: true }), new QueryClient());
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    expect(result.current.applications.some((entry) => entry.job.id === withoutStatus.id)).toBe(false);
   });
 });

@@ -36,8 +36,14 @@ var rankCases = []rankCase{
 		wantExcluded: "eligibility",
 	},
 	{
-		name: "unknown eligibility does not exclude",
-		job:  func(j *match.Job) { j.Eligibility = geo.Eligibility{Status: geo.StatusUnknown} },
+		name:         "unknown eligibility excludes when the profile has a country",
+		job:          func(j *match.Job) { j.Eligibility = geo.Eligibility{Status: geo.StatusUnknown} },
+		wantExcluded: "eligibility",
+	},
+	{
+		name:    "unknown eligibility does not exclude without a country",
+		profile: func(p *match.Profile) { p.Country = "" },
+		job:     func(j *match.Job) { j.Eligibility = geo.Eligibility{Status: geo.StatusUnknown} },
 	},
 	{
 		name:    "profile without country is not excluded by a country list",
@@ -51,6 +57,11 @@ var rankCases = []rankCase{
 	},
 	{name: "unknown work mode does not exclude", job: func(j *match.Job) { j.Features.WorkMode.Value = "unknown" }},
 	{name: "empty work mode does not exclude", job: func(j *match.Job) { j.Features.WorkMode.Value = "" }},
+	{
+		name:    "unknown work mode does not exclude another set of modes",
+		profile: func(p *match.Profile) { p.WorkModes = []string{"remote", "hybrid"} },
+		job:     func(j *match.Job) { j.Features.WorkMode.Value = "unknown" },
+	},
 	{name: "no wanted work modes means no work mode filter", profile: func(p *match.Profile) { p.WorkModes = nil }},
 	{
 		name:         "salary below the minimum",
@@ -305,10 +316,12 @@ func TestRank_Filters(t *testing.T) {
 	}
 }
 
-// TestRank_UnknownNeverExcludes: a job whose every field is unknown stays in.
+// TestRank_UnknownNeverExcludes: a job whose every field is unknown stays in, for a profile that wants no country
+// (an unknown eligibility excludes only against a country; v0-33).
 func TestRank_UnknownNeverExcludes(t *testing.T) {
 	c := loadSample(t)
 	p := baseProfile()
+	p.Country = ""
 	p.MinSalary = minUSD(5000, "month", "gross")
 
 	a := c.Rank(p, match.Job{Title: "Engineer"})

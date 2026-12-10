@@ -575,6 +575,8 @@ func jobsError(err error) error {
 		return &toolError{"The cursor is not valid. Use the next_cursor of the previous page, with the same filters."}
 	case errors.Is(err, jobs.ErrInvalidStatus):
 		return &toolError{"The status must be one of: " + strings.Join(jobs.ApplicationStatuses, ", ") + "."}
+	case errors.Is(err, jobs.ErrInvalidReason):
+		return &toolError{"A discarded job needs a reason, one of: " + strings.Join(jobs.DiscardReasons, ", ") + "."}
 	}
 
 	return err

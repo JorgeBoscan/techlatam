@@ -1,0 +1,23 @@
+{
+  "jobs": [
+    {
+      "id": 2001,
+      "title": "Backend Engineer",
+      "absolute_url": "https://job-boards.greenhouse.io/invented-nebula/jobs/2001",
+      "content": "&lt;h2&gt;&lt;strong&gt;Who we are&lt;/strong&gt;&lt;/h2&gt;&lt;p&gt;Nebula Labs builds invented things &amp;amp; shares them.&amp;nbsp;Join us.&lt;/p&gt;&lt;h2&gt;&lt;strong&gt;What you will do&lt;/strong&gt;&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;Build services in Go&lt;/li&gt;&lt;li&gt;Review code &amp;amp; mentor peers&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Salary &amp;amp; benefits are listed below.&lt;/p&gt;",
+      "first_published": "2026-10-01T09:00:00-05:00",
+      "updated_at": "2026-11-01T09:00:00-05:00",
+      "location": {
+        "name": "Remote - LATAM"
+      },
+      "departments": [
+        {
+          "id": 7001,
+          "name": "Platform Engineering",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ]
+    }
+  ]
+}

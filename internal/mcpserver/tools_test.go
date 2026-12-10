@@ -622,7 +622,7 @@ func TestListNewJobs_OnlyJobsWithoutAStatusEachWithItsSource(t *testing.T) {
 	}
 
 	if res := callTool(t, s, ToolUpdateJobStatus,
-		map[string]any{"id": discarded.String(), "status": "discarded", "reason": "not for me"}); res.IsError {
+		map[string]any{"id": discarded.String(), "status": "discarded", "reason": "skills"}); res.IsError {
 		t.Fatal(texts(res))
 	}
 
@@ -726,6 +726,38 @@ func TestUpdateJobStatus(t *testing.T) {
 		if res := callTool(t, s, ToolUpdateJobStatus, args); !res.IsError {
 			t.Errorf("update_job_status %.60v succeeded, want a tool error", args)
 		}
+	}
+}
+
+// v0-33 FR-006, data-integrity path: discarding through the tool needs one of the eight reasons.
+func TestMCPUpdateJobStatus_DiscardNeedsAReason(t *testing.T) {
+	r := newRig(t, time.Hour)
+	_, token := r.user()
+	s := r.as(token)
+	mustSetProfile(t, s)
+
+	id := r.seedJob("Senior Backend Engineer", "Go and Postgres")
+
+	for _, args := range []map[string]any{
+		{"id": id.String(), "status": "discarded"},
+		{"id": id.String(), "status": "discarded", "reason": "too far"},
+		{"id": id.String(), "status": "discarded", "reason": ""},
+	} {
+		res := callTool(t, s, ToolUpdateJobStatus, args)
+		if !res.IsError {
+			t.Errorf("update_job_status %v succeeded, want a tool error", args)
+		}
+	}
+
+	// The missing reason is a service-level refusal, naming the allowed values.
+	res := callTool(t, s, ToolUpdateJobStatus, map[string]any{"id": id.String(), "status": "discarded"})
+	if text := strings.Join(texts(res), " "); !strings.Contains(text, "applied_elsewhere") {
+		t.Errorf("error = %s, want the allowed reasons listed", text)
+	}
+
+	if got := r.object(ToolUpdateJobStatus, callTool(t, s, ToolUpdateJobStatus,
+		map[string]any{"id": id.String(), "status": "discarded", "reason": "skills"})); got["status"] != "discarded" {
+		t.Fatalf("update_job_status with a reason = %v", got)
 	}
 }
 
@@ -834,7 +866,7 @@ func TestTwoUsers_NeverSeeOrChangeEachOther(t *testing.T) {
 	job := r.seedJob("Senior Backend Engineer", "Go and Postgres")
 
 	if res := callTool(t, a, ToolUpdateJobStatus,
-		map[string]any{"id": job.String(), "status": "discarded", "reason": "not for me"}); res.IsError {
+		map[string]any{"id": job.String(), "status": "discarded", "reason": "skills"}); res.IsError {
 		t.Fatal(texts(res))
 	}
 

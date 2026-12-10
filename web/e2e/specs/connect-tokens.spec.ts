@@ -43,7 +43,7 @@ for (const locale of LOCALES) {
     test("full journey: create, see the value once, confirm, reload, revoke", async ({ page }) => {
       await page.goto(connectUrl(locale));
 
-      // Only v0's five tools are documented (T087).
+      // The tools table lists the server's tools (T087, v0-33).
       await expect(page.getByText("set_profile")).toBeVisible();
       await expect(page.getByText("get_profile")).toBeVisible();
       await expect(page.getByText("list_new_jobs")).toBeVisible();

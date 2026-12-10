@@ -89,4 +89,16 @@ describe("CountryPageContent", () => {
     expect(hrefs.some((href) => /\/(jobs|today)\b/.test(href))).toBe(false);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
+
+  it.each([
+    ["brasil", "Vagas de tecnologia remotas no Brasil", "Vagas elegíveis no Brasil"],
+    ["colombia", "Vagas de tecnologia remotas na Colômbia", "Vagas elegíveis na Colômbia"],
+    ["cuba", "Vagas de tecnologia remotas em Cuba", "Vagas elegíveis em Cuba"],
+  ])("writes the pt heading and the eligible-jobs label for %s with the right article", (slug, heading, label) => {
+    const country = findBySlug("pt", slug);
+    if (country === undefined) throw new Error(`fixture is missing ${slug}`);
+    render(<CountryPageContent locale="pt" country={country} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(heading);
+    expect(screen.getByText(label)).toBeTruthy();
+  });
 });

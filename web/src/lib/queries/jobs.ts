@@ -158,30 +158,13 @@ interface SetJobStatusInput {
   reason?: DiscardReason;
 }
 
-interface SetJobStatusContext {
-  previousStatuses: Record<string, ApplicationStatus> | undefined;
-  jobId: string;
-  version: number;
-}
-
-// Guards the rollback below against the "two status changes for the same
-// job in flight" edge case (T030): only the most recent mutation for a
-// given job id is allowed to roll it back, so an older request's failure
-// can never clobber a newer optimistic value.
-const pendingStatusVersion = new Map<string, number>();
-
 /**
- * The one mutation that matters (T029/T030): it invalidates Today's list,
- * the job detail and My applications together, which is FR-039. Optimistic
- * because the user expects immediate feedback moving a job between
- * statuses; rolls back on error.
+ * The one mutation that matters (T029/T030): it invalidates Today's list, the job detail and My applications
+ * together, which is FR-039. The status itself is read from the jobs the API returns (`status` on each job), so
+ * there is no client copy to roll back: `useJobStatus` shows the requested value while this is pending, and it stays
+ * pending until the three refetches finish (`onSettled` returns them), so the control never flashes the old value.
  */
-export function useSetJobStatus(): UseMutationResult<
-  UpdateStatusResponse,
-  Error,
-  SetJobStatusInput,
-  SetJobStatusContext
-> {
+export function useSetJobStatus(): UseMutationResult<UpdateStatusResponse, Error, SetJobStatusInput> {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -190,27 +173,11 @@ export function useSetJobStatus(): UseMutationResult<
         params: { path: { id } },
         body: { status, ...(status === "discarded" && reason ? { reason } : {}) },
       }),
-    onMutate: ({ id, status }): SetJobStatusContext => {
-      const version = (pendingStatusVersion.get(id) ?? 0) + 1;
-      pendingStatusVersion.set(id, version);
-      const previousStatuses = queryClient.getQueryData<Record<string, ApplicationStatus>>(keys.me.jobStatuses());
-      // "new" clears the user's status (the API deletes the row), so the optimistic map drops the key.
-      queryClient.setQueryData<Record<string, ApplicationStatus>>(keys.me.jobStatuses(), (old = {}) => {
-        const next = { ...old, [id]: status };
-        if (status === "new") Reflect.deleteProperty(next, id);
-        return next;
-      });
-      return { previousStatuses, jobId: id, version };
-    },
-    onError: (_error, _variables, context) => {
-      if (context && pendingStatusVersion.get(context.jobId) === context.version) {
-        queryClient.setQueryData(keys.me.jobStatuses(), context.previousStatuses);
-      }
-    },
-    onSettled: (_data, _error, variables) => {
-      void queryClient.invalidateQueries({ queryKey: jobsListPrefix });
-      void queryClient.invalidateQueries({ queryKey: keys.jobs.detail(variables.id) });
-      void queryClient.invalidateQueries({ queryKey: applicationsListPrefix });
-    },
+    onSettled: (_data, _error, variables) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: jobsListPrefix }),
+        queryClient.invalidateQueries({ queryKey: keys.jobs.detail(variables.id) }),
+        queryClient.invalidateQueries({ queryKey: applicationsListPrefix }),
+      ]),
   });
 }

@@ -9,13 +9,26 @@ import type { Locale } from "@/i18n/locales";
  * Server components: none of it is interactive.
  */
 
-/** The five tools the v0 MCP contract lists (maintainer, 2026-12-05) — and only those, in the design's order. */
-const V0_TOOLS = [
+/**
+ * Every tool and prompt the MCP server offers, in the order ConnectAI.dc.html draws them (v0-33, DECISIONS 2026-12-09:
+ * supersedes the five-tool list of 2026-12-05). `write` marks the tools without `readOnlyHint`. The test compares
+ * these names with `schemas/mcp/*.input.json`.
+ */
+const TOOLS = [
   { key: "setProfile", kind: "write" },
+  { key: "setPreferences", kind: "write" },
   { key: "getProfile", kind: "read" },
   { key: "listNewJobs", kind: "read" },
+  { key: "searchJobs", kind: "read" },
   { key: "getJob", kind: "read" },
   { key: "updateJobStatus", kind: "write" },
+  { key: "getApplyKit", kind: "read" },
+  { key: "reportJob", kind: "write" },
+  { key: "addJob", kind: "write" },
+  // The server's registered prompts (internal/mcpserver/prompts.go), after the tools. The render's second prompt,
+  // tailor_cv, is replaced by draft_application: CV tailoring is website-only (maintainer Q9, v0-33).
+  { key: "profileFromCv", kind: "prompt" },
+  { key: "draftApplication", kind: "prompt" },
 ] as const;
 
 /**
@@ -75,11 +88,11 @@ export function ToolsSection({ locale }: { readonly locale: Locale }): ReactElem
             </tr>
           </thead>
           <tbody>
-            {V0_TOOLS.map((tool) => (
+            {TOOLS.map((tool) => (
               <tr key={tool.key}>
                 <td className={CELL}>
                   <span className="rounded-sm border border-border bg-panel px-1.5 py-0.5 text-[11px] font-bold uppercase">
-                    {t(locale, "connect", tool.kind === "read" ? "tools.read" : "tools.write")}
+                    {t(locale, "connect", `tools.${tool.kind}`)}
                   </span>
                 </td>
                 <td className={`${CELL} font-mono text-[13px]`}>{t(locale, "connect", `tools.${tool.key}.name`)}</td>

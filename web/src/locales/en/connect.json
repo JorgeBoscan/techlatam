@@ -8,7 +8,7 @@
     "step3": "Ask: \"Read my CV and set my techlatam profile\", then \"What's new for me today?\""
   },
   "tools": {
-    "heading": "Tools",
+    "heading": "Tools and prompts",
     "read": "Read",
     "write": "Write",
     "colKind": "Type",
@@ -18,6 +18,10 @@
       "name": "set_profile",
       "what": "Send your profile (from your CV, built by your AI)"
     },
+    "setPreferences": {
+      "name": "set_preferences",
+      "what": "Country, work modes, salary, exclusions"
+    },
     "getProfile": {
       "name": "get_profile",
       "what": "Your profile and next allowed CV update"
@@ -25,6 +29,10 @@
     "listNewJobs": {
       "name": "list_new_jobs",
       "what": "Today's ranked jobs, with sources"
+    },
+    "searchJobs": {
+      "name": "search_jobs",
+      "what": "Search by role, skills, country, salary"
     },
     "getJob": {
       "name": "get_job",
@@ -34,7 +42,28 @@
       "name": "update_job_status",
       "what": "Saved, applied, interview, offer, discarded"
     },
-    "later": "More tools arrive after the first release. This page always lists what exists today, so you never build against something absent."
+    "getApplyKit": {
+      "name": "get_apply_kit",
+      "what": "Questions, requirements met and missing"
+    },
+    "reportJob": {
+      "name": "report_job",
+      "what": "Report wrong location, salary or a closed job"
+    },
+    "addJob": {
+      "name": "add_job",
+      "what": "Add a job you found elsewhere (private to you)"
+    },
+    "prompt": "Prompt",
+    "profileFromCv": {
+      "name": "profile_from_cv",
+      "what": "Turn your CV into a profile, on your side"
+    },
+    "draftApplication": {
+      "name": "draft_application",
+      "what": "Draft a job's application answers, from your profile facts only"
+    },
+    "later": "This page lists every tool the server offers today."
   },
   "source": {
     "heading": "The source object",

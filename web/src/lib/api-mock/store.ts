@@ -259,14 +259,7 @@ export function getMockRouteFailure(routeKey: string): RouteFailure | undefined 
   return world.routeFailures.get(routeKey);
 }
 
-/**
- * Dev affordance (same category as `setMockRole`): surfaces the active
- * user's seeded/mutated application-status map so `useApplications`
- * (`queries/applications.ts`) can render against it. There is no `GET`
- * endpoint for this in the current contract — see `keys.ts`'s
- * `me.jobStatuses()` comment — so this reads the mock store's own state
- * directly instead of going through `apiClient`.
- */
+/** Test-only (the app reads `status` on the jobs it gets): the active user's application statuses in the stand-in API. */
 export function getMockJobStatuses(): Record<string, ApplicationStatus> {
   return Object.fromEntries(currentUserState().statuses);
 }

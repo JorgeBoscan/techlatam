@@ -7,7 +7,7 @@ import { CONNECT_ROUTE, contrastRatio, cssColor, hitArea, labelInNameOffenders, 
 const SECTIONS = [
   ["quick", "Quick start"],
   ["tokens", "Your tokens"],
-  ["tools", "Tools"],
+  ["tools", "Tools and prompts"],
   ["source", "The source object"],
   ["limits", "Limits"],
 ] as const;
@@ -151,13 +151,20 @@ test("the phone layout switches at 640 / 641 px, not at 639 or 642", async ({ pa
 
 test("the tools table has a WRITE or READ badge, a mono name and a description per tool", async ({ page }) => {
   const rows = page.locator("#tools tbody tr");
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(12);
   const tools = [
     ["WRITE", "set_profile"],
+    ["WRITE", "set_preferences"],
     ["READ", "get_profile"],
     ["READ", "list_new_jobs"],
+    ["READ", "search_jobs"],
     ["READ", "get_job"],
     ["WRITE", "update_job_status"],
+    ["READ", "get_apply_kit"],
+    ["WRITE", "report_job"],
+    ["WRITE", "add_job"],
+    ["PROMPT", "profile_from_cv"],
+    ["PROMPT", "draft_application"],
   ] as const;
   for (const [i, [kind, name]] of tools.entries()) {
     const cells = rows.nth(i).getByRole("cell");

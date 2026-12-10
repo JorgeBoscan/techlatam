@@ -99,7 +99,7 @@ export function OpenPostingLink({
 
 /** A button that sets one status (Save on the phone's bar, "Mark as applied" in the Apply kit). */
 export function SetStatusButton({
-  jobId,
+  job,
   target,
   label,
   doneLabel = label,
@@ -107,7 +107,7 @@ export function SetStatusButton({
   tone = "secondary",
   locale,
 }: {
-  readonly jobId: string;
+  readonly job: Job;
   readonly target: "saved" | "applied";
   readonly label: string;
   /** Shown once the job already has this status (the button is then disabled). */
@@ -116,7 +116,7 @@ export function SetStatusButton({
   readonly tone?: "primary" | "secondary";
   readonly locale: Locale;
 }): ReactElement {
-  const { status, setStatus, isPending, isError } = useJobStatus(jobId);
+  const { status, setStatus, isPending, isError } = useJobStatus(job);
   return (
     <>
       <button

@@ -32,12 +32,36 @@ describe("JobDiscardDialog (DiscardDialog.dc.html)", () => {
     }
   });
 
-  it("confirms only through Discard", async () => {
+  it("does not confirm without a reason: it shows the error, flags the group and focuses the first radio (v0-33)", async () => {
     const user = userEvent.setup();
-    const { onConfirm } = renderDialog();
+    const { onConfirm, onOpenChange } = renderDialog();
+    const group = screen.getByRole("group", { name: "Reason" });
+    expect(group.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText("Choose a reason")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    const error = screen.getByText("Choose a reason");
+    expect(error.className).toContain("text-danger");
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(group.getAttribute("aria-describedby")).toBe(error.id);
+    expect(document.activeElement).toBe(screen.getAllByRole("radio")[0]);
+  });
+
+  it("clears the error when a reason is chosen, then confirms with it and closes", async () => {
+    const user = userEvent.setup();
+    const { onConfirm, onOpenChange } = renderDialog();
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    await user.click(screen.getByRole("radio", { name: "Not my role" }));
+    expect(screen.queryByText("Choose a reason")).toBeNull();
+    expect(screen.getByRole("group", { name: "Reason" }).getAttribute("aria-invalid")).toBeNull();
+
     await user.click(screen.getByRole("button", { name: "Discard" }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(onConfirm).toHaveBeenCalledWith(undefined);
+    expect(onConfirm).toHaveBeenCalledWith("role");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("offers the eight reasons with none pre-selected, and confirms with the chosen key", async () => {

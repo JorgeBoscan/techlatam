@@ -6,9 +6,11 @@
 # these are user-supplied secrets, so a real default belongs here, not
 # in example.tfvars (T040 only lists variables with NO default).
 #
-# Reserved concurrency: api 2, mcp 1 and ingest 1 (research R10). Ingest
-# runs on AWS now (docs/DECISIONS.md, 2026-12-05); a second invocation while
-# one is running is throttled.
+# Reserved concurrency: api 5, mcp 3 and ingest 1. Dev's api, mcp and gateway
+# values were raised in v0-33 (docs/DECISIONS.md, 2026-12-09), superseding
+# research R10's 2 / 1; ingest keeps R10's 1. Ingest runs on AWS now
+# (docs/DECISIONS.md, 2026-12-05); a second invocation while one is running
+# is throttled.
 
 variable "log_retention_in_days" {
   type        = number
@@ -23,8 +25,8 @@ variable "log_retention_in_days" {
 
 variable "throttling_rate_limit" {
   type        = number
-  description = "Gateway stage default steady-state rate limit, req/s (data-model.md: dev strictly lower than prod)."
-  default     = 5
+  description = "Gateway stage default steady-state rate limit, req/s. v0-33, DECISIONS 2026-12-09: 10, like prod, because a signed-in page sends up to 4 calls at once plus a retry (research R10's 5 throttled a page load)."
+  default     = 10
 
   validation {
     condition     = var.throttling_rate_limit > 0
@@ -34,8 +36,8 @@ variable "throttling_rate_limit" {
 
 variable "throttling_burst_limit" {
   type        = number
-  description = "Gateway stage default burst limit (data-model.md: dev strictly lower than prod)."
-  default     = 10
+  description = "Gateway stage default burst limit. v0-33, DECISIONS 2026-12-09: 20, like prod, so one page load's calls and their retries fit in the burst."
+  default     = 20
 
   validation {
     condition     = var.throttling_burst_limit > 0
@@ -45,8 +47,8 @@ variable "throttling_burst_limit" {
 
 variable "api_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling for the api function (research R10: 2 in dev, 10 in prod)."
-  default     = 2
+  description = "Reserved concurrency ceiling for the api function (v0-33, DECISIONS 2026-12-09: 5 in dev, 10 in prod). Dev's 5 covers a page's 4 simultaneous calls plus a retry."
+  default     = 5
 
   validation {
     condition     = var.api_reserved_concurrent_executions == -1 || var.api_reserved_concurrent_executions >= 0
@@ -56,8 +58,8 @@ variable "api_reserved_concurrent_executions" {
 
 variable "mcp_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling for the mcp function (research R10: 1 in dev, 5 in prod)."
-  default     = 1
+  description = "Reserved concurrency ceiling for the mcp function (v0-33, DECISIONS 2026-12-09: 3 in dev, 5 in prod). Dev's 3 covers an MCP session, which holds a stream plus 2 POSTs."
+  default     = 3
 
   validation {
     condition     = var.mcp_reserved_concurrent_executions == -1 || var.mcp_reserved_concurrent_executions >= 0

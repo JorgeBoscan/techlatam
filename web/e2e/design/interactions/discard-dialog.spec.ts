@@ -55,3 +55,21 @@ test("Discard confirms: the dialog closes, the job is discarded and focus return
   await expect(status).not.toHaveAttribute("aria-disabled", "true");
   await expect(status).toBeFocused();
 });
+
+test("Discard with no reason keeps the dialog and the job, shows 'Choose a reason' and focuses the first radio (v0-33)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const error = page.getByText("Choose a reason");
+  await expect(error).toBeVisible();
+  await expect(page.getByRole("group", { name: "Reason" })).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("radio", { name: "Salary too low" })).toBeFocused();
+
+  // Choosing a reason clears the error, and Discard now goes through.
+  await page.getByRole("radio", { name: "Not my role" }).check();
+  await expect(error).toBeHidden();
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Status" })).toHaveValue("discarded");
+});

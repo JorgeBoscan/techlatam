@@ -9,7 +9,7 @@
     "title": "Vagas de tecnologia por país — techlatam"
   },
   "page": {
-    "heading": "Vagas de tecnologia remotas no/na {country}",
+    "heading": "Vagas de tecnologia remotas {country}",
     "updated": "Atualizado diariamente · última atualização {date} · apenas números, sem listagens de vagas",
     "introPlaceholderNote": "Introdução provisória — uma versão escrita à mão está chegando.",
     "description": "Vagas de tecnologia abertas e elegíveis a partir de {country}, atualizadas diariamente: por modalidade e função, faixas salariais e as empresas que mais contratam. Apenas números agregados — sem listagens de vagas.",
@@ -17,7 +17,7 @@
   },
   "stats": {
     "eligibleJobs": {
-      "label": "Vagas elegíveis no/na {country}",
+      "label": "Vagas elegíveis {country}",
       "note": "Remoto no mundo e na América Latina, além de local"
     },
     "publishSalary": {

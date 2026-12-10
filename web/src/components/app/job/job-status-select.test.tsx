@@ -1,11 +1,12 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
+import { LiveJob } from "@/lib/api-mock/live-job";
 import { getMockJobStatuses, resetMockState, setMockLatencyMs } from "@/lib/api-mock/store";
 
 import { JobStatusSelect } from "./job-status-select";
@@ -20,7 +21,7 @@ async function renderSelect() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <JobStatusSelect job={JOB} locale="en" />
+      <LiveJob job={JOB}>{(live) => <JobStatusSelect job={live} locale="en" />}</LiveJob>
     </QueryClientProvider>,
   );
   // The status map loads asynchronously; wait for it so the assertions below read the settled control.
@@ -35,6 +36,23 @@ const optionNames = () => Array.from(control().options, (option) => option.textC
 beforeEach(() => {
   resetMockState();
   setMockLatencyMs(0);
+});
+
+describe("JobStatusSelect reads the status from the API (v0-33 FR-004)", () => {
+  it("shows Applied after a reload: a new client, no mutation, only what the API returns", async () => {
+    const user = userEvent.setup();
+    await renderSelect();
+    await user.selectOptions(control(), "applied");
+    await waitFor(() => {
+      expect(control().getAttribute("aria-disabled")).toBeNull();
+    });
+    cleanup(); // the page is gone; the mock API still holds the status, the browser holds nothing
+
+    await renderSelect();
+    await waitFor(() => {
+      expect(control().value).toBe("applied");
+    });
+  });
 });
 
 describe("JobStatusSelect (JobDetail.dc.html select#status)", () => {
@@ -85,7 +103,13 @@ describe("JobStatusSelect (JobDetail.dc.html select#status)", () => {
     ["Escape", (user) => user.keyboard("{Escape}")],
     ["Cancel", (user) => user.click(screen.getByRole("button", { name: "Cancel" }))],
     ["Close", (user) => user.click(screen.getByRole("button", { name: "Close" }))],
-    ["Discard", (user) => user.click(screen.getByRole("button", { name: "Discard" }))],
+    [
+      "Discard",
+      async (user) => {
+        await user.click(screen.getByRole("radio", { name: "Not my role" }));
+        await user.click(screen.getByRole("button", { name: "Discard" }));
+      },
+    ],
   ];
   for (const [name, close] of closers) {
     it(`returns focus to the Status select when the dialog is closed with ${name}`, async () => {

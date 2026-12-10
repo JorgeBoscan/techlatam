@@ -80,7 +80,8 @@ type Query struct {
 	Limit  int
 	Cursor string
 	Sort   string // match (default), newest or salary
-	// Filters. A job whose value is unknown is kept: an unknown value never excludes.
+	// Filters. A job whose value is unknown is kept: an unknown value never excludes. (The profile's own filters in
+	// match.Rank differ: unknown eligibility excludes from the feed for a user with a country; v0-33.)
 	WorkModes, Seniorities []string
 	MinSalary              *int // yearly, in the job's own currency
 	Q                      string
@@ -464,7 +465,8 @@ func decode(raw []byte, into any) bool {
 	return len(raw) == 0 || json.Unmarshal(raw, into) == nil
 }
 
-// keep applies the query's filters. A job whose value is unknown is kept.
+// keep applies the query's filters. A job whose value is unknown is kept. (The scorer's exclusions are applied
+// separately, by feedFiltered.)
 func (s *Service) keep(r ranked, q Query) bool {
 	if r.item.Analysis.Score < q.MinScore || !hasApplicationStatus(r, q.ApplicationStatuses) {
 		return false

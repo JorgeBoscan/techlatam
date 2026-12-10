@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { jobRecords, NO_SUMMARY_NO_ANALYSIS_JOB_ID } from "@/lib/api-mock/fixtures/jobs";
+import { LiveJob } from "@/lib/api-mock/live-job";
 import { getMockJobStatuses, resetMockState, setMockLatencyMs } from "@/lib/api-mock/store";
 import type { components } from "@/types/api";
 
@@ -40,7 +41,7 @@ function renderDetail(job: Job, phone: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <JobDetailContent job={job} locale="en" />
+      <LiveJob job={job}>{(live) => <JobDetailContent job={live} locale="en" />}</LiveJob>
     </QueryClientProvider>,
   );
 }
