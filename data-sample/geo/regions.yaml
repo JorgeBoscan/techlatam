@@ -1,8 +1,15 @@
 # Sample for local runs and public CI (ARCHITECTURE §19). Country lists are
 # illustrative, not exhaustive — this is a minimal sample, not the real file.
 # `LATAM` and `worldwide` must exist, and worldwide must include every LATAM
-# country (checked when the data is validated).
+# country (checked when the data is validated). The three sub-regions list only
+# countries that really belong to them, so Mexico (North America) is in none.
 - name: LATAM
   countries: [MX, CO, AR, BR, CL]
 - name: worldwide
   countries: [US, GB, DE, MX, BR, CO, AR, CL]
+- name: Sudamérica
+  countries: [CO, AR, BR, CL]
+- name: Centroamérica
+  countries: [CR, GT, PA]
+- name: caribbean
+  countries: [CU, DO]

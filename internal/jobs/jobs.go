@@ -10,8 +10,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -164,6 +166,12 @@ type ranked struct {
 	salaryKnown bool
 }
 
+// rankResult is rank's answer for one row.
+type rankResult struct {
+	job ranked
+	ok  bool
+}
+
 // cursor is what an opaque cursor holds: where in the order the last item of the page was.
 type cursor struct {
 	Sort string    `json:"s"`
@@ -220,11 +228,11 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, qry Query) (Page, 
 func (s *Service) tally(
 	rows []candidate, cfg *match.Config, prof match.Profile, qry Query, hideNoSalary bool,
 ) (kept []ranked, counts Counts) {
-	for _, c := range rows {
-		r, ok := rank(cfg, prof, c.row)
-		r.added = c.added
+	for i, res := range rankAll(rows, cfg, prof) {
+		r := res.job
+		r.added = rows[i].added
 
-		if !ok || !s.keep(r, qry) || feedFiltered(r, qry, hideNoSalary) {
+		if !res.ok || !s.keep(r, qry) || feedFiltered(r, qry, hideNoSalary) {
 			continue
 		}
 
@@ -238,6 +246,27 @@ func (s *Service) tally(
 	}
 
 	return kept, counts
+}
+
+// rankAll ranks every row, in chunks on all CPUs: scoring dominates a listing of thousands of jobs, and rank is pure,
+// so the results are the ones ranking the rows one by one gives, in the same order.
+func rankAll(rows []candidate, cfg *match.Config, prof match.Profile) []rankResult {
+	out := make([]rankResult, len(rows))
+	chunk := max(1, (len(rows)+runtime.GOMAXPROCS(0)-1)/runtime.GOMAXPROCS(0))
+
+	var wg sync.WaitGroup
+
+	for start := 0; start < len(rows); start += chunk {
+		wg.Go(func() {
+			for i := start; i < min(start+chunk, len(rows)); i++ {
+				out[i].job, out[i].ok = rank(cfg, prof, rows[i].row)
+			}
+		})
+	}
+
+	wg.Wait()
+
+	return out
 }
 
 // feedFiltered says whether the feed's own filters remove the job: the scorer's exclusions and the no-salary

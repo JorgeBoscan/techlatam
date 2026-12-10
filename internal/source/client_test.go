@@ -9,23 +9,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
-
-// windowJitterTolerance absorbs OS scheduler and timer-resolution jitter
-// at a sliding window's boundary: the limiter spaces requests exactly
-// window/limit apart in theory, so the (limit+1)-th request's nominal
-// arrival sits exactly on the boundary, and real scheduling occasionally
-// lands it a millisecond or two early rather than exactly on it. Shrinking
-// the window checked by this small, fixed amount excludes only that
-// boundary-hugging case; it does not relax the limit itself, and a real
-// violation (an undrained burst, for instance) overshoots by far more
-// than this tolerance and is still caught.
-const windowJitterTolerance = 10 * time.Millisecond
 
 // recorder counts and times requests a test's httptest handler receives,
 // and tracks the peak number simultaneously in flight -- the observed
@@ -65,6 +55,10 @@ type fakeTransport struct {
 	// robots.txt sees only its own requests.
 	robots     map[string]fakeReply
 	robotsHits int
+	// sent is when each non-robots request left the client, in the goroutine the rate limiter just released: a
+	// rate test reads the limiter's spacing here, before the TLS handshake, the server's goroutines and the handler
+	// add scheduling jitter that has nothing to do with the limiter (the v0-32 flake).
+	sent []time.Time
 }
 
 // fakeReply is a canned reply to a /robots.txt request; status 0 is a
@@ -123,7 +117,23 @@ func (ft *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			Body: io.NopCloser(strings.NewReader(r.body)),
 		}, nil
 	}
+	ft.mu.Lock()
+	ft.sent = append(ft.sent, time.Now())
+	ft.mu.Unlock()
 	return ft.inner.RoundTrip(req)
+}
+
+// sentTimes returns when every request since the last resetSent left the client.
+func (ft *fakeTransport) sentTimes() []time.Time {
+	ft.mu.Lock()
+	defer ft.mu.Unlock()
+	return slices.Clone(ft.sent)
+}
+
+func (ft *fakeTransport) resetSent() {
+	ft.mu.Lock()
+	ft.sent = nil
+	ft.mu.Unlock()
 }
 
 func (ft *fakeTransport) dialCount() int {
@@ -201,20 +211,19 @@ func (r *recorder) snapshotTimes() []time.Time {
 	return out
 }
 
-// assertRateNotExceeded checks every sliding window of length `window`
-// starting at an observed timestamp contains at most `limit` requests --
-// the property a published "N requests per window" rate promises.
-func assertRateNotExceeded(t *testing.T, times []time.Time, limit int, window time.Duration) {
+// assertNeverGrantedEarly checks the rate limiter never let a request leave before its turn. With a bucket of one
+// token, the k-th request (0-based, in the order they left the client) cannot leave before first + k*interval, where
+// first is the earliest the limiter could release a request. A request can leave later than its turn (scheduler, GC,
+// a loaded machine) but never earlier, so this check needs no jitter tolerance and cannot flake; a bucket that
+// bursts or refills too fast breaks it. It does not assert the spacing between the observed times: one request waking
+// late makes the gap to the next look short without the limiter having done anything (the v0-32 flake).
+func assertNeverGrantedEarly(t *testing.T, sent []time.Time, first time.Time, interval time.Duration) {
 	t.Helper()
-	bound := window - windowJitterTolerance
-	for i := range times {
-		count := 0
-		for j := i; j < len(times) && times[j].Sub(times[i]) < bound; j++ {
-			count++
-		}
-		if count > limit {
-			t.Fatalf("window starting at request %d contains %d requests, want at most %d (rate %d/%s)",
-				i, count, limit, limit, window)
+	sorted := slices.SortedFunc(slices.Values(sent), time.Time.Compare)
+	for k, at := range sorted {
+		if earliest := first.Add(time.Duration(k) * interval); at.Before(earliest) {
+			t.Fatalf("request %d left %s before its turn (one every %s): the limiter let it out early",
+				k, earliest.Sub(at), interval)
 		}
 	}
 }
@@ -558,6 +567,8 @@ func TestGet_RateNeverExceeded(t *testing.T) {
 		Key: "getonbrd", Kind: "board", Host: "getonbrd.example.test",
 		Rate: Rate{Requests: requests, Per: per}, Attribution: "Get on Board", Enabled: true,
 	})
+	// The limiter drains its first token after this, so no request can leave before created+interval.
+	created := time.Now()
 	c := NewClient(limits)
 	c.httpClient.Transport = ft
 
@@ -587,7 +598,12 @@ func TestGet_RateNeverExceeded(t *testing.T) {
 	if rec.hitCount() != total {
 		t.Fatalf("hitCount = %d, want %d", rec.hitCount(), total)
 	}
-	assertRateNotExceeded(t, rec.snapshotTimes(), requests, per)
+	// Both batches count: the limiter's schedule runs on across them.
+	sent := ft.sentTimes()
+	if len(sent) != 2*total {
+		t.Fatalf("%d requests left the client, want %d", len(sent), 2*total)
+	}
+	assertNeverGrantedEarly(t, sent, created.Add(per/requests), per/requests)
 }
 
 func TestGet_PerHostConcurrencyCapHeld(t *testing.T) {
@@ -1275,6 +1291,9 @@ func TestGet_RateNeverExceededAfterIdle(t *testing.T) {
 
 	time.Sleep(per + per/2) // idle: the bucket refills
 	rec.reset()
+	ft.resetSent()
+	// The bucket holds one token now, no more: the k-th request leaves no earlier than idleEnd+k*interval.
+	idleEnd := time.Now()
 
 	var wg sync.WaitGroup
 	for range 2 * requests {
@@ -1282,5 +1301,5 @@ func TestGet_RateNeverExceededAfterIdle(t *testing.T) {
 	}
 	wg.Wait()
 
-	assertRateNotExceeded(t, rec.snapshotTimes(), requests, per)
+	assertNeverGrantedEarly(t, ft.sentTimes(), idleEnd, per/requests)
 }

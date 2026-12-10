@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { JOB_SOURCES } from "../../../src/app/[locale]/(public)/sources/sources-data";
+
 // Interactions of docs/design/pages/Sources.dc.html on the built page: "Request removal", and the table card that
 // scrolls sideways inside itself on a phone.
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
@@ -32,7 +34,7 @@ test.describe("sources", () => {
 
   test("lists every source with its type pill and credit", async ({ page }) => {
     const rows = page.locator("tbody tr");
-    await expect(rows).toHaveCount(12);
+    await expect(rows).toHaveCount(JOB_SOURCES.length);
     await expect(rows.filter({ hasText: "Remote OK" })).toContainText("Job board");
     await expect(rows.filter({ hasText: "Greenhouse" })).toContainText("Company job boards");
   });

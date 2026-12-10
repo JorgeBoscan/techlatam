@@ -1,8 +1,11 @@
 package testdb_test
 
 import (
+	"context"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
@@ -45,5 +48,35 @@ func TestFreshGivesAMigratedDatabaseOfItsOwn(t *testing.T) {
 	}
 	if again := testdb.Migrated(t); again != dsn {
 		t.Fatalf("Migrated returned %q, want %q", again, dsn)
+	}
+}
+
+// A reset leaves the migrated schema with no data and no table the previous test made.
+func TestFreshResetsToTheMigratedSchema(t *testing.T) {
+	ctx := context.Background()
+	dsn := testdb.Fresh(t)
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.Exec(ctx, "CREATE TABLE left_by_a_test (id int)"); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close(ctx)
+
+	conn, err = pgx.Connect(ctx, testdb.Fresh(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	var leftover, migrated bool
+	var versions int
+	if err := conn.QueryRow(ctx, `SELECT to_regclass('left_by_a_test') IS NOT NULL, to_regclass('jobs') IS NOT NULL,
+		(SELECT count(*) FROM goose_db_version)`).Scan(&leftover, &migrated, &versions); err != nil {
+		t.Fatal(err)
+	}
+	if leftover || !migrated || versions == 0 {
+		t.Fatalf("after Fresh: previous table present %v, jobs table present %v, migrations recorded %d",
+			leftover, migrated, versions)
 	}
 }

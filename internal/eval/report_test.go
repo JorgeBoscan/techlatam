@@ -302,7 +302,7 @@ func TestReport_EveryFieldAndRegionAppears(t *testing.T) {
 			t.Fatalf("control: region %q has predictions although the evaluator answers nothing", r.Name)
 		}
 	}
-	if want := []string{"Centroamérica", "LATAM", "worldwide"}; !slices.Equal(names, want) {
+	if want := []string{"Centroamérica", "LATAM", "Sudamérica", "caribbean", "worldwide"}; !slices.Equal(names, want) {
 		t.Errorf("regions = %v, want %v", names, want)
 	}
 }

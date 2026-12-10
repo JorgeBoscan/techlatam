@@ -1,10 +1,11 @@
 # Sample for local runs and public CI (ARCHITECTURE §19). Invented aliases,
-# not the maintainer's real gazetteer aliases. An alias points to a country,
-# a region (a name in regions.yaml) or a city. Aliases win over country names,
-# and one that points to a city leaves the place unresolved: that is how
+# not the maintainer's real gazetteer aliases. An alias points to a country
+# (by its English name), a region (a name in regions.yaml) or a city. Aliases
+# win over country names. A bare LATAM city points to its country, so it
+# resolves; one that points to a city leaves the place unresolved: that is how
 # "Georgia" (a country and a US state) is handled.
-Mexico City: Ciudad de México
-Bogota: Bogotá
+Mexico City: Mexico
+Bogota: Colombia
 Georgia: Atlanta
 USA: United States
 UK: United Kingdom
@@ -13,3 +14,10 @@ Latin America: LATAM
 América Latina: LATAM
 Global: worldwide
 Anywhere: worldwide
+South America: Sudamérica
+Suramérica: Sudamérica
+América do Sul: Sudamérica
+Central America: Centroamérica
+América Central: Centroamérica
+Caribe: caribbean
+El Caribe: caribbean

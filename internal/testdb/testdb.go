@@ -5,10 +5,13 @@ package testdb
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -56,14 +59,24 @@ func DSN(t testing.TB) string {
 	return dsn
 }
 
-// Fresh resets this binary's database to an empty public schema, applies every migration, and returns its URL.
+// Fresh replaces this binary's database with a copy of its migrated template (empty tables, every migration
+// applied) and returns its URL. The template is built on the first call of the binary, and rebuilt when the
+// migration files changed since it was built; every later call is one DROP/CREATE DATABASE, not a re-migration.
+// Connections open on the database from an earlier call are closed by the reset.
 func Fresh(t testing.TB) string {
 	t.Helper()
 	target := DSN(t)
 	var err error
-	run := func() { err = resetAndMigrate(context.Background(), target) }
+	run := func() { err = restoreTemplate(context.Background(), target) }
 	ran := false
-	firstFresh.Do(func() { ran = true; err = withMigrationLock(context.Background(), target, run) })
+	firstFresh.Do(func() {
+		ran = true
+		err = withMigrationLock(context.Background(), target, func() {
+			if err = buildTemplate(context.Background(), target); err == nil {
+				run()
+			}
+		})
+	})
 	if !ran {
 		run()
 	}
@@ -158,24 +171,126 @@ func ResetSchema(ctx context.Context, target string) error {
 	return nil
 }
 
-func resetAndMigrate(ctx context.Context, target string) error {
-	if err := ResetSchema(ctx, target); err != nil {
-		return err
-	}
+// buildTemplate makes sure this binary's template database holds every migration of the repository as it is now.
+func buildTemplate(ctx context.Context, target string) error {
 	root, _, err := packagePath()
 	if err != nil {
 		return err
 	}
+	return ensureTemplate(ctx, target, filepath.Join(root, "internal", "store", "migrations"))
+}
+
+// ensureTemplate builds the template of the database target points at from the migrations in dir, unless it already
+// exists for exactly these files. The template carries the hash of the files (migrationHash) as its database comment,
+// set last, so a build that died half-way is rebuilt, and so is a template older than a changed or new migration.
+func ensureTemplate(ctx context.Context, target, dir string) error {
+	hash, err := migrationHash(dir)
+	if err != nil {
+		return err
+	}
+	tpl := templateName(target)
+	conn, err := pgx.Connect(ctx, maintenanceURL(target))
+	if err != nil {
+		return fmt.Errorf("connecting to the maintenance database: %w", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	current, err := templateIsCurrent(ctx, conn, tpl, hash)
+	if err != nil || current {
+		return err
+	}
+	quoted := pgx.Identifier{tpl}.Sanitize()
+	for _, stmt := range []string{"DROP DATABASE IF EXISTS " + quoted + " WITH (FORCE)", "CREATE DATABASE " + quoted} {
+		if _, err = conn.Exec(ctx, stmt); err != nil {
+			return fmt.Errorf("creating template %q: %w", tpl, err)
+		}
+	}
+	if err = migrate(ctx, maintenanceURLFor(target, tpl), dir); err != nil {
+		return err
+	}
+	// hash is hex, so it is safe inside a literal.
+	if _, err = conn.Exec(ctx, "COMMENT ON DATABASE "+quoted+" IS '"+hash+"'"); err != nil {
+		return fmt.Errorf("marking template %q: %w", tpl, err)
+	}
+	return nil
+}
+
+// templateIsCurrent says whether template tpl exists and was built from the migration set with this hash.
+func templateIsCurrent(ctx context.Context, conn *pgx.Conn, tpl, hash string) (bool, error) {
+	var built *string // the comment: nil when the template does not exist or was never finished
+	err := conn.QueryRow(ctx, "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = $1",
+		tpl).Scan(&built)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, fmt.Errorf("reading template %q: %w", tpl, err)
+	}
+	return built != nil && *built == hash, nil
+}
+
+// restoreTemplate replaces the database target points at with a copy of its template. The template has no open
+// connection (migrate closes its own), which CREATE DATABASE ... TEMPLATE needs.
+func restoreTemplate(ctx context.Context, target string) error {
+	u, err := url.Parse(target)
+	if err != nil {
+		return fmt.Errorf("parsing the test database URL: %w", err)
+	}
+	conn, err := pgx.Connect(ctx, maintenanceURL(target))
+	if err != nil {
+		return fmt.Errorf("connecting to the maintenance database: %w", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	name := pgx.Identifier{strings.TrimPrefix(u.Path, "/")}.Sanitize()
+	for _, stmt := range []string{
+		"DROP DATABASE IF EXISTS " + name + " WITH (FORCE)",
+		"CREATE DATABASE " + name + " TEMPLATE " + pgx.Identifier{templateName(target)}.Sanitize(),
+	} {
+		if _, err = conn.Exec(ctx, stmt); err != nil {
+			return fmt.Errorf("restoring the test database from its template: %w", err)
+		}
+	}
+	return nil
+}
+
+// templateName is the template database of the one target points at: the same name plus "_tpl", so the worktree's
+// "<name>_%" cleanup drops it with the rest.
+func templateName(target string) string {
+	u, _ := url.Parse(target) // target came from packageDatabase, which parsed it
+	return Name(strings.TrimPrefix(u.Path, "/"), "tpl")
+}
+
+func maintenanceURL(target string) string { return maintenanceURLFor(target, "postgres") }
+
+// maintenanceURLFor is target's URL pointed at database name.
+func maintenanceURLFor(target, name string) string {
+	u, _ := url.Parse(target) // as in templateName
+	return withDatabase(*u, name)
+}
+
+// migrationHash identifies the migration set in dir: every file's name and content, in name order.
+func migrationHash(dir string) (string, error) {
+	fsys := os.DirFS(dir)
+	entries, err := fs.ReadDir(fsys, ".")
+	if err != nil {
+		return "", fmt.Errorf("reading migrations: %w", err)
+	}
+	h := sha256.New()
+	for _, e := range entries { // ReadDir sorts by name
+		body, err := fs.ReadFile(fsys, e.Name())
+		if err != nil {
+			return "", fmt.Errorf("reading migration %s: %w", e.Name(), err)
+		}
+		_, _ = fmt.Fprintf(h, "%s\x00%d\x00", e.Name(), len(body))
+		_, _ = h.Write(body)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// migrate applies every migration in dir to the database at target and closes its connections.
+func migrate(ctx context.Context, target, dir string) error {
 	db, err := sql.Open("pgx", target)
 	if err != nil {
 		return fmt.Errorf("opening the test database: %w", err)
 	}
 	defer func() { _ = db.Close() }()
-	provider, err := goose.NewProvider(
-		goose.DialectPostgres,
-		db,
-		os.DirFS(filepath.Join(root, "internal", "store", "migrations")),
-	)
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS(dir))
 	if err != nil {
 		return fmt.Errorf("loading migrations: %w", err)
 	}
