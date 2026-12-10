@@ -68,12 +68,16 @@ func TestTestSet_ConflictingModeIsUnknown(t *testing.T) {
 	}
 }
 
-// A city is not a place in v0 (A-8), and an alias for a city stays unresolved: "Mexico City" names no country, like
-// "San Francisco, CA". Only "City, Country" gives the country, and only for the country that is named.
-func TestTestSet_ABareCityHasNoCountry(t *testing.T) {
-	for _, title := range []string{"Engineering Manager", "Support Engineer", "Site Reliability Engineer"} {
+// A bare LATAM city resolves to its country through a geo alias that points to a country ("Mexico City" is MX;
+// maintainer, 2026-12-10). A non-LATAM city names no country, like "San Francisco, CA", and an alias for such a city
+// stays unresolved. Only "City, Country" gives the country, and only for the country that is named.
+func TestTestSet_ABareCityCountryFollowsTheAlias(t *testing.T) {
+	for _, title := range []string{"Support Engineer", "Site Reliability Engineer"} {
 		if got := byTitle(t, title).Expect.Countries; len(got) != 0 {
-			t.Errorf("%q: a city labelled with countries %v, want none", title, got)
+			t.Errorf("%q: a non-LATAM city labelled with countries %v, want none", title, got)
 		}
+	}
+	if got := byTitle(t, "Engineering Manager").Expect.Countries; len(got) != 1 || got[0] != "MX" {
+		t.Errorf("bare %q: labelled with countries %v, want [MX]", "Mexico City", got)
 	}
 }

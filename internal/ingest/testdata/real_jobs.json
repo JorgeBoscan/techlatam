@@ -78,7 +78,7 @@
       "source_type": "greenhouse",
       "raw": { "location": { "name": "Home Based - Americas; Home Based - APAC; Home based - EMEA; Home based - Worldwide" } },
       "expected": { "status": "eligible", "countries": ["AR", "BR", "CL", "CO", "DE", "GB", "MX", "US"], "work_mode": "unknown" },
-      "rule": "Edge case Dash splits ('Home based - Worldwide' is worldwide); A-7 (worldwide = its countries in regions.yaml); Americas, APAC, EMEA unresolved; no country in the same comma text as worldwide, so Anywhere rule does not apply",
+      "rule": "Edge case Dash splits ('Home based - Worldwide' is worldwide); A-7 (worldwide = its countries in regions.yaml); LATAM regions resolve (maintainer geo alias decision) but \"Americas\" has no alias in the sample, so Americas, APAC and EMEA stay unresolved; no country in the same comma text as worldwide, so Anywhere rule does not apply",
       "silent": false
     },
     {
@@ -89,8 +89,12 @@
         "country": "CA",
         "workplaceType": "remote"
       },
-      "expected": { "status": "eligible", "countries": ["CA"], "work_mode": "remote" },
-      "rule": "FR-008; edge case Chile or Atlantis (Central/South America not in data, unresolved; no region name or alias inside them); country code not used; FR-002 source mode",
+      "expected": {
+        "status": "eligible",
+        "countries": ["AR", "BR", "CA", "CL", "CO", "CR", "GT", "PA"],
+        "work_mode": "remote"
+      },
+      "rule": "FR-008; Central America and South America are aliases of the Centroamérica and Sudamérica regions, so they resolve to those countries and Canada (maintainer geo alias decision); country code not used; FR-002 source mode",
       "silent": false
     },
     {
@@ -138,7 +142,7 @@
         "workplaceType": "onsite"
       },
       "expected": { "status": "eligible", "countries": ["CO"], "work_mode": "onsite" },
-      "rule": "Edge case City alias with a country code (spec example 'Bogota' + CO is Colombia); A-8; FR-002",
+      "rule": "Edge case City alias with a country code (spec example 'Bogota' + CO is Colombia; the alias points to the country, maintainer geo alias decision); A-8; FR-002",
       "silent": false
     },
     {
@@ -180,7 +184,7 @@
         "workplaceType": "remote"
       },
       "expected": { "status": "eligible", "countries": ["MX"], "work_mode": "remote" },
-      "rule": "Edge case X - Remote (remote from that place); City, Country ('Mexico City' is a city alias); FR-002",
+      "rule": "Edge case X - Remote (remote from that place); City, Country ('Mexico City' is an alias for Mexico, maintainer geo alias decision); FR-002",
       "silent": false
     },
     {
@@ -544,8 +548,8 @@
           "data": [{ "attributes": { "name": "Centroamérica" } }, { "attributes": { "name": "Sudamérica" } }]
         }
       },
-      "expected": { "status": "eligible", "countries": ["IN", "PH", "ZA"], "work_mode": "remote" },
-      "rule": "FR-022 (countries kept; Centroamérica, Sudamérica not in data, recorded unresolved); FR-002",
+      "expected": { "status": "eligible", "countries": ["AR", "BR", "CL", "CO", "CR", "GT", "IN", "PA", "PH", "ZA"], "work_mode": "remote" },
+      "rule": "FR-022 (countries kept); LATAM regions resolve (maintainer geo alias decision): Centroamérica is CR, GT, PA and Sudamérica is AR, BR, CL, CO in the sample, added to IN, PH, ZA; FR-002",
       "silent": false
     },
     {

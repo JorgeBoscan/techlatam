@@ -161,14 +161,10 @@ func upsertFreshSchema(ctx context.Context, t *testing.T) (*store.Queries, *pgxp
 	return store.New(pool), pool
 }
 
-// upsertValidator compiles the project's schemas once per test.
+// upsertValidator is the compiled validator the whole test binary shares (see runSchemas).
 func upsertValidator(t *testing.T) *schema.Validator {
 	t.Helper()
-	v, err := schema.New()
-	if err != nil {
-		t.Fatalf("schema.New: %v", err)
-	}
-	return v
+	return runValidator(t)
 }
 
 // upsertLoadLimits builds the limits of upsertLimitsYAML through a settings set,

@@ -334,7 +334,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 |---|---|---|
 | Sources | Greenhouse, Lever, Ashby, Get on Board (Himalayas, Remote OK and Jobicy added in 0.7.0) | Recruitee, Personio, Workable, Pinpoint, other job boards, company discovery |
 | Job understanding | Work mode, published salary, seniority from the title, "US only"-type red flags | Full rules, exchange rates |
-| Eligibility | Countries and regions (LATAM, worldwide) | Cities, time zones, work authorization details |
+| Eligibility | Countries and regions (LATAM, worldwide) | A table of cities (bare LATAM city names already resolve to their country through geo alias data; onsite and hybrid matching stays country-level), time zones, work authorization details |
 | Profile | Target roles, seniority, skills, country, work modes, minimum salary; 30-day limit | Full profile, shared vocabulary |
 | Ranking | Filters + score with breakdown and "why" | Confidence, related skills, personalization |
 | MCP | Token connection for Claude Desktop, Claude Code, OpenAI Codex (also used by the ChatGPT desktop app), Cursor and other clients that send a header; set profile, get profile, list new jobs, get job, update status; sources on every job | URL-only connection (sign-in) for ChatGPT on the web and Claude's web connectors; search, apply kit, reports, preferences |

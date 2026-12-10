@@ -15,15 +15,18 @@ package ingest_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -284,6 +287,36 @@ sources:
 // (WP16, T080).
 const runGetonbrdCompanyReply = `{"data":{"id":1001,"type":"company","attributes":{"name":"Acme"}}}`
 
+// runSampleBase is /data-sample (without its settings folder) read from disk once per test binary.
+var runSampleBase = sync.OnceValues(func() (map[string][]byte, error) {
+	files := map[string][]byte{}
+	sample := os.DirFS("../../data-sample")
+	err := fs.WalkDir(sample, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(p, "settings/") {
+			return err
+		}
+		raw, readErr := fs.ReadFile(sample, p)
+		files[p] = raw
+		return readErr
+	})
+	return files, err
+})
+
+var (
+	runLoaded   = map[[sha256.Size]byte]loadedSet{}
+	runLoadedMu sync.Mutex
+)
+
+// runSchemas compiles the project's schemas once for the whole test binary: compiling them is the slowest step of a
+// fixture, and a compiled validator is read-only.
+var runSchemas = sync.OnceValues(schema.New)
+
+// loadedSet is one memoized settings.Load: the set or the error it gave.
+type loadedSet struct {
+	set *settings.Set
+	err error
+}
+
 // fixtureSeed is one entry of the old company-list fixtures below (a name, a
 // job site and the board id there). Many tests keep that compact shape; the
 // helper turns it into a company entry of a settings set.
@@ -326,22 +359,17 @@ func runFreshSchema(ctx context.Context, t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// runSampleFS reads /data-sample into memory, so a test can replace its settings
-// folder. The other data files stay, because Validate requires them.
+// runSampleFS gives a test its own in-memory copy of /data-sample, so it can replace its settings folder or edit
+// a file. The other data files stay, because Validate requires them.
 func runSampleFS(t *testing.T) fstest.MapFS {
 	t.Helper()
-	m := fstest.MapFS{}
-	sample := os.DirFS("../../data-sample")
-	err := fs.WalkDir(sample, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || strings.HasPrefix(p, "settings/") {
-			return err
-		}
-		raw, readErr := fs.ReadFile(sample, p)
-		m[p] = &fstest.MapFile{Data: raw}
-		return readErr
-	})
+	files, err := runSampleBase()
 	if err != nil {
 		t.Fatal(err)
+	}
+	m := fstest.MapFS{}
+	for p, raw := range files {
+		m[p] = &fstest.MapFile{Data: slices.Clone(raw)}
 	}
 	return m
 }
@@ -355,10 +383,33 @@ func runPutYAML(t *testing.T, m fstest.MapFS, p string, v any) {
 	m[p] = &fstest.MapFile{Data: raw}
 }
 
-// runLoadSet loads m as a settings set with the project's schemas.
+// runLoadSet loads m as a settings set with the project's schemas. Loading validates every file, and many tests
+// load the same files, so the result is memoized by the files' content. Each caller gets its own copy of the Set
+// struct (a test may set a field on it); the maps and slices inside are shared and read-only.
 func runLoadSet(t *testing.T, m fstest.MapFS) (*settings.Set, error) {
 	t.Helper()
-	return settings.Load(m, runValidator(t))
+	h := sha256.New()
+	for _, p := range slices.Sorted(maps.Keys(m)) {
+		_, _ = fmt.Fprintf(h, "%s\x00%d\x00", p, len(m[p].Data))
+		_, _ = h.Write(m[p].Data)
+	}
+	var key [sha256.Size]byte
+	h.Sum(key[:0])
+
+	runLoadedMu.Lock()
+	defer runLoadedMu.Unlock()
+	got, ok := runLoaded[key]
+	if !ok {
+		got.set, got.err = settings.Load(m, runValidator(t))
+		runLoaded[key] = got
+	}
+	if got.set == nil {
+		return nil, got.err
+	}
+	cp := *got.set
+	cp.Companies = slices.Clone(got.set.Companies)
+
+	return &cp, got.err
 }
 
 // runBuildSet builds a settings set from a limits file in the old shape (run
@@ -457,10 +508,10 @@ func runFixtureSet(t *testing.T, seedYAML, limitsYAML string) (*settings.Set, so
 	return set, lim
 }
 
-// runValidator compiles the project's schemas once per test.
+// runValidator is the shared compiled validator.
 func runValidator(t *testing.T) *schema.Validator {
 	t.Helper()
-	v, err := schema.New()
+	v, err := runSchemas()
 	if err != nil {
 		t.Fatalf("schema.New: %v", err)
 	}

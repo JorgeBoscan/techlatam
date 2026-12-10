@@ -549,6 +549,11 @@ func TestList_FirstPageOver5000JobsUnderASecond(t *testing.T) {
 	if len(page.Items) != DefaultLimit || page.NextCursor == "" {
 		t.Errorf("page = %d items, cursor %q", len(page.Items), page.NextCursor)
 	}
+
+	// The timed call ranked every one of the 5,000 jobs, not a shortcut over fewer.
+	if page.Total != 5000 {
+		t.Errorf("page.Total = %d, want 5000: the timed call must cover every job", page.Total)
+	}
 }
 
 // A job the active settings skip (v0-09) never reaches a user: absent from the list and not found by id.

@@ -103,6 +103,21 @@ var parsingDataFiles = []string{
 	"geo/aliases.yaml", "geo/regions.yaml", "parsing/rules.yaml", "parsing/red_flags.yaml",
 }
 
+// parsingSampleOnce loads the real parser and gazetteer over /data-sample once per test binary: loading compiles
+// the schemas, the slowest step of a fixture, and both are read-only once loaded (a test that needs another
+// evaluator or a nil gazetteer changes its own copy of the returned struct, never the parser or gazetteer).
+var parsingSampleOnce = sync.OnceValues(func() (ingest.Parsing, error) {
+	p, err := parse.Load(os.DirFS(parsingSampleDir))
+	if err != nil {
+		return ingest.Parsing{}, fmt.Errorf("parse.Load: %w", err)
+	}
+	g, err := geo.Load(os.DirFS(parsingSampleDir))
+	if err != nil {
+		return ingest.Parsing{}, fmt.Errorf("geo.Load: %w", err)
+	}
+	return ingest.Parsing{Parser: p, Gazetteer: g, Evaluator: geo.Evaluator{}}, nil
+})
+
 // parsingEnv is one test's world: a fresh database, a local server that
 // answers for both sources, and a clock that moves one day per run.
 type parsingEnv struct {
@@ -423,7 +438,11 @@ func parsingFrom(t *testing.T, dir string, evaluator geo.Evaluator) ingest.Parsi
 // parsingSample is the real parsing over /data-sample with the zero evaluator.
 func parsingSample(t *testing.T) ingest.Parsing {
 	t.Helper()
-	return parsingFrom(t, parsingData(t, nil), geo.Evaluator{})
+	p, err := parsingSampleOnce()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }
 
 func (f fakeParser) Parse(in parse.Input) parse.Features { return f.parse(in) }

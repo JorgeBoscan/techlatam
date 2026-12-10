@@ -104,6 +104,7 @@
   text: We want a senior person with a calm approach to planning.
   locations: ["Mexico City"]
   expect:
+    countries: [MX]
     work_mode: unknown
     seniority: unknown
 - lang: en

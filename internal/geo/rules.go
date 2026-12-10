@@ -202,8 +202,9 @@ func (o *outcome) addGroup(g *Gazetteer, parts []string, whole bool) {
 	}
 	// "City, Country": exactly two parts, a known country second and a first part that does not resolve to a
 	// country or region (a missing region counts as one). An alias counts only if it resolves to one of those,
-	// so an alias for a city does not. The city is not counted as unresolved, because v0 leaves cities out
-	// (spec, edge cases).
+	// so an alias for a city does not. The city is not counted as unresolved: the country after the comma decides.
+	// A bare city, with no country after it, resolves only through a geo alias that points to a country; an alias
+	// that points to a city stays unresolved.
 	if len(parts) == 2 && g.Lookup(parts[1]).Kind == CountryPlace && g.Lookup(parts[0]).Kind == Unresolved {
 		parts = parts[1:]
 	}

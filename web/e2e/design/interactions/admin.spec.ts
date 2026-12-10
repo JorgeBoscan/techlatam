@@ -122,11 +122,11 @@ test.describe("admin: measurements", () => {
     await expectNoHorizontalPageScroll(page);
   });
 
-  test("the menu lists 'Overview' and 'Job reports' (the pages that are built), and 'Overview' is the current page", async ({
+  test("the menu lists 'Overview', 'Users and waitlist' and 'Job reports' (the pages that are built), and 'Overview' is the current page", async ({
     page,
   }) => {
     const nav = page.getByRole("navigation", { name: "Admin" });
-    await expect(nav.getByRole("link")).toHaveText(["Overview", "Job reports"]);
+    await expect(nav.getByRole("link")).toHaveText(["Overview", "Users and waitlist", "Job reports"]);
     const link = nav.getByRole("link", { name: "Overview" });
     await expect(link).toHaveAttribute("aria-current", "page");
     await expect(link).toHaveAttribute("href", "/en/admin");
@@ -143,7 +143,7 @@ test.describe("admin: measurements", () => {
 });
 
 test.describe("admin: keyboard, touch and contrast", () => {
-  test("keyboard order inside the page: 'Overview', then 'Job reports'", async ({ page }) => {
+  test("keyboard order inside the page: 'Overview', 'Users and waitlist', then 'Job reports'", async ({ page }) => {
     await openAdmin(page);
     const stops = await page
       .getByRole("main")
@@ -152,12 +152,16 @@ test.describe("admin: keyboard, touch and contrast", () => {
           .filter((el) => el.tabIndex >= 0)
           .map((el) => el.textContent.trim()),
       );
-    expect(stops).toStrictEqual(["Overview", "Job reports"]);
+    expect(stops).toStrictEqual(["Overview", "Users and waitlist", "Job reports"]);
   });
 
-  test("keyboard order in the error state: 'Overview', 'Job reports', then 'Try again'", async ({ page }) => {
+  test("keyboard order in the error state: 'Overview', 'Users and waitlist', 'Job reports', then 'Try again'", async ({
+    page,
+  }) => {
     await openAdmin(page, "error");
     await page.getByRole("link", { name: "Overview" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Users and waitlist" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Job reports" })).toBeFocused();
     await page.keyboard.press("Tab");
