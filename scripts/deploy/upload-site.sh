@@ -18,7 +18,8 @@
 #      _next/static/* and every .js file, so old scripts stay, and it excludes
 #      each current short address, so those stay, while the copy of a removed
 #      page is not excluded and goes.
-#   4. One copy per page under its short address, from its local .html file.
+#   4. One copy per page under its short address, from its local .html file,
+#      eight at a time.
 # Then a few invalidation paths (never one per page: CloudFront charges after
 # 1,000 paths a month), without waiting for them.
 #
@@ -100,9 +101,12 @@ DEST="s3://$BUCKET"
 run() {
   # Each argument quoted for a shell (%q), so the line pastes back into bash
   # or zsh with the same arguments: `*.js` and `; charset=utf-8` stay one word.
-  printf '+ aws'
-  printf ' %q' "$@"
-  echo
+  # One echo, so lines from the parallel uploads of step 4 never mix.
+  line="$(
+    printf '+ aws'
+    printf ' %q' "$@"
+  )"
+  echo "$line"
   aws "$@" || die "aws $1 $2 failed"
 }
 
@@ -122,12 +126,18 @@ run s3 sync "$BUILD" "$DEST" \
 run s3 sync "$BUILD" "$DEST" --delete --cache-control "no-cache" "${EXCLUDES[@]}"
 
 # 4. The short addresses, uploaded from the local file.
-while IFS= read -r key; do
-  run s3 cp "$BUILD/$key.html" "$DEST/$key" \
+# Eight at a time: each copy is a small file and most of its time is the
+# connection, not the bytes. xargs exits non-zero when any copy failed, and
+# then the script stops before the invalidation. Page names were checked
+# against KEY_RE above, so they are safe as arguments.
+copy_page() {
+  run s3 cp "$BUILD/$1.html" "$DEST/$1" \
     --content-type "text/html; charset=utf-8" --cache-control "no-cache"
-done <<EOF
-$KEYS
-EOF
+}
+export -f die run copy_page
+export BUILD DEST
+printf '%s\n' "$KEYS" | xargs -P 8 -I{} bash -c 'copy_page "$1"' _ {} ||
+  die "a short-address copy failed"
 
 run cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "${PATHS[@]}"
 echo "upload-site.sh: done"

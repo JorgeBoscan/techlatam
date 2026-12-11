@@ -23,6 +23,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 const fakeStateEnv = "TL_FAKE_AWS_STATE"
@@ -99,6 +100,20 @@ type fakeAws struct {
 type uploadError struct{ msg string }
 
 func fakeAwsMain(dir string, args []string) int {
+	// The bucket is one file, so two calls at once (the parallel copies of step 4) would read it half
+	// written. One call at a time, as if S3 serialised them; the real service takes them in parallel.
+	path := filepath.Join(dir, "lock")
+	lock, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // the test's own folder
+	if err != nil {
+		panic(err)
+	}
+	defer lock.Close() //nolint:errcheck // closing also releases the lock
+
+	fd := int(lock.Fd())
+	if err := syscall.Flock(fd, syscall.LOCK_EX); err != nil {
+		panic(err)
+	}
+
 	f := &fakeAws{dir: dir, bucket: map[string]object{}}
 	readJSON(filepath.Join(dir, "config.json"), &f.cfg)
 	readJSON(filepath.Join(dir, "bucket.json"), &f.bucket)

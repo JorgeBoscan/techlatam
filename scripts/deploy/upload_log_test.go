@@ -27,6 +27,12 @@ func TestUploadLogLinesPasteBackAsTheSameArguments(t *testing.T) {
 	if len(lines) == 0 || len(lines) != len(calls) {
 		t.Fatalf("%d log lines for %d aws calls", len(lines), len(calls))
 	}
+	// The copies of step 4 run eight at a time, so a log line may not sit at the same place as its call:
+	// each line must give the arguments of some call, and every call must be given by a line.
+	given := map[string]int{}
+	for _, c := range calls {
+		given[strings.Join(c.Args, "\n")+"\n"]++
+	}
 	// An `aws` that prints each argument it gets on a line of its own.
 	bin := t.TempDir()
 	writeFile(t, filepath.Join(bin, "aws"), "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done\n", 0o700)
@@ -44,9 +50,9 @@ func TestUploadLogLinesPasteBackAsTheSameArguments(t *testing.T) {
 						t.Skip(sh.name + " is not installed")
 					}
 					mustPass(t, got)
-					if want := strings.Join(calls[i].Args, "\n") + "\n"; got.Out != want {
-						t.Errorf("line %d pasted into %s gave other arguments\nline: %s\ngot:  %q\nwant: %q",
-							i+1, sh.name, line, got.Out, want)
+					if given[got.Out] == 0 {
+						t.Errorf("line %d pasted into %s gave arguments no aws call had\nline: %s\ngot:  %q",
+							i+1, sh.name, line, got.Out)
 					}
 				})
 			}
