@@ -298,6 +298,90 @@ func (q *Queries) IncrementDailyMetric(ctx context.Context, metric string) error
 	return err
 }
 
+const listUnknownTermsWithSamples = `-- name: ListUnknownTermsWithSamples :many
+WITH t AS (
+    SELECT u.term, u.kind, u.count, u.last_seen_at
+    FROM unknown_terms AS u
+    WHERE $1::text IS NULL OR u.kind = $1::text
+    ORDER BY u.count DESC, u.last_seen_at DESC, u.term
+    LIMIT $2::int
+), docs AS MATERIALIZED (
+    SELECT j.id, j.posted_at, lower(coalesce(j.location_text, '')) AS loc, lower(coalesce(j.summary, '')) AS txt
+    FROM jobs AS j
+    WHERE j.status = 'open'
+      AND j.missed_runs = 0
+      AND j.skip_reason IS NULL
+)
+SELECT t.term, t.kind, t.count, t.last_seen_at,
+       s.job_id, f.sources_json AS source,
+       coalesce(
+           substr(CASE t.kind WHEN 'location' THEN j.location_text ELSE j.summary END, greatest(s.pos - 80, 1), 160), ''
+       )::text AS context
+FROM t
+LEFT JOIN LATERAL (
+    SELECT d.id AS job_id, d.posted_at, p.pos
+    FROM docs AS d
+    CROSS JOIN LATERAL (SELECT strpos(CASE t.kind WHEN 'location' THEN d.loc ELSE d.txt END, t.term) AS pos) AS p
+    WHERE p.pos > 0
+    ORDER BY d.posted_at DESC, d.id
+    LIMIT 3
+) AS s ON true
+LEFT JOIN jobs AS j ON j.id = s.job_id
+LEFT JOIN job_features AS f ON f.job_id = s.job_id
+ORDER BY t.count DESC, t.last_seen_at DESC, t.term, s.posted_at DESC, s.job_id
+`
+
+type ListUnknownTermsWithSamplesParams struct {
+	Kind pgtype.Text `db:"kind" json:"kind"`
+	Lim  int32       `db:"lim" json:"lim"`
+}
+
+type ListUnknownTermsWithSamplesRow struct {
+	Term       string             `db:"term" json:"term"`
+	Kind       string             `db:"kind" json:"kind"`
+	Count      int32              `db:"count" json:"count"`
+	LastSeenAt pgtype.Timestamptz `db:"last_seen_at" json:"last_seen_at"`
+	JobID      pgtype.UUID        `db:"job_id" json:"job_id"`
+	Source     []byte             `db:"source" json:"source"`
+	Context    string             `db:"context" json:"context"`
+}
+
+// The admin unknown-terms tool (v1-02): the top terms, each with up to 3 open jobs whose location text (kind
+// location) or summary (kind skill) contains the term, most recently posted first (an undated job counts as newest).
+// Bounded on purpose: the CTE applies the term limit BEFORE the lateral join; the open jobs' text is lower-cased once
+// (docs), not once per term, which is the cost that matters; the lateral has LIMIT 3; the original text and the source
+// object are read after the limit, for the 3 chosen jobs only; and the caller runs it read-only under a 5 s statement
+// timeout. One row per (term, sample); a term with no match has one row with a NULL job_id and source and an empty
+// context. The context is a raw 160-character window around the match: the caller cleans it, because job text is
+// third-party text.
+func (q *Queries) ListUnknownTermsWithSamples(ctx context.Context, arg ListUnknownTermsWithSamplesParams) ([]ListUnknownTermsWithSamplesRow, error) {
+	rows, err := q.db.Query(ctx, listUnknownTermsWithSamples, arg.Kind, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUnknownTermsWithSamplesRow
+	for rows.Next() {
+		var i ListUnknownTermsWithSamplesRow
+		if err := rows.Scan(
+			&i.Term,
+			&i.Kind,
+			&i.Count,
+			&i.LastSeenAt,
+			&i.JobID,
+			&i.Source,
+			&i.Context,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const touchWebActivity = `-- name: TouchWebActivity :exec
 
 UPDATE users

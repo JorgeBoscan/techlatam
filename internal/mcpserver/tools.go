@@ -103,7 +103,9 @@ type Services struct {
 	Kit       KitService
 	Reports   ReportsService
 	AddedJobs AddedJobsService
-	Schemas   *schema.Validator
+	// AdminTerms backs list_unknown_terms, which only the admin server registers. Nil leaves that tool out.
+	AdminTerms AdminTermsService
+	Schemas    *schema.Validator
 	// UserLocale reads an account's stored language (en, es or pt) for the profile_from_cv prompt. Nil means English.
 	UserLocale func(ctx context.Context, userID uuid.UUID) (string, error)
 }
@@ -602,9 +604,8 @@ func jobsError(err error) error {
 // toJobOut maps a ranked item to the tool's job object. ok is false when the stored source is not complete.
 // Job text is bounded to the contract's limits; it is data, and goes only into these fields.
 func toJobOut(it jobs.Item) (jobOut, bool) {
-	var src sourceOut
-	if json.Unmarshal(it.Source, &src) != nil || src.Name == "" || src.Type == "" || src.URL == "" ||
-		src.Attribution == "" || src.RetrievedAt == "" {
+	src, ok := completeSource(it.Source)
+	if !ok {
 		return jobOut{}, false
 	}
 
@@ -615,6 +616,17 @@ func toJobOut(it jobs.Item) (jobOut, bool) {
 		Analysis: toAnalysisOut(it.Analysis),
 		Facts:    it.Facts(),
 	}, true
+}
+
+// completeSource decodes a stored source.v1 object; ok is false unless every field is there.
+func completeSource(raw json.RawMessage) (sourceOut, bool) {
+	var src sourceOut
+	if json.Unmarshal(raw, &src) != nil || src.Name == "" || src.Type == "" || src.URL == "" ||
+		src.Attribution == "" || src.RetrievedAt == "" {
+		return sourceOut{}, false
+	}
+
+	return src, true
 }
 
 // toAnalysisOut maps the scorer's answer to analysis.v1, the same as the HTTP API sends.

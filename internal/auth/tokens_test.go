@@ -458,3 +458,28 @@ func TestVerify_OAuthConnectionForAnotherScopeIsRefused(t *testing.T) {
 		t.Errorf("a connection with another scope verified: %v", err)
 	}
 }
+
+// Identity.OAuth is what the MCP server's admin rule starts from: true for an OAuth connection's access token, false
+// for a personal access token.
+func TestVerify_OAuthFlagTrueOnlyForAnOAuthConnection(t *testing.T) {
+	pool := accountsPool(t)
+	user := tokenUser(t, pool, "active")
+	tokens := newTokens(pool)
+
+	personal, err := tokens.Create(context.Background(), user, "laptop")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	oauth := oauthConnection(t, pool, user, OAuthScope, time.Now().Add(time.Hour))
+
+	for name, tc := range map[string]struct {
+		token string
+		want  bool
+	}{"personal": {personal.Token, false}, "oauth": {oauth, true}} {
+		id, verr := tokens.Verify(context.Background(), tc.token)
+		if verr != nil || id.OAuth != tc.want {
+			t.Errorf("%s token: OAuth = %v (err %v), want %v", name, id.OAuth, verr, tc.want)
+		}
+	}
+}

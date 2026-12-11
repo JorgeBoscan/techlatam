@@ -181,5 +181,11 @@ func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	// A failed touch must not refuse a valid token: last_used_at is a convenience for the owner.
 	_ = t.q.TouchToken(ctx, row.ID)
 
-	return Identity{UserID: toUUID(row.UserID), Method: MethodPersonalToken, Admin: false, Status: status}, nil
+	return Identity{
+		UserID: toUUID(row.UserID),
+		Method: MethodPersonalToken,
+		Admin:  false,
+		OAuth:  row.ClientID.Valid,
+		Status: status,
+	}, nil
 }

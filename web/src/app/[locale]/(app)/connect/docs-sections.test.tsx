@@ -16,9 +16,13 @@ describe("ToolsSection (T087, PRD §12.1)", () => {
     // The tool set is read from the contract, not listed a second time here: a new schema without a page row (or a
     // row without a schema) fails this test (v0-33, DECISIONS 2026-12-09).
     const dir = resolve(__dirname, "../../../../../../schemas/mcp");
+    // The admin-only tools (AdminToolNames in internal/mcpserver/tools_admin.go) have a schema but are never
+    // shown on this public page (v1-02).
+    const adminOnly = ["list_unknown_terms"];
     const offered = readdirSync(dir)
       .filter((file) => file.endsWith(".input.json"))
       .map((file) => file.replace(".input.json", ""))
+      .filter((name) => !adminOnly.includes(name))
       .sort((a, b) => a.localeCompare(b));
     expect(offered.length, "schemas/mcp has tools").toBeGreaterThan(0);
 

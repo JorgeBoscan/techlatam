@@ -122,7 +122,7 @@ func TestNew_PositiveControl_OneRegisteredToolIsListed(t *testing.T) {
 		return &mcp.GetPromptResult{}, nil
 	})
 
-	session, cleanup := connect(t, wrap(server))
+	session, cleanup := connect(t, wrap(server, nil, nil))
 	defer cleanup()
 
 	tools, err := session.ListTools(context.Background(), nil)
@@ -200,7 +200,7 @@ func countingServer(t *testing.T) (http.Handler, *atomic.Int32) {
 			return &mcp.CallToolResult{}, nil, nil
 		})
 
-	return wrap(server), &calls
+	return wrap(server, nil, nil), &calls
 }
 
 // Each tool call is counted once; listing tools, and the handshake, are not calls.
@@ -241,7 +241,7 @@ func TestCountCall_NilHookIsFine(t *testing.T) {
 			return &mcp.CallToolResult{}, nil, nil
 		})
 
-	session, cleanup := connect(t, wrap(server))
+	session, cleanup := connect(t, wrap(server, nil, nil))
 	defer cleanup()
 
 	if _, err := session.CallTool(

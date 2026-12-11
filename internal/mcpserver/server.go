@@ -62,6 +62,9 @@ type Config struct {
 	// returns nothing so a failure to count cannot fail the call; it logs its own errors. Nil: no counting. The
 	// admin overview's "MCP calls per day" comes from here.
 	CountCall func(ctx context.Context)
+	// IsAdmin decides, for every request and every tool call, whether the caller is an admin (see AdminOnOAuth). An
+	// admin gets the admin server, which lists the admin tools too. Nil: nobody is.
+	IsAdmin func(ctx context.Context, id auth.Identity) bool
 }
 
 type authOptions struct{ metadataURL string }
@@ -81,7 +84,7 @@ type Verifier interface {
 // no authentication: the caller wraps it in Authenticate and, behind a
 // public hostname, in AcceptHostname (cmd/mcp does both).
 func New(cfg Config) http.Handler {
-	return wrap(NewServer(cfg))
+	return wrap(NewServer(cfg), newServer(cfg, true), cfg.IsAdmin)
 }
 
 // NewServer builds the *mcp.Server identity and registers the tools, without
@@ -91,7 +94,10 @@ func New(cfg Config) http.Handler {
 // exercise the exact same construction (including RegisterTools) and then
 // add a test-only tool before wrapping, per T034's same-fixture positive
 // control: see server_test.go.
-func NewServer(cfg Config) *mcp.Server {
+func NewServer(cfg Config) *mcp.Server { return newServer(cfg, false) }
+
+// newServer builds the user server, or with admin the admin one: the same tools plus the admin tools.
+func newServer(cfg Config, admin bool) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    cfg.Name,
 		Version: cfg.Version,
@@ -99,6 +105,10 @@ func NewServer(cfg Config) *mcp.Server {
 
 	RegisterTools(server, cfg.Services)
 	RegisterPrompts(server, cfg.Services)
+
+	if admin {
+		registerAdminTools(server, cfg.Services, cfg.IsAdmin)
+	}
 
 	if cfg.CountCall != nil {
 		server.AddReceivingMiddleware(countToolCalls(cfg.CountCall))
@@ -124,9 +134,17 @@ func countToolCalls(count func(context.Context)) mcp.Middleware {
 // (no Mcp-Session-Id, each request is answered on its own by whichever instance receives it, GET and DELETE
 // answer 405, the server cannot send requests to the client) and JSON responses (one application/json answer,
 // never an event stream). The listener-level read/write/idle/header timeouts belong to cmd/mcp.
-func wrap(server *mcp.Server) http.Handler {
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-		return server
+//
+// Both servers are built once. Each request is answered by the admin server only when its signed-in identity passes
+// isAdmin right now (tools/list included, so a user who is not an admin never sees the admin tools); every other
+// request, with or without an identity, gets the user server.
+func wrap(user, admin *mcp.Server, isAdmin AdminCheck) http.Handler {
+	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
+		if id, ok := auth.FromContext(r.Context()); ok && isAdmin != nil && isAdmin(r.Context(), id) {
+			return admin
+		}
+
+		return user
 	}, &mcp.StreamableHTTPOptions{
 		MaxRequestBodyBytes: maxRequestBodyBytes,
 		Stateless:           true,

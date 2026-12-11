@@ -43,7 +43,9 @@ type Identity struct {
 	Deleted bool
 	Method  Method
 	Admin   bool // only ever true when Method == MethodSession
-	Status  Status
+	// OAuth is true for an OAuth connection's access token (the token row has a client id); never a website session.
+	OAuth  bool
+	Status Status
 }
 
 // ctxKey is unexported so no other package can forge an identity.

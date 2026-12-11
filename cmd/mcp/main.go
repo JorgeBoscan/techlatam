@@ -173,6 +173,7 @@ func newHTTPServer(
 	mux.Handle(mcpPath, mcpserver.AcceptHostname(mcpURL.Hostname(), mcpserver.New(mcpserver.Config{
 		Name: serverName, Version: serverVersion, Services: services,
 		CountCall: metrics.MCPCallCounter(store.New(pool), logger),
+		IsAdmin:   newAdminCheck(cfg, pool, logger),
 	})))
 	gate := mcpserver.Authenticate(cfg.AuthMode, auth.NewTokens(store.New(pool)), mux,
 		mcpserver.WithMetadataURL(mcpserver.MetadataURL(cfg.MCPURL)))
@@ -187,6 +188,32 @@ func newHTTPServer(
 		// including the sign-in gate, runs.
 		DisableGeneralOptionsHandler: true,
 	}
+}
+
+// newAdminCheck is the admin rule of the one admin tool: an OAuth connection of an account whose stored email the
+// admin source accepts right now. The source is the one cmd/api uses: the fixed dev address in dev mode, otherwise the
+// admin emails of the active settings set. If the settings cannot be set up, nobody is an admin.
+func newAdminCheck(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) mcpserver.AdminCheck {
+	var admins auth.AdminSource = auth.NewEmailAdmins(auth.DevAdminEmail)
+
+	if cfg.AuthMode != config.AuthModeDev {
+		v, err := schema.New()
+		if err != nil {
+			logger.Error("mcp: the admin tools are off: the settings schemas cannot be loaded")
+
+			return nil
+		}
+
+		admins = settings.NewAuthSource(settings.NewStore(pool, v))
+	}
+
+	q := store.New(pool)
+
+	return mcpserver.AdminOnOAuth(admins, func(ctx context.Context, id uuid.UUID) (string, error) {
+		u, err := q.GetUserByID(ctx, pgtype.UUID{Bytes: id, Valid: true})
+
+		return u.Email, err
+	})
 }
 
 // withMetadata serves the OAuth protected-resource metadata, the one thing an unauthenticated client may read, and
@@ -242,7 +269,7 @@ func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, e
 	return &mcpserver.Services{
 		Profiles: profiles, Jobs: jobsSvc, AddedJobs: added, Schemas: validator,
 		Kit: applykit.NewService(jobsSvc, global), Reports: reports.NewService(pool, jobsSvc, global),
-		UserLocale: userLocale(store.New(pool)),
+		UserLocale: userLocale(store.New(pool)), AdminTerms: mcpserver.NewTermsReader(pool),
 	}, nil
 }
 

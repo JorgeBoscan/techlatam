@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/mcp/list_unknown_terms.input.json",
+  "title": "list_unknown_terms input",
+  "description": "Admin only. Both arguments are optional: the default is both kinds, 50 terms.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "enum": ["location", "skill"]
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 50
+    }
+  },
+  "additionalProperties": false
+}

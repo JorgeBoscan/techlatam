@@ -46,7 +46,8 @@ func TestNew_CompilesEverySchema(t *testing.T) {
 }
 
 // TestNew_ExactlyTheDeclaredToolPairs asserts the MCP surface is exactly the ten tool pairs declared so far
-// (the five of v0 plus set_preferences, search_jobs, get_apply_kit, report_job and add_job, F18) — no more.
+// (the five of v0 plus set_preferences, search_jobs, get_apply_kit, report_job and add_job, F18) and the one admin
+// tool's input (list_unknown_terms, v1-02) — no more.
 func TestNew_ExactlyTheDeclaredToolPairs(t *testing.T) {
 	v, err := schema.New()
 	if err != nil {
@@ -65,8 +66,12 @@ func TestNew_ExactlyTheDeclaredToolPairs(t *testing.T) {
 			mcpNames = append(mcpNames, n)
 		}
 	}
-	if len(mcpNames) != 20 {
-		t.Fatalf("got %d mcp schemas (%v), want exactly 20 (10 tools x input/output)", len(mcpNames), mcpNames)
+	if len(mcpNames) != 21 {
+		t.Fatalf("got %d mcp schemas (%v), want exactly 21 (10 tools x input/output, and list_unknown_terms.input)",
+			len(mcpNames), mcpNames)
+	}
+	if !containsPrefix(mcpNames, "mcp/list_unknown_terms.input") {
+		t.Error("missing the admin tool's input schema")
 	}
 	for _, tool := range wantTools {
 		if !containsPrefix(mcpNames, "mcp/"+tool+".") {

@@ -38,7 +38,7 @@ func statelessInstance(t *testing.T) *httptest.Server {
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "pong"}}}, nil, nil
 		})
 
-	httpServer := httptest.NewServer(wrap(server))
+	httpServer := httptest.NewServer(wrap(server, nil, nil))
 	t.Cleanup(httpServer.Close)
 
 	return httpServer
