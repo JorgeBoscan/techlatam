@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -51,8 +52,13 @@ func (s *Service) RunRanking(ctx context.Context, rankingID string) error {
 		return fmt.Errorf("rank: reading the ranking: %w", err)
 	}
 
+	start := time.Now()
+
 	out := s.rank(ctx, row)
 	if out.code != "" {
+		s.Log.WarnContext(ctx, "ai rank: ranking failed", "error_code", out.code,
+			"duration_ms", time.Since(start).Milliseconds())
+
 		return s.fail(ctx, row, out.code)
 	}
 
@@ -101,12 +107,12 @@ func (s *Service) rank(ctx context.Context, row store.AiRanking) outcome {
 		ids = append(ids, it.ID)
 	}
 
-	for range attempts {
+	for n := range attempts {
 		if code = s.precall(ctx, row, model.ConsentTextVersion); code != "" {
 			return outcome{code: code}
 		}
 
-		out, retry := s.attempt(ctx, row, model.ID, prompt, ids)
+		out, retry := s.attempt(ctx, row, n+1, model.ID, prompt, ids)
 		if !retry {
 			return out
 		}
@@ -147,8 +153,9 @@ func codeOf(err error) string {
 // usage, for the caller to write after saving. retry is true only for an answer that is not a valid ranking, which the
 // caller may ask for once more.
 func (s *Service) attempt(
-	ctx context.Context, row store.AiRanking, model, prompt string, ids []uuid.UUID,
+	ctx context.Context, row store.AiRanking, n int, model, prompt string, ids []uuid.UUID,
 ) (out outcome, retry bool) {
+	start := time.Now()
 	res, err := s.LLM.Complete(ctx, airun.CompletionRequest{
 		Model:   model,
 		Hosts:   s.hostSlugs(ctx),
@@ -158,11 +165,18 @@ func (s *Service) attempt(
 		Timeout: s.RankTimeout,
 	})
 
-	var valid json.RawMessage
+	var (
+		valid json.RawMessage
+		check outputCheck
+	)
 
 	if err == nil {
-		valid, err = ValidateOutput(s.Validator, res.JSON, ids)
+		if valid, check = checkOutput(s.Validator, res.JSON, ids); check.reason != "" {
+			err = errInvalidOutput
+		}
 	}
+
+	s.logAttempt(ctx, n, len(ids), check, err, time.Since(start))
 
 	if err == nil {
 		return outcome{output: valid, usage: res.Usage, model: model}, false
@@ -177,11 +191,45 @@ func (s *Service) attempt(
 	switch {
 	case errors.Is(err, errInvalidOutput):
 		return outcome{}, true
-	case errors.Is(err, context.DeadlineExceeded):
+	case attemptClass(err) == codeTimeout: // the adapter's ErrTimeout or a context deadline
 		return outcome{code: codeTimeout}, false
 	}
 
 	return outcome{code: codeUnavailable}, false
+}
+
+// logAttempt writes one line per model call: its number, outcome class, duration and counts. Never a value from the
+// profile, the jobs or the answer, and no id.
+func (s *Service) logAttempt(ctx context.Context, n, sent int, c outputCheck, err error, d time.Duration) {
+	args := []any{
+		"attempt", n, "duration_ms", d.Milliseconds(), "jobs_sent", sent, "items_returned", c.returned,
+		"dropped_duplicate", c.duplicates, "dropped_unknown", c.unknown,
+	}
+
+	if err == nil {
+		s.Log.InfoContext(ctx, "ai rank: model attempt", append(args, "outcome", "ok")...)
+
+		return
+	}
+
+	s.Log.WarnContext(ctx, "ai rank: model attempt", append(args, "outcome", attemptClass(err), "reason", c.reason)...)
+}
+
+// attemptClass is why a call gave no ranking, never what it said: invalid_output, the provider adapter's own class
+// (timeout, call_failed, provider_status_<status>_<code>), timeout, or unknown.
+func attemptClass(err error) string {
+	var classed interface{ FailureClass() string }
+
+	switch {
+	case errors.Is(err, errInvalidOutput):
+		return codeInvalidOutput
+	case errors.As(err, &classed):
+		return classed.FailureClass()
+	case errors.Is(err, context.DeadlineExceeded):
+		return codeTimeout
+	}
+
+	return "unknown"
 }
 
 // record writes one ledger row for a call of this ranking, with a context that outlives a cancelled request.

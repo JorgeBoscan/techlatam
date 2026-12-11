@@ -2,6 +2,7 @@ package rank_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -287,6 +288,78 @@ func TestRunRanking_InvalidOutputRetriesOnceThenFails(t *testing.T) {
 
 	if e.spent() < 0.00039 {
 		t.Errorf("spend = %v: both calls must count toward the budget", e.spent())
+	}
+}
+
+// Each model call logs its number, outcome class, duration and counts, and a failed ranking logs its error code: never
+// an id or a value from the answer.
+func TestRunRanking_AFailedAttemptLogsItsClassAndCountsOnly(t *testing.T) {
+	e := newEnv(t)
+	u := e.readyUser(fakeGoogleID, false)
+	kept, invented := e.items[0].ID.String(), uuid.NewString()
+	item := func(id string) string {
+		return `{"job_id":"` + id + `","reason":"Quokka fit","concern":"","confidence":0.5}`
+	}
+	e.llm.answers = []fakeAnswer{{json: `{"items":[` + item(kept) + `,` + item(kept) + `,` + item(invented) + `]}`}}
+
+	e.startOK(u)
+
+	var attempts, failed []map[string]any
+
+	for line := range strings.Lines(e.logs.String()) {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatalf("a log line is not JSON: %v", err)
+		}
+
+		switch m["msg"] {
+		case "ai rank: model attempt":
+			attempts = append(attempts, m)
+		case "ai rank: ranking failed":
+			failed = append(failed, m)
+		}
+	}
+
+	if len(attempts) != 2 || len(failed) != 1 || failed[0]["error_code"] != "invalid_output" {
+		t.Fatalf("%d attempt lines and failed lines %v, want 2 and one invalid_output", len(attempts), failed)
+	}
+
+	for i, a := range attempts {
+		want := map[string]any{
+			"level": "WARN", "attempt": float64(i + 1), "outcome": "invalid_output", "reason": "missing_jobs",
+			"jobs_sent": float64(len(e.items)), "items_returned": 3.0, "dropped_duplicate": 1.0, "dropped_unknown": 1.0,
+		}
+		for k, v := range want {
+			if a[k] != v {
+				t.Errorf("attempt %d: %s = %v, want %v", i+1, k, a[k], v)
+			}
+		}
+
+		if _, ok := a["duration_ms"].(float64); !ok {
+			t.Errorf("attempt %d has no duration_ms", i+1)
+		}
+	}
+
+	for _, secret := range []string{kept, invented, "Quokka"} {
+		if strings.Contains(e.logs.String(), secret) {
+			t.Errorf("the logs contain %q", secret)
+		}
+	}
+}
+
+func TestRunRanking_AnAdapterTimeoutIsStoredAsTimeout(t *testing.T) {
+	e := newEnv(t)
+	u := e.readyUser(fakeGoogleID, false)
+	e.llm.answers = []fakeAnswer{{err: adapterTimeout{}}}
+
+	id := e.startOK(u)
+
+	if got := e.ranking(id); got.Status != "failed" || got.ErrorCode.String != "timeout" {
+		t.Errorf("ranking = %s %q, want failed timeout", got.Status, got.ErrorCode.String)
+	}
+
+	if e.llm.calls() != 1 {
+		t.Errorf("%d model calls, want 1: a timeout is not retried", e.llm.calls())
 	}
 }
 

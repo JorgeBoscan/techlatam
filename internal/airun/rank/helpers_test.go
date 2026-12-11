@@ -51,6 +51,9 @@ type fakeAnswer struct {
 	err   error
 }
 
+// adapterTimeout is the provider adapter's timeout (openrouter.ErrTimeout): a class, not context.DeadlineExceeded.
+type adapterTimeout struct{}
+
 type fakeSettings struct {
 	mu     sync.Mutex
 	paused bool
@@ -128,6 +131,9 @@ func (f *fakeLLM) Complete(_ context.Context, req airun.CompletionRequest) (airu
 
 	return airun.CompletionResult{JSON: json.RawMessage(a.json), Usage: a.usage}, a.err
 }
+
+func (adapterTimeout) Error() string        { return "openrouter: the call timed out" }
+func (adapterTimeout) FailureClass() string { return "timeout" }
 
 func (f *fakeLLM) calls() int {
 	f.mu.Lock()

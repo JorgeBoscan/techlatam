@@ -17,6 +17,8 @@ import (
 
 const (
 	rankingSchemaName = "ai_ranking.v1"
+	// reasonSchema is the log's reason for an answer that does not fit ai_ranking.v1.
+	reasonSchema = "schema"
 
 	maxSummaryRunes = 700
 	maxFieldRunes   = 200
@@ -51,6 +53,13 @@ const providerSchema = `{"type":"object","properties":{"items":{"type":"array","
 var answerLanguages = map[string]string{"en": "English", "es": "Spanish", "pt": "Brazilian Portuguese"}
 
 var errInvalidOutput = errors.New("rank: the model's answer is not a valid ranking")
+
+// outputCheck is what checking one answer found, for the log: counts and a reason class, never a value or an id.
+type outputCheck struct {
+	returned, duplicates, unknown int
+	// reason is empty for a valid answer, else not_json, schema or missing_jobs.
+	reason string
+}
 
 // profileInput is the person's profile as the model sees it: an explicit allowlist of work facts. Nothing else of the
 // profile goes in, and no protected attribute (age, gender, nationality, marital status, photo, health, religion) has
@@ -274,56 +283,76 @@ func cleanList(in []string) []string {
 // must fit ai_ranking.v1 and name every input job; an answer that leaves one out is refused. It returns the ranking to
 // store, with an empty concern left out. The error never carries a value from the answer.
 func ValidateOutput(v *schema.Validator, raw json.RawMessage, input []uuid.UUID) (json.RawMessage, error) {
+	out, c := checkOutput(v, raw, input)
+	if c.reason != "" {
+		return nil, errInvalidOutput
+	}
+
+	return out, nil
+}
+
+func checkOutput(v *schema.Validator, raw json.RawMessage, input []uuid.UUID) (json.RawMessage, outputCheck) {
+	var c outputCheck
+
 	var generic any
 	if err := json.Unmarshal(raw, &generic); err != nil {
-		return nil, errInvalidOutput
+		c.reason = "not_json"
+
+		return nil, c
 	}
 
-	if err := repairItems(generic, input); err != nil {
-		return nil, err
-	}
+	if !repairItems(generic, input, &c) || v.Validate(rankingSchemaName, generic) != nil {
+		c.reason = reasonSchema
 
-	if err := v.Validate(rankingSchemaName, generic); err != nil {
-		return nil, errInvalidOutput
-	}
-
-	repaired, err := json.Marshal(generic)
-	if err != nil {
-		return nil, errInvalidOutput
+		return nil, c
 	}
 
 	var out rankedOutput
-	if json.Unmarshal(repaired, &out) != nil || len(out.Items) == 0 || len(out.Items) != len(input) {
-		return nil, errInvalidOutput
+	if repaired, err := json.Marshal(generic); err != nil || json.Unmarshal(repaired, &out) != nil {
+		c.reason = reasonSchema
+
+		return nil, c
+	}
+
+	if len(out.Items) == 0 || len(out.Items) != len(input) {
+		c.reason = "missing_jobs"
+
+		return nil, c
 	}
 
 	stored, err := json.Marshal(out)
 	if err != nil {
-		return nil, errInvalidOutput
+		c.reason = reasonSchema
+
+		return nil, c
 	}
 
-	return stored, nil
+	return stored, c
 }
 
 // repairItems keeps, in order, the first item for each input job and drops every other one (a repeat, or an id that
-// was not sent). It also removes "concern": "" (absent in the provider's schema is an empty string), so ai_ranking.v1,
-// where concern is optional and not empty by convention, validates the same data that is stored.
-func repairItems(generic any, input []uuid.UUID) error {
+// was not sent), counting both in c. It also removes "concern": "" (absent in the provider's schema is an empty
+// string), so ai_ranking.v1, where concern is optional and not empty by convention, validates the same data that is
+// stored. It is false for an answer that is not an object.
+func repairItems(generic any, input []uuid.UUID, c *outputCheck) bool {
 	obj, ok := generic.(map[string]any)
 	if !ok {
-		return errInvalidOutput
+		return false
 	}
 
 	items, ok := obj["items"].([]any)
 	if !ok {
-		return nil // the schema check refuses it
+		return true // the schema check refuses it
 	}
+
+	c.returned = len(items)
 
 	pending := make(map[string]bool, len(input))
 	for _, id := range input {
 		pending[id.String()] = true
 	}
 
+	seen := make(map[string]bool, len(input))
 	kept := make([]any, 0, len(input))
 
 	for _, it := range items {
@@ -336,10 +365,17 @@ func repairItems(generic any, input []uuid.UUID) error {
 
 		id, _ := m["job_id"].(string)
 		if !pending[id] {
+			if seen[id] {
+				c.duplicates++
+			} else {
+				c.unknown++
+			}
+
 			continue
 		}
 
 		delete(pending, id)
+		seen[id] = true
 
 		if m["concern"] == "" {
 			delete(m, "concern")
@@ -350,5 +386,5 @@ func repairItems(generic any, input []uuid.UUID) error {
 
 	obj["items"] = kept
 
-	return nil
+	return true
 }
