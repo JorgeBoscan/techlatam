@@ -693,7 +693,8 @@ func storeOne(ctx context.Context, deps Deps, q *store.Queries, task Task, raw s
 	if err != nil {
 		return Result{}, err
 	}
-	opts := []UpsertOption{WithSettings(deps.Settings, deps.SettingsSetID, deps.Now())}
+	company := cmp.Or(raw.EmployerName, task.Company.Name)
+	opts := []UpsertOption{WithSettings(deps.Settings, deps.SettingsSetID, deps.Now()), WithCompanyName(company)}
 	return Upsert(ctx, deps.DB, deps.Validator, companyID, raw, deps.Limits, deps.parsing(), opts...)
 }
 

@@ -683,3 +683,65 @@ func TestTermsReader_TermsAndSamplesAgainstTheDatabase(t *testing.T) {
 		t.Errorf("limit 2 gave %+v (%v), want bogota and rust", limited, err)
 	}
 }
+
+// v1-04 (FR-006): a sample holds the term as a whole word, whatever the case. "li" is not in "client", "div" is not in
+// "individuals", a location term stored as written ("San Francisco") matches its lower-cased text, and a term with
+// regex characters ("c++", "a(b") is matched as text and never raises.
+func TestTermsReader_SamplesMatchWholeWordsIgnoringCase(t *testing.T) {
+	pool := toolsPool(t)
+	ctx := context.Background()
+
+	company := uuid.New()
+	if _, err := pool.Exec(
+		ctx, "INSERT INTO companies (id, name, source, board) VALUES ($1, 'Acme', 'greenhouse', 'acme')", company,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name, kind, term, location, summary string
+		want                                int
+	}{
+		{"li is not in client", "skill", "li", "", "strong client relationships", 0},
+		{"li as a list item", "skill", "li", "", "Skills: Go, li, SQL", 1},
+		{"div is not in individuals", "skill", "div", "", "work with individuals", 0},
+		{"go is not in django", "skill", "go", "", "We use Django", 0},
+		{"a skill in another case", "skill", "temporal", "", "Stack: Go, TEMPORAL", 1},
+		{"c++", "skill", "c++", "", "C++ and Go", 1},
+		{"c#", "skill", "c#", "", "A C# developer", 1},
+		{"node.js", "skill", "node.js", "", "Node.js, Go", 1},
+		{".net", "skill", ".net", "", "Using .NET and Go", 1},
+		{"a bracket in the term", "skill", "a(b", "", "We know a(b well", 1},
+		{"a bracket in the term, inside a word", "skill", "a(b", "", "We know xa(b well", 0},
+		{"square brackets", "skill", "[x]", "", "see [x] here", 1},
+		{"a location stored as written", "location", "San Francisco", "San Francisco, CA", "", 1},
+		{"a location in another case", "location", "Lima", "LIMA, Peru", "", 1},
+		{"a location inside a word", "location", "Lima", "Limassol", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, q := range []string{"TRUNCATE jobs CASCADE", "TRUNCATE unknown_terms"} {
+				if _, err := pool.Exec(ctx, q); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if _, err := pool.Exec(
+				ctx, "INSERT INTO unknown_terms (term, kind, count, last_seen_at) VALUES ($1, $2, 1, now())",
+				tc.term, tc.kind,
+			); err != nil {
+				t.Fatal(err)
+			}
+
+			seedTermJob(t, pool, company, tc.location, tc.summary, "open", 1)
+
+			got, err := NewTermsReader(pool).ListUnknownTerms(ctx, "", 10)
+			if err != nil || len(got) != 1 {
+				t.Fatalf("terms = %+v (%v), want one term and no error", got, err)
+			}
+
+			if len(got[0].Samples) != tc.want {
+				t.Errorf("%q has %d samples, want %d", tc.term, len(got[0].Samples), tc.want)
+			}
+		})
+	}
+}

@@ -314,3 +314,26 @@
   lang: pt
   pattern: "(?i)(\\d{1,2})\\+?[ \\t]+anos[ \\t]+de[ \\t]+(?:experi[eê]ncia[ \\t]+(?:em|com)[ \\t]+)?"
   output: years
+# Unknown skill terms never worth review (v1-04): the pattern must match a whole cleaned term. Equal-opportunity
+# lines, CSS and HTML words (with the entity names an escaped tag leaves once its ";" splits the list), and the
+# customer names of one posting's example list.
+- kind: skill_term_ignore
+  lang: en
+  pattern: "(?i)race|colou?r|creed|religion|sex|national origin|sexual orientation|gender identity|gender expression|age|disability|marital status|pregnancy|veteran status|genetic information"
+  output: ignore
+- kind: skill_term_ignore
+  lang: es
+  pattern: "(?i)raza|color|religi[oó]n|sexo|origen nacional|orientaci[oó]n sexual|edad|discapacidad"
+  output: ignore
+- kind: skill_term_ignore
+  lang: pt
+  pattern: "(?i)ra[cç]a|cor|religi[aã]o|sexo|origem nacional|orienta[cç][aã]o sexual|idade|defici[eê]ncia"
+  output: ignore
+- kind: skill_term_ignore
+  lang: en
+  pattern: "(?i)sans-serif|serif|arial|helvetica|span|li|ul|em|div|strong|nbsp|amp|lt|gt|quot"
+  output: ignore
+- kind: skill_term_ignore
+  lang: en
+  pattern: "(?i)bayer|rivian|unilever|mastercard"
+  output: ignore

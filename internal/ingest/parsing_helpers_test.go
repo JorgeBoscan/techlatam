@@ -268,6 +268,7 @@ func (e *parsingEnv) run(parsing ingest.Parsing) (ingest.RunResult, error) {
 	deps := runDeps(e.t, e.lim, e.pool, e.clock.Now)
 	deps.DB = e.db
 	deps.Parser, deps.Gazetteer, deps.Evaluator = parsing.Parser, parsing.Gazetteer, parsing.Evaluator
+	deps.Vocabulary = parsing.Vocabulary
 	ctx := e.runCtx
 	if ctx == nil {
 		ctx = e.ctx
@@ -447,6 +448,7 @@ func parsingSample(t *testing.T) ingest.Parsing {
 
 func (f fakeParser) Parse(in parse.Input) parse.Features { return f.parse(in) }
 func (f fakeParser) Version() string                     { return f.version }
+func (f fakeParser) IgnoresSkillTerm(string) bool        { return false }
 
 // evaluatorFunc builds an evaluator from a function of the input.
 func evaluatorFunc(version string, f func(geo.Input) geo.Result) geo.Evaluator {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://techlatam.dev/schemas/data/parsing/rules.json",
   "title": "parsing/rules.yaml",
-  "description": "Patterns that turn posting text into fields (ARCHITECTURE §15, §19, §20 `parse_rules`; data-model.md M3). `kind` names the extracted field (e.g. work_mode, seniority) and is left as a bounded string rather than an enum because the parser's set of kinds is config-driven, not fixed by this schema. `lang` is bounded to the three languages parse rules run per (ARCHITECTURE: 'config-driven rules in parse_rules (per language: en, es, pt)'). Kinds the parser reads beyond work_mode and seniority (v0-17) restrict `output`, and take their own fields: language (output an ISO 639-1 code; optional `level` A1-C2 and `required`, default true), hiring_model (employee or contractor), eor (yes), pay_currency (ISO 4217), employment_type (full_time, part_time, contract, internship, temporary), skills_optional_marker (marker), tz_window (output window; `min_utc_offset` and `max_utc_offset` in hours from UTC, both required; the loader also checks min is not above max), work_authorization (ISO 3166 alpha-2), skill_years (output years; the pattern has exactly one capture group, the number of years, 1 to 40, and its match ends right before the skill the years belong to; the loader checks the group). The extra fields are refused on every other kind. A kind the parser does not know is ignored.",
+  "description": "Patterns that turn posting text into fields (ARCHITECTURE §15, §19, §20 `parse_rules`; data-model.md M3). `kind` names the extracted field (e.g. work_mode, seniority) and is left as a bounded string rather than an enum because the parser's set of kinds is config-driven, not fixed by this schema. `lang` is bounded to the three languages parse rules run per (ARCHITECTURE: 'config-driven rules in parse_rules (per language: en, es, pt)'). Kinds the parser reads beyond work_mode and seniority (v0-17) restrict `output`, and take their own fields: language (output an ISO 639-1 code; optional `level` A1-C2 and `required`, default true), hiring_model (employee or contractor), eor (yes), pay_currency (ISO 4217), employment_type (full_time, part_time, contract, internship, temporary), skills_optional_marker (marker), tz_window (output window; `min_utc_offset` and `max_utc_offset` in hours from UTC, both required; the loader also checks min is not above max), work_authorization (ISO 3166 alpha-2), skill_years (output years; the pattern has exactly one capture group, the number of years, 1 to 40, and its match ends right before the skill the years belong to; the loader checks the group), skill_term_ignore (v1-04: the pattern must match a whole cleaned skill term, case-insensitive, and such a term is never recorded as an unknown skill; `output` is unused, write `ignore`; `lang` only groups the entries). The extra fields are refused on every other kind. A kind the parser does not know is ignored.",
   "type": "array",
   "maxItems": 20000,
   "items": {
@@ -117,8 +117,15 @@
         }
       },
       {
+        "if": { "properties": { "kind": { "const": "skill_term_ignore" } }, "required": ["kind"] },
+        "then": {
+          "properties": { "output": { "const": "ignore" } },
+          "not": { "anyOf": [{ "required": ["level"] }, { "required": ["required"] }, { "required": ["min_utc_offset"] }, { "required": ["max_utc_offset"] }] }
+        }
+      },
+      {
         "if": {
-          "properties": { "kind": { "enum": ["language", "hiring_model", "eor", "pay_currency", "employment_type", "skills_optional_marker", "tz_window", "work_authorization", "skill_years"] } },
+          "properties": { "kind": { "enum": ["language", "hiring_model", "eor", "pay_currency", "employment_type", "skills_optional_marker", "tz_window", "work_authorization", "skill_years", "skill_term_ignore"] } },
           "required": ["kind"]
         },
         "else": {

@@ -50,11 +50,12 @@ const (
 	kindTZWindow   = "tz_window"
 	kindAuth       = "work_authorization"
 	kindYears      = "skill_years"
+	kindIgnore     = "skill_term_ignore"
 )
 
 var readKinds = []string{
 	kindWorkMode, kindSeniority, kindLanguage, kindHiring, kindEOR, kindCurrency, kindEmployment, kindMarker,
-	kindTZWindow, kindAuth, kindYears,
+	kindTZWindow, kindAuth, kindYears, kindIgnore,
 }
 
 // ruleEntry and flagEntry are one entry of their data file, as parsed.
@@ -119,6 +120,12 @@ func (p *Parser) Version() string {
 		return ""
 	}
 	return p.version
+}
+
+// IgnoresSkillTerm is true when a skill_term_ignore rule matches the whole of term, ignoring case: such a term is
+// never recorded as an unknown skill. A nil parser ignores nothing.
+func (p *Parser) IgnoresSkillTerm(term string) bool {
+	return slices.ContainsFunc(p.ruleSet().kinds[kindIgnore], func(r rule) bool { return r.pat.re.MatchString(term) })
 }
 
 // ruleSet is the compiled rules; a Parser that was never loaded has none.
@@ -243,7 +250,11 @@ func (c *compiled) compileRules(entries []ruleEntry) error {
 
 // newRule compiles one entry. The error never holds the pattern or any other content of the entry.
 func newRule(e ruleEntry) (rule, error) {
-	pat, err := newPattern(e.Pattern)
+	expr := e.Pattern
+	if e.Kind == kindIgnore {
+		expr = "(?i)^(?:" + expr + ")$" // a whole term, whatever the case: "age" must not hide "agent"
+	}
+	pat, err := newPattern(expr)
 	if err != nil {
 		return rule{}, errors.New("no pattern") // never wrap err: it prints the pattern (datafile already refused it)
 	}

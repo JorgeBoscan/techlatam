@@ -1,10 +1,14 @@
 package ingest_test
 
 import (
+	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
@@ -56,7 +60,7 @@ func TestUnknownSkillTerms(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := ingest.UnknownSkillTerms(tc.text, nil, voc)
+			got := ingest.UnknownSkillTerms(tc.text, nil, voc, nil, "")
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("UnknownSkillTerms(%q) = %q, want %q", tc.text, got, tc.want)
 			}
@@ -65,7 +69,7 @@ func TestUnknownSkillTerms(t *testing.T) {
 }
 
 func TestUnknownSkillTerms_NoVocabularyRecordsNothing(t *testing.T) {
-	if got := ingest.UnknownSkillTerms("Go, Temporal", nil, nil); got != nil {
+	if got := ingest.UnknownSkillTerms("Go, Temporal", nil, nil, nil, ""); got != nil {
 		t.Errorf("with no vocabulary got %q, want nothing", got)
 	}
 }
@@ -76,7 +80,7 @@ func TestUnknownSkillTerms_IsCapped(t *testing.T) {
 		text += ", term" + string(rune('a'+i%26)) + string(rune('a'+i/26))
 	}
 
-	if got := ingest.UnknownSkillTerms(text, nil, sampleVocabulary(t)); len(got) != 50 {
+	if got := ingest.UnknownSkillTerms(text, nil, sampleVocabulary(t), nil, ""); len(got) != 50 {
 		t.Errorf("got %d terms, want the cap %d", len(got), 50)
 	}
 }
@@ -84,7 +88,13 @@ func TestUnknownSkillTerms_IsCapped(t *testing.T) {
 func skillTermCounts(w *uWorld, t *testing.T) map[string]int {
 	t.Helper()
 
-	rows, err := w.pool.Query(w.ctx, "SELECT term, count FROM unknown_terms WHERE kind = 'skill'")
+	return skillTermCountsIn(w.ctx, t, w.pool)
+}
+
+func skillTermCountsIn(ctx context.Context, t *testing.T, pool *pgxpool.Pool) map[string]int {
+	t.Helper()
+
+	rows, err := pool.Query(ctx, "SELECT term, count FROM unknown_terms WHERE kind = 'skill'")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +171,7 @@ func TestUnknownSkillTerms_SourceTags(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := ingest.UnknownSkillTerms(tc.text, tc.tags, voc); !slices.Equal(got, tc.want) {
+			if got := ingest.UnknownSkillTerms(tc.text, tc.tags, voc, nil, ""); !slices.Equal(got, tc.want) {
 				t.Errorf("got %q, want %q", got, tc.want)
 			}
 		})
@@ -175,7 +185,7 @@ func TestUnknownSkillTerms_SourceTagsAreCapped(t *testing.T) {
 		tags = append(tags, "tag"+string(rune('a'+i%26))+string(rune('a'+i/26)))
 	}
 
-	if got := ingest.UnknownSkillTerms(text, tags, sampleVocabulary(t)); len(got) != 50 {
+	if got := ingest.UnknownSkillTerms(text, tags, sampleVocabulary(t), nil, ""); len(got) != 50 {
 		t.Errorf("got %d terms, want the cap 50", len(got))
 	}
 }
@@ -214,5 +224,123 @@ func TestParsedUpsert_SourceEmploymentTypeReachesParser(t *testing.T) {
 
 	if f.EmploymentType.Value != "full_time" || f.EmploymentType.Origin != "api" {
 		t.Errorf("employment_type = %+v, want full_time from api", f.EmploymentType)
+	}
+}
+
+// v1-04 (FR-002..004): what the review queue must never hold. Each case has a real unknown term ("temporal") as a
+// positive control, so a test that records nothing at all cannot pass.
+func TestUnknownSkillTerms_Junk(t *testing.T) {
+	voc := sampleVocabulary(t)
+	ignore := parsingSample(t).Parser.IgnoresSkillTerm
+	eeo := "Requirements: Go, PostgreSQL, Temporal. Equal opportunity: race, color, religion, sex, national origin, " +
+		"sexual orientation, gender identity, age, disability, veteran status, Go"
+	acme := "Acme Robotics stack: Go, Acme Robotics, Temporal"
+
+	tests := []struct {
+		name, text, company string
+		want                []string
+	}{
+		{"markup from a list item", "Go, p> <p>&nbsp, Temporal", "", []string{"temporal"}},
+		{"markup from a tag fragment", "Go, ul> <p>&nbsp, Temporal", "", []string{"temporal"}},
+		{"a tag fragment", "Go, <li>, Temporal", "", []string{"temporal"}},
+		{"an entity", "Go, &nbsp;, &#160;, Temporal", "", []string{"temporal"}},
+		{"a bare ampersand is not markup", "Go, AT&T, Temporal", "", []string{"at&t", "temporal"}},
+		{"equal opportunity text", eeo, "", []string{"temporal"}},
+		{"css", "Go, sans-serif, arial, Temporal", "", []string{"temporal"}},
+		{
+			"other companies", "Customers: Bayer, Rivian, Unilever and Mastercard; stack: Go, Temporal.", "",
+			[]string{"temporal"},
+		},
+		{"the company's own name", acme, "Acme Robotics", []string{"temporal"}},
+		{"the name is recorded without a company", acme, "", []string{"acme robotics", "temporal"}},
+		{
+			"an ignore pattern is a whole term",
+			"Go, agent, manage, Temporal",
+			"",
+			[]string{"agent", "manage", "temporal"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ingest.UnknownSkillTerms(tc.text, nil, voc, ignore, tc.company)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("UnknownSkillTerms(%q, company %q) = %q, want %q", tc.text, tc.company, got, tc.want)
+			}
+		})
+	}
+}
+
+// A source's tags go through the same filters as the text.
+func TestUnknownSkillTerms_JunkTags(t *testing.T) {
+	got := ingest.UnknownSkillTerms(
+		"", []string{"Temporal", "p> <p>&nbsp", "Disability", "Acme Robotics"}, sampleVocabulary(t),
+		parsingSample(t).Parser.IgnoresSkillTerm, "Acme Robotics",
+	)
+	if want := []string{"temporal"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// FR-002 end to end: a description escaped three times (what the field reported) goes through the real text
+// cleaning and leaves no tag name or entity. The garbled list gives nothing, even for its real term ("temporal&amp"
+// is not a name), so the positive control is a clean extra text piece.
+func TestParsedUpsert_EscapedMarkupIsNotCounted(t *testing.T) {
+	w := newUWorld(t)
+	p := parsingSample(t)
+	p.Vocabulary = sampleVocabulary(t)
+
+	raw := upsertGreenhouseJob(upsertJobURL, "Engineer")
+	raw.RawDescription = "&amp;amp;lt;ul&amp;amp;gt;&amp;amp;lt;li&amp;amp;gt;Go&amp;amp;lt;/li&amp;amp;gt;" +
+		"&amp;amp;lt;li&amp;amp;gt;Temporal&amp;amp;lt;/li&amp;amp;gt;&amp;amp;lt;/ul&amp;amp;gt;" +
+		"&amp;amp;lt;p&amp;amp;gt;&amp;amp;amp;nbsp;&amp;amp;lt;/p&amp;amp;gt;"
+	raw.Facts.ExtraText = []string{"Stack: Go, Temporal"}
+	w.upsert(raw, p)
+
+	got := skillTermCounts(w, t)
+	if got["temporal"] != 1 || len(got) != 1 {
+		t.Errorf("counts = %v, want only temporal: 1", got)
+	}
+}
+
+// FR-004 end to end: the company name given to Upsert is dropped from the posting's terms.
+func TestParsedUpsert_OwnCompanyNameIsNotCounted(t *testing.T) {
+	for _, tc := range []struct {
+		company string
+		want    map[string]int
+	}{
+		{"Acme Robotics", map[string]int{"temporal": 1}},
+		{"", map[string]int{"acme robotics": 1, "temporal": 1}},
+	} {
+		t.Run(tc.company, func(t *testing.T) {
+			w := newUWorld(t)
+			p := parsingSample(t)
+			p.Vocabulary = sampleVocabulary(t)
+
+			raw := upsertGreenhouseJob(upsertJobURL, "Engineer")
+			raw.RawDescription = "<p>Stack: Go, Acme Robotics, Temporal</p>"
+			w.upsert(raw, p, ingest.WithCompanyName(tc.company))
+
+			if got := skillTermCounts(w, t); !maps.Equal(got, tc.want) {
+				t.Errorf("company %q: counts = %v, want %v", tc.company, got, tc.want)
+			}
+		})
+	}
+}
+
+// FR-004 through a run: an ATS company's own name (here "Acme", the curated company) is not counted for its jobs.
+func TestRun_CompanyNameIsNotAnUnknownSkillTerm(t *testing.T) {
+	e := newParsingEnv(t)
+	e.serve(greenhouseAcme, ghBody(t, ghJob(1, "Engineer", "<p>Stack: Go, Acme, Temporal</p>", nil)))
+
+	p := parsingSample(t)
+	p.Vocabulary = sampleVocabulary(t)
+
+	if _, err := e.run(p); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+
+	if got := skillTermCountsIn(e.ctx, t, e.pool); len(got) != 1 || got["temporal"] != 1 {
+		t.Errorf("counts = %v, want only temporal: 1", got)
 	}
 }

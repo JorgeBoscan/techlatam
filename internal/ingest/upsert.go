@@ -335,7 +335,7 @@ func (w posting) effective(ctx context.Context, db DB) (*settings.Effective, err
 // interpretPosting reads the posting with the job's settings and stamps the
 // version that includes the settings set.
 func (w posting) interpretPosting(v *schema.Validator, parsing Parsing, eff *settings.Effective) *interpreted {
-	r := parsing.interpret(v, w.p.title, w.p.text, w.raw.Facts, settingsFor(eff)...)
+	r := parsing.interpret(v, w.p.title, w.p.text, w.cfg.company, w.raw.Facts, settingsFor(eff)...)
 	if r.version.Valid { // a crashed parse has none, so the next run tries it again
 		r.version.String = parsing.versionFor(w.cfg.setID)
 	}

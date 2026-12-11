@@ -31,6 +31,8 @@ type upsertConfig struct {
 	set   *settings.Set
 	setID pgtype.UUID
 	now   time.Time
+	// company is the posting's company name, which its own unknown skill terms leave out (v1-04).
+	company string
 }
 
 // eligibilityFacts is what the skip rules read of a job's eligibility result.
@@ -56,6 +58,12 @@ type skipDoc struct {
 // verdict is stored, as before mission v0-09.
 func WithSettings(set *settings.Set, setID pgtype.UUID, now time.Time) UpsertOption {
 	return func(c *upsertConfig) { c.set, c.setID, c.now = set, setID, now }
+}
+
+// WithCompanyName tells Upsert whose posting it is, so a skill term that is only the company's own name is not
+// counted for review.
+func WithCompanyName(name string) UpsertOption {
+	return func(c *upsertConfig) { c.company = name }
 }
 
 func newUpsertConfig(opts []UpsertOption) upsertConfig {

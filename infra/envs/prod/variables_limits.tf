@@ -52,8 +52,8 @@ variable "api_reserved_concurrent_executions" {
 
 variable "mcp_reserved_concurrent_executions" {
   type        = number
-  description = "Reserved concurrency ceiling for the mcp function (research R10: 1 in dev, 5 in prod)."
-  default     = 5
+  description = "Reserved concurrency ceiling for the mcp function (v1-04, DECISIONS 2026-12-11: 10 in dev and prod). The MCP transport is stateless with JSON responses, so each tool call is one invocation; 10 covers an assistant's 6 parallel calls plus headroom. A throttled invocation is answered 503 by API Gateway."
+  default     = 10
 
   validation {
     condition     = var.mcp_reserved_concurrent_executions >= 0

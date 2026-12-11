@@ -300,7 +300,9 @@ func (q *Queries) IncrementDailyMetric(ctx context.Context, metric string) error
 
 const listUnknownTermsWithSamples = `-- name: ListUnknownTermsWithSamples :many
 WITH t AS (
-    SELECT u.term, u.kind, u.count, u.last_seen_at
+    SELECT u.term, u.kind, u.count, u.last_seen_at, lower(u.term) AS lt,
+           '(^|[^[:alnum:]_])(' || regexp_replace(lower(u.term), '([.^$*+?()\[\]{}|\\])', '\\\1', 'g')
+               || ')($|[^[:alnum:]_])' AS pat
     FROM unknown_terms AS u
     WHERE $1::text IS NULL OR u.kind = $1::text
     ORDER BY u.count DESC, u.last_seen_at DESC, u.term
@@ -315,14 +317,24 @@ WITH t AS (
 SELECT t.term, t.kind, t.count, t.last_seen_at,
        s.job_id, f.sources_json AS source,
        coalesce(
-           substr(CASE t.kind WHEN 'location' THEN j.location_text ELSE j.summary END, greatest(s.pos - 80, 1), 160), ''
+           substr(
+               CASE t.kind WHEN 'location' THEN j.location_text ELSE j.summary END,
+               greatest(
+                   regexp_instr(
+                       lower(CASE t.kind WHEN 'location' THEN j.location_text ELSE j.summary END), t.pat, 1, 1, 0, '', 2
+                   ) - 80,
+                   1
+               ),
+               160
+           ),
+           ''
        )::text AS context
 FROM t
 LEFT JOIN LATERAL (
-    SELECT d.id AS job_id, d.posted_at, p.pos
+    SELECT d.id AS job_id, d.posted_at
     FROM docs AS d
-    CROSS JOIN LATERAL (SELECT strpos(CASE t.kind WHEN 'location' THEN d.loc ELSE d.txt END, t.term) AS pos) AS p
-    WHERE p.pos > 0
+    CROSS JOIN LATERAL (SELECT CASE t.kind WHEN 'location' THEN d.loc ELSE d.txt END AS doc) AS p
+    WHERE strpos(p.doc, t.lt) > 0 AND p.doc ~ t.pat
     ORDER BY d.posted_at DESC, d.id
     LIMIT 3
 ) AS s ON true
@@ -347,10 +359,15 @@ type ListUnknownTermsWithSamplesRow struct {
 }
 
 // The admin unknown-terms tool (v1-02): the top terms, each with up to 3 open jobs whose location text (kind
-// location) or summary (kind skill) contains the term, most recently posted first (an undated job counts as newest).
+// location) or summary (kind skill) contains the term as a whole word, ignoring case, most recently posted first (an
+// undated job counts as newest). Whole word (v1-04): "li" is not in "client". The boundary is a character that is not
+// a letter, digit or underscore, not \m or \M, so "c++", "c#" and ".net" still match; the term is escaped for the
+// regular expression, and strpos on the lower-cased term is a cheap filter before the regex runs. Case: a location
+// term is stored as written ("San Francisco") while the text is lower-cased, so the term is lower-cased too.
 // Bounded on purpose: the CTE applies the term limit BEFORE the lateral join; the open jobs' text is lower-cased once
 // (docs), not once per term, which is the cost that matters; the lateral has LIMIT 3; the original text and the source
-// object are read after the limit, for the 3 chosen jobs only; and the caller runs it read-only under a 5 s statement
+// object are read after the limit, for the 3 chosen jobs only (so is the position of the match, which would otherwise
+// cost one regular expression per matching job); and the caller runs it read-only under a 5 s statement
 // timeout. One row per (term, sample); a term with no match has one row with a NULL job_id and source and an empty
 // context. The context is a raw 160-character window around the match: the caller cleans it, because job text is
 // third-party text.

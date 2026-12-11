@@ -24,7 +24,7 @@ const (
 
 	// rulesVersion identifies this code. Change it whenever the rules below change, so that stored results are
 	// re-evaluated (the stored rule set version includes the evaluator's version).
-	rulesVersion = "rules/7"
+	rulesVersion = "rules/8"
 
 	// worldwideRegion is the name of the region that means "anywhere". FR-020 requires the data to hold it.
 	worldwideRegion = "worldwide"
@@ -410,13 +410,14 @@ func cut(text string, ranges [][2]int) []string {
 }
 
 // commaParts splits on commas and drops parts that are not places once remote wording and edge characters are
-// gone: empty ones, and ones without a letter, such as "." or "100%". Remote words alone are not unresolved places.
+// gone: empty ones, ones without a letter, such as "." or "100%", and ones that are only a work-mode word
+// ("Hybrid", v1-04). Remote words alone are not unresolved places.
 // Remote wording goes after the splitting, so that taking it out cannot join the words around it into a separator.
 func commaParts(g *Gazetteer, piece string) []string {
 	var parts []string
 	for _, part := range strings.Split(piece, ",") {
 		part = cleanPart(g, part)
-		if hasLetter(part) {
+		if hasLetter(part) && !onlyMode(g, part) {
 			parts = append(parts, part)
 		}
 	}

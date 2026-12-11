@@ -300,8 +300,9 @@ MUST_DIFFER=(
   log_retention_in_days
   # throttling_rate_limit and throttling_burst_limit are off this list: v0-33, DECISIONS 2026-12-09:
   # dev throttle equals prod on purpose.
+  # mcp_reserved_concurrent_executions is off this list too: v1-04, DECISIONS 2026-12-11: mcp equal in dev and prod
+  # on purpose.
   api_reserved_concurrent_executions
-  mcp_reserved_concurrent_executions
   neon_branch_name
   ingest_schedule_expression
 )

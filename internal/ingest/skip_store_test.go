@@ -679,8 +679,10 @@ func TestPlaces_AliasesPerSite(t *testing.T) {
 	}
 }
 
-// US5 #6: the remote words are the set's. Without "remoto" among them, "Remoto"
-// is a place that does not resolve; with it in the set again, it is wording.
+// US5 #6: the remote words are the set's. Without "teletrabajo" among them, "Teletrabajo"
+// is a place that does not resolve; with it in the set again, it is wording. The word is not "remoto" since v1-04:
+// "Remoto" is also a work-mode word of the rules, and a part that is only a work-mode word is no place whatever the
+// set's remote words say.
 func TestPlaces_RemoteWordsComeFromTheSet(t *testing.T) {
 	without := func(g map[string]any) {
 		all, _ := g["words"].(map[string]any)
@@ -689,7 +691,7 @@ func TestPlaces_RemoteWordsComeFromTheSet(t *testing.T) {
 			kept := []any{}
 			list, _ := words[lang].([]any)
 			for _, w := range list {
-				if w != "remoto" {
+				if w != "teletrabajo" {
 					kept = append(kept, w)
 				}
 			}
@@ -697,14 +699,14 @@ func TestPlaces_RemoteWordsComeFromTheSet(t *testing.T) {
 		}
 	}
 	job := skipJob("lever", "1", "Engineer", "remote")
-	job.Facts.Locations, job.Facts.CountryCodes = []string{"Remoto - Chile"}, nil
+	job.Facts.Locations, job.Facts.CountryCodes = []string{"Teletrabajo - Chile"}, nil
 
 	e := newSkipEnv(t, "", skipLimits("", ""))
 	e.activate("", skipLimits("", ""), without)
 	e.parsing = realParsing(t)
 	e.upsert("lever", "co", job)
 	if got := e.eligibility(job.URL).Reasons; !contains(got, "unresolved_place") {
-		t.Errorf("remoto missing from the words: reasons %v, want unresolved_place", got)
+		t.Errorf("teletrabajo missing from the words: reasons %v, want unresolved_place", got)
 	}
 
 	e.activate("", skipLimits("", ""))
@@ -713,7 +715,7 @@ func TestPlaces_RemoteWordsComeFromTheSet(t *testing.T) {
 	e.upsert("lever", "co", job)
 	got := e.eligibility(job.URL)
 	if contains(got.Reasons, "unresolved_place") || len(got.Countries) != 1 || got.Countries[0] != "CL" {
-		t.Errorf("remoto among the words: %+v, want [CL] and no unresolved place", got)
+		t.Errorf("teletrabajo among the words: %+v, want [CL] and no unresolved place", got)
 	}
 }
 

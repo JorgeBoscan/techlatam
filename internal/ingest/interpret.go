@@ -48,6 +48,8 @@ const (
 type Parser interface {
 	Parse(parse.Input) parse.Features
 	Version() string
+	// IgnoresSkillTerm is true for a cleaned skill term that is never worth review (the skill_term_ignore rules).
+	IgnoresSkillTerm(term string) bool
 }
 
 // Parsing is the part of Deps that reads a job. The zero value reads
@@ -162,7 +164,7 @@ func fullText(raw source.RawJob) string {
 //
 // js is the job's site and company settings, when the run has them: none or one.
 func (p Parsing) interpret(
-	v *schema.Validator, title, text string, facts source.Facts, js ...jobSettings,
+	v *schema.Validator, title, text, company string, facts source.Facts, js ...jobSettings,
 ) interpreted {
 	var with jobSettings
 	if len(js) > 0 {
@@ -198,7 +200,7 @@ func (p Parsing) interpret(
 		features: featuresJSON, eligibility: eligibilityJSON,
 		version:       pgtype.Text{String: p.version(), Valid: true},
 		unresolved:    cleanPlaces(res.Unresolved),
-		unknownSkills: UnknownSkillTerms(text, facts.Tags, p.Vocabulary),
+		unknownSkills: UnknownSkillTerms(text, facts.Tags, p.Vocabulary, p.Parser.IgnoresSkillTerm, company),
 		facts:         factsFrom(res.WorkMode, res.Countries),
 	}
 }
@@ -228,7 +230,7 @@ func (p Parsing) InterpretUserFields(
 		}
 	}
 
-	r := p.interpret(v, title, strings.Join(text, "\n"), facts)
+	r := p.interpret(v, title, strings.Join(text, "\n"), "", facts)
 
 	return r.features, r.eligibility
 }

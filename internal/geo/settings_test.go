@@ -346,3 +346,34 @@ func TestSettings_RemoteWithoutPlaceOnlyWhenNoPlace(t *testing.T) {
 		}
 	}
 }
+
+// v1-04 (FR-007): a part that is only a work-mode word ("Hybrid") is wording about the job, not a place, so it is
+// not unresolved and the remote_without_place setting speaks for the job, as it does for "Remote".
+func TestSettings_WorkModeOnlyPartIsNoPlace(t *testing.T) {
+	g := load(
+		t,
+		testAliases,
+		testRegions,
+		rulesWith(
+			[]string{"remote"},
+			nil,
+		)+"- kind: work_mode\n  lang: en\n  pattern: \"(?i)hybrid\"\n  output: hybrid\n",
+	)
+	s := &Settings{RemoteWithoutPlace: "region", RemoteRegion: "LATAM"}
+	latam := []string{"AR", "BR", "CL", "CO", "MX"}
+
+	for _, location := range []string{"Hybrid", "Hybrid; Remote", "Remote | Hybrid"} {
+		got := Decide(g, Evaluate, Input{Locations: []string{location}, WorkMode: "remote", Settings: s}, nil)
+		if !slices.Equal(got.Countries, latam) || slices.Contains(got.Unresolved, "Hybrid") {
+			t.Errorf("%q: countries %v, unresolved %v; want the LATAM countries and no Hybrid", location,
+				got.Countries, got.Unresolved)
+		}
+	}
+
+	// A work-mode word beside a place was already dropped, and still is.
+	got := Decide(g, Evaluate, Input{Locations: []string{"Chile (Hybrid)"}, WorkMode: "hybrid", Settings: s}, nil)
+	if !slices.Equal(got.Countries, []string{"CL"}) || len(got.Unresolved) != 0 {
+		t.Errorf("Chile (Hybrid): countries %v, unresolved %v; want [CL] and nothing unresolved",
+			got.Countries, got.Unresolved)
+	}
+}

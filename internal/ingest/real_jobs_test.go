@@ -384,7 +384,7 @@ func interpretRealOne(t *testing.T, ev geo.Evaluator, l realLoaded) realResult {
 	if err != nil {
 		t.Fatalf("schema.New: %v", err)
 	}
-	got := Parsing{Parser: p, Gazetteer: g, Evaluator: ev}.interpret(v, l.job.Title, fullText(l.job), l.job.Facts)
+	got := Parsing{Parser: p, Gazetteer: g, Evaluator: ev}.interpret(v, l.job.Title, fullText(l.job), "", l.job.Facts)
 	var el geo.Eligibility
 	if got.crashed || json.Unmarshal(got.eligibility, &el) != nil {
 		t.Fatalf("%s: interpret fell back to unknown", l.row.ID)

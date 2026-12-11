@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -982,4 +983,84 @@ func TestReviewQueries(t *testing.T) {
 	if err != nil || len(latest) != 1 || latest[0].Comment.String != "edited" || latest[0].Stars != 5 {
 		t.Fatalf("latest comments = %+v, %v; want only the commented review", latest, err)
 	}
+}
+
+// 00027 deletes the junk the review queue held (markup, the ignore words, example customers, work-mode-only places) and
+// nothing real: "temporal", "at&t" and "Santiago" stay, and a word is deleted only under the kind it is junk for.
+func TestMigrations_00027CleansTheReviewQueueAndKeepsRealTerms(t *testing.T) {
+	dsn := testDSN(t)
+	ctx := context.Background()
+
+	if err := resetToEmpty(ctx, dsn); err != nil {
+		t.Fatalf("resetToEmpty: %v", err)
+	}
+
+	gooseTo(ctx, t, dsn, "up-to", "26")
+
+	pool, err := newPool(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	junk := map[string][]string{
+		"skill": {
+			"li", "nbsp", "p> <p>&nbsp", "li&amp", "temporal&amp", "&#160;", "<li>", "color", "national origin",
+			"orientación sexual", "bayer", "sans-serif", "lt",
+		},
+		"location": {"Hybrid", "Híbrido", "REMOTE", "presencial", "On-site"},
+	}
+	real := map[string][]string{
+		"skill":    {"temporal", "at&t", "r&d", "c++", "agent", "manage", "hybrid"},
+		"location": {"Santiago", "Hybrid Santiago", "li"},
+	}
+
+	for _, terms := range []map[string][]string{junk, real} {
+		for kind, list := range terms {
+			for _, term := range list {
+				if _, err = pool.Exec(
+					ctx,
+					`INSERT INTO unknown_terms (term, kind, count, last_seen_at) VALUES ($1, $2, 3, now())`,
+					term,
+					kind,
+				); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+
+	gooseTo(ctx, t, dsn, "up")
+
+	rows, err := pool.Query(ctx, `SELECT kind, term FROM unknown_terms`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	left := map[string][]string{}
+
+	for rows.Next() {
+		var kind, term string
+		if err = rows.Scan(&kind, &term); err != nil {
+			t.Fatal(err)
+		}
+
+		left[kind] = append(left[kind], term)
+	}
+
+	rows.Close()
+
+	for kind, want := range real {
+		got := left[kind]
+		slices.Sort(got)
+		slices.Sort(want)
+
+		if !slices.Equal(got, want) {
+			t.Errorf("%s terms left = %q, want only the real ones %q", kind, got, want)
+		}
+	}
+
+	// the down step is a no-op that goose can still run, and up runs again
+	gooseTo(ctx, t, dsn, "down-to", "26")
+	gooseTo(ctx, t, dsn, "up")
 }

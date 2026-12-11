@@ -57,9 +57,9 @@ func newUWorld(t *testing.T) *uWorld {
 }
 
 // upsert stores raw with p and fails the test on an error.
-func (w *uWorld) upsert(raw source.RawJob, p ingest.Parsing) ingest.Result {
+func (w *uWorld) upsert(raw source.RawJob, p ingest.Parsing, opts ...ingest.UpsertOption) ingest.Result {
 	w.t.Helper()
-	res, err := ingest.Upsert(w.ctx, w.pool, w.v, w.company, raw, w.lim, p)
+	res, err := ingest.Upsert(w.ctx, w.pool, w.v, w.company, raw, w.lim, p, opts...)
 	if err != nil {
 		w.t.Fatalf("Upsert(%s): %v", raw.URL, err)
 	}
