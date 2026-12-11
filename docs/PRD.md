@@ -138,7 +138,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - Sign in with Google; create, list and revoke personal access tokens for MCP.
 - **Tokens:** each token has a name chosen by the user (e.g., "Claude Desktop on my laptop"). The token is shown **once**, right after it's created, with a copy button and setup instructions for each client with the token already filled in; that dialog closes only when the user confirms they copied it. Only a hash of the token is stored. The token list shows name, creation date and last use; revoking asks for confirmation and takes effect immediately.
 - A maximum number of active users; sign-ups beyond the cap see a waitlist message, opened by the maintainer.
-- Account deletion removes all user data and sends a confirmation email.
+- Account deletion removes all user data and sends a confirmation email. One exception, for abuse prevention: the AI-run quota record, keyed by a one-way hash of the Google account (never the email or the user id), is kept until the end of the calendar month and then removed, so deleting and re-creating an account doesn't give a second AI run that month (§10).
 - **Two roles: user and admin.** Everyone who signs up is a user. Admins are named by the maintainer (never self-service) and must use two-factor sign-in. Admin rights only come from a website sign-in, never from a personal access token. MCP clients get no admin access, with one exception: an admin connected by OAuth also sees the read-only `list_unknown_terms` tool (v1-02); a personal access token never does.
 - **Admins have no per-user limits:** no 30-day CV limit or correction window, no monthly AI ranking limit, no added-jobs limits, no per-user or per-token rate limits. The global protections still apply to everyone, admins included: the monthly AI budget, the US$10 cost ceiling and the site-wide throttling.
 - **AC:** sign-in works; revoked tokens stop working immediately; the user cap is enforced; deletion is complete; a user gets "forbidden" on every admin page and endpoint; a personal token never reaches admin endpoints.
@@ -215,12 +215,16 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 
 ### F11. Admin tools
 - An **admin area on the website**, visible only to admins, plus the admin CLI for data loading.
-- Manage companies and sources, review unknown terms and unresolved locations, manage the user cap and waitlist, handle job reports (F14), see costs and usage, and read service reviews (F12).
+- Manage companies and sources, manage the user cap and waitlist, handle job reports (F14), see costs and usage, and read service reviews (F12).
+- **Unknown terms and unresolved locations** are reviewed through the read-only admin MCP tool `list_unknown_terms` (F1), not a website page: the maintainer's Claude session reads the queue, edits the data repository, the maintainer approves the diff, then refreshes the configuration (maintainer, 2026-12-10). The app never writes resolutions.
+- **Sources page** (requested 2026-12-11, not built): a table of every source with its last run time, last status and job count, and a **Re-run** button per source that starts collection for that one source. Re-runs are limited per source (a minimum wait between manual runs, set in configuration) so the button can never hammer a source, and each one is recorded in the audit log.
+- **AI access grant:** on the Users page an admin can grant a user the monthly AI run without meeting the eligibility conditions (F12), and revoke it, with an optional note; the list marks granted users and both actions are audited. A grant skips only the eligibility conditions and the new-accounts daily cap, never the monthly limit, the global AI budget or the pause.
+- **Sign-up burst warning:** the admin overview warns when the day's sign-ups pass a configured threshold, linking to Users filtered to accounts created today.
 - Admins see users' email, status and activity counts, not their profiles; opening a user's profile for support requires entering a reason.
 - Every admin action is recorded (who, what, when, reason) and can't be edited.
 - **Ban and unban a user.** On the Users and waitlist page an admin finds an account by typing part of its email (suggestions from 2 characters) and bans it with a required reason. The account is signed out everywhere, its personal tokens are revoked, every request it makes is refused as "account suspended", signing in again shows the suspended message, and the same email can't open a new account. The data is kept. An admin can unban with a required reason: the account returns to the status it had, with its data; revoked tokens stay revoked and the person creates new ones. An admin can't ban themselves or another admin.
 - **Reset account.** On the same page an admin can reset any account, their own included, by typing its email to confirm. Every piece of data the account holds is deleted (profile, preferences, settings, consents, tracked and added jobs, reports, CV data and AI results, reviews, personal tokens and connected apps) and language and theme return to their defaults; the account, its sign-in, role, status and AI usage stay. The next visit starts at onboarding step 1. It is audited and stays available while the service is paused.
-- **AC:** every admin action appears in the audit record; profile access without a reason is refused. A ban or unban without a reason is refused and changes nothing; after a ban, every API and MCP request from the account is refused and the ban and its reason are in the audit record; after an unban the account's data is unchanged.
+- **AC:** every admin action appears in the audit record; profile access without a reason is refused; a manual source re-run inside its minimum wait is refused and starts nothing. A ban or unban without a reason is refused and changes nothing; after a ban, every API and MCP request from the account is refused and the ban and its reason are in the audit record; after an unban the account's data is unchanged.
 
 ### F12. Monthly AI run (website only)
 - **Once per user per calendar month** (admins: no limit), the user can upload their CV (PDF, DOCX or text). One AI call reads it and returns, in a fixed format:
@@ -230,12 +234,13 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - The CV file and its raw text are discarded as soon as the call ends. A check removes any contact details that slip into the stored fields.
 - Then an AI re-ranks the user's top ~30 matches using the new profile and explains each one. A user who doesn't upload a CV can still run the AI ranking on their current profile.
 - Never uses age, gender, nationality, photos, marital status or any sensitive data; they aren't part of the format and aren't sent to the ranking.
-- Shown next to the regular ranking, clearly labeled as AI, with a "which is better?" vote.
-- **Service review:** after the AI ranking is shown, the user is invited (once per ranking, dismissible, never blocking) to rate techlatam from 1 to 5 stars with an optional comment (up to 500 characters). It's a review of the service as a whole, separate from the "which is better?" vote. The user can change it during the same month. Never shown to admins (they don't review their own service). Reviews are visible to admins only; showing any review publicly would need the user's explicit permission and is not planned.
+- Shown next to the regular ranking, clearly labeled as AI, with a "which is better?" vote. The AI's reason and concern for each job are written in the language set in the user's account settings (English, Spanish or Brazilian Portuguese).
+- **Eligibility (abuse prevention):** the AI run is available once the account is at least 7 days old, onboarding is complete, and the user has been active on at least 2 different days; otherwise the page says which condition is missing. Accounts younger than 30 days share a daily cap of AI runs across the whole service (20 a day to start); when it's reached the page says to try tomorrow. All four numbers are configuration. Admins skip these conditions; an admin can also grant a user access (F11). No IP addresses or device fingerprints are collected for this.
+- **Service review:** after the AI ranking is shown, the user is invited (once per ranking, dismissible, never blocking) to rate techlatam from 1 to 5 stars with an optional comment (up to 500 characters). It's a review of the service as a whole, separate from the "which is better?" vote. The user can change it during the same month: once sent, the card shows the saved values and says it can be changed this month; after the month ends it is read-only. Never shown to admins (they don't review their own service). Reviews are visible to admins only; showing any review publicly would need the user's explicit permission and is not planned.
 - A global monthly AI budget (default US$3); when spent, the feature says "available again next month".
 - Consent the first time, explaining that the CV is processed by the named AI provider abroad and never stored by techlatam; if the AI budget is spent, the form and JSON paste still work.
 - Not available through MCP: MCP users' own AI already does this.
-- **AC:** a second request in the same month is refused; requests stop when the budget is reached; output is valid; no contact detail or raw CV text is stored; the vote is stored; the review invitation appears once per ranking, can be dismissed, and a review is stored with its ranking.
+- **AC:** a second request in the same month is refused; an account that doesn't meet the eligibility conditions is refused with the missing condition named; the new-accounts daily cap is enforced; requests stop when the budget is reached; output is valid; no contact detail or raw CV text is stored; the vote is stored; the review invitation appears once per ranking, can be dismissed, and a review is stored with its ranking.
 
 ### F13. Apply kit (assisted apply, never auto-apply)
 - For a job: its source and official link, the application questions when the source publishes them, the requirements the user meets and misses, and a short checklist.
@@ -354,7 +359,18 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
    - **AC:** an admin enrols a TOTP authenticator once; every admin session requires a current code, and an admin without an enrolled factor cannot reach `/v1/admin/*` at all.
    - **AC:** the code is never sent by email — an emailed code lands in the inbox of the same Google account that just signed in, which is the same factor twice. Until this ships, the requirement is 2-Step Verification on the admin's Google account (ARCHITECTURE §16).
 6. CV tailoring on the website (F22); CV statistics (F15).
-7. Digest, metrics, data lifecycle (F10, F15, F16); automatic pause at the cost ceiling.
+7. Digest, metrics, data lifecycle (F10, F15, F16); automatic pause at the cost ceiling (today the pause is manual, a configuration flag; ARCHITECTURE §16).
+
+**Status (2026-12-11, release 1.3.2):**
+- **Shipped:** items 1, 3, 4's Coverage page, and from item 5 the monthly AI run with reviews and its abuse controls (F12), the website admin area (F11) and, from F21, download, correct, consents, forget on this device and delete.
+- **Partly shipped:**
+  - item 2: the remaining sources are in. Employers seen on job boards are recorded as discovered but never fetched, and exchange rates are not built.
+  - F21: "Pause my account" exists in the API, but the website doesn't offer it yet, and Consent history is not built.
+- **Not built:**
+  - the admin second factor (item 5, the TOTP ACs above), the most urgent;
+  - country × role pages (item 4);
+  - items 6, 7 and 8;
+  - the F11 Sources page and company management.
 8. **Published quality numbers and a regression gate.** Every release publishes how well the parser, eligibility and ranking actually work, measured from `/data-sample` so anyone can reproduce them, and a pull request that makes any of them worse is blocked.
    - **AC:** `make eval` writes one JSON file per release with parser accuracy and `unknown` share per field, eligibility precision and recall per region, and ranking precision@10 and NDCG@10 per persona (ARCHITECTURE §18.2).
    - **AC:** a quality page on the website and a section in the README show the current numbers and their trend; both are generated from those JSON files, never hand-edited.
