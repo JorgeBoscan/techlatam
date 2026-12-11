@@ -256,7 +256,54 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 ### F15. Product metrics (privacy-friendly)
 - Sign-ups, waitlist, weekly active users (web and MCP), tool usage, jobs saved and applied, apply kits opened, reports, AI rankings and votes.
 - Counted in our own database; **no third-party trackers or analytics cookies.**
+- **Operations dashboard in the admin area (requested 2026-12-11, not built):** admin pages that show how the service runs and how it is used. Every figure is per day over a chosen range (7, 30 or 90 days), with a chart and its change against the previous period of the same length (e.g. ▲12 %). Admins see totals only, never one person's activity. Admin and test accounts are left out of every figure.
+  - **Operations tab** (7 days by default):
+    - **at the top:**
+      - source status (sources that ran fine and that failed in the last collection run);
+      - API and MCP requests with their error rate;
+      - this month's AWS and AI spend against their limits;
+      - today's activity (unique visitors, active users, sign-ups);
+    - **below:**
+      - jobs open and closed;
+      - unknown-term share;
+      - AI runs and votes;
+      - reviews and job reports;
+      - user cap and waitlist;
+    - **shown in red:** a failed source, spend above 80 % of a limit, a high error rate, or a sign-up burst. There are no email alerts.
+  - **Traffic tab** (30 days by default):
+    - **at the top:** visits and unique visitors to the public site;
+    - **below:**
+      - visits per page (landing, country pages, Sources, Coverage, FAQ, legal);
+      - visits per visitor country and per referring site;
+      - API and MCP requests per day.
+  - **Product tab** (30 days by default):
+    - **at the top:**
+      - the funnel: sign-up → onboarding complete → first job saved → first job applied, plus "connected an AI app" (first MCP call), with the count and conversion at each step by week of sign-up;
+      - retention: weekly sign-up cohorts, with the share active again in weeks 1, 2, 4 and 8;
+      - use per screen and tool: daily views of each signed-in screen and daily calls per MCP tool;
+      - web vs MCP: active users per channel and each channel's retention;
+    - **below:** source value, meaning open, saved and applied jobs per source, to decide which sources to keep.
+  - **How it is counted:**
+    - **Public site:** from the site's access logs, summarised once a day. Each visitor is counted as unique for that day through a hash of the IP address, the browser and a salt that changes and is thrown away every day; the hash is not kept. The visitor country is looked up from the IP address, which is never stored. The referring site comes from the referrer header (the site only, no full address). Only the day's totals are stored, and the raw logs expire within a few days.
+    - **Signed-in figures:** from data the service already keeps (account creation, profile, saved and applied jobs, token last use, active days), plus daily counters per screen and per MCP tool that carry no account.
+    - **No cookies, no browser storage for this, no third-party analytics.**
+  - **Privacy policy first:** before it ships, the privacy policy says three things:
+    - account data and active days feed aggregate usage statistics;
+    - IP addresses are used, without being stored, to count daily unique visitors and their country;
+    - the referring site is recorded.
+  - **Cost:** the site access logs need a storage bucket with expiry and a daily summary job. Measure or estimate their monthly cost and get the maintainer's approval before building.
+  - **Design:** no render exists for these pages. They are built from the admin overview's design system (cards, tables, the existing day charts) at 390 and 1440 px, light and dark.
 - **CV statistics (optional, separate consent):** users can allow their CV content and job results (applied, interview, offer), without personal details, to be used for group statistics, such as which skills get interviews or whether tailored CVs do better. Off by default; the service works fully without it; results are shown only for groups of at least 20 people; never sold, shared or used to train AI models.
+- **AC (operations dashboard):**
+  - every figure matches the database or the logs for that day, and its change matches the previous period;
+  - the red markers appear exactly at their thresholds;
+  - admin and test accounts are excluded;
+  - no admin page or endpoint returns one person's activity;
+  - no cookie or browser storage is used for counting;
+  - no IP address, visitor hash or full referring address is stored;
+  - raw site logs expire;
+  - the privacy policy describes all of this before the first count;
+  - the page works at 360 px with no horizontal scroll.
 - **AC:** statistics only include users who consented; no published figure covers fewer than 20 people; withdrawing consent removes the user from future statistics.
 
 ### F16. Data lifecycle
