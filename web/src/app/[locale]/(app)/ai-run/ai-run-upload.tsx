@@ -77,6 +77,8 @@ interface UploadProps {
   readonly consentGiven: boolean;
   readonly busy: boolean;
   readonly error: FileProblem | "other" | undefined;
+  /** The run is blocked until a file is chosen (an empty profile has nothing to rank without one). */
+  readonly fileRequired?: boolean;
   readonly onRun: (file: File | undefined) => void;
 }
 
@@ -198,20 +200,39 @@ function FilePicker({
   );
 }
 
+/** Why the run button is blocked, as the hint's key: consent first, then the file an empty profile needs. */
+function blockedReason(
+  consentGiven: boolean,
+  needsFile: boolean,
+): "upload.needConsent" | "upload.needFile" | undefined {
+  if (!consentGiven) return "upload.needConsent";
+  return needsFile ? "upload.needFile" : undefined;
+}
+
 /**
  * AIRun.dc.html:46. The run button is disabled until consent (a state the render does not draw, approved in FR-021): it
  * uses the design system's own disabled look, says why, and a click while it is disabled does nothing.
  */
-export function UploadCard({ locale, consentGiven, busy, error, onRun }: Readonly<UploadProps>): ReactElement {
+export function UploadCard({
+  locale,
+  consentGiven,
+  busy,
+  error,
+  fileRequired,
+  onRun,
+}: Readonly<UploadProps>): ReactElement {
   const [file, setFile] = useState<File | undefined>();
   const hint = useId();
-  const blocked = !consentGiven || busy;
+  const why = blockedReason(consentGiven, fileRequired === true && !file);
+  // A file the run needs is no longer "optional" and nothing offers to skip it: the "Required" strings say so.
+  const required = fileRequired ? "Required" : "";
+  const blocked = busy || why !== undefined;
   return (
     <FormCard data-testid="ai-run-upload">
       <div className="flex flex-col gap-3">
-        <h2 className={H2}>{t(locale, "ai-run", "upload.heading")}</h2>
+        <h2 className={H2}>{t(locale, "ai-run", `upload.heading${required}`)}</h2>
         <FilePicker locale={locale} file={file} onPick={setFile} />
-        <p className="m-0 text-[13px] leading-[1.6] text-muted">{t(locale, "ai-run", "upload.help")}</p>
+        <p className="m-0 text-[13px] leading-[1.6] text-muted">{t(locale, "ai-run", `upload.help${required}`)}</p>
         {error && (
           <p role="alert" className="m-0 text-sm text-danger">
             {t(locale, "ai-run", error === "other" ? "upload.error" : `upload.${error}`)}
@@ -222,16 +243,16 @@ export function UploadCard({ locale, consentGiven, busy, error, onRun }: Readonl
             type="button"
             className={DIALOG_PRIMARY_BUTTON}
             aria-disabled={blocked ? true : undefined}
-            aria-describedby={consentGiven ? undefined : hint}
+            aria-describedby={why ? hint : undefined}
             onClick={() => {
               if (!blocked) onRun(file);
             }}
           >
             {t(locale, "ai-run", busy ? "upload.starting" : "upload.run")}
           </button>
-          {!consentGiven && (
+          {why && (
             <span id={hint} className="text-[13px] text-muted">
-              {t(locale, "ai-run", "upload.needConsent")}
+              {t(locale, "ai-run", why)}
             </span>
           )}
         </div>

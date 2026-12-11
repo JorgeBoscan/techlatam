@@ -107,8 +107,8 @@ variable "ingest_memory_size" {
 
 variable "api_timeout" {
   type        = number
-  description = "Timeout (seconds) for the api function, strictly under the gateway's ~30s ceiling (ARCHITECTURE §1). This composition's own default, equal in both environments."
-  default     = 10
+  description = "Timeout (seconds) for the api function, strictly under the gateway's ~30s ceiling (ARCHITECTURE §1). This composition's own default, equal in both environments. 29, the most the gateway allows: the CV read takes up to 25s and the CV route's own write deadline is 28s (internal/httpapi CVWriteTimeout)."
+  default     = 29
 
   validation {
     condition     = var.api_timeout > 0 && var.api_timeout <= 29

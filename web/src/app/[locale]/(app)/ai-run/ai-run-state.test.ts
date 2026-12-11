@@ -63,6 +63,7 @@ describe("pageCards: the server's state decides the card", () => {
     expect(pageCards({ state: state(), now: NOW, refusal: "unreadable" })).toMatchObject({
       cards: ["unreadable"],
       showUpload: false,
+      fileRequired: false,
     });
   });
 
@@ -73,9 +74,43 @@ describe("pageCards: the server's state decides the card", () => {
 
   it("the upload card shows only when the state is available and nothing else is in the way", () => {
     expect(pageCards({ state: state(), now: NOW }).showUpload).toBe(true);
-    for (const other of ["used", "paused", "running", "failed", "unavailable", "no_matches"] as const) {
+    for (const other of ["used", "paused", "running", "failed", "unavailable"] as const) {
       expect(pageCards({ state: state({ state: other }), now: NOW }).showUpload).toBe(false);
     }
+  });
+
+  it("no_matches shows consent (when not current) and an upload that needs a file; everything else needs none", () => {
+    const empty = state({ state: "no_matches" });
+    expect(pageCards({ state: empty, now: NOW })).toEqual({
+      cards: ["noMatches"],
+      showConsent: false,
+      showUpload: true,
+      fileRequired: true,
+    });
+    const noConsent = state({ state: "no_matches", consent: { granted: false, current_text_version: "v2" } });
+    expect(pageCards({ state: noConsent, now: NOW })).toMatchObject({ showConsent: true, showUpload: true });
+    expect(pageCards({ state: state(), now: NOW }).fileRequired).toBe(false);
+  });
+
+  it("no_matches in a CV cooldown shows the no-matches card only: no consent, no upload", () => {
+    const s = state({
+      state: "no_matches",
+      cv: { next_upload_on: "2026-12-22" },
+      consent: { granted: false, current_text_version: "v2" },
+    });
+    expect(pageCards({ state: s, now: NOW })).toEqual({
+      cards: ["noMatches"],
+      showConsent: false,
+      showUpload: false,
+      fileRequired: false,
+    });
+  });
+
+  it("no_matches in a CV cooldown has no upload, and a refusal of this visit hides it as before", () => {
+    const cooling = state({ state: "no_matches", cv: { next_upload_on: "2026-12-22" } });
+    expect(pageCards({ state: cooling, now: NOW })).toMatchObject({ showUpload: false, fileRequired: false });
+    const refused = pageCards({ state: state({ state: "no_matches" }), now: NOW, refusal: "unreadable" });
+    expect(refused).toMatchObject({ showUpload: false, fileRequired: false });
   });
 });
 
@@ -90,7 +125,12 @@ describe("pageCards: the abuse controls' cards (FR-009)", () => {
 
   it("shows the not-yet card from the eligibility, hides the upload and run controls and asks no consent", () => {
     const s = state({ eligibility: closed, consent: { granted: false, current_text_version: "v2" } });
-    expect(pageCards({ state: s, now: NOW })).toEqual({ cards: ["notYet"], showConsent: false, showUpload: false });
+    expect(pageCards({ state: s, now: NOW })).toEqual({
+      cards: ["notYet"],
+      showConsent: false,
+      showUpload: false,
+      fileRequired: false,
+    });
   });
 
   it("shows the try-tomorrow card when the cap is full and the account is eligible", () => {
@@ -99,6 +139,7 @@ describe("pageCards: the abuse controls' cards (FR-009)", () => {
       cards: ["tryTomorrow"],
       showConsent: false,
       showUpload: false,
+      fileRequired: false,
     });
   });
 
@@ -128,6 +169,7 @@ describe("pageCards: the abuse controls' cards (FR-009)", () => {
     expect(pageCards({ state: state(), now: NOW, refusal: "tryTomorrow" })).toMatchObject({
       cards: ["tryTomorrow"],
       showUpload: false,
+      fileRequired: false,
     });
   });
 });
@@ -147,8 +189,8 @@ describe("pageCards: the consent card", () => {
     expect(pageCards({ state: s, now: NOW }).showConsent).toBe(true);
   });
 
-  it("is not asked for when no run can start (used, paused, running, no matches)", () => {
-    for (const other of ["used", "paused", "running", "unavailable", "no_matches"] as const) {
+  it("is not asked for when no run can start (used, paused, running, unavailable)", () => {
+    for (const other of ["used", "paused", "running", "unavailable"] as const) {
       const s = state({ state: other, consent: { granted: false, current_text_version: "v2" } });
       expect(pageCards({ state: s, now: NOW }).showConsent).toBe(false);
     }

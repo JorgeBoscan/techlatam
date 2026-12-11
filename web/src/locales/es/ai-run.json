@@ -18,15 +18,18 @@
   },
   "upload": {
     "heading": "2. Sube tu CV (opcional)",
+    "headingRequired": "2. Sube tu CV",
     "drop": "Elige un archivo o suéltalo aquí",
     "hint": "PDF, DOCX o TXT · hasta 5 MB",
     "choose": "Elegir archivo",
     "none": "Ningún archivo elegido",
     "remove": "Quitar archivo",
     "help": "Omite este paso para ejecutar el ranking con IA sobre tu perfil actual. Quita los datos sensibles (foto, números de identificación, salud) antes de subirlo.",
+    "helpRequired": "Quita los datos sensibles (foto, números de identificación, salud) antes de subirlo.",
     "run": "Ejecutar el ranking con IA de este mes",
     "starting": "Iniciando…",
     "needConsent": "Marca el consentimiento de arriba para ejecutar.",
+    "needFile": "Elige tu CV: sin él no hay coincidencias que ordenar.",
     "tooBig": "Ese archivo pesa más de 5 MB. Elige uno más pequeño.",
     "wrongType": "Usa un archivo PDF, DOCX o TXT.",
     "error": "Algo salió mal. Inténtalo de nuevo."
@@ -84,7 +87,7 @@
     "noMatches": {
       "label": "Aún sin coincidencias",
       "title": "Todavía no hay coincidencias para ordenar",
-      "body": "Ahora mismo no hay empleos que coincidan con tu perfil para ordenar. Revisa tu perfil o vuelve tras la próxima actualización de empleos.",
+      "body": "Todavía no hay empleos que coincidan con tu perfil para ordenar. Sube tu CV abajo para crear tu perfil, o edítalo tú mismo.",
       "action": "Editar perfil"
     },
     "notYet": {

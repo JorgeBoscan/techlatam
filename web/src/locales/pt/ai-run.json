@@ -18,15 +18,18 @@
   },
   "upload": {
     "heading": "2. Envie seu currículo (opcional)",
+    "headingRequired": "2. Envie seu currículo",
     "drop": "Escolha um arquivo ou solte aqui",
     "hint": "PDF, DOCX ou TXT · até 5 MB",
     "choose": "Escolher arquivo",
     "none": "Nenhum arquivo escolhido",
     "remove": "Remover arquivo",
     "help": "Pule esta etapa para rodar o ranking com IA no seu perfil atual. Remova dados sensíveis (foto, números de documentos, saúde) antes de enviar.",
+    "helpRequired": "Remova dados sensíveis (foto, números de documentos, saúde) antes de enviar.",
     "run": "Rodar o ranking com IA deste mês",
     "starting": "Iniciando…",
     "needConsent": "Marque o consentimento acima para rodar.",
+    "needFile": "Escolha seu currículo: sem ele não há compatibilidades para ordenar.",
     "tooBig": "Esse arquivo tem mais de 5 MB. Escolha um menor.",
     "wrongType": "Use um arquivo PDF, DOCX ou TXT.",
     "error": "Algo deu errado. Tente de novo."
@@ -84,7 +87,7 @@
     "noMatches": {
       "label": "Ainda sem correspondências",
       "title": "Ainda não há correspondências para ordenar",
-      "body": "No momento não há vagas que combinem com seu perfil para ordenar. Revise seu perfil ou volte após a próxima atualização de vagas.",
+      "body": "Ainda não há vagas compatíveis com o seu perfil para ordenar. Envie seu currículo abaixo para criar seu perfil, ou edite-o você mesmo.",
       "action": "Editar perfil"
     },
     "notYet": {

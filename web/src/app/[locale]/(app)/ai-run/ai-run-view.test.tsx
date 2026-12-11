@@ -280,6 +280,12 @@ describe("running a ranking", () => {
     expect(calls.find((call) => call.path === "/v1/ai-run" && call.method === "post")?.body).toBeUndefined();
   });
 
+  it("when a file is optional the heading says so and the help offers to skip it", async () => {
+    renderPage("available");
+    expect(await screen.findByRole("heading", { name: "2. Upload your CV (optional)" })).toBeTruthy();
+    expect(screen.getByText(/^Skip this to run the AI ranking on your current profile\./)).toBeTruthy();
+  });
+
   it("with a file reads the CV first, then starts the run", async () => {
     const user = userEvent.setup();
     renderPage("available");
@@ -291,6 +297,45 @@ describe("running a ranking", () => {
     expect(writes).toEqual(["POST /v1/ai-run/cv", "POST /v1/ai-run"]);
     const cv = calls.find((call) => call.path === "/v1/ai-run/cv");
     expect(cv?.body).toBeInstanceOf(FormData);
+  });
+
+  it("with no matches the upload shows, and the run needs a file: a click without one starts nothing", async () => {
+    const user = userEvent.setup();
+    renderPage("noMatches");
+    const run = await screen.findByRole("button", { name: "Run this month's AI ranking" });
+    expect(screen.getByText(/Upload your CV below to build your profile/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "2. Upload your CV" })).toBeTruthy();
+    expect(screen.getByText("Remove sensitive data (photo, ID numbers, health) before uploading.")).toBeTruthy();
+    expect(screen.queryByText(/optional/)).toBeNull();
+    expect(screen.queryByText(/Skip this/)).toBeNull();
+    expect(run.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Choose your CV: there are no matches to rank without one.")).toBeTruthy();
+    await user.click(run);
+    expect(requests()).toEqual(["GET /v1/ai-run"]);
+
+    await user.upload(screen.getByLabelText(/Choose a file/), pickFile());
+    expect(run.getAttribute("aria-disabled")).toBeNull();
+    expect(screen.queryByText("Choose your CV: there are no matches to rank without one.")).toBeNull();
+    await user.click(run);
+    await waitFor(() => {
+      expect(requests()).toContain("POST /v1/ai-run/cv");
+    });
+  });
+
+  it("with no matches and consent not current the consent card shows and the run is blocked on it", async () => {
+    const user = userEvent.setup();
+    renderPage("noMatches");
+    await screen.findByTestId("ai-run-upload");
+    await apiClient.request("/v1/ai-run/consent", "delete");
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByTestId("ai-run-consent")).toBeTruthy();
+    calls = [];
+    const run = screen.getByRole("button", { name: "Run this month's AI ranking" });
+    expect(run.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Tick the consent above to run.")).toBeTruthy();
+    await user.upload(screen.getByLabelText(/Choose a file/), pickFile());
+    await user.click(run);
+    expect(requests().filter((entry) => entry !== "GET /v1/ai-run")).toEqual([]);
   });
 
   it("the file input stays real and reachable: labelled by the button too, focusable, and no longer display:none", async () => {

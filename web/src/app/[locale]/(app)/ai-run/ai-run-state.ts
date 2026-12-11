@@ -67,6 +67,8 @@ export interface PageCards {
   readonly cards: readonly StateCard[];
   readonly showConsent: boolean;
   readonly showUpload: boolean;
+  /** The run needs a file: with no matches there is nothing to rank until the CV builds the profile. */
+  readonly fileRequired: boolean;
 }
 
 function today(now: Date): string {
@@ -112,6 +114,11 @@ function primaryCard({ state, rankingStatus, refusal }: Inputs): StateCard | und
   return CARD_BY_STATE[state.state];
 }
 
+/** No matches because the profile is empty: the CV can build it, so the upload shows (and needs a file). */
+function isEmptyProfile(state: AIRunState, primary: StateCard | undefined, now: Date): boolean {
+  return state.state === "no_matches" && primary === "noMatches" && !inCooldown(state, now);
+}
+
 /** The page's cards for one state of the server (every `reason` of the WP: one function, so one table to test). */
 export function pageCards(input: Inputs): PageCards {
   const { state, now } = input;
@@ -121,15 +128,17 @@ export function pageCards(input: Inputs): PageCards {
   if (inCorrectionWindow(state, now)) cards.push("correction");
   if (primary) cards.push(primary);
   else if (cooldown) cards.push("cooldown");
+  const emptyProfile = isEmptyProfile(state, primary, now);
   return {
     cards,
-    showConsent: showsConsent(state, primary),
-    showUpload: state.state === "available" && primary === undefined && !cooldown,
+    showConsent: showsConsent(state, primary, emptyProfile),
+    showUpload: emptyProfile || (state.state === "available" && primary === undefined && !cooldown),
+    fileRequired: emptyProfile,
   };
 }
 
-/** Consent is asked where a run could start; not on a gate card, because the run is closed and consent changes nothing. */
-function showsConsent(state: AIRunState, primary: StateCard | undefined): boolean {
-  const canRun = state.state === "available" || state.state === "failed";
+/** Consent is asked where a run could start (with no matches, only where the upload shows); not on a gate card, because the run is closed and consent changes nothing. */
+function showsConsent(state: AIRunState, primary: StateCard | undefined, emptyProfile: boolean): boolean {
+  const canRun = state.state === "available" || state.state === "failed" || emptyProfile;
   return canRun && primary !== "notYet" && primary !== "tryTomorrow" && !consentIsCurrent(state);
 }

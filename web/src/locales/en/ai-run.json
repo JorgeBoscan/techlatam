@@ -18,15 +18,18 @@
   },
   "upload": {
     "heading": "2. Upload your CV (optional)",
+    "headingRequired": "2. Upload your CV",
     "drop": "Choose a file or drop it here",
     "hint": "PDF, DOCX or TXT · up to 5 MB",
     "choose": "Choose file",
     "none": "No file chosen",
     "remove": "Remove file",
     "help": "Skip this to run the AI ranking on your current profile. Remove sensitive data (photo, ID numbers, health) before uploading.",
+    "helpRequired": "Remove sensitive data (photo, ID numbers, health) before uploading.",
     "run": "Run this month's AI ranking",
     "starting": "Starting…",
     "needConsent": "Tick the consent above to run.",
+    "needFile": "Choose your CV: there are no matches to rank without one.",
     "tooBig": "That file is over 5 MB. Choose a smaller one.",
     "wrongType": "Use a PDF, DOCX or TXT file.",
     "error": "Something went wrong. Try again."
@@ -84,7 +87,7 @@
     "noMatches": {
       "label": "No matches yet",
       "title": "No matches to rank yet",
-      "body": "There are no jobs matching your profile to rank right now. Check your profile, or come back after the next job update.",
+      "body": "There are no jobs matching your profile to rank yet. Upload your CV below to build your profile, or edit it yourself.",
       "action": "Edit profile"
     },
     "notYet": {

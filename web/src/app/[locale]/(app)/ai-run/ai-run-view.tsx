@@ -120,6 +120,7 @@ function Loaded({ locale, state }: Readonly<{ locale: Locale; state: AIRunState 
           locale={locale}
           consentGiven={consentGiven}
           busy={flow.busy}
+          fileRequired={page.fileRequired}
           error={flow.outcome.file ?? (flow.outcome.other ? "other" : undefined)}
           onRun={(file) => void flow.run(file)}
         />

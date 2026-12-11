@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -12,6 +13,10 @@ import (
 // maxCVBody caps the CV upload body: the 5 MB file plus the multipart framing. A longer body fails reading the file,
 // which the CV service answers as 413.
 const maxCVBody = 6 << 20
+
+// CVWriteTimeout is the CV route's own write deadline: longer than the CV read's total budget
+// (internal/airun/cvread), under the api function's 29 s timeout. Every other route keeps the server's.
+const CVWriteTimeout = 28 * time.Second
 
 // AIRunService is the monthly AI run (F12), one method per /v1/ai-run* operation, in the generated strict types.
 // airun.Service implements it; the routes answer 501 until WithAIRun gives one.
@@ -167,6 +172,8 @@ func (s *Server) WithdrawAIRunConsent(w http.ResponseWriter, r *http.Request) {
 func (s *Server) ReadAIRunCV(w http.ResponseWriter, r *http.Request) {
 	if h := s.aiRunHandler(w, r); h != nil {
 		r.Body = http.MaxBytesReader(w, r.Body, maxCVBody)
+		// A writer without deadline support (a test recorder) keeps the server's limit, so the error is ignored.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(CVWriteTimeout))
 		h.ReadAIRunCV(w, r)
 	}
 }
