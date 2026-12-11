@@ -160,6 +160,23 @@
       "keptList": "The account and sign-in, role and status.",
       "confirmLabel": "Type the email to confirm",
       "confirm": "Reset"
+    },
+    "createdToday": "Created today",
+    "filtersLabel": "Other filters",
+    "grant": {
+      "action": "Grant AI access",
+      "revoke": "Revoke AI access",
+      "marker": "AI granted",
+      "title": "Grant AI access to {email}?",
+      "revokeTitle": "Revoke AI access from {email}?",
+      "body": "They can start the monthly AI run without meeting the account age and activity conditions.",
+      "revokeBody": "The account age and activity conditions apply to them again.",
+      "note": "Note (optional)",
+      "noteHint": "Up to 200 characters. Saved in the audit log.",
+      "confirm": "Grant",
+      "confirmRevoke": "Revoke",
+      "granted": "{email} can now run the AI ranking.",
+      "revoked": "{email} no longer has AI access granted."
     }
   },
   "navReports": "Job reports",
@@ -215,5 +232,37 @@
       "eligibility": "Eligibility",
       "score": "Score"
     }
+  },
+  "navReviews": "Service reviews",
+  "reviews": {
+    "title": "Service reviews",
+    "loading": "Loading reviews…",
+    "average": "Average",
+    "thisMonth": "This month",
+    "outOf": "{average} / 5",
+    "count": {
+      "one": "{count} review",
+      "other": "{count} reviews"
+    },
+    "withComments": "With comments",
+    "percent": "{value}%",
+    "distribution": "Distribution",
+    "stars": {
+      "one": "{count} star",
+      "other": "{count} stars"
+    },
+    "latest": "Latest comments",
+    "starsDate": "{stars} · {date}",
+    "empty": "No reviews yet.",
+    "emptyComments": "No comments yet.",
+    "error": {
+      "heading": "We couldn't load the reviews",
+      "body": "Try again in a moment.",
+      "retry": "Try again"
+    }
+  },
+  "burst": {
+    "warning": "{count} accounts were created today, above the alert level of {threshold}.",
+    "link": "See today's new accounts"
   }
 }

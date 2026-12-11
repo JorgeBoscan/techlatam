@@ -32,6 +32,7 @@ type fakeStore struct {
 	rating  store.AdminServiceRatingRow
 	runs    []store.AdminSourceRunsRow
 	days    []store.AdminDailySeriesRow
+	signups int32
 	fail    error
 	audit   *[]store.CreateAdminAuditEntryParams // every audit insert
 	auditEr error
@@ -50,6 +51,8 @@ func (f fakeStore) CreateAdminAuditEntry(
 func (f fakeStore) AdminJobCounts(context.Context) (store.AdminJobCountsRow, error) {
 	return store.AdminJobCountsRow{OpenJobs: 7, ClosedToday: 2}, f.fail
 }
+
+func (f fakeStore) CountSignupsToday(context.Context) (int32, error) { return f.signups, nil }
 
 func (f fakeStore) AdminUserCounts(context.Context) (store.AdminUserCountsRow, error) {
 	return store.AdminUserCountsRow{ActiveUsers: 5, WaitlistUsers: 3}, nil
@@ -186,12 +189,14 @@ func TestOverview_FillsTheTiles(t *testing.T) {
 		reports: store.AdminJobReportsRow{OpenReports: 4, Oldest: oldest},
 		parse:   store.AdminParseUnknownRow{ParsedJobs: 10, UnknownFields: 6},
 		rating:  store.AdminServiceRatingRow{Average: 4.25, Reviews: 8},
+		signups: 11,
 		runs: []store.AdminSourceRunsRow{
 			{Source: "getonbrd", Outcome: "ok", OpenJobs: 6, FinishedAt: pgtype.Timestamptz{Time: now, Valid: true}},
 		},
 	}, func(c *metrics.Config) {
 		c.Paused = func(context.Context) bool { return true }
 		c.Cap = func(context.Context) *int { n := 100; return &n }
+		c.SignupBurst = func(context.Context) int { return 25 }
 		c.Spend = spendFunc(func(context.Context) (float64, error) { return 4.2, nil })
 	})
 
@@ -206,7 +211,7 @@ func TestOverview_FillsTheTiles(t *testing.T) {
 		o.CeilingUSD != 10 || o.AlertUSD != 5 || o.RatingAverage == nil || *o.RatingAverage != 4.25 ||
 		o.Reviews != 8 || o.ReportsOpen != 4 || o.ReportsOldestDays == nil || *o.ReportsOldestDays != 2 ||
 		o.ReviewQueue != 9 || len(o.Sources) != 1 || o.Sources[0].Status != "ok" || o.Sources[0].Jobs != 6 ||
-		!o.GeneratedAt.Equal(now) {
+		!o.GeneratedAt.Equal(now) || o.SignupsToday != 11 || o.SignupBurstThreshold != 25 {
 		t.Fatalf("overview = %+v", o)
 	}
 

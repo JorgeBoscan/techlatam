@@ -18,7 +18,12 @@ export type AiRunScenario =
   | "running" // a ranking is in progress and never ends
   | "unavailable" // OpenRouter has no zero-retention endpoint
   | "noMatches" // nothing to rank
-  | "failed"; // the last ranking failed
+  | "failed" // the last ranking failed
+  | "notYetAge" // the account is too young, otherwise ready
+  | "notYetOnboarding" // the profile is not finished, otherwise ready
+  | "notYetDays" // the account was active on too few days, otherwise ready
+  | "notYetAll" // none of the three conditions is met
+  | "tryTomorrow"; // the daily cap for new accounts is full
 
 type State = components["schemas"]["AIRunState"];
 type Result = components["schemas"]["AIRunResult"];
@@ -126,6 +131,25 @@ function serverState(w: MockAiRun): State["state"] {
   return w.used >= 1 && w.scenario !== "unlimited" ? "used" : "available";
 }
 
+type Missing = State["eligibility"]["missing"];
+
+const AGE_MISSING: Missing[number] = { condition: "account_age", have: 3, need: 7 };
+const ONBOARDING_MISSING: Missing[number] = { condition: "onboarding", have: 0, need: 1 };
+const DAYS_MISSING: Missing[number] = { condition: "active_days", have: 1, need: 2 };
+
+/** What each "not yet" scenario still lacks, in the order the server lists it. */
+const MISSING = new Map<AiRunScenario, Missing>([
+  ["notYetAge", [AGE_MISSING]],
+  ["notYetOnboarding", [ONBOARDING_MISSING]],
+  ["notYetDays", [DAYS_MISSING]],
+  ["notYetAll", [AGE_MISSING, ONBOARDING_MISSING, DAYS_MISSING]],
+]);
+
+function nextUtcMidnight(): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString();
+}
+
 function handleGetState(): State {
   const w = world();
   const ranking = w.ranking;
@@ -148,6 +172,8 @@ function handleGetState(): State {
       ...(w.nextUploadOn ? { next_upload_on: w.nextUploadOn } : {}),
       ...(w.correctionUntil ? { correction_until: w.correctionUntil } : {}),
     },
+    eligibility: { eligible: !MISSING.has(w.scenario), missing: MISSING.get(w.scenario) ?? [] },
+    new_account_cap: w.scenario === "tryTomorrow" ? { full: true, resets_at: nextUtcMidnight() } : { full: false },
     ...(ranking
       ? {
           latest_ranking: {
@@ -165,11 +191,18 @@ function refuse(status: number, code: string, message: string): never {
   throw new ApiError(status, code, message, { error: { code, message } });
 }
 
+/** The abuse controls, after the global checks and consent and before the allowance (the server's order). */
+function checkGate(w: MockAiRun): void {
+  if (MISSING.has(w.scenario)) refuse(403, "not_eligible", "This account cannot start an AI run yet.");
+  if (w.scenario === "tryTomorrow") refuse(403, "new_account_cap", "AI runs for new accounts are full today.");
+}
+
 /** Every reason `POST /v1/ai-run` (and the CV read) can refuse with, in the order the server checks them. */
 function checkCanRun(w: MockAiRun): void {
   if (w.scenario === "paused") refuse(503, "paused", "AI is paused.");
   if (!w.consent) refuse(403, "no_consent", "Consent is needed.");
   if (w.scenario === "unavailable") refuse(503, "unavailable", "AI is unavailable.");
+  checkGate(w);
   if (w.scenario === "noMatches") refuse(409, "no_matches", "Nothing to rank.");
   if (w.ranking?.status === "running") refuse(409, "running", "A ranking is running.");
   if (w.used >= 1 && w.scenario !== "unlimited") refuse(403, "used", "This month's run is used.");
@@ -205,6 +238,7 @@ function handleReadCv(body: unknown): operations["readAIRunCV"]["responses"][200
   if (file.size > MAX_CV_BYTES) refuse(413, "too_large", "The file is over 5 MB.");
   if (w.scenario === "paused") refuse(503, "paused", "AI is paused.");
   if (!w.consent) refuse(403, "no_consent", "Consent is needed.");
+  checkGate(w);
   if (w.nextUploadOn) refuse(403, "cv_cooldown", "The CV part was replaced recently.");
   if (w.ranking?.status === "running") refuse(409, "running", "A ranking is running.");
   // The stand-in's one unreadable CV: a file whose name says so (e2e and unit tests upload "scanned.pdf").

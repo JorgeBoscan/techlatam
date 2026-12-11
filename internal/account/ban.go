@@ -277,13 +277,17 @@ func (s *AdminUsers) Unban(
 	return store.New(s.cfg.Pool).AdminGetUser(ctx, restored.ID)
 }
 
-// List returns a page of accounts, newest first, filtered by status ("all" or one status) and an email prefix, and
-// audits the view. cursor is what a previous page returned, or "".
-func (s *AdminUsers) List(ctx context.Context, admin uuid.UUID, status, prefix, cursor string) (ListResult, error) {
+// List returns a page of accounts, newest first, filtered by status ("all" or one status), an email prefix and, when
+// createdToday, by sign-up day (UTC), and audits the view. cursor is what a previous page returned, or "".
+func (s *AdminUsers) List(
+	ctx context.Context, admin uuid.UUID, status, prefix, cursor string, createdToday bool,
+) (ListResult, error) {
 	arg, err := listArgs(status, prefix, cursor)
 	if err != nil {
 		return ListResult{}, err
 	}
+
+	arg.CreatedToday = createdToday
 
 	q := store.New(s.cfg.Pool)
 	if err = s.audit(ctx, q, admin, actionList, pgtype.UUID{}, "list users",

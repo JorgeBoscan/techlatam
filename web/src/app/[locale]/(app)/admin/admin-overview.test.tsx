@@ -10,6 +10,7 @@ import { apiClient } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
 import { MOCK_ADMIN_VARIANT_KEY } from "@/lib/api-mock/admin";
 
+import loadedMetrics from "../../../../../fixtures/admin-metrics.json";
 import { AdminOverview } from "./admin-overview";
 
 function renderOverview() {
@@ -111,7 +112,7 @@ describe("AdminOverview, loaded", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Usage" })).toBeTruthy();
   });
 
-  it("links only to pages that exist (Overview, Users and waitlist, Job reports), with Overview as the current one", async () => {
+  it("links only to pages that exist (Overview, Users and waitlist, Job reports, Service reviews), with Overview as the current one", async () => {
     renderOverview();
     await loaded();
     const nav = screen.getByRole("navigation", { name: "Admin" });
@@ -120,12 +121,13 @@ describe("AdminOverview, loaded", () => {
       "/en/admin",
       "/en/admin/users",
       "/en/admin/reports",
+      "/en/admin/reviews",
     ]);
-    expect(links.map((link) => link.getAttribute("aria-current"))).toStrictEqual(["page", null, null]);
+    expect(links.map((link) => link.getAttribute("aria-current"))).toStrictEqual(["page", null, null, null]);
     for (const link of screen.getAllByRole("link")) {
-      expect(link.getAttribute("href")).not.toMatch(/\/admin\/(companies|review|reviews|audit)/);
+      expect(link.getAttribute("href")).not.toMatch(/\/admin\/(companies|review|audit)\b/);
     }
-    for (const name of [/companies/i, /service reviews/i, /audit/i]) {
+    for (const name of [/companies/i, /audit/i]) {
       expect(screen.queryByRole("link", { name })).toBeNull();
     }
   });
@@ -232,5 +234,42 @@ describe("AdminOverview, who may see it", () => {
     setMockRouteFailure("GET /v1/admin/metrics", { status: 403, code: "forbidden" });
     renderBoundary();
     expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
+  });
+});
+
+/** The overview with today's sign-ups and the burst threshold set to the given figures. */
+async function overviewWith(signupsToday: number, threshold: number) {
+  const real = apiClient.request.bind(apiClient) as unknown as (...a: unknown[]) => Promise<unknown>;
+  vi.spyOn(apiClient, "request").mockImplementation((path: string, ...rest: unknown[]) =>
+    path === "/v1/admin/metrics"
+      ? Promise.resolve({ ...loadedMetrics, signups_today: signupsToday, signup_burst_threshold: threshold })
+      : real(path, ...rest),
+  );
+  renderOverview();
+  await loaded();
+}
+
+describe("AdminOverview, sign-up burst warning", () => {
+  it.each([
+    [24, 25, false],
+    [25, 25, false],
+    [26, 25, true],
+  ])("with %i sign-ups today and a threshold of %i the warning shows: %s", async (today, threshold, shows) => {
+    await overviewWith(today, threshold);
+    expect(screen.queryByTestId("signup-burst") !== null).toBe(shows);
+  });
+
+  it("names the count and the threshold and links to the accounts created today", async () => {
+    await overviewWith(31, 25);
+    const notice = within(screen.getByTestId("signup-burst"));
+    expect(notice.getByText(/31 accounts were created today/).textContent).toContain("alert level of 25");
+    expect(notice.getByRole("link", { name: "See today's new accounts" }).getAttribute("href")).toBe(
+      "/en/admin/users?created=today",
+    );
+  });
+
+  it("is off when the threshold is 0, however many sign-ups there are", async () => {
+    await overviewWith(500, 0);
+    expect(screen.queryByTestId("signup-burst")).toBeNull();
   });
 });

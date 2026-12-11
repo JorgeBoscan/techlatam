@@ -2,11 +2,18 @@
 -- The month and the day boundaries are UTC.
 
 -- name: TouchWebActivity :exec
--- At most one write an hour per user, so a busy session costs one cheap conditional UPDATE.
-UPDATE users
-SET last_web_active_at = now()
-WHERE id = $1
-  AND (last_web_active_at IS NULL OR last_web_active_at < now() - interval '1 hour');
+-- At most one write an hour per user, so a busy session costs one cheap conditional UPDATE. The day row (UTC) is
+-- written only when that UPDATE ran, and a second touch the same day conflicts, so a user gets one row a day.
+WITH t AS (
+    UPDATE users
+    SET last_web_active_at = now()
+    WHERE id = $1
+      AND (last_web_active_at IS NULL OR last_web_active_at < now() - interval '1 hour')
+    RETURNING id
+)
+INSERT INTO user_active_days (user_id, day)
+SELECT id, (now() AT TIME ZONE 'UTC')::date FROM t
+ON CONFLICT DO NOTHING;
 
 -- name: IncrementDailyMetric :exec
 INSERT INTO metrics_daily (date, metric, value)

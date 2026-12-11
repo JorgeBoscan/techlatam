@@ -1,79 +1,215 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["contact", "profile_cv_part", "cv_content"],
+  "required": [
+    "contact",
+    "profile_cv_part",
+    "cv_content"
+  ],
   "properties": {
     "contact": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string" },
-        "email": { "type": "string" },
-        "phone": { "type": "string" },
-        "city": { "type": "string" },
-        "links": { "type": "array", "items": { "type": "string" } }
-      }
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "phone",
+        "city",
+        "links"
+      ]
     },
     "profile_cv_part": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "role_families": { "type": "array", "items": { "type": "string" } },
-        "target_titles": { "type": "array", "items": { "type": "string" } },
-        "seniority": { "type": "string" },
-        "years_experience": { "type": "integer" },
+        "role_families": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "target_titles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "seniority": {
+          "type": "string"
+        },
+        "years_experience": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "skills": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["name"],
+            "required": [
+              "name",
+              "years",
+              "level"
+            ],
             "properties": {
-              "name": { "type": "string" },
-              "years": { "type": "integer" },
-              "level": { "type": "string" }
+              "name": {
+                "type": "string"
+              },
+              "years": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "level": {
+                "type": "string"
+              }
             }
           }
         },
         "leadership": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "people_managed": { "type": "integer" }, "years": { "type": "integer" } }
+          "properties": {
+            "people_managed": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "years": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "people_managed",
+            "years"
+          ]
         },
-        "domains": { "type": "array", "items": { "type": "string" } },
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "languages": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["code", "level"],
+            "required": [
+              "code",
+              "level"
+            ],
             "properties": {
-              "code": { "type": "string" },
-              "level": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1", "C2", "native"] }
+              "code": {
+                "type": "string"
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "A1",
+                  "A2",
+                  "B1",
+                  "B2",
+                  "C1",
+                  "C2",
+                  "native"
+                ]
+              }
             }
           }
         }
-      }
+      },
+      "required": [
+        "role_families",
+        "target_titles",
+        "seniority",
+        "years_experience",
+        "skills",
+        "leadership",
+        "domains",
+        "languages"
+      ]
     },
     "cv_content": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "summary": { "type": "string" },
+        "summary": {
+          "type": "string"
+        },
         "roles": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "title": { "type": "string" },
-              "company": { "type": "string" },
-              "industry": { "type": "string" },
-              "company_size": { "type": "string" },
-              "start_year": { "type": "integer" },
-              "duration_months": { "type": "integer" },
-              "bullets": { "type": "array", "items": { "type": "string" } }
-            }
+              "title": {
+                "type": "string"
+              },
+              "company": {
+                "type": "string"
+              },
+              "industry": {
+                "type": "string"
+              },
+              "company_size": {
+                "type": "string"
+              },
+              "start_year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "duration_months": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "bullets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "title",
+              "company",
+              "industry",
+              "company_size",
+              "start_year",
+              "duration_months",
+              "bullets"
+            ]
           }
         },
         "education": {
@@ -82,10 +218,24 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "degree": { "type": "string" },
-              "field": { "type": "string" },
-              "year": { "type": "integer" }
-            }
+              "degree": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "degree",
+              "field",
+              "year"
+            ]
           }
         },
         "certifications": {
@@ -93,10 +243,30 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "properties": { "name": { "type": "string" }, "year": { "type": "integer" } }
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "year"
+            ]
           }
         }
-      }
+      },
+      "required": [
+        "summary",
+        "roles",
+        "education",
+        "certifications"
+      ]
     }
   }
 }

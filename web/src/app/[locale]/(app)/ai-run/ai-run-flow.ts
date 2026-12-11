@@ -1,8 +1,9 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { useReadCv, useStartRun } from "@/lib/queries/ai-run";
+import { aiRunKeys, useReadCv, useStartRun } from "@/lib/queries/ai-run";
 
 import { refusalOf, type StateCard } from "./ai-run-state";
 import type { FileProblem } from "./ai-run-upload";
@@ -27,6 +28,7 @@ export function useRunFlow(): {
   run: (file: File | undefined) => Promise<void>;
 } {
   const [outcome, setOutcome] = useState<Outcome>({});
+  const queryClient = useQueryClient();
   const readCv = useReadCv();
   const start = useStartRun();
 
@@ -37,8 +39,13 @@ export function useRunFlow(): {
       await start.mutateAsync();
     } catch (error) {
       const refusal = refusalOf(error);
-      if (refusal.kind === "card") setOutcome({ card: refusal.card });
-      else if (refusal.kind === "file") setOutcome({ file: refusal.error });
+      if (refusal.kind === "card") {
+        setOutcome({ card: refusal.card });
+        // A refusal for the gate or the cap carries no numbers: read the state again for what is missing and until when.
+        if (refusal.card === "notYet" || refusal.card === "tryTomorrow") {
+          void queryClient.invalidateQueries({ queryKey: aiRunKeys.state() });
+        }
+      } else if (refusal.kind === "file") setOutcome({ file: refusal.error });
       else setOutcome({ other: true });
     }
   }

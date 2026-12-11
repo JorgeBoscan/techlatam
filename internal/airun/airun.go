@@ -77,7 +77,8 @@ type User struct {
 }
 
 // Refusal is why a call is not allowed: Reason is one of the AI run reasons in api/openapi.yaml (`used`, `paused`,
-// `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`).
+// `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`, `not_eligible`,
+// `new_account_cap`).
 type Refusal struct{ Reason string }
 
 // Guards decides whether a call may start: consent, the per-user limit, the global budget and the pause. It returns a
@@ -129,10 +130,24 @@ type RankPart interface {
 	VoteAIRun(ctx context.Context, r httpapi.VoteAIRunRequestObject) (httpapi.VoteAIRunResponseObject, error)
 }
 
-// Service joins the two parts into httpapi.AIRunService. A nil part answers 501 for its operations.
+// ReviewPart is the three service review operations under /v1/ai-run/{id}/review.
+type ReviewPart interface {
+	GetAIRunReview(
+		ctx context.Context, r httpapi.GetAIRunReviewRequestObject,
+	) (httpapi.GetAIRunReviewResponseObject, error)
+	PutAIRunReview(
+		ctx context.Context, r httpapi.PutAIRunReviewRequestObject,
+	) (httpapi.PutAIRunReviewResponseObject, error)
+	DismissAIRunReview(
+		ctx context.Context, r httpapi.DismissAIRunReviewRequestObject,
+	) (httpapi.DismissAIRunReviewResponseObject, error)
+}
+
+// Service joins the three parts into httpapi.AIRunService. A nil part answers 501 for its operations.
 type Service struct {
-	CV   CVPart
-	Rank RankPart
+	CV     CVPart
+	Rank   RankPart
+	Review ReviewPart
 }
 
 // UserFromContext reads the signed-in website user the auth middleware verified; false when there is none or the
@@ -216,4 +231,34 @@ func (s Service) VoteAIRun(
 	}
 
 	return s.Rank.VoteAIRun(ctx, r)
+}
+
+func (s Service) GetAIRunReview(
+	ctx context.Context, r httpapi.GetAIRunReviewRequestObject,
+) (httpapi.GetAIRunReviewResponseObject, error) {
+	if s.Review == nil {
+		return httpapi.AIRunNotImplemented{}, nil
+	}
+
+	return s.Review.GetAIRunReview(ctx, r)
+}
+
+func (s Service) PutAIRunReview(
+	ctx context.Context, r httpapi.PutAIRunReviewRequestObject,
+) (httpapi.PutAIRunReviewResponseObject, error) {
+	if s.Review == nil {
+		return httpapi.AIRunNotImplemented{}, nil
+	}
+
+	return s.Review.PutAIRunReview(ctx, r)
+}
+
+func (s Service) DismissAIRunReview(
+	ctx context.Context, r httpapi.DismissAIRunReviewRequestObject,
+) (httpapi.DismissAIRunReviewResponseObject, error) {
+	if s.Review == nil {
+		return httpapi.AIRunNotImplemented{}, nil
+	}
+
+	return s.Review.DismissAIRunReview(ctx, r)
 }

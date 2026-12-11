@@ -9,8 +9,10 @@ import { PAGE_PRIMARY_BUTTON, PAGE_SECONDARY_BUTTON } from "@/components/ui/butt
 import { t } from "@/i18n/dictionaries";
 import { formatNumber } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
-import type { AIRunResult, AIRunVote } from "@/lib/queries/ai-run";
+import { type AIRunResult, type AIRunVote } from "@/lib/queries/ai-run";
 import type { components } from "@/types/api";
+
+import { ReviewCard } from "./ai-run-review";
 
 type RegularItem = components["schemas"]["AIRunRegularItem"];
 type AiItem = components["schemas"]["AIRunAIItem"];
@@ -143,11 +145,13 @@ function VoteCard({
 export function ResultsSection({
   locale,
   result,
+  rankingId,
   voteFailed,
   onVote,
 }: Readonly<{
   locale: Locale;
   result: AIRunResult;
+  rankingId: string;
   voteFailed: boolean;
   onVote: (vote: AIRunVote) => void;
 }>): ReactElement {
@@ -165,6 +169,7 @@ export function ResultsSection({
         <AiCard locale={locale} items={result.ai} />
       </div>
       <VoteCard locale={locale} vote={result.vote} failed={voteFailed} onVote={onVote} />
+      <ReviewCard locale={locale} rankingId={rankingId} />
     </section>
   );
 }

@@ -3,7 +3,7 @@
 import type { InfiniteData, UseInfiniteQueryResult, UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiClient, ApiError } from "@/lib/api-client";
+import { apiClient, ApiError, type ApiRequestInit } from "@/lib/api-client";
 import type { operations } from "@/types/api";
 
 export type AdminMetrics = operations["getAdminMetrics"]["responses"][200]["content"]["application/json"];
@@ -31,19 +31,28 @@ export type UserTab = NonNullable<NonNullable<operations["adminListUsers"]["para
 export const SUGGEST_MIN_CHARS = 2;
 
 /**
- * `GET /v1/admin/users`, one tab and one email prefix, paged by `next_cursor`. Every call is audited (`users.list`), so
- * no automatic retries or refetches; the previous page of results stays on screen while the next tab loads.
+ * `GET /v1/admin/users`, one tab, one email prefix and optionally only the accounts created today, paged by
+ * `next_cursor`. Every call is audited (`users.list`), so no automatic retries or refetches; the previous page of
+ * results stays on screen while the next tab loads.
  */
 export function useAdminUsers(
   status: UserTab,
   q: string,
   enabled: boolean,
+  createdToday = false,
 ): UseInfiniteQueryResult<InfiniteData<AdminUserList, string | undefined>> {
   return useInfiniteQuery({
-    queryKey: ["admin", "users", "list", status, q],
+    queryKey: ["admin", "users", "list", status, q, createdToday],
     queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
       apiClient.request("/v1/admin/users", "get", {
-        params: { query: { status, ...(q ? { q } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
+        params: {
+          query: {
+            status,
+            ...(q ? { q } : {}),
+            ...(createdToday ? { created: "today" as const } : {}),
+            ...(pageParam ? { cursor: pageParam } : {}),
+          },
+        },
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: AdminUserList) => last.next_cursor ?? undefined,
@@ -97,6 +106,44 @@ export function useBanAction(): UseMutationResult<AdminBanResult | { user: Admin
       error instanceof ApiError && error.status === 409
         ? queryClient.invalidateQueries({ queryKey: USERS_LIST_KEY })
         : undefined,
+  });
+}
+
+/** What the grant dialog sends: the account, whether to give or take the pass, and the optional audit note. */
+export interface GrantVariables {
+  readonly id: string;
+  readonly action: "grant" | "revoke";
+  readonly note: string;
+}
+
+/**
+ * The client types a request body only for a required `requestBody`; the note is optional in the contract, so the
+ * init is asserted here. A missing note sends no body at all.
+ */
+function grantInit<M extends "put" | "delete">(
+  id: string,
+  note: string,
+): ApiRequestInit<"/v1/admin/users/{id}/ai-grant", M> {
+  return { params: { path: { id } }, ...(note ? { body: { note } } : {}) } as unknown as ApiRequestInit<
+    "/v1/admin/users/{id}/ai-grant",
+    M
+  >;
+}
+
+/**
+ * `PUT` or `DELETE /v1/admin/users/{id}/ai-grant`: the pass through the AI run's eligibility gate. Either is a no-op on
+ * the server when there is nothing to change, so a repeat is safe; the list is read again so the marker follows.
+ */
+export function useGrantAction(): UseMutationResult<unknown, Error, GrantVariables> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, note }: GrantVariables) => {
+      const path = "/v1/admin/users/{id}/ai-grant";
+      return action === "grant"
+        ? apiClient.request(path, "put", grantInit<"put">(id, note))
+        : apiClient.request(path, "delete", grantInit<"delete">(id, note));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_LIST_KEY }),
   });
 }
 

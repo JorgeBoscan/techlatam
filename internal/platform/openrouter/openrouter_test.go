@@ -250,4 +250,16 @@ func TestComplete_TheTimeoutBoundsTheCall(t *testing.T) {
 	if err == nil || time.Since(start) > time.Second {
 		t.Errorf("err = %v after %v, want a quick failure", err, time.Since(start))
 	}
+
+	var classed interface{ FailureClass() string }
+	if !errors.As(err, &classed) || classed.FailureClass() != "timeout" {
+		t.Errorf("err = %v, want the class timeout", err)
+	}
+}
+
+// A failed call names its class for a log: the status and OpenRouter's code, never the body.
+func TestError_FailureClass(t *testing.T) {
+	if got := (&openrouter.Error{Status: 400, Code: "400"}).FailureClass(); got != "provider_status_400_400" {
+		t.Errorf("FailureClass = %q", got)
+	}
 }

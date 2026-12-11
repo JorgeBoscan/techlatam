@@ -100,16 +100,11 @@ func (s *Service) startRanking(
 
 	id := uuid.New()
 
-	_, err = s.Queries.InsertAIRanking(ctx, store.InsertAIRankingParams{
+	err = s.insertRanking(ctx, user, store.InsertAIRankingParams{
 		ID: pgUUID(id), UserID: pgUUID(user.ID), InputJobIds: pgIDs, Model: model, SubjectKey: key,
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
-			return uuid.Nil, &airun.Refusal{Reason: ReasonRunning}
-		}
-
-		return uuid.Nil, fmt.Errorf("rank: storing the ranking: %w", err)
+		return uuid.Nil, err
 	}
 
 	if err = s.Invoker.Start(ctx, id.String()); err != nil {
@@ -126,4 +121,36 @@ func (s *Service) startRanking(
 	}
 
 	return id, nil
+}
+
+// insertRanking stores the running ranking in one transaction with the new-account cap's final check: the cap lock is
+// taken, today's runs are counted, and only then is the row inserted, so the lock covers the count and the insert.
+func (s *Service) insertRanking(ctx context.Context, user airun.User, p store.InsertAIRankingParams) error {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("rank: starting the transaction: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }() // a no-op after the commit
+
+	q := s.Queries.WithTx(tx)
+
+	if err = s.lockedCap(ctx, q, user); err != nil {
+		return err
+	}
+
+	if _, err = q.InsertAIRanking(ctx, p); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+			return &airun.Refusal{Reason: ReasonRunning}
+		}
+
+		return fmt.Errorf("rank: storing the ranking: %w", err)
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return fmt.Errorf("rank: committing the ranking: %w", err)
+	}
+
+	return nil
 }

@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { t } from "@/i18n/dictionaries";
 import { formatNumber } from "@/i18n/format";
-import type { Locale } from "@/i18n/locales";
+import { type Locale, localePath } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
 import { type AdminMetrics, useAdminMetrics } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/me";
@@ -32,6 +32,38 @@ function Heading({ locale, data }: { readonly locale: Locale; readonly data?: Ad
           })}
         </span>
       )}
+    </div>
+  );
+}
+
+/**
+ * The sign-up burst warning: more accounts today (UTC) than the `admin.signup_burst_per_day` setting, 0 meaning off. It
+ * uses the overview's warning look (the status pill's `warning-soft` fill and `warning` text) as a block with a link to
+ * the accounts created today. The render draws no such notice, so it is built from the same tokens.
+ */
+export function signupBurst(data: AdminMetrics): boolean {
+  return data.signup_burst_threshold > 0 && data.signups_today > data.signup_burst_threshold;
+}
+
+function BurstNotice({ locale, data }: { readonly locale: Locale; readonly data: AdminMetrics }): ReactElement {
+  return (
+    <div
+      role="status"
+      data-testid="signup-burst"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-warning-soft px-4 py-3 text-[14px] leading-[1.6] text-warning"
+    >
+      <span className="font-semibold">
+        {t(locale, "admin", "burst.warning", {
+          count: formatNumber(locale, data.signups_today),
+          threshold: formatNumber(locale, data.signup_burst_threshold),
+        })}
+      </span>
+      <a
+        href={`${localePath(locale)}/admin/users?created=today`}
+        className="relative font-semibold text-warning underline after:absolute after:-inset-y-3 after:inset-x-0 after:content-['']"
+      >
+        {t(locale, "admin", "burst.link")}
+      </a>
     </div>
   );
 }
@@ -73,6 +105,7 @@ export function AdminOverview({ locale }: { readonly locale: Locale }): ReactEle
     body = (
       <>
         <Heading locale={locale} data={metrics.data} />
+        {signupBurst(metrics.data) && <BurstNotice locale={locale} data={metrics.data} />}
         <TopTiles locale={locale} data={metrics.data} />
         <div className="flex flex-wrap gap-4">
           <CostChart locale={locale} data={metrics.data} />

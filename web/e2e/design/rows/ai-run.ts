@@ -32,6 +32,18 @@ const row: ScreenRow = {
   states: [
     // Consent given, nothing used: the upload card alone (the render's card 2).
     { name: "default" },
+    // The upload card with a file picked: the file name beside the secondary "Choose file" button, and Remove.
+    {
+      name: "file-chosen",
+      prepare: async (page: Page): Promise<void> => {
+        await page.getByLabel("Choose a file or drop it here").setInputFiles({
+          name: "cv.pdf",
+          mimeType: "application/pdf",
+          buffer: Buffer.from("%PDF-1.4 stand-in"),
+        });
+        await expect(page.getByTestId("ai-run-file-name")).toHaveText("cv.pdf");
+      },
+    },
     // The render's cards 1 and 2 together: consent not given yet, the run button waiting for the tick.
     state("consent", "fresh", "1. Your consent (first time only)"),
     // The render's cards 3 and 4 (results and vote) with the "used" card above them.

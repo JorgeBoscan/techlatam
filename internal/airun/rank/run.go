@@ -150,7 +150,11 @@ func (s *Service) attempt(
 	ctx context.Context, row store.AiRanking, model, prompt string, ids []uuid.UUID,
 ) (out outcome, retry bool) {
 	res, err := s.LLM.Complete(ctx, airun.CompletionRequest{
-		Model: model, Hosts: s.hostSlugs(ctx), System: SystemPrompt(), User: prompt, Schema: ProviderSchema(),
+		Model:   model,
+		Hosts:   s.hostSlugs(ctx),
+		System:  SystemPromptFor(s.localeOf(ctx, row)),
+		User:    prompt,
+		Schema:  ProviderSchema(),
 		Timeout: s.RankTimeout,
 	})
 

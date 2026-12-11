@@ -78,6 +78,11 @@ func parse(raw []byte, v *schema.Validator) (result, error) {
 	}
 
 	c.Schema = "cv_content.v1"
+	// A leadership object whose values are all null (the provider's strict form) is an absent one.
+	if l := a.ProfileCVPart.Leadership; l != nil && l.PeopleManaged == nil && l.Years == nil {
+		a.ProfileCVPart.Leadership = nil
+	}
+
 	a.ProfileCVPart.Schema = profile.SchemaVersion
 
 	cvContent, err := scrubValidate(c, a.Contact.Name, "cv_content.v1", v)

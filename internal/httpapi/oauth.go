@@ -148,9 +148,13 @@ func (s *Server) RegisterOauthClient(w http.ResponseWriter, r *http.Request) {
 	}
 
 	oauthJSON(w, http.StatusCreated, OAuthClient{
-		ClientId: c.ID, ClientIdIssuedAt: int(c.IssuedAt.Unix()), ClientName: c.Name, RedirectUris: c.RedirectURIs,
-		TokenEndpointAuthMethod: None, GrantTypes: []string{"authorization_code", "refresh_token"},
-		ResponseTypes: []string{"code"},
+		ClientId:                c.ID,
+		ClientIdIssuedAt:        int(c.IssuedAt.Unix()),
+		ClientName:              c.Name,
+		RedirectUris:            c.RedirectURIs,
+		TokenEndpointAuthMethod: OAuthClientTokenEndpointAuthMethodNone,
+		GrantTypes:              []string{"authorization_code", "refresh_token"},
+		ResponseTypes:           []string{"code"},
 	})
 }
 

@@ -140,11 +140,16 @@ test.describe("admin: measurements", () => {
     await expect(table.getByRole("row", { name: /Ashby/ }).getByText("OK", { exact: true })).toHaveCount(0);
   });
 
-  test("the menu lists 'Overview', 'Users and waitlist' and 'Job reports' (the pages that are built), and 'Overview' is the current page", async ({
+  test("the menu lists 'Overview', 'Users and waitlist', 'Job reports' and 'Service reviews' (the pages that are built), and 'Overview' is the current page", async ({
     page,
   }) => {
     const nav = page.getByRole("navigation", { name: "Admin" });
-    await expect(nav.getByRole("link")).toHaveText(["Overview", "Users and waitlist", "Job reports"]);
+    await expect(nav.getByRole("link")).toHaveText([
+      "Overview",
+      "Users and waitlist",
+      "Job reports",
+      "Service reviews",
+    ]);
     const link = nav.getByRole("link", { name: "Overview" });
     await expect(link).toHaveAttribute("aria-current", "page");
     await expect(link).toHaveAttribute("href", "/en/admin");
@@ -161,7 +166,9 @@ test.describe("admin: measurements", () => {
 });
 
 test.describe("admin: keyboard, touch and contrast", () => {
-  test("keyboard order inside the page: 'Overview', 'Users and waitlist', then 'Job reports'", async ({ page }) => {
+  test("keyboard order inside the page: 'Overview', 'Users and waitlist', 'Job reports', then 'Service reviews'", async ({
+    page,
+  }) => {
     await openAdmin(page);
     const stops = await page
       .getByRole("main")
@@ -170,10 +177,10 @@ test.describe("admin: keyboard, touch and contrast", () => {
           .filter((el) => el.tabIndex >= 0)
           .map((el) => el.textContent.trim()),
       );
-    expect(stops).toStrictEqual(["Overview", "Users and waitlist", "Job reports"]);
+    expect(stops).toStrictEqual(["Overview", "Users and waitlist", "Job reports", "Service reviews"]);
   });
 
-  test("keyboard order in the error state: 'Overview', 'Users and waitlist', 'Job reports', then 'Try again'", async ({
+  test("keyboard order in the error state: 'Overview', 'Users and waitlist', 'Job reports', 'Service reviews', then 'Try again'", async ({
     page,
   }) => {
     await openAdmin(page, "error");
@@ -182,6 +189,8 @@ test.describe("admin: keyboard, touch and contrast", () => {
     await expect(page.getByRole("link", { name: "Users and waitlist" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Job reports" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Service reviews" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
   });

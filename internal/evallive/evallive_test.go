@@ -26,6 +26,13 @@ import (
 const fixturesDir = "../eval/testdata/ranking"
 
 // fake answers each persona with the pool ranked by a rule, and counts its calls. It never touches the network.
+// hostRecorder is an http.RoundTripper that notes the host of every request it carries and passes it on.
+type hostRecorder struct {
+	next  http.RoundTripper
+	mu    sync.Mutex
+	hosts []string
+}
+
 type fake struct {
 	mu     sync.Mutex
 	calls  int
@@ -462,5 +469,51 @@ func TestRun_RecordsByDefaultAndRecordOverrides(t *testing.T) {
 
 	if got, _ = filepath.Glob(filepath.Join(over, "*", "*.json")); len(got) == 0 {
 		t.Errorf("-record %s wrote nothing", over)
+	}
+}
+
+func (h *hostRecorder) RoundTrip(r *http.Request) (*http.Response, error) {
+	h.mu.Lock()
+	h.hosts = append(h.hosts, r.URL.Host)
+	h.mu.Unlock()
+
+	return h.next.RoundTrip(r)
+}
+
+// FR-023: a live run calls only the configured provider base URL. The client is the real one (its own http.Client over
+// the default transport), the base is a test server, and every request that leaves the process is recorded: all of
+// them must be to that server, none to the real provider's host.
+func TestRun_LiveRequestsGoOnlyToTheProviderBaseURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"items\":[]}"}}],"usage":{"cost":0.0001}}`))
+	}))
+	defer srv.Close()
+
+	rec := &hostRecorder{next: http.DefaultTransport}
+	prevTransport, prevBase := http.DefaultTransport, providerBaseURL
+	http.DefaultTransport, providerBaseURL = rec, srv.URL
+
+	t.Cleanup(func() { http.DefaultTransport, providerBaseURL = prevTransport, prevBase })
+
+	env := func(k string) string { return map[string]string{"AI_PROVIDER_API_KEY": "k"}[k] }
+	args := []string{
+		"-data", "../../data-sample", "-fixtures", fixturesDir, "-models", "anthropic/claude-haiku-5.5",
+		"-budget", "1", "-out", t.TempDir(),
+	}
+
+	if err := run(context.Background(), args, &bytes.Buffer{}, env); err != nil {
+		t.Fatal(err)
+	}
+
+	want := strings.TrimPrefix(srv.URL, "http://")
+
+	if len(rec.hosts) == 0 {
+		t.Fatal("the live run made no request: the check proves nothing")
+	}
+
+	for _, h := range rec.hosts {
+		if h != want {
+			t.Errorf("a request went to %q, want only %q (providerBaseURL)", h, want)
+		}
 	}
 }

@@ -349,7 +349,7 @@ func TestAdminUsers_ResponsesHoldNoProfileData(t *testing.T) {
 	rec := a.send("dev-admin", http.MethodGet, "/v1/admin/users?q=ana", "")
 	_ = json.Unmarshal(rec.Body.Bytes(), &list)
 
-	want := "applied_count email id last_active_at saved_count signed_up_at status"
+	want := "ai_grant applied_count email id last_active_at saved_count signed_up_at status"
 	if len(list.Items) != 1 || strings.Join(sortedKeys(list.Items[0]), " ") != want {
 		t.Fatalf("row fields = %v, want %s", list.Items, want)
 	}
@@ -529,5 +529,48 @@ func TestAdminReset_DeletesTheDataKeepsTheAccountAndAudits(t *testing.T) {
 		"SELECT count(*) FROM admin_audit WHERE admin_user_id = $1 AND action = 'user.reset'", admin).
 		Scan(&n); err != nil || n != 2 {
 		t.Fatalf("user.reset audit rows = %d, %v; want 2", n, err)
+	}
+}
+
+// created=today cuts the list to today's sign-ups (UTC), and every row says whether the account has an AI grant.
+func TestAdminListUsers_CreatedTodayFilterAndTheAIGrantMarker(t *testing.T) {
+	a := newUsersAPI(t, 30)
+	a.signIn("dev-admin", auth.DevAdminEmail)
+	fresh := a.addUser("fresh@x.test", "active", 0)
+	a.addUser("old@x.test", "active", 3*24*3600)
+	a.exec(`INSERT INTO ai_grants (user_id) VALUES ($1)`, fresh)
+
+	list := func(query string) (AdminUserList, int) {
+		t.Helper()
+
+		rec := a.send("dev-admin", http.MethodGet, "/v1/admin/users"+query, "")
+
+		var out AdminUserList
+		if rec.Code == http.StatusOK {
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		return out, rec.Code
+	}
+
+	today, code := list("?created=today")
+	if code != http.StatusOK || len(today.Items) != 2 { // the dev admin signed in today too
+		t.Fatalf("created=today: %d, %d items, want 2 (the admin and fresh@x.test)", code, len(today.Items))
+	}
+
+	for _, it := range today.Items {
+		if it.Email == "old@x.test" || it.AiGrant != (it.Email == "fresh@x.test") {
+			t.Errorf("created=today row %s: ai_grant %v", it.Email, it.AiGrant)
+		}
+	}
+
+	if all, _ := list(""); len(all.Items) != 3 {
+		t.Errorf("no filter: %d items, want 3", len(all.Items))
+	}
+
+	if _, code = list("?created=yesterday"); code != http.StatusBadRequest {
+		t.Errorf("created=yesterday: %d, want 400", code)
 	}
 }

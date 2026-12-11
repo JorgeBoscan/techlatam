@@ -14,7 +14,8 @@ import (
 const adminGetUser = `-- name: AdminGetUser :one
 SELECT u.id, u.email, u.status, u.created_at, u.last_web_active_at,
        (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'saved') AS saved_count,
-       (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'applied') AS applied_count
+       (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'applied') AS applied_count,
+       EXISTS (SELECT 1 FROM ai_grants g WHERE g.user_id = u.id) AS ai_grant
 FROM users u
 WHERE u.id = $1
 `
@@ -27,6 +28,7 @@ type AdminGetUserRow struct {
 	LastWebActiveAt pgtype.Timestamptz `db:"last_web_active_at" json:"last_web_active_at"`
 	SavedCount      int64              `db:"saved_count" json:"saved_count"`
 	AppliedCount    int64              `db:"applied_count" json:"applied_count"`
+	AiGrant         bool               `db:"ai_grant" json:"ai_grant"`
 }
 
 func (q *Queries) AdminGetUser(ctx context.Context, id pgtype.UUID) (AdminGetUserRow, error) {
@@ -40,6 +42,7 @@ func (q *Queries) AdminGetUser(ctx context.Context, id pgtype.UUID) (AdminGetUse
 		&i.LastWebActiveAt,
 		&i.SavedCount,
 		&i.AppliedCount,
+		&i.AiGrant,
 	)
 	return i, err
 }
@@ -47,18 +50,22 @@ func (q *Queries) AdminGetUser(ctx context.Context, id pgtype.UUID) (AdminGetUse
 const adminListUsers = `-- name: AdminListUsers :many
 SELECT u.id, u.email, u.status, u.created_at, u.last_web_active_at,
        (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'saved') AS saved_count,
-       (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'applied') AS applied_count
+       (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'applied') AS applied_count,
+       EXISTS (SELECT 1 FROM ai_grants g WHERE g.user_id = u.id) AS ai_grant
 FROM users u
 WHERE u.status <> 'deleted'
-  AND ($1::text = 'all' OR u.status = $1::text)
-  AND ($2::text = '' OR lower(u.email) LIKE $2::text ESCAPE '\')
-  AND (NOT $3::bool
-       OR (u.created_at, u.id) < ($4::timestamptz, $5::uuid))
+  AND (NOT $1::bool
+       OR u.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+  AND ($2::text = 'all' OR u.status = $2::text)
+  AND ($3::text = '' OR lower(u.email) LIKE $3::text ESCAPE '\')
+  AND (NOT $4::bool
+       OR (u.created_at, u.id) < ($5::timestamptz, $6::uuid))
 ORDER BY u.created_at DESC, u.id DESC
-LIMIT $6::int
+LIMIT $7::int
 `
 
 type AdminListUsersParams struct {
+	CreatedToday    bool               `db:"created_today" json:"created_today"`
 	Status          string             `db:"status" json:"status"`
 	Prefix          string             `db:"prefix" json:"prefix"`
 	HasCursor       bool               `db:"has_cursor" json:"has_cursor"`
@@ -75,12 +82,14 @@ type AdminListUsersRow struct {
 	LastWebActiveAt pgtype.Timestamptz `db:"last_web_active_at" json:"last_web_active_at"`
 	SavedCount      int64              `db:"saved_count" json:"saved_count"`
 	AppliedCount    int64              `db:"applied_count" json:"applied_count"`
+	AiGrant         bool               `db:"ai_grant" json:"ai_grant"`
 }
 
 // status 'all' means every account that exists. prefix is an already escaped, lowercased LIKE pattern, or ”.
 // Keyset on (created_at, id) newest first: has_cursor false ignores the cursor pair.
 func (q *Queries) AdminListUsers(ctx context.Context, arg AdminListUsersParams) ([]AdminListUsersRow, error) {
 	rows, err := q.db.Query(ctx, adminListUsers,
+		arg.CreatedToday,
 		arg.Status,
 		arg.Prefix,
 		arg.HasCursor,
@@ -103,6 +112,7 @@ func (q *Queries) AdminListUsers(ctx context.Context, arg AdminListUsersParams) 
 			&i.LastWebActiveAt,
 			&i.SavedCount,
 			&i.AppliedCount,
+			&i.AiGrant,
 		); err != nil {
 			return nil, err
 		}

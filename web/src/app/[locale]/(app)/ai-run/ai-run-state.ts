@@ -4,9 +4,23 @@ import { type AIRunResult, type AIRunState, consentIsCurrent } from "@/lib/queri
 // What the AI run page shows, decided from what the server said. A card is never chosen by guessing: it comes from the
 // server's `state`, from `cv` (the cooldown date and the correction window), or from the `error.code` of a refusal.
 
-/** The cards of AIRunStates.dc.html, plus the two the design has no render for (`unavailable`, `noMatches`) and `failed`. */
+/**
+ * The cards of AIRunStates.dc.html, plus the ones the design has no render for: `unavailable`, `noMatches`, `failed`,
+ * and the two abuse controls', `notYet` (the account does not meet the conditions yet) and `tryTomorrow` (the daily cap
+ * for new accounts is full).
+ */
 export type StateCard =
-  "used" | "paused" | "cooldown" | "correction" | "unreadable" | "running" | "unavailable" | "noMatches" | "failed";
+  | "used"
+  | "paused"
+  | "cooldown"
+  | "correction"
+  | "unreadable"
+  | "running"
+  | "unavailable"
+  | "noMatches"
+  | "failed"
+  | "notYet"
+  | "tryTomorrow";
 
 const CARD_BY_STATE: Partial<Record<AIRunState["state"], StateCard>> = {
   used: "used",
@@ -28,6 +42,8 @@ const CARD_BY_CODE: Record<string, StateCard> = {
   running: "running",
   unavailable: "unavailable",
   no_matches: "noMatches",
+  not_eligible: "notYet",
+  new_account_cap: "tryTomorrow",
 };
 
 export type Refusal =
@@ -77,8 +93,20 @@ interface Inputs {
   readonly refusal?: StateCard | undefined;
 }
 
+/**
+ * The abuse controls' card, from what the server said before any upload (FR-009): the conditions first, then the daily
+ * cap. They only apply where a run could otherwise start; the server's `used`, `paused` and the rest keep their place.
+ */
+function gateCard(state: AIRunState): StateCard | undefined {
+  if (state.state !== "available" && state.state !== "failed") return undefined;
+  if (!state.eligibility.eligible) return "notYet";
+  return state.new_account_cap.full ? "tryTomorrow" : undefined;
+}
+
 function primaryCard({ state, rankingStatus, refusal }: Inputs): StateCard | undefined {
   if (refusal) return refusal;
+  const gate = gateCard(state);
+  if (gate) return gate;
   if (rankingStatus === "failed") return "failed";
 
   return CARD_BY_STATE[state.state];
@@ -93,10 +121,15 @@ export function pageCards(input: Inputs): PageCards {
   if (inCorrectionWindow(state, now)) cards.push("correction");
   if (primary) cards.push(primary);
   else if (cooldown) cards.push("cooldown");
-  const canRun = state.state === "available" || state.state === "failed";
   return {
     cards,
-    showConsent: canRun && !consentIsCurrent(state),
+    showConsent: showsConsent(state, primary),
     showUpload: state.state === "available" && primary === undefined && !cooldown,
   };
+}
+
+/** Consent is asked where a run could start; not on a gate card, because the run is closed and consent changes nothing. */
+function showsConsent(state: AIRunState, primary: StateCard | undefined): boolean {
+  const canRun = state.state === "available" || state.state === "failed";
+  return canRun && primary !== "notYet" && primary !== "tryTomorrow" && !consentIsCurrent(state);
 }

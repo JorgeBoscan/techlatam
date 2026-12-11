@@ -20,7 +20,7 @@ var (
 		"profiles", "profile_history", "user_prefs", "consents", "user_jobs", "added_jobs", "job_reports",
 		"ai_rankings", "cv_contents", "tailorings", "service_reviews", "review_prompts", "oauth_requests", "api_tokens",
 	}
-	keptTables = []string{"admin_audit", "ai_usage"}
+	keptTables = []string{"admin_audit", "ai_usage", "user_active_days", "ai_grants"}
 )
 
 // userRow is the whole users row of one account as JSON, without the two columns a reset rewrites.

@@ -1,13 +1,12 @@
 "use client";
 
-import { notFound } from "next/navigation";
+import { notFound, useSearchParams } from "next/navigation";
 import { type ReactElement, useState } from "react";
 
 import { LoadingMoreStatus } from "@/components/app/list/loading-more-status";
 import { useEndOfListSentinel } from "@/components/app/list/use-end-of-list-sentinel";
-import { PAGE_PRIMARY_BUTTON, PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
+import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { t, tPlural } from "@/i18n/dictionaries";
-import { formatNumber } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
 import { type AdminUserList, type AdminUserRow, useAdminUsers, type UserTab } from "@/lib/queries/admin";
@@ -15,55 +14,22 @@ import { useSession } from "@/lib/queries/me";
 
 import { CARD, H1 } from "../admin-card";
 import { AdminFrame } from "../admin-frame";
+import { GrantDialog } from "./grant-dialog";
 import { ReasonDialog } from "./reason-dialog";
 import { ResetDialog } from "./reset-dialog";
+import { type GrantFlow, useGrantFlow } from "./use-grant-flow";
 import { type ResetFlow, useResetFlow } from "./use-reset-flow";
 import { type Outcome, type UserActions, useUserActions } from "./use-user-actions";
 import { UserActionsCard } from "./user-actions-card";
+import { CreatedTodayFilter, Tabs } from "./users-filters";
 import { SEARCH_INPUT_ID, UserSearch } from "./users-search";
 import { UsersTable } from "./users-table";
 
-/** The render's tabs, All first; Banned (new) follows Paused. */
-const TABS: readonly UserTab[] = ["all", "active", "waitlist", "paused", "banned"];
-
-/** AdminUsers.dc.html: the tabs are buttons, the current one the filled accent button, the others the surface one. */
-function Tabs({
-  locale,
-  current,
-  waitlistCount,
-  onPick,
-}: {
-  readonly locale: Locale;
-  readonly current: UserTab;
-  readonly waitlistCount: number | undefined;
-  readonly onPick: (tab: UserTab) => void;
-}): ReactElement {
-  return (
-    <div role="group" aria-label={t(locale, "admin", "users.tabsLabel")} className="flex flex-wrap gap-2">
-      {TABS.map((tab) => {
-        const label = t(locale, "admin", `users.tabs.${tab}`);
-        const withCount = tab === "waitlist" && waitlistCount !== undefined;
-        return (
-          <button
-            key={tab}
-            type="button"
-            aria-pressed={tab === current}
-            onClick={() => {
-              onPick(tab);
-            }}
-            className={tab === current ? PAGE_PRIMARY_BUTTON : PAGE_SECONDARY_BUTTON}
-          >
-            {withCount
-              ? t(locale, "admin", "users.tabWithCount", { label, count: formatNumber(locale, waitlistCount) })
-              : label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function resultMessage(locale: Locale, outcome: Outcome): string {
+  if (outcome.action === "grant" || outcome.action === "revoke") {
+    const key = outcome.action === "grant" ? "users.grant.granted" : "users.grant.revoked";
+    return t(locale, "admin", key, { email: outcome.email });
+  }
   const key = {
     ban: "users.result.banned",
     unban: "users.result.unbanned",
@@ -192,6 +158,7 @@ function SelectedCard({
   onFocused,
   onAction,
   onReset,
+  onGrant,
 }: {
   readonly locale: Locale;
   readonly rows: readonly AdminUserRow[] | undefined;
@@ -200,6 +167,7 @@ function SelectedCard({
   readonly onFocused: () => void;
   readonly onAction: UserActions["open"];
   readonly onReset: ResetFlow["open"];
+  readonly onGrant: GrantFlow["open"];
 }): ReactElement | null {
   const row = rows?.find((candidate) => candidate.id === selectedId);
   if (!row) return null;
@@ -211,6 +179,7 @@ function SelectedCard({
       onFocused={onFocused}
       onAction={onAction}
       onReset={onReset}
+      onGrant={onGrant}
     />
   );
 }
@@ -234,6 +203,32 @@ function ResetAccountDialog({
       locale={locale}
       open
       email={target.row.email}
+      pending={flow.pending}
+      error={failureMessage(locale, flow.failure)}
+      onSubmit={flow.confirm}
+      onOpenChange={(open) => {
+        if (!open) flow.close();
+      }}
+      returnTo={() => returnFocusTo(target.trigger)}
+    />
+  );
+}
+
+function GrantAccessDialog({
+  locale,
+  flow,
+}: {
+  readonly locale: Locale;
+  readonly flow: GrantFlow;
+}): ReactElement | null {
+  const { target } = flow;
+  if (!target) return null;
+  return (
+    <GrantDialog
+      locale={locale}
+      open
+      email={target.row.email}
+      action={target.action}
       pending={flow.pending}
       error={failureMessage(locale, flow.failure)}
       onSubmit={flow.confirm}
@@ -272,9 +267,15 @@ function ActionDialog({
   );
 }
 
+/** Whether the page was opened from the overview's sign-up burst link (`?created=today`). No router (a test): no. */
+function useCreatedTodayParam(): boolean {
+  const params = useSearchParams() as URLSearchParams | null;
+  return params?.get("created") === "today";
+}
+
 /**
  * Users and waitlist (F11, `docs/design/pages/AdminUsers.dc.html`): search by email with suggestions, the status tabs,
- * the table and, per row, an Actions button that picks the user for the "User actions" card (Ban, Unban or Reset account) and its dialogs. The page is a convenience, never the
+ * the status tabs, the created-today filter, the table (an "AI granted" pill on a granted account) and, per row, an Actions button that picks the user for the "User actions" card (Ban, Unban, Grant or Revoke AI access, Reset account) and its dialogs. The page is a convenience, never the
  * guard: the server answers a user session and every personal token with 403, and a 403 here shows the not-found page.
  * Not built here: User cap, Let in, Reset CV limit, Open profile, Pause, Revoke all tokens.
  */
@@ -283,9 +284,11 @@ export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElemen
   const isAdmin = session.data?.role === "admin";
   const [tab, setTab] = useState<UserTab>("all");
   const [email, setEmail] = useState("");
-  const users = useAdminUsers(tab, email, isAdmin);
+  const [createdToday, setCreatedToday] = useState(useCreatedTodayParam());
+  const users = useAdminUsers(tab, email, isAdmin, createdToday);
   const actions = useUserActions();
   const reset = useResetFlow(locale, actions.announce);
+  const grant = useGrantFlow(actions.announce);
   const rows = users.data?.pages.flatMap((page) => page.items);
   const sentinelRef = useEndOfListSentinel(users);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
@@ -301,6 +304,13 @@ export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElemen
       <div className="flex flex-wrap items-center gap-3">
         <UserSearch locale={locale} onApply={setEmail} />
         <Tabs locale={locale} current={tab} waitlistCount={firstCounts(users.data)?.waitlist} onPick={setTab} />
+        <CreatedTodayFilter
+          locale={locale}
+          on={createdToday}
+          onToggle={() => {
+            setCreatedToday((on) => !on);
+          }}
+        />
       </div>
       <p role="status" className="m-0 text-[14px] leading-[1.6] text-text empty:hidden">
         {actions.outcome ? resultMessage(locale, actions.outcome) : ""}
@@ -332,9 +342,11 @@ export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElemen
         }}
         onAction={actions.open}
         onReset={reset.open}
+        onGrant={grant.open}
       />
       <ActionDialog locale={locale} actions={actions} />
       <ResetAccountDialog locale={locale} flow={reset} />
+      <GrantAccessDialog locale={locale} flow={grant} />
     </AdminFrame>
   );
 }

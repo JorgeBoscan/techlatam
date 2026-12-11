@@ -13,7 +13,9 @@ Three parts:
   duration in months, up to 15 short bullets each), education and certifications.
 
 Rules:
-- Use only what the CV says. Never invent a skill, role, date or number. Leave a field out when the CV does not say it.
+- Use only what the CV says. Never invent a skill, role, date or number. Every field must be present. When the CV does
+  not say it, give an empty string "" for a text field, an empty list [] for a list, and null for a number. For
+  leadership with nothing in the CV, give people_managed and years both null.
 - Never put in profile_cv_part or cv_content: names of people, emails, phone numbers, addresses, links, ID or document
   numbers, dates of birth, age, gender, nationality, marital status, religion, health, photos or any other personal or
   sensitive detail. Write bullets about the work, not the person.

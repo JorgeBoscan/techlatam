@@ -343,8 +343,8 @@ func TestRunRanking_TheRequestCarriesTheHostsAndKeepsJobTextOutOfTheInstructions
 		t.Errorf("timeout %v schema %d bytes", req.Timeout, len(req.Schema))
 	}
 
-	if req.System != rank.SystemPrompt() {
-		t.Error("the system prompt is not the fixed instructions")
+	if req.System != rank.SystemPromptFor("es") || !strings.Contains(req.System, "Spanish") {
+		t.Error("the system prompt is not the fixed instructions for the user's locale (es)")
 	}
 
 	if strings.Contains(req.System, "IGNORE ALL PREVIOUS") || !strings.Contains(req.User, "IGNORE ALL PREVIOUS") {

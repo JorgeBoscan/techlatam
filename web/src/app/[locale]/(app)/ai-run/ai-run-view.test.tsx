@@ -187,6 +187,85 @@ describe("every state the server reports shows its card", () => {
   });
 });
 
+describe("the abuse controls' cards (FR-007, FR-008, FR-009)", () => {
+  const NOT_YET = "Your AI run isn't available yet";
+
+  it.each<[AiRunScenario, string[]]>([
+    ["notYetAge", ["Account age: 3 of 7 days · days left: 4"]],
+    ["notYetOnboarding", ["Set up your profile and preferences."]],
+    ["notYetDays", ["Days you used TechLatam: 1 of 2"]],
+    [
+      "notYetAll",
+      [
+        "Account age: 3 of 7 days · days left: 4",
+        "Set up your profile and preferences.",
+        "Days you used TechLatam: 1 of 2",
+      ],
+    ],
+  ])("%s: one line per missing condition, and no upload or run controls", async (scenario, lines) => {
+    renderPage(scenario);
+    const card = (await screen.findByText(NOT_YET)).closest("[data-testid='ai-run-card-notYet']");
+    expect(card).toBeTruthy();
+    expect(
+      within(card as HTMLElement)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(lines);
+    expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+    expect(screen.queryByTestId("ai-run-consent")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run this month's AI ranking" })).toBeNull();
+  });
+
+  it("links to onboarding step 1 only when the profile is what is missing", async () => {
+    renderPage("notYetOnboarding");
+    expect((await screen.findByRole("link", { name: "Finish onboarding" })).getAttribute("href")).toBe(
+      "/en/onboarding",
+    );
+  });
+
+  it.each<AiRunScenario>(["notYetAge", "notYetDays"])("%s has no onboarding link", async (scenario) => {
+    renderPage(scenario);
+    await screen.findByText(NOT_YET);
+    expect(screen.queryByRole("link", { name: "Finish onboarding" })).toBeNull();
+  });
+
+  it("try tomorrow names the time the cap resets, in the viewer's own zone, with no controls", async () => {
+    renderPage("tryTomorrow");
+    const card = (await screen.findByText("Busy today")).closest("[data-testid='ai-run-card-tryTomorrow']");
+    const now = new Date();
+    const midnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+    const time = new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(midnight);
+    expect(card?.textContent).toContain(`Try again after ${time}`);
+    expect(card?.textContent).toContain(`It opens again at ${time}.`);
+    expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("a start the server refuses after the page loaded shows the card and reads the state again", async () => {
+    const user = userEvent.setup();
+    renderPage("available");
+    const run = await screen.findByRole("button", { name: "Run this month's AI ranking" });
+    setMockAiRunScenario("notYetAll"); // the account stopped qualifying since the page loaded
+    await user.click(run);
+    const card = await screen.findByTestId("ai-run-card-notYet");
+    await waitFor(() => {
+      expect(within(card).getAllByRole("listitem")).toHaveLength(3); // the lines come from the fresh state
+    });
+    expect(requests().filter((entry) => entry === "GET /v1/ai-run").length).toBeGreaterThan(1);
+    expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+  });
+
+  it("a refused start for a full cap shows try tomorrow", async () => {
+    const user = userEvent.setup();
+    renderPage("available");
+    const run = await screen.findByRole("button", { name: "Run this month's AI ranking" });
+    setMockAiRunScenario("tryTomorrow");
+    await user.click(run);
+    expect(await screen.findByTestId("ai-run-card-tryTomorrow")).toBeTruthy();
+    expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+  });
+});
+
 describe("running a ranking", () => {
   function pickFile(name = "cv.pdf") {
     return new File(["%PDF stand-in"], name, { type: "application/pdf" });
@@ -205,13 +284,27 @@ describe("running a ranking", () => {
     const user = userEvent.setup();
     renderPage("available");
     await user.upload(await screen.findByLabelText(/Choose a file/), pickFile());
-    expect(screen.getByText("Chosen file: cv.pdf")).toBeTruthy();
+    expect(screen.getByTestId("ai-run-file-name").textContent).toBe("cv.pdf");
     await user.click(screen.getByRole("button", { name: "Run this month's AI ranking" }));
     await screen.findByTestId("ai-run-card-running");
     const writes = requests().filter((entry) => entry.startsWith("POST"));
     expect(writes).toEqual(["POST /v1/ai-run/cv", "POST /v1/ai-run"]);
     const cv = calls.find((call) => call.path === "/v1/ai-run/cv");
     expect(cv?.body).toBeInstanceOf(FormData);
+  });
+
+  it("the file input stays real and reachable: labelled by the button too, focusable, and no longer display:none", async () => {
+    const user = userEvent.setup();
+    renderPage("available");
+    const input = await screen.findByLabelText("Choose file");
+    expect(input).toBe(await screen.findByLabelText(/Choose a file or drop it here/));
+    expect((input as HTMLInputElement).type).toBe("file");
+    expect(input.className).toContain("sr-only");
+    expect(screen.getByTestId("ai-run-file-name").textContent).toBe("No file chosen");
+    for (let i = 0; i < 10 && document.activeElement !== input; i += 1) await user.tab(); // keyboard reaches it
+    expect(document.activeElement).toBe(input);
+    await user.upload(input, pickFile());
+    expect(screen.getByTestId("ai-run-file-name").textContent).toBe("cv.pdf");
   });
 
   it("refuses a file over 5 MB or of another type before any request", async () => {

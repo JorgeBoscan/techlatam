@@ -28,6 +28,11 @@ type AIRunService interface {
 	ReadAIRunCV(ctx context.Context, request ReadAIRunCVRequestObject) (ReadAIRunCVResponseObject, error)
 	GetAIRunResult(ctx context.Context, request GetAIRunResultRequestObject) (GetAIRunResultResponseObject, error)
 	VoteAIRun(ctx context.Context, request VoteAIRunRequestObject) (VoteAIRunResponseObject, error)
+	GetAIRunReview(ctx context.Context, request GetAIRunReviewRequestObject) (GetAIRunReviewResponseObject, error)
+	PutAIRunReview(ctx context.Context, request PutAIRunReviewRequestObject) (PutAIRunReviewResponseObject, error)
+	DismissAIRunReview(
+		ctx context.Context, request DismissAIRunReviewRequestObject,
+	) (DismissAIRunReviewResponseObject, error)
 }
 
 // aiRunStrict adapts AIRunService to the generated StrictServerInterface; the other operations are never reached.
@@ -92,6 +97,24 @@ func (a aiRunStrict) VoteAIRun(ctx context.Context, r VoteAIRunRequestObject) (V
 	return a.svc.VoteAIRun(ctx, r)
 }
 
+func (a aiRunStrict) GetAIRunReview(
+	ctx context.Context, r GetAIRunReviewRequestObject,
+) (GetAIRunReviewResponseObject, error) {
+	return a.svc.GetAIRunReview(ctx, r)
+}
+
+func (a aiRunStrict) PutAIRunReview(
+	ctx context.Context, r PutAIRunReviewRequestObject,
+) (PutAIRunReviewResponseObject, error) {
+	return a.svc.PutAIRunReview(ctx, r)
+}
+
+func (a aiRunStrict) DismissAIRunReview(
+	ctx context.Context, r DismissAIRunReviewRequestObject,
+) (DismissAIRunReviewResponseObject, error) {
+	return a.svc.DismissAIRunReview(ctx, r)
+}
+
 // SessionIdentity is the caller's identity when it is a website session, the only kind the AI run routes accept.
 func SessionIdentity(ctx context.Context) (auth.Identity, bool) {
 	id, ok := auth.FromContext(ctx)
@@ -99,7 +122,7 @@ func SessionIdentity(ctx context.Context) (auth.Identity, bool) {
 	return id, ok && id.Method == auth.MethodSession
 }
 
-// aiRunHandler is the one gate for the seven routes: 501 without a service, and only a website session gets through
+// aiRunHandler is the one gate for the ten routes: 501 without a service, and only a website session gets through
 // (a personal token is refused with 403, never reaching the service). It returns nil when it has answered.
 func (s *Server) aiRunHandler(w http.ResponseWriter, r *http.Request) ServerInterface {
 	if s.aiRun == nil {
@@ -160,6 +183,24 @@ func (s *Server) VoteAIRun(w http.ResponseWriter, r *http.Request, id openapi_ty
 	}
 }
 
+func (s *Server) GetAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	if h := s.aiRunHandler(w, r); h != nil {
+		h.GetAIRunReview(w, r, id)
+	}
+}
+
+func (s *Server) PutAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	if h := s.aiRunHandler(w, r); h != nil {
+		h.PutAIRunReview(w, r, id)
+	}
+}
+
+func (s *Server) DismissAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	if h := s.aiRunHandler(w, r); h != nil {
+		h.DismissAIRunReview(w, r, id)
+	}
+}
+
 func (AIRunNotImplemented) write(w http.ResponseWriter) error {
 	notImplemented(w)
 
@@ -187,3 +228,15 @@ func (a AIRunNotImplemented) VisitGetAIRunResultResponse(w http.ResponseWriter) 
 }
 
 func (a AIRunNotImplemented) VisitVoteAIRunResponse(w http.ResponseWriter) error { return a.write(w) }
+
+func (a AIRunNotImplemented) VisitGetAIRunReviewResponse(w http.ResponseWriter) error {
+	return a.write(w)
+}
+
+func (a AIRunNotImplemented) VisitPutAIRunReviewResponse(w http.ResponseWriter) error {
+	return a.write(w)
+}
+
+func (a AIRunNotImplemented) VisitDismissAIRunReviewResponse(w http.ResponseWriter) error {
+	return a.write(w)
+}

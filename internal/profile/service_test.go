@@ -1131,3 +1131,16 @@ func TestWithLimits_CVCooldown(t *testing.T) {
 		}
 	})
 }
+
+// A zero Limits{} in the context (no cooldown, CVExempt false) is not an exemption: stored future dates still block
+// (FR-020).
+func TestWithLimits_ZeroLimitsDoNotExempt(t *testing.T) {
+	f := newFixture(t)
+	f.mustPutCV(completeBody("Go"))
+	f.now = t0.Add(2 * day)
+
+	ctx := WithLimits(context.Background(), limits.Limits{})
+	if _, err := f.svc.PutCV(ctx, f.user, completeBody("Go", "Rust"), SourceForm); err == nil {
+		t.Fatal("PutCV with a zero Limits{} was accepted over stored future dates, want it blocked")
+	}
+}

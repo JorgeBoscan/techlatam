@@ -451,7 +451,7 @@ export interface paths {
         put?: never;
         /**
          * Start this month's AI run on the saved profile (F12).
-         * @description Website session only. Checks consent, the monthly run, the per-user limit and the global budget first; a refusal is an `Error` whose `error.code` is the reason (`used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`). The ranking is built asynchronously; poll `GET /v1/ai-run/{id}`.
+         * @description Website session only. Checks consent, the monthly run, the per-user limit and the global budget first; a refusal is an `Error` whose `error.code` is the reason (`used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`, `not_eligible`, `new_account_cap`). The ranking is built asynchronously; poll `GET /v1/ai-run/{id}`.
          */
         post: operations["startAIRun"];
         delete?: never;
@@ -529,6 +529,44 @@ export interface paths {
         /** Say which list was better, regular, AI or the same. */
         put: operations["voteAIRun"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-run/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The service review prompt for one of the caller's rankings. */
+        get: operations["getAIRunReview"];
+        /**
+         * Send, or edit, the service review of a ranking (1 to 5 stars and an optional comment).
+         * @description Website session only. Admins do not review (403). The review can be edited until the end of the ranking's month; after that it is locked (409 `locked`).
+         */
+        put: operations["putAIRunReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-run/{id}/review/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say "Not now" to the review prompt of a ranking. */
+        post: operations["dismissAIRunReview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -614,6 +652,41 @@ export interface paths {
         put?: never;
         /** Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences, consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts, personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call. Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open while the service is paused. */
         post: operations["adminResetUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/ai-grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Let an account past the AI run eligibility gate, with an optional note. Granting twice is a no-op. Writes admin_audit (`users.ai_grant`) with the note. */
+        put: operations["adminGrantAIRun"];
+        post?: never;
+        /** Take the grant away, with an optional note. Revoking an account with no grant is a no-op. Writes admin_audit (`users.ai_revoke`) with the note. */
+        delete: operations["adminRevokeAIRun"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Service reviews for admins: average and count (all time and this month), the share with a comment, the stars distribution and the newest 20 comments. Aggregates only, never who wrote one. Read-only, so no admin_audit row. */
+        get: operations["getAdminReviews"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -720,6 +793,8 @@ export interface components {
             last_active_at?: string | null;
             saved_count: number;
             applied_count: number;
+            /** @description True when an admin let this account past the AI run eligibility gate. */
+            ai_grant: boolean;
         };
         AdminUserList: {
             items: components["schemas"]["AdminUserRow"][];
@@ -745,6 +820,10 @@ export interface components {
             /** @description Why. Required, 1 to 500 characters after trimming. Written to admin_audit. */
             reason: string;
         };
+        AdminAIGrantRequest: {
+            /** @description Why. Optional */
+            note?: string;
+        };
         AdminBanResult: {
             user: components["schemas"]["AdminUserRow"];
             tokens_revoked: number;
@@ -760,6 +839,10 @@ export interface components {
         AdminMetrics: {
             /** Format: date-time */
             generated_at: string;
+            /** @description Accounts created today (UTC) */
+            signups_today: number;
+            /** @description The `admin.signup_burst_per_day` setting; the overview warns when signups_today is above it. 0 means no warning. */
+            signup_burst_threshold: number;
             /** @enum {string} */
             status: "running" | "paused";
             jobs: {
@@ -862,7 +945,72 @@ export interface components {
             consent: components["schemas"]["AIRunConsent"];
             processor: components["schemas"]["AIRunProcessor"];
             cv: components["schemas"]["AIRunCVState"];
+            eligibility: components["schemas"]["AIRunEligibility"];
+            new_account_cap: components["schemas"]["AIRunNewAccountCap"];
             latest_ranking?: components["schemas"]["AIRunLatest"];
+        };
+        /** @description Whether the caller may start a run. `missing` lists each unmet condition with what the account has and what it needs; it is empty when `eligible` is true. */
+        AIRunEligibility: {
+            eligible: boolean;
+            missing: {
+                /** @enum {string} */
+                condition: "account_age" | "onboarding" | "active_days";
+                have: number;
+                need: number;
+            }[];
+        };
+        /** @description The daily cap on runs by new accounts. When `full` is true a new account cannot start one until `resets_at` (the next UTC midnight). */
+        AIRunNewAccountCap: {
+            full: boolean;
+            /**
+             * Format: date-time
+             * @description Present when `full` is true.
+             */
+            resets_at?: string;
+        };
+        /** @description The review prompt for one ranking. `offer`: ask the caller. `dismissed`: they chose Not now. `sent`: they reviewed it and may still edit it this month. `locked`: the ranking's month has passed, so it is read-only. `none`: no prompt for this caller (an admin, or the ranking is not finished). */
+        ServiceReviewState: {
+            /** @enum {string} */
+            state: "offer" | "dismissed" | "sent" | "locked" | "none";
+            /** @description Present when a review exists. */
+            stars?: number;
+            comment?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ServiceReviewRequest: {
+            stars: number;
+            comment?: string;
+        };
+        /** @description Service reviews as an admin sees them: aggregates and the newest comments. Never who wrote a review: this schema has no user, email or id field (F12; reviews stay private). */
+        AdminReviews: {
+            all_time: components["schemas"]["AdminReviewsAverage"];
+            this_month: components["schemas"]["AdminReviewsAverage"];
+            /** Format: double */
+            with_comment_pct: number;
+            /** @description How many reviews gave each number of stars. */
+            distribution: {
+                1: number;
+                2: number;
+                3: number;
+                4: number;
+                5: number;
+            };
+            /** @description The newest reviews that have a comment, newest first. */
+            latest: {
+                stars: number;
+                comment: string;
+                /** Format: date */
+                date: string;
+            }[];
+        };
+        AdminReviewsAverage: {
+            /**
+             * Format: double
+             * @description 0 when `count` is 0.
+             */
+            average: number;
+            count: number;
         };
         AIRunConsent: {
             granted: boolean;
@@ -1444,7 +1592,7 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description The AI run refused the request. `error.code` is the reason: `used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches` or `running` (403 for `used`, `no_consent` and `cv_cooldown`; 409 for `running` and `no_matches`, on `POST /v1/ai-run` only; 413 a file over 5 MB and 415 a file that is not a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or `forbidden` (403) for a personal token: these routes accept the website session only. A 503 is the shared `AuthUnavailableOrPaused` answer; besides `service_paused` and `auth_unavailable` its `error.code` can be the AI run reasons `paused`, `budget` and `unavailable`. */
+        /** @description The AI run refused the request. `error.code` is the reason: `used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`, `not_eligible` or `new_account_cap` (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible` and `new_account_cap`; 409 for `running` and `no_matches`, on `POST /v1/ai-run` only; 413 a file over 5 MB and 415 a file that is not a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or `forbidden` (403) for a personal token: these routes accept the website session only. A 503 is the shared `AuthUnavailableOrPaused` answer; besides `service_paused` and `auth_unavailable` its `error.code` can be the AI run reasons `paused`, `budget` and `unavailable`. */
         AIRunRefused: {
             headers: {
                 [name: string]: unknown;
@@ -2700,12 +2848,136 @@ export interface operations {
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
+    getAIRunReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prompt state, with the caller's review when there is one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceReviewState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            /** @description There is no such ranking for the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    putAIRunReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The review was saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceReviewState"];
+                };
+            };
+            /** @description The stars are not 1 to 5 or the comment is over 500 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            /** @description There is no such ranking for the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            /** @description The ranking's month has passed, so the review is locked (`error.code` `locked`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    dismissAIRunReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prompt was dismissed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            /** @description There is no such ranking for the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
     adminListUsers: {
         parameters: {
             query?: {
                 status?: "all" | "active" | "waitlist" | "paused" | "banned";
                 /** @description Email prefix, case-insensitive. */
                 q?: string;
+                /** @description Only accounts created in this period (UTC). `today` is the sign-up burst link. */
+                created?: "today";
                 /** @description Opaque cursor for endless scrolling (F9). */
                 cursor?: components["parameters"]["Cursor"];
             };
@@ -2846,6 +3118,87 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminGrantAIRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminAIGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description The account is granted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    adminRevokeAIRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminAIGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description The account is no longer granted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    getAdminReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReviews"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     getAdminMetrics: {

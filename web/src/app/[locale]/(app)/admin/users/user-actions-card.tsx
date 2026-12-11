@@ -8,14 +8,16 @@ import type { Locale } from "@/i18n/locales";
 import type { AdminUserRow } from "@/lib/queries/admin";
 
 import { CARD, H2 } from "../admin-card";
+import type { GrantAction } from "./use-grant-flow";
 import type { RowAction } from "./users-table";
 
 /**
  * AdminUsers.dc.html "User actions" card: a `.tl-card` with a 10 px column, the 18 px `h2`, and a wrapping row of
  * secondary page buttons (gap 8). It acts on the user picked in the table, whose email it shows under the title (the
  * render shows none). Ban takes the render's Pause slot and Unban replaces it on a banned account; Reset 30-day CV
- * limit, Open profile, Pause and Revoke all tokens are not built, so they are not listed. Reset account (no render
- * shows it) is a second button in the same row with the same danger treatment. Picking a row moves focus to the
+ * limit, Open profile, Pause and Revoke all tokens are not built, so they are not listed. Grant AI access (or Revoke AI
+ * access once granted) and Reset account (no render shows either) are two more buttons in the same row, the first a
+ * secondary page button and the second with the danger treatment. Picking a row moves focus to the
  * heading; the button is where focus returns when its dialog closes.
  */
 export function UserActionsCard({
@@ -25,6 +27,7 @@ export function UserActionsCard({
   onFocused,
   onAction,
   onReset,
+  onGrant,
 }: {
   readonly locale: Locale;
   readonly row: AdminUserRow;
@@ -33,6 +36,7 @@ export function UserActionsCard({
   readonly onFocused: () => void;
   readonly onAction: (row: AdminUserRow, action: RowAction, trigger: HTMLElement | null) => void;
   readonly onReset: (row: AdminUserRow, trigger: HTMLElement | null) => void;
+  readonly onGrant: (row: AdminUserRow, action: GrantAction, trigger: HTMLElement | null) => void;
 }): ReactElement {
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -45,6 +49,8 @@ export function UserActionsCard({
   }, [focusRequested, onFocused]);
   const trigger = useRef<HTMLButtonElement>(null);
   const resetTrigger = useRef<HTMLButtonElement>(null);
+  const grantTrigger = useRef<HTMLButtonElement>(null);
+  const grantAction: GrantAction = row.ai_grant ? "revoke" : "grant";
   const action: RowAction = row.status === "banned" ? "unban" : "ban";
   return (
     <section aria-labelledby={titleId} className={CARD}>
@@ -63,6 +69,16 @@ export function UserActionsCard({
             className={`${PAGE_SECONDARY_BUTTON} ${action === "ban" ? "border-danger! text-danger!" : ""}`}
           >
             {t(locale, "admin", action === "ban" ? "users.ban" : "users.unban")}
+          </button>
+          <button
+            ref={grantTrigger}
+            type="button"
+            onClick={() => {
+              onGrant(row, grantAction, grantTrigger.current);
+            }}
+            className={PAGE_SECONDARY_BUTTON}
+          >
+            {t(locale, "admin", grantAction === "grant" ? "users.grant.action" : "users.grant.revoke")}
           </button>
           <button
             ref={resetTrigger}

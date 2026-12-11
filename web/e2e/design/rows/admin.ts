@@ -16,6 +16,22 @@ const variant = (name: string, which: AdminVariant): ScreenState => ({
   },
 });
 
+// More accounts today than the burst threshold: the overview's sign-up burst warning (no render draws it; it is built
+// from the status pill's warning tokens). The default state above is the same page with the warning off.
+const burst: ScreenState = {
+  name: "burst",
+  prepare: async (page: Page): Promise<void> => {
+    await page.goto("/en/admin");
+    await page.evaluate(() => {
+      window.localStorage.setItem("tl.e2eRole", "admin");
+      window.sessionStorage.setItem("tl.mockAdminMetrics", "burst");
+    });
+    await page.reload();
+    await expect(page.getByTestId("signup-burst")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+  },
+};
+
 const row: ScreenRow = {
   screen: "admin",
   design: "Admin.dc.html",
@@ -33,6 +49,7 @@ const row: ScreenRow = {
     variant("noAws", "no-aws"),
     variant("paused", "paused"),
     variant("error", "error"),
+    burst,
     {
       name: "acctOpen",
       prepare: async (page: Page): Promise<void> => {

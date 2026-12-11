@@ -160,13 +160,19 @@ func (q *Queries) RevokeToken(ctx context.Context, arg RevokeTokenParams) (int64
 }
 
 const touchToken = `-- name: TouchToken :exec
-UPDATE api_tokens
-SET last_used_at = now()
-WHERE id = $1
-  AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')
+WITH t AS (
+    UPDATE api_tokens
+    SET last_used_at = now()
+    WHERE id = $1
+      AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')
+    RETURNING user_id
+)
+INSERT INTO user_active_days (user_id, day)
+SELECT user_id, (now() AT TIME ZONE 'UTC')::date FROM t
+ON CONFLICT DO NOTHING
 `
 
-// TouchToken records a use, at most once a minute per token.
+// TouchToken records a use, at most once a minute per token, and the owner's active day (UTC) once a day.
 func (q *Queries) TouchToken(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, touchToken, id)
 	return err

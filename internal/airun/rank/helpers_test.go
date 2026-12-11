@@ -71,6 +71,7 @@ type fakeProfiles struct {
 
 // fakeInvoker records the ids; with run set it runs the ranking at once, in the caller's goroutine.
 type fakeInvoker struct {
+	mu  sync.Mutex
 	ids []string
 	run func(ctx context.Context, id string) error
 	err error
@@ -167,7 +168,9 @@ func (f *fakeMatches) List(_ context.Context, _ uuid.UUID, q jobs.Query) (jobs.P
 func (f *fakeProfiles) Get(context.Context, uuid.UUID) (profile.Result, error) { return f.res, f.err }
 
 func (f *fakeInvoker) Start(ctx context.Context, id string) error {
+	f.mu.Lock()
 	f.ids = append(f.ids, id)
+	f.mu.Unlock()
 
 	if f.err != nil {
 		return f.err
@@ -181,6 +184,14 @@ func (f *fakeInvoker) Start(ctx context.Context, id string) error {
 }
 
 func newEnv(t *testing.T) *env {
+	t.Helper()
+
+	return newEnvWithPolicy(
+		t, limits.NewPolicy(10, 200).WithAIRunsPerMonth(1).WithCVCooldown(30*24*time.Hour, 24*time.Hour),
+	)
+}
+
+func newEnvWithPolicy(t *testing.T, policy limits.Policy) *env {
 	t.Helper()
 
 	pool, err := pgxpool.New(context.Background(), testdb.Migrated(t))
@@ -219,7 +230,7 @@ func newEnv(t *testing.T) *env {
 		Profiles:    e.profiles,
 		Invoker:     e.invoker,
 		Validator:   validator,
-		Policy:      limits.NewPolicy(10, 200).WithAIRunsPerMonth(1).WithCVCooldown(30*24*time.Hour, 24*time.Hour),
+		Policy:      policy,
 		RankTimeout: time.Second,
 		Log:         slog.New(slog.NewJSONHandler(e.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Now:         func() time.Time { return e.now },
@@ -233,6 +244,8 @@ func sampleAI() settings.AI {
 	return settings.AI{
 		Model:            modelID,
 		PriceCeilingPerM: settings.AIPrice{Input: 0.10, Output: 0.50},
+		Eligibility:      &settings.AIEligibility{MinAccountDays: 7, MinActiveDays: 2},
+		NewAccounts:      &settings.AINewAccounts{AgeDays: 30, DailyRuns: 3},
 		Models: []settings.AIModel{
 			{
 				ID:      modelID,
@@ -259,13 +272,33 @@ func (e *env) item(title string) jobs.Item {
 	}
 }
 
+// addUser is an account that is past the AI run's eligibility gate and cap through a grant, so the tests of the run
+// itself need not set a profile and active days up. The gate's own tests use addPlainUser.
 func (e *env) addUser(externalID string, admin bool) user {
 	e.t.Helper()
 
+	u := e.addPlainUser(externalID, admin, e.now.AddDate(0, 0, -365))
+	if _, err := e.pool.Exec(context.Background(), "INSERT INTO ai_grants (user_id) VALUES ($1)", u.id); err != nil {
+		e.t.Fatal(err)
+	}
+
+	return u
+}
+
+// addPlainUser is an account created at createdAt with no grant, no profile and no active days.
+func (e *env) addPlainUser(externalID string, admin bool, createdAt time.Time) user {
+	e.t.Helper()
+
 	u := user{id: uuid.New(), externalID: externalID, admin: admin}
-	if _, err := e.pool.Exec(context.Background(),
-		"INSERT INTO users (id, cognito_sub, email, status, locale) VALUES ($1, $2, $3, 'active', 'es')",
-		u.id, "sub-"+u.id.String(), u.id.String()+"@example.test"); err != nil {
+	if _, err := e.pool.Exec(
+		context.Background(),
+		"INSERT INTO users (id, cognito_sub, email, status, locale, created_at)"+
+			" VALUES ($1, $2, $3, 'active', 'es', $4)",
+		u.id,
+		"sub-"+u.id.String(),
+		u.id.String()+"@example.test",
+		createdAt,
+	); err != nil {
 		e.t.Fatal(err)
 	}
 

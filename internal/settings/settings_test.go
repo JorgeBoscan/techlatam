@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"slices"
@@ -10,6 +11,10 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
+
+// abuseKeys are the two ai sub-blocks the abuse controls read; every ai block has them.
+const abuseKeys = "  eligibility: {min_account_days: 7, min_active_days: 2}\n" +
+	"  new_accounts: {age_days: 30, daily_runs: 20}\n"
 
 // withGlobalExtra is the sample set with extra YAML appended to settings/global.yaml.
 func withGlobalExtra(t *testing.T, extra string) fstest.MapFS {
@@ -145,7 +150,7 @@ func TestAI_TheLoadRefusesWhatBreaksTheRules(t *testing.T) {
 			"\n      price_per_m: {input: " + in + ", output: " + out + "}\n      consent_text_version: v1\n"
 	}
 	ok := "[{slug: a, name: A}]"
-	head := "ai:\n  price_ceiling_per_m: {input: 0.10, output: 0.50}\n"
+	head := "ai:\n  price_ceiling_per_m: {input: 0.10, output: 0.50}\n" + abuseKeys
 
 	cases := []struct{ name, yaml, wantPath string }{
 		{"a model that is not in models", head + "  model: x/missing\n  models:\n" + entry("x/y", "0.1", "0.5", ok),
@@ -174,5 +179,88 @@ func TestAI_TheLoadRefusesWhatBreaksTheRules(t *testing.T) {
 	good := head + "  model: x/y\n  models:\n" + entry("x/y", "0.1", "0.5", ok)
 	if _, err := load(t, withAIBlock(t, good)); err != nil {
 		t.Fatalf("a valid ai block was refused: %v", err)
+	}
+}
+
+// The start values come from the sample file, never from code (C-006).
+func TestAbuseControls_SampleCarriesTheStartValues(t *testing.T) {
+	g := mustLoad(t, os.DirFS(sampleDir)).Global
+
+	if g.AI.Eligibility == nil || *g.AI.Eligibility != (settings.AIEligibility{MinAccountDays: 7, MinActiveDays: 2}) {
+		t.Errorf("eligibility = %+v, want 7 days and 2 active days", g.AI.Eligibility)
+	}
+
+	if g.AI.NewAccounts == nil || *g.AI.NewAccounts != (settings.AINewAccounts{AgeDays: 30, DailyRuns: 20}) {
+		t.Errorf("new_accounts = %+v, want 30 days and 20 runs", g.AI.NewAccounts)
+	}
+
+	if g.Admin.SignupBurstPerDay != 25 {
+		t.Errorf("signup_burst_per_day = %d, want 25", g.Admin.SignupBurstPerDay)
+	}
+}
+
+func TestAbuseControls_TheLoadRefusesWhatIsMissingOrOutOfRange(t *testing.T) {
+	head := "ai:\n  price_ceiling_per_m: {input: 0.10, output: 0.50}\n  model: x/y\n"
+	models := "  models:\n    - {id: x/y, maker: M, display: D, hosts: [{slug: a, name: A}], " +
+		"price_per_m: {input: 0.1, output: 0.5}, consent_text_version: v1}\n"
+	elig := "  eligibility: {min_account_days: 7, min_active_days: 2}\n"
+	caps := "  new_accounts: {age_days: 30, daily_runs: 20}\n"
+
+	cases := map[string]string{
+		"a negative account age":  head + "  eligibility: {min_account_days: -1, min_active_days: 2}\n" + caps + models,
+		"a negative active days":  head + "  eligibility: {min_account_days: 7, min_active_days: -1}\n" + caps + models,
+		"a negative new-acct age": head + elig + "  new_accounts: {age_days: -1, daily_runs: 20}\n" + models,
+		"zero daily runs":         head + elig + "  new_accounts: {age_days: 30, daily_runs: 0}\n" + models,
+	}
+
+	for name, yaml := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := load(t, withAIBlock(t, yaml)); err == nil {
+				t.Fatal("the set loaded, want it refused")
+			}
+		})
+	}
+
+	if _, err := load(t, withAIBlock(t, head+elig+caps+models)); err != nil {
+		t.Fatalf("a valid block was refused: %v", err)
+	}
+
+	if _, err := load(t, withGlobalExtra(t, "admin: {signup_burst_per_day: -1}\n")); err == nil {
+		t.Error("a negative signup_burst_per_day loaded, want it refused")
+	}
+}
+
+// A set stored by 1.1.0 has an ai block without the abuse-control keys. It must load, activate and decode again, with
+// both keys absent (nil, not zero values), so the guard can fail closed on them.
+func TestAbuseControls_AnEarlierReleasesAIBlockLoadsWithTheKeysAbsent(t *testing.T) {
+	old := "ai:\n  price_ceiling_per_m: {input: 0.10, output: 0.50}\n  model: x/y\n" +
+		"  models:\n    - {id: x/y, maker: M, display: D, hosts: [{slug: a, name: A}], " +
+		"price_per_m: {input: 0.1, output: 0.5}, consent_text_version: v1}\n"
+	files := withAIBlock(t, old)
+
+	set := mustLoad(t, files)
+	if set.Global.AI.Eligibility != nil || set.Global.AI.NewAccounts != nil {
+		t.Fatalf(
+			"Load: eligibility %v, new_accounts %v; want both absent",
+			set.Global.AI.Eligibility,
+			set.Global.AI.NewAccounts,
+		)
+	}
+
+	st, _ := storeFor(t)
+	ctx := context.Background()
+
+	if _, err := st.Activate(ctx, files, "local:test", "cli:test", "settings.load"); err != nil {
+		t.Fatalf("Activate: %v", err)
+	}
+
+	active, _, err := st.Active(ctx)
+	if err != nil {
+		t.Fatalf("Active: %v", err)
+	}
+
+	if _, ok := active.Global.AI.ActiveModel(); !ok || active.Global.AI.Eligibility != nil ||
+		active.Global.AI.NewAccounts != nil {
+		t.Errorf("Active: ai = %+v; want the model and both keys absent", active.Global.AI)
 	}
 }

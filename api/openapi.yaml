@@ -75,7 +75,7 @@ components:
       type: object
       additionalProperties: false
       description: One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
-      required: [id, email, status, signed_up_at, saved_count, applied_count]
+      required: [id, email, status, signed_up_at, saved_count, applied_count, ai_grant]
       properties:
         id: { type: string, format: uuid }
         email: { type: string }
@@ -84,6 +84,7 @@ components:
         last_active_at: { type: string, format: date-time, nullable: true, x-omitempty: false, description: null until the account used the website. }
         saved_count: { type: integer, minimum: 0 }
         applied_count: { type: integer, minimum: 0 }
+        ai_grant: { type: boolean, description: True when an admin let this account past the AI run eligibility gate. }
     AdminUserList:
       type: object
       additionalProperties: false
@@ -127,6 +128,11 @@ components:
           type: string
           maxLength: 500
           description: Why. Required, 1 to 500 characters after trimming. Written to admin_audit.
+    AdminAIGrantRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        note: { type: string, maxLength: 200, description: Why. Optional, at most 200 characters. Written to admin_audit. }
     AdminBanResult:
       type: object
       additionalProperties: false
@@ -155,9 +161,15 @@ components:
       type: object
       additionalProperties: false
       required: [generated_at, status, jobs, users, weekly_active, ai_budget, aws_spend, service_rating,
-                 job_reports, parse_unknown_pct, review_queue, sources, cost_by_day, usage_by_day]
+                 job_reports, parse_unknown_pct, review_queue, sources, cost_by_day, usage_by_day, signups_today,
+                 signup_burst_threshold]
       properties:
         generated_at: { type: string, format: date-time }
+        signups_today: { type: integer, minimum: 0, description: Accounts created today (UTC), deleted ones left out. }
+        signup_burst_threshold:
+          type: integer
+          minimum: 0
+          description: The `admin.signup_burst_per_day` setting; the overview warns when signups_today is above it. 0 means no warning.
         status: { type: string, enum: [running, paused] }
         jobs:
           type: object
@@ -287,7 +299,7 @@ components:
     AIRunState:
       type: object
       additionalProperties: false
-      required: [state, used, resets_on, consent, processor, cv]
+      required: [state, used, resets_on, consent, processor, cv, eligibility, new_account_cap]
       properties:
         state: { type: string, enum: [available, used, paused, running, failed, unavailable, no_matches] }
         used: { type: integer, minimum: 0 }
@@ -301,7 +313,100 @@ components:
         consent: { $ref: '#/components/schemas/AIRunConsent' }
         processor: { $ref: '#/components/schemas/AIRunProcessor' }
         cv: { $ref: '#/components/schemas/AIRunCVState' }
+        eligibility: { $ref: '#/components/schemas/AIRunEligibility' }
+        new_account_cap: { $ref: '#/components/schemas/AIRunNewAccountCap' }
         latest_ranking: { $ref: '#/components/schemas/AIRunLatest' }
+    AIRunEligibility:
+      type: object
+      additionalProperties: false
+      required: [eligible, missing]
+      description: >-
+        Whether the caller may start a run. `missing` lists each unmet condition with what the account has and what it
+        needs; it is empty when `eligible` is true.
+      properties:
+        eligible: { type: boolean }
+        missing:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [condition, have, need]
+            properties:
+              condition: { type: string, enum: [account_age, onboarding, active_days] }
+              have: { type: integer, minimum: 0 }
+              need: { type: integer, minimum: 0 }
+    AIRunNewAccountCap:
+      type: object
+      additionalProperties: false
+      required: [full]
+      description: >-
+        The daily cap on runs by new accounts. When `full` is true a new account cannot start one until `resets_at`
+        (the next UTC midnight).
+      properties:
+        full: { type: boolean }
+        resets_at: { type: string, format: date-time, description: Present when `full` is true. }
+    ServiceReviewState:
+      type: object
+      additionalProperties: false
+      required: [state]
+      description: >-
+        The review prompt for one ranking. `offer`: ask the caller. `dismissed`: they chose Not now. `sent`: they
+        reviewed it and may still edit it this month. `locked`: the ranking's month has passed, so it is read-only.
+        `none`: no prompt for this caller (an admin, or the ranking is not finished).
+      properties:
+        state: { type: string, enum: [offer, dismissed, sent, locked, none] }
+        stars: { type: integer, minimum: 1, maximum: 5, description: Present when a review exists. }
+        comment: { type: string, maxLength: 500 }
+        updated_at: { type: string, format: date-time }
+    ServiceReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [stars]
+      properties:
+        stars: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, maxLength: 500 }
+    AdminReviews:
+      type: object
+      additionalProperties: false
+      required: [all_time, this_month, with_comment_pct, distribution, latest]
+      description: >-
+        Service reviews as an admin sees them: aggregates and the newest comments. Never who wrote a review: this
+        schema has no user, email or id field (F12; reviews stay private).
+      properties:
+        all_time: { $ref: '#/components/schemas/AdminReviewsAverage' }
+        this_month: { $ref: '#/components/schemas/AdminReviewsAverage' }
+        with_comment_pct: { type: number, format: double, minimum: 0, maximum: 100 }
+        distribution:
+          type: object
+          additionalProperties: false
+          description: How many reviews gave each number of stars.
+          required: ['1', '2', '3', '4', '5']
+          properties:
+            '1': { type: integer, minimum: 0 }
+            '2': { type: integer, minimum: 0 }
+            '3': { type: integer, minimum: 0 }
+            '4': { type: integer, minimum: 0 }
+            '5': { type: integer, minimum: 0 }
+        latest:
+          type: array
+          maxItems: 20
+          description: The newest reviews that have a comment, newest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [stars, comment, date]
+            properties:
+              stars: { type: integer, minimum: 1, maximum: 5 }
+              comment: { type: string, maxLength: 500 }
+              date: { type: string, format: date }
+    AdminReviewsAverage:
+      type: object
+      additionalProperties: false
+      required: [average, count]
+      properties:
+        average: { type: number, format: double, minimum: 0, maximum: 5, description: 0 when `count` is 0. }
+        count: { type: integer, minimum: 0 }
     AIRunConsent:
       type: object
       additionalProperties: false
@@ -992,8 +1097,9 @@ components:
       description: >-
         The AI run refused the request. `error.code` is the reason: `used`,
         `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`,
-        `unavailable`, `no_matches` or `running` (403 for `used`, `no_consent`
-        and `cv_cooldown`; 409 for `running` and `no_matches`, on
+        `unavailable`, `no_matches`, `running`, `not_eligible` or `new_account_cap`
+        (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible` and
+        `new_account_cap`; 409 for `running` and `no_matches`, on
         `POST /v1/ai-run` only; 413 a file over 5 MB and 415 a file that is not
         a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or
         `forbidden` (403) for a personal token: these routes accept the website
@@ -2046,7 +2152,7 @@ paths:
         limit and the global budget first; a refusal is an `Error` whose
         `error.code` is the reason (`used`, `paused`, `budget`, `no_consent`,
         `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`,
-        `running`). The ranking is built asynchronously; poll
+        `running`, `not_eligible`, `new_account_cap`). The ranking is built asynchronously; poll
         `GET /v1/ai-run/{id}`.
       security: [{ cognitoSession: [] }]
       responses:
@@ -2186,6 +2292,87 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
+  /v1/ai-run/{id}/review:
+    get:
+      tags: [ai]
+      operationId: getAIRunReview
+      summary: The service review prompt for one of the caller's rankings.
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The prompt state, with the caller's review when there is one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceReviewState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '404':
+          description: There is no such ranking for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+    put:
+      tags: [ai]
+      operationId: putAIRunReview
+      summary: Send, or edit, the service review of a ranking (1 to 5 stars and an optional comment).
+      description: >-
+        Website session only. Admins do not review (403). The review can be edited until the end of the ranking's month;
+        after that it is locked (409 `locked`).
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceReviewRequest' }
+      responses:
+        '200':
+          description: The review was saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceReviewState' }
+        '400':
+          description: The stars are not 1 to 5 or the comment is over 500 characters.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '404':
+          description: There is no such ranking for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: The ranking's month has passed, so the review is locked (`error.code` `locked`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/ai-run/{id}/review/dismiss:
+    post:
+      tags: [ai]
+      operationId: dismissAIRunReview
+      summary: Say "Not now" to the review prompt of a ranking.
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: The prompt was dismissed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '404':
+          description: There is no such ranking for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
   # ─── 5. admin (F11) ───────────────────────────────────────────────────────
   /v1/admin/users:
     get:
@@ -2204,6 +2391,10 @@ paths:
           in: query
           description: Email prefix, case-insensitive.
           schema: { type: string, maxLength: 254 }
+        - name: created
+          in: query
+          description: Only accounts created in this period (UTC). `today` is the sign-up burst link.
+          schema: { type: string, enum: [today] }
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
@@ -2326,6 +2517,66 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/users/{id}/ai-grant:
+    put:
+      tags: [admin]
+      operationId: adminGrantAIRun
+      summary: >-
+        Let an account past the AI run eligibility gate, with an optional note. Granting twice is a no-op. Writes
+        admin_audit (`users.ai_grant`) with the note.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminAIGrantRequest' }
+      responses:
+        '204': { description: The account is granted. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+    delete:
+      tags: [admin]
+      operationId: adminRevokeAIRun
+      summary: >-
+        Take the grant away, with an optional note. Revoking an account with no grant is a no-op. Writes admin_audit
+        (`users.ai_revoke`) with the note.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminAIGrantRequest' }
+      responses:
+        '204': { description: The account is no longer granted. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/admin/reviews:
+    get:
+      tags: [admin]
+      operationId: getAdminReviews
+      summary: >-
+        Service reviews for admins: average and count (all time and this month), the share with a comment, the stars
+        distribution and the newest 20 comments. Aggregates only, never who wrote one. Read-only, so no admin_audit row.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '200':
+          description: The figures.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminReviews' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   /v1/admin/metrics:
     get:

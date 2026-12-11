@@ -160,6 +160,23 @@
       "keptList": "La cuenta y el inicio de sesión, el rol y el estado.",
       "confirmLabel": "Escribe el correo para confirmar",
       "confirm": "Restablecer"
+    },
+    "createdToday": "Creadas hoy",
+    "filtersLabel": "Otros filtros",
+    "grant": {
+      "action": "Dar acceso a la IA",
+      "revoke": "Quitar acceso a la IA",
+      "marker": "IA concedida",
+      "title": "¿Dar acceso a la IA a {email}?",
+      "revokeTitle": "¿Quitar el acceso a la IA a {email}?",
+      "body": "Podrá iniciar la ejecución mensual con IA sin cumplir las condiciones de antigüedad y actividad de la cuenta.",
+      "revokeBody": "Las condiciones de antigüedad y actividad de la cuenta vuelven a aplicarle.",
+      "note": "Nota (opcional)",
+      "noteHint": "Hasta 200 caracteres. Se guarda en el registro de auditoría.",
+      "confirm": "Dar acceso",
+      "confirmRevoke": "Quitar acceso",
+      "granted": "{email} ya puede usar el ranking con IA.",
+      "revoked": "{email} ya no tiene acceso a la IA concedido."
     }
   },
   "navReports": "Reportes de empleos",
@@ -215,5 +232,37 @@
       "eligibility": "Elegibilidad",
       "score": "Puntaje"
     }
+  },
+  "navReviews": "Reseñas del servicio",
+  "reviews": {
+    "title": "Reseñas del servicio",
+    "loading": "Cargando reseñas…",
+    "average": "Promedio",
+    "thisMonth": "Este mes",
+    "outOf": "{average} / 5",
+    "count": {
+      "one": "{count} reseña",
+      "other": "{count} reseñas"
+    },
+    "withComments": "Con comentarios",
+    "percent": "{value}%",
+    "distribution": "Distribución",
+    "stars": {
+      "one": "{count} estrella",
+      "other": "{count} estrellas"
+    },
+    "latest": "Últimos comentarios",
+    "starsDate": "{stars} · {date}",
+    "empty": "Aún no hay reseñas.",
+    "emptyComments": "Aún no hay comentarios.",
+    "error": {
+      "heading": "No pudimos cargar las reseñas",
+      "body": "Inténtalo de nuevo en un momento.",
+      "retry": "Reintentar"
+    }
+  },
+  "burst": {
+    "warning": "Hoy se crearon {count} cuentas, por encima del nivel de alerta de {threshold}.",
+    "link": "Ver las cuentas nuevas de hoy"
   }
 }

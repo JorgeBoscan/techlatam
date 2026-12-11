@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"time"
@@ -18,6 +19,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AIRunEligibilityMissingCondition.
+const (
+	AccountAge AIRunEligibilityMissingCondition = "account_age"
+	ActiveDays AIRunEligibilityMissingCondition = "active_days"
+	Onboarding AIRunEligibilityMissingCondition = "onboarding"
+)
+
+// Valid indicates whether the value is a known member of the AIRunEligibilityMissingCondition enum.
+func (e AIRunEligibilityMissingCondition) Valid() bool {
+	switch e {
+	case AccountAge:
+		return true
+	case ActiveDays:
+		return true
+	case Onboarding:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for AIRunLatestStatus.
 const (
@@ -495,13 +517,13 @@ func (e KitItemKind) Valid() bool {
 
 // Defines values for OAuthClientTokenEndpointAuthMethod.
 const (
-	None OAuthClientTokenEndpointAuthMethod = "none"
+	OAuthClientTokenEndpointAuthMethodNone OAuthClientTokenEndpointAuthMethod = "none"
 )
 
 // Valid indicates whether the value is a known member of the OAuthClientTokenEndpointAuthMethod enum.
 func (e OAuthClientTokenEndpointAuthMethod) Valid() bool {
 	switch e {
-	case None:
+	case OAuthClientTokenEndpointAuthMethodNone:
 		return true
 	default:
 		return false
@@ -598,6 +620,33 @@ func (e ReportResolveOutcome) Valid() bool {
 	case ReportResolveOutcomeNotAProblem:
 		return true
 	case ReportResolveOutcomeResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServiceReviewStateState.
+const (
+	ServiceReviewStateStateDismissed ServiceReviewStateState = "dismissed"
+	ServiceReviewStateStateLocked    ServiceReviewStateState = "locked"
+	ServiceReviewStateStateNone      ServiceReviewStateState = "none"
+	ServiceReviewStateStateOffer     ServiceReviewStateState = "offer"
+	ServiceReviewStateStateSent      ServiceReviewStateState = "sent"
+)
+
+// Valid indicates whether the value is a known member of the ServiceReviewStateState enum.
+func (e ServiceReviewStateState) Valid() bool {
+	switch e {
+	case ServiceReviewStateStateDismissed:
+		return true
+	case ServiceReviewStateStateLocked:
+		return true
+	case ServiceReviewStateStateNone:
+		return true
+	case ServiceReviewStateStateOffer:
+		return true
+	case ServiceReviewStateStateSent:
 		return true
 	default:
 		return false
@@ -781,6 +830,21 @@ func (e AdminListUsersParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for AdminListUsersParamsCreated.
+const (
+	Today AdminListUsersParamsCreated = "today"
+)
+
+// Valid indicates whether the value is a known member of the AdminListUsersParamsCreated enum.
+func (e AdminListUsersParamsCreated) Valid() bool {
+	switch e {
+	case Today:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListJobsParamsStatus.
 const (
 	ListJobsParamsStatusAll   ListJobsParamsStatus = "all"
@@ -922,6 +986,19 @@ type AIRunConsent struct {
 	TextVersion *string `json:"text_version,omitempty"`
 }
 
+// AIRunEligibility Whether the caller may start a run. `missing` lists each unmet condition with what the account has and what it needs; it is empty when `eligible` is true.
+type AIRunEligibility struct {
+	Eligible bool `json:"eligible"`
+	Missing  []struct {
+		Condition AIRunEligibilityMissingCondition `json:"condition"`
+		Have      int                              `json:"have"`
+		Need      int                              `json:"need"`
+	} `json:"missing"`
+}
+
+// AIRunEligibilityMissingCondition defines model for AIRunEligibility.Missing.Condition.
+type AIRunEligibilityMissingCondition string
+
 // AIRunLatest defines model for AIRunLatest.
 type AIRunLatest struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -932,6 +1009,14 @@ type AIRunLatest struct {
 
 // AIRunLatestStatus defines model for AIRunLatest.Status.
 type AIRunLatestStatus string
+
+// AIRunNewAccountCap The daily cap on runs by new accounts. When `full` is true a new account cannot start one until `resets_at` (the next UTC midnight).
+type AIRunNewAccountCap struct {
+	Full bool `json:"full"`
+
+	// ResetsAt Present when `full` is true.
+	ResetsAt *time.Time `json:"resets_at,omitempty"`
+}
 
 // AIRunProcessor Who processes the CV, from the model's settings entry, for the consent card.
 type AIRunProcessor struct {
@@ -976,12 +1061,18 @@ type AIRunStarted struct {
 
 // AIRunState defines model for AIRunState.
 type AIRunState struct {
-	Consent       AIRunConsent `json:"consent"`
-	Cv            AIRunCVState `json:"cv"`
-	LatestRanking *AIRunLatest `json:"latest_ranking,omitempty"`
+	Consent AIRunConsent `json:"consent"`
+	Cv      AIRunCVState `json:"cv"`
+
+	// Eligibility Whether the caller may start a run. `missing` lists each unmet condition with what the account has and what it needs; it is empty when `eligible` is true.
+	Eligibility   AIRunEligibility `json:"eligibility"`
+	LatestRanking *AIRunLatest     `json:"latest_ranking,omitempty"`
 
 	// Limit Runs allowed per month. Absent means no per-user limit (an admin): the page shows no "of N", and this is never 0.
 	Limit *int `json:"limit,omitempty"`
+
+	// NewAccountCap The daily cap on runs by new accounts. When `full` is true a new account cannot start one until `resets_at` (the next UTC midnight).
+	NewAccountCap AIRunNewAccountCap `json:"new_account_cap"`
 
 	// Processor Who processes the CV, from the model's settings entry, for the consent card.
 	Processor AIRunProcessor     `json:"processor"`
@@ -1020,6 +1111,12 @@ type AddedJobsUsage struct {
 
 	// TotalLimit The total limit; null for an admin (no limit).
 	TotalLimit *int `json:"total_limit"`
+}
+
+// AdminAIGrantRequest defines model for AdminAIGrantRequest.
+type AdminAIGrantRequest struct {
+	// Note Why. Optional
+	Note *string `json:"note,omitempty"`
 }
 
 // AdminBanResult defines model for AdminBanResult.
@@ -1071,8 +1168,14 @@ type AdminMetrics struct {
 		Average *float64 `json:"average"`
 		Reviews int      `json:"reviews"`
 	} `json:"service_rating"`
-	Sources []AdminSourceRun   `json:"sources"`
-	Status  AdminMetricsStatus `json:"status"`
+
+	// SignupBurstThreshold The `admin.signup_burst_per_day` setting; the overview warns when signups_today is above it. 0 means no warning.
+	SignupBurstThreshold int `json:"signup_burst_threshold"`
+
+	// SignupsToday Accounts created today (UTC)
+	SignupsToday int                `json:"signups_today"`
+	Sources      []AdminSourceRun   `json:"sources"`
+	Status       AdminMetricsStatus `json:"status"`
 
 	// UsageByDay Thirty points, oldest first, zero-filled.
 	UsageByDay []AdminUsageDay `json:"usage_by_day"`
@@ -1125,6 +1228,36 @@ type AdminReportList struct {
 type AdminResetResult struct {
 	// User One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
 	User AdminUserRow `json:"user"`
+}
+
+// AdminReviews Service reviews as an admin sees them: aggregates and the newest comments. Never who wrote a review: this schema has no user, email or id field (F12; reviews stay private).
+type AdminReviews struct {
+	AllTime AdminReviewsAverage `json:"all_time"`
+
+	// Distribution How many reviews gave each number of stars.
+	Distribution struct {
+		N1 int `json:"1"`
+		N2 int `json:"2"`
+		N3 int `json:"3"`
+		N4 int `json:"4"`
+		N5 int `json:"5"`
+	} `json:"distribution"`
+
+	// Latest The newest reviews that have a comment, newest first.
+	Latest []struct {
+		Comment string             `json:"comment"`
+		Date    openapi_types.Date `json:"date"`
+		Stars   int                `json:"stars"`
+	} `json:"latest"`
+	ThisMonth      AdminReviewsAverage `json:"this_month"`
+	WithCommentPct float64             `json:"with_comment_pct"`
+}
+
+// AdminReviewsAverage defines model for AdminReviewsAverage.
+type AdminReviewsAverage struct {
+	// Average 0 when `count` is 0.
+	Average float64 `json:"average"`
+	Count   int     `json:"count"`
 }
 
 // AdminSourceRun defines model for AdminSourceRun.
@@ -1184,6 +1317,8 @@ type AdminUserReason struct {
 
 // AdminUserRow One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
 type AdminUserRow struct {
+	// AiGrant True when an admin let this account past the AI run eligibility gate.
+	AiGrant      bool               `json:"ai_grant"`
 	AppliedCount int                `json:"applied_count"`
 	Email        string             `json:"email"`
 	Id           openapi_types.UUID `json:"id"`
@@ -1559,6 +1694,25 @@ type ReportResolve struct {
 // ReportResolveOutcome defines model for ReportResolve.Outcome.
 type ReportResolveOutcome string
 
+// ServiceReviewRequest defines model for ServiceReviewRequest.
+type ServiceReviewRequest struct {
+	Comment *string `json:"comment,omitempty"`
+	Stars   int     `json:"stars"`
+}
+
+// ServiceReviewState The review prompt for one ranking. `offer`: ask the caller. `dismissed`: they chose Not now. `sent`: they reviewed it and may still edit it this month. `locked`: the ranking's month has passed, so it is read-only. `none`: no prompt for this caller (an admin, or the ranking is not finished).
+type ServiceReviewState struct {
+	Comment *string `json:"comment,omitempty"`
+
+	// Stars Present when a review exists.
+	Stars     *int                    `json:"stars,omitempty"`
+	State     ServiceReviewStateState `json:"state"`
+	UpdatedAt *time.Time              `json:"updated_at,omitempty"`
+}
+
+// ServiceReviewStateState defines model for ServiceReviewState.State.
+type ServiceReviewStateState string
+
 // Session The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values.
 type Session struct {
 	Email  openapi_types.Email `json:"email"`
@@ -1711,12 +1865,18 @@ type AdminListUsersParams struct {
 	// Q Email prefix, case-insensitive.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
+	// Created Only accounts created in this period (UTC). `today` is the sign-up burst link.
+	Created *AdminListUsersParamsCreated `form:"created,omitempty" json:"created,omitempty"`
+
 	// Cursor Opaque cursor for endless scrolling (F9).
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // AdminListUsersParamsStatus defines parameters for AdminListUsers.
 type AdminListUsersParamsStatus string
+
+// AdminListUsersParamsCreated defines parameters for AdminListUsers.
+type AdminListUsersParamsCreated string
 
 // AdminSuggestUserEmailsParams defines parameters for AdminSuggestUserEmails.
 type AdminSuggestUserEmailsParams struct {
@@ -1843,6 +2003,12 @@ type OauthTokenFormdataBody struct {
 // AdminResolveReportsJSONRequestBody defines body for AdminResolveReports for application/json ContentType.
 type AdminResolveReportsJSONRequestBody = ReportResolve
 
+// AdminRevokeAIRunJSONRequestBody defines body for AdminRevokeAIRun for application/json ContentType.
+type AdminRevokeAIRunJSONRequestBody = AdminAIGrantRequest
+
+// AdminGrantAIRunJSONRequestBody defines body for AdminGrantAIRun for application/json ContentType.
+type AdminGrantAIRunJSONRequestBody = AdminAIGrantRequest
+
 // AdminBanUserJSONRequestBody defines body for AdminBanUser for application/json ContentType.
 type AdminBanUserJSONRequestBody = AdminUserReason
 
@@ -1851,6 +2017,9 @@ type AdminUnbanUserJSONRequestBody = AdminUserReason
 
 // ReadAIRunCVMultipartRequestBody defines body for ReadAIRunCV for multipart/form-data ContentType.
 type ReadAIRunCVMultipartRequestBody ReadAIRunCVMultipartBody
+
+// PutAIRunReviewJSONRequestBody defines body for PutAIRunReview for application/json ContentType.
+type PutAIRunReviewJSONRequestBody = ServiceReviewRequest
 
 // VoteAIRunJSONRequestBody defines body for VoteAIRun for application/json ContentType.
 type VoteAIRunJSONRequestBody = AIRunVoteRequest
@@ -1902,6 +2071,9 @@ type ServerInterface interface {
 	// AdminResolveReports Close every open report on a job as resolved or not a problem. Writes `admin_audit` in the same transaction. Admin session only.
 	// (POST /v1/admin/reports/{job_id}/resolve)
 	AdminResolveReports(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// GetAdminReviews Service reviews for admins: average and count (all time and this month), the share with a comment, the stars distribution and the newest 20 comments. Aggregates only, never who wrote one. Read-only, so no admin_audit row.
+	// (GET /v1/admin/reviews)
+	GetAdminReviews(w http.ResponseWriter, r *http.Request)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(w http.ResponseWriter, r *http.Request)
@@ -1911,6 +2083,12 @@ type ServerInterface interface {
 	// AdminSuggestUserEmails Email suggestions for the search box: a case-insensitive prefix of at least 2 characters, at most 10 results (configurable), ids and emails only. Rate limited per admin. Every call writes admin_audit (`users.suggest`). It stays open while the service is paused.
 	// (GET /v1/admin/users/suggest)
 	AdminSuggestUserEmails(w http.ResponseWriter, r *http.Request, params AdminSuggestUserEmailsParams)
+	// AdminRevokeAIRun Take the grant away, with an optional note. Revoking an account with no grant is a no-op. Writes admin_audit (`users.ai_revoke`) with the note.
+	// (DELETE /v1/admin/users/{id}/ai-grant)
+	AdminRevokeAIRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AdminGrantAIRun Let an account past the AI run eligibility gate, with an optional note. Granting twice is a no-op. Writes admin_audit (`users.ai_grant`) with the note.
+	// (PUT /v1/admin/users/{id}/ai-grant)
+	AdminGrantAIRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AdminBanUser Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/ban)
 	AdminBanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -1938,6 +2116,15 @@ type ServerInterface interface {
 	// GetAIRunResult A ranking's status and its two lists, regular and AI (F12).
 	// (GET /v1/ai-run/{id})
 	GetAIRunResult(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetAIRunReview The service review prompt for one of the caller's rankings.
+	// (GET /v1/ai-run/{id}/review)
+	GetAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PutAIRunReview Send, or edit, the service review of a ranking (1 to 5 stars and an optional comment).
+	// (PUT /v1/ai-run/{id}/review)
+	PutAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DismissAIRunReview Say "Not now" to the review prompt of a ranking.
+	// (POST /v1/ai-run/{id}/review/dismiss)
+	DismissAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// VoteAIRun Say which list was better, regular, AI or the same.
 	// (PUT /v1/ai-run/{id}/vote)
 	VoteAIRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -2134,6 +2321,20 @@ func (siw *ServerInterfaceWrapper) AdminResolveReports(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetAdminReviews operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminReviews(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminReviews(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RefreshSettings operation middleware
 func (siw *ServerInterfaceWrapper) RefreshSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -2179,6 +2380,19 @@ func (siw *ServerInterfaceWrapper) AdminListUsers(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "created" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "created", r.URL.Query(), &params.Created, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created", Err: err})
 		}
 		return
 	}
@@ -2231,6 +2445,58 @@ func (siw *ServerInterfaceWrapper) AdminSuggestUserEmails(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminSuggestUserEmails(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminRevokeAIRun operation middleware
+func (siw *ServerInterfaceWrapper) AdminRevokeAIRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminRevokeAIRun(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminGrantAIRun operation middleware
+func (siw *ServerInterfaceWrapper) AdminGrantAIRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminGrantAIRun(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2405,6 +2671,84 @@ func (siw *ServerInterfaceWrapper) GetAIRunResult(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAIRunResult(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAIRunReview operation middleware
+func (siw *ServerInterfaceWrapper) GetAIRunReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAIRunReview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAIRunReview operation middleware
+func (siw *ServerInterfaceWrapper) PutAIRunReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAIRunReview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissAIRunReview operation middleware
+func (siw *ServerInterfaceWrapper) DismissAIRunReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissAIRunReview(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3406,11 +3750,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ai-run/cv", wrapper.ReadAIRunCV)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai-run/{id}", wrapper.GetAIRunResult)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ai-run/{id}/vote", wrapper.VoteAIRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai-run/{id}/review", wrapper.GetAIRunReview)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ai-run/{id}/review", wrapper.PutAIRunReview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ai-run/{id}/review/dismiss", wrapper.DismissAIRunReview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users/suggest", wrapper.AdminSuggestUserEmails)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/ban", wrapper.AdminBanUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/unban", wrapper.AdminUnbanUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/reset", wrapper.AdminResetUser)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/admin/users/{id}/ai-grant", wrapper.AdminRevokeAIRun)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/admin/users/{id}/ai-grant", wrapper.AdminGrantAIRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reviews", wrapper.GetAdminReviews)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/metrics", wrapper.GetAdminMetrics)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reports", wrapper.AdminListReports)
@@ -3814,6 +4164,80 @@ func (response AdminResolveReports503JSONResponse) VisitAdminResolveReportsRespo
 	return err
 }
 
+type GetAdminReviewsRequestObject struct {
+}
+
+type GetAdminReviewsResponseObject interface {
+	VisitGetAdminReviewsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminReviews200JSONResponse AdminReviews
+
+func (response GetAdminReviews200JSONResponse) VisitGetAdminReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminReviews401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAdminReviews401JSONResponse) VisitGetAdminReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminReviews403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAdminReviews403JSONResponse) VisitGetAdminReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminReviews503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetAdminReviews503JSONResponse) VisitGetAdminReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RefreshSettingsRequestObject struct {
 }
 
@@ -4121,6 +4545,202 @@ func (response AdminSuggestUserEmails429JSONResponse) VisitAdminSuggestUserEmail
 type AdminSuggestUserEmails503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response AdminSuggestUserEmails503JSONResponse) VisitAdminSuggestUserEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRevokeAIRunRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminRevokeAIRunJSONRequestBody
+}
+
+type AdminRevokeAIRunResponseObject interface {
+	VisitAdminRevokeAIRunResponse(w http.ResponseWriter) error
+}
+
+type AdminRevokeAIRun204Response struct {
+}
+
+func (response AdminRevokeAIRun204Response) VisitAdminRevokeAIRunResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminRevokeAIRun400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminRevokeAIRun400JSONResponse) VisitAdminRevokeAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRevokeAIRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminRevokeAIRun401JSONResponse) VisitAdminRevokeAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRevokeAIRun403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminRevokeAIRun403JSONResponse) VisitAdminRevokeAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRevokeAIRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminRevokeAIRun404JSONResponse) VisitAdminRevokeAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRevokeAIRun503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response AdminRevokeAIRun503JSONResponse) VisitAdminRevokeAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGrantAIRunRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminGrantAIRunJSONRequestBody
+}
+
+type AdminGrantAIRunResponseObject interface {
+	VisitAdminGrantAIRunResponse(w http.ResponseWriter) error
+}
+
+type AdminGrantAIRun204Response struct {
+}
+
+func (response AdminGrantAIRun204Response) VisitAdminGrantAIRunResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminGrantAIRun400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminGrantAIRun400JSONResponse) VisitAdminGrantAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGrantAIRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminGrantAIRun401JSONResponse) VisitAdminGrantAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGrantAIRun403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminGrantAIRun403JSONResponse) VisitAdminGrantAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGrantAIRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminGrantAIRun404JSONResponse) VisitAdminGrantAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGrantAIRun503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response AdminGrantAIRun503JSONResponse) VisitAdminGrantAIRunResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4958,6 +5578,296 @@ type GetAIRunResult503JSONResponse struct {
 }
 
 func (response GetAIRunResult503JSONResponse) VisitGetAIRunResultResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunReviewRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetAIRunReviewResponseObject interface {
+	VisitGetAIRunReviewResponse(w http.ResponseWriter) error
+}
+
+type GetAIRunReview200JSONResponse ServiceReviewState
+
+func (response GetAIRunReview200JSONResponse) VisitGetAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunReview401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAIRunReview401JSONResponse) VisitGetAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunReview403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response GetAIRunReview403JSONResponse) VisitGetAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunReview404JSONResponse Error
+
+func (response GetAIRunReview404JSONResponse) VisitGetAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunReview503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetAIRunReview503JSONResponse) VisitGetAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIRunReviewRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *PutAIRunReviewJSONRequestBody
+}
+
+type PutAIRunReviewResponseObject interface {
+	VisitPutAIRunReviewResponse(w http.ResponseWriter) error
+}
+
+type PutAIRunReview200JSONResponse ServiceReviewState
+
+func (response PutAIRunReview200JSONResponse) VisitPutAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIRunReview400JSONResponse Error
+
+func (response PutAIRunReview400JSONResponse) VisitPutAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIRunReview401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutAIRunReview401JSONResponse) VisitPutAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIRunReview403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response PutAIRunReview403JSONResponse) VisitPutAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIRunReview404JSONResponse Error
+
+func (response PutAIRunReview404JSONResponse) VisitPutAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIRunReview409JSONResponse Error
+
+func (response PutAIRunReview409JSONResponse) VisitPutAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIRunReview503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response PutAIRunReview503JSONResponse) VisitPutAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissAIRunReviewRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DismissAIRunReviewResponseObject interface {
+	VisitDismissAIRunReviewResponse(w http.ResponseWriter) error
+}
+
+type DismissAIRunReview204Response struct {
+}
+
+func (response DismissAIRunReview204Response) VisitDismissAIRunReviewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DismissAIRunReview401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DismissAIRunReview401JSONResponse) VisitDismissAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissAIRunReview403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response DismissAIRunReview403JSONResponse) VisitDismissAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissAIRunReview404JSONResponse Error
+
+func (response DismissAIRunReview404JSONResponse) VisitDismissAIRunReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissAIRunReview503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response DismissAIRunReview503JSONResponse) VisitDismissAIRunReviewResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -7281,6 +8191,9 @@ type StrictServerInterface interface {
 	// AdminResolveReports Close every open report on a job as resolved or not a problem. Writes `admin_audit` in the same transaction. Admin session only.
 	// (POST /v1/admin/reports/{job_id}/resolve)
 	AdminResolveReports(ctx context.Context, request AdminResolveReportsRequestObject) (AdminResolveReportsResponseObject, error)
+	// GetAdminReviews Service reviews for admins: average and count (all time and this month), the share with a comment, the stars distribution and the newest 20 comments. Aggregates only, never who wrote one. Read-only, so no admin_audit row.
+	// (GET /v1/admin/reviews)
+	GetAdminReviews(ctx context.Context, request GetAdminReviewsRequestObject) (GetAdminReviewsResponseObject, error)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
@@ -7290,6 +8203,12 @@ type StrictServerInterface interface {
 	// AdminSuggestUserEmails Email suggestions for the search box: a case-insensitive prefix of at least 2 characters, at most 10 results (configurable), ids and emails only. Rate limited per admin. Every call writes admin_audit (`users.suggest`). It stays open while the service is paused.
 	// (GET /v1/admin/users/suggest)
 	AdminSuggestUserEmails(ctx context.Context, request AdminSuggestUserEmailsRequestObject) (AdminSuggestUserEmailsResponseObject, error)
+	// AdminRevokeAIRun Take the grant away, with an optional note. Revoking an account with no grant is a no-op. Writes admin_audit (`users.ai_revoke`) with the note.
+	// (DELETE /v1/admin/users/{id}/ai-grant)
+	AdminRevokeAIRun(ctx context.Context, request AdminRevokeAIRunRequestObject) (AdminRevokeAIRunResponseObject, error)
+	// AdminGrantAIRun Let an account past the AI run eligibility gate, with an optional note. Granting twice is a no-op. Writes admin_audit (`users.ai_grant`) with the note.
+	// (PUT /v1/admin/users/{id}/ai-grant)
+	AdminGrantAIRun(ctx context.Context, request AdminGrantAIRunRequestObject) (AdminGrantAIRunResponseObject, error)
 	// AdminBanUser Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/ban)
 	AdminBanUser(ctx context.Context, request AdminBanUserRequestObject) (AdminBanUserResponseObject, error)
@@ -7317,6 +8236,15 @@ type StrictServerInterface interface {
 	// GetAIRunResult A ranking's status and its two lists, regular and AI (F12).
 	// (GET /v1/ai-run/{id})
 	GetAIRunResult(ctx context.Context, request GetAIRunResultRequestObject) (GetAIRunResultResponseObject, error)
+	// GetAIRunReview The service review prompt for one of the caller's rankings.
+	// (GET /v1/ai-run/{id}/review)
+	GetAIRunReview(ctx context.Context, request GetAIRunReviewRequestObject) (GetAIRunReviewResponseObject, error)
+	// PutAIRunReview Send, or edit, the service review of a ranking (1 to 5 stars and an optional comment).
+	// (PUT /v1/ai-run/{id}/review)
+	PutAIRunReview(ctx context.Context, request PutAIRunReviewRequestObject) (PutAIRunReviewResponseObject, error)
+	// DismissAIRunReview Say "Not now" to the review prompt of a ranking.
+	// (POST /v1/ai-run/{id}/review/dismiss)
+	DismissAIRunReview(ctx context.Context, request DismissAIRunReviewRequestObject) (DismissAIRunReviewResponseObject, error)
 	// VoteAIRun Say which list was better, regular, AI or the same.
 	// (PUT /v1/ai-run/{id}/vote)
 	VoteAIRun(ctx context.Context, request VoteAIRunRequestObject) (VoteAIRunResponseObject, error)
@@ -7576,6 +8504,30 @@ func (sh *strictHandler) AdminResolveReports(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetAdminReviews operation middleware
+func (sh *strictHandler) GetAdminReviews(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminReviewsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminReviews(ctx, request.(GetAdminReviewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminReviews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminReviewsResponseObject); ok {
+		if err := validResponse.VisitGetAdminReviewsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RefreshSettings operation middleware
 func (sh *strictHandler) RefreshSettings(w http.ResponseWriter, r *http.Request) {
 	var request RefreshSettingsRequestObject
@@ -7645,6 +8597,78 @@ func (sh *strictHandler) AdminSuggestUserEmails(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminSuggestUserEmailsResponseObject); ok {
 		if err := validResponse.VisitAdminSuggestUserEmailsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminRevokeAIRun operation middleware
+func (sh *strictHandler) AdminRevokeAIRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AdminRevokeAIRunRequestObject
+
+	request.Id = id
+
+	var body AdminRevokeAIRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminRevokeAIRun(ctx, request.(AdminRevokeAIRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminRevokeAIRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminRevokeAIRunResponseObject); ok {
+		if err := validResponse.VisitAdminRevokeAIRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminGrantAIRun operation middleware
+func (sh *strictHandler) AdminGrantAIRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AdminGrantAIRunRequestObject
+
+	request.Id = id
+
+	var body AdminGrantAIRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminGrantAIRun(ctx, request.(AdminGrantAIRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminGrantAIRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminGrantAIRunResponseObject); ok {
+		if err := validResponse.VisitAdminGrantAIRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7890,6 +8914,91 @@ func (sh *strictHandler) GetAIRunResult(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAIRunResultResponseObject); ok {
 		if err := validResponse.VisitGetAIRunResultResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAIRunReview operation middleware
+func (sh *strictHandler) GetAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetAIRunReviewRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAIRunReview(ctx, request.(GetAIRunReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAIRunReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAIRunReviewResponseObject); ok {
+		if err := validResponse.VisitGetAIRunReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAIRunReview operation middleware
+func (sh *strictHandler) PutAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request PutAIRunReviewRequestObject
+
+	request.Id = id
+
+	var body PutAIRunReviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutAIRunReview(ctx, request.(PutAIRunReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAIRunReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAIRunReviewResponseObject); ok {
+		if err := validResponse.VisitPutAIRunReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DismissAIRunReview operation middleware
+func (sh *strictHandler) DismissAIRunReview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DismissAIRunReviewRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DismissAIRunReview(ctx, request.(DismissAIRunReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DismissAIRunReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DismissAIRunReviewResponseObject); ok {
+		if err := validResponse.VisitDismissAIRunReviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

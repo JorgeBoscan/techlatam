@@ -27,6 +27,9 @@ defaults:
 paused: false
 admin_emails: [dev-admin@example.test]
 max_active_users: 500
+admin:
+  # The overview warns when this many accounts or more are created in one UTC day (0 or absent: no warning).
+  signup_burst_per_day: 25
 # Public country pages (PRD F19): numbers from 20 eligible jobs, salary ranges from 10 salaried ones.
 country_pages:
   min_jobs: 20
@@ -54,6 +57,10 @@ reports_per_day: 20
 ai:
   model: openai/gpt-6-luna
   price_ceiling_per_m: {input: 0.10, output: 0.50}
+  # Who may start a run: an account at least 7 days old, onboarded, active on 2 different UTC days.
+  eligibility: {min_account_days: 7, min_active_days: 2}
+  # Accounts younger than 30 days together may start 20 runs a UTC day.
+  new_accounts: {age_days: 30, daily_runs: 20}
   models:
     - id: anthropic/claude-haiku-5.5
       maker: Anthropic

@@ -17,7 +17,7 @@ export interface Target {
 /** What the last ban, unban or reset did, said in a live region. */
 export interface Outcome {
   readonly email: string;
-  readonly action: RowAction | "reset";
+  readonly action: RowAction | "reset" | "grant" | "revoke";
   readonly signedOut: boolean;
 }
 

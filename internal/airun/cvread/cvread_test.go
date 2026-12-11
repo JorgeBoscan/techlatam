@@ -713,6 +713,28 @@ func TestReadCV_Cooldown(t *testing.T) {
 	}
 }
 
+// A policy with no CV cooldown configured does not exempt an ordinary user (FR-020): only limits.Limits.CVExempt does.
+func TestReadCV_ANoCooldownPolicyDoesNotExemptAUser(t *testing.T) {
+	r := newRig(t, echoAnswer(), echoAnswer())
+	file := fixture(t, "cv_fixture.txt")
+
+	if code, body := r.read(false, "cv.txt", file); code != http.StatusOK {
+		t.Fatalf("first: %d %v", code, body)
+	}
+
+	r.exec(
+		`UPDATE profiles SET prefs_json = '{"location":{"country":"CL"},"work_modes":["remote"]}',` +
+			` correction_until = now() - interval '1 hour', next_cv_upload_at = now() + interval '10 days'` +
+			` WHERE user_id = $1`,
+	)
+
+	r.svc.Policy = limits.NewPolicy(1, 1) // no WithCVCooldown: CVCooldown is zero, CVExempt is false
+
+	if code, body := r.read(false, "cv.txt", file); code != http.StatusForbidden || errCode(body) != "cv_cooldown" {
+		t.Fatalf("a user under a zero-cooldown policy: %d %v, want cv_cooldown", code, body)
+	}
+}
+
 func (r *rig) exec(sql string) {
 	r.t.Helper()
 

@@ -41,6 +41,12 @@ type AdminAudit struct {
 	Actor       string             `db:"actor" json:"actor"`
 }
 
+// Users an admin let past the AI run eligibility gate. Revoking deletes the row; the actor and note are in admin_audit. Deleted with the account; kept by an admin reset.
+type AiGrant struct {
+	UserID    pgtype.UUID        `db:"user_id" json:"user_id"`
+	GrantedAt pgtype.Timestamptz `db:"granted_at" json:"granted_at"`
+}
+
 type AiRanking struct {
 	ID          pgtype.UUID        `db:"id" json:"id"`
 	UserID      pgtype.UUID        `db:"user_id" json:"user_id"`
@@ -384,6 +390,12 @@ type User struct {
 	BannedAt        pgtype.Timestamptz `db:"banned_at" json:"banned_at"`
 	// The identity provider user name (cognito:username) as read from the account's own verified sign-in token. An opaque id, not contact data. The ban sign-out is the only reader. NULL until the account signs in again.
 	CognitoUsername pgtype.Text `db:"cognito_username" json:"cognito_username"`
+}
+
+// One row per user per UTC day the account was active (website, or a personal token, OAuth connections included). Counted by the AI run eligibility gate. Deleted with the account; kept by an admin reset.
+type UserActiveDay struct {
+	UserID pgtype.UUID `db:"user_id" json:"user_id"`
+	Day    pgtype.Date `db:"day" json:"day"`
 }
 
 type UserJob struct {

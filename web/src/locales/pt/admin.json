@@ -160,6 +160,23 @@
       "keptList": "A conta e o login, o papel e o status.",
       "confirmLabel": "Digite o e-mail para confirmar",
       "confirm": "Redefinir"
+    },
+    "createdToday": "Criadas hoje",
+    "filtersLabel": "Outros filtros",
+    "grant": {
+      "action": "Dar acesso à IA",
+      "revoke": "Tirar acesso à IA",
+      "marker": "IA concedida",
+      "title": "Dar acesso à IA a {email}?",
+      "revokeTitle": "Tirar o acesso à IA de {email}?",
+      "body": "Poderá iniciar a execução mensal com IA sem cumprir as condições de idade e atividade da conta.",
+      "revokeBody": "As condições de idade e atividade da conta voltam a valer para ela.",
+      "note": "Nota (opcional)",
+      "noteHint": "Até 200 caracteres. Fica salva no registro de auditoria.",
+      "confirm": "Dar acesso",
+      "confirmRevoke": "Tirar acesso",
+      "granted": "{email} já pode usar o ranking com IA.",
+      "revoked": "{email} não tem mais acesso à IA concedido."
     }
   },
   "navReports": "Denúncias de vagas",
@@ -215,5 +232,37 @@
       "eligibility": "Elegibilidade",
       "score": "Pontuação"
     }
+  },
+  "navReviews": "Avaliações do serviço",
+  "reviews": {
+    "title": "Avaliações do serviço",
+    "loading": "Carregando avaliações…",
+    "average": "Média",
+    "thisMonth": "Este mês",
+    "outOf": "{average} / 5",
+    "count": {
+      "one": "{count} avaliação",
+      "other": "{count} avaliações"
+    },
+    "withComments": "Com comentários",
+    "percent": "{value}%",
+    "distribution": "Distribuição",
+    "stars": {
+      "one": "{count} estrela",
+      "other": "{count} estrelas"
+    },
+    "latest": "Últimos comentários",
+    "starsDate": "{stars} · {date}",
+    "empty": "Ainda não há avaliações.",
+    "emptyComments": "Ainda não há comentários.",
+    "error": {
+      "heading": "Não conseguimos carregar as avaliações",
+      "body": "Tente de novo em instantes.",
+      "retry": "Tentar de novo"
+    }
+  },
+  "burst": {
+    "warning": "{count} contas foram criadas hoje, acima do nível de alerta de {threshold}.",
+    "link": "Ver as contas novas de hoje"
   }
 }

@@ -47,6 +47,10 @@ const providerSchema = `{"type":"object","properties":{"items":{"type":"array","
 	`"required":["job_id","reason","concern","confidence"],"additionalProperties":false}}},"required":["items"],` +
 	`"additionalProperties":false}`
 
+// answerLanguages is the whitelist of languages the reasons and concerns may be asked for, by interface locale. The
+// instruction is built only from these values, never from a request.
+var answerLanguages = map[string]string{"en": "English", "es": "Spanish", "pt": "Brazilian Portuguese"}
+
 var errInvalidOutput = errors.New("rank: the model's answer is not a valid ranking")
 
 // profileInput is the person's profile as the model sees it: an explicit allowlist of work facts. Nothing else of the
@@ -142,8 +146,19 @@ type rankedOutput struct {
 // ProviderSchema is the JSON schema sent with every ranking call.
 func ProviderSchema() json.RawMessage { return json.RawMessage(providerSchema) }
 
-// SystemPrompt is the ranking instructions; the eval harness uses the same text.
-func SystemPrompt() string { return systemPrompt }
+// SystemPromptFor is the ranking instructions, asking for the reasons and concerns in the interface locale (en, es or
+// pt; anything else is English).
+func SystemPromptFor(locale string) string {
+	name, ok := answerLanguages[locale]
+	if !ok {
+		name = answerLanguages["en"]
+	}
+
+	return systemPrompt + "\nWrite every \"reason\" and \"concern\" in " + name + "."
+}
+
+// SystemPrompt is the ranking instructions in English; the eval harness uses it.
+func SystemPrompt() string { return SystemPromptFor("en") }
 
 // BuildPrompt is the user message: the profile and the jobs as one JSON object, so job text is only ever the value of a
 // data field. language is the person's interface language (en, es or pt).

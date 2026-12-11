@@ -1,7 +1,7 @@
 // The Admin overview (FR-011): an admin sees it; a user gets the not-found page; neither scrolls sideways. The admin
 // session is the mock's "admin" seed, picked before the first load the way onboarding.spec.ts does it. The page's
 // measurements, states and keyboard order are in web/e2e/design/interactions/admin.spec.ts.
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoAccessibilityViolations, expectNoHorizontalPageScroll } from "../helpers";
 
@@ -30,4 +30,34 @@ test("a user gets the not-found page, never the figures", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "This page does not exist" })).toBeVisible();
   await expect(page.getByText(/jobs open/)).toHaveCount(0);
   await expectNoHorizontalPageScroll(page);
+});
+
+// F12 follow-up (v1-01): the overview warns when today's sign-ups pass the burst threshold, and says nothing otherwise.
+async function openOverview(page: Page, variant?: string): Promise<void> {
+  await page.addInitScript(
+    ({ roleKey, variantKey, name }: { roleKey: string; variantKey: string; name: string }) => {
+      window.localStorage.setItem(roleKey, "admin");
+      if (name) window.sessionStorage.setItem(variantKey, name);
+    },
+    { roleKey: E2E_ROLE_STORAGE_KEY, variantKey: "tl.mockAdminMetrics", name: variant ?? "" },
+  );
+  await page.goto("/en/admin");
+  await expect(page.getByText(/jobs open/)).toBeVisible();
+}
+
+test("the overview warns of a sign-up burst, with a link to today's new accounts", async ({ page }) => {
+  await openOverview(page, "burst");
+  const notice = page.getByTestId("signup-burst");
+  await expect(notice).toContainText("31 accounts were created today");
+  await expect(notice.getByRole("link", { name: "See today's new accounts" })).toHaveAttribute(
+    "href",
+    "/en/admin/users?created=today",
+  );
+  await expectNoAccessibilityViolations(page);
+  await expectNoHorizontalPageScroll(page);
+});
+
+test("the overview shows no warning below the threshold", async ({ page }) => {
+  await openOverview(page);
+  await expect(page.getByTestId("signup-burst")).toHaveCount(0);
 });

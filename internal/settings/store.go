@@ -81,7 +81,9 @@ type Store struct {
 func NewStore(pool *pgxpool.Pool, v *schema.Validator) *Store { return &Store{pool: pool, v: v} }
 
 // Active returns the active set and its id, or ErrNoActiveSet. The set was
-// valid when it was stored, so it is decoded again but not re-validated.
+// valid when it was stored, so it is decoded again but not re-validated. That is relied on across schema versions: a
+// set stored under an older, stricter or looser schema must still decode here, and a key a newer schema added comes
+// back absent (nil), never as a zero value that looks like a setting.
 func (s *Store) Active(ctx context.Context) (*Set, pgtype.UUID, error) {
 	row, err := store.New(s.pool).GetActiveSettingsSet(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {

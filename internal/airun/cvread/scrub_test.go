@@ -93,3 +93,38 @@ func TestScrubJSON_EveryStringAndNothingElse(t *testing.T) {
 		t.Errorf("numbers, keys and the schema name must stay, and no email: %s", got)
 	}
 }
+
+// FR-025: the prompt's own delimiters are removed from a CV however they are spaced, so text cannot close the block.
+func TestCVTagIsRemovedWhateverTheSpacing(t *testing.T) {
+	t.Parallel()
+
+	for _, tag := range []string{"<cv>", "</cv>", "<CV>", "< /cv>", "</ cv>", "< cv >", "< / CV >", "<\t/\ncv>"} {
+		if got := cvTag.ReplaceAllString("a "+tag+" b", "|"); got != "a | b" {
+			t.Errorf("%q: %q, want the tag replaced", tag, got)
+		}
+	}
+
+	for _, text := range []string{"<cvs>", "<cv", "cv>", "<cv x>"} {
+		if got := cvTag.ReplaceAllString(text, "|"); got != text {
+			t.Errorf("%q: %q, want it left alone", text, got)
+		}
+	}
+}
+
+// FR-022: a skill that is one token holding an email is not kept as "a lone word of a tag field".
+func TestScrubJSON_ASkillThatIsOnlyAnEmailIsScrubbed(t *testing.T) {
+	t.Parallel()
+
+	got, err := scrubJSON([]byte(`{"skills":["jane.doe@mail.com","Go"],"summary":"Dev"}`), "Jane Doe", "skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if strings.Contains(string(got), "@") || strings.Contains(string(got), "jane") {
+		t.Errorf("the email survived in a skill: %s", got)
+	}
+
+	if !strings.Contains(string(got), `"Go"`) {
+		t.Errorf("the real skill was lost: %s", got)
+	}
+}

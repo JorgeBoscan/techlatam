@@ -20,7 +20,8 @@
     "heading": "2. Upload your CV (optional)",
     "drop": "Choose a file or drop it here",
     "hint": "PDF, DOCX or TXT · up to 5 MB",
-    "chosen": "Chosen file: {name}",
+    "choose": "Choose file",
+    "none": "No file chosen",
     "remove": "Remove file",
     "help": "Skip this to run the AI ranking on your current profile. Remove sensitive data (photo, ID numbers, health) before uploading.",
     "run": "Run this month's AI ranking",
@@ -85,6 +86,20 @@
       "title": "No matches to rank yet",
       "body": "There are no jobs matching your profile to rank right now. Check your profile, or come back after the next job update.",
       "action": "Edit profile"
+    },
+    "notYet": {
+      "label": "Not available yet",
+      "title": "Your AI run isn't available yet",
+      "body": "To keep the monthly AI run fair for everyone, it opens once your account meets these conditions.",
+      "accountAge": "Account age: {have} of {need} days · days left: {days}",
+      "activeDays": "Days you used TechLatam: {have} of {need}",
+      "onboarding": "Set up your profile and preferences.",
+      "onboardingLink": "Finish onboarding"
+    },
+    "tryTomorrow": {
+      "label": "Busy today",
+      "title": "Try again after {time}",
+      "body": "The AI run is full for new accounts today. It opens again at {time}. Your regular ranking still works."
     }
   },
   "results": {
@@ -119,5 +134,23 @@
     "profileHeading": "Upload CV",
     "profileBody": "Part of the monthly AI run. The file is read once and discarded.",
     "profileLink": "Upload CV"
+  },
+  "review": {
+    "title": "How is techlatam working for you?",
+    "notNow": "Not now",
+    "ratingLabel": "Your rating",
+    "stars": {
+      "one": "{count} star",
+      "other": "{count} stars"
+    },
+    "commentLabel": "Comment (optional, up to 500 characters)",
+    "send": "Send review",
+    "update": "Update review",
+    "sending": "Sending…",
+    "privacy": "Only the techlatam team sees reviews. You can change yours this month.",
+    "sent": "Sent. You can change it this month.",
+    "locked": "Your review is locked: reviews can only be changed in the month they were sent.",
+    "ratingRequired": "Choose a rating from 1 to 5 stars.",
+    "error": "We couldn't save your review. Try again."
   }
 }

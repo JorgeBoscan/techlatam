@@ -48,7 +48,16 @@ function UserRow({
     <tr>
       <td className={`${TD} whitespace-nowrap`}>{row.email}</td>
       <td className={TD}>
-        <span className={`${CHIP} ${STATUS_CHIP[row.status]}`}>{t(locale, "admin", `users.status.${row.status}`)}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`${CHIP} ${STATUS_CHIP[row.status]}`}>
+            {t(locale, "admin", `users.status.${row.status}`)}
+          </span>
+          {row.ai_grant && (
+            <span className={`${CHIP} bg-accent-soft font-semibold whitespace-nowrap text-accent-text`}>
+              {t(locale, "admin", "users.grant.marker")}
+            </span>
+          )}
+        </div>
       </td>
       <td className={`${TD} whitespace-nowrap`}>{date(locale, row.signed_up_at)}</td>
       <td className={`${TD} whitespace-nowrap`}>{date(locale, row.last_active_at)}</td>

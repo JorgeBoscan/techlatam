@@ -106,8 +106,8 @@ func (e *ErrIncomplete) Error() string { return "profile: required fields are mi
 func (e *ErrBlocked) Error() string { return "profile: CV change not allowed yet" }
 
 // WithLimits makes the service apply the caller's CV cooldown and correction window (limits.Policy, ARCHITECTURE §16)
-// instead of its configured ones. A zero CVCooldown exempts the caller: stored dates are ignored too. Callers that
-// attach nothing get the configured values.
+// instead of its configured ones. Only CVExempt exempts the caller (a zero cooldown alone does not): stored dates are
+// ignored too. Callers that attach nothing get the configured values.
 func WithLimits(ctx context.Context, l limits.Limits) context.Context {
 	return context.WithValue(ctx, limitsKey{}, l)
 }
@@ -318,7 +318,7 @@ func (s *Service) decide(ctx context.Context, st stored, cv CV, keepOnBlock bool
 	if l, ok := ctx.Value(limitsKey{}).(limits.Limits); ok {
 		cooldown, window = l.CVCooldown, l.CVCorrectionWindow
 
-		if cooldown == 0 { // exempt (limits.Policy): the stored dates do not apply
+		if l.CVExempt { // exempt (limits.Policy): the stored dates do not apply
 			state = State{}
 		}
 	}

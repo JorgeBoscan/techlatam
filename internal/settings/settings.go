@@ -138,12 +138,36 @@ type AIModel struct {
 	ConsentTextVersion string   `yaml:"consent_text_version"`
 }
 
+// AIEligibility is who may start an AI run: an account at least MinAccountDays old, with onboarding done, active on at
+// least MinActiveDays different UTC days. The load refuses a negative number.
+type AIEligibility struct {
+	MinAccountDays int `yaml:"min_account_days"`
+	MinActiveDays  int `yaml:"min_active_days"`
+}
+
+// AINewAccounts is the daily cap on runs by new accounts: every account younger than AgeDays together may start
+// DailyRuns runs a UTC day. The load refuses a negative AgeDays and a DailyRuns under 1.
+type AINewAccounts struct {
+	AgeDays   int `yaml:"age_days"`
+	DailyRuns int `yaml:"daily_runs"`
+}
+
+// Admin is the admin overview's block (optional). SignupBurstPerDay is the number of accounts created in one UTC day at
+// which the overview warns; 0, or no block, means no warning.
+type Admin struct {
+	SignupBurstPerDay int `yaml:"signup_burst_per_day"`
+}
+
 // AI is the monthly AI run's block (optional: absent means the AI run is unavailable). Model names the entry of
-// Models in use; PriceCeilingPerM is the most any entry may cost, which the load enforces.
+// Models in use; PriceCeilingPerM is the most any entry may cost, which the load enforces. Eligibility and
+// NewAccounts are optional because a set stored by an earlier release has an ai block without them; nil means the AI
+// run is unavailable (fail closed: the guard refuses with the unavailable reason). There is no default in code.
 type AI struct {
-	Model            string    `yaml:"model"`
-	PriceCeilingPerM AIPrice   `yaml:"price_ceiling_per_m"`
-	Models           []AIModel `yaml:"models"`
+	Model            string         `yaml:"model"`
+	PriceCeilingPerM AIPrice        `yaml:"price_ceiling_per_m"`
+	Eligibility      *AIEligibility `yaml:"eligibility"`
+	NewAccounts      *AINewAccounts `yaml:"new_accounts"`
+	Models           []AIModel      `yaml:"models"`
 }
 
 // Global is the run-wide block and the lowest layer of attributes.
@@ -158,6 +182,8 @@ type Global struct {
 	ReportsPerDay  int    `yaml:"reports_per_day"`
 	// AI is the monthly AI run's model and the models it may use.
 	AI AI `yaml:"ai"`
+	// Admin is the admin overview's settings (optional).
+	Admin Admin `yaml:"admin"`
 }
 
 // Rate is a job site's request budget: Requests per Per.

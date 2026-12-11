@@ -6,6 +6,7 @@ import type { Transport } from "@/lib/api-client";
 import { addedRecords, handleAddJob, handleGetAddedJobsUsage } from "@/lib/api-mock/added-jobs";
 import {
   handleBanAdminUser,
+  handleChangeAdminAIGrant,
   handleGetAdminMetrics,
   handleListAdminUsers,
   handleResetAdminUser,
@@ -27,6 +28,7 @@ import {
   isHiddenByReport,
   withReportedAt,
 } from "@/lib/api-mock/reports";
+import { resetMockReviews, reviewRoutes } from "@/lib/api-mock/reviews";
 import {
   currentUserState,
   delay,
@@ -59,6 +61,7 @@ export function resetMockState(): void {
   resetMockStore();
   resetMockAdminUsers();
   resetMockAiRun();
+  resetMockReviews();
 }
 
 const JOBS_PAGE_SIZE = 20;
@@ -435,6 +438,13 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "POST /v1/admin/users/{id}/ban": (init) => handleBanAdminUser(requirePathId(init), init?.body as AdminReason),
   "POST /v1/admin/users/{id}/unban": (init) => handleUnbanAdminUser(requirePathId(init), init?.body as AdminReason),
   "POST /v1/admin/users/{id}/reset": (init) => handleResetAdminUser(requirePathId(init)),
+
+  "PUT /v1/admin/users/{id}/ai-grant": (init) => {
+    handleChangeAdminAIGrant(requirePathId(init), init?.body, true);
+  },
+  "DELETE /v1/admin/users/{id}/ai-grant": (init) => {
+    handleChangeAdminAIGrant(requirePathId(init), init?.body, false);
+  },
   "GET /v1/oauth/requests/{id}": (init) => oauthRequest(requirePathId(init)),
   "POST /v1/oauth/requests/{id}/approve": (init) => oauthRedirect(requirePathId(init), "approve"),
   "POST /v1/oauth/requests/{id}/deny": (init) => oauthRedirect(requirePathId(init), "deny"),
@@ -447,6 +457,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "POST /v1/jobs/{id}/reports": (init) => handleCreateReport(requirePathId(init), init?.body as CreateReportBody),
   "GET /v1/admin/reports": (init) => handleListAdminReports(init?.params?.query),
   ...aiRunRoutes,
+  ...reviewRoutes,
 
   "POST /v1/admin/reports/{job_id}/resolve": (init) => {
     handleResolveReports(requireJobIdParam(init), init?.body as ResolveReportBody);

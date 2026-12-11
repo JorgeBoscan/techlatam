@@ -16,6 +16,8 @@ function state(patch: Partial<AIRunState> = {}): AIRunState {
     consent: { granted: true, text_version: "v2", current_text_version: "v2" },
     processor: { maker: "OpenRouter", hosts: [{ name: "OpenAI" }], retention_copy: "zero" },
     cv: {},
+    eligibility: { eligible: true, missing: [] },
+    new_account_cap: { full: false },
     ...patch,
   };
 }
@@ -77,6 +79,59 @@ describe("pageCards: the server's state decides the card", () => {
   });
 });
 
+const ALL_MISSING: AIRunState["eligibility"]["missing"] = [
+  { condition: "account_age", have: 3, need: 7 },
+  { condition: "onboarding", have: 0, need: 1 },
+  { condition: "active_days", have: 1, need: 2 },
+];
+
+describe("pageCards: the abuse controls' cards (FR-009)", () => {
+  const closed = { eligible: false, missing: ALL_MISSING };
+
+  it("shows the not-yet card from the eligibility, hides the upload and run controls and asks no consent", () => {
+    const s = state({ eligibility: closed, consent: { granted: false, current_text_version: "v2" } });
+    expect(pageCards({ state: s, now: NOW })).toEqual({ cards: ["notYet"], showConsent: false, showUpload: false });
+  });
+
+  it("shows the try-tomorrow card when the cap is full and the account is eligible", () => {
+    const s = state({ new_account_cap: { full: true, resets_at: "2026-12-11T00:00:00Z" } });
+    expect(pageCards({ state: s, now: NOW })).toEqual({
+      cards: ["tryTomorrow"],
+      showConsent: false,
+      showUpload: false,
+    });
+  });
+
+  it("the conditions come before the cap, and a full cap alone is nothing for an account that is not new", () => {
+    const both = state({ eligibility: closed, new_account_cap: { full: true, resets_at: "2026-12-11T00:00:00Z" } });
+    expect(pageCards({ state: both, now: NOW }).cards).toEqual(["notYet"]);
+    expect(pageCards({ state: state({ new_account_cap: { full: false } }), now: NOW }).cards).toEqual([]);
+  });
+
+  it("an eligible account with the cap open shows the upload as before", () => {
+    expect(pageCards({ state: state(), now: NOW })).toMatchObject({ cards: [], showUpload: true });
+  });
+
+  it.each<AIRunState["state"]>(["used", "paused", "running", "unavailable", "no_matches"])(
+    "the server's %s state keeps its card over the gate",
+    (serverState) => {
+      const s = state({ state: serverState, eligibility: closed });
+      expect(pageCards({ state: s, now: NOW }).cards).not.toContain("notYet");
+    },
+  );
+
+  it("a failed state with an account that is not eligible any more shows not-yet, not a retry", () => {
+    expect(pageCards({ state: state({ state: "failed", eligibility: closed }), now: NOW }).cards).toEqual(["notYet"]);
+  });
+
+  it("a refusal of this visit shows its own card", () => {
+    expect(pageCards({ state: state(), now: NOW, refusal: "tryTomorrow" })).toMatchObject({
+      cards: ["tryTomorrow"],
+      showUpload: false,
+    });
+  });
+});
+
 describe("pageCards: the consent card", () => {
   it("shows when consent was never given", () => {
     const s = state({ consent: { granted: false, current_text_version: "v2" } });
@@ -115,6 +170,8 @@ describe("refusalOf: the server's error.code decides", () => {
     [503, "budget", "paused"],
     [503, "service_paused", "paused"],
     [503, "unavailable", "unavailable"],
+    [403, "not_eligible", "notYet"],
+    [403, "new_account_cap", "tryTomorrow"],
   ])("%i %s shows the %s card", (status, code, card) => {
     expect(refusal(status, code)).toEqual({ kind: "card", card });
   });

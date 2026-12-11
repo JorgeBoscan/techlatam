@@ -32,7 +32,9 @@ const (
 
 // AdminUsersService is what the admin Users routes call. *account.AdminUsers implements it.
 type AdminUsersService interface {
-	List(ctx context.Context, admin uuid.UUID, status, prefix, cursor string) (account.ListResult, error)
+	List(
+		ctx context.Context, admin uuid.UUID, status, prefix, cursor string, createdToday bool,
+	) (account.ListResult, error)
 	Suggest(ctx context.Context, admin uuid.UUID, prefix string, limit int) ([]store.SuggestUserEmailsRow, error)
 	Ban(ctx context.Context, actor auth.Identity, target uuid.UUID, reason string) (account.BanResult, error)
 	Unban(ctx context.Context, actor auth.Identity, target uuid.UUID, reason string) (store.AdminGetUserRow, error)
@@ -84,7 +86,8 @@ func (u *adminUsers) retryAfter() string {
 	return strconv.Itoa(int(math.Ceil((time.Minute / time.Duration(u.limits.SuggestPerMinute)).Seconds())))
 }
 
-// AdminListUsers serves the Users table: one page, filtered by status and email prefix, with the tab counts.
+// AdminListUsers serves the Users table: one page, filtered by status, email prefix and created today, with the tab
+// counts.
 func (s *Server) AdminListUsers(w http.ResponseWriter, r *http.Request, p AdminListUsersParams) {
 	if s.users == nil {
 		notImplemented(w)
@@ -113,7 +116,15 @@ func (s *Server) AdminListUsers(w http.ResponseWriter, r *http.Request, p AdminL
 		return
 	}
 
-	res, err := s.users.svc.List(r.Context(), id.UserID, status, prefix, cursor)
+	if p.Created != nil && !p.Created.Valid() {
+		writeBadRequest(w, "The created filter is not valid.")
+
+		return
+	}
+
+	createdToday := p.Created != nil && *p.Created == Today
+
+	res, err := s.users.svc.List(r.Context(), id.UserID, status, prefix, cursor, createdToday)
 	if err != nil {
 		writeUsersError(w, r, err)
 
@@ -310,7 +321,7 @@ func adminUserListBody(res account.ListResult) AdminUserList {
 func adminUserRowBody(r store.AdminGetUserRow) AdminUserRow {
 	row := AdminUserRow{
 		Id: uuid.UUID(r.ID.Bytes), Email: r.Email, Status: AdminUserRowStatus(r.Status), SignedUpAt: r.CreatedAt.Time,
-		SavedCount: int(r.SavedCount), AppliedCount: int(r.AppliedCount),
+		SavedCount: int(r.SavedCount), AppliedCount: int(r.AppliedCount), AiGrant: r.AiGrant,
 	}
 
 	if r.LastWebActiveAt.Valid {

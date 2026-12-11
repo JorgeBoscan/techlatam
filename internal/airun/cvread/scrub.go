@@ -42,7 +42,7 @@ var removals = []*regexp.Regexp{
 var phone = regexp.MustCompile(`\+?\(?\d[\d\s().\-]{6,}\d`)
 
 // cvTag is a <cv> or </cv> tag in a CV's text: the prompt's own delimiters, which the text must not hold.
-var cvTag = regexp.MustCompile(`(?i)</?\s*cv\s*>`)
+var cvTag = regexp.MustCompile(`(?i)<\s*/?\s*cv\s*>`)
 
 // word is a run of letters; the name tokens are matched against whole words, accents included.
 var word = regexp.MustCompile(`[\p{L}']+`)

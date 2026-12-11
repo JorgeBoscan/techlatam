@@ -39,8 +39,16 @@ func metricsOptions(
 		return nil, err
 	}
 	svc, err := metrics.New(metrics.Config{
-		Store: q, AIBudget: guard, Log: logger, Paused: src.Paused, Spend: spend,
-		CeilingUSD: cfg.CostCeilingUSD, AlertUSD: cfg.CostAlertUSD, Cap: capFrom(src), IngestTimeout: cfg.IngestTimeout,
+		Store:         q,
+		AIBudget:      guard,
+		Log:           logger,
+		Paused:        src.Paused,
+		Spend:         spend,
+		CeilingUSD:    cfg.CostCeilingUSD,
+		AlertUSD:      cfg.CostAlertUSD,
+		Cap:           capFrom(src),
+		SignupBurst:   signupBurstFrom(src),
+		IngestTimeout: cfg.IngestTimeout,
 	})
 	if err != nil {
 		return nil, err
@@ -61,6 +69,19 @@ func spendSource(ctx context.Context, cfg *config.Config) (metrics.SpendSource, 
 	}
 
 	return s, nil
+}
+
+// signupBurstFrom is the sign-ups-a-day warning threshold of the active settings; 0 (no warning) when there is no
+// active set or it cannot be read.
+func signupBurstFrom(src *settings.AuthSource) func(context.Context) int {
+	return func(ctx context.Context) int {
+		g, err := src.ActiveGlobal(ctx)
+		if err != nil {
+			return 0
+		}
+
+		return g.Admin.SignupBurstPerDay
+	}
 }
 
 // capFrom is the active user cap, nil when there is none or it cannot be read (the overview then shows no cap).

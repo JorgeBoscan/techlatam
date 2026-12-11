@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/airun"
+	"github.com/JorgeBoscan/techlatam/internal/airun/review"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
@@ -74,7 +75,9 @@ func wireAIRun(base Base) ([]httpapi.ServerOption, error) {
 		return nil, fmt.Errorf("ai run: %w", err)
 	}
 
-	service := airun.Service{Rank: rank}
+	// The one place the role is read for a review: an admin gets no prompt and no review (F12).
+	mayReview := func(u airun.User) bool { return !u.Admin }
+	service := airun.Service{Rank: rank, Review: review.New(base.Queries, mayReview, slog.Default())}
 
 	if newCVPart != nil {
 		if service.CV, err = newCVPart(base, shared); err != nil {
@@ -82,7 +85,9 @@ func wireAIRun(base Base) ([]httpapi.ServerOption, error) {
 		}
 	}
 
-	return []httpapi.ServerOption{httpapi.WithAIRun(service)}, nil
+	return []httpapi.ServerOption{
+		httpapi.WithAIRun(service), httpapi.WithAdminReviews(review.Admin{Q: base.Queries}),
+	}, nil
 }
 
 // serveAIRank runs the Lambda handler that ranks one run; the API never serves in this mode.

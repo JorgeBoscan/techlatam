@@ -179,7 +179,7 @@ func (s *Service) admit(ctx context.Context, user airun.User) httpapi.ReadAIRunC
 // cooldownEnds reports whether a CV-part change is blocked now, and until when. It follows the profile service's own
 // rule, including that an incomplete stored profile counts as having no CV yet.
 func (s *Service) cooldownEnds(ctx context.Context, user airun.User) (next time.Time, blocked bool, err error) {
-	if s.Policy.For(user.Admin).CVCooldown == 0 { // exempt through limits.Policy: no cooldown, no window
+	if s.Policy.For(user.Admin).CVExempt { // exempt through limits.Policy: no cooldown, no window
 		return time.Time{}, false, nil
 	}
 
@@ -218,6 +218,7 @@ func (s *Service) ask(ctx context.Context, user airun.User, text string) (result
 	}
 
 	deadline := s.now().Add(total)
+	class := "no_attempt"
 
 	for attempt := 0; attempt < 2; attempt++ {
 		remaining := deadline.Sub(s.now())
@@ -233,11 +234,31 @@ func (s *Service) ask(ctx context.Context, user airun.User, text string) (result
 		if errors.Is(err, errLedger) {
 			return result{}, refused("unavailable", nil)
 		}
+
+		class = failureClass(err)
 	}
 
-	slog.WarnContext(ctx, "cv read: no usable model answer") // no detail: nothing of the answer may reach the log
+	// Only the class of the last failure: nothing of the answer, the prompt or the CV may reach the log.
+	slog.WarnContext(ctx, "cv read: no usable model answer", "class", class)
 
 	return result{}, refused("unavailable", nil)
+}
+
+// failureClass says why a model call gave no usable answer, never what it said: the provider adapter's own class (an
+// HTTP status and OpenRouter's error code, or a timeout), an answer that did not fit the schemas, or unknown.
+func failureClass(err error) string {
+	var classed interface{ FailureClass() string }
+
+	switch {
+	case errors.As(err, &classed):
+		return classed.FailureClass()
+	case errors.Is(err, errInvalidOutput):
+		return "schema_invalid"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	default:
+		return "unknown"
+	}
 }
 
 // attempt is one model call, recorded whether or not its answer is usable.

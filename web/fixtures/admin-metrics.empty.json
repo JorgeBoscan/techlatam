@@ -34,6 +34,8 @@
   },
   "parse_unknown_pct": 0,
   "review_queue": 0,
+  "signups_today": 0,
+  "signup_burst_threshold": 25,
   "sources": [],
   "cost_by_day": [
     {

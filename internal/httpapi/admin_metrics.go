@@ -67,6 +67,7 @@ func adminMetricsBody(o metrics.Overview) AdminMetrics {
 	b.ServiceRating.Average, b.ServiceRating.Reviews = o.RatingAverage, o.Reviews
 	b.JobReports.Open, b.JobReports.OldestDays = o.ReportsOpen, o.ReportsOldestDays
 	b.ParseUnknownPct, b.ReviewQueue = o.ParseUnknownPct, o.ReviewQueue
+	b.SignupsToday, b.SignupBurstThreshold = o.SignupsToday, o.SignupBurstThreshold
 	b.Sources = sourcesBody(o.Sources)
 	b.CostByDay, b.UsageByDay = seriesBody(o.Days)
 

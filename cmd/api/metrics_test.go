@@ -178,3 +178,45 @@ func TestRun_NotPausedByTheSampleSettings(t *testing.T) {
 		t.Fatalf("run() = %v after a clean stop", err)
 	}
 }
+
+// The overview's burst threshold is the active settings' `admin.signup_burst_per_day`, and 0 (no warning) when there is
+// no active set or it cannot be read.
+func TestSignupBurstFrom_ReadsTheActiveSettings(t *testing.T) {
+	testDB := migratedTestDB(t)
+	ctx := context.Background()
+
+	pool, err := pgxpool.New(ctx, testDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	store := settings.NewStore(pool, v)
+
+	if got := signupBurstFrom(settings.NewAuthSource(store))(ctx); got != 0 {
+		t.Errorf("no active set: threshold %d, want 0", got)
+	}
+
+	if _, err = store.Activate(
+		ctx,
+		os.DirFS("../../data-sample"),
+		"local:test",
+		"cli:test",
+		"settings.load",
+	); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+
+	if got := signupBurstFrom(settings.NewAuthSource(store))(ctx); got != 25 {
+		t.Errorf("sample settings: threshold %d, want the sample's 25", got)
+	}
+
+	if got := signupBurstFrom(settings.NewAuthSource(settings.NewStore(lazyPool(t), v)))(ctx); got != 0 {
+		t.Errorf("unreadable settings: threshold %d, want 0", got)
+	}
+}

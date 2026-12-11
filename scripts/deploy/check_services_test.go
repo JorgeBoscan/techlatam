@@ -1068,3 +1068,56 @@ func TestCheckFailsOnAGatedSiteWithoutTheCredentials(t *testing.T) {
 	env["SITE_BASIC_AUTH"] = "techlatam:wrong"
 	wantOnlyDown(t, s.check(env), "site")
 }
+
+// FR-024: the site's credential goes only to the site, never to a host that merely starts with the site's address
+// ("<site>.evil" is a suffix trap for a prefix match). The three services are reached through a proxy that answers by
+// host name, so the test can give the api the host "site.test.evil" next to the site "site.test".
+func TestCheckNeverSendsTheSiteCredentialToAHostThatExtendsTheSiteAddress(t *testing.T) {
+	t.Parallel()
+	const secret = "s3cretPassw0rd"
+	var mu sync.Mutex
+	seen := map[string][]string{}
+	s := newStack(t)
+	record := func(r *http.Request) {
+		mu.Lock()
+		seen[r.URL.Host] = append(seen[r.URL.Host], r.Header.Get("Authorization"))
+		mu.Unlock()
+	}
+	site := gated("techlatam", secret, sitePages(s.pages()), new([]string), &sync.Mutex{})
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		record(r)
+		switch r.URL.Host {
+		case "site.test":
+			site(w, r)
+		case "site.test.evil":
+			apiOK(w, r)
+		default:
+			mcpOK(w, r)
+		}
+	}))
+	defer proxy.Close()
+
+	env := shortRun(6)
+	env["SITE_BASIC_AUTH"] = "techlatam:" + secret
+	env["http_proxy"], env["HTTP_PROXY"], env["no_proxy"], env["NO_PROXY"] = proxy.URL, proxy.URL, "", ""
+	r := s.check(env, "http://site.test.evil", "http://site.test", "http://mcp.test/mcp", s.build)
+	mustPass(t, r)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen["site.test"]) == 0 || len(seen["site.test.evil"]) == 0 {
+		t.Fatalf("the proxy saw %v: both hosts must be asked for the check to prove anything", seen)
+	}
+	for _, h := range seen["site.test"] {
+		if h == "" {
+			t.Errorf("a site request carried no Authorization header")
+		}
+	}
+	for host, headers := range seen {
+		for _, h := range headers {
+			if host != "site.test" && h != "" {
+				t.Errorf("the credential was sent to %s", host)
+			}
+		}
+	}
+}

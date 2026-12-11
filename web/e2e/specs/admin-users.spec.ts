@@ -232,3 +232,60 @@ test("the reset dialog's title breaks inside a long email, so the close button s
   const widths = await dialog.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
   expect(widths.scroll).toBe(widths.client);
 });
+
+// AI access (v1-01): the "AI granted" marker, the created-today filter and the Grant / Revoke dialog.
+test("the marker shows on a granted account, and the created-today filter narrows the list", async ({ page }) => {
+  await page.goto("/en/admin/users");
+  const main = page.getByRole("main");
+  const granted = main.getByRole("row").filter({ hasText: "andres.perez@example.test" });
+  await expect(granted.getByText("AI granted")).toBeVisible();
+  await expect(
+    main.getByRole("row").filter({ hasText: "valentina.rojas@example.test" }).getByText("AI granted"),
+  ).toHaveCount(0);
+
+  const filter = main.getByRole("group", { name: "Other filters" }).getByRole("button", { name: "Created today" });
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByRole("row")).toHaveCount(3); // the header and the two accounts created today
+  await expect(main.getByRole("cell", { name: "tomas.castro@example.test", exact: true })).toBeVisible();
+  await expectNoHorizontalPageScroll(page);
+  await expectNoAccessibilityViolations(page);
+
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "false");
+  await expect(main.getByRole("cell", { name: "valentina.rojas@example.test", exact: true })).toBeVisible();
+});
+
+test("the burst link opens the page with the filter already on", async ({ page }) => {
+  await page.goto("/en/admin/users?created=today");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Created today" })).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByRole("row")).toHaveCount(3);
+});
+
+test("grant AI access with a note, see the marker, then revoke it", async ({ page }) => {
+  await page.goto("/en/admin/users");
+  const main = page.getByRole("main");
+  const email = "valentina.rojas@example.test";
+  await main.getByRole("button", { name: `Actions for ${email}` }).click();
+  await main.getByRole("button", { name: "Grant AI access" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: `Grant AI access to ${email}?` })).toBeVisible();
+  await dialog.getByRole("textbox").fill("vouched for by a partner");
+  await expectNoHorizontalPageScroll(page);
+  await expectNoAccessibilityViolations(page);
+  await dialog.getByRole("button", { name: "Grant", exact: true }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(main.getByRole("row").filter({ hasText: email }).getByText("AI granted")).toBeVisible();
+  await expect(main.getByText(`${email} can now run the AI ranking.`)).toBeVisible();
+
+  await main.getByRole("button", { name: "Revoke AI access" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("heading", { name: `Revoke AI access from ${email}?` }),
+  ).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke", exact: true }).click();
+  await expect(main.getByRole("row").filter({ hasText: email }).getByText("AI granted")).toHaveCount(0);
+  await expect(main.getByText(`${email} no longer has AI access granted.`)).toBeVisible();
+});

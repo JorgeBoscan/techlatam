@@ -318,12 +318,44 @@
       "minimum": 0,
       "description": "User cap for the waitlist; absent means no cap."
     },
+    "admin": {
+      "type": "object",
+      "description": "Optional. Admin overview settings.",
+      "properties": {
+        "signup_burst_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The overview warns when this many accounts or more were created in one UTC day. 0 or absent means no warning."
+        }
+      },
+      "additionalProperties": false
+    },
     "ai": {
       "type": "object",
       "description": "Optional. The monthly AI run (F12): the model in use and the models it may use. Absent means the AI run is unavailable. Each model is on OpenRouter with zero data retention, only on the listed hosts, and costs at most the ceiling.",
       "properties": {
         "model": { "type": "string", "minLength": 1, "maxLength": 100, "description": "The id of the entry of models in use." },
         "price_ceiling_per_m": { "$ref": "#/$defs/ai_price" },
+        "eligibility": {
+          "type": "object",
+          "description": "Optional; absent means the AI run is unavailable. Who may start an AI run: the account must be at least min_account_days old, finished onboarding, and active on min_active_days different UTC days. An admin can grant one account past it.",
+          "properties": {
+            "min_account_days": { "type": "integer", "minimum": 0 },
+            "min_active_days": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["min_account_days", "min_active_days"],
+          "additionalProperties": false
+        },
+        "new_accounts": {
+          "type": "object",
+          "description": "Optional; absent means the AI run is unavailable. The daily cap on AI runs by new accounts: all accounts younger than age_days together may start daily_runs runs a UTC day.",
+          "properties": {
+            "age_days": { "type": "integer", "minimum": 0 },
+            "daily_runs": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["age_days", "daily_runs"],
+          "additionalProperties": false
+        },
         "models": {
           "type": "array",
           "minItems": 1,

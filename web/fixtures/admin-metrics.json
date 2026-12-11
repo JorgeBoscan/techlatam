@@ -34,6 +34,8 @@
   },
   "parse_unknown_pct": 8.4,
   "review_queue": 31,
+  "signups_today": 7,
+  "signup_burst_threshold": 25,
   "sources": [
     {
       "source": "greenhouse",

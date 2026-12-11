@@ -29,12 +29,18 @@ FROM api_tokens AS t
 JOIN users AS u ON u.id = t.user_id
 WHERE t.hash = $1;
 
--- TouchToken records a use, at most once a minute per token.
+-- TouchToken records a use, at most once a minute per token, and the owner's active day (UTC) once a day.
 -- name: TouchToken :exec
-UPDATE api_tokens
-SET last_used_at = now()
-WHERE id = $1
-  AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute');
+WITH t AS (
+    UPDATE api_tokens
+    SET last_used_at = now()
+    WHERE id = $1
+      AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')
+    RETURNING user_id
+)
+INSERT INTO user_active_days (user_id, day)
+SELECT user_id, (now() AT TIME ZONE 'UTC')::date FROM t
+ON CONFLICT DO NOTHING;
 
 -- UpsertUserJobStatus sets the user's application status for a job. It writes status, discard_reason and
 -- updated_at only; a score column is never named here (spec C-003).

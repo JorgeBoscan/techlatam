@@ -59,7 +59,10 @@ const openAPIPath = "../../api/openapi.yaml"
 //     with that mission's spec (maintainer brief of 2026-12-09).
 //   - 45 — the seven /v1/ai-run* operations, the AI ranking mission v0-42 (PRD F12), approved with that mission's
 //     spec; website session only.
-const approvedV0Operations = 45
+//   - 51 — the six operations of mission v1-01 (service reviews and AI run abuse controls): GET, PUT and
+//     POST-dismiss under /v1/ai-run/{id}/review, GET /v1/admin/reviews, and PUT and DELETE
+//     /v1/admin/users/{id}/ai-grant, approved with that mission's spec.
+const approvedV0Operations = 51
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

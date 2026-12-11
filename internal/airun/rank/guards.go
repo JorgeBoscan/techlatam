@@ -15,10 +15,12 @@ import (
 
 var _ airun.Guards = Guards{}
 
-// Guards is airun.Guards: the checks that must pass before any model call (AGENTS.md "Product guardrails"). The order
-// is fixed: the service pause, the global budget, that the AI is configured, the user's consent at the current text
-// version, and last the monthly allowance. Pause, budget and consent apply to everyone; only the allowance is
-// skipped for an admin, and only because limits.Policy gives an admin no allowance (never a role check here).
+// Guards is airun.Guards: the checks that must pass before any CV read or model call (AGENTS.md "Product guardrails").
+// The order is fixed: the service pause, the global budget, that the AI is configured, the abuse settings, the user's
+// consent at the current text version, the eligibility gate and the new-account cap, and last the monthly allowance.
+// Pause, budget, consent and the allowance apply to everyone, an admin and an account with a grant included (the
+// allowance only because limits.Policy gives an admin none); only the gate and the cap are skipped, through
+// limits.Policy's SkipAIGate or a grant (never a role check here).
 type Guards struct{ s *Service }
 
 // Check implements airun.Guards. It returns an *airun.Refusal when the answer is no, and any other error when it could
@@ -29,7 +31,16 @@ func (g Guards) Check(ctx context.Context, user airun.User, _ airun.Purpose) err
 		return err
 	}
 
+	// The abuse settings come before consent so that a set without them refuses as `unavailable` for everyone.
+	if _, _, err = g.s.abuseSettings(ctx); err != nil {
+		return err
+	}
+
 	if err = g.s.checkConsent(ctx, user, model); err != nil {
+		return err
+	}
+
+	if err = g.s.checkAbuse(ctx, user); err != nil {
 		return err
 	}
 

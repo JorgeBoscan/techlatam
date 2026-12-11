@@ -432,3 +432,50 @@ func TestAdminMetrics_TenThousandUsersUnderASecond(t *testing.T) {
 		t.Fatalf("the overview took %v with 10,000 users, want under 1 s", elapsed)
 	}
 }
+
+// The overview carries today's sign-ups (UTC, deleted accounts left out) and the burst threshold from the settings.
+func TestAdminMetrics_SignupsTodayAndTheBurstThreshold(t *testing.T) {
+	m := newMetricsRig(t, nil)
+	q := queries(m.pool)
+
+	guard, err := aibudget.New(q.AiSpendThisMonth, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	svc, err := metrics.New(metrics.Config{
+		Store: q, AIBudget: guard, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		SignupBurst: func(context.Context) int { return 25 },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	h, _ := NewHandler(
+		NewServer(q, WithAdminMetrics(svc)),
+		MiddlewaresWithPause(realAuth(m.pool, auth.Uncapped{}), nil)...)
+
+	const midnight = `date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+
+	m.exec(t, `INSERT INTO users (id, email, created_at) VALUES
+		(gen_random_uuid(), 'today@x.test', `+midnight+` + interval '1 second'),
+		(gen_random_uuid(), 'yesterday@x.test', `+midnight+` - interval '1 second')`)
+	m.exec(t, `INSERT INTO users (id, email, status, created_at) VALUES
+		(gen_random_uuid(), 'gone@x.test', 'deleted', `+midnight+` + interval '1 second')`)
+
+	// The dev admin is created by this first sign-in, today: it counts with the seeded account.
+	body, raw := getMetrics(t, h)
+	if body.SignupsToday != 2 || body.SignupBurstThreshold != 25 {
+		t.Fatalf(
+			"signups_today, threshold = %d, %d; want 2, 25 (%s)",
+			body.SignupsToday,
+			body.SignupBurstThreshold,
+			raw,
+		)
+	}
+
+	// Without the setting the threshold is 0, which means no warning.
+	if body, _ = getMetrics(t, m.session); body.SignupBurstThreshold != 0 {
+		t.Errorf("threshold without the setting = %d, want 0", body.SignupBurstThreshold)
+	}
+}

@@ -77,6 +77,30 @@ func (s *Service) buildState(ctx context.Context, user airun.User, model setting
 	st.Used = used
 	st.State = s.stateOf(ctx, user, latest, used)
 
+	return s.withAbuseState(ctx, user, st)
+}
+
+// withAbuseState adds the gate and the cap to the state (FR-009). A settings set without either block shows
+// `unavailable` over the states that would let a run start; running, used, paused and budget keep their priority.
+func (s *Service) withAbuseState(
+	ctx context.Context,
+	user airun.User,
+	st httpapi.AIRunState,
+) (httpapi.AIRunState, error) {
+	el, capState, ok, err := s.abuseState(ctx, user)
+	if err != nil {
+		return st, err
+	}
+
+	st.Eligibility, st.NewAccountCap = el, capState
+
+	switch st.State {
+	case httpapi.AIRunStateStateAvailable, httpapi.AIRunStateStateFailed, httpapi.AIRunStateStateNoMatches:
+		if !ok {
+			st.State = httpapi.AIRunStateStateUnavailable
+		}
+	}
+
 	return st, nil
 }
 
@@ -129,7 +153,7 @@ func (s *Service) cvStateOf(ctx context.Context, user airun.User) httpapi.AIRunC
 		return out
 	}
 
-	if s.Policy.For(user.Admin).CVCooldown == 0 { // exempt through limits.Policy: no dates to show
+	if s.Policy.For(user.Admin).CVExempt { // exempt through limits.Policy: no dates to show
 		return out
 	}
 

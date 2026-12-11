@@ -36,7 +36,8 @@ SELECT status FROM users WHERE lower(email) = lower($1);
 -- name: AdminGetUser :one
 SELECT u.id, u.email, u.status, u.created_at, u.last_web_active_at,
        (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'saved') AS saved_count,
-       (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'applied') AS applied_count
+       (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'applied') AS applied_count,
+       EXISTS (SELECT 1 FROM ai_grants g WHERE g.user_id = u.id) AS ai_grant
 FROM users u
 WHERE u.id = $1;
 
@@ -45,9 +46,12 @@ WHERE u.id = $1;
 -- Keyset on (created_at, id) newest first: has_cursor false ignores the cursor pair.
 SELECT u.id, u.email, u.status, u.created_at, u.last_web_active_at,
        (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'saved') AS saved_count,
-       (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'applied') AS applied_count
+       (SELECT count(*) FROM user_jobs j WHERE j.user_id = u.id AND j.status = 'applied') AS applied_count,
+       EXISTS (SELECT 1 FROM ai_grants g WHERE g.user_id = u.id) AS ai_grant
 FROM users u
 WHERE u.status <> 'deleted'
+  AND (NOT sqlc.arg(created_today)::bool
+       OR u.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
   AND (sqlc.arg(status)::text = 'all' OR u.status = sqlc.arg(status)::text)
   AND (sqlc.arg(prefix)::text = '' OR lower(u.email) LIKE sqlc.arg(prefix)::text ESCAPE '\')
   AND (NOT sqlc.arg(has_cursor)::bool

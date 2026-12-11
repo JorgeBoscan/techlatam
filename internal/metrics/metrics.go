@@ -50,6 +50,7 @@ type Store interface {
 	AdminParseUnknown(ctx context.Context) (store.AdminParseUnknownRow, error)
 	AdminReviewQueue(ctx context.Context) (int64, error)
 	AdminSourceRuns(ctx context.Context) ([]store.AdminSourceRunsRow, error)
+	CountSignupsToday(ctx context.Context) (int32, error)
 }
 
 // SpendSource says what AWS charged this UTC month, in USD (a Budgets adapter in production).
@@ -70,6 +71,9 @@ type Config struct {
 	CeilingUSD, AlertUSD float64
 	// Cap is the active-user cap from the active settings; nil, or a nil result, means no cap.
 	Cap func(ctx context.Context) *int
+	// SignupBurst is the sign-ups-a-day threshold of the overview's warning from the active settings; nil, or 0,
+	// means no warning.
+	SignupBurst func(ctx context.Context) int
 	// IngestTimeout is the ingest run's own time limit (INGEST_TIMEOUT_SECONDS, from the same Terraform variable that
 	// sets the ingest function's timeout); zero means unknown, and then no row is called interrupted.
 	IngestTimeout time.Duration
@@ -126,6 +130,8 @@ type Overview struct {
 	ReviewQueue       int
 	Sources           []Source
 	Days              []Day // thirty, oldest first
+	// SignupsToday is the accounts created today (UTC); SignupBurstThreshold the setting that makes it a warning.
+	SignupsToday, SignupBurstThreshold int
 }
 
 // New builds a Service.
@@ -169,6 +175,10 @@ func (s *Service) Overview(ctx context.Context, admin uuid.UUID) (Overview, erro
 	}
 	if s.cfg.Cap != nil {
 		o.UserCap = s.cfg.Cap(ctx)
+	}
+
+	if s.cfg.SignupBurst != nil {
+		o.SignupBurstThreshold = s.cfg.SignupBurst(ctx)
 	}
 
 	for _, step := range []func(context.Context, *Overview) error{
@@ -216,6 +226,13 @@ func (s *Service) counts(ctx context.Context, o *Overview) error {
 	o.JobsOpen, o.JobsClosedToday = int(jobs.OpenJobs), int(jobs.ClosedToday)
 	o.UsersActive, o.UsersWaitlist = int(users.ActiveUsers), int(users.WaitlistUsers)
 	o.WeeklyTotal, o.WeeklyWeb, o.WeeklyMCP = int(weekly.TotalUsers), int(weekly.WebUsers), int(weekly.McpUsers)
+
+	signups, err := s.cfg.Store.CountSignupsToday(ctx)
+	if err != nil {
+		return err
+	}
+
+	o.SignupsToday = int(signups)
 
 	return nil
 }

@@ -76,7 +76,7 @@ function useFollowedRanking(state: AIRunState, startedId: string | undefined) {
     }
   }, [queryClient, status, state.state]);
 
-  return { result: result.data, status, vote };
+  return { id: rankingId, result: result.data, status, vote };
 }
 
 function Loaded({ locale, state }: Readonly<{ locale: Locale; state: AIRunState }>): ReactElement {
@@ -124,10 +124,11 @@ function Loaded({ locale, state }: Readonly<{ locale: Locale; state: AIRunState 
           onRun={(file) => void flow.run(file)}
         />
       )}
-      {ranking.result?.status === "done" && (
+      {ranking.id && ranking.result?.status === "done" && (
         <ResultsSection
           locale={locale}
           result={ranking.result}
+          rankingId={ranking.id}
           voteFailed={ranking.vote.isError}
           onVote={(next) => {
             ranking.vote.mutate(next);

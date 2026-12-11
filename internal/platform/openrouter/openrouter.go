@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -35,6 +36,12 @@ const (
 // to. The caller shows "AI is unavailable" and does not count the run.
 var ErrUnavailable = errors.New("openrouter: unavailable")
 
+// ErrTimeout is a call that ran out of time.
+var ErrTimeout = classedError{"openrouter: the call timed out", "timeout"}
+
+// ErrCallFailed is a call that did not reach OpenRouter or lost the connection.
+var ErrCallFailed = classedError{"openrouter: the call failed", "call_failed"}
+
 var _ airun.LLM = (*Client)(nil)
 
 // Error is a call that reached OpenRouter and failed. Status is the HTTP status; Code is OpenRouter's short error code,
@@ -43,6 +50,9 @@ type Error struct {
 	Status int
 	Code   string
 }
+
+// classedError is a failure with a fixed message and a class a log may carry.
+type classedError struct{ msg, class string }
 
 // KeyFunc returns the provider key; empty with a nil error means none is configured.
 type KeyFunc func(ctx context.Context) (string, error)
@@ -102,6 +112,12 @@ type apiError struct {
 }
 
 func (e *Error) Error() string { return fmt.Sprintf("openrouter: status %d (%s)", e.Status, e.Code) }
+
+// FailureClass is what a log may say about the failure: the HTTP status and OpenRouter's short code, never a body.
+func (e *Error) FailureClass() string { return fmt.Sprintf("provider_status_%d_%s", e.Status, e.Code) }
+
+func (e classedError) Error() string        { return e.msg }
+func (e classedError) FailureClass() string { return e.class }
 
 // New returns a Client for the real OpenRouter. Its HTTP client never follows a redirect.
 func New(key KeyFunc) *Client {
@@ -181,7 +197,11 @@ func (c *Client) post(ctx context.Context, key string, body []byte) (airun.Compl
 	resp, err := c.HTTP.Do(httpReq)
 	if err != nil {
 		// The transport's error can quote the URL; the host is fixed, but say only what failed.
-		return airun.CompletionResult{}, errors.New("openrouter: the call failed or timed out")
+		if errors.Is(err, context.DeadlineExceeded) || os.IsTimeout(err) {
+			return airun.CompletionResult{}, ErrTimeout
+		}
+
+		return airun.CompletionResult{}, ErrCallFailed
 	}
 
 	defer func() { _ = resp.Body.Close() }()

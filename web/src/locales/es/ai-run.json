@@ -20,7 +20,8 @@
     "heading": "2. Sube tu CV (opcional)",
     "drop": "Elige un archivo o suéltalo aquí",
     "hint": "PDF, DOCX o TXT · hasta 5 MB",
-    "chosen": "Archivo elegido: {name}",
+    "choose": "Elegir archivo",
+    "none": "Ningún archivo elegido",
     "remove": "Quitar archivo",
     "help": "Omite este paso para ejecutar el ranking con IA sobre tu perfil actual. Quita los datos sensibles (foto, números de identificación, salud) antes de subirlo.",
     "run": "Ejecutar el ranking con IA de este mes",
@@ -85,6 +86,20 @@
       "title": "Todavía no hay coincidencias para ordenar",
       "body": "Ahora mismo no hay empleos que coincidan con tu perfil para ordenar. Revisa tu perfil o vuelve tras la próxima actualización de empleos.",
       "action": "Editar perfil"
+    },
+    "notYet": {
+      "label": "Aún no disponible",
+      "title": "Tu ejecución con IA aún no está disponible",
+      "body": "Para que la ejecución mensual con IA sea justa para todos, se abre cuando tu cuenta cumple estas condiciones.",
+      "accountAge": "Antigüedad de la cuenta: {have} de {need} días · días restantes: {days}",
+      "activeDays": "Días que usaste TechLatam: {have} de {need}",
+      "onboarding": "Configura tu perfil y tus preferencias.",
+      "onboardingLink": "Terminar la configuración"
+    },
+    "tryTomorrow": {
+      "label": "Mucha demanda hoy",
+      "title": "Inténtalo de nuevo después de las {time}",
+      "body": "La ejecución con IA está llena hoy para cuentas nuevas. Se abre de nuevo a las {time}. Tu ranking normal sigue funcionando."
     }
   },
   "results": {
@@ -119,5 +134,23 @@
     "profileHeading": "Subir CV",
     "profileBody": "Forma parte de la ejecución mensual con IA. El archivo se lee una vez y se descarta.",
     "profileLink": "Subir CV"
+  },
+  "review": {
+    "title": "¿Cómo te está funcionando techlatam?",
+    "notNow": "Ahora no",
+    "ratingLabel": "Tu calificación",
+    "stars": {
+      "one": "{count} estrella",
+      "other": "{count} estrellas"
+    },
+    "commentLabel": "Comentario (opcional, hasta 500 caracteres)",
+    "send": "Enviar reseña",
+    "update": "Actualizar reseña",
+    "sending": "Enviando…",
+    "privacy": "Solo el equipo de techlatam ve las reseñas. Puedes cambiar la tuya este mes.",
+    "sent": "Enviada. Puedes cambiarla este mes.",
+    "locked": "Tu reseña está bloqueada: solo se puede cambiar en el mes en que se envió.",
+    "ratingRequired": "Elige una calificación de 1 a 5 estrellas.",
+    "error": "No pudimos guardar tu reseña. Inténtalo de nuevo."
   }
 }

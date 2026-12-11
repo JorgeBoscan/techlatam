@@ -35,6 +35,8 @@ type Server struct {
 	metrics   AdminMetricsService
 	oauth     *oauth.Service
 	users     *adminUsers
+	reviews   AdminReviewsService
+	grants    AIGrantService
 }
 
 // Route is one declared (method, path) pair, as registered by the

@@ -26,6 +26,8 @@ describe("consentIsCurrent", () => {
     consent: { granted, ...(version ? { text_version: version } : {}), current_text_version: "v2" },
     processor: { maker: "x", hosts: [], retention_copy: "x" },
     cv: {},
+    eligibility: { eligible: true, missing: [] },
+    new_account_cap: { full: false },
   });
 
   it("needs consent to the text version in force", () => {

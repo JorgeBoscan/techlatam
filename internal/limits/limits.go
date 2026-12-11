@@ -6,9 +6,15 @@ package limits
 import "time"
 
 // Limits are one caller's caps. Zero means no limit; a zero CVCooldown means no CV cooldown and no correction window.
+// The two exemptions are explicit and false by default, so a zero Limits is never read as an admin's (fail closed).
 type Limits struct {
 	AddedJobsPerDay, AddedJobsTotal, AIRunsPerMonth int
 	CVCooldown, CVCorrectionWindow                  time.Duration
+	// SkipAIGate skips the AI run's eligibility gate and new-account cap. The monthly allowance, the budget and the
+	// kill switch are not part of it.
+	SkipAIGate bool
+	// CVExempt skips the CV cooldown and its stored dates.
+	CVExempt bool
 }
 
 // Policy holds the configured caps for ordinary users.
@@ -34,11 +40,11 @@ func (p Policy) WithCVCooldown(cooldown, window time.Duration) Policy {
 	return p
 }
 
-// For returns the caps of a caller: none for an admin, the configured ones otherwise. MCP personal tokens are never
-// admin, so callers pass admin=false for them.
+// For returns the caps of a caller: none and both exemptions for an admin, the configured caps otherwise. MCP
+// personal tokens are never admin, so callers pass admin=false for them.
 func (p Policy) For(admin bool) Limits {
 	if admin {
-		return Limits{}
+		return Limits{SkipAIGate: true, CVExempt: true}
 	}
 
 	return Limits{

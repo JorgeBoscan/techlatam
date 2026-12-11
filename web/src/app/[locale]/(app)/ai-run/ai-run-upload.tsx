@@ -1,6 +1,6 @@
 "use client";
 
-import type { DragEvent, ReactElement } from "react";
+import type { DragEvent, ReactElement, RefObject } from "react";
 import { useId, useRef, useState } from "react";
 
 import { FormCard } from "@/components/app/forms/form-kit";
@@ -19,10 +19,6 @@ const ACCEPTED = /\.(pdf|docx|txt)$/i;
 export type FileProblem = "tooBig" | "wrongType";
 
 /** The browser-side check before upload; the server checks again (413 and 415). */
-/** The browser's "Choose File" button drawn as the design's secondary page button (button-classes.ts SECONDARY, PAGE). */
-const FILE_BUTTON =
-  "file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:border-border file:bg-surface file:px-3.5 file:py-[9px] file:text-[14px] file:font-semibold file:text-text";
-
 export function checkFile(file: File): FileProblem | undefined {
   if (file.size > MAX_BYTES) return "tooBig";
   return ACCEPTED.test(file.name) ? undefined : "wrongType";
@@ -84,6 +80,60 @@ interface UploadProps {
   readonly onRun: (file: File | undefined) => void;
 }
 
+/** The real file input (sr-only, never display:none), the secondary button that is its second label, and the name. */
+function FileRow({
+  locale,
+  id,
+  inputRef,
+  file,
+  describedBy,
+  onChange,
+}: Readonly<{
+  locale: Locale;
+  id: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  file: File | undefined;
+  describedBy: string | undefined;
+  onChange: (file: File | undefined) => void;
+}>): ReactElement {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <input
+        id={id}
+        ref={inputRef}
+        type="file"
+        accept=".pdf,.docx,.txt"
+        aria-describedby={describedBy}
+        aria-invalid={describedBy ? true : undefined}
+        onChange={(event) => {
+          onChange(event.target.files?.item(0) ?? undefined);
+        }}
+        className="peer sr-only"
+      />
+      <label
+        htmlFor={id}
+        className={`${PAGE_SECONDARY_BUTTON} peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text`}
+      >
+        {t(locale, "ai-run", "upload.choose")}
+      </label>
+      <span data-testid="ai-run-file-name" className="min-w-0 break-words text-sm text-muted">
+        {file ? file.name : t(locale, "ai-run", "upload.none")}
+      </span>
+      {file && (
+        <button
+          type="button"
+          className={PAGE_SECONDARY_BUTTON}
+          onClick={() => {
+            onChange(undefined);
+          }}
+        >
+          {t(locale, "ai-run", "upload.remove")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** The dashed drop zone, a real file input behind its label, and what the person picked. */
 function FilePicker({
   locale,
@@ -129,36 +179,20 @@ function FilePicker({
         <strong className="text-center text-text">{t(locale, "ai-run", "upload.drop")}</strong>
         <span className="text-[13px] text-muted">{t(locale, "ai-run", "upload.hint")}</span>
       </label>
-      <input
+      <FileRow
+        locale={locale}
         id={id}
-        ref={input}
-        type="file"
-        accept=".pdf,.docx,.txt"
-        aria-describedby={problem ? `${id}-problem` : undefined}
-        aria-invalid={problem ? true : undefined}
-        onChange={(event) => {
-          accept(event.target.files?.item(0) ?? undefined);
+        inputRef={input}
+        file={file}
+        describedBy={problem ? `${id}-problem` : undefined}
+        onChange={(next) => {
+          accept(next);
         }}
-        className={`min-h-11 max-w-full text-[length:inherit] text-text ${FILE_BUTTON}`}
       />
       {problem && (
         <p id={`${id}-problem`} role="alert" className="m-0 text-sm text-danger">
           {t(locale, "ai-run", `upload.${problem}`)}
         </p>
-      )}
-      {file && (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-text">
-          <span className="min-w-0 break-words">{t(locale, "ai-run", "upload.chosen", { name: file.name })}</span>
-          <button
-            type="button"
-            className={PAGE_SECONDARY_BUTTON}
-            onClick={() => {
-              accept(undefined);
-            }}
-          >
-            {t(locale, "ai-run", "upload.remove")}
-          </button>
-        </div>
       )}
     </>
   );

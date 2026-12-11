@@ -26,6 +26,9 @@ var aiRunRoutes = []struct{ method, path string }{
 	{http.MethodPost, "/v1/ai-run/cv"},
 	{http.MethodGet, "/v1/ai-run/00000000-0000-0000-0000-000000000001"},
 	{http.MethodPut, "/v1/ai-run/00000000-0000-0000-0000-000000000001/vote"},
+	{http.MethodGet, "/v1/ai-run/00000000-0000-0000-0000-000000000001/review"},
+	{http.MethodPut, "/v1/ai-run/00000000-0000-0000-0000-000000000001/review"},
+	{http.MethodPost, "/v1/ai-run/00000000-0000-0000-0000-000000000001/review/dismiss"},
 }
 
 // In AWS the two AI secrets are SSM parameter names (ARNs), read by the ranking part itself; this is also the only way
@@ -192,5 +195,49 @@ func TestAIRunRoutes_RefuseTokensAndAnonymous(t *testing.T) {
 		if got == http.StatusForbidden || got == http.StatusUnauthorized || got == http.StatusNotImplemented {
 			t.Errorf("%s %s with a website session = %d: the session must reach the service", r.method, r.path, got)
 		}
+	}
+}
+
+// F12: the service reviews are the admins'. Through the real API with real sign-in: an admin session is refused when
+// it sends a review (403), a user session reaches the service (404 for a ranking it does not have), and the admin
+// reviews route answers an admin only, never a user session or a personal token.
+func TestReviewRoutes_AdminOnlyReadsAndAdminsDoNotReview(t *testing.T) {
+	port, _, stop := startForAuth(t, map[string]string{"DATABASE_URL": migratedTestDB(t)})
+	_ = waitForHealth(t, port).Body.Close()
+
+	defer func() { _ = stop() }()
+
+	const review = "/v1/ai-run/00000000-0000-0000-0000-000000000001/review"
+
+	if got, _ := send(t, port, http.MethodPut, review, "dev-admin", `{"stars":5}`); got != http.StatusForbidden {
+		t.Errorf("an admin sending a review = %d, want 403", got)
+	}
+
+	if got, _ := send(t, port, http.MethodPut, review, "dev-user", `{"stars":5}`); got != http.StatusNotFound {
+		t.Errorf("a user sending a review for a ranking it does not have = %d, want 404", got)
+	}
+
+	status, body := send(t, port, http.MethodPost, "/v1/me/tokens", "dev-user", `{"name":"reviews test"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create token: %d %s", status, body)
+	}
+
+	var created struct{ Token string }
+	if err := json.Unmarshal([]byte(body), &created); err != nil || created.Token == "" {
+		t.Fatalf("token response %s (%v)", body, err)
+	}
+
+	if got, _ := send(t, port, http.MethodGet, "/v1/admin/reviews", "dev-user", ""); got != http.StatusForbidden {
+		t.Errorf("GET /v1/admin/reviews with a user session = %d, want 403", got)
+	}
+
+	// The real API turns a personal token away from the website routes before the admin guard (401), so either refusal.
+	if got, _ := send(t, port, http.MethodGet, "/v1/admin/reviews", created.Token, ""); got != http.StatusForbidden &&
+		got != http.StatusUnauthorized {
+		t.Errorf("GET /v1/admin/reviews with a personal token = %d, want 403 or 401", got)
+	}
+
+	if got, _ := send(t, port, http.MethodGet, "/v1/admin/reviews", "dev-admin", ""); got != http.StatusOK {
+		t.Errorf("GET /v1/admin/reviews with an admin session = %d, want 200", got)
 	}
 }

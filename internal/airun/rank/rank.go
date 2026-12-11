@@ -53,6 +53,9 @@ const (
 	ReasonUnavailable = "unavailable"
 	ReasonNoMatches   = "no_matches"
 	ReasonRunning     = "running"
+
+	ReasonNotEligible   = "not_eligible"
+	ReasonNewAccountCap = "new_account_cap"
 )
 
 // ErrNoSubject means the person's provider id is unknown, so the monthly allowance cannot be counted: the run is

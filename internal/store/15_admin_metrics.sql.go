@@ -384,15 +384,22 @@ func (q *Queries) ListUnknownTermsWithSamples(ctx context.Context, arg ListUnkno
 
 const touchWebActivity = `-- name: TouchWebActivity :exec
 
-UPDATE users
-SET last_web_active_at = now()
-WHERE id = $1
-  AND (last_web_active_at IS NULL OR last_web_active_at < now() - interval '1 hour')
+WITH t AS (
+    UPDATE users
+    SET last_web_active_at = now()
+    WHERE id = $1
+      AND (last_web_active_at IS NULL OR last_web_active_at < now() - interval '1 hour')
+    RETURNING id
+)
+INSERT INTO user_active_days (user_id, day)
+SELECT id, (now() AT TIME ZONE 'UTC')::date FROM t
+ON CONFLICT DO NOTHING
 `
 
 // v0-21 admin overview. Every query is an aggregate: no email, job text or review text leaves the database.
 // The month and the day boundaries are UTC.
-// At most one write an hour per user, so a busy session costs one cheap conditional UPDATE.
+// At most one write an hour per user, so a busy session costs one cheap conditional UPDATE. The day row (UTC) is
+// written only when that UPDATE ran, and a second touch the same day conflicts, so a user gets one row a day.
 func (q *Queries) TouchWebActivity(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, touchWebActivity, id)
 	return err

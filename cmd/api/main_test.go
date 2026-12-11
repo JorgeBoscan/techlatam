@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
@@ -491,5 +492,42 @@ func TestAccountWiring_TombstoneTTLIsTheIDTokenLifetimeOnBothSides(t *testing.T)
 	addTombstone(t, pool, "sub-b", 30*time.Minute)
 	if _, err = accounts.Resolve(ctx, auth.Claims{Subject: "sub-b", Email: "b@example.com"}); err != nil {
 		t.Fatalf("expired tombstone must allow sign-up, got %v", err)
+	}
+}
+
+// The grant routes are served by the real service in the API's own wiring (WithAIGrants in serviceOptions), not 501.
+func TestAIGrant_IsWiredToTheRealService(t *testing.T) {
+	w := newAddedJobsWorld(t)
+	admin := uuid.New()
+
+	if _, err := w.pool.Exec(context.Background(),
+		"INSERT INTO users (id, email) VALUES ($1, $2)", admin, "admin@example.test"); err != nil {
+		t.Fatal(err)
+	}
+
+	path := "/v1/admin/users/" + w.a.String() + "/ai-grant"
+
+	w.as(w.a)
+
+	if code, _ := w.do(http.MethodPut, path, `{}`); code != http.StatusForbidden {
+		t.Fatalf("a user session: %d, want 403", code)
+	}
+
+	w.who = auth.Identity{UserID: admin, Method: auth.MethodSession, Admin: true, Status: auth.StatusActive}
+
+	if code, _ := w.do(http.MethodPut, path, `{"note":"vouched"}`); code != http.StatusNoContent {
+		t.Fatalf("an admin PUT: %d, want 204 (501 means the service is not wired)", code)
+	}
+
+	var grants, audits int
+	if err := w.pool.QueryRow(context.Background(),
+		"SELECT (SELECT count(*) FROM ai_grants WHERE user_id = $1), "+
+			"(SELECT count(*) FROM admin_audit WHERE action = 'users.ai_grant' AND target_id = $2)",
+		w.a, w.a.String()).Scan(&grants, &audits); err != nil || grants != 1 || audits != 1 {
+		t.Fatalf("after the grant: %d grants, %d audit rows (%v)", grants, audits, err)
+	}
+
+	if code, _ := w.do(http.MethodDelete, path, ``); code != http.StatusNoContent {
+		t.Fatalf("an admin DELETE: %d, want 204", code)
 	}
 }

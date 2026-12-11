@@ -20,6 +20,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/account"
 	"github.com/JorgeBoscan/techlatam/internal/addedjobs"
+	"github.com/JorgeBoscan/techlatam/internal/airun/grant"
 	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
@@ -194,6 +195,7 @@ func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOpt
 		httpapi.WithJobs(jobsSvc),
 		httpapi.WithAddedJobs(added),
 		httpapi.WithTokens(auth.NewTokens(base.Queries)),
+		httpapi.WithAIGrants(grant.New(pool)),
 		httpapi.WithOAuth(newOAuth(cfg, pool)),
 		httpapi.WithApplyKit(applykit.NewService(jobsSvc, global)),
 		httpapi.WithReports(

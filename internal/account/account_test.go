@@ -62,7 +62,9 @@ var seeds = map[string]string{
 	"tailorings":  "INSERT INTO tailorings (id, user_id, content_hash) VALUES (gen_random_uuid(), $1, 'h')",
 	"service_reviews": "INSERT INTO service_reviews (id, user_id, ai_ranking_id, stars) " +
 		"VALUES (gen_random_uuid(), $1, $3, 5)",
-	"review_prompts": "INSERT INTO review_prompts (user_id, ai_ranking_id) VALUES ($1, $3)",
+	"review_prompts":   "INSERT INTO review_prompts (user_id, ai_ranking_id) VALUES ($1, $3)",
+	"user_active_days": "INSERT INTO user_active_days (user_id, day) VALUES ($1, '2026-12-10')",
+	"ai_grants":        "INSERT INTO ai_grants (user_id) VALUES ($1)",
 	// Seeded only by the tests that mean it: a row here makes the account undeletable by design.
 	"admin_audit": "INSERT INTO admin_audit (id, admin_user_id, action, target_type, reason) " +
 		"VALUES (gen_random_uuid(), $1, 'a', 't', 'r')",

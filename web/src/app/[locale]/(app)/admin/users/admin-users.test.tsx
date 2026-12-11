@@ -362,7 +362,7 @@ describe("AdminUsers, the User actions card and the reason dialog", () => {
     expect(document.activeElement).toBe(actionsButton("mateo.silva@example.test"));
   });
 
-  it("offers Ban (Unban on a banned row) and Reset account, and nothing the brief leaves out", async () => {
+  it("offers Ban (Unban on a banned row), Grant AI access and Reset account, and nothing the brief leaves out", async () => {
     const user = userEvent.setup();
     renderUsers();
     await loaded();
@@ -371,9 +371,9 @@ describe("AdminUsers, the User actions card and the reason dialog", () => {
       within(actionsCard())
         .getAllByRole("button")
         .map((button) => button.textContent);
-    expect(names()).toStrictEqual(["Ban", "Reset account"]);
+    expect(names()).toStrictEqual(["Ban", "Grant AI access", "Reset account"]);
     await user.click(actionsButton("mateo.silva@example.test"));
-    expect(names()).toStrictEqual(["Unban", "Reset account"]);
+    expect(names()).toStrictEqual(["Unban", "Grant AI access", "Reset account"]);
   });
 
   it("Ban from the card sends the ban request for that user's id, with the reason", async () => {

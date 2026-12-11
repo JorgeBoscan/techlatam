@@ -16,6 +16,8 @@ var aiRunRoutes = []Route{
 	{http.MethodPost, "/v1/ai-run/consent"}, {http.MethodDelete, "/v1/ai-run/consent"},
 	{http.MethodPost, "/v1/ai-run/cv"},
 	{http.MethodGet, "/v1/ai-run/{id}"}, {http.MethodPut, "/v1/ai-run/{id}/vote"},
+	{http.MethodGet, "/v1/ai-run/{id}/review"}, {http.MethodPut, "/v1/ai-run/{id}/review"},
+	{http.MethodPost, "/v1/ai-run/{id}/review/dismiss"},
 }
 
 // stateOnlyAIRun answers GET /v1/ai-run and leaves every other operation to the embedded nil interface.
