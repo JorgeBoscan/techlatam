@@ -91,11 +91,14 @@ func TestValidateOutput(t *testing.T) {
 	}
 
 	for name, raw := range map[string]string{
-		"not JSON":           `nope`,
-		"no items":           `{"items":[]}`,
-		"a job not in input": `{"items":[` + item(uuid.New(), "") + `]}`,
-		"the same job twice": `{"items":[` + item(a, "") + `,` + item(a, "") + `]}`,
-		"an extra field":     `{"items":[{"job_id":"` + a.String() + `","reason":"r","confidence":0.5,"score":9}]}`,
+		"not JSON":                `nope`,
+		"no items":                `{"items":[]}`,
+		"only a job not in input": `{"items":[` + item(uuid.New(), "") + `]}`,
+		"a job left out":          `{"items":[` + item(a, "") + `]}`,
+		"a repeat hiding a gap":   `{"items":[` + item(a, "") + `,` + item(a, "") + `]}`,
+		"an invented id in a gap": `{"items":[` + item(a, "") + `,` + item(uuid.New(), "") + `]}`,
+		"an extra field": `{"items":[{"job_id":"` + a.String() +
+			`","reason":"r","confidence":0.5,"score":9}]}`,
 		"no confidence":      `{"items":[{"job_id":"` + a.String() + `","reason":"r"}]}`,
 		"confidence above 1": `{"items":[{"job_id":"` + a.String() + `","reason":"r","confidence":1.5}]}`,
 		"a reason too long": `{"items":[{"job_id":"` + a.String() + `","reason":"` + string(long) +
@@ -131,5 +134,62 @@ func TestSystemPromptFor_NamesTheLanguageFromAWhitelist(t *testing.T) {
 func TestProviderSchema_MeetsTheProvidersStrictRules(t *testing.T) {
 	if problems := airun.StrictSchemaProblems(rank.ProviderSchema()); len(problems) > 0 {
 		t.Fatalf("the ranking schema is not strict-compliant: %s", strings.Join(problems, "; "))
+	}
+}
+
+// TestValidateOutput_RepairsRepeatsAndInventedIDs: a repeated job keeps its first place and reason, an id that was not
+// sent (a uuid or not) is dropped, and neither ever reaches the stored ranking or the error.
+func TestValidateOutput_RepairsRepeatsAndInventedIDs(t *testing.T) {
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a, b, invented := uuid.New(), uuid.New(), uuid.New()
+	input := []uuid.UUID{a, b}
+	item := func(id, reason string) string {
+		return `{"job_id":"` + id + `","reason":"` + reason + `","concern":"","confidence":0.5}`
+	}
+
+	for name, raw := range map[string]string{
+		"a repeated job": `{"items":[` + item(b.String(), "first") + `,` + item(a.String(), "first") + `,` +
+			item(b.String(), "again") + `]}`,
+		"an invented id": `{"items":[` + item(invented.String(), "made up") + `,` + item(b.String(), "first") + `,` +
+			item(a.String(), "first") + `]}`,
+		"all at once": `{"items":[` + item("not-a-uuid", "made up") + `,` + item(b.String(), "first") + `,` +
+			item(b.String(), "again") + `,` + item(invented.String(), "made up") + `,` +
+			item(a.String(), "first") + `,` + item(a.String(), "again") + `]}`,
+	} {
+		stored, verr := rank.ValidateOutput(v, json.RawMessage(raw), input)
+		if verr != nil {
+			t.Errorf("%s: refused: %v", name, verr)
+
+			continue
+		}
+
+		var out struct {
+			Items []struct {
+				JobID string `json:"job_id"`
+			} `json:"items"`
+		}
+		if verr = json.Unmarshal(stored, &out); verr != nil {
+			t.Fatal(verr)
+		}
+
+		if len(out.Items) != 2 || out.Items[0].JobID != b.String() || out.Items[1].JobID != a.String() {
+			t.Errorf("%s: stored = %s", name, stored)
+		}
+
+		for _, bad := range []string{"again", "made up", invented.String(), "not-a-uuid"} {
+			if strings.Contains(string(stored), bad) {
+				t.Errorf("%s: %q reached the stored ranking", name, bad)
+			}
+		}
+	}
+
+	_, err = rank.ValidateOutput(v, json.RawMessage(`{"items":[`+item(invented.String(), "x")+`,`+
+		item(a.String(), "x")+`]}`), input)
+	if err == nil || strings.Contains(err.Error(), invented.String()) {
+		t.Errorf("a missing job with an invented id: err = %v", err)
 	}
 }
