@@ -277,3 +277,22 @@ Terraform creates no parameter for the GitHub token: a parameter resource would 
     aws ssm put-parameter --name /techlatam/<env>/settings/github_token --type SecureString --value <token>
 
 Rotating the token is the same command with `--overwrite`; the API reads the parameter on every refresh, so nothing restarts. `settings.tf` builds the parameter's ARN from the name. Only the api role can read it (`ReadSettingsToken`, `ssm:GetParameter` on that one ARN); the function gets `SETTINGS_REPO`, `SETTINGS_REF` and `SETTINGS_TOKEN_PARAM` (the name), never the token. The mcp function and the ingest function get none of these. Written and tested offline; not applied.
+
+## The airank function (v0-42)
+
+`airank.tf` adds `aws_lambda_function.airank`: the monthly AI ranking, which takes up to a minute and so cannot run
+inside the gateway's 30 s limit. It is created from the **same placeholder and artifact as `api`** (one build) and the
+binary starts in ranking mode because the function's environment holds `TECHLATAM_MODE=airank`. It serves no HTTP: no
+web adapter layer, no route. The API starts it with an asynchronous invoke carrying only a ranking id, reading its name
+from `AIRANK_FUNCTION_NAME` (set on the api function from this resource).
+
+- Timeout `airank_timeout` (default 150 s, must exceed the 120 s after which the poll calls a run failed) and reserved
+  concurrency `airank_reserved_concurrent_executions` (default 2; it also bounds the spend rate). Memory, log retention,
+  parameters and the KMS key follow the api's inputs, so it reads exactly what the API reads for the database.
+- Its role holds its own log group and `api_parameter_arns` (and `kms:Decrypt` when `api_kms_key_arn` is set), and
+  nothing else: no Cognito, no budget, no settings token, no invoke.
+- The api role gets `lambda:InvokeFunction` on the airank ARN only, in its own policy
+  (`aws_iam_role_policy.api_invoke_airank`), so `api_policy` is unchanged. `api.tftest.hcl` fails if that resource is
+  widened to a wildcard.
+- Outputs: `airank_function_name` and `airank_function_arn` (for the deploy workflow), plus `airank_environment_variables`,
+  `airank_policy` and `api_invoke_airank_policy` for tests.

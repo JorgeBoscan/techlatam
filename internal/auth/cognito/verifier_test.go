@@ -303,3 +303,41 @@ func BenchmarkVerify(b *testing.B) {
 		}
 	}
 }
+
+func TestVerifyExternalIDIsTheGoogleAccountID(t *testing.T) {
+	e := newEnv(t)
+	google := []any{map[string]any{"providerName": "Google", "userId": "1098765", "providerType": "Google"}}
+	other := []any{map[string]any{"providerName": "Facebook", "userId": "555"}}
+	text := `[{"userId":"1098765","providerName":"Google","primary":"true"}]`
+
+	for _, tc := range []struct {
+		name       string
+		identities any
+		username   string
+		want       string
+	}{
+		{"the identities claim", google, "Google_1098765", "1098765"},
+		{"the claim wins over the user name", google, "Google_other", "1098765"},
+		{"the claim as JSON text", text, "x", "1098765"},
+		{"a malformed claim falls back to the user name", "{not json", "Google_42", "42"},
+		{"no claim: the Google_ user name", nil, "Google_42", "42"},
+		{"another provider is not Google", other, "Facebook_555", ""},
+		{"a native account has none", nil, "sub-123", ""},
+		{"no user name has none", nil, "", ""},
+	} {
+		tok := mint(t, e.key, "k1", func(m jwt.MapClaims) {
+			if tc.identities != nil {
+				m["identities"] = tc.identities
+			}
+
+			if tc.username != "" {
+				m["cognito:username"] = tc.username
+			}
+		})
+
+		got, err := e.v.Verify(context.Background(), tok)
+		if err != nil || got.ExternalID != tc.want {
+			t.Errorf("%s: ExternalID = %q (want %q), err %v", tc.name, got.ExternalID, tc.want, err)
+		}
+	}
+}

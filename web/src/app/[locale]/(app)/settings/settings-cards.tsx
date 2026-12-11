@@ -1,12 +1,18 @@
 "use client";
 
 import type { ReactElement, ReactNode } from "react";
+import { useEffect, useState } from "react";
 
+import { CheckboxRow } from "@/components/app/list/filters/checkbox-group";
+import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
+import { SwitchRow } from "@/components/ui/switch-row";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
 import { applyTheme, type ThemePreference } from "@/i18n/theme";
+import { contactStore } from "@/lib/contact-store";
+import { consentIsCurrent, useAIRunState, useGrantConsent, useWithdrawConsent } from "@/lib/queries/ai-run";
 import { useUpdateSettings } from "@/lib/queries/me";
 import type { components } from "@/types/api";
 
@@ -207,5 +213,86 @@ export function LinkCard({
         </a>
       </div>
     </section>
+  );
+}
+
+/**
+ * Consents (Privacy.dc.html:45): the monthly AI run, off until the person turns it on from the AI run page or here.
+ * Turning it off deletes the stored CV content (`DELETE /v1/ai-run/consent`). The row is left out when the state can't
+ * be read, so a switch never shows a consent it doesn't know.
+ */
+export function ConsentsCard({ locale }: { readonly locale: Locale }): ReactElement | null {
+  const state = useAIRunState();
+  const grant = useGrantConsent();
+  const withdraw = useWithdrawConsent();
+  if (!state.data) return null;
+  const pending = grant.isPending || withdraw.isPending;
+  return (
+    <section className={CARD} data-testid="settings-consents">
+      <div className="flex flex-col">
+        <h2 className={`${H2} text-[20px]`}>{t(locale, "ai-run", "settings.consentsHeading")}</h2>
+        <SwitchRow
+          id="consent-ai-run"
+          label={t(locale, "ai-run", "settings.aiRunLabel")}
+          description={t(locale, "ai-run", "settings.aiRunBody")}
+          checked={consentIsCurrent(state.data)}
+          aria-disabled={pending || undefined}
+          onCheckedChange={(on) => {
+            if (pending) return;
+            if (on) grant.mutate();
+            else withdraw.mutate();
+          }}
+        />
+        {(grant.isError || withdraw.isError) && (
+          <p role="alert" className="m-0 text-sm text-danger">
+            {t(locale, "ai-run", "settings.aiRunError")}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Contact details on this device (Privacy.dc.html:46): where the contact details from a CV live (IndexedDB, encrypted)
+ * and the two things a person can do about it: keep them only for this session, or forget them now.
+ */
+export function DeviceContactCard({ locale }: { readonly locale: Locale }): ReactElement {
+  const [sessionOnly, setSessionOnly] = useState(false);
+  const [forgotten, setForgotten] = useState(false);
+  useEffect(() => {
+    setSessionOnly(contactStore().getSessionOnly());
+  }, []);
+  return (
+    <SettingsCard heading={t(locale, "ai-run", "settings.deviceHeading")}>
+      <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "ai-run", "settings.deviceBody")}</p>
+      <CheckboxRow
+        compact={false}
+        label={t(locale, "ai-run", "settings.sessionOnly")}
+        checked={sessionOnly}
+        onChange={(on) => {
+          contactStore().setSessionOnly(on);
+          setSessionOnly(on);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className={PAGE_SECONDARY_BUTTON}
+          onClick={() => {
+            void contactStore()
+              .forget()
+              .then(() => {
+                setForgotten(true);
+              });
+          }}
+        >
+          {t(locale, "ai-run", "settings.forget")}
+        </button>
+        <p role="status" className="m-0 text-sm text-muted">
+          {forgotten ? t(locale, "ai-run", "settings.forgotten") : ""}
+        </p>
+      </div>
+    </SettingsCard>
   );
 }

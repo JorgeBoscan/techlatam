@@ -42,6 +42,7 @@ resource "aws_iam_role_policy" "deploy" {
             var.api_function_arn,
             var.mcp_function_arn,
             var.ingest_function_arn,
+            var.airank_function_arn,
           ]
         },
         {

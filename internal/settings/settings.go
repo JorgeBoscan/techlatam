@@ -18,6 +18,9 @@ import (
 // defaultReportsPerDay is the daily cap on job reports per user when the file sets none.
 const defaultReportsPerDay = 20
 
+// defaultRetentionCopy is the retention copy key of a model entry that names none: zero data retention.
+const defaultRetentionCopy = "zdr"
+
 const (
 	LayerGlobal  Layer = "global"
 	LayerSite    Layer = "job site"
@@ -109,6 +112,40 @@ type Step struct {
 	PT string `yaml:"pt"`
 }
 
+// AIPrice is a price in US dollars per million tokens, input and output.
+type AIPrice struct {
+	Input  float64 `yaml:"input"`
+	Output float64 `yaml:"output"`
+}
+
+// AIHost is one provider OpenRouter may route a model's requests to: its OpenRouter slug (sent as provider.only) and
+// the name the consent card shows.
+type AIHost struct {
+	Slug string `yaml:"slug"`
+	Name string `yaml:"name"`
+}
+
+// AIModel is one model the monthly AI run may use (FR-002): its OpenRouter id, who made it, the hosts it is allowed
+// on, its price, the retention copy key the website translates, and the consent text version (a new one asks every
+// user again).
+type AIModel struct {
+	ID                 string   `yaml:"id"`
+	Maker              string   `yaml:"maker"`
+	Display            string   `yaml:"display"`
+	Hosts              []AIHost `yaml:"hosts"`
+	PricePerM          AIPrice  `yaml:"price_per_m"`
+	RetentionCopy      string   `yaml:"retention_copy"`
+	ConsentTextVersion string   `yaml:"consent_text_version"`
+}
+
+// AI is the monthly AI run's block (optional: absent means the AI run is unavailable). Model names the entry of
+// Models in use; PriceCeilingPerM is the most any entry may cost, which the load enforces.
+type AI struct {
+	Model            string    `yaml:"model"`
+	PriceCeilingPerM AIPrice   `yaml:"price_ceiling_per_m"`
+	Models           []AIModel `yaml:"models"`
+}
+
 // Global is the run-wide block and the lowest layer of attributes.
 type Global struct {
 	Run          Run          `yaml:"run"`
@@ -119,6 +156,8 @@ type Global struct {
 	// reports one user may file in a day (optional, default 20).
 	ApplyChecklist []Step `yaml:"apply_checklist"`
 	ReportsPerDay  int    `yaml:"reports_per_day"`
+	// AI is the monthly AI run's model and the models it may use.
+	AI AI `yaml:"ai"`
 }
 
 // Rate is a job site's request budget: Requests per Per.
@@ -190,6 +229,22 @@ type Set struct {
 }
 
 type match struct{ site, id string }
+
+// ActiveModel is the entry of ai.models that ai.model names. false when there is no ai block (the load refuses a
+// model that is not in the list, so a loaded set with a model always finds it).
+func (a AI) ActiveModel() (AIModel, bool) {
+	for _, m := range a.Models {
+		if m.ID == a.Model && a.Model != "" {
+			if m.RetentionCopy == "" {
+				m.RetentionCopy = defaultRetentionCopy
+			}
+
+			return m, true
+		}
+	}
+
+	return AIModel{}, false
+}
 
 // FS returns the set's files as an fs.FS for the loaders of geo, parsing,
 // taxonomy and scoring. The content is JSON; YAML is a superset of JSON, so a

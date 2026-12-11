@@ -18,8 +18,9 @@ The real hard stop lives entirely outside this repository — see
 
 | Resource | Free, or cost | Notes |
 |---|---|---|
-| Lambda (`api`, `mcp`, `ingest` functions) | $0 (always-free tier) | No VPC, no NAT gateway, no always-on compute anywhere (C-004). |
-| CloudWatch Logs (4 log groups per environment: `api`, `mcp`, gateway access log, `ingest`) | ~$0–0.50/month | Retention set explicitly everywhere (14 days dev, 30 days prod) — see "Cost cliffs" below for why this is not a rounding detail. |
+| Lambda (`api`, `mcp`, `ingest`, `airank` functions) | $0 (always-free tier) | No VPC, no NAT gateway, no always-on compute anywhere (C-004). `airank` (v0-42) is the api binary in ranking mode, invoked asynchronously about once per AI run; a run of up to 150 s at the api's memory size stays far inside the free tier at this volume, and its reserved concurrency (2) also bounds the spend rate. |
+| AI calls (OpenRouter, F12; not an AWS resource) | Capped: US$3/month in the app (`AI_MONTHLY_BUDGET_USD`), US$5/month at OpenRouter | Expected well under the cap: about US$0.005 per run (CV reading plus ranking, zero-data-retention endpoints). Dev has the key; prod has none until v1-01 (maintainer, 2026-12-10), so prod spends US$0 on AI until then. |
+| CloudWatch Logs (5 log groups per environment: `api`, `mcp`, `airank`, gateway access log, `ingest`) | ~$0–0.50/month | Retention set explicitly everywhere (14 days dev, 30 days prod) — see "Cost cliffs" below for why this is not a rounding detail. |
 | API Gateway (HTTP API, one per environment) | ~$0.05–0.20/month | HTTP API, not REST (research R3): ~US$1.00/million requests against ~US$3.50 for REST, at v0 traffic this stays in the lower part of the range. |
 | EventBridge (one scheduled rule, `ingest`'s trigger) | $0 (always-free tier) | |
 | CloudWatch alarm (one per environment, ingest `Errors`) | $0 expected (first 10 standard alarms are free) | Notifies the cost module's existing SNS topic; no new topic. |

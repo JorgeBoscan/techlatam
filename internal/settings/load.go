@@ -291,6 +291,7 @@ func (c *checker) run() []Problem {
 			c.add(co.File, fmt.Sprintf("entry %d: task_timeout", co.Entry), "is shorter than run.request_timeout")
 		}
 	}
+	c.checkAI()
 	known := c.knownRegions()
 	for _, e := range entries {
 		c.checkPairs(e)
@@ -299,6 +300,29 @@ func (c *checker) run() []Problem {
 		c.checkAddSupported(e)
 	}
 	return c.probs
+}
+
+// checkAI: the model in use is one of the models, and no model costs more than the ceiling (an entry with no hosts
+// is refused by the schema). The monthly AI run never sends a request to a model that breaks these.
+func (c *checker) checkAI() {
+	ai := c.set.Global.AI
+	if ai.Model == "" && len(ai.Models) == 0 {
+		return
+	}
+
+	if _, ok := ai.ActiveModel(); !ok {
+		c.add(globalFile, "ai.model", "is not the id of an entry of ai.models")
+	}
+
+	for i, m := range ai.Models {
+		if m.PricePerM.Input > ai.PriceCeilingPerM.Input || m.PricePerM.Output > ai.PriceCeilingPerM.Output {
+			c.add(globalFile, fmt.Sprintf("ai.models[%d].price_per_m", i), "is above ai.price_ceiling_per_m")
+		}
+
+		if len(m.Hosts) == 0 {
+			c.add(globalFile, fmt.Sprintf("ai.models[%d].hosts", i), "needs at least one host")
+		}
+	}
 }
 
 func sortedKeys[V any](m map[string]V) []string {

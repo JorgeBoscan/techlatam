@@ -1,0 +1,147 @@
+"use client";
+
+import type { ReactElement, ReactNode } from "react";
+
+import { FormCard } from "@/components/app/forms/form-kit";
+import { PAGE_PRIMARY_BUTTON, PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
+import { t } from "@/i18n/dictionaries";
+import { type Locale, localePath } from "@/i18n/locales";
+import type { AIRunState } from "@/lib/queries/ai-run";
+
+import { dateTime, dayOf, longDate } from "./ai-run-format";
+import type { StateCard } from "./ai-run-state";
+
+/** What a card's button does; the page decides, the card only draws. */
+export interface CardActions {
+  readonly onRunCurrent: () => void;
+  readonly onTryAgainCv: () => void;
+  readonly onRetryRun: () => void;
+  readonly onReloadState: () => void;
+  /** The run button's rules: no consent, or a request in flight, and the click does nothing. */
+  readonly runBlocked: boolean;
+}
+
+const LABEL = "text-xs font-bold tracking-[.08em] text-accent-text uppercase";
+
+interface ActionLink {
+  readonly kind: "link";
+  readonly href: string;
+  readonly primary: boolean;
+}
+interface ActionButton {
+  readonly kind: "button";
+  readonly onClick: () => void;
+  readonly primary: boolean;
+  readonly blocked?: boolean;
+}
+type Action = ActionLink | ActionButton;
+
+type Key = Parameters<typeof t<"ai-run">>[2];
+
+/** The title and the sentence under it; three of them carry a date the server named. */
+function textFor(locale: Locale, card: StateCard, state: AIRunState): { title: string; body: string } {
+  const text = (name: "title" | "body"): string => t(locale, "ai-run", `states.${card}.${name}` as Key);
+  if (card === "used") {
+    const latest = state.latest_ranking;
+    const date = longDate(locale, state.resets_on);
+    const body = latest
+      ? t(locale, "ai-run", "states.used.body", { date, rankedOn: dayOf(locale, latest.created_at) })
+      : t(locale, "ai-run", "states.used.bodyNoRanking", { date });
+    return { title: text("title"), body };
+  }
+  if (card === "cooldown") {
+    const date = longDate(locale, state.cv.next_upload_on ?? "");
+    return { title: t(locale, "ai-run", "states.cooldown.title", { date }), body: text("body") };
+  }
+  if (card === "correction") {
+    const until = dateTime(locale, state.cv.correction_until ?? "");
+    return { title: text("title"), body: t(locale, "ai-run", "states.correction.body", { until }) };
+  }
+  return { title: text("title"), body: text("body") };
+}
+
+/** The button or link on the right: which one, and where or what it does (AIRunStates.dc.html:44-48). */
+function actionFor(locale: Locale, card: StateCard, actions: CardActions): Action | undefined {
+  const profile = `${localePath(locale)}/profile`;
+  const blocked = actions.runBlocked;
+  const actionsByCard: Partial<Record<StateCard, Action>> = {
+    used: { kind: "link", href: "#ai-run-results", primary: false },
+    paused: { kind: "link", href: profile, primary: false },
+    noMatches: { kind: "link", href: profile, primary: false },
+    correction: { kind: "link", href: profile, primary: true },
+    cooldown: { kind: "button", onClick: actions.onRunCurrent, primary: true, blocked },
+    unreadable: { kind: "button", onClick: actions.onTryAgainCv, primary: false },
+    failed: { kind: "button", onClick: actions.onRetryRun, primary: false, blocked },
+    unavailable: { kind: "button", onClick: actions.onReloadState, primary: false },
+  };
+  // eslint-disable-next-line security/detect-object-injection -- `card` is this module's closed union.
+  return actionsByCard[card];
+}
+
+function ActionControl({ action, label }: { readonly action: Action; readonly label: string }): ReactElement {
+  const style = action.primary ? PAGE_PRIMARY_BUTTON : PAGE_SECONDARY_BUTTON;
+  if (action.kind === "link") {
+    return (
+      <a href={action.href} className={`${style} no-underline`}>
+        {label}
+      </a>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={style}
+      aria-disabled={action.blocked ? true : undefined}
+      onClick={() => {
+        if (!action.blocked) action.onClick();
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+/**
+ * AIRunStates.dc.html:44-49 (and the same shape for the two states with no render): a small accent label, then a card
+ * whose text block is `flex 1 1 360px` and whose action sits to its right, wrapping below it at 390 px. The running
+ * card's right side is the dotted 160 × 36 "Progress" placeholder (no animation is drawn).
+ */
+export function StateCardView({
+  locale,
+  card,
+  state,
+  actions,
+}: Readonly<{ locale: Locale; card: StateCard; state: AIRunState; actions: CardActions }>): ReactElement {
+  const copy = textFor(locale, card, state);
+  const action = actionFor(locale, card, actions);
+  const label = t(locale, "ai-run", `states.${card}.label` as Key);
+  let right: ReactNode = null;
+  if (card === "running") {
+    right = (
+      <div
+        aria-hidden="true"
+        className="box-border flex h-9 w-40 items-center justify-center rounded-xl border border-border bg-panel p-3 [background-image:radial-gradient(var(--color-pattern-line)_1.3px,transparent_1.6px)] [background-size:16px_16px]"
+      >
+        <span className="rounded-[10px] border border-border bg-surface px-3 py-2 text-center text-[13px] text-muted">
+          {t(locale, "ai-run", "states.running.progress")}
+        </span>
+      </div>
+    );
+  } else if (action) {
+    right = <ActionControl action={action} label={t(locale, "ai-run", `states.${card}.action` as Key)} />;
+  }
+  return (
+    <div className="flex flex-col gap-4" data-testid={`ai-run-card-${card}`}>
+      <span className={LABEL}>{label}</span>
+      <FormCard role={card === "running" ? "status" : undefined}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-1">
+            <strong className="text-text">{copy.title}</strong>
+            <p className="m-0 text-sm leading-[1.6] text-muted">{copy.body}</p>
+          </div>
+          {right}
+        </div>
+      </FormCard>
+    </div>
+  );
+}

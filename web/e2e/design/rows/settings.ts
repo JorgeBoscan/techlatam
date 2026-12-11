@@ -17,6 +17,17 @@ const row: ScreenRow = {
   states: [
     { name: "default" },
     {
+      // v0-42 (Privacy.dc.html:45-46): an account that has not consented yet; the "Monthly AI run" switch is off.
+      name: "consentOff",
+      prepare: async (page: Page): Promise<void> => {
+        await page.evaluate(() => {
+          window.localStorage.setItem("tl.e2eAiRun", "fresh");
+        });
+        await page.reload();
+        await expect(page.getByRole("switch", { name: "Monthly AI run" })).not.toBeChecked();
+      },
+    },
+    {
       name: "deleteConfirm",
       prepare: async (page: Page): Promise<void> => {
         await page.getByRole("button", { name: "Delete my account" }).click();

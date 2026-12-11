@@ -25,14 +25,11 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/auth/cognito"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
-	"github.com/JorgeBoscan/techlatam/internal/jobs"
-	"github.com/JorgeBoscan/techlatam/internal/limits"
 	"github.com/JorgeBoscan/techlatam/internal/oauth"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
 	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
-	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
@@ -96,6 +93,10 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		return fmt.Errorf("api: %w", err)
 	}
 	defer closePool()
+
+	if isAIRankMode() {
+		return serveAIRank(cfg, pool, logger)
+	}
 
 	src, err := newSettingsSource(pool)
 	if err != nil {
@@ -171,37 +172,34 @@ func apiHandler(
 // serviceOptions builds the profile, job, token, Apply kit and report services. The scoring file comes from the
 // active settings set (admin load-data / refresh-config), read on the first ranking request.
 func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOption, error) {
-	validator, err := schema.New()
+	base, err := newBase(cfg, pool)
 	if err != nil {
-		return nil, fmt.Errorf("schemas: %w", err)
+		return nil, err
 	}
 
-	ranker := settings.NewScoring(settings.NewStore(pool, validator)).Config
-
-	profiles := profile.NewService(
-		pool, validator,
-		time.Duration(cfg.ProfileCVCooldownDays)*24*time.Hour,
-		time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,
-	)
-
-	jobsSvc := jobs.NewService(store.New(pool), profiles, ranker)
+	profiles, jobsSvc, validator := base.Profiles, base.Jobs, base.Validator
 	added := addedjobs.New(
-		pool, jobsSvc, limits.NewPolicy(cfg.AddedJobsDailyLimit, cfg.AddedJobsTotalLimit),
+		pool, jobsSvc, limitsPolicy(cfg),
 		addedjobs.SettingsParsing(pool, validator), validator,
 	)
-	global := settings.NewAuthSource(settings.NewStore(pool, validator)) // the active set's checklist and report cap
+	global := settings.NewAuthSource(base.Settings) // the active set's checklist and report cap
 
-	return []httpapi.ServerOption{
-		httpapi.WithProfiles(profiles),
+	aiRunOpts, err := wireAIRun(base)
+	if err != nil {
+		return nil, err
+	}
+
+	return append([]httpapi.ServerOption{
+		httpapi.WithProfiles(cvLimited{Service: profiles, policy: limitsPolicy(cfg)}),
 		httpapi.WithJobs(jobsSvc),
 		httpapi.WithAddedJobs(added),
-		httpapi.WithTokens(auth.NewTokens(store.New(pool))),
+		httpapi.WithTokens(auth.NewTokens(base.Queries)),
 		httpapi.WithOAuth(newOAuth(cfg, pool)),
 		httpapi.WithApplyKit(applykit.NewService(jobsSvc, global)),
 		httpapi.WithReports(
 			reports.NewService(pool, jobsSvc, global), reports.RulesURL(cfg.SettingsRepo, cfg.SettingsRef),
 		),
-	}, nil
+	}, aiRunOpts...), nil
 }
 
 // newOAuth is the OAuth authorization server for MCP clients; every lifetime and limit comes from configuration.

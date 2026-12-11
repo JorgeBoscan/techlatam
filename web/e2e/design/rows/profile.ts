@@ -72,6 +72,15 @@ const row: ScreenRow = {
       },
     },
     {
+      // v0-42 (Profile.dc.html:46): the Upload CV card, whose button links to the AI run page.
+      name: "upload",
+      prepare: async (page: Page): Promise<void> => {
+        await ready(page);
+        await page.getByRole("radio", { name: "Upload CV" }).check();
+        await expect(page.getByTestId("profile-upload-link")).toBeVisible();
+      },
+    },
+    {
       name: "saveError",
       prepare: async (page: Page): Promise<void> => {
         await page.evaluate(() => {

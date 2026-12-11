@@ -31,6 +31,12 @@ async function shoot(page: Page, row: Shot, state: ScreenState, file: string): P
   await page.screenshot({ path, fullPage: !dialogOpen, animations: "disabled" });
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- the path written on the line above.
   expect(statSync(path).size).toBeGreaterThan(0);
+  // A full-page capture stretches the sticky header and the bottom tab bar over the page: they are checked on this
+  // one, the viewport at the top of the page, which is what a person sees first.
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await page.screenshot({ path: path.replace(/\.png$/, "-viewport.png"), animations: "disabled" });
 }
 
 // Screens built from the design system with no `.dc.html` of their own ("design-system build, no render"): there is

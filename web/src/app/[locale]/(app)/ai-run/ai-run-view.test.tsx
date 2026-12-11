@@ -1,0 +1,370 @@
+process.env.NEXT_PUBLIC_API_MOCK = "1";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { apiClient } from "@/lib/api-client";
+import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
+import { type AiRunScenario, MOCK_AI_RUN_CONTACT, setMockAiRunScenario } from "@/lib/api-mock/ai-run";
+import { indexedDbStore } from "@/lib/contact-store";
+
+import { AiRunView } from "./ai-run-view";
+
+interface Call {
+  path: string;
+  method: string;
+  body: unknown;
+  /** The whole init the caller passed (params, query, headers, body), not only the body. */
+  init: unknown;
+}
+
+let calls: Call[];
+let failVotes: boolean;
+let stored: Map<string, unknown>;
+let client: QueryClient;
+
+function renderPage(scenario: AiRunScenario) {
+  setMockAiRunScenario(scenario);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AiRunView locale="en" />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  resetMockState();
+  setMockLatencyMs(0);
+  calls = [];
+  failVotes = false;
+  stored = new Map();
+  // Every request goes through the real stand-in, and is written down on the way.
+  const real = apiClient.request.bind(apiClient) as (...args: unknown[]) => Promise<unknown>;
+  vi.spyOn(apiClient, "request").mockImplementation((path: string, method: string, init?: { body?: unknown }) => {
+    calls.push({ path, method, body: init?.body, init });
+    if (failVotes && path === "/v1/ai-run/{id}/vote") return Promise.reject(new Error("offline"));
+    return real(path, method, init);
+  });
+  // jsdom has no IndexedDB: the contact store's database is a Map here (the real one is covered in the e2e spec).
+  vi.spyOn(indexedDbStore, "get").mockImplementation((key) => Promise.resolve(stored.get(key)));
+  vi.spyOn(indexedDbStore, "put").mockImplementation((key, value) => {
+    stored.set(key, value);
+    return Promise.resolve();
+  });
+  vi.spyOn(indexedDbStore, "clear").mockImplementation(() => {
+    stored.clear();
+    return Promise.resolve();
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const requests = (): string[] => calls.map((call) => `${call.method.toUpperCase()} ${call.path}`);
+
+describe("the page header", () => {
+  it("shows the title and 'Used this month: 0 of 1 · resets <date>'", async () => {
+    renderPage("available");
+    expect(await screen.findByRole("heading", { level: 1, name: "Monthly AI run" })).toBeTruthy();
+    expect(await screen.findByText(/^Used this month: 0 of 1 · resets /)).toBeTruthy();
+  });
+
+  it("shows no 'of N' when the server names no limit (an admin)", async () => {
+    renderPage("unlimited");
+    const pill = await screen.findByText(/^Used this month: 3 · resets /);
+    expect(pill.textContent).not.toContain(" of ");
+  });
+});
+
+describe("consent and the run button", () => {
+  it("never pre-ticks the consent box, and the run button is disabled until it is ticked", async () => {
+    const user = userEvent.setup();
+    renderPage("fresh");
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: "I agree to my CV being processed this way",
+    });
+    expect(box.checked).toBe(false);
+
+    const run = screen.getByRole("button", { name: "Run this month's AI ranking" });
+    expect(run.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Tick the consent above to run.")).toBeTruthy();
+    await user.click(run);
+    expect(requests()).toEqual(["GET /v1/ai-run"]);
+  });
+
+  it("ticking records the consent, hides the card and enables the button", async () => {
+    const user = userEvent.setup();
+    renderPage("fresh");
+    await user.click(await screen.findByRole("checkbox", { name: /I agree/ }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("ai-run-consent")).toBeNull();
+    });
+    expect(requests()).toContain("POST /v1/ai-run/consent");
+    expect(
+      screen.getByRole("button", { name: "Run this month's AI ranking" }).getAttribute("aria-disabled"),
+    ).toBeNull();
+  });
+
+  it("names OpenRouter, the hosts from the API and zero retention, as approved (C-009), and not 'in the United States'", async () => {
+    renderPage("fresh");
+    const card = await screen.findByTestId("ai-run-consent");
+    const text = card.textContent;
+    expect(text).toContain(
+      "Processed by OpenRouter, a US company, through OpenAI and Microsoft Azure, which may process it outside your country and do not keep it (zero data retention).",
+    );
+    expect(text).toContain("techlatam never stores the file or your contact details; they stay on this device.");
+    expect(text).not.toContain("in the United States");
+    expect(within(card).getByRole("link", { name: "Read the privacy policy" }).getAttribute("href")).toBe(
+      "/en/privacy",
+    );
+  });
+
+  it("is not shown once consent is current", async () => {
+    renderPage("available");
+    await screen.findByTestId("ai-run-upload");
+    expect(screen.queryByTestId("ai-run-consent")).toBeNull();
+  });
+});
+
+describe("every state the server reports shows its card", () => {
+  it.each<[AiRunScenario, string, string]>([
+    ["used", "Already used this month", "You've used this month's AI run"],
+    ["paused", "Monthly AI budget spent", "AI features are paused until next month"],
+    ["cooldown", "CV upload not available yet", "You can upload a new CV on "],
+    ["correction", "Correction window open", "Check what we read from your CV"],
+    ["running", "Running", "Reading your CV and ranking your matches…"],
+    ["unavailable", "Unavailable", "AI is unavailable right now, try again later"],
+    ["noMatches", "No matches yet", "No matches to rank yet"],
+    ["failed", "Something went wrong", "We couldn't finish your ranking"],
+  ])("%s", async (scenario, label, title) => {
+    renderPage(scenario);
+    const card = await screen.findByText(label);
+    expect(card.closest("[data-testid^='ai-run-card-']")?.textContent).toContain(title);
+  });
+
+  it.each<[AiRunScenario, string, string]>([
+    ["used", "See my AI ranking", "#ai-run-results"],
+    ["paused", "Edit profile", "/en/profile"],
+    ["correction", "Review profile", "/en/profile"],
+    ["noMatches", "Edit profile", "/en/profile"],
+  ])("%s: the action link '%s' goes to %s", async (scenario, name, href) => {
+    renderPage(scenario);
+    expect((await screen.findByRole("link", { name })).getAttribute("href")).toBe(href);
+  });
+
+  it("the running card has the dotted Progress placeholder and no upload card", async () => {
+    renderPage("running");
+    await screen.findByText("Progress");
+    expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+  });
+
+  it("the cooldown card runs on the current profile, with no file", async () => {
+    const user = userEvent.setup();
+    renderPage("cooldown");
+    await user.click(await screen.findByRole("button", { name: "Run on current profile" }));
+    await waitFor(() => {
+      expect(requests()).toContain("POST /v1/ai-run");
+    });
+    expect(requests()).not.toContain("POST /v1/ai-run/cv");
+  });
+
+  it("the correction window leaves the upload card where it is", async () => {
+    renderPage("correction");
+    await screen.findByTestId("ai-run-card-correction");
+    expect(screen.getByTestId("ai-run-upload")).toBeTruthy();
+  });
+
+  it("an 'used' month shows the ranking from the server, with its vote, below the card", async () => {
+    renderPage("used");
+    expect(await screen.findByRole("heading", { name: "3. Results" })).toBeTruthy();
+    expect(requests()).toContain("GET /v1/ai-run/{id}");
+  });
+});
+
+describe("running a ranking", () => {
+  function pickFile(name = "cv.pdf") {
+    return new File(["%PDF stand-in"], name, { type: "application/pdf" });
+  }
+
+  it("without a file runs on the current profile: POST /v1/ai-run, no CV request, no body", async () => {
+    const user = userEvent.setup();
+    renderPage("available");
+    await user.click(await screen.findByRole("button", { name: "Run this month's AI ranking" }));
+    await screen.findByTestId("ai-run-card-running");
+    expect(requests()).toEqual(["GET /v1/ai-run", "POST /v1/ai-run", "GET /v1/ai-run", "GET /v1/ai-run/{id}"]);
+    expect(calls.find((call) => call.path === "/v1/ai-run" && call.method === "post")?.body).toBeUndefined();
+  });
+
+  it("with a file reads the CV first, then starts the run", async () => {
+    const user = userEvent.setup();
+    renderPage("available");
+    await user.upload(await screen.findByLabelText(/Choose a file/), pickFile());
+    expect(screen.getByText("Chosen file: cv.pdf")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Run this month's AI ranking" }));
+    await screen.findByTestId("ai-run-card-running");
+    const writes = requests().filter((entry) => entry.startsWith("POST"));
+    expect(writes).toEqual(["POST /v1/ai-run/cv", "POST /v1/ai-run"]);
+    const cv = calls.find((call) => call.path === "/v1/ai-run/cv");
+    expect(cv?.body).toBeInstanceOf(FormData);
+  });
+
+  it("refuses a file over 5 MB or of another type before any request", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderPage("available");
+    const input = await screen.findByLabelText(/Choose a file/);
+    const big = pickFile("big.pdf");
+    Object.defineProperty(big, "size", { value: 5 * 1024 * 1024 + 1 });
+    await user.upload(input, big);
+    expect((await screen.findByRole("alert")).textContent).toBe("That file is over 5 MB. Choose a smaller one.");
+    await user.upload(input, pickFile("cv.exe"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Use a PDF, DOCX or TXT file.");
+    expect(requests()).toEqual(["GET /v1/ai-run"]);
+  });
+
+  it("a CV that can't be read shows the unreadable card, the run is not started, and Try again brings the upload back", async () => {
+    const user = userEvent.setup();
+    renderPage("available");
+    await user.upload(await screen.findByLabelText(/Choose a file/), pickFile("scanned.pdf"));
+    await user.click(screen.getByRole("button", { name: "Run this month's AI ranking" }));
+    const card = await screen.findByTestId("ai-run-card-unreadable");
+    expect(card.textContent).toContain("We couldn't read your CV");
+    expect(requests()).not.toContain("POST /v1/ai-run");
+    expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+
+    await user.click(within(card).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByTestId("ai-run-upload")).toBeTruthy();
+  });
+
+  it("follows the ranking by polling with backoff, stops at done, and shows both lists with their sources", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+    renderPage("available");
+    await user.click(await screen.findByRole("button", { name: "Run this month's AI ranking" }));
+    await screen.findByTestId("ai-run-card-running");
+
+    const polls = (): number => calls.filter((call) => call.path === "/v1/ai-run/{id}").length;
+    await act(() => vi.advanceTimersByTimeAsync(3100));
+    await act(() => vi.advanceTimersByTimeAsync(4600));
+    await screen.findByRole("heading", { name: "3. Results" });
+    const settled = polls();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(polls()).toBe(settled);
+
+    const regular = screen.getByTestId("ai-run-regular");
+    const ai = screen.getByTestId("ai-run-ai");
+    expect(within(regular).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(regular).getAllByText(/ · score \d+$/)).toHaveLength(4);
+    expect(within(ai).getByText("Made by AI")).toBeTruthy();
+    expect(within(ai).getAllByText(/^Why: /)).toHaveLength(4);
+    expect(within(ai).getAllByText(/^Concern: /).length).toBeGreaterThan(0);
+    // Every job shows its source (AGENTS.md: always disclose the source), in both lists.
+    expect(within(regular).getAllByTestId("source-tag")).toHaveLength(4);
+    expect(within(ai).getAllByTestId("source-tag")).toHaveLength(4);
+    // The score is the regular list's only.
+    expect(within(ai).queryByText(/score/)).toBeNull();
+  });
+});
+
+describe("the vote", () => {
+  it("sends the chosen vote, marks it pressed, and can be changed", async () => {
+    const user = userEvent.setup();
+    renderPage("used");
+    const group = await screen.findByRole("group", { name: "Which ranking is better for you?" });
+    const button = (name: string) => within(group).getByRole("button", { name });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-pressed")),
+    ).toEqual(["false", "false", "false"]);
+
+    await user.click(button("AI"));
+    await waitFor(() => {
+      expect(button("AI").getAttribute("aria-pressed")).toBe("true");
+    });
+    await user.click(button("About the same"));
+    await waitFor(() => {
+      expect(button("About the same").getAttribute("aria-pressed")).toBe("true");
+    });
+    expect(button("AI").getAttribute("aria-pressed")).toBe("false");
+    const votes = calls.filter((call) => call.path === "/v1/ai-run/{id}/vote").map((call) => call.body);
+    expect(votes).toEqual([{ vote: "ai" }, { vote: "same" }]);
+
+    await user.click(button("About the same"));
+    expect(calls.filter((call) => call.path === "/v1/ai-run/{id}/vote")).toHaveLength(2);
+  });
+});
+
+describe("a vote that fails", () => {
+  it("says so, and the vote stays unmarked", async () => {
+    const user = userEvent.setup();
+    renderPage("used");
+    failVotes = true;
+    const group = await screen.findByRole("group", { name: "Which ranking is better for you?" });
+    await user.click(within(group).getByRole("button", { name: "AI" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("We couldn't save your vote. Try again.");
+    expect(within(group).getByRole("button", { name: "AI" }).getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("contact details stay on the device", () => {
+  async function runWithCv(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    renderPage("available");
+    const file = new File(["%PDF stand-in"], "cv.pdf", { type: "application/pdf" });
+    await user.upload(await screen.findByLabelText(/Choose a file/), file);
+    await user.click(screen.getByRole("button", { name: "Run this month's AI ranking" }));
+    await screen.findByTestId("ai-run-card-running");
+  }
+
+  it("goes into the encrypted store, and the stored record holds none of it in plain text", async () => {
+    await runWithCv(userEvent.setup());
+    await waitFor(() => {
+      expect(stored.has("contact")).toBe(true);
+    });
+    expect((stored.get("key") as CryptoKey).extractable).toBe(false);
+    const sealed = stored.get("contact") as { data: ArrayBuffer };
+    const bytes = new TextDecoder("latin1").decode(sealed.data);
+    expect(bytes).not.toContain(MOCK_AI_RUN_CONTACT.email);
+    expect(bytes).not.toContain(MOCK_AI_RUN_CONTACT.name);
+  });
+
+  it("is never sent back: no request after the CV's own answer carries any of it", async () => {
+    await runWithCv(userEvent.setup());
+    const after = calls.slice(calls.findIndex((call) => call.path === "/v1/ai-run/cv") + 1);
+    expect(after.length).toBeGreaterThan(0);
+    const secrets = [
+      MOCK_AI_RUN_CONTACT.name,
+      MOCK_AI_RUN_CONTACT.email,
+      MOCK_AI_RUN_CONTACT.phone,
+      MOCK_AI_RUN_CONTACT.city,
+      ...MOCK_AI_RUN_CONTACT.links,
+    ];
+    for (const call of after) {
+      // The path, the method and the whole init (query, path params, headers, body): the contact must be in none of it.
+      const sent = JSON.stringify([call.path, call.method, call.init ?? null]);
+      for (const secret of secrets) expect(sent).not.toContain(secret);
+    }
+    // And the run start has no body at all.
+    expect(after.find((call) => call.path === "/v1/ai-run" && call.method === "post")?.body).toBeUndefined();
+  });
+
+  it("is not kept in the query cache or the mutation cache", async () => {
+    await runWithCv(userEvent.setup());
+    const held = JSON.stringify([
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data),
+      client
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => mutation.state.data),
+    ]);
+    expect(held).not.toContain(MOCK_AI_RUN_CONTACT.email);
+  });
+});

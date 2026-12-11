@@ -1,0 +1,232 @@
+// The monthly AI run (v0-42, WP04): every state the server reports, the run flow, the contact details staying on the
+// device, and the entry points (Today, Profile, Settings). Runs on both projects (phone 390x844, desktop 1440x900)
+// against the in-memory stand-in; `localStorage.tl.e2eAiRun` picks the stand-in's scenario (api-mock/ai-run.ts).
+import { expect, type Page, test } from "@playwright/test";
+
+import { expectNoAccessibilityViolations, expectNoHorizontalPageScroll, expectTouchTargets } from "../helpers";
+
+async function scenario(page: Page, name: string): Promise<void> {
+  await page.addInitScript((value: string) => {
+    window.localStorage.setItem("tl.e2eAiRun", value);
+  }, name);
+}
+
+const CV = { name: "cv.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 stand-in") };
+const SCANNED = { name: "scanned.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 stand-in") };
+
+const STATES: readonly { scenario: string; title: string }[] = [
+  { scenario: "fresh", title: "1. Your consent (first time only)" },
+  { scenario: "available", title: "2. Upload your CV (optional)" },
+  { scenario: "used", title: "You've used this month's AI run" },
+  { scenario: "paused", title: "AI features are paused until next month" },
+  { scenario: "cooldown", title: "You can upload a new CV on" },
+  { scenario: "correction", title: "Check what we read from your CV" },
+  { scenario: "running", title: "Reading your CV and ranking your matches…" },
+  { scenario: "unavailable", title: "AI is unavailable right now, try again later" },
+  { scenario: "noMatches", title: "No matches to rank yet" },
+  { scenario: "failed", title: "We couldn't finish your ranking" },
+];
+
+test.describe("every state of the AI run page", () => {
+  for (const state of STATES) {
+    test(`${state.scenario}: shows its card, no horizontal scroll, no accessibility violation`, async ({ page }) => {
+      await scenario(page, state.scenario);
+      await page.goto("/en/ai-run");
+      await expect(page.getByRole("heading", { level: 1, name: "Monthly AI run" })).toBeVisible();
+      await expect(page.getByRole("main").getByText(state.title).first()).toBeVisible();
+      await expectNoHorizontalPageScroll(page);
+      await expectNoAccessibilityViolations(page);
+      await expectTouchTargets(page);
+    });
+  }
+
+  test("the results of a used month, with the vote, fit both widths", async ({ page }) => {
+    await scenario(page, "used");
+    await page.goto("/en/ai-run");
+    await expect(page.getByRole("heading", { name: "3. Results" })).toBeVisible();
+    await expect(page.getByTestId("ai-run-regular").getByRole("listitem")).toHaveCount(4);
+    await expect(page.getByTestId("ai-run-ai").getByText("Made by AI")).toBeVisible();
+    await expectNoHorizontalPageScroll(page);
+    await expectNoAccessibilityViolations(page);
+    await expectTouchTargets(page);
+  });
+
+  test("the two lists sit side by side on desktop and stack on the phone", async ({ page }) => {
+    await scenario(page, "used");
+    await page.goto("/en/ai-run");
+    const regular = await page.getByTestId("ai-run-regular").boundingBox();
+    const ai = await page.getByTestId("ai-run-ai").boundingBox();
+    if (!regular || !ai) throw new Error("the result cards are not on the page");
+    const phone = (page.viewportSize()?.width ?? 0) <= 640;
+    if (phone) expect(ai.y).toBeGreaterThan(regular.y + regular.height - 1);
+    else expect(Math.abs(ai.y - regular.y)).toBeLessThan(2);
+  });
+});
+
+test("the consent card is never pre-ticked, and the run button waits for the tick", async ({ page }) => {
+  await scenario(page, "fresh");
+  await page.goto("/en/ai-run");
+  const box = page.getByRole("checkbox", { name: "I agree to my CV being processed this way" });
+  await expect(box).not.toBeChecked();
+  const run = page.getByRole("button", { name: "Run this month's AI ranking" });
+  await expect(run).toHaveAttribute("aria-disabled", "true");
+  await box.click();
+  await expect(page.getByTestId("ai-run-consent")).toHaveCount(0);
+  await expect(run).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("an unreadable CV shows its card, and Try again brings the upload back", async ({ page }) => {
+  await scenario(page, "available");
+  await page.goto("/en/ai-run");
+  await page.getByLabel("Choose a file or drop it here").setInputFiles(SCANNED);
+  await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
+  await expect(page.getByText("We couldn't read your CV")).toBeVisible();
+  await expectNoHorizontalPageScroll(page);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByTestId("ai-run-upload")).toBeVisible();
+});
+
+test("a run with a CV follows the ranking to its results, and the vote can be changed", async ({ page }) => {
+  test.setTimeout(45_000);
+  await scenario(page, "available");
+  await page.goto("/en/ai-run");
+  await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
+  await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
+  await expect(page.getByText("Reading your CV and ranking your matches…")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "3. Results" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Already used this month")).toBeVisible();
+
+  const group = page.getByRole("group", { name: "Which ranking is better for you?" });
+  await group.getByRole("button", { name: "AI" }).click();
+  await expect(group.getByRole("button", { name: "AI" })).toHaveAttribute("aria-pressed", "true");
+  await group.getByRole("button", { name: "Regular" }).click();
+  await expect(group.getByRole("button", { name: "Regular" })).toHaveAttribute("aria-pressed", "true");
+  await expect(group.getByRole("button", { name: "AI" })).toHaveAttribute("aria-pressed", "false");
+});
+
+interface ContactDb {
+  records: string[];
+  keyExtractable?: boolean;
+  plainTextFound: boolean;
+}
+
+/** Runs in the page: what IndexedDB holds for the contact store, as shapes only (never the plain values). */
+async function readContactDb(): Promise<ContactDb> {
+  const settle = <T>(request: IDBRequest<T>): Promise<T> =>
+    new Promise((resolve, reject) => {
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        reject(request.error ?? new Error("IndexedDB failed"));
+      };
+    });
+  const db = await settle(indexedDB.open("tl-contact", 1));
+  const store = db.transaction("kv", "readonly").objectStore("kv");
+  const [keys, values] = await Promise.all([settle(store.getAllKeys()), settle(store.getAll())]);
+  db.close();
+  const key = values.find((value): value is CryptoKey => value instanceof CryptoKey);
+  const sealed = values.filter((value): value is { data: ArrayBuffer } => !(value instanceof CryptoKey));
+  const dump = sealed.map((value) => new TextDecoder("latin1").decode(value.data)).join("|");
+  return {
+    records: keys.map(String),
+    ...(key ? { keyExtractable: key.extractable } : {}),
+    plainTextFound: dump.includes("ana.perez@example.test"),
+  };
+}
+
+// The stand-in's request log (api-mock/ai-run-request-log.ts): every request's path, method, params (path and query)
+// and body, in order. The CV's own answer is the one that carries the contact details; nothing sent after it may.
+const CONTACT = ["Ana Pérez", "ana.perez@example.test", "+52 55 0000 0000"];
+const sentAfterCv = async (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const log = window.__tlMockRequests ?? [];
+    const at = log.findIndex((request) => request.path === "/v1/ai-run/cv");
+    if (at < 0) return []; // the CV request is not logged yet: -1 would make "after it" mean the whole log
+    return log.slice(at + 1).map((request) => JSON.stringify(request));
+  });
+
+const contactDb = (page: Page): Promise<ContactDb> => page.evaluate(readContactDb);
+
+test("the contact details land encrypted in IndexedDB under a non-extractable key, and Forget clears them", async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  await scenario(page, "available");
+  await page.goto("/en/ai-run");
+  await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
+  await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
+  await expect(page.getByText("Reading your CV and ranking your matches…")).toBeVisible();
+
+  // Requests keep coming after the CV's answer (the run start, the polls); none of them carries the contact details.
+  await expect.poll(async () => (await sentAfterCv(page)).length).toBeGreaterThan(1);
+  const sent = (await sentAfterCv(page)).join("\n");
+  for (const secret of CONTACT) expect(sent).not.toContain(secret);
+
+  await expect.poll(async () => (await contactDb(page)).records.join(",")).toMatch(/^(contact,key|key,contact)$/);
+  const stored = await contactDb(page);
+  expect(stored.keyExtractable).toBe(false);
+  expect(stored.plainTextFound).toBe(false);
+
+  await page.goto("/en/settings");
+  await page.getByRole("button", { name: "Forget on this device" }).click();
+  await expect(page.getByText("Your contact details were removed from this device.")).toBeVisible();
+  expect((await contactDb(page)).records).toEqual([]);
+});
+
+test("Today: the AI ranking link ends the tab row on desktop and is centred under the list on the phone", async ({
+  page,
+}) => {
+  await page.goto("/en/today");
+  const link = page.getByRole("link", { name: "See this month's AI ranking" });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", "/en/ai-run");
+  const linkBox = await link.boundingBox();
+  const tabs = await page.getByRole("tablist").boundingBox();
+  const viewport = page.viewportSize();
+  if (!linkBox || !tabs || !viewport) throw new Error("the link, the tabs or the viewport are missing");
+  if (viewport.width <= 640) {
+    const last = await page.getByRole("article").last().boundingBox();
+    if (!last) throw new Error("no job card");
+    expect(linkBox.y).toBeGreaterThan(last.y + last.height - 1);
+    expect(Math.abs(linkBox.x + linkBox.width / 2 - viewport.width / 2)).toBeLessThan(2);
+  } else {
+    expect(linkBox.x).toBeGreaterThan(tabs.x + tabs.width);
+    expect(Math.abs(linkBox.y + linkBox.height / 2 - (tabs.y + tabs.height / 2))).toBeLessThan(8);
+    expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(1200 + (viewport.width - 1200) / 2);
+  }
+  await expectNoHorizontalPageScroll(page);
+});
+
+test("Profile: Upload CV is a live choice that links to the AI run page", async ({ page }) => {
+  await page.goto("/en/profile");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Coming soon")).toHaveCount(0);
+  await main.getByRole("radio", { name: "Upload CV" }).check();
+  await main.getByTestId("profile-upload-link").click();
+  await expect(page).toHaveURL(/\/en\/ai-run\/?$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Monthly AI run" })).toBeVisible();
+});
+
+test("Settings: the AI run consent switch is on once given, and turning it off says the CV content is deleted", async ({
+  page,
+}) => {
+  await scenario(page, "available");
+  await page.goto("/en/settings");
+  const toggle = page.getByRole("switch", { name: "Monthly AI run" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText(/Turning it off deletes your stored CV content/)).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expectNoHorizontalPageScroll(page);
+});
+
+test("the page and its states read in Spanish and Portuguese too", async ({ page }) => {
+  await scenario(page, "paused");
+  await page.goto("/es/ai-run");
+  await expect(page.getByRole("heading", { level: 1, name: "Ejecución mensual con IA" })).toBeVisible();
+  await expect(page.getByText("Las funciones de IA están en pausa hasta el próximo mes")).toBeVisible();
+  await page.goto("/pt/ai-run");
+  await expect(page.getByRole("heading", { level: 1, name: "Execução mensal com IA" })).toBeVisible();
+  await expect(page.getByText("Os recursos de IA estão em pausa até o próximo mês")).toBeVisible();
+});

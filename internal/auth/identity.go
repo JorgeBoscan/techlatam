@@ -35,6 +35,9 @@ type Identity struct {
 	Subject string // Cognito sub, or "dev:admin" / "dev:user"
 	// Username is the sign-in provider's user name (cognito:username); only set for sessions.
 	Username string
+	// ExternalID is the person's id at the sign-in provider (Claims.ExternalID); only set for sessions. Use it only
+	// to make the AI run's subject key, never to log or store.
+	ExternalID string
 	// Deleted is true only on DELETE /v1/me for an account that is already gone but whose sign-in token is still
 	// valid: the caller is retrying a deletion whose identity step failed. UserID is empty then.
 	Deleted bool

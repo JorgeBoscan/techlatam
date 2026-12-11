@@ -3,9 +3,11 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockTransport, resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
+import { setMockAiRunScenario } from "@/lib/api-mock/ai-run";
+import { indexedDbStore } from "@/lib/contact-store";
 
 import { SettingsView } from "./settings-view";
 
@@ -24,6 +26,65 @@ beforeEach(() => {
 
 afterEach(() => {
   document.documentElement.classList.remove("dark");
+  vi.restoreAllMocks();
+});
+
+describe("AI run consent and contact details on this device (v0-42)", () => {
+  it("shows the monthly AI run consent as on once given, and turning it off withdraws it (deleting the CV content)", async () => {
+    const user = userEvent.setup();
+    setMockAiRunScenario("available");
+    const spy = vi.spyOn(mockTransport, "request");
+    renderSettings();
+    const toggle = await screen.findByRole("switch", { name: "Monthly AI run" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText(/Turning it off deletes your stored CV content/)).toBeTruthy();
+
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+    });
+    expect(spy.mock.calls.map(([path, method]) => `${method.toUpperCase()} ${path}`)).toContain(
+      "DELETE /v1/ai-run/consent",
+    );
+  });
+
+  it("is off, never pre-ticked, before consent, and turning it on records it", async () => {
+    const user = userEvent.setup();
+    setMockAiRunScenario("fresh");
+    const spy = vi.spyOn(mockTransport, "request");
+    renderSettings();
+    const toggle = await screen.findByRole("switch", { name: "Monthly AI run" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("true");
+    });
+    expect(spy.mock.calls.map(([path, method]) => `${method.toUpperCase()} ${path}`)).toContain(
+      "POST /v1/ai-run/consent",
+    );
+  });
+
+  it("Forget on this device clears the encrypted store, and says so", async () => {
+    const user = userEvent.setup();
+    const clear = vi.spyOn(indexedDbStore, "clear").mockResolvedValue(undefined);
+    renderSettings();
+    await user.click(await screen.findByRole("button", { name: "Forget on this device" }));
+    await screen.findByText("Your contact details were removed from this device.");
+    expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it("'Keep only for this session' is off by default and remembers the choice", async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem("tl.contactSessionOnly");
+    renderSettings();
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Keep only for this session" });
+    expect(box.checked).toBe(false);
+    await user.click(box);
+    expect(window.localStorage.getItem("tl.contactSessionOnly")).toBe("1");
+    expect(box.checked).toBe(true);
+    await user.click(box);
+    expect(window.localStorage.getItem("tl.contactSessionOnly")).toBe("0");
+  });
 });
 
 describe("SettingsView (T094)", () => {
@@ -33,7 +94,7 @@ describe("SettingsView (T094)", () => {
     expect(document.querySelector("#data-rights")).not.toBeNull();
   });
 
-  it("holds exactly two data-rights controls — download and delete — never consents, pause, forget-on-device or history", async () => {
+  it("holds exactly two data-rights controls — download and delete — in its own card; consents and the device card sit apart", async () => {
     renderSettings();
     await screen.findByRole("button", { name: /download/i });
     const dataRights = document.querySelector<HTMLElement>("#data-rights");
@@ -61,6 +122,11 @@ describe("SettingsView (T094)", () => {
     "combobox:Theme",
     "link:Open the Privacy center",
     "link:Manage tokens",
+    // v0-42: the monthly AI run consent (Privacy.dc.html:45) and the contact details on this device (:46).
+    "switch:Monthly AI run",
+    "checkbox:Keep only for this session",
+    "button:Forget on this device",
+    "status:", // the live region that says it was forgotten
     "button:Download",
     "button:Delete my account",
   ];
@@ -73,7 +139,7 @@ describe("SettingsView (T094)", () => {
         const role =
           el.getAttribute("role") ??
           ({ A: "link", BUTTON: "button", SELECT: "combobox" } as Record<string, string | undefined>)[el.tagName] ??
-          "textbox";
+          (el.getAttribute("type") === "checkbox" ? "checkbox" : "textbox");
         const labelled =
           el.getAttribute("aria-label") ?? (el as HTMLInputElement).labels?.[0]?.textContent ?? el.textContent;
         return `${role}:${labelled.replace(/\s+/g, " ").trim().replace(/ ?\*$/, "")}`;
@@ -84,6 +150,7 @@ describe("SettingsView (T094)", () => {
     setMockRole(role);
     const { container } = renderSettings();
     await screen.findByRole("button", { name: /download/i });
+    await screen.findByRole("switch", { name: "Monthly AI run" });
     expect(controls(container)).toEqual(CONTROLS);
   });
 
@@ -129,9 +196,17 @@ describe("SettingsView (T094)", () => {
 
   it("lists the cards in the design's order, with headings", async () => {
     renderSettings();
-    await screen.findByRole("heading", { name: "Account" });
+    await screen.findByRole("heading", { name: "Consents" });
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Account", "Language and theme", "Privacy", "AI assistant tokens", "Your data"]);
+    expect(headings).toEqual([
+      "Account",
+      "Language and theme",
+      "Privacy",
+      "AI assistant tokens",
+      "Consents",
+      "Contact details on this device",
+      "Your data",
+    ]);
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
   });
 
@@ -146,7 +221,9 @@ describe("SettingsView (T094)", () => {
   it("builds no digest toggle or minimum-score field: the API has no field for either (backend gap)", async () => {
     renderSettings();
     await screen.findByRole("heading", { name: "Account" });
-    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+    // The one switch on the page is the monthly AI run's consent; there is none for a digest.
+    await screen.findByRole("switch", { name: "Monthly AI run" });
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
     expect(screen.queryByLabelText(/minimum score/i)).toBeNull();
   });
 

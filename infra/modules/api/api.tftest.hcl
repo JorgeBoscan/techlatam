@@ -1041,6 +1041,124 @@ run "settings_repo_has_no_default_and_must_be_owner_slash_name" {
   ]
 }
 
+# --- airank: the monthly AI ranking function (v0-42) -------------------------
+# Same artifact as the api function, started in ranking mode; the API may
+# invoke it and nothing else; its own role is no broader than the API's.
+
+run "airank_function_runs_in_ranking_mode" {
+  command = plan
+
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+
+  assert {
+    condition     = aws_lambda_function.airank.environment[0].variables["TECHLATAM_MODE"] == "airank"
+    error_message = "the airank function must start the api binary in ranking mode (TECHLATAM_MODE=airank)"
+  }
+  assert {
+    condition     = !contains(keys(aws_lambda_function.api.environment[0].variables), "TECHLATAM_MODE")
+    error_message = "the api function must not be in ranking mode"
+  }
+  assert {
+    condition     = aws_lambda_function.airank.timeout == 150 && aws_lambda_function.airank.reserved_concurrent_executions == 2
+    error_message = "airank defaults: 150 s timeout (covers the 120 s poll limit) and reserved concurrency 2"
+  }
+  assert {
+    condition     = aws_lambda_function.airank.runtime == aws_lambda_function.api.runtime && aws_lambda_function.airank.architectures == aws_lambda_function.api.architectures && aws_lambda_function.airank.source_code_hash == aws_lambda_function.api.source_code_hash
+    error_message = "airank must be created from the same artifact as the api function"
+  }
+  assert {
+    condition     = aws_lambda_function.api.environment[0].variables["AIRANK_FUNCTION_NAME"] == "tl-dev-airank" && aws_lambda_function.airank.function_name == "tl-dev-airank"
+    error_message = "the api must be handed the airank function's name in AIRANK_FUNCTION_NAME"
+  }
+  assert {
+    condition     = try(length(aws_lambda_function.airank.layers), 0) == 0
+    error_message = "the airank function serves no HTTP: no web adapter layer"
+  }
+  assert {
+    condition     = aws_lambda_function.airank.environment[0].variables["DATABASE_URL_PARAMETER"] == aws_lambda_function.api.environment[0].variables["DATABASE_URL_PARAMETER"] || !contains(keys(aws_lambda_function.api.environment[0].variables), "DATABASE_URL_PARAMETER")
+    error_message = "airank must see the same database settings as the api"
+  }
+}
+
+run "airank_timeout_must_cover_the_poll_limit" {
+  command = plan
+
+  variables {
+    airank_timeout = 120
+  }
+
+  expect_failures = [
+    var.airank_timeout,
+  ]
+}
+
+# The invoke permission: exactly this one function. Widening it to "*" (or to
+# any other function) must fail here.
+run "api_may_invoke_only_the_airank_function" {
+  command = plan
+
+  override_resource {
+    target          = aws_lambda_function.airank
+    override_during = plan
+    values          = { arn = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-airank" }
+  }
+
+  assert {
+    condition = jsonencode(jsondecode(output.api_invoke_airank_policy).Statement) == jsonencode([
+      {
+        Sid      = "InvokeAirank"
+        Effect   = "Allow"
+        Action   = ["lambda:InvokeFunction"]
+        Resource = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-airank"
+      },
+    ])
+    error_message = "the api role's invoke permission must be lambda:InvokeFunction on the one airank function ARN; got ${jsonencode(jsondecode(output.api_invoke_airank_policy).Statement)}"
+  }
+  assert {
+    condition     = !strcontains(output.api_invoke_airank_policy, "*")
+    error_message = "no wildcard anywhere in the invoke permission"
+  }
+}
+
+run "airank_role_is_no_broader_than_the_api" {
+  command = plan
+
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.airank
+    override_during = plan
+    values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-airank" }
+  }
+
+  assert {
+    condition = jsonencode(jsondecode(output.airank_policy).Statement) == jsonencode([
+      {
+        Sid      = "WriteOwnLogGroup"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-airank:*"
+      },
+      {
+        Sid      = "ReadOwnParameters"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+      },
+    ])
+    error_message = "the airank role must hold its own log group and the api's parameters only (no Cognito, no budget, no invoke, no wildcard); got ${jsonencode(jsondecode(output.airank_policy).Statement)}"
+  }
+}
+
 # --- Apply blocks on certificate validation (review round 1, blocking) ----
 # aws_acm_certificate_validation.gateway, not the certificate resource
 # itself, must be what domain_name_configuration references — otherwise a
@@ -1129,6 +1247,10 @@ run "ignore_scope_setup" {
   override_resource {
     target = aws_iam_role.mcp
     values = { arn = "arn:aws:iam::000000000000:role/tl-dev-mcp-role" }
+  }
+  override_resource {
+    target = aws_iam_role.airank
+    values = { arn = "arn:aws:iam::000000000000:role/tl-dev-airank-role" }
   }
   override_resource {
     target = aws_cloudwatch_log_group.access

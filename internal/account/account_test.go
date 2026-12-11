@@ -57,7 +57,7 @@ var seeds = map[string]string{
 		"VALUES (gen_random_uuid(), $1, $2, 'broken')",
 	"ai_rankings": "INSERT INTO ai_rankings (id, user_id, month, input_job_ids, output_json, model) " +
 		"VALUES ($3, $1, '2026-12-01', '{}', '{}', 'm')",
-	"ai_usage":    "INSERT INTO ai_usage (id, user_id, purpose, model) VALUES (gen_random_uuid(), $1, 'p', 'm')",
+	"ai_usage":    "INSERT INTO ai_usage (id, user_id, purpose, model) VALUES (gen_random_uuid(), $1, 'ai_rank', 'm')",
 	"cv_contents": "INSERT INTO cv_contents (user_id, content_json, schema_version) VALUES ($1, '{}', '1')",
 	"tailorings":  "INSERT INTO tailorings (id, user_id, content_hash) VALUES (gen_random_uuid(), $1, 'h')",
 	"service_reviews": "INSERT INTO service_reviews (id, user_id, ai_ranking_id, stars) " +

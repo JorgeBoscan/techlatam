@@ -50,6 +50,11 @@ type AiRanking struct {
 	Model       string             `db:"model" json:"model"`
 	Vote        pgtype.Text        `db:"vote" json:"vote"`
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	Status      string             `db:"status" json:"status"`
+	ErrorCode   pgtype.Text        `db:"error_code" json:"error_code"`
+	FinishedAt  pgtype.Timestamptz `db:"finished_at" json:"finished_at"`
+	// HMAC of the person's Google id, stored when the ranking starts; cleared by the purge after the month. Never the Google id itself.
+	SubjectKey []byte `db:"subject_key" json:"subject_key"`
 }
 
 type AiUsage struct {
@@ -61,6 +66,10 @@ type AiUsage struct {
 	OutputTokens pgtype.Int4        `db:"output_tokens" json:"output_tokens"`
 	CostUsd      pgtype.Numeric     `db:"cost_usd" json:"cost_usd"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	// HMAC of the person's Google id (abuse prevention: the monthly allowance survives account deletion). Cleared from rows of past months by the purge. Never the Google id itself.
+	SubjectKey  []byte      `db:"subject_key" json:"subject_key"`
+	AiRankingID pgtype.UUID `db:"ai_ranking_id" json:"ai_ranking_id"`
+	Succeeded   bool        `db:"succeeded" json:"succeeded"`
 }
 
 type ApiToken struct {

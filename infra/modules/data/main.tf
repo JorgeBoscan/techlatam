@@ -68,7 +68,7 @@ data "aws_region" "current" {}
 locals {
   parameter_prefix = "/techlatam/${var.env}"
 
-  # The four parameters this module names. Their VALUES are never read here:
+  # The five parameters this module names. Their VALUES are never read here:
   # a data source for an SSM parameter would decrypt the value and write it
   # into Terraform state, and Terraform only ever needs the ARN. The
   # application reads the value itself at runtime; the Neon provider reads its
@@ -79,6 +79,7 @@ locals {
     database_url           = coalesce(var.database_url_parameter_name, "${local.parameter_prefix}/database_url")
     database_url_direct    = coalesce(var.database_url_direct_parameter_name, "${local.parameter_prefix}/database_url_direct")
     model_provider_api_key = coalesce(var.model_provider_api_key_parameter_name, "${local.parameter_prefix}/openrouter_api_key")
+    ai_subject_key_secret  = coalesce(var.ai_subject_key_secret_parameter_name, "${local.parameter_prefix}/ai_subject_key_secret")
   }
 
   # An SSM parameter ARN is arn:aws:ssm:<region>:<account>:parameter/<name>

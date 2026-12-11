@@ -34,10 +34,15 @@ const save = (page: Page) => page.getByRole("button", { name: "Save profile" });
 // v0-31 (maintainer, approved deviation from Profile.dc.html): onboarding step 1's method tabs replace the three
 // source cards, with one card below for the chosen method.
 test.describe("Profile: onboarding's method tabs", () => {
-  test("Upload CV is a disabled tab with 'Coming soon': nothing reads a CV", async ({ page }) => {
+  // v0-42 (Profile.dc.html:46): the card is live and its button links to the AI run page; nothing on Profile reads a CV.
+  test("Upload CV is a live tab whose card links to the AI run page: no 'Coming soon', no file input", async ({
+    page,
+  }) => {
     await open(page);
-    await expect(page.getByRole("radio", { name: "Upload CV" })).toBeDisabled();
-    await expect(page.getByText("Coming soon")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Upload CV" })).toBeEnabled();
+    await expect(page.getByText("Coming soon")).toHaveCount(0);
+    await page.getByRole("radio", { name: "Upload CV" }).check();
+    await expect(page.getByTestId("profile-upload-link")).toHaveAttribute("href", "/en/ai-run");
     await expect(page.locator("input[type=file]")).toHaveCount(0);
   });
 

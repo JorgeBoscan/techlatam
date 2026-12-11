@@ -30,6 +30,7 @@ type Server struct {
 	addedJobs AddedJobsService
 	kit       KitService
 	reports   ReportsService
+	aiRun     ServerInterface // the /v1/ai-run* routes behind WithAIRun; nil answers 501
 	rulesURL  string
 	metrics   AdminMetricsService
 	oauth     *oauth.Service

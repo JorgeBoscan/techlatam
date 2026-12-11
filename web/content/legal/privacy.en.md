@@ -58,10 +58,10 @@ Only with providers that run parts of the service, under their data processing a
 | Amazon Web Services | Hosting, sign-in (Cognito), email (SES) | United States |
 | Neon | Database | United States |
 | Google | Sign-in with your Google account | United States |
-| **[AI PROVIDER]** | Reading your CV, AI ranking and CV tailoring, only if you use them | [COUNTRY] |
+| **OpenRouter**, through OpenAI and Microsoft Azure | Reading your CV, AI ranking and CV tailoring, only if you use them | United States (OpenRouter); its hosts may process it outside your country |
 
 - These are international transfers. They're covered by each provider's data processing agreement, and by your consent when you use the AI features.
-- The AI provider is used on a paid plan that **doesn't use your data to train its models**. It may keep requests for up to **[30] days** for abuse monitoring, then deletes them.
+- The AI is run by **OpenRouter, a US company, through OpenAI and Microsoft Azure**, which may process your CV and job data outside your country and **do not keep it (zero data retention)**. They don't use your data to train their models. The hosts named here are those of the model in use, and this page changes if the model does.
 - We don't share data with the companies or job boards behind the listings. When you open a job, you go to the original site, and what you do there is governed by its policies.
 - We may disclose data if a law or an order from a competent authority requires it.
 
@@ -75,7 +75,8 @@ To generate tailored CVs, your browser keeps your contact details (name, email, 
 - Your CV file and its full text: only while it's being read, seconds.
 - If you don't use your account for **12 months**, we email you; if you don't come back within **30 days**, we delete it.
 - When you delete your account or withdraw a consent, the related data is removed from the main database immediately; backups expire on their own within **[7] days**.
-- Technical logs: up to **[30] days**.
+- Technical logs: up to **30 days**.
+- The subject key (a one-way identifier of your account, kept with the AI usage records for abuse prevention): until the end of the month, then removed.
 - Aggregate counts and group statistics don't identify you and may be kept.
 
 ## 8. Security

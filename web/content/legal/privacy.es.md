@@ -58,10 +58,10 @@ Solo con proveedores que prestan partes del servicio, bajo sus acuerdos de trata
 | Amazon Web Services | Alojamiento, inicio de sesión (Cognito), correo (SES) | Estados Unidos |
 | Neon | Base de datos | Estados Unidos |
 | Google | Inicio de sesión con tu cuenta de Google | Estados Unidos |
-| **[PROVEEDOR DE IA]** | Leer tu CV, ranking con IA y adaptación de CV, solo si los usas | [PAÍS] |
+| **OpenRouter**, a través de OpenAI y Microsoft Azure | Leer tu CV, ranking con IA y adaptación de CV, solo si los usas | Estados Unidos (OpenRouter); sus proveedores de alojamiento pueden procesarlo fuera de tu país |
 
 - Son transferencias internacionales, cubiertas por el acuerdo de tratamiento de datos de cada proveedor y por tu consentimiento cuando usas las funciones con IA.
-- El proveedor de IA se usa en un plan pagado que **no usa tus datos para entrenar sus modelos**. Puede conservar las solicitudes hasta **[30] días** para detectar abusos y luego las elimina.
+- La IA la ejecuta **OpenRouter, una empresa de EE. UU., a través de OpenAI y Microsoft Azure**, que pueden procesar tu CV y los datos de los empleos fuera de tu país y **no los conservan (retención cero de datos)**. No usan tus datos para entrenar sus modelos. Los proveedores de alojamiento indicados son los del modelo en uso, y esta página cambia si el modelo cambia.
 - No compartimos datos con las empresas ni los portales de las ofertas. Cuando abres una oferta, vas al sitio original y lo que hagas ahí se rige por sus políticas.
 - Podemos entregar datos si una ley u orden de autoridad competente lo exige.
 
@@ -75,7 +75,8 @@ Para generar CV adaptados, tu navegador guarda tus datos de contacto (nombre, co
 - Tu archivo de CV y su texto completo: solo mientras se lee, segundos.
 - Si no usas tu cuenta durante **12 meses**, te avisamos por correo; si no vuelves en **30 días**, la eliminamos.
 - Si eliminas tu cuenta o retiras un consentimiento, borramos los datos relacionados de inmediato de la base principal; las copias de respaldo se eliminan solas en un máximo de **[7] días**.
-- Registros técnicos: hasta **[30] días**.
+- Registros técnicos: hasta **30 días**.
+- La clave de sujeto (un identificador de un solo sentido de tu cuenta, guardado con los registros de uso de la IA para prevenir abusos): hasta el final del mes y luego se elimina.
 - Los conteos y estadísticas agregadas no te identifican y pueden conservarse.
 
 ## 8. Seguridad

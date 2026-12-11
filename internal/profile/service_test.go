@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JorgeBoscan/techlatam/internal/limits"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
@@ -1083,4 +1084,50 @@ func TestIncompleteStoredProfile_PreferencesHalfStillSaves(t *testing.T) {
 	if len(Missing(res.Profile)) == 0 {
 		t.Errorf("the profile was complete after a country alone: %+v", res.Profile)
 	}
+}
+
+// A caller whose limits carry no CV cooldown (an admin, through limits.Policy) changes the CV part at will, even over
+// stored future dates; one whose limits carry a cooldown is still blocked by it (FR-008).
+func TestWithLimits_CVCooldown(t *testing.T) {
+	ordinary := limits.NewPolicy(1, 1).WithCVCooldown(cooldown, window)
+
+	t.Run("exempt caller ignores stored future dates", func(t *testing.T) {
+		f := newFixture(t)
+		f.mustPutCV(completeBody("Go"))
+		f.now = t0.Add(2 * day) // the window is over and the cooldown runs
+
+		ctx := WithLimits(context.Background(), ordinary.For(true))
+		res, err := f.svc.PutCV(ctx, f.user, completeBody("Go", "Rust"), SourceForm)
+		if err != nil {
+			t.Fatalf("PutCV for an exempt caller = %v, want it accepted", err)
+		}
+
+		if res.Dates.NextAllowed == nil || res.Dates.NextAllowed.After(f.now) {
+			t.Errorf("exempt dates = %+v, want no future next-allowed date", res.Dates)
+		}
+	})
+
+	t.Run("ordinary caller is still blocked", func(t *testing.T) {
+		f := newFixture(t)
+		f.mustPutCV(completeBody("Go"))
+		f.now = t0.Add(2 * day)
+
+		ctx := WithLimits(context.Background(), ordinary.For(false))
+		_, err := f.svc.PutCV(ctx, f.user, completeBody("Go", "Rust"), SourceForm)
+
+		var blocked *ErrBlocked
+		if !errors.As(err, &blocked) {
+			t.Fatalf("PutCV for an ordinary caller = %v, want ErrBlocked", err)
+		}
+	})
+
+	t.Run("limits durations replace the service's own", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := WithLimits(context.Background(), limits.NewPolicy(1, 1).WithCVCooldown(2*cooldown, window).For(false))
+
+		res, err := f.svc.PutCV(ctx, f.user, completeBody("Go"), SourceForm)
+		if err != nil || res.Dates.NextAllowed == nil || !res.Dates.NextAllowed.Equal(t0.Add(2*cooldown)) {
+			t.Fatalf("dates = %+v, %v; want next allowed from the limits' cooldown", res.Dates, err)
+		}
+	})
 }

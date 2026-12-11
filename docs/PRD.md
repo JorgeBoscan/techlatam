@@ -314,8 +314,8 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - Separate, specific consents for the monthly AI run, tailoring and CV statistics, each recorded with the text version and date, and withdrawable from the Privacy center (F21).
 - Every right (access, correction, deletion, objection, portability, blocking) is self-service (F21).
 - Ranking is profiling: the privacy policy explains how it works and how to turn it off, every score shows its breakdown, and nothing decides on the user's behalf.
-- International transfers (AWS, Neon, Google, the AI provider; all in the US) covered by each provider's data processing agreement and disclosed in the privacy policy and the consent text.
-- AI provider used only on a paid API plan that doesn't train on the data; the privacy policy states its retention (e.g., up to 30 days for abuse monitoring).
+- International transfers (AWS, Neon, Google; the AI provider is OpenRouter, a US company, through named hosts that may process outside the user's country, with zero data retention) covered by each provider's data processing agreement and disclosed in the privacy policy and the consent text.
+- AI provider used only on a paid API plan that doesn't train on the data, with zero data retention on every request; the privacy policy names the hosts and states that the subject key (an HMAC of the Google account id, for abuse prevention) is kept until the end of the month, then removed.
 - No third-party trackers.
 - Privacy policy and terms published before launch. The terms forbid redistributing or reselling the job data (it would breach some sources' terms), bulk extraction, and adding data obtained in breach of third-party terms.
 - Ley 19.628 applies today. Designed to the standard of Ley 21.719, whose entry into force was moved to **2027-10-15** by Ley 21.855 (published 2026-11-23). Because Ley 21.719 follows Europe's GDPR closely, the same design covers most requirements of Brazil (LGPD), Mexico (LFPDPPP 2025), Colombia and Argentina; country-specific steps are tracked by the maintainer.

@@ -14,7 +14,8 @@ import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 
 import { ProfileForm } from "./profile-form";
 
-// The maintainer's rule (2026-12-05): the "Upload CV" cards (step 1 and Profile) are drawn disabled, and no code path
+// The maintainer's rule (2026-12-05): the onboarding "Upload CV" card is drawn disabled (the Profile page's links to the
+// AI run page since v0-42), and no code path
 // that handles a CV exists behind them. Never store CV files, raw CV text or contact details (AGENTS.md).
 const pushMock = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -211,22 +212,25 @@ describe("the Upload CV cards do nothing", () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it("Profile: the Upload CV tab is disabled, no file input is in the page, and click, Enter and Space send and open nothing", async () => {
+  // v0-42 (Profile.dc.html:46): the Profile page's Upload CV card is live and links to the AI run page; the upload
+  // itself (the file input, the multipart request) lives only on that page, never behind the Profile page.
+  it("Profile: the Upload CV tab is enabled and links to the AI run page, with no file input and no request of its own", async () => {
     const user = userEvent.setup();
     wrap(<ProfileView locale="en" />);
     const upload = await screen.findByRole<HTMLInputElement>("radio", { name: "Upload CV" });
     await screen.findByLabelText("Target titles");
     const before = requests.mock.calls.length;
 
-    expect(upload.disabled).toBe(true);
-    expect(document.querySelector("input[type=file]")).toBeNull();
-    await pressEverything(user, upload);
+    expect(upload.disabled).toBe(false);
+    expect(screen.queryByText("Coming soon")).toBeNull();
+    await user.click(upload);
 
+    expect(upload.checked).toBe(true);
+    expect(screen.getByTestId("profile-upload-link").getAttribute("href")).toMatch(/\/ai-run$/);
+    expect(document.querySelector("input[type=file]")).toBeNull();
     expect(requests.mock.calls).toHaveLength(before);
     expect(fetches).not.toHaveBeenCalled();
     expect(pickers).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
-    expect(upload.checked).toBe(false);
-    expect(screen.getByText("Coming soon")).not.toBeNull();
   });
 });

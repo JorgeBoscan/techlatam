@@ -87,6 +87,7 @@ semver guarantees.
 | `database_url_parameter_name` | `string` | Overrides the default `/techlatam/<env>/database_url` path (pooled, runtime). Usually left `null`. |
 | `database_url_direct_parameter_name` | `string` | Overrides the default `/techlatam/<env>/database_url_direct` path (direct, migrations only). Usually left `null`. |
 | `model_provider_api_key_parameter_name` | `string` | Overrides the default `/techlatam/<env>/openrouter_api_key` path. Usually left `null`. |
+| `ai_subject_key_secret_parameter_name` | `string` | Overrides the default `/techlatam/<env>/ai_subject_key_secret` path (the key that counts AI runs per person). Usually left `null`. |
 | `name_prefix` | `string` | Part of every module's call signature (modules/README.md); unused here — no Neon resource type accepts a prefixed name. |
 | `tags` | `map(string)` | Part of every module's call signature; unused here — no Neon resource type accepts a `tags` argument. |
 
@@ -99,6 +100,7 @@ semver guarantees.
 | `database_url_parameter_arn` | ARN of the pooled connection string parameter, for the runtime. |
 | `database_url_direct_parameter_arn` | ARN of the direct (unpooled) connection string parameter, for migrations only. Never grant this to a Lambda execution role; only the deploy role (`infra/modules/deploy-identity`) may read it. |
 | `model_provider_api_key_parameter_arn` | ARN of the model provider API key parameter. |
+| `ai_subject_key_secret_parameter_arn` | ARN of the AI subject-key secret parameter (v0-42). |
 
 No output carries a parameter value, a connection string, a host or a
 password (C-006).

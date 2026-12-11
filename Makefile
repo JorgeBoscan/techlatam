@@ -14,7 +14,7 @@ endif
 # Go test binaries `make test` runs at once (go test -p). Why this number: DECISIONS, v0-32.
 GO_TEST_PARALLEL ?= 8
 
-.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse ingest spec-kitty-patch
+.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse eval-live ingest spec-kitty-patch
 
 help: ## List every target with its one-line description
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -93,6 +93,13 @@ eval: ## Run the parser, eligibility and ranking evals; write results as JSON
 	@if go list ./internal/eval/... >/dev/null 2>&1; then \
 		go run ./internal/eval -data ./data-sample -out .eval/latest.json; \
 	else echo "skip: no evals yet (fixtures arrive with the parser and ranking work)"; fi
+
+# Calls the paid provider (never in CI): needs AI_PROVIDER_API_KEY in the environment and stops before BUDGET_USD.
+# The model answers are always recorded to .eval/recorded-<date>/ (git-ignored; answers only, no key or headers) so a run
+# can be re-scored for free with -replay. RECORD=internal/evallive/testdata/recorded records somewhere else instead.
+eval-live: ## Rank the frozen fixtures with real models (MODELS=a,b BUDGET_USD=1); prints a table, writes .eval/live-<date>.json
+	@test -n "$(MODELS)" -a -n "$(BUDGET_USD)" || { echo "usage: make eval-live MODELS=id1,id2 BUDGET_USD=1"; exit 2; }
+	go run ./internal/evallive -data ./data-sample -models "$(MODELS)" -budget "$(BUDGET_USD)" -out .eval $(if $(RECORD),-record "$(RECORD)")
 
 generate: ## Regenerate committed code from api/openapi.yaml and /schemas
 	go tool oapi-codegen -config oapi-codegen.yaml api/openapi.yaml

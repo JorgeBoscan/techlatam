@@ -3,6 +3,7 @@ package cognito
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,6 +16,10 @@ import (
 )
 
 const leeway = 60 * time.Second
+
+// googleProvider is the providerName Cognito gives the Google identity provider, and the prefix of the user name it
+// gives a Google user (`Google_<id>`).
+const googleProvider = "Google"
 
 var _ auth.Verifier = (*Verifier)(nil)
 
@@ -133,7 +138,10 @@ func claimsFrom(mc jwt.MapClaims) (auth.Claims, error) {
 	// cognito:username is the sub for native users and "<provider>_<id>" (google_123) for federated ones; account
 	// deletion needs it, and may be empty (the deleter refuses an empty one).
 	username, _ := mc["cognito:username"].(string)
-	c := auth.Claims{Subject: sub, Username: username, Email: email, EmailVerified: isTrue(mc["email_verified"])}
+	c := auth.Claims{
+		Subject: sub, Username: username, Email: email, EmailVerified: isTrue(mc["email_verified"]),
+		ExternalID: googleID(mc["identities"], username),
+	}
 	if groups, ok := mc["cognito:groups"].([]any); ok {
 		for _, g := range groups {
 			if s, ok := g.(string); ok {
@@ -142,6 +150,37 @@ func claimsFrom(mc jwt.MapClaims) (auth.Claims, error) {
 		}
 	}
 	return c, nil
+}
+
+// googleID is the person's Google account id: the userId of the Google entry of the identities claim (a list, which
+// some flows send as its JSON text), or else the part of a `Google_<id>` user name after the prefix. Empty when the
+// token has neither (a native account).
+func googleID(identities any, username string) string {
+	var entries []any
+
+	switch v := identities.(type) {
+	case []any:
+		entries = v
+	case string:
+		if json.Unmarshal([]byte(v), &entries) != nil {
+			entries = nil
+		}
+	}
+
+	for _, e := range entries {
+		m, _ := e.(map[string]any)
+		if name, _ := m["providerName"].(string); name == googleProvider {
+			if id, _ := m["userId"].(string); id != "" {
+				return id
+			}
+		}
+	}
+
+	if id, ok := strings.CutPrefix(username, googleProvider+"_"); ok {
+		return id
+	}
+
+	return ""
 }
 
 // isTrue accepts the bool Cognito sends and the string "true" some flows produce.

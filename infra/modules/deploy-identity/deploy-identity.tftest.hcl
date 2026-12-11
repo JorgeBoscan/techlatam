@@ -148,6 +148,7 @@ run "dev_fixture" {
     api_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-api"
     mcp_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-mcp"
     ingest_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest"
+    airank_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-airank"
     database_url_direct_parameter_arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct"
     site_bucket_arn                   = "arn:aws:s3:::tl-dev-site"
     distribution_arn                  = "arn:aws:cloudfront::000000000000:distribution/EDFDVBD6EXAMPLE"
@@ -214,6 +215,17 @@ run "dev_fixture" {
   assert {
     condition     = length(jsondecode(aws_iam_role.deploy.assume_role_policy).Statement) == 1
     error_message = "the trust policy must carry exactly one Statement — a second statement would bypass every Statement[0]-indexed assertion above"
+  }
+
+  # --- v0-42: the deploy ships airank's code too, to exactly that function ---
+  assert {
+    condition = [for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : s.Resource if s.Sid == "ShipFunctionCode"][0] == [
+      "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-api",
+      "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-mcp",
+      "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest",
+      "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-airank",
+    ]
+    error_message = "ShipFunctionCode must name exactly the api, mcp, ingest and airank function ARNs (no wildcard, no other function)"
   }
 
   # --- property 3: the permission boundary, both halves on the same fixture ---
@@ -372,6 +384,7 @@ run "different_repo_control" {
     api_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-api"
     mcp_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-mcp"
     ingest_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest"
+    airank_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-airank"
     database_url_direct_parameter_arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct"
     site_bucket_arn                   = "arn:aws:s3:::tl-dev-site"
     distribution_arn                  = "arn:aws:cloudfront::000000000000:distribution/EDFDVBD6EXAMPLE"
@@ -411,6 +424,7 @@ run "immutable_repository_subject" {
     api_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-api"
     mcp_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-mcp"
     ingest_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest"
+    airank_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-airank"
     database_url_direct_parameter_arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct"
     site_bucket_arn                   = "arn:aws:s3:::tl-dev-site"
     distribution_arn                  = "arn:aws:cloudfront::000000000000:distribution/EDFDVBD6EXAMPLE"
@@ -441,6 +455,7 @@ run "wildcard_repository_id_rejected" {
     api_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-api"
     mcp_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-mcp"
     ingest_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest"
+    airank_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-airank"
     database_url_direct_parameter_arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct"
     site_bucket_arn                   = "arn:aws:s3:::tl-dev-site"
     distribution_arn                  = "arn:aws:cloudfront::000000000000:distribution/EDFDVBD6EXAMPLE"
@@ -465,6 +480,7 @@ run "wildcard_repository_rejected" {
     api_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-api"
     mcp_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-mcp"
     ingest_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest"
+    airank_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-airank"
     database_url_direct_parameter_arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url_direct"
     site_bucket_arn                   = "arn:aws:s3:::tl-dev-site"
     distribution_arn                  = "arn:aws:cloudfront::000000000000:distribution/EDFDVBD6EXAMPLE"
@@ -494,6 +510,7 @@ run "prod_fixture_control" {
     api_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-prod-api"
     mcp_function_arn                  = "arn:aws:lambda:us-east-2:000000000000:function:tl-prod-mcp"
     ingest_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-prod-ingest"
+    airank_function_arn               = "arn:aws:lambda:us-east-2:000000000000:function:tl-prod-airank"
     database_url_direct_parameter_arn = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/prod/database_url_direct"
     kms_key_arn                       = "arn:aws:kms:us-east-2:000000000000:key/11111111-1111-1111-1111-111111111111"
     site_bucket_arn                   = "arn:aws:s3:::tl-prod-site"

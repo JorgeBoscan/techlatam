@@ -65,6 +65,12 @@ variable "model_provider_api_key_parameter_name" {
   default     = null
 }
 
+variable "ai_subject_key_secret_parameter_name" {
+  type        = string
+  description = "SSM parameter name holding the AI subject-key secret (the HMAC key that counts AI runs per person, v0-42). Stored by hand, never by Terraform. Null adopts the documented default, /techlatam/<env>/ai_subject_key_secret."
+  default     = null
+}
+
 # name_prefix and tags are part of every module's input surface
 # (infra/modules/README.md: naming and tagging conventions), kept here for
 # a consistent call signature across all seven modules even though no

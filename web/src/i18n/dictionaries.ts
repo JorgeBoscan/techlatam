@@ -1,6 +1,7 @@
 import enAccount from "@/locales/en/account.json";
 import enAddJob from "@/locales/en/add-job.json";
 import enAdmin from "@/locales/en/admin.json";
+import enAiRun from "@/locales/en/ai-run.json";
 import enApplications from "@/locales/en/applications.json";
 import enCommon from "@/locales/en/common.json";
 import enConnect from "@/locales/en/connect.json";
@@ -19,6 +20,7 @@ import enUi from "@/locales/en/ui.json";
 import esAccount from "@/locales/es/account.json";
 import esAddJob from "@/locales/es/add-job.json";
 import esAdmin from "@/locales/es/admin.json";
+import esAiRun from "@/locales/es/ai-run.json";
 import esApplications from "@/locales/es/applications.json";
 import esCommon from "@/locales/es/common.json";
 import esConnect from "@/locales/es/connect.json";
@@ -37,6 +39,7 @@ import esUi from "@/locales/es/ui.json";
 import ptAccount from "@/locales/pt/account.json";
 import ptAddJob from "@/locales/pt/add-job.json";
 import ptAdmin from "@/locales/pt/admin.json";
+import ptAiRun from "@/locales/pt/ai-run.json";
 import ptApplications from "@/locales/pt/applications.json";
 import ptCommon from "@/locales/pt/common.json";
 import ptConnect from "@/locales/pt/connect.json";
@@ -79,6 +82,7 @@ const dictionaries = {
     account: enAccount,
     "add-job": enAddJob,
     admin: enAdmin,
+    "ai-run": enAiRun,
     applications: enApplications,
     connect: enConnect,
     content: enContent,
@@ -99,6 +103,7 @@ const dictionaries = {
     account: esAccount,
     "add-job": esAddJob,
     admin: esAdmin,
+    "ai-run": esAiRun,
     applications: esApplications,
     connect: esConnect,
     content: esContent,
@@ -119,6 +124,7 @@ const dictionaries = {
     account: ptAccount,
     "add-job": ptAddJob,
     admin: ptAdmin,
+    "ai-run": ptAiRun,
     applications: ptApplications,
     connect: ptConnect,
     content: ptContent,

@@ -17,6 +17,7 @@ export const NAMESPACES = [
   "account",
   "add-job",
   "admin",
+  "ai-run",
   "applications",
   "connect",
   "content",

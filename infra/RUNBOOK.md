@@ -625,12 +625,62 @@ and every website response carries `X-Robots-Tag: noindex, nofollow`.
 2. Read the credential. Username: `terraform -chdir=infra/envs/dev output -raw site_basic_auth_username` (it is `techlatam`).
    Password: `terraform -chdir=infra/envs/dev output -raw site_basic_auth_password`. The browser asks once; it re-sends the
    credential on every page of the same origin, so Google sign-in, the MCP consent page and sign-out work after that.
-3. Rotate (maintainer only): `terraform apply -replace=random_password.site_basic_auth` in `infra/envs/dev`; the function is
-   updated in place with the new hash.
-4. Pause dev's daily ingest once prod's runs: set `ingest_schedule_enabled = false` in the private `dev.tfvars` and apply `dev`.
+3. **Give the dev deploy the credential**, or its final check fails with "site answered 401": set the repository **secret**
+   `DEV_SITE_BASIC_AUTH` to `techlatam:<password>` (the two outputs above, joined by a colon; no quote or backslash).
+   `scripts/deploy/check-services.sh` sends it to the website only and never prints it. Prod's website has no gate: leave `PROD_SITE_BASIC_AUTH` unset.
+4. Rotate (maintainer only): `terraform apply -replace=random_password.site_basic_auth` in `infra/envs/dev`; the function is
+   updated in place with the new hash. Update `DEV_SITE_BASIC_AUTH` too.
+5. Pause dev's daily ingest once prod's runs: set `ingest_schedule_enabled = false` in the private `dev.tfvars` and apply `dev`.
    Remove the line (the default is `true`) to resume. This is a manual lever, not the spend kill switch.
 
 ---
+
+### v0-42: the monthly AI run (airank function, AI secrets by parameter)
+
+Adds the `airank` Lambda function (the api artifact in ranking mode, 150 s timeout, reserved concurrency 2) and lets the
+API start it. Both functions read two secrets **by parameter**, as they read the database address: the environment holds
+only the parameter's ARN (`AI_SUBJECT_KEY_SECRET_PARAMETER`, `AI_PROVIDER_API_KEY_PARAMETER`), never a value, and Terraform
+never creates or reads either parameter. Dev may read the OpenRouter key; prod may not until v1-01 is merged (spec C-007:
+`ai_provider_key_enabled` is `true` in dev and `false` in prod, and prod's `AI_PROVIDER_API_KEY_PARAMETER` is empty).
+
+1. **Store the subject-key secret, dev and prod, before applying.** It is a new SecureString per environment, made on the
+   spot so no one sees it:
+
+   ```
+   aws ssm put-parameter --name /techlatam/<env>/ai_subject_key_secret --type SecureString \
+     --value "$(openssl rand -hex 32)"
+   ```
+
+   `/techlatam/dev/openrouter_api_key` already exists (step 3). Prod's stays unread.
+2. Apply `dev`, then `prod`, with `tf-apply.sh`. The plan in each root must show only: `aws_lambda_function.airank`, its
+   log group, its IAM role and policy, the api role's new `aws_iam_role_policy.api_invoke_airank` (one action,
+   `lambda:InvokeFunction`, on the airank ARN, no wildcard), an in-place update of the api role's policy (the parameters
+   it may read) and of `aws_lambda_function.api` (new `AIRANK_FUNCTION_NAME`, `AI_SUBJECT_KEY_SECRET_PARAMETER`,
+   `AI_PROVIDER_API_KEY_PARAMETER`), and the deploy role's policy (`ShipFunctionCode` gains the airank ARN). Anything
+   replaced (`-/+`) or any other resource means stop. **Prod's plan must show no read of `openrouter_api_key` anywhere and
+   an empty `AI_PROVIDER_API_KEY_PARAMETER`.**
+3. The new function starts from the inert placeholder, like `api` and `mcp`. The deploy workflows ship the real code to it
+   with the api's zip (step "Deploy airank function code"; the name is the api function's name with `-airank` in place of
+   `-api`), so no new repository variable is needed. Until a deploy has run, a started run never finishes and the poll
+   reports it failed after 120 s, which does not count against the user.
+4. **Rotating the subject-key secret resets this month's per-person AI counts**: the monthly allowance is counted by an
+   HMAC of the Google account id under that secret, so a new value makes every person look new. To rotate, put the new
+   value with `--overwrite`, then redeploy or wait for the functions to restart, and expect everyone to be able to run
+   once more that month. Rotate only on suspicion of a leak. It does not touch the global budget, which is counted from
+   the ledger's cost column.
+5. **Maintainer steps before prod gets an AI key** (not part of this change, and not done by any code):
+   1. In the OpenRouter account, turn on the **zero-data-retention guardrail** (account level), so a request can never
+      be routed to an endpoint that keeps data even if a request forgot `provider.zdr`.
+   2. Check that **provider-side logging is off** for the account (no prompt or completion logging in OpenRouter's
+      settings).
+   3. Check the account's hard credit cap is US$5/month (it is the second stop behind the app's US$3).
+   4. Only then, after v1-01's abuse controls are merged, set `ai_provider_key_enabled = true` for prod and apply.
+6. Check on dev after the deploy: start one AI run with a test account and see the run end `done`; in CloudWatch
+   the `<prefix>-airank` log group shows the invocation and no CV text or contact details.
+7. **Changing the AI model or its hosts is a settings change plus a policy edit.** The consent card reads the processor
+   and hosts from settings, but the privacy policy (`web/content/legal/privacy.{en,es,pt}.md`) names them in prose.
+   When `ai.model`, its maker or its allowed hosts change, edit the policy in the same release and raise the model's
+   consent text version, so every user consents again (spec FR-002).
 
 ## Undo
 

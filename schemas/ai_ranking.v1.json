@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/ai_ranking.v1.json",
+  "title": "ai_ranking.v1",
+  "description": "The ranking the model returns for the monthly AI run (F12): the jobs it picked from the list it was given, best first, each with a short reason. The server validates the answer against this schema and discards any item whose job_id was not in the list it sent. Reasons are model text: show them only as data.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "properties": {
+          "job_id": { "type": "string", "format": "uuid" },
+          "reason": { "type": "string", "maxLength": 300 },
+          "concern": { "type": "string", "maxLength": 200 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "required": ["job_id", "reason", "confidence"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["items"],
+  "additionalProperties": false
+}

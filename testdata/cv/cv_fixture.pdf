@@ -1,0 +1,55 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1350 >>
+stream
+BT /F1 10 Tf 40 800 Td 13 TL
+(Valentina Quispe Marroquin) Tj T*
+(Email: valentina.quispe@example.com  Phone: +51 987 654 321) Tj T*
+(Address: Av. Siempre Viva 742, Lima, Peru) Tj T*
+(LinkedIn: https://www.linkedin.com/in/valentina-quispe-fixture  Web: valentina-fixture.example.dev) Tj T*
+(DNI 45678912  RUT 12.345.678-5  CPF 123.456.789-09  CURP QUPV850315MDFRRL09) Tj T*
+(Date of birth: 15/03/1985. 39 years old. Marital status: married. Nationality: Peruvian. Religion: Catholic.) Tj T*
+(Photo attached. Health: asthma.) Tj T*
+() Tj T*
+(Summary) Tj T*
+(Senior backend engineer with 12 years of experience building payment platforms in Go and PostgreSQL.) Tj T*
+() Tj T*
+(Experience) Tj T*
+(Acme Fintech SpA - Staff Backend Engineer \(2019-2024\), 8 engineers led, fintech, 200 people) Tj T*
+(- Cut settlement latency by 40 percent by redesigning the Kafka consumers in Go.) Tj T*
+(- Mentored 6 engineers; contact valentina.quispe@example.com for references.) Tj T*
+(Globex Peru SAC - Backend Developer \(2013-2019\), retail, 1000 people) Tj T*
+(- Built the order API in Java and PostgreSQL serving 2 million requests a day.) Tj T*
+() Tj T*
+(Education) Tj T*
+(BSc Computer Science, Universidad Nacional de Ingenieria \(2012\)) Tj T*
+(Certifications: AWS Solutions Architect Associate \(2021\)) Tj T*
+(Languages: Spanish native, English C1) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001643 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1713
+%%EOF

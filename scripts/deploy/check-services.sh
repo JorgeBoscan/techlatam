@@ -16,6 +16,12 @@
 #         pass. <site-url>/en/nope answers 404 with the body of 404.html (a
 #         missing page must not be a bare S3 error).
 #
+# Dev's website is behind HTTP Basic (v0-39). When SITE_BASIC_AUTH ("user:password")
+# is set, every request to <site-url> carries it, through a private curl config file
+# (never the command line, so it is not in the process list), and it is never
+# printed. The api and mcp requests never carry it. Without it a gated site answers
+# 401 and the site check fails.
+#
 # No redirect is followed and no Accept-Encoding is sent. Every round asks all
 # three; a service that is not ready yet gets another round until all pass or
 # too little of the total is left for a round that can ask every service (see
@@ -81,6 +87,16 @@ command -v curl >/dev/null || usage "curl is needed"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+
+# The site's Basic credentials, when given: a curl config file only this user can read.
+SITE_AUTH_CONFIG=""
+if [ -n "${SITE_BASIC_AUTH:-}" ]; then
+  case "$SITE_BASIC_AUTH" in
+    *'"'* | *'\'* | *$'\n'*) usage "SITE_BASIC_AUTH must not contain a quote, a backslash or a newline" ;;
+  esac
+  SITE_AUTH_CONFIG="$WORK/site-auth"
+  (umask 077 && printf 'user = "%s"\n' "$SITE_BASIC_AUTH" >"$SITE_AUTH_CONFIG")
+fi
 START=$SECONDS
 
 # remaining: whole seconds of the total that are left.
@@ -97,8 +113,10 @@ fetch() {
   local out limit=$(((DEADLINE - SECONDS + $1 - 1) / $1))
   [ "$limit" -ge 1 ] || { REASON="no time left for this request"; return 1; }
   [ "$limit" -le "$REQUEST" ] || limit="$REQUEST"
+  local auth=()
+  case "$2" in "$SITE" | "$SITE"/*) [ -z "$SITE_AUTH_CONFIG" ] || auth=(--config "$SITE_AUTH_CONFIG") ;; esac
   out="$(curl --silent --show-error --max-time "$limit" --connect-timeout "$limit" --max-filesize 20000000 \
-    --output "$WORK/body" --write-out '%{http_code} %{content_type}' "$2" 2>"$WORK/curl-error")" || {
+    ${auth[@]+"${auth[@]}"} --output "$WORK/body" --write-out '%{http_code} %{content_type}' "$2" 2>"$WORK/curl-error")" || {
     REASON="no answer ($(tr -d '\n' <"$WORK/curl-error" | cut -c1-120))"
     return 1
   }

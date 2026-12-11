@@ -18,6 +18,26 @@ data "archive_file" "placeholder" {
   output_path = "${path.module}/placeholder/bootstrap.zip"
 }
 
+# The env the api and airank functions share: the same binary reads the same
+# configuration in both modes (v0-42). Each function adds its own port keys.
+locals {
+  api_shared_environment = merge(
+    var.api_environment_variables,
+    {
+      # The refresh's repo, ref and the token parameter's NAME (v0-09, T054).
+      # Never SETTINGS_TOKEN: the token is read from the parameter at run time.
+      SETTINGS_REPO        = var.settings_repo
+      SETTINGS_REF         = var.settings_ref
+      SETTINGS_TOKEN_PARAM = var.settings_token_parameter_name
+    },
+    # The one budget this month's AWS spend is read from; both or neither (the API refuses one without the other).
+    var.budget_name != "" ? {
+      AWS_BUDGET_NAME = var.budget_name
+      AWS_ACCOUNT_ID  = data.aws_caller_identity.current.account_id
+    } : {},
+  )
+}
+
 # --- api --------------------------------------------------------------
 
 resource "aws_cloudwatch_log_group" "api" {
@@ -64,22 +84,12 @@ resource "aws_lambda_function" "api" {
       # overwrite AWS_LWA_PORT/API_PORT and desync the adapter from the
       # server's real listener (this WP's own named risk, caught in
       # review — a caller setting API_PORT = "9999" used to win outright).
-      var.api_environment_variables,
-      {
-        # The refresh's repo, ref and the token parameter's NAME (v0-09, T054).
-        # Never SETTINGS_TOKEN: the token is read from the parameter at run time.
-        SETTINGS_REPO        = var.settings_repo
-        SETTINGS_REF         = var.settings_ref
-        SETTINGS_TOKEN_PARAM = var.settings_token_parameter_name
-      },
-      # The one budget this month's AWS spend is read from; both or neither (the API refuses one without the other).
-      var.budget_name != "" ? {
-        AWS_BUDGET_NAME = var.budget_name
-        AWS_ACCOUNT_ID  = data.aws_caller_identity.current.account_id
-      } : {},
+      local.api_shared_environment,
       {
         AWS_LWA_PORT = tostring(var.api_port)
         API_PORT     = tostring(var.api_port)
+        # The ranking function the API starts (v0-42); the name, never a URL.
+        AIRANK_FUNCTION_NAME = aws_lambda_function.airank.function_name
       },
     )
   }

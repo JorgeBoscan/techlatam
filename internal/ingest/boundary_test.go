@@ -112,6 +112,13 @@ var boundaryForbiddenImportPrefixes = []string{
 	"cloud.google.com/go",
 	"google.golang.org/api",
 	"github.com/Azure/azure-sdk-for-go",
+	// The monthly AI run's own packages (v0-42): the ranking and its guards, the OpenRouter client and the Lambda
+	// invoke
+	// adapter. cmd/airank is gone (the api binary's ranking mode replaced it), so these packages are the whole of the
+	// AI entrypoint's reach, and ingestion must never import any of them.
+	boundaryModule + "/internal/airun",
+	boundaryModule + "/internal/platform/openrouter",
+	boundaryModule + "/internal/platform/invoke",
 }
 
 // boundaryAddedJobSnapshot is a comparable snapshot of the fields a
@@ -560,6 +567,14 @@ func TestBoundary_NoLanguageModelOrCloudSDKPath(t *testing.T) {
 	}
 	if hits := boundaryGrepForbiddenEnvKey(t); len(hits) > 0 {
 		t.Errorf("mission packages read AI_PROVIDER_API_KEY directly: %v (C-012)", hits)
+	}
+
+	// Positive control for the AI packages: the api binary (the one place the AI run is wired) does reach them.
+	apiDeps := boundaryGoListDeps(ctx, t, boundaryModule+"/cmd/api")
+	for _, ai := range []string{"/internal/airun", "/internal/platform/openrouter", "/internal/platform/invoke"} {
+		if hits := boundaryMatchingPrefixes(apiDeps, []string{boundaryModule + ai}); len(hits) == 0 {
+			t.Errorf("control failed: cmd/api imports %s, but the checker found no match", ai)
+		}
 	}
 
 	storeDeps := boundaryGoListDeps(ctx, t, boundaryModule+"/internal/store")

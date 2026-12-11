@@ -82,6 +82,7 @@ module "deploy_identity" {
   api_function_arn    = module.api.api_function_arn
   mcp_function_arn    = module.api.mcp_function_arn
   ingest_function_arn = module.ingest.function_arn
+  airank_function_arn = module.api.airank_function_arn
 
   # Constraint 4: the DIRECT parameter only, and only here — never the
   # pooled one (that one goes to "api"/"ingest" in modules.tf). A deploy

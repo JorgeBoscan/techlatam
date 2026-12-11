@@ -294,15 +294,15 @@ describe("ProfileView (T093)", () => {
   });
 
   // v0-31 (maintainer): Profile takes onboarding step 1's method tabs, the same component, with one card below.
-  it("offers onboarding's method tabs: Short form first, Upload CV coming soon, one card for the chosen method", async () => {
+  it("offers onboarding's method tabs: Short form first, Upload CV linking to the AI run, one card for the chosen method", async () => {
     const user = userEvent.setup();
     renderProfile();
     await screen.findByRole("button", { name: /save profile/i });
 
     const tab = (name: string): HTMLInputElement => screen.getByRole<HTMLInputElement>("radio", { name });
     expect(tab("Short form").checked).toBe(true);
-    expect(tab("Upload CV").disabled).toBe(true);
-    expect(screen.getByText("Coming soon")).not.toBeNull();
+    expect(tab("Upload CV").disabled).toBe(false);
+    expect(screen.queryByText("Coming soon")).toBeNull();
     expect(screen.getByRole("heading", { name: "Your profile" })).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Edit below" })).toBeNull();
 
@@ -310,6 +310,10 @@ describe("ProfileView (T093)", () => {
     expect(screen.getByTestId("prompt-box")).not.toBeNull();
     expect(screen.getByLabelText("Your profile as JSON")).not.toBeNull();
     expect(screen.queryByLabelText("Target titles")).toBeNull();
+
+    await user.click(tab("Upload CV"));
+    expect(screen.getByTestId("profile-upload-link").getAttribute("href")).toMatch(/\/ai-run$/);
+    expect(screen.queryByLabelText("Your profile as JSON")).toBeNull();
 
     await user.click(tab("Connect your AI"));
     // The v0-31 link card, not onboarding's inline panel (FR-001: that is step 1 only).

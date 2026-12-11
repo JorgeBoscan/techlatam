@@ -47,3 +47,35 @@ apply_checklist:
     pt: Marque a vaga como candidatada
 # Job reports one user can file in a day (optional key, default 20).
 reports_per_day: 20
+# The monthly AI run (F12). Prices are the list prices of 2026-12-10; hosts are the OpenRouter provider
+# slugs that had a zero-data-retention endpoint for the model on that date (GET https://openrouter.ai/api/v1/endpoints/zdr).
+# A model qualifies only with ZDR endpoints on named major providers and a price at or under the ceiling; the load
+# refuses a model above it, with no hosts, or one that `model` does not name.
+ai:
+  model: openai/gpt-6-luna
+  price_ceiling_per_m: {input: 0.10, output: 0.50}
+  models:
+    - id: anthropic/claude-haiku-5.5
+      maker: Anthropic
+      display: Claude Haiku
+      hosts: [{slug: google-vertex, name: Google Cloud}, {slug: amazon-bedrock, name: Amazon Web Services}]
+      price_per_m: {input: 0.10, output: 0.50}
+      consent_text_version: "2026-12-ai-1"
+    - id: openai/gpt-6-luna
+      maker: OpenAI
+      display: GPT Luna
+      hosts: [{slug: openai, name: OpenAI}, {slug: azure, name: Microsoft Azure}]
+      price_per_m: {input: 0.10, output: 0.50}
+      consent_text_version: "2026-12-ai-2"
+    - id: openai/gpt-5-nano
+      maker: OpenAI
+      display: GPT Nano
+      hosts: [{slug: openai, name: OpenAI}, {slug: azure, name: Microsoft Azure}]
+      price_per_m: {input: 0.05, output: 0.40}
+      consent_text_version: "2026-12-ai-1"
+    - id: meta/muse-ember
+      maker: Meta
+      display: Muse Ember
+      hosts: [{slug: google-vertex, name: Google Cloud}]
+      price_per_m: {input: 0.10, output: 0.50}
+      consent_text_version: "2026-12-ai-1"

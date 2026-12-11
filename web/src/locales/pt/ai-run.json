@@ -1,0 +1,123 @@
+{
+  "title": "Execução mensal com IA",
+  "subtitle": "Uma vez por mês: envie seu currículo para atualizar seu perfil e receba uma segunda opinião de uma IA sobre suas melhores correspondências.",
+  "pill": {
+    "limited": "Usadas este mês: {used} de {limit} · reinicia em {date}",
+    "unlimited": "Usadas este mês: {used} · reinicia em {date}"
+  },
+  "loading": "Carregando sua execução com IA…",
+  "loadError": "Não conseguimos carregar sua execução com IA. Tente de novo.",
+  "retry": "Tentar de novo",
+  "consent": {
+    "heading": "1. Seu consentimento (só na primeira vez)",
+    "body": "Seu currículo é lido uma vez para montar seu perfil. Processado pela OpenRouter, uma empresa dos EUA, por meio de {hosts}, que podem processá-lo fora do seu país e não o guardam (retenção zero de dados). O techlatam nunca guarda o arquivo nem seus dados de contato; eles ficam neste dispositivo.",
+    "hostsFallback": "seus provedores de hospedagem",
+    "checkbox": "Concordo que meu currículo seja processado dessa forma",
+    "policy": "Ler a política de privacidade",
+    "error": "Não conseguimos salvar seu consentimento. Tente de novo."
+  },
+  "upload": {
+    "heading": "2. Envie seu currículo (opcional)",
+    "drop": "Escolha um arquivo ou solte aqui",
+    "hint": "PDF, DOCX ou TXT · até 5 MB",
+    "chosen": "Arquivo escolhido: {name}",
+    "remove": "Remover arquivo",
+    "help": "Pule esta etapa para rodar o ranking com IA no seu perfil atual. Remova dados sensíveis (foto, números de documentos, saúde) antes de enviar.",
+    "run": "Rodar o ranking com IA deste mês",
+    "starting": "Iniciando…",
+    "needConsent": "Marque o consentimento acima para rodar.",
+    "tooBig": "Esse arquivo tem mais de 5 MB. Escolha um menor.",
+    "wrongType": "Use um arquivo PDF, DOCX ou TXT.",
+    "error": "Algo deu errado. Tente de novo."
+  },
+  "states": {
+    "used": {
+      "label": "Já usada este mês",
+      "title": "Você já usou a execução com IA deste mês",
+      "body": "A próxima estará disponível em {date}. Abaixo está seu ranking com IA de {rankedOn}.",
+      "bodyNoRanking": "A próxima estará disponível em {date}.",
+      "action": "Ver meu ranking com IA"
+    },
+    "paused": {
+      "label": "Orçamento mensal de IA esgotado",
+      "title": "Os recursos de IA estão em pausa até o próximo mês",
+      "body": "O orçamento gratuito de IA para todos foi usado. Seu ranking normal continua funcionando e você ainda pode editar seu perfil à mão.",
+      "action": "Editar perfil"
+    },
+    "cooldown": {
+      "label": "Envio de currículo ainda não disponível",
+      "title": "Você poderá enviar um novo currículo em {date}",
+      "body": "A parte de currículo do seu perfil pode ser substituída uma vez a cada 30 dias. Você ainda pode rodar o ranking com IA no seu perfil atual.",
+      "action": "Rodar com o perfil atual"
+    },
+    "correction": {
+      "label": "Janela de correção aberta",
+      "title": "Confira o que lemos do seu currículo",
+      "body": "Até {until} você pode corrigir erros do seu perfil sem esperar 30 dias.",
+      "action": "Revisar perfil"
+    },
+    "unreadable": {
+      "label": "Algo deu errado",
+      "title": "Não conseguimos ler seu currículo",
+      "body": "O arquivo pode ser um documento escaneado ou protegido. Sua execução mensal não foi usada. Tente um PDF ou DOCX com texto.",
+      "action": "Tentar de novo"
+    },
+    "failed": {
+      "label": "Algo deu errado",
+      "title": "Não conseguimos terminar seu ranking",
+      "body": "Algo falhou ao ordenar suas correspondências. Sua execução mensal não foi usada.",
+      "action": "Tentar de novo"
+    },
+    "running": {
+      "label": "Em andamento",
+      "title": "Lendo seu currículo e ordenando suas correspondências…",
+      "body": "Leva até um minuto. Você pode sair desta página.",
+      "progress": "Progresso"
+    },
+    "unavailable": {
+      "label": "Indisponível",
+      "title": "A IA está indisponível agora, tente mais tarde",
+      "body": "Sua execução mensal não foi usada e seu ranking normal continua funcionando.",
+      "action": "Tentar de novo"
+    },
+    "noMatches": {
+      "label": "Ainda sem correspondências",
+      "title": "Ainda não há correspondências para ordenar",
+      "body": "No momento não há vagas que combinem com seu perfil para ordenar. Revise seu perfil ou volte após a próxima atualização de vagas.",
+      "action": "Editar perfil"
+    }
+  },
+  "results": {
+    "heading": "3. Resultados",
+    "regular": "Ranking normal",
+    "ai": "Ranking com IA",
+    "madeByAi": "Feito por IA",
+    "score": "{company} · pontuação {score}",
+    "why": "Por quê: {reason}",
+    "concern": "Ressalva: {concern}"
+  },
+  "vote": {
+    "question": "Qual ranking é melhor para você?",
+    "regular": "Normal",
+    "ai": "IA",
+    "same": "Mais ou menos igual",
+    "error": "Não conseguimos salvar seu voto. Tente de novo."
+  },
+  "settings": {
+    "consentsHeading": "Consentimentos",
+    "aiRunLabel": "Execução mensal com IA",
+    "aiRunBody": "Permite que um provedor de IA leia seu currículo uma vez por mês para montar seu perfil e ordenar suas melhores correspondências. Ao desativar, o conteúdo de currículo guardado é apagado.",
+    "aiRunError": "Não conseguimos alterar seu consentimento. Tente de novo.",
+    "deviceHeading": "Dados de contato neste dispositivo",
+    "deviceBody": "Os dados de contato encontrados no seu currículo ficam neste navegador, criptografados. Nunca são enviados ao techlatam.",
+    "sessionOnly": "Manter só durante esta sessão",
+    "forget": "Esquecer neste dispositivo",
+    "forgotten": "Seus dados de contato foram removidos deste dispositivo."
+  },
+  "entry": {
+    "today": "Ver o ranking com IA deste mês",
+    "profileHeading": "Enviar CV",
+    "profileBody": "Faz parte da execução mensal com IA. O arquivo é lido uma vez e descartado.",
+    "profileLink": "Enviar CV"
+  }
+}

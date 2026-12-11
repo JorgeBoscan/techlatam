@@ -8,7 +8,7 @@ import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import { useSession } from "@/lib/queries/me";
 
-import { AccountCard, CARD, H2, LanguageThemeCard, LinkCard } from "./settings-cards";
+import { AccountCard, CARD, ConsentsCard, DeviceContactCard, H2, LanguageThemeCard, LinkCard } from "./settings-cards";
 
 /** Settings.dc.html `h1.tl-h1`: Space Grotesk 700, 34 px (30 on a phone), line height 1.1, -0.02em. */
 const H1 = "m-0 font-display text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-text min-[641px]:text-[34px]";
@@ -123,6 +123,8 @@ export function SettingsView({ locale }: { readonly locale: Locale }): ReactElem
           link={t(locale, "settings", "settings.tokens.link")}
         />
       </div>
+      <ConsentsCard locale={locale} />
+      <DeviceContactCard locale={locale} />
       <DataRightsSection locale={locale} />
     </Page>
   );

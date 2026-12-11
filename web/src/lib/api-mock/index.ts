@@ -13,6 +13,8 @@ import {
   handleUnbanAdminUser,
   resetMockAdminUsers,
 } from "@/lib/api-mock/admin";
+import { aiRunRoutes, resetMockAiRun } from "@/lib/api-mock/ai-run";
+import { logMockRequest } from "@/lib/api-mock/ai-run-request-log";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { isHangingOauthRequest, oauthRedirect, oauthRequest } from "@/lib/api-mock/fixtures/oauth";
@@ -56,6 +58,7 @@ export {
 export function resetMockState(): void {
   resetMockStore();
   resetMockAdminUsers();
+  resetMockAiRun();
 }
 
 const JOBS_PAGE_SIZE = 20;
@@ -443,6 +446,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "GET /v1/jobs/{id}/apply-kit": (init) => handleGetApplyKit(requirePathId(init)),
   "POST /v1/jobs/{id}/reports": (init) => handleCreateReport(requirePathId(init), init?.body as CreateReportBody),
   "GET /v1/admin/reports": (init) => handleListAdminReports(init?.params?.query),
+  ...aiRunRoutes,
 
   "POST /v1/admin/reports/{job_id}/resolve": (init) => {
     handleResolveReports(requireJobIdParam(init), init?.body as ResolveReportBody);
@@ -505,6 +509,7 @@ async function mockRequest(path: string, method: string, init: DispatchInit | un
   if (path === "/v1/oauth/requests/{id}" && isHangingOauthRequest(String(init?.params?.path?.["id"]))) {
     return new Promise<never>(() => undefined);
   }
+  logMockRequest(path, method, init);
   const outcome = runMockRoute(path, method, init);
   await delay(getMockLatencyMs());
   if (!outcome.ok) throw outcome.error;

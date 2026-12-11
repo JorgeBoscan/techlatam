@@ -995,3 +995,76 @@ func TestCheckRefusesBadTimeLimits(t *testing.T) {
 		}
 	}
 }
+
+// gated puts HTTP Basic in front of a handler, as dev's website has been since v0-39. The
+// header each request carried is added to *seen, so a test can check who was sent it.
+func gated(user, pass string, next http.HandlerFunc, seen *[]string, mu *sync.Mutex) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		*seen = append(*seen, r.Header.Get("Authorization"))
+		mu.Unlock()
+		if u, p, ok := r.BasicAuth(); !ok || u != user || p != pass {
+			w.Header().Set("WWW-Authenticate", `Basic realm="dev"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func TestCheckSendsTheSiteBasicCredentialsAndNeverPrintsThem(t *testing.T) {
+	t.Parallel()
+	const secret = "s3cretPassw0rd"
+	var mu sync.Mutex
+	var siteSeen, apiSeen, mcpSeen []string
+	s := newStack(t)
+	s.site.setHandler(gated("techlatam", secret, sitePages(s.pages()), &siteSeen, &mu))
+	s.api.setHandler(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		apiSeen = append(apiSeen, r.Header.Get("Authorization"))
+		mu.Unlock()
+		apiOK(w, r)
+	})
+	s.mcp.setHandler(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		mcpSeen = append(mcpSeen, r.Header.Get("Authorization"))
+		mu.Unlock()
+		mcpOK(w, r)
+	})
+
+	env := shortRun(6)
+	env["SITE_BASIC_AUTH"] = "techlatam:" + secret
+	r := s.check(env)
+	mustPass(t, r)
+	if strings.Contains(r.Out+r.Err, secret) {
+		t.Errorf("the password was printed:\n%s%s", r.Out, r.Err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, h := range siteSeen {
+		if h == "" {
+			t.Errorf("a site request carried no Authorization header")
+		}
+	}
+	for _, h := range append(apiSeen, mcpSeen...) {
+		if h != "" {
+			t.Errorf("the api or mcp was sent the site's credential")
+		}
+	}
+}
+
+func TestCheckFailsOnAGatedSiteWithoutTheCredentials(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var seen []string
+	s := newStack(t)
+	s.site.setHandler(gated("techlatam", "s3cretPassw0rd", sitePages(s.pages()), &seen, &mu))
+	r := s.check(shortRun(4))
+	wantOnlyDown(t, r, "site")
+	if !strings.Contains(r.Out+r.Err, "answered 401") {
+		t.Errorf("the site failure should say it answered 401:\n%s%s", r.Out, r.Err)
+	}
+	env := shortRun(4)
+	env["SITE_BASIC_AUTH"] = "techlatam:wrong"
+	wantOnlyDown(t, s.check(env), "site")
+}

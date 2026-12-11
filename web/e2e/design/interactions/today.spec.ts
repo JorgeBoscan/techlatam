@@ -292,9 +292,26 @@ test.describe("add a job from anywhere (AddJob.dc.html, F18)", () => {
     await expect(page).toHaveURL(/\/en\/add-job\?from=today$/);
   });
 
-  test("the render's 'See this month's AI ranking' link stays hidden (F12)", async ({ page }) => {
+  // Today.dc.html:57-58 (v0-42, FR-014; supersedes the hidden-link decisions): desktop, the link ends the tab row, pushed
+  // right (margin-left: auto, 14 / 600); phone, it is centred under the list. TodayEmpty has none.
+  test("the 'See this month's AI ranking' link goes to the AI run page: right of the tabs on desktop, under the list on the phone", async ({
+    page,
+  }) => {
     await openToday(page);
-    await expect(page.getByText(/AI ranking/i)).toHaveCount(0);
+    const link = page.getByRole("link", { name: "See this month's AI ranking" });
+    await expect(link).toHaveAttribute("href", "/en/ai-run");
+    expect(await link.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])).toEqual([
+      "14px",
+      "600",
+    ]);
+    const box = await link.boundingBox();
+    const tabs = await page.getByRole("tablist").boundingBox();
+    if (isPhone(page)) {
+      const lastCard = await page.getByRole("article").last().boundingBox();
+      expect(box?.y).toBeGreaterThan((lastCard?.y ?? 0) + (lastCard?.height ?? 0) - 1);
+    } else {
+      expect(box?.x).toBeGreaterThan((tabs?.x ?? 0) + (tabs?.width ?? 0));
+    }
   });
 
   test("the phone drawer has 'Add a job' after Privacy center; the account dropdown does not", async ({ page }) => {

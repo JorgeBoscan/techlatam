@@ -399,7 +399,8 @@ test.describe("Layout and type", () => {
     });
     const cards = page.locator("main section");
     const count = await cards.count();
-    expect(count).toBe(5);
+    // Account, Language and theme, the two link cards, Consents, Contact details on this device, Your data (v0-42).
+    expect(count).toBe(7);
     for (let i = 0; i < count; i++) {
       const card = cards.nth(i);
       expect(await css(card, "border-top-left-radius", "padding-top", "padding-left", "border-top-width")).toEqual({
@@ -493,6 +494,10 @@ test.describe("Privacy and roles", () => {
     '- combobox "Theme"',
     '- link "Open the Privacy center"',
     '- link "Manage tokens"',
+    // v0-42 (Privacy.dc.html:45-46): the AI run consent, off until given, and the device's contact details.
+    '- switch "Monthly AI run"',
+    '- checkbox "Keep only for this session"',
+    '- button "Forget on this device"',
     '- button "Download"',
     '- button "Delete my account"',
   ];
@@ -503,11 +508,13 @@ test.describe("Privacy and roles", () => {
   const isControl = (line: string): boolean => CONTROL_ROLES.has(line.trim().split(" ")[1] ?? "");
 
   for (const role of ["user", "admin"] as const) {
-    test(`the ${role} role gets exactly these controls on Settings: no admin control, no consent switch, no pre-ticked box`, async ({
+    test(`the ${role} role gets exactly these controls on Settings: no admin control, and the one consent switch and the session box start off`, async ({
       page,
     }) => {
       await page.addInitScript((r) => {
         window.localStorage.setItem("tl.e2eRole", r);
+        // The stand-in's account that has not consented to the AI run yet: its switch is off, never pre-ticked.
+        window.localStorage.setItem("tl.e2eAiRun", "fresh");
       }, role);
       await openSettings(page);
       const main = page.locator("main");

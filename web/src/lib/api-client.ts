@@ -52,9 +52,14 @@ type OperationOf<P extends keyof paths, M extends DefinedMethods<P>> = paths[P][
 
 type ParamsOf<Op> = Op extends { parameters: infer Params } ? Params : Record<string, never>;
 
-type RequestBodyOf<Op> = Op extends { requestBody: { content: { "application/json": infer Body } } } ? Body : undefined;
+type RequestBodyOf<Op> = Op extends { requestBody: { content: { "application/json": infer Body } } }
+  ? Body
+  : // A multipart route (the CV upload) takes a `FormData`; the contract's per-field types describe the parts.
+    Op extends { requestBody: { content: { "multipart/form-data": unknown } } }
+    ? FormData
+    : undefined;
 
-type SuccessStatusOf<Responses> = Extract<keyof Responses, 200 | 201 | 204>;
+type SuccessStatusOf<Responses> = Extract<keyof Responses, 200 | 201 | 202 | 204>;
 
 type SuccessBodyOf<Op> = Op extends { responses: infer Responses }
   ? SuccessStatusOf<Responses> extends infer Status
@@ -170,7 +175,10 @@ export interface RealTransportOptions {
 function buildFetchInit(method: string, body: unknown, signal?: AbortSignal): RequestInit {
   const headers: Record<string, string> = {};
   const requestInit: RequestInit = { method: method.toUpperCase(), headers, ...(signal ? { signal } : {}) };
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    // No Content-Type: fetch sets multipart/form-data with the boundary itself.
+    requestInit.body = body;
+  } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     requestInit.body = JSON.stringify(body);
   }

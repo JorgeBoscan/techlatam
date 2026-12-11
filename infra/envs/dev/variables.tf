@@ -163,3 +163,9 @@ variable "ingest_schedule_enabled" {
   description = "Manual lever for the daily ingest: false sets the EventBridge schedule to DISABLED without destroying the function. The maintainer sets it in the private tfvars; not the spend kill switch (ARCHITECTURE §16). Default true leaves the schedule running."
   default     = true
 }
+
+variable "ai_provider_key_enabled" {
+  type        = bool
+  description = "Whether the API and airank functions may read the model provider (OpenRouter) key (v0-42, spec C-007). True in dev; false in prod until v1-01's abuse controls are merged, so AI stays off there. The key itself is never set here."
+  default     = true
+}

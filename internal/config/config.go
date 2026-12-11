@@ -53,6 +53,22 @@ const (
 	maxCooldownDays                 = 365
 	maxWindowHours                  = 168
 
+	// The monthly AI run (v0-42). The provider key and the subject-key secret each come from the environment (local)
+	// or from the SSM parameter whose name the *_PARAMETER setting holds (AWS), never both.
+	keyAIProviderKey      = "AI_PROVIDER_API_KEY"
+	keyAIProviderKeyParam = "AI_PROVIDER_API_KEY_PARAMETER"
+	keyAISubjectKey       = "AI_SUBJECT_KEY_SECRET"
+	keyAISubjectKeyParam  = "AI_SUBJECT_KEY_SECRET_PARAMETER"
+	keyAICallTimeout      = "AI_CALL_TIMEOUT_SECONDS"
+	keyAIRankTimeout      = "AI_RANK_TIMEOUT_SECONDS"
+	keyAIRunsPerMonth     = "AI_RUNS_PER_MONTH"
+	keyAIRankFunction     = "AIRANK_FUNCTION_NAME"
+	defaultAICallTimeout  = 12
+	defaultAIRankTimeout  = 45
+	maxAITimeoutSeconds   = 100
+	defaultAIRunsPerMonth = 1
+	maxAIRunsPerMonth     = 100
+
 	keyAddedJobsDailyLimit = "ADDED_JOBS_DAILY_LIMIT"
 	keyAddedJobsTotalLimit = "ADDED_JOBS_TOTAL_LIMIT"
 	maxAddedJobsDaily      = 1000
@@ -120,6 +136,9 @@ var (
 // Cognito settings. The pool id carries the region ("us-east-2_AbC123"), so there is no region setting: Lambda
 // reserves AWS_REGION and Terraform cannot set it. Both are formats, not secrets, but an error never repeats the
 // value, because this text ends up in the URL the API fetches signing keys from.
+// lambdaFunctionName is a Lambda function name (or a qualified one); a format, not a secret.
+var lambdaFunctionName = regexp.MustCompile(`^[A-Za-z0-9_:.-]{1,200}$`)
+
 var (
 	cognitoPoolIDPattern   = regexp.MustCompile(`^[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+$`)
 	cognitoClientIDPattern = regexp.MustCompile(`^[a-z0-9]{1,128}$`)
@@ -160,7 +179,56 @@ var settings = []setting{
 		func(v *validator, c *Config, k string) { c.CognitoAppClientID = v.pattern(k, cognitoClientIDPattern) },
 	},
 	// Optional: empty means "unavailable", never invalid.
-	{"AI_PROVIDER_API_KEY", false, func(v *validator, c *Config, k string) { c.AIProviderAPIKey = v.getenv(k) }},
+	{
+		keyAIProviderKey,
+		false,
+		func(v *validator, c *Config, k string) { c.AIProviderAPIKey = strings.TrimSpace(v.getenv(k)) },
+	},
+	{
+		keyAIProviderKeyParam,
+		false,
+		func(v *validator, c *Config, k string) { c.AIProviderAPIKeyParameter = v.parameterName(k) },
+	},
+	{
+		keyAISubjectKey,
+		false,
+		func(v *validator, c *Config, k string) { c.AISubjectKeySecret = strings.TrimSpace(v.getenv(k)) },
+	},
+	{
+		keyAISubjectKeyParam,
+		false,
+		func(v *validator, c *Config, k string) { c.AISubjectKeySecretParameter = v.parameterName(k) },
+	},
+	{
+		keyAICallTimeout,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.AICallTimeout = time.Duration(
+				v.intRangeDefault(k, 1, maxAITimeoutSeconds, defaultAICallTimeout),
+			) * time.Second
+		},
+	},
+	{
+		keyAIRankTimeout,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.AIRankTimeout = time.Duration(
+				v.intRangeDefault(k, 1, maxAITimeoutSeconds, defaultAIRankTimeout),
+			) * time.Second
+		},
+	},
+	{
+		keyAIRunsPerMonth,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.AIRunsPerMonth = v.intRangeDefault(k, 1, maxAIRunsPerMonth, defaultAIRunsPerMonth)
+		},
+	},
+	{
+		keyAIRankFunction,
+		false,
+		func(v *validator, c *Config, k string) { c.AIRankFunctionName = v.pattern(k, lambdaFunctionName) },
+	},
 	{
 		"AI_MONTHLY_BUDGET_USD",
 		true,
@@ -318,6 +386,15 @@ type Config struct {
 	// IngestTimeout is the ingest run's own time limit (INGEST_TIMEOUT_SECONDS); zero when unset.
 	IngestTimeout               time.Duration
 	AWSBudgetName, AWSAccountID string
+	// The monthly AI run (v0-42). AIProviderAPIKeyParameter and AISubjectKeySecretParameter are SSM parameter names
+	// (AWS); AIProviderAPIKey and AISubjectKeySecret are the values for local runs. Exactly one of each pair, and the
+	// subject-key secret is required whenever the provider key is set. AICallTimeout bounds one CV-reading call,
+	// AIRankTimeout one ranking call. AIRunsPerMonth is an ordinary user's allowance (admins have none).
+	// AIRankFunctionName is the airank Lambda the API invokes; empty runs the ranking in the API process (local).
+	AIProviderAPIKeyParameter, AISubjectKeySecret, AISubjectKeySecretParameter string
+	AICallTimeout, AIRankTimeout                                               time.Duration
+	AIRunsPerMonth                                                             int
+	AIRankFunctionName                                                         string
 	// The settings repository the admin refresh reads (v0-09). SettingsRef defaults to main.
 	SettingsRepo       string
 	SettingsRef        string
@@ -385,6 +462,7 @@ func load(getenv func(string) string, envExists func() bool, required ...string)
 	}
 	v.checkAuthMode(cfg.AuthMode)
 	v.checkBudgetPair()
+	v.checkAISecrets()
 
 	if len(v.errs) == 0 {
 		return cfg, nil
@@ -459,6 +537,27 @@ func (v *validator) checkBudgetPair() {
 	accountSet := strings.TrimSpace(v.getenv(keyAWSAccountID)) != ""
 	if nameSet != accountSet {
 		v.errs = append(v.errs, keyAWSBudgetName+" and "+keyAWSAccountID+" must be set together")
+	}
+}
+
+// checkAISecrets makes each AI secret come from exactly one place (the value or its parameter name, like the database
+// address), and requires the subject-key secret whenever the provider key is configured: without it the monthly
+// allowance could not be counted per person. No error repeats a value.
+func (v *validator) checkAISecrets() {
+	set := func(k string) bool { return strings.TrimSpace(v.getenv(k)) != "" }
+
+	pairs := [][2]string{{keyAIProviderKey, keyAIProviderKeyParam}, {keyAISubjectKey, keyAISubjectKeyParam}}
+	for _, pair := range pairs {
+		if set(pair[0]) && set(pair[1]) {
+			v.errs = append(v.errs, pair[0]+" and "+pair[1]+" are both set; set at most one")
+		}
+	}
+
+	if (set(keyAIProviderKey) || set(keyAIProviderKeyParam)) && !set(keyAISubjectKey) && !set(keyAISubjectKeyParam) {
+		v.errs = append(
+			v.errs,
+			keyAISubjectKey+" or "+keyAISubjectKeyParam+" is required when the AI provider key is set",
+		)
 	}
 }
 
@@ -545,13 +644,15 @@ func (c *Config) String() string {
 		"Config{DatabaseURL:%s DatabaseURLParameter:%s TestDatabaseURL:%s SMTPHost:%s SMTPPort:%d MailFrom:%s "+
 			"SiteURL:%s APIURL:%s MCPURL:%s APIPort:%d MCPPort:%d AuthMode:%s "+
 			"CognitoUserPoolID:%s CognitoAppClientID:%s "+
-			"AIProviderAPIKey:%s AIMonthlyBudgetUSD:%g BlobstoreDir:%s LogLevel:%s "+
+			"AIProviderAPIKey:%s AIProviderAPIKeyParameter:%s AISubjectKeySecret:%s AIMonthlyBudgetUSD:%g "+
+			"BlobstoreDir:%s LogLevel:%s "+
 			"SettingsRepo:%s SettingsRef:%s SettingsTokenParameter:%s SettingsToken:%s}",
 		redactSecret(c.DatabaseURL), redactSecret(c.DatabaseURLParameter), redactSecret(c.TestDatabaseURL),
 		c.SMTPHost, c.SMTPPort, c.MailFrom,
 		c.SiteURL, c.APIURL, c.MCPURL, c.APIPort, c.MCPPort, c.AuthMode,
 		c.CognitoUserPoolID, c.CognitoAppClientID,
-		redactSecret(c.AIProviderAPIKey), c.AIMonthlyBudgetUSD, c.BlobstoreDir, c.LogLevel,
+		redactSecret(c.AIProviderAPIKey), redactSecret(c.AIProviderAPIKeyParameter), redactSecret(c.AISubjectKeySecret),
+		c.AIMonthlyBudgetUSD, c.BlobstoreDir, c.LogLevel,
 		c.SettingsRepo, c.SettingsRef, redactSecret(c.SettingsTokenParam), redactSecret(c.SettingsToken),
 	)
 }

@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+
+import { ApiError } from "@/lib/api-client";
+import type { AIRunState } from "@/lib/queries/ai-run";
+
+import { inCooldown, pageCards, refusalOf, type StateCard } from "./ai-run-state";
+
+const NOW = new Date("2026-12-10T12:00:00Z");
+
+function state(patch: Partial<AIRunState> = {}): AIRunState {
+  return {
+    state: "available",
+    used: 0,
+    limit: 1,
+    resets_on: "2027-01-01",
+    consent: { granted: true, text_version: "v2", current_text_version: "v2" },
+    processor: { maker: "OpenRouter", hosts: [{ name: "OpenAI" }], retention_copy: "zero" },
+    cv: {},
+    ...patch,
+  };
+}
+
+describe("pageCards: the server's state decides the card", () => {
+  it.each<[AIRunState["state"], StateCard | undefined]>([
+    ["available", undefined],
+    ["used", "used"],
+    ["paused", "paused"],
+    ["running", "running"],
+    ["failed", "failed"],
+    ["unavailable", "unavailable"],
+    ["no_matches", "noMatches"],
+  ])("state %s shows %s", (serverState, card) => {
+    const { cards } = pageCards({ state: state({ state: serverState }), now: NOW });
+    expect(cards).toEqual(card ? [card] : []);
+  });
+
+  it("the cooldown card replaces the upload card while the CV part can't be replaced yet", () => {
+    const s = state({ cv: { next_upload_on: "2026-12-22" } });
+    expect(inCooldown(s, NOW)).toBe(true);
+    expect(pageCards({ state: s, now: NOW })).toMatchObject({ cards: ["cooldown"], showUpload: false });
+  });
+
+  it("a cooldown date that has come is no cooldown", () => {
+    const s = state({ cv: { next_upload_on: "2026-12-10" } });
+    expect(pageCards({ state: s, now: NOW })).toMatchObject({ cards: [], showUpload: true });
+  });
+
+  it("the correction window card shows until correction_until, and only until then", () => {
+    const open = state({ cv: { correction_until: "2026-12-10T14:00:00Z" } });
+    const closed = state({ cv: { correction_until: "2026-12-10T11:59:00Z" } });
+    expect(pageCards({ state: open, now: NOW }).cards).toEqual(["correction"]);
+    expect(pageCards({ state: closed, now: NOW }).cards).toEqual([]);
+  });
+
+  it("the correction card sits above the card of the state", () => {
+    const s = state({ state: "used", cv: { correction_until: "2026-12-10T14:00:00Z" } });
+    expect(pageCards({ state: s, now: NOW }).cards).toEqual(["correction", "used"]);
+  });
+
+  it("a refusal from this visit's own request shows its card in place of the upload card", () => {
+    expect(pageCards({ state: state(), now: NOW, refusal: "unreadable" })).toMatchObject({
+      cards: ["unreadable"],
+      showUpload: false,
+    });
+  });
+
+  it("a ranking that failed shows the failed card even before the state is read again", () => {
+    const s = state({ state: "running" });
+    expect(pageCards({ state: s, now: NOW, rankingStatus: "failed" }).cards).toEqual(["failed"]);
+  });
+
+  it("the upload card shows only when the state is available and nothing else is in the way", () => {
+    expect(pageCards({ state: state(), now: NOW }).showUpload).toBe(true);
+    for (const other of ["used", "paused", "running", "failed", "unavailable", "no_matches"] as const) {
+      expect(pageCards({ state: state({ state: other }), now: NOW }).showUpload).toBe(false);
+    }
+  });
+});
+
+describe("pageCards: the consent card", () => {
+  it("shows when consent was never given", () => {
+    const s = state({ consent: { granted: false, current_text_version: "v2" } });
+    expect(pageCards({ state: s, now: NOW }).showConsent).toBe(true);
+  });
+
+  it("is hidden once consent is current", () => {
+    expect(pageCards({ state: state(), now: NOW }).showConsent).toBe(false);
+  });
+
+  it("shows again when the consent text version is not the current one", () => {
+    const s = state({ consent: { granted: true, text_version: "v1", current_text_version: "v2" } });
+    expect(pageCards({ state: s, now: NOW }).showConsent).toBe(true);
+  });
+
+  it("is not asked for when no run can start (used, paused, running, no matches)", () => {
+    for (const other of ["used", "paused", "running", "unavailable", "no_matches"] as const) {
+      const s = state({ state: other, consent: { granted: false, current_text_version: "v2" } });
+      expect(pageCards({ state: s, now: NOW }).showConsent).toBe(false);
+    }
+  });
+});
+
+describe("refusalOf: the server's error.code decides", () => {
+  function refusal(status: number, code: string): ReturnType<typeof refusalOf> {
+    return refusalOf(new ApiError(status, code, "x"));
+  }
+
+  it.each<[number, string, StateCard]>([
+    [403, "used", "used"],
+    [403, "cv_cooldown", "cooldown"],
+    [409, "running", "running"],
+    [409, "no_matches", "noMatches"],
+    [415, "unreadable_cv", "unreadable"],
+    [503, "paused", "paused"],
+    [503, "budget", "paused"],
+    [503, "service_paused", "paused"],
+    [503, "unavailable", "unavailable"],
+  ])("%i %s shows the %s card", (status, code, card) => {
+    expect(refusal(status, code)).toEqual({ kind: "card", card });
+  });
+
+  it("413 is a file over 5 MB, and a 415 that is not unreadable_cv is the wrong file type", () => {
+    expect(refusal(413, "too_large")).toEqual({ kind: "file", error: "tooBig" });
+    expect(refusal(415, "unsupported_media_type")).toEqual({ kind: "file", error: "wrongType" });
+  });
+
+  it("anything else (no_consent, forbidden, a network error) is a plain failure, never a guessed card", () => {
+    expect(refusal(403, "no_consent")).toEqual({ kind: "other" });
+    expect(refusal(403, "forbidden")).toEqual({ kind: "other" });
+    expect(refusal(500, "constructor")).toEqual({ kind: "other" });
+    expect(refusalOf(new TypeError("network"))).toEqual({ kind: "other" });
+  });
+});

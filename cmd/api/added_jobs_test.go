@@ -35,6 +35,7 @@ type addedJobsWorld struct {
 	handler http.Handler
 	who     auth.Identity // the caller of the next request
 	a, b    uuid.UUID
+	pool    *pgxpool.Pool
 }
 
 func newAddedJobsWorld(t *testing.T) *addedJobsWorld {
@@ -69,7 +70,7 @@ func newAddedJobsWorld(t *testing.T) *addedJobsWorld {
 		t.Fatal(err)
 	}
 
-	w := &addedJobsWorld{t: t, a: uuid.New(), b: uuid.New()}
+	w := &addedJobsWorld{t: t, a: uuid.New(), b: uuid.New(), pool: pool}
 	authn := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 			next.ServeHTTP(rw, r.WithContext(auth.WithIdentity(r.Context(), w.who)))

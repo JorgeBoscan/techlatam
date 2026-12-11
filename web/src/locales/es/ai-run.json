@@ -1,0 +1,123 @@
+{
+  "title": "Ejecución mensual con IA",
+  "subtitle": "Una vez al mes: sube tu CV para actualizar tu perfil y recibe una segunda opinión de una IA sobre tus mejores coincidencias.",
+  "pill": {
+    "limited": "Usadas este mes: {used} de {limit} · se reinicia el {date}",
+    "unlimited": "Usadas este mes: {used} · se reinicia el {date}"
+  },
+  "loading": "Cargando tu ejecución con IA…",
+  "loadError": "No pudimos cargar tu ejecución con IA. Inténtalo de nuevo.",
+  "retry": "Reintentar",
+  "consent": {
+    "heading": "1. Tu consentimiento (solo la primera vez)",
+    "body": "Tu CV se lee una vez para armar tu perfil. Lo procesa OpenRouter, una empresa de EE. UU., a través de {hosts}, que pueden procesarlo fuera de tu país y no lo conservan (retención cero de datos). techlatam nunca guarda el archivo ni tus datos de contacto; se quedan en este dispositivo.",
+    "hostsFallback": "sus proveedores de alojamiento",
+    "checkbox": "Acepto que mi CV se procese de esta manera",
+    "policy": "Leer la política de privacidad",
+    "error": "No pudimos guardar tu consentimiento. Inténtalo de nuevo."
+  },
+  "upload": {
+    "heading": "2. Sube tu CV (opcional)",
+    "drop": "Elige un archivo o suéltalo aquí",
+    "hint": "PDF, DOCX o TXT · hasta 5 MB",
+    "chosen": "Archivo elegido: {name}",
+    "remove": "Quitar archivo",
+    "help": "Omite este paso para ejecutar el ranking con IA sobre tu perfil actual. Quita los datos sensibles (foto, números de identificación, salud) antes de subirlo.",
+    "run": "Ejecutar el ranking con IA de este mes",
+    "starting": "Iniciando…",
+    "needConsent": "Marca el consentimiento de arriba para ejecutar.",
+    "tooBig": "Ese archivo pesa más de 5 MB. Elige uno más pequeño.",
+    "wrongType": "Usa un archivo PDF, DOCX o TXT.",
+    "error": "Algo salió mal. Inténtalo de nuevo."
+  },
+  "states": {
+    "used": {
+      "label": "Ya usada este mes",
+      "title": "Ya usaste la ejecución con IA de este mes",
+      "body": "La próxima estará disponible el {date}. Abajo está tu ranking con IA del {rankedOn}.",
+      "bodyNoRanking": "La próxima estará disponible el {date}.",
+      "action": "Ver mi ranking con IA"
+    },
+    "paused": {
+      "label": "Presupuesto mensual de IA agotado",
+      "title": "Las funciones de IA están en pausa hasta el próximo mes",
+      "body": "Se usó el presupuesto gratuito de IA para todos. Tu ranking normal sigue funcionando y puedes seguir editando tu perfil a mano.",
+      "action": "Editar perfil"
+    },
+    "cooldown": {
+      "label": "Subida de CV aún no disponible",
+      "title": "Podrás subir un CV nuevo el {date}",
+      "body": "La parte de CV de tu perfil se puede reemplazar una vez cada 30 días. Aún puedes ejecutar el ranking con IA sobre tu perfil actual.",
+      "action": "Ejecutar con el perfil actual"
+    },
+    "correction": {
+      "label": "Ventana de corrección abierta",
+      "title": "Revisa lo que leímos de tu CV",
+      "body": "Hasta el {until} puedes corregir errores de tu perfil sin esperar 30 días.",
+      "action": "Revisar perfil"
+    },
+    "unreadable": {
+      "label": "Algo salió mal",
+      "title": "No pudimos leer tu CV",
+      "body": "Puede que el archivo sea un escaneo o esté protegido. No se usó tu ejecución mensual. Prueba con un PDF o DOCX con texto.",
+      "action": "Reintentar"
+    },
+    "failed": {
+      "label": "Algo salió mal",
+      "title": "No pudimos terminar tu ranking",
+      "body": "Algo falló al ordenar tus coincidencias. No se usó tu ejecución mensual.",
+      "action": "Reintentar"
+    },
+    "running": {
+      "label": "En curso",
+      "title": "Leyendo tu CV y ordenando tus coincidencias…",
+      "body": "Tarda hasta un minuto. Puedes salir de esta página.",
+      "progress": "Progreso"
+    },
+    "unavailable": {
+      "label": "No disponible",
+      "title": "La IA no está disponible ahora, inténtalo más tarde",
+      "body": "No se usó tu ejecución mensual y tu ranking normal sigue funcionando.",
+      "action": "Reintentar"
+    },
+    "noMatches": {
+      "label": "Aún sin coincidencias",
+      "title": "Todavía no hay coincidencias para ordenar",
+      "body": "Ahora mismo no hay empleos que coincidan con tu perfil para ordenar. Revisa tu perfil o vuelve tras la próxima actualización de empleos.",
+      "action": "Editar perfil"
+    }
+  },
+  "results": {
+    "heading": "3. Resultados",
+    "regular": "Ranking normal",
+    "ai": "Ranking con IA",
+    "madeByAi": "Hecho por IA",
+    "score": "{company} · puntaje {score}",
+    "why": "Por qué: {reason}",
+    "concern": "Reparo: {concern}"
+  },
+  "vote": {
+    "question": "¿Qué ranking te sirve más?",
+    "regular": "Normal",
+    "ai": "IA",
+    "same": "Más o menos igual",
+    "error": "No pudimos guardar tu voto. Inténtalo de nuevo."
+  },
+  "settings": {
+    "consentsHeading": "Consentimientos",
+    "aiRunLabel": "Ejecución mensual con IA",
+    "aiRunBody": "Permite que un proveedor de IA lea tu CV una vez al mes para armar tu perfil y ordenar tus mejores coincidencias. Al desactivarlo se borra el contenido de CV guardado.",
+    "aiRunError": "No pudimos cambiar tu consentimiento. Inténtalo de nuevo.",
+    "deviceHeading": "Datos de contacto en este dispositivo",
+    "deviceBody": "Los datos de contacto que se encuentran en tu CV se quedan en este navegador, cifrados. Nunca se envían a techlatam.",
+    "sessionOnly": "Conservar solo durante esta sesión",
+    "forget": "Olvidar en este dispositivo",
+    "forgotten": "Se quitaron tus datos de contacto de este dispositivo."
+  },
+  "entry": {
+    "today": "Ver el ranking con IA de este mes",
+    "profileHeading": "Subir CV",
+    "profileBody": "Forma parte de la ejecución mensual con IA. El archivo se lee una vez y se descarta.",
+    "profileLink": "Subir CV"
+  }
+}

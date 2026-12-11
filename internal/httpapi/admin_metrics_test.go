@@ -324,11 +324,12 @@ func (m metricsRig) seedReviews(t *testing.T, u1, u2 uuid.UUID) {
 	// AI: 1.25 today, 100 just before this UTC month (ignored by the budget), two tailorings, five MCP calls.
 	m.exec(
 		t,
-		"INSERT INTO ai_usage (id, user_id, purpose, model, cost_usd) VALUES (gen_random_uuid(), $1, 'p', 'm', 1.25)",
+		"INSERT INTO ai_usage (id, user_id, purpose, model, cost_usd) "+
+			"VALUES (gen_random_uuid(), $1, 'ai_rank', 'm', 1.25)",
 		u1,
 	)
 	m.exec(t, `INSERT INTO ai_usage (id, user_id, purpose, model, cost_usd, created_at) VALUES
-		(gen_random_uuid(), $1, 'p', 'm', 100,
+		(gen_random_uuid(), $1, 'ai_rank', 'm', 100,
 		 date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - interval '1 second')`, u1)
 	m.exec(t, `INSERT INTO tailorings (id, user_id, content_hash)
 		VALUES (gen_random_uuid(), $1, 'h'), (gen_random_uuid(), $1, 'h')`, u1)

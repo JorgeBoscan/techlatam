@@ -35,6 +35,8 @@ interface MethodPickerProps {
   groupId: string;
   method: ProfileMethod;
   onChange: (method: ProfileMethod) => void;
+  /** The Profile page: the CV upload is the AI run's (F12), so its card is a live choice. Onboarding keeps it dimmed. */
+  uploadEnabled?: boolean;
 }
 
 /**
@@ -42,10 +44,16 @@ interface MethodPickerProps {
  * (2×2 under 1000 px, stacked under 600 px), each card a 36 px icon tile and the title. The whole card is the radio:
  * the real input is visually hidden but keeps the keyboard and screen readers, and the card shows its focus. The
  * selected card has a 2 px accent border, the accent-soft fill, an accent icon tile and a check circle; its
- * description shows in one line under the row (aria-live). The CV upload is F12, after v0: dashed, dimmed, disabled,
- * with a "Coming soon" chip.
+ * description shows in one line under the row (aria-live). The CV upload is the AI run's (F12): on the Profile page it is a live choice; onboarding keeps it dashed, dimmed,
+ * disabled, with a "Coming soon" chip.
  */
-export function MethodPicker({ locale, groupId, method, onChange }: Readonly<MethodPickerProps>): ReactElement {
+export function MethodPicker({
+  locale,
+  groupId,
+  method,
+  onChange,
+  uploadEnabled = false,
+}: Readonly<MethodPickerProps>): ReactElement {
   const selected = METHODS.find((m) => m.id === method) ?? METHODS[0];
   const detailId = `${groupId}-detail`;
   return (
@@ -61,6 +69,7 @@ export function MethodPicker({ locale, groupId, method, onChange }: Readonly<Met
             checked={method === candidate.id}
             detailId={detailId}
             onChange={onChange}
+            uploadEnabled={uploadEnabled}
           />
         ))}
       </div>
@@ -79,6 +88,7 @@ interface MethodCardProps {
   checked: boolean;
   detailId: string;
   onChange: (method: ProfileMethod) => void;
+  uploadEnabled: boolean;
 }
 
 /** The method cards' grid: stacked on phones, 2×2 from 601 to 999 px, one row of four from 1000 px. */
@@ -108,8 +118,9 @@ function MethodCard({
   checked,
   detailId,
   onChange,
+  uploadEnabled,
 }: Readonly<MethodCardProps>): ReactElement {
-  const disabled = candidate.id === "upload";
+  const disabled = candidate.id === "upload" && !uploadEnabled;
   return (
     <label className={methodCardClasses(checked, disabled)}>
       <input
@@ -194,6 +205,19 @@ export function PastePanel({ locale, id, value, onChange, children }: Readonly<P
         {children}
       </FormCard>
     </>
+  );
+}
+
+/** The Profile page's "Upload CV" card (Profile.dc.html:46): the upload is the monthly AI run's, so it points there. */
+export function UploadLinkCard({ locale }: Readonly<{ locale: Locale }>): ReactElement {
+  return (
+    <FormCard className="flex flex-col items-start gap-4">
+      <h2 className={CARD_HEADING}>{t(locale, "ai-run", "entry.profileHeading")}</h2>
+      <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "ai-run", "entry.profileBody")}</p>
+      <ButtonLink tone="primary" href={`${localePath(locale)}/ai-run`} data-testid="profile-upload-link">
+        {t(locale, "ai-run", "entry.profileLink")}
+      </ButtonLink>
+    </FormCard>
   );
 }
 

@@ -74,7 +74,11 @@ module "api" {
   api_reserved_concurrent_executions = var.api_reserved_concurrent_executions
   api_log_retention_in_days          = var.log_retention_in_days
   # Constraint 4: the pooled parameter only — never database_url_direct_parameter_arn.
-  api_parameter_arns = [module.data.database_url_parameter_arn]
+  # Plus the AI subject key, and the model provider key only where var.ai_provider_key_enabled (dev; prod until v1-01).
+  api_parameter_arns = concat(
+    [module.data.database_url_parameter_arn, module.data.ai_subject_key_secret_parameter_arn],
+    var.ai_provider_key_enabled ? [module.data.model_provider_api_key_parameter_arn] : [],
+  )
   # DATABASE_URL_PARAMETER is that same pooled ARN: the API reads its value
   # itself at start-up. Terraform never reads it, and no Lambda setting holds
   # a connection string.
@@ -102,6 +106,9 @@ module "api" {
     # The ingest function's own time limit: the overview calls a source row that never finished past it "interrupted".
     INGEST_TIMEOUT_SECONDS = tostring(var.ingest_timeout)
     AI_MONTHLY_BUDGET_USD  = tostring(var.ai_monthly_budget_usd)
+    # AI secrets by parameter ARN, like the database: the app reads the value itself, none is set here. Empty = no AI key.
+    AI_SUBJECT_KEY_SECRET_PARAMETER = module.data.ai_subject_key_secret_parameter_arn
+    AI_PROVIDER_API_KEY_PARAMETER   = var.ai_provider_key_enabled ? module.data.model_provider_api_key_parameter_arn : ""
   }
 
   # This month's AWS spend is read from the ceiling budget (DescribeBudget, read-only; AGENTS.md exception 4).

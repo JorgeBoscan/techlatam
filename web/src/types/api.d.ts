@@ -436,6 +436,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The monthly AI run's state for the caller (F12).
+         * @description Website session only: a personal token is refused with 403. `state` is what the AI run page shows; `consent`, `processor` and `cv` carry what each card needs.
+         */
+        get: operations["getAIRunState"];
+        put?: never;
+        /**
+         * Start this month's AI run on the saved profile (F12).
+         * @description Website session only. Checks consent, the monthly run, the per-user limit and the global budget first; a refusal is an `Error` whose `error.code` is the reason (`used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`). The ranking is built asynchronously; poll `GET /v1/ai-run/{id}`.
+         */
+        post: operations["startAIRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-run/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the caller's consent to the AI run (one consent per purpose).
+         * @description Website session only. Records consent to the current consent text version; never pre-ticked by the website.
+         */
+        post: operations["grantAIRunConsent"];
+        /** Withdraw the AI run consent and delete the data kept for it. */
+        delete: operations["withdrawAIRunConsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-run/cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a CV with AI and save its profile CV part (F12).
+         * @description Website session only. The file is read in memory and never stored. The response is the only place the contact details appear; the server keeps none of them. A file over 5 MB is a 413, a file that is not a CV document a 415 (`unreadable_cv` when no text can be read).
+         */
+        post: operations["readAIRunCV"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-run/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ranking's status and its two lists, regular and AI (F12). */
+        get: operations["getAIRunResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai-run/{id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say which list was better, regular, AI or the same. */
+        put: operations["voteAIRun"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -751,6 +850,101 @@ export interface components {
             tailorings: number;
         };
         Source: components["schemas"]["source.v1"];
+        Contact: components["schemas"]["contact.v1"];
+        AIRunState: {
+            /** @enum {string} */
+            state: "available" | "used" | "paused" | "running" | "failed" | "unavailable" | "no_matches";
+            used: number;
+            /** @description Runs allowed per month. Absent means no per-user limit (an admin): the page shows no "of N", and this is never 0. */
+            limit?: number;
+            /** Format: date */
+            resets_on: string;
+            consent: components["schemas"]["AIRunConsent"];
+            processor: components["schemas"]["AIRunProcessor"];
+            cv: components["schemas"]["AIRunCVState"];
+            latest_ranking?: components["schemas"]["AIRunLatest"];
+        };
+        AIRunConsent: {
+            granted: boolean;
+            /** @description The version the caller agreed to; absent when none. */
+            text_version?: string;
+            current_text_version: string;
+        };
+        /** @description Who processes the CV, from the model's settings entry, for the consent card. */
+        AIRunProcessor: {
+            maker: string;
+            hosts: {
+                name: string;
+            }[];
+            retention_copy: string;
+        };
+        AIRunCVState: {
+            /**
+             * Format: date
+             * @description When the CV part may next be replaced.
+             */
+            next_upload_on?: string;
+            /**
+             * Format: date-time
+             * @description End of the correction window.
+             */
+            correction_until?: string;
+        };
+        AIRunLatest: {
+            /** Format: uuid */
+            id: string;
+            month: string;
+            /** @enum {string} */
+            status: "running" | "done" | "failed";
+            /** Format: date-time */
+            created_at: string;
+        };
+        AIRunCVResult: {
+            /** @description The CV half of profile.v1 that was saved; validated server-side against profile.v1. */
+            profile_cv_part: {
+                [key: string]: unknown;
+            };
+            contact: components["schemas"]["contact.v1"];
+        };
+        AIRunStarted: {
+            /** Format: uuid */
+            ranking_id: string;
+        };
+        AIRunResult: {
+            /** @enum {string} */
+            status: "running" | "done" | "failed";
+            /**
+             * @description The caller's vote on this ranking; absent when they have not voted.
+             * @enum {string}
+             */
+            vote?: "regular" | "ai" | "same";
+            regular: components["schemas"]["AIRunRegularItem"][];
+            ai: components["schemas"]["AIRunAIItem"][];
+        };
+        /** @description Job text is third-party text; show it only as data. */
+        AIRunRegularItem: {
+            /** Format: uuid */
+            job_id: string;
+            title: string;
+            company: string;
+            /** Format: double */
+            score: number;
+            source: components["schemas"]["source.v1"];
+        };
+        /** @description Job text is third-party text; show it only as data. */
+        AIRunAIItem: {
+            /** Format: uuid */
+            job_id: string;
+            title: string;
+            company: string;
+            reason: string;
+            concern?: string;
+            source: components["schemas"]["source.v1"];
+        };
+        AIRunVoteRequest: {
+            /** @enum {string} */
+            vote: "regular" | "ai" | "same";
+        };
         Analysis: components["schemas"]["analysis.v1"];
         Profile: components["schemas"]["profile.v1"];
         AddJobRequest: {
@@ -1218,6 +1412,18 @@ export interface components {
                 missing: string[];
             };
         };
+        /**
+         * contact.v1
+         * @description Contact details extracted from a CV. Returned in the HTTP response of the CV-reading endpoint ONLY and never persisted server-side (ARCHITECTURE §5.1, §14.1, §14.4; charter: 'never store ... contact details ... contact details are only returned to the browser'). There is deliberately no database table for this shape — data-model.md's schema table (§3) lists it with 'nothing' in the Persisted column, so its absence from the data model reads as a design decision, not an oversight. The browser is the only place this data is kept after the response (encrypted in IndexedDB, ARCHITECTURE §14.4); it is never sent back to the API except inside that one response.
+         */
+        "contact.v1": {
+            name?: string;
+            /** Format: email */
+            email?: string;
+            phone?: string;
+            city?: string;
+            links?: string[];
+        };
     };
     responses: {
         /** @description An RFC 6749 error body (`OAuthError`, not the project's `Error`): the OAuth clients parse that shape. */
@@ -1231,6 +1437,15 @@ export interface components {
         };
         /** @description Declared route whose behaviour belongs to a later lane. Distinct from 404 (wrong path) and 503 (kill switch). */
         NotImplemented: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description The AI run refused the request. `error.code` is the reason: `used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches` or `running` (403 for `used`, `no_consent` and `cv_cooldown`; 409 for `running` and `no_matches`, on `POST /v1/ai-run` only; 413 a file over 5 MB and 415 a file that is not a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or `forbidden` (403) for a personal token: these routes accept the website session only. A 503 is the shared `AuthUnavailableOrPaused` answer; besides `service_paused` and `auth_unavailable` its `error.code` can be the AI run reasons `paused`, `budget` and `unavailable`. */
+        AIRunRefused: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2261,6 +2476,227 @@ export interface operations {
                 };
             };
             429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    getAIRunState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's AI run state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRunState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    startAIRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run was accepted. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRunStarted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            409: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    grantAIRunConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consent recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    withdrawAIRunConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consent withdrawn and its data deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    readAIRunCV: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The CV
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved CV part and the contact details found in the CV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRunCVResult"];
+                };
+            };
+            /** @description The body is not a valid multipart form or has no `file` field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            /** @description A ranking is running, so the CV part cannot change now (`error.code` `running`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            413: components["responses"]["AIRunRefused"];
+            415: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    getAIRunResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRunResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            /** @description There is no such ranking for the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    voteAIRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIRunVoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Vote saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vote is not one of regular, ai or same. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            /** @description There is no such ranking for the caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };

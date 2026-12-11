@@ -109,6 +109,11 @@ override_resource {
   values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-api" }
 }
 override_resource {
+  target          = module.api.aws_cloudwatch_log_group.airank
+  override_during = plan
+  values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-airank" }
+}
+override_resource {
   target          = module.api.aws_cloudwatch_log_group.mcp
   override_during = plan
   values          = { arn = "arn:aws:logs:us-east-2:000000000000:log-group:/aws/lambda/tl-dev-mcp" }
@@ -175,13 +180,13 @@ run "settings" {
   }
 
   assert {
-    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))
-    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and the optional budget pair: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))))}"
+    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER"]))
+    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and the optional budget pair: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))))}"
   }
 
   assert {
-    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])) : trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
-    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
+    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER"])) : k == "AI_PROVIDER_API_KEY_PARAMETER" || trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
+    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
   }
 
   assert {
@@ -327,13 +332,17 @@ run "settings" {
         Resource = "arn:aws:budgets::000000000000:budget/tl-dev-budget-10-example"
       },
       {
-        Sid      = "ReadOwnParameters"
-        Effect   = "Allow"
-        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
-        Resource = ["arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"]
+        Sid    = "ReadOwnParameters"
+        Effect = "Allow"
+        Action = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = [
+          "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url",
+          "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/ai_subject_key_secret",
+          "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/openrouter_api_key",
+        ]
       },
     ])
-    error_message = "the api role must hold exactly: its own log group, the one settings token parameter, the Cognito delete grant on the one pool, the read of the one budget, and read of the pooled address parameter /techlatam/dev/database_url; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
+    error_message = "the api role must hold exactly: its own log group, the one settings token parameter, the Cognito delete grant on the one pool, the read of the one budget, and read of the pooled address parameter, the AI subject key and the model provider key (v0-42), nothing else; got ${jsonencode(jsondecode(module.api.api_policy).Statement)}"
   }
 
   assert {
@@ -355,13 +364,32 @@ run "settings" {
   }
 
   assert {
-    condition     = flatten([for st in jsondecode(module.api.api_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == [lookup(module.api.api_environment_variables, "DATABASE_URL_PARAMETER", "")]
-    error_message = "the api role's ssm:GetParameter resource must be the same ARN as DATABASE_URL_PARAMETER"
+    condition     = flatten([for st in jsondecode(module.api.api_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == [lookup(module.api.api_environment_variables, "DATABASE_URL_PARAMETER", ""), lookup(module.api.api_environment_variables, "AI_SUBJECT_KEY_SECRET_PARAMETER", ""), lookup(module.api.api_environment_variables, "AI_PROVIDER_API_KEY_PARAMETER", "")]
+    error_message = "the api role's ssm:GetParameter resources must be exactly the ARNs named by the *_PARAMETER settings"
   }
 
   assert {
     condition     = flatten([for st in jsondecode(module.api.mcp_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == [lookup(module.api.mcp_environment_variables, "DATABASE_URL_PARAMETER", "")]
     error_message = "the mcp role's ssm:GetParameter resource must be the one ARN in DATABASE_URL_PARAMETER, nothing wider"
+  }
+}
+
+# The AI secrets (v0-42, spec C-007): names only in the environment, never a value. Dev's API and its airank function
+# may read the provider key; the airank role reads exactly what the API reads.
+run "ai_secrets" {
+  command = plan
+
+  assert {
+    condition     = endswith(module.api.api_environment_variables["AI_PROVIDER_API_KEY_PARAMETER"], "/techlatam/dev/openrouter_api_key") && endswith(module.api.api_environment_variables["AI_SUBJECT_KEY_SECRET_PARAMETER"], "/techlatam/dev/ai_subject_key_secret")
+    error_message = "dev's API must name the provider key and the subject key parameters"
+  }
+  assert {
+    condition     = module.api.airank_environment_variables["AI_PROVIDER_API_KEY_PARAMETER"] == module.api.api_environment_variables["AI_PROVIDER_API_KEY_PARAMETER"] && module.api.airank_environment_variables["TECHLATAM_MODE"] == "airank"
+    error_message = "dev's airank function must see the same AI parameters as the API, in ranking mode"
+  }
+  assert {
+    condition     = flatten([for st in jsondecode(module.api.airank_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"]) == flatten([for st in jsondecode(module.api.api_policy).Statement : st.Resource if st.Sid == "ReadOwnParameters"])
+    error_message = "the airank role must read exactly the parameters the API reads"
   }
 }
 

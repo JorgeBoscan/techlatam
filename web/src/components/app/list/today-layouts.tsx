@@ -22,6 +22,17 @@ export interface TodayLayoutProps {
   readonly body: ReactNode;
   /** From the list response: the tab counts and the summary line (short on the phone, as drawn). */
   readonly meta: JobListMeta;
+  /** The "See this month's AI ranking" link (Today.dc.html:57-58): drawn with a populated list, never on an empty state. */
+  readonly aiLink?: boolean;
+}
+
+/** The entry to the monthly AI run: right of the tabs on desktop, centred under the list on the phone. */
+function AiRankingLink({ locale, className }: { readonly locale: Locale; readonly className: string }): ReactElement {
+  return (
+    <a href={`${localePath(locale)}/ai-run`} className={`${className} text-sm font-semibold text-accent-text`}>
+      {t(locale, "ai-run", "entry.today")}
+    </a>
+  );
 }
 
 /**
@@ -39,6 +50,7 @@ export function PhoneLayout({
   setFilters,
   body,
   meta,
+  aiLink,
 }: TodayLayoutProps): ReactElement {
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-3.5 p-4">
@@ -64,6 +76,7 @@ export function PhoneLayout({
           <SortSelect locale={locale} sort={state.sort} onChange={setSort} hideLabel />
         </div>
         <TabsPanel tab={state.tab}>{body}</TabsPanel>
+        {aiLink && <AiRankingLink locale={locale} className="flex min-h-11 items-center justify-center py-2" />}
       </TodayTabs>
     </div>
   );
@@ -84,6 +97,7 @@ export function DesktopLayout({
   setFilters,
   body,
   meta,
+  aiLink,
 }: TodayLayoutProps): ReactElement {
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 py-8">
@@ -107,7 +121,10 @@ export function DesktopLayout({
               </a>
             </div>
           </div>
-          <TabsNav locale={locale} phone={false} tab={state.tab} counts={meta.counts} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <TabsNav locale={locale} phone={false} tab={state.tab} counts={meta.counts} />
+            {aiLink && <AiRankingLink locale={locale} className="ml-auto inline-flex min-h-11 items-center" />}
+          </div>
           <TabsPanel tab={state.tab}>{body}</TabsPanel>
         </TodayTabs>
       </div>

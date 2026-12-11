@@ -58,10 +58,10 @@ Somente com provedores que operam partes do serviço, sob os seus contratos de t
 | Amazon Web Services | Hospedagem, login (Cognito), e-mail (SES) | Estados Unidos |
 | Neon | Banco de dados | Estados Unidos |
 | Google | Login com a sua conta Google | Estados Unidos |
-| **[PROVEDOR DE IA]** | Leitura do seu currículo, ordenação com IA e adaptação do currículo, só se você usar esses recursos | [PAÍS] |
+| **OpenRouter**, por meio de OpenAI e Microsoft Azure | Leitura do seu currículo, ordenação com IA e adaptação do currículo, só se você usar esses recursos | Estados Unidos (OpenRouter); seus hosts podem processar fora do seu país |
 
 - São transferências internacionais. Estão cobertas pelo contrato de tratamento de dados de cada provedor e pelo seu consentimento quando você usa os recursos de IA.
-- O provedor de IA é usado em um plano pago que **não usa os seus dados para treinar os modelos dele**. Ele pode guardar as solicitações por até **[30] dias** para monitorar abusos e depois as apaga.
+- A IA é executada pela **OpenRouter, uma empresa dos EUA, por meio de OpenAI e Microsoft Azure**, que podem processar seu currículo e os dados das vagas fora do seu país e **não os guardam (retenção zero de dados)**. Eles não usam seus dados para treinar os modelos. Os hosts indicados são os do modelo em uso, e esta página muda se o modelo mudar.
 - Não compartilhamos dados com as empresas nem com os sites de vagas por trás dos anúncios. Quando você abre uma vaga, vai para o site original, e o que você faz lá é regido pelas políticas dele.
 - Podemos divulgar dados se uma lei ou uma ordem de autoridade competente exigir.
 
@@ -75,7 +75,8 @@ Para gerar currículos adaptados, o seu navegador guarda os seus dados de contat
 - O arquivo do seu currículo e o texto completo: só enquanto está sendo lido, segundos.
 - Se você não usar a conta por **12 meses**, enviamos um e-mail; se você não voltar em **30 dias**, nós a apagamos.
 - Quando você apaga a conta ou retira um consentimento, os dados relacionados são removidos do banco de dados principal imediatamente; os backups expiram sozinhos em até **[7] dias**.
-- Registros técnicos: até **[30] dias**.
+- Registros técnicos: até **30 dias**.
+- A chave de sujeito (um identificador unidirecional da sua conta, guardado com os registros de uso da IA para prevenir abusos): até o fim do mês e depois removida.
 - Contagens agregadas e estatísticas de grupo não identificam você e podem ser mantidas.
 
 ## 8. Segurança

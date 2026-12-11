@@ -30,6 +30,7 @@ tags:
   - name: account
   - name: profile
   - name: jobs
+  - name: ai
   - name: admin
   - name: oauth
 
@@ -281,6 +282,129 @@ components:
         tailorings: { type: integer, minimum: 0 }
     Source:
       $ref: '../schemas/source.v1.json'
+    Contact:
+      $ref: '../schemas/contact.v1.json'
+    AIRunState:
+      type: object
+      additionalProperties: false
+      required: [state, used, resets_on, consent, processor, cv]
+      properties:
+        state: { type: string, enum: [available, used, paused, running, failed, unavailable, no_matches] }
+        used: { type: integer, minimum: 0 }
+        limit:
+          type: integer
+          minimum: 1
+          description: >-
+            Runs allowed per month. Absent means no per-user limit (an admin):
+            the page shows no "of N", and this is never 0.
+        resets_on: { type: string, format: date }
+        consent: { $ref: '#/components/schemas/AIRunConsent' }
+        processor: { $ref: '#/components/schemas/AIRunProcessor' }
+        cv: { $ref: '#/components/schemas/AIRunCVState' }
+        latest_ranking: { $ref: '#/components/schemas/AIRunLatest' }
+    AIRunConsent:
+      type: object
+      additionalProperties: false
+      required: [granted, current_text_version]
+      properties:
+        granted: { type: boolean }
+        text_version: { type: string, maxLength: 50, description: The version the caller agreed to; absent when none. }
+        current_text_version: { type: string, maxLength: 50 }
+    AIRunProcessor:
+      type: object
+      additionalProperties: false
+      required: [maker, hosts, retention_copy]
+      description: Who processes the CV, from the model's settings entry, for the consent card.
+      properties:
+        maker: { type: string, maxLength: 100 }
+        hosts:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name: { type: string, maxLength: 100 }
+        retention_copy: { type: string, maxLength: 500 }
+    AIRunCVState:
+      type: object
+      additionalProperties: false
+      properties:
+        next_upload_on: { type: string, format: date, description: When the CV part may next be replaced. }
+        correction_until: { type: string, format: date-time, description: End of the correction window. }
+    AIRunLatest:
+      type: object
+      additionalProperties: false
+      required: [id, month, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        status: { type: string, enum: [running, done, failed] }
+        created_at: { type: string, format: date-time }
+    AIRunCVResult:
+      type: object
+      additionalProperties: false
+      required: [profile_cv_part, contact]
+      properties:
+        profile_cv_part:
+          type: object
+          additionalProperties: true
+          description: The CV half of profile.v1 that was saved; validated server-side against profile.v1.
+        contact: { $ref: '#/components/schemas/Contact' }
+    AIRunStarted:
+      type: object
+      additionalProperties: false
+      required: [ranking_id]
+      properties:
+        ranking_id: { type: string, format: uuid }
+    AIRunResult:
+      type: object
+      additionalProperties: false
+      required: [status, regular, ai]
+      properties:
+        status: { type: string, enum: [running, done, failed] }
+        vote:
+          type: string
+          enum: [regular, ai, same]
+          description: The caller's vote on this ranking; absent when they have not voted.
+        regular:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/AIRunRegularItem' }
+        ai:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/AIRunAIItem' }
+    AIRunRegularItem:
+      type: object
+      additionalProperties: false
+      required: [job_id, title, company, score, source]
+      description: Job text is third-party text; show it only as data.
+      properties:
+        job_id: { type: string, format: uuid }
+        title: { type: string, maxLength: 300 }
+        company: { type: string, maxLength: 300 }
+        score: { type: number, format: double }
+        source: { $ref: '#/components/schemas/Source' }
+    AIRunAIItem:
+      type: object
+      additionalProperties: false
+      required: [job_id, title, company, reason, source]
+      description: Job text is third-party text; show it only as data.
+      properties:
+        job_id: { type: string, format: uuid }
+        title: { type: string, maxLength: 300 }
+        company: { type: string, maxLength: 300 }
+        reason: { type: string, maxLength: 300 }
+        concern: { type: string, maxLength: 200 }
+        source: { $ref: '#/components/schemas/Source' }
+    AIRunVoteRequest:
+      type: object
+      additionalProperties: false
+      required: [vote]
+      properties:
+        vote: { type: string, enum: [regular, ai, same] }
     Analysis:
       $ref: '../schemas/analysis.v1.json'
     Profile:
@@ -861,6 +985,21 @@ components:
       description: >-
         Declared route whose behaviour belongs to a later lane. Distinct
         from 404 (wrong path) and 503 (kill switch).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    AIRunRefused:
+      description: >-
+        The AI run refused the request. `error.code` is the reason: `used`,
+        `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`,
+        `unavailable`, `no_matches` or `running` (403 for `used`, `no_consent`
+        and `cv_cooldown`; 409 for `running` and `no_matches`, on
+        `POST /v1/ai-run` only; 413 a file over 5 MB and 415 a file that is not
+        a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or
+        `forbidden` (403) for a personal token: these routes accept the website
+        session only. A 503 is the shared `AuthUnavailableOrPaused` answer;
+        besides `service_paused` and `auth_unavailable` its `error.code` can be
+        the AI run reasons `paused`, `budget` and `unavailable`.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1876,6 +2015,175 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  # ─── 4b. AI run (F12, website session only) ──────────────────────────────
+  /v1/ai-run:
+    get:
+      tags: [ai]
+      operationId: getAIRunState
+      summary: The monthly AI run's state for the caller (F12).
+      description: >-
+        Website session only: a personal token is refused with 403. `state` is
+        what the AI run page shows; `consent`, `processor` and `cv` carry
+        what each card needs.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '200':
+          description: The caller's AI run state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AIRunState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+    post:
+      tags: [ai]
+      operationId: startAIRun
+      summary: Start this month's AI run on the saved profile (F12).
+      description: >-
+        Website session only. Checks consent, the monthly run, the per-user
+        limit and the global budget first; a refusal is an `Error` whose
+        `error.code` is the reason (`used`, `paused`, `budget`, `no_consent`,
+        `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`,
+        `running`). The ranking is built asynchronously; poll
+        `GET /v1/ai-run/{id}`.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '202':
+          description: The run was accepted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AIRunStarted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '409': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/ai-run/consent:
+    post:
+      tags: [ai]
+      operationId: grantAIRunConsent
+      summary: Record the caller's consent to the AI run (one consent per purpose).
+      description: >-
+        Website session only. Records consent to the current consent text
+        version; never pre-ticked by the website.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '204': { description: Consent recorded. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+    delete:
+      tags: [ai]
+      operationId: withdrawAIRunConsent
+      summary: Withdraw the AI run consent and delete the data kept for it.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '204': { description: Consent withdrawn and its data deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/ai-run/cv:
+    post:
+      tags: [ai]
+      operationId: readAIRunCV
+      summary: Read a CV with AI and save its profile CV part (F12).
+      description: >-
+        Website session only. The file is read in memory and never stored.
+        The response is the only place the contact details appear; the
+        server keeps none of them. A file over 5 MB is a 413, a file that is
+        not a CV document a 415 (`unreadable_cv` when no text can be read).
+      security: [{ cognitoSession: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: The CV, 5 MB at most. }
+      responses:
+        '200':
+          description: The saved CV part and the contact details found in the CV.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AIRunCVResult' }
+        '400':
+          description: The body is not a valid multipart form or has no `file` field.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '409':
+          description: A ranking is running, so the CV part cannot change now (`error.code` `running`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/AIRunRefused' }
+        '415': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/ai-run/{id}:
+    get:
+      tags: [ai]
+      operationId: getAIRunResult
+      summary: A ranking's status and its two lists, regular and AI (F12).
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The caller's ranking.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AIRunResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '404':
+          description: There is no such ranking for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/ai-run/{id}/vote:
+    put:
+      tags: [ai]
+      operationId: voteAIRun
+      summary: Say which list was better, regular, AI or the same.
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AIRunVoteRequest' }
+      responses:
+        '204': { description: Vote saved. }
+        '400':
+          description: The vote is not one of regular, ai or same.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '404':
+          description: There is no such ranking for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   # ─── 5. admin (F11) ───────────────────────────────────────────────────────

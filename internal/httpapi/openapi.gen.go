@@ -11,12 +11,130 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"time"
 
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AIRunLatestStatus.
+const (
+	AIRunLatestStatusDone    AIRunLatestStatus = "done"
+	AIRunLatestStatusFailed  AIRunLatestStatus = "failed"
+	AIRunLatestStatusRunning AIRunLatestStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the AIRunLatestStatus enum.
+func (e AIRunLatestStatus) Valid() bool {
+	switch e {
+	case AIRunLatestStatusDone:
+		return true
+	case AIRunLatestStatusFailed:
+		return true
+	case AIRunLatestStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIRunResultStatus.
+const (
+	AIRunResultStatusDone    AIRunResultStatus = "done"
+	AIRunResultStatusFailed  AIRunResultStatus = "failed"
+	AIRunResultStatusRunning AIRunResultStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the AIRunResultStatus enum.
+func (e AIRunResultStatus) Valid() bool {
+	switch e {
+	case AIRunResultStatusDone:
+		return true
+	case AIRunResultStatusFailed:
+		return true
+	case AIRunResultStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIRunResultVote.
+const (
+	AIRunResultVoteAi      AIRunResultVote = "ai"
+	AIRunResultVoteRegular AIRunResultVote = "regular"
+	AIRunResultVoteSame    AIRunResultVote = "same"
+)
+
+// Valid indicates whether the value is a known member of the AIRunResultVote enum.
+func (e AIRunResultVote) Valid() bool {
+	switch e {
+	case AIRunResultVoteAi:
+		return true
+	case AIRunResultVoteRegular:
+		return true
+	case AIRunResultVoteSame:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIRunStateState.
+const (
+	AIRunStateStateAvailable   AIRunStateState = "available"
+	AIRunStateStateFailed      AIRunStateState = "failed"
+	AIRunStateStateNoMatches   AIRunStateState = "no_matches"
+	AIRunStateStatePaused      AIRunStateState = "paused"
+	AIRunStateStateRunning     AIRunStateState = "running"
+	AIRunStateStateUnavailable AIRunStateState = "unavailable"
+	AIRunStateStateUsed        AIRunStateState = "used"
+)
+
+// Valid indicates whether the value is a known member of the AIRunStateState enum.
+func (e AIRunStateState) Valid() bool {
+	switch e {
+	case AIRunStateStateAvailable:
+		return true
+	case AIRunStateStateFailed:
+		return true
+	case AIRunStateStateNoMatches:
+		return true
+	case AIRunStateStatePaused:
+		return true
+	case AIRunStateStateRunning:
+		return true
+	case AIRunStateStateUnavailable:
+		return true
+	case AIRunStateStateUsed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIRunVoteRequestVote.
+const (
+	AIRunVoteRequestVoteAi      AIRunVoteRequestVote = "ai"
+	AIRunVoteRequestVoteRegular AIRunVoteRequestVote = "regular"
+	AIRunVoteRequestVoteSame    AIRunVoteRequestVote = "same"
+)
+
+// Valid indicates whether the value is a known member of the AIRunVoteRequestVote enum.
+func (e AIRunVoteRequestVote) Valid() bool {
+	switch e {
+	case AIRunVoteRequestVoteAi:
+		return true
+	case AIRunVoteRequestVoteRegular:
+		return true
+	case AIRunVoteRequestVoteSame:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for AdminMetricsStatus.
 const (
@@ -765,6 +883,124 @@ func (e PatchMySettingsJSONBodyTheme) Valid() bool {
 	}
 }
 
+// AIRunAIItem Job text is third-party text; show it only as data.
+type AIRunAIItem struct {
+	Company string             `json:"company"`
+	Concern *string            `json:"concern,omitempty"`
+	JobId   openapi_types.UUID `json:"job_id"`
+	Reason  string             `json:"reason"`
+
+	// Source The attribution object required on every job-shaped payload returned anywhere in the system (ARCHITECTURE §11, data-model.md §4, charter: 'always disclose the source'). All five fields are required and additionalProperties is false, so a payload either discloses a complete source or fails validation — there is no partially-attributed job. This object states the publisher's facts only; our own ranking assessment lives in the separate analysis.v1 schema and is never merged in here, which is what makes the attribution guardrail checkable by a validator rather than left to convention (internal/schema/source_contract_test.go).
+	Source Source `json:"source"`
+	Title  string `json:"title"`
+}
+
+// AIRunCVResult defines model for AIRunCVResult.
+type AIRunCVResult struct {
+	// Contact Contact details extracted from a CV. Returned in the HTTP response of the CV-reading endpoint ONLY and never persisted server-side (ARCHITECTURE §5.1, §14.1, §14.4; charter: 'never store ... contact details ... contact details are only returned to the browser'). There is deliberately no database table for this shape — data-model.md's schema table (§3) lists it with 'nothing' in the Persisted column, so its absence from the data model reads as a design decision, not an oversight. The browser is the only place this data is kept after the response (encrypted in IndexedDB, ARCHITECTURE §14.4); it is never sent back to the API except inside that one response.
+	Contact Contact `json:"contact"`
+
+	// ProfileCvPart The CV half of profile.v1 that was saved; validated server-side against profile.v1.
+	ProfileCvPart map[string]any `json:"profile_cv_part"`
+}
+
+// AIRunCVState defines model for AIRunCVState.
+type AIRunCVState struct {
+	// CorrectionUntil End of the correction window.
+	CorrectionUntil *time.Time `json:"correction_until,omitempty"`
+
+	// NextUploadOn When the CV part may next be replaced.
+	NextUploadOn *openapi_types.Date `json:"next_upload_on,omitempty"`
+}
+
+// AIRunConsent defines model for AIRunConsent.
+type AIRunConsent struct {
+	CurrentTextVersion string `json:"current_text_version"`
+	Granted            bool   `json:"granted"`
+
+	// TextVersion The version the caller agreed to; absent when none.
+	TextVersion *string `json:"text_version,omitempty"`
+}
+
+// AIRunLatest defines model for AIRunLatest.
+type AIRunLatest struct {
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Month     string             `json:"month"`
+	Status    AIRunLatestStatus  `json:"status"`
+}
+
+// AIRunLatestStatus defines model for AIRunLatest.Status.
+type AIRunLatestStatus string
+
+// AIRunProcessor Who processes the CV, from the model's settings entry, for the consent card.
+type AIRunProcessor struct {
+	Hosts []struct {
+		Name string `json:"name"`
+	} `json:"hosts"`
+	Maker         string `json:"maker"`
+	RetentionCopy string `json:"retention_copy"`
+}
+
+// AIRunRegularItem Job text is third-party text; show it only as data.
+type AIRunRegularItem struct {
+	Company string             `json:"company"`
+	JobId   openapi_types.UUID `json:"job_id"`
+	Score   float64            `json:"score"`
+
+	// Source The attribution object required on every job-shaped payload returned anywhere in the system (ARCHITECTURE §11, data-model.md §4, charter: 'always disclose the source'). All five fields are required and additionalProperties is false, so a payload either discloses a complete source or fails validation — there is no partially-attributed job. This object states the publisher's facts only; our own ranking assessment lives in the separate analysis.v1 schema and is never merged in here, which is what makes the attribution guardrail checkable by a validator rather than left to convention (internal/schema/source_contract_test.go).
+	Source Source `json:"source"`
+	Title  string `json:"title"`
+}
+
+// AIRunResult defines model for AIRunResult.
+type AIRunResult struct {
+	Ai      []AIRunAIItem      `json:"ai"`
+	Regular []AIRunRegularItem `json:"regular"`
+	Status  AIRunResultStatus  `json:"status"`
+
+	// Vote The caller's vote on this ranking; absent when they have not voted.
+	Vote *AIRunResultVote `json:"vote,omitempty"`
+}
+
+// AIRunResultStatus defines model for AIRunResult.Status.
+type AIRunResultStatus string
+
+// AIRunResultVote The caller's vote on this ranking; absent when they have not voted.
+type AIRunResultVote string
+
+// AIRunStarted defines model for AIRunStarted.
+type AIRunStarted struct {
+	RankingId openapi_types.UUID `json:"ranking_id"`
+}
+
+// AIRunState defines model for AIRunState.
+type AIRunState struct {
+	Consent       AIRunConsent `json:"consent"`
+	Cv            AIRunCVState `json:"cv"`
+	LatestRanking *AIRunLatest `json:"latest_ranking,omitempty"`
+
+	// Limit Runs allowed per month. Absent means no per-user limit (an admin): the page shows no "of N", and this is never 0.
+	Limit *int `json:"limit,omitempty"`
+
+	// Processor Who processes the CV, from the model's settings entry, for the consent card.
+	Processor AIRunProcessor     `json:"processor"`
+	ResetsOn  openapi_types.Date `json:"resets_on"`
+	State     AIRunStateState    `json:"state"`
+	Used      int                `json:"used"`
+}
+
+// AIRunStateState defines model for AIRunState.State.
+type AIRunStateState string
+
+// AIRunVoteRequest defines model for AIRunVoteRequest.
+type AIRunVoteRequest struct {
+	Vote AIRunVoteRequestVote `json:"vote"`
+}
+
+// AIRunVoteRequestVote defines model for AIRunVoteRequest.Vote.
+type AIRunVoteRequestVote string
+
 // AddJobRequest defines model for AddJobRequest.
 type AddJobRequest struct {
 	Company  string  `json:"company"`
@@ -1018,6 +1254,15 @@ type ApplyKit struct {
 	OfficialUrl string        `json:"official_url"`
 	Questions   []KitQuestion `json:"questions"`
 	ToConfirm   []KitItem     `json:"to_confirm"`
+}
+
+// Contact Contact details extracted from a CV. Returned in the HTTP response of the CV-reading endpoint ONLY and never persisted server-side (ARCHITECTURE §5.1, §14.1, §14.4; charter: 'never store ... contact details ... contact details are only returned to the browser'). There is deliberately no database table for this shape — data-model.md's schema table (§3) lists it with 'nothing' in the Persisted column, so its absence from the data model reads as a design decision, not an oversight. The browser is the only place this data is kept after the response (encrypted in IndexedDB, ARCHITECTURE §14.4); it is never sent back to the API except inside that one response.
+type Contact struct {
+	City  *string              `json:"city,omitempty"`
+	Email *openapi_types.Email `json:"email,omitempty"`
+	Links *[]string            `json:"links,omitempty"`
+	Name  *string              `json:"name,omitempty"`
+	Phone *string              `json:"phone,omitempty"`
 }
 
 // DiscardReason Why the user discards a job (DECISIONS 2026-12-09). Required when the status is `discarded`, otherwise 400; ignored for any other status. The response `discard_reason` stays a free string so older stored text keeps reading.
@@ -1400,6 +1645,9 @@ type Limit = int
 // Locale defines model for Locale.
 type Locale = string
 
+// AIRunRefused The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type AIRunRefused = Error
+
 // AccountConflict The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type AccountConflict = Error
 
@@ -1474,6 +1722,12 @@ type AdminListUsersParamsStatus string
 type AdminSuggestUserEmailsParams struct {
 	// Q The email prefix, at least 2 characters after trimming (400 below that). Optional in the contract only so that a missing value is refused after sign-in, like a short one, and never ahead of it.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// ReadAIRunCVMultipartBody defines body for ReadAIRunCV for multipart/form-data ContentType.
+type ReadAIRunCVMultipartBody struct {
+	// File The CV
+	File openapi_types.File `json:"file"`
 }
 
 // ListJobsParams defines parameters for ListJobs.
@@ -1595,6 +1849,12 @@ type AdminBanUserJSONRequestBody = AdminUserReason
 // AdminUnbanUserJSONRequestBody defines body for AdminUnbanUser for application/json ContentType.
 type AdminUnbanUserJSONRequestBody = AdminUserReason
 
+// ReadAIRunCVMultipartRequestBody defines body for ReadAIRunCV for multipart/form-data ContentType.
+type ReadAIRunCVMultipartRequestBody ReadAIRunCVMultipartBody
+
+// VoteAIRunJSONRequestBody defines body for VoteAIRun for application/json ContentType.
+type VoteAIRunJSONRequestBody = AIRunVoteRequest
+
 // CreateJobReportJSONRequestBody defines body for CreateJobReport for application/json ContentType.
 type CreateJobReportJSONRequestBody = JobReportCreate
 
@@ -1660,6 +1920,27 @@ type ServerInterface interface {
 	// AdminUnbanUser Unban an account with a reason: it returns to the status it had before the ban. Revoked tokens stay revoked. Writes admin_audit (`user.unban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/unban)
 	AdminUnbanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetAIRunState The monthly AI run's state for the caller (F12).
+	// (GET /v1/ai-run)
+	GetAIRunState(w http.ResponseWriter, r *http.Request)
+	// StartAIRun Start this month's AI run on the saved profile (F12).
+	// (POST /v1/ai-run)
+	StartAIRun(w http.ResponseWriter, r *http.Request)
+	// WithdrawAIRunConsent Withdraw the AI run consent and delete the data kept for it.
+	// (DELETE /v1/ai-run/consent)
+	WithdrawAIRunConsent(w http.ResponseWriter, r *http.Request)
+	// GrantAIRunConsent Record the caller's consent to the AI run (one consent per purpose).
+	// (POST /v1/ai-run/consent)
+	GrantAIRunConsent(w http.ResponseWriter, r *http.Request)
+	// ReadAIRunCV Read a CV with AI and save its profile CV part (F12).
+	// (POST /v1/ai-run/cv)
+	ReadAIRunCV(w http.ResponseWriter, r *http.Request)
+	// GetAIRunResult A ranking's status and its two lists, regular and AI (F12).
+	// (GET /v1/ai-run/{id})
+	GetAIRunResult(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// VoteAIRun Say which list was better, regular, AI or the same.
+	// (PUT /v1/ai-run/{id}/vote)
+	VoteAIRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListJobs The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
 	// (GET /v1/jobs)
 	ListJobs(w http.ResponseWriter, r *http.Request, params ListJobsParams)
@@ -2028,6 +2309,128 @@ func (siw *ServerInterfaceWrapper) AdminUnbanUser(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminUnbanUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAIRunState operation middleware
+func (siw *ServerInterfaceWrapper) GetAIRunState(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAIRunState(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartAIRun operation middleware
+func (siw *ServerInterfaceWrapper) StartAIRun(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartAIRun(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawAIRunConsent operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawAIRunConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawAIRunConsent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrantAIRunConsent operation middleware
+func (siw *ServerInterfaceWrapper) GrantAIRunConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GrantAIRunConsent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadAIRunCV operation middleware
+func (siw *ServerInterfaceWrapper) ReadAIRunCV(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadAIRunCV(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAIRunResult operation middleware
+func (siw *ServerInterfaceWrapper) GetAIRunResult(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAIRunResult(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoteAIRun operation middleware
+func (siw *ServerInterfaceWrapper) VoteAIRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoteAIRun(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2996,6 +3399,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/jobs/{id}/status", wrapper.UpdateJobStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/jobs/{id}/apply-kit", wrapper.GetJobApplyKit)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/jobs/{id}/reports", wrapper.CreateJobReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai-run", wrapper.GetAIRunState)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ai-run", wrapper.StartAIRun)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/ai-run/consent", wrapper.WithdrawAIRunConsent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ai-run/consent", wrapper.GrantAIRunConsent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ai-run/cv", wrapper.ReadAIRunCV)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai-run/{id}", wrapper.GetAIRunResult)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ai-run/{id}/vote", wrapper.VoteAIRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users/suggest", wrapper.AdminSuggestUserEmails)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/ban", wrapper.AdminBanUser)
@@ -3008,6 +3418,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	return m
 }
+
+type AIRunRefusedJSONResponse Error
 
 type AccountConflictJSONResponse Error
 
@@ -4028,6 +4440,622 @@ func (response AdminUnbanUser409JSONResponse) VisitAdminUnbanUserResponse(w http
 type AdminUnbanUser503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response AdminUnbanUser503JSONResponse) VisitAdminUnbanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunStateRequestObject struct {
+}
+
+type GetAIRunStateResponseObject interface {
+	VisitGetAIRunStateResponse(w http.ResponseWriter) error
+}
+
+type GetAIRunState200JSONResponse AIRunState
+
+func (response GetAIRunState200JSONResponse) VisitGetAIRunStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunState401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAIRunState401JSONResponse) VisitGetAIRunStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunState403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response GetAIRunState403JSONResponse) VisitGetAIRunStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunState503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetAIRunState503JSONResponse) VisitGetAIRunStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAIRunRequestObject struct {
+}
+
+type StartAIRunResponseObject interface {
+	VisitStartAIRunResponse(w http.ResponseWriter) error
+}
+
+type StartAIRun202JSONResponse AIRunStarted
+
+func (response StartAIRun202JSONResponse) VisitStartAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAIRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartAIRun401JSONResponse) VisitStartAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAIRun403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response StartAIRun403JSONResponse) VisitStartAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAIRun409JSONResponse Error
+
+func (response StartAIRun409JSONResponse) VisitStartAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAIRun503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response StartAIRun503JSONResponse) VisitStartAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAIRunConsentRequestObject struct {
+}
+
+type WithdrawAIRunConsentResponseObject interface {
+	VisitWithdrawAIRunConsentResponse(w http.ResponseWriter) error
+}
+
+type WithdrawAIRunConsent204Response struct {
+}
+
+func (response WithdrawAIRunConsent204Response) VisitWithdrawAIRunConsentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WithdrawAIRunConsent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response WithdrawAIRunConsent401JSONResponse) VisitWithdrawAIRunConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAIRunConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response WithdrawAIRunConsent403JSONResponse) VisitWithdrawAIRunConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAIRunConsent503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response WithdrawAIRunConsent503JSONResponse) VisitWithdrawAIRunConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantAIRunConsentRequestObject struct {
+}
+
+type GrantAIRunConsentResponseObject interface {
+	VisitGrantAIRunConsentResponse(w http.ResponseWriter) error
+}
+
+type GrantAIRunConsent204Response struct {
+}
+
+func (response GrantAIRunConsent204Response) VisitGrantAIRunConsentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GrantAIRunConsent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GrantAIRunConsent401JSONResponse) VisitGrantAIRunConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantAIRunConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response GrantAIRunConsent403JSONResponse) VisitGrantAIRunConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantAIRunConsent503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GrantAIRunConsent503JSONResponse) VisitGrantAIRunConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAIRunCVRequestObject struct {
+	Body *multipart.Reader
+}
+
+type ReadAIRunCVResponseObject interface {
+	VisitReadAIRunCVResponse(w http.ResponseWriter) error
+}
+
+type ReadAIRunCV200JSONResponse AIRunCVResult
+
+func (response ReadAIRunCV200JSONResponse) VisitReadAIRunCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAIRunCV400JSONResponse Error
+
+func (response ReadAIRunCV400JSONResponse) VisitReadAIRunCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAIRunCV401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReadAIRunCV401JSONResponse) VisitReadAIRunCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAIRunCV403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response ReadAIRunCV403JSONResponse) VisitReadAIRunCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAIRunCV409JSONResponse Error
+
+func (response ReadAIRunCV409JSONResponse) VisitReadAIRunCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAIRunCV413JSONResponse Error
+
+func (response ReadAIRunCV413JSONResponse) VisitReadAIRunCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAIRunCV415JSONResponse Error
+
+func (response ReadAIRunCV415JSONResponse) VisitReadAIRunCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAIRunCV503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response ReadAIRunCV503JSONResponse) VisitReadAIRunCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunResultRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetAIRunResultResponseObject interface {
+	VisitGetAIRunResultResponse(w http.ResponseWriter) error
+}
+
+type GetAIRunResult200JSONResponse AIRunResult
+
+func (response GetAIRunResult200JSONResponse) VisitGetAIRunResultResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunResult401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAIRunResult401JSONResponse) VisitGetAIRunResultResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunResult403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response GetAIRunResult403JSONResponse) VisitGetAIRunResultResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunResult404JSONResponse Error
+
+func (response GetAIRunResult404JSONResponse) VisitGetAIRunResultResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIRunResult503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetAIRunResult503JSONResponse) VisitGetAIRunResultResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoteAIRunRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *VoteAIRunJSONRequestBody
+}
+
+type VoteAIRunResponseObject interface {
+	VisitVoteAIRunResponse(w http.ResponseWriter) error
+}
+
+type VoteAIRun204Response struct {
+}
+
+func (response VoteAIRun204Response) VisitVoteAIRunResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type VoteAIRun400JSONResponse Error
+
+func (response VoteAIRun400JSONResponse) VisitVoteAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoteAIRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response VoteAIRun401JSONResponse) VisitVoteAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoteAIRun403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response VoteAIRun403JSONResponse) VisitVoteAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoteAIRun404JSONResponse Error
+
+func (response VoteAIRun404JSONResponse) VisitVoteAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoteAIRun503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response VoteAIRun503JSONResponse) VisitVoteAIRunResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6271,6 +7299,27 @@ type StrictServerInterface interface {
 	// AdminUnbanUser Unban an account with a reason: it returns to the status it had before the ban. Revoked tokens stay revoked. Writes admin_audit (`user.unban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/unban)
 	AdminUnbanUser(ctx context.Context, request AdminUnbanUserRequestObject) (AdminUnbanUserResponseObject, error)
+	// GetAIRunState The monthly AI run's state for the caller (F12).
+	// (GET /v1/ai-run)
+	GetAIRunState(ctx context.Context, request GetAIRunStateRequestObject) (GetAIRunStateResponseObject, error)
+	// StartAIRun Start this month's AI run on the saved profile (F12).
+	// (POST /v1/ai-run)
+	StartAIRun(ctx context.Context, request StartAIRunRequestObject) (StartAIRunResponseObject, error)
+	// WithdrawAIRunConsent Withdraw the AI run consent and delete the data kept for it.
+	// (DELETE /v1/ai-run/consent)
+	WithdrawAIRunConsent(ctx context.Context, request WithdrawAIRunConsentRequestObject) (WithdrawAIRunConsentResponseObject, error)
+	// GrantAIRunConsent Record the caller's consent to the AI run (one consent per purpose).
+	// (POST /v1/ai-run/consent)
+	GrantAIRunConsent(ctx context.Context, request GrantAIRunConsentRequestObject) (GrantAIRunConsentResponseObject, error)
+	// ReadAIRunCV Read a CV with AI and save its profile CV part (F12).
+	// (POST /v1/ai-run/cv)
+	ReadAIRunCV(ctx context.Context, request ReadAIRunCVRequestObject) (ReadAIRunCVResponseObject, error)
+	// GetAIRunResult A ranking's status and its two lists, regular and AI (F12).
+	// (GET /v1/ai-run/{id})
+	GetAIRunResult(ctx context.Context, request GetAIRunResultRequestObject) (GetAIRunResultResponseObject, error)
+	// VoteAIRun Say which list was better, regular, AI or the same.
+	// (PUT /v1/ai-run/{id}/vote)
+	VoteAIRun(ctx context.Context, request VoteAIRunRequestObject) (VoteAIRunResponseObject, error)
 	// ListJobs The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
 	// (GET /v1/jobs)
 	ListJobs(ctx context.Context, request ListJobsRequestObject) (ListJobsResponseObject, error)
@@ -6688,6 +7737,192 @@ func (sh *strictHandler) AdminUnbanUser(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminUnbanUserResponseObject); ok {
 		if err := validResponse.VisitAdminUnbanUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAIRunState operation middleware
+func (sh *strictHandler) GetAIRunState(w http.ResponseWriter, r *http.Request) {
+	var request GetAIRunStateRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAIRunState(ctx, request.(GetAIRunStateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAIRunState")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAIRunStateResponseObject); ok {
+		if err := validResponse.VisitGetAIRunStateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartAIRun operation middleware
+func (sh *strictHandler) StartAIRun(w http.ResponseWriter, r *http.Request) {
+	var request StartAIRunRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartAIRun(ctx, request.(StartAIRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartAIRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartAIRunResponseObject); ok {
+		if err := validResponse.VisitStartAIRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawAIRunConsent operation middleware
+func (sh *strictHandler) WithdrawAIRunConsent(w http.ResponseWriter, r *http.Request) {
+	var request WithdrawAIRunConsentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WithdrawAIRunConsent(ctx, request.(WithdrawAIRunConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawAIRunConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawAIRunConsentResponseObject); ok {
+		if err := validResponse.VisitWithdrawAIRunConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GrantAIRunConsent operation middleware
+func (sh *strictHandler) GrantAIRunConsent(w http.ResponseWriter, r *http.Request) {
+	var request GrantAIRunConsentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GrantAIRunConsent(ctx, request.(GrantAIRunConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GrantAIRunConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GrantAIRunConsentResponseObject); ok {
+		if err := validResponse.VisitGrantAIRunConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadAIRunCV operation middleware
+func (sh *strictHandler) ReadAIRunCV(w http.ResponseWriter, r *http.Request) {
+	var request ReadAIRunCVRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadAIRunCV(ctx, request.(ReadAIRunCVRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadAIRunCV")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadAIRunCVResponseObject); ok {
+		if err := validResponse.VisitReadAIRunCVResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAIRunResult operation middleware
+func (sh *strictHandler) GetAIRunResult(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetAIRunResultRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAIRunResult(ctx, request.(GetAIRunResultRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAIRunResult")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAIRunResultResponseObject); ok {
+		if err := validResponse.VisitGetAIRunResultResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoteAIRun operation middleware
+func (sh *strictHandler) VoteAIRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request VoteAIRunRequestObject
+
+	request.Id = id
+
+	var body VoteAIRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoteAIRun(ctx, request.(VoteAIRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoteAIRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoteAIRunResponseObject); ok {
+		if err := validResponse.VisitVoteAIRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

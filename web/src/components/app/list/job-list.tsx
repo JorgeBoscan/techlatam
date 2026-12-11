@@ -122,6 +122,7 @@ export function JobList({
     setSort,
     setFilters,
     body,
+    aiLink: uiState.kind === "populated",
   };
 
   return isPhone ? <PhoneLayout {...layoutProps} /> : <DesktopLayout {...layoutProps} />;

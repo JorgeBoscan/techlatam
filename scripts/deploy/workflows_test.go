@@ -173,7 +173,8 @@ func deployJob(t testing.TB, w workflowFile) jobDef {
 	return j
 }
 
-// expand replaces ${{ vars.X }}, ${{ env.X }}, ${{ github.run_id }} and ${{ runner.temp }}; any
+// expand replaces ${{ vars.X }}, ${{ env.X }}, ${{ secrets.X }} (empty: no credential in a test),
+// ${{ github.run_id }} and ${{ runner.temp }}; any
 // other expression fails the test, so a step cannot hide behind one.
 func expand(t testing.TB, in string, vars, env map[string]string) string {
 	t.Helper()
@@ -188,6 +189,8 @@ func expand(t testing.TB, in string, vars, env map[string]string) string {
 			return "VAR[" + name + "]"
 		case strings.HasPrefix(expr, "env."):
 			return env[strings.TrimPrefix(expr, "env.")]
+		case strings.HasPrefix(expr, "secrets."):
+			return ""
 		case expr == "github.run_id":
 			return "1"
 		case expr == "runner.temp":

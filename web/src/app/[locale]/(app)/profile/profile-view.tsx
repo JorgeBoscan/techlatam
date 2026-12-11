@@ -13,7 +13,12 @@ import {
 } from "@/components/app/forms/form-kit";
 import { PreferencesFields } from "@/components/app/forms/preferences-fields";
 import type { Profile } from "@/components/app/forms/profile-document";
-import { ConnectLinkCard, MethodPicker, type ProfileMethod } from "@/components/app/forms/profile-methods";
+import {
+  ConnectLinkCard,
+  MethodPicker,
+  type ProfileMethod,
+  UploadLinkCard,
+} from "@/components/app/forms/profile-methods";
 import { actionClass, EmptyCard } from "@/components/app/list/empty-states/empty-card";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
@@ -244,10 +249,11 @@ export function ProfileView({ locale }: { readonly locale: Locale }): ReactEleme
       <h1 className={PAGE_TITLE_CLASSES}>{t(locale, "onboarding", "profilePage.title")}</h1>
       <StatusBanner locale={locale} form={form} />
       {/* v0-31 (maintainer): onboarding step 1's method tabs, the same component, and one card for the chosen one. */}
-      <MethodPicker locale={locale} groupId={methodGroupId} method={method} onChange={setMethod} />
+      <MethodPicker locale={locale} groupId={methodGroupId} method={method} onChange={setMethod} uploadEnabled />
       {method === "form" && <CvCard locale={locale} state={form.state} onChange={form.handleChange} />}
       {method === "paste" && <ProfilePaste locale={locale} onApply={loadPasted} />}
       {method === "connect" && <ConnectLinkCard locale={locale} />}
+      {method === "upload" && <UploadLinkCard locale={locale} />}
       {/* Onboarding step 2's fields and wording; its title and lead head the card. */}
       <FormCard className="flex flex-col gap-4">
         <h2 className={CARD_HEADING}>{t(locale, "onboarding", "preferences.heading")}</h2>

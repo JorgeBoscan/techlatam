@@ -23,6 +23,8 @@ var outboundAllowlist = map[string]string{
 	"internal/source":          "source adapters fetch from configured source hosts (ARCHITECTURE §11)",
 	"internal/auth/cognito":    "sign-in fetches Cognito's public signing keys from the one configured pool address",
 	"internal/settings/github": "the settings refresh: the one configured data repo on api.github.com",
+	"internal/platform/openrouter": "the monthly AI run (F12): the one OpenRouter address, zero data retention, " +
+		"host allowlist; the key and the host come from configuration, never from a request",
 }
 
 // outboundCalls are the net/http names that start an outbound request.

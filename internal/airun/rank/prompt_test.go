@@ -1,0 +1,107 @@
+package rank_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/JorgeBoscan/techlatam/internal/airun/rank"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+)
+
+// The schema sent to the provider (strict mode: everything required, no formats) lists the same item fields as
+// ai_ranking.v1, so the two cannot drift apart.
+func TestProviderSchema_MatchesAIRankingV1(t *testing.T) {
+	var provider struct {
+		Properties struct {
+			Items struct {
+				Items struct {
+					Properties map[string]any `json:"properties"`
+					Required   []string       `json:"required"`
+				} `json:"items"`
+			} `json:"items"`
+		} `json:"properties"`
+	}
+
+	if err := json.Unmarshal(rank.ProviderSchema(), &provider); err != nil {
+		t.Fatal(err)
+	}
+
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	id := uuid.NewString()
+	// Every field the provider schema lists is accepted by ai_ranking.v1, and the required ones are exactly the fields.
+	sampleItem := map[string]any{"job_id": id, "reason": "r", "concern": "c", "confidence": 0.5}
+	sample := map[string]any{"items": []any{sampleItem}}
+	if err = v.Validate("ai_ranking.v1", sample); err != nil {
+		t.Fatalf("the sample is not an ai_ranking.v1: %v", err)
+	}
+
+	item := provider.Properties.Items.Items
+	if len(item.Properties) != 4 || len(item.Required) != 4 {
+		t.Errorf("provider item fields = %d required = %d, want 4 and 4", len(item.Properties), len(item.Required))
+	}
+
+	for name := range item.Properties {
+		if _, ok := sampleItem[name]; !ok {
+			t.Errorf("provider field %q is not an ai_ranking.v1 field", name)
+		}
+	}
+}
+
+func TestValidateOutput(t *testing.T) {
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a, b := uuid.New(), uuid.New()
+	input := []uuid.UUID{a, b}
+	item := func(id uuid.UUID, extra string) string {
+		return `{"job_id":"` + id.String() + `","reason":"why","concern":"` + extra + `","confidence":0.7}`
+	}
+
+	good, err := rank.ValidateOutput(v, json.RawMessage(`{"items":[`+item(b, "")+`,`+item(a, "careful")+`]}`), input)
+	if err != nil {
+		t.Fatalf("a valid answer was refused: %v", err)
+	}
+
+	var stored struct{ Items []map[string]any }
+	if err = json.Unmarshal(
+		good,
+		&stored,
+	); err != nil || len(stored.Items) != 2 ||
+		stored.Items[0]["job_id"] != b.String() {
+		t.Fatalf("stored = %s", good)
+	}
+
+	if _, has := stored.Items[0]["concern"]; has {
+		t.Error("an empty concern is stored")
+	}
+
+	long := make([]byte, 301)
+	for i := range long {
+		long[i] = 'x'
+	}
+
+	for name, raw := range map[string]string{
+		"not JSON":           `nope`,
+		"no items":           `{"items":[]}`,
+		"a job not in input": `{"items":[` + item(uuid.New(), "") + `]}`,
+		"the same job twice": `{"items":[` + item(a, "") + `,` + item(a, "") + `]}`,
+		"an extra field":     `{"items":[{"job_id":"` + a.String() + `","reason":"r","confidence":0.5,"score":9}]}`,
+		"no confidence":      `{"items":[{"job_id":"` + a.String() + `","reason":"r"}]}`,
+		"confidence above 1": `{"items":[{"job_id":"` + a.String() + `","reason":"r","confidence":1.5}]}`,
+		"a reason too long": `{"items":[{"job_id":"` + a.String() + `","reason":"` + string(long) +
+			`","confidence":0.5}]}`,
+		"a non-uuid id": `{"items":[{"job_id":"abc","reason":"r","confidence":0.5}]}`,
+	} {
+		if _, err = rank.ValidateOutput(v, json.RawMessage(raw), input); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}

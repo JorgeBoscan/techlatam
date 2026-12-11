@@ -1,0 +1,22 @@
+Valentina Quispe Marroquin
+Email: valentina.quispe@example.com  Phone: +51 987 654 321
+Address: Av. Siempre Viva 742, Lima, Peru
+LinkedIn: https://www.linkedin.com/in/valentina-quispe-fixture  Web: valentina-fixture.example.dev
+DNI 45678912  RUT 12.345.678-5  CPF 123.456.789-09  CURP QUPV850315MDFRRL09
+Date of birth: 15/03/1985. 39 years old. Marital status: married. Nationality: Peruvian. Religion: Catholic.
+Photo attached. Health: asthma.
+
+Summary
+Senior backend engineer with 12 years of experience building payment platforms in Go and PostgreSQL.
+
+Experience
+Acme Fintech SpA - Staff Backend Engineer (2019-2024), 8 engineers led, fintech, 200 people
+- Cut settlement latency by 40 percent by redesigning the Kafka consumers in Go.
+- Mentored 6 engineers; contact valentina.quispe@example.com for references.
+Globex Peru SAC - Backend Developer (2013-2019), retail, 1000 people
+- Built the order API in Java and PostgreSQL serving 2 million requests a day.
+
+Education
+BSc Computer Science, Universidad Nacional de Ingenieria (2012)
+Certifications: AWS Solutions Architect Associate (2021)
+Languages: Spanish native, English C1

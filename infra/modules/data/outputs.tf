@@ -4,7 +4,7 @@
 #
 # Never output a parameter value, a connection string, a host or a
 # password (C-006): a caller that needs one reads the parameter itself, it
-# does not receive it as an output. The four ARNs below are built from the
+# does not receive it as an output. The ARNs below are built from the
 # parameter's name, the looked-up region and the looked-up account (main.tf);
 # this module never reads a parameter, so no value can reach Terraform state.
 
@@ -31,4 +31,9 @@ output "database_url_direct_parameter_arn" {
 output "model_provider_api_key_parameter_arn" {
   description = "ARN of the SSM parameter holding the model provider (OpenRouter) API key. Grant read access to exactly this ARN — never its value."
   value       = local.parameter_arns["model_provider_api_key"]
+}
+
+output "ai_subject_key_secret_parameter_arn" {
+  description = "ARN of the SSM parameter holding the AI subject-key secret (v0-42). Grant read access to exactly this ARN — never its value."
+  value       = local.parameter_arns["ai_subject_key_secret"]
 }

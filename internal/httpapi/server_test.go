@@ -57,7 +57,9 @@ const openAPIPath = "../../api/openapi.yaml"
 //     GET /v1/admin/users, the long-standing stub, becomes real in the same mission.
 //   - 38 — POST /v1/admin/users/{id}/reset, the admin reset-account mission v0-30 (PRD F11, admin tools), approved
 //     with that mission's spec (maintainer brief of 2026-12-09).
-const approvedV0Operations = 38
+//   - 45 — the seven /v1/ai-run* operations, the AI ranking mission v0-42 (PRD F12), approved with that mission's
+//     spec; website session only.
+const approvedV0Operations = 45
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

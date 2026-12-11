@@ -105,6 +105,11 @@ variable "ingest_function_arn" {
   description = "ARN of WP04's ingest Lambda function. The deploy role may update and publish its code, nothing else."
 }
 
+variable "airank_function_arn" {
+  type        = string
+  description = "ARN of the airank Lambda function (the api artifact in ranking mode, v0-42). The deploy role may update and publish its code, nothing else."
+}
+
 variable "database_url_direct_parameter_arn" {
   type        = string
   description = "ARN of the SSM parameter holding the DIRECT, UNPOOLED Neon connection string — conventionally /techlatam/<env>/database_url_direct (research.md R7, corrected) — read by the migration step only, because transaction-mode pooling drops session-scoped state and breaks schema migrations. This is the ONLY parameter this role may read: the pooled connection string is deliberately not an input here, because the application reads it through its own execution role, never through this deploy role (iam.tf's \"ReadDeployParameters\" statement). This exact parameter name is a three-place coupling (this ARN, WP10's workflow, WP12's runbook); see iam.tf's \"ReadDeployParameters\" statement."

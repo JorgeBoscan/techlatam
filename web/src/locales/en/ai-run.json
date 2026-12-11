@@ -1,0 +1,123 @@
+{
+  "title": "Monthly AI run",
+  "subtitle": "Once a month: upload your CV to refresh your profile, and get an AI second opinion on your top matches.",
+  "pill": {
+    "limited": "Used this month: {used} of {limit} · resets {date}",
+    "unlimited": "Used this month: {used} · resets {date}"
+  },
+  "loading": "Loading your AI run…",
+  "loadError": "We couldn't load your AI run. Try again.",
+  "retry": "Try again",
+  "consent": {
+    "heading": "1. Your consent (first time only)",
+    "body": "Your CV is read once to build your profile. Processed by OpenRouter, a US company, through {hosts}, which may process it outside your country and do not keep it (zero data retention). techlatam never stores the file or your contact details; they stay on this device.",
+    "hostsFallback": "its hosting providers",
+    "checkbox": "I agree to my CV being processed this way",
+    "policy": "Read the privacy policy",
+    "error": "We couldn't save your consent. Try again."
+  },
+  "upload": {
+    "heading": "2. Upload your CV (optional)",
+    "drop": "Choose a file or drop it here",
+    "hint": "PDF, DOCX or TXT · up to 5 MB",
+    "chosen": "Chosen file: {name}",
+    "remove": "Remove file",
+    "help": "Skip this to run the AI ranking on your current profile. Remove sensitive data (photo, ID numbers, health) before uploading.",
+    "run": "Run this month's AI ranking",
+    "starting": "Starting…",
+    "needConsent": "Tick the consent above to run.",
+    "tooBig": "That file is over 5 MB. Choose a smaller one.",
+    "wrongType": "Use a PDF, DOCX or TXT file.",
+    "error": "Something went wrong. Try again."
+  },
+  "states": {
+    "used": {
+      "label": "Already used this month",
+      "title": "You've used this month's AI run",
+      "body": "Your next one is available on {date}. Your AI ranking from {rankedOn} is below.",
+      "bodyNoRanking": "Your next one is available on {date}.",
+      "action": "See my AI ranking"
+    },
+    "paused": {
+      "label": "Monthly AI budget spent",
+      "title": "AI features are paused until next month",
+      "body": "The free AI budget for everyone has been used. Your regular ranking still works, and you can still edit your profile by hand.",
+      "action": "Edit profile"
+    },
+    "cooldown": {
+      "label": "CV upload not available yet",
+      "title": "You can upload a new CV on {date}",
+      "body": "Your CV part can be replaced once every 30 days. You can still run the AI ranking on your current profile.",
+      "action": "Run on current profile"
+    },
+    "correction": {
+      "label": "Correction window open",
+      "title": "Check what we read from your CV",
+      "body": "Until {until} you can fix mistakes in your profile without waiting 30 days.",
+      "action": "Review profile"
+    },
+    "unreadable": {
+      "label": "Something went wrong",
+      "title": "We couldn't read your CV",
+      "body": "The file may be scanned or protected. Your monthly run was not used. Try a text-based PDF or DOCX.",
+      "action": "Try again"
+    },
+    "failed": {
+      "label": "Something went wrong",
+      "title": "We couldn't finish your ranking",
+      "body": "Something failed while ranking your matches. Your monthly run was not used.",
+      "action": "Try again"
+    },
+    "running": {
+      "label": "Running",
+      "title": "Reading your CV and ranking your matches…",
+      "body": "This takes up to a minute. You can leave this page.",
+      "progress": "Progress"
+    },
+    "unavailable": {
+      "label": "Unavailable",
+      "title": "AI is unavailable right now, try again later",
+      "body": "Your monthly run was not used, and your regular ranking still works.",
+      "action": "Try again"
+    },
+    "noMatches": {
+      "label": "No matches yet",
+      "title": "No matches to rank yet",
+      "body": "There are no jobs matching your profile to rank right now. Check your profile, or come back after the next job update.",
+      "action": "Edit profile"
+    }
+  },
+  "results": {
+    "heading": "3. Results",
+    "regular": "Regular ranking",
+    "ai": "AI ranking",
+    "madeByAi": "Made by AI",
+    "score": "{company} · score {score}",
+    "why": "Why: {reason}",
+    "concern": "Concern: {concern}"
+  },
+  "vote": {
+    "question": "Which ranking is better for you?",
+    "regular": "Regular",
+    "ai": "AI",
+    "same": "About the same",
+    "error": "We couldn't save your vote. Try again."
+  },
+  "settings": {
+    "consentsHeading": "Consents",
+    "aiRunLabel": "Monthly AI run",
+    "aiRunBody": "Lets an AI provider read your CV once a month to build your profile and rank your top matches. Turning it off deletes your stored CV content.",
+    "aiRunError": "We couldn't change your consent. Try again.",
+    "deviceHeading": "Contact details on this device",
+    "deviceBody": "The contact details found in your CV stay in this browser, encrypted. They are never sent to techlatam.",
+    "sessionOnly": "Keep only for this session",
+    "forget": "Forget on this device",
+    "forgotten": "Your contact details were removed from this device."
+  },
+  "entry": {
+    "today": "See this month's AI ranking",
+    "profileHeading": "Upload CV",
+    "profileBody": "Part of the monthly AI run. The file is read once and discarded.",
+    "profileLink": "Upload CV"
+  }
+}

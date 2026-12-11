@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1240,6 +1241,105 @@ func TestLoad_AddedJobsLimits(t *testing.T) {
 				t.Fatalf("load() = %+v, %v; want daily %d, total %d", cfg, err, tc.wantDaily, tc.wantAll)
 			}
 		})
+	}
+}
+
+// --- The monthly AI run (v0-42) ---
+
+func TestLoad_AISecretsComeFromOnePlaceAndNeedTheSubjectKey(t *testing.T) {
+	cases := []struct {
+		name    string
+		env     map[string]string
+		wantErr string
+	}{
+		{"nothing set is fine: AI is off", nil, ""},
+		{"local values", map[string]string{"AI_PROVIDER_API_KEY": "k", "AI_SUBJECT_KEY_SECRET": "s"}, ""},
+		{"AWS parameter names", map[string]string{
+			"AI_PROVIDER_API_KEY_PARAMETER": "/t/key", "AI_SUBJECT_KEY_SECRET_PARAMETER": "/t/subject"}, ""},
+		{
+			"AWS parameter ARNs, and an empty key parameter means no AI key",
+			map[string]string{ //nolint:gosec // fake parameter ARNs, not credentials
+				"AI_PROVIDER_API_KEY_PARAMETER":   "",
+				"AI_SUBJECT_KEY_SECRET_PARAMETER": "arn:aws:ssm:us-east-2:000000000000:parameter/t/ai_subject",
+			},
+			"",
+		},
+		{"a key with no subject secret", map[string]string{"AI_PROVIDER_API_KEY": "k"}, "AI_SUBJECT_KEY_SECRET"},
+		{"a key parameter with no subject secret", map[string]string{"AI_PROVIDER_API_KEY_PARAMETER": "/t/key"},
+			"AI_SUBJECT_KEY_SECRET"},
+		{
+			"key and its parameter",
+			map[string]string{"AI_PROVIDER_API_KEY": "k", "AI_PROVIDER_API_KEY_PARAMETER": "/t/key",
+				"AI_SUBJECT_KEY_SECRET": "s"},
+			"AI_PROVIDER_API_KEY and AI_PROVIDER_API_KEY_PARAMETER",
+		},
+		{"subject secret and its parameter", map[string]string{"AI_SUBJECT_KEY_SECRET": "s",
+			"AI_SUBJECT_KEY_SECRET_PARAMETER": "/t/s"}, "AI_SUBJECT_KEY_SECRET and AI_SUBJECT_KEY_SECRET_PARAMETER"},
+		{"a parameter name with a space", map[string]string{"AI_PROVIDER_API_KEY_PARAMETER": "a b",
+			"AI_SUBJECT_KEY_SECRET": "s"}, "AI_PROVIDER_API_KEY_PARAMETER"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validEnv()
+			delete(m, "AI_PROVIDER_API_KEY")
+			maps.Copy(m, tc.env)
+
+			cfg, err := load(getenvFrom(m), alwaysExists)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("load() = %v", err)
+				}
+
+				return
+			}
+
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("load() = %v, %v; want an error containing %q", cfg, err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestLoad_AIRunDefaultsAndBounds(t *testing.T) {
+	cfg, err := load(getenvFrom(validEnv()), alwaysExists)
+	if err != nil || cfg.AICallTimeout != 12*time.Second || cfg.AIRankTimeout != 45*time.Second ||
+		cfg.AIRunsPerMonth != 1 || cfg.AIRankFunctionName != "" {
+		t.Fatalf("defaults = %+v, %v", cfg, err)
+	}
+
+	m := validEnv()
+	m["AI_RUNS_PER_MONTH"] = "3"
+	m["AI_CALL_TIMEOUT_SECONDS"] = "20"
+	m["AI_RANK_TIMEOUT_SECONDS"] = "60"
+	m["AIRANK_FUNCTION_NAME"] = "techlatam-dev-airank"
+
+	if cfg, err = load(getenvFrom(m), alwaysExists); err != nil || cfg.AIRunsPerMonth != 3 ||
+		cfg.AICallTimeout != 20*time.Second || cfg.AIRankTimeout != time.Minute ||
+		cfg.AIRankFunctionName != "techlatam-dev-airank" {
+		t.Fatalf("set = %+v, %v", cfg, err)
+	}
+
+	for key, bad := range map[string]string{"AI_RUNS_PER_MONTH": "0", "AI_CALL_TIMEOUT_SECONDS": "101",
+		"AI_RANK_TIMEOUT_SECONDS": "x", "AIRANK_FUNCTION_NAME": "bad name"} {
+		m = validEnv()
+		m[key] = bad
+
+		if _, err = load(getenvFrom(m), alwaysExists); err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("%s=%q: load() = %v, want an error naming the key", key, bad, err)
+		}
+	}
+}
+
+func TestConfigString_NeverPrintsTheAISecrets(t *testing.T) {
+	cfg := &Config{AIProviderAPIKey: "fake-key-value", //nolint:gosec // fake values, not credentials
+		AISubjectKeySecret:        "fake-subject-value",
+		AIProviderAPIKeyParameter: "/t/key"}
+
+	out := cfg.String()
+	for _, secret := range []string{"fake-key-value", "fake-subject-value"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("String() prints a secret: %s", out)
+		}
 	}
 }
 

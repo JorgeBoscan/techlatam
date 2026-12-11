@@ -21,8 +21,12 @@ var (
 // Claims is what a Verifier extracts from a bearer token. It holds an email,
 // so it never prints: String and LogValue both answer "Claims{redacted}".
 type Claims struct {
-	Subject       string
-	Username      string // cognito:username, what the identity provider's delete call needs; may be empty
+	Subject  string
+	Username string // cognito:username, what the identity provider's delete call needs; may be empty
+	// ExternalID is the person's id at the sign-in provider (the Google account id, from the ID token's identities
+	// claim, or `Google_<id>` in cognito:username), or the dev subject in dev mode. The monthly AI run keys its
+	// allowance on an HMAC of it (FR-017). Empty when the provider gave none. Never logged or stored as is.
+	ExternalID    string
 	Email         string
 	EmailVerified bool
 	Groups        []string

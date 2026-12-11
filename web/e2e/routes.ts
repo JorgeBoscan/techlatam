@@ -76,6 +76,8 @@ export const ROUTES: Route[] = [
   // The consent page; with no request id it shows its "link no longer valid" state.
   { path: "/oauth", access: "app" },
   { path: "/profile", access: "app" },
+  // The monthly AI run (v0-42, F12): the stand-in's default scenario shows consent given and the upload card.
+  { path: "/ai-run", access: "app" },
   { path: "/settings", access: "app" },
   // The add-a-job dialog (F18); `?from=` only says where it returns to.
   { path: "/add-job?from=today", access: "app" },

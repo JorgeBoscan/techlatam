@@ -1,0 +1,137 @@
+"use client";
+
+import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { apiClient, ApiError } from "@/lib/api-client";
+import { contactStore } from "@/lib/contact-store";
+import type { components } from "@/types/api";
+
+export type AIRunState = components["schemas"]["AIRunState"];
+export type AIRunResult = components["schemas"]["AIRunResult"];
+export type AIRunVote = components["schemas"]["AIRunVoteRequest"]["vote"];
+
+export const aiRunKeys = {
+  all: ["ai-run"] as const,
+  state: () => [...aiRunKeys.all, "state"] as const,
+  result: (id: string) => [...aiRunKeys.all, "result", id] as const,
+};
+
+/** Consent counts only for the text version in force now: a new version asks again. */
+export function consentIsCurrent(state: AIRunState): boolean {
+  return state.consent.granted && state.consent.text_version === state.consent.current_text_version;
+}
+
+const POLL_START_MS = 3000;
+const POLL_FACTOR = 1.5;
+const POLL_MAX_MS = 10_000;
+
+/**
+ * How long to wait before asking again: 3 s, then a little longer each time (3, 4.5, 6.75, then 10 s at most), and never
+ * once the ranking is `done` or `failed` (0, which TanStack Query reads as "stop"). `polls` is how many answers came
+ * back so far.
+ */
+export function nextPollDelay(status: AIRunResult["status"] | undefined, polls: number): number {
+  if (status === "done" || status === "failed") return 0;
+  return Math.min(POLL_START_MS * POLL_FACTOR ** Math.max(polls - 1, 0), POLL_MAX_MS);
+}
+
+/** An answer from the server (a refusal) is final; only a network failure or a 5xx is worth one more try. */
+function retryState(failureCount: number, error: Error): boolean {
+  return !(error instanceof ApiError && error.status < 500) && failureCount < 2;
+}
+
+/** `GET /v1/ai-run`: always fresh (a run can finish while the page sits open), never retried on a refusal. */
+export function useAIRunState(): UseQueryResult<AIRunState> {
+  return useQuery({
+    queryKey: aiRunKeys.state(),
+    queryFn: () => apiClient.request("/v1/ai-run", "get"),
+    staleTime: 0,
+    retry: retryState,
+  });
+}
+
+/** `GET /v1/ai-run/{id}`: polls with backoff while the ranking runs. Without an id it asks nothing. */
+export function useAIRunResult(id: string | undefined): UseQueryResult<AIRunResult> {
+  return useQuery({
+    queryKey: aiRunKeys.result(id ?? ""),
+    queryFn: () => apiClient.request("/v1/ai-run/{id}", "get", { params: { path: { id: id ?? "" } } }),
+    enabled: id !== undefined,
+    staleTime: 0,
+    retry: retryState,
+    refetchInterval: (query) =>
+      query.state.status === "error" ? 0 : nextPollDelay(query.state.data?.status, query.state.dataUpdateCount),
+  });
+}
+
+function useInvalidateState(): () => void {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: aiRunKeys.state() });
+  };
+}
+
+export function useGrantConsent(): UseMutationResult<undefined, Error, void> {
+  const invalidate = useInvalidateState();
+  return useMutation({
+    mutationFn: () => apiClient.request("/v1/ai-run/consent", "post"),
+    onSuccess: invalidate,
+  });
+}
+
+export function useWithdrawConsent(): UseMutationResult<undefined, Error, void> {
+  const invalidate = useInvalidateState();
+  return useMutation({
+    mutationFn: () => apiClient.request("/v1/ai-run/consent", "delete"),
+    onSuccess: invalidate,
+  });
+}
+
+/**
+ * Reads a CV (`POST /v1/ai-run/cv`). The response carries the contact details; they go straight into the device's
+ * encrypted store and nowhere else: not into the query cache (the mutation resolves with nothing), not into state, and
+ * never into a later request. A failure to store them does not fail the run: the CV part is saved either way.
+ */
+export function useReadCv(): UseMutationResult<void, Error, File> {
+  const invalidate = useInvalidateState();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      const { contact } = await apiClient.request("/v1/ai-run/cv", "post", { body: form });
+      try {
+        await contactStore().save(contact);
+      } catch {
+        // IndexedDB blocked (a private window, say): the contact is simply not kept on this device.
+      }
+    },
+    onSuccess: invalidate,
+    onError: invalidate,
+  });
+}
+
+/** `POST /v1/ai-run`: no body, ever; the CV part was saved by `useReadCv` and the server reads it from the profile. */
+export function useStartRun(): UseMutationResult<string, Error, void> {
+  const invalidate = useInvalidateState();
+  return useMutation({
+    mutationFn: async () => (await apiClient.request("/v1/ai-run", "post")).ranking_id,
+    onSuccess: invalidate,
+    onError: invalidate,
+  });
+}
+
+export function useVote(rankingId: string | undefined): UseMutationResult<void, Error, AIRunVote> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (vote: AIRunVote) => {
+      await apiClient.request("/v1/ai-run/{id}/vote", "put", {
+        params: { path: { id: rankingId ?? "" } },
+        body: { vote },
+      });
+    },
+    onSuccess: (_data, vote) => {
+      if (!rankingId) return;
+      queryClient.setQueryData<AIRunResult>(aiRunKeys.result(rankingId), (old) => (old ? { ...old, vote } : old));
+    },
+  });
+}

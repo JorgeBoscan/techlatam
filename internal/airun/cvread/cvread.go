@@ -1,0 +1,394 @@
+// Package cvread is the CV-reading part of the monthly AI run (F12): POST /v1/ai-run/cv. The CV is read in memory, its
+// text goes to the model once (twice at most), the answer is scrubbed and validated, and only the profile CV part and
+// cv_content.v1 are saved. The CV file, its text and the contact details are never stored and never logged; contact
+// goes into the HTTP response only.
+package cvread
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	_ "embed" // the prompt and the schema of the call
+
+	"github.com/JorgeBoscan/techlatam/internal/airun"
+	"github.com/JorgeBoscan/techlatam/internal/httpapi"
+	"github.com/JorgeBoscan/techlatam/internal/limits"
+	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+)
+
+// MaxFileBytes is the largest CV file accepted.
+const MaxFileBytes = 5 << 20
+
+// Defaults of Service.Total and Service.MinRetry (NFR-001: the API's upstream limit is 30 s).
+const (
+	defaultTotal    = 25 * time.Second
+	defaultMinRetry = 5 * time.Second
+)
+
+var (
+	_         airun.CVPart = (*Service)(nil)
+	errLedger              = errors.New("cvread: ledger")
+)
+
+//go:embed cv_read_system.txt
+var systemPrompt string
+
+//go:embed cv_read.schema.json
+var answerSchema json.RawMessage
+
+// Profiles is the profile service the CV part is saved through, so the correction window and the cooldown apply.
+type Profiles interface {
+	Get(ctx context.Context, userID uuid.UUID) (profile.Result, error)
+	PutCV(ctx context.Context, userID uuid.UUID, body json.RawMessage, src profile.Source) (profile.Result, error)
+}
+
+// Contents is where cv_content.v1 is kept (*store.Queries).
+type Contents interface {
+	UpsertCVContent(ctx context.Context, arg store.UpsertCVContentParams) error
+}
+
+// Service implements airun.CVPart.
+type Service struct {
+	Shared    airun.Shared
+	Profiles  Profiles
+	Policy    limits.Policy // the CV cooldown of each caller (ARCHITECTURE §16)
+	Contents  Contents
+	Validator *schema.Validator
+	Now       func() time.Time
+	// Total is the time the whole reading, retry included, may take; a retry starts only if MinRetry is left.
+	Total, MinRetry time.Duration
+}
+
+// ReadAIRunCV implements POST /v1/ai-run/cv.
+func (s *Service) ReadAIRunCV(
+	ctx context.Context, r httpapi.ReadAIRunCVRequestObject,
+) (httpapi.ReadAIRunCVResponseObject, error) {
+	user, ok := airun.UserFromContext(ctx)
+	if !ok {
+		return respond(http.StatusUnauthorized, "unauthorized", "Sign in to continue.", nil), nil
+	}
+
+	name, data, bad := readFile(r.Body)
+	if bad != nil {
+		return bad, nil
+	}
+
+	if bad = s.admit(ctx, user); bad != nil {
+		return bad, nil
+	}
+
+	text, err := Extract(name, data)
+	if err != nil {
+		if errors.Is(err, ErrUnsupported) {
+			return respond(http.StatusUnsupportedMediaType, "unsupported_type", "Upload a PDF, DOCX or TXT.", nil), nil
+		}
+
+		return respond(http.StatusUnsupportedMediaType, "unreadable_cv", "No text could be read.", nil), nil
+	}
+
+	res, bad := s.ask(ctx, user, text)
+	if bad != nil {
+		return bad, nil
+	}
+
+	return s.save(ctx, user, res), nil
+}
+
+// readFile reads the "file" part into memory, at most MaxFileBytes. The seam caps the whole body a little higher, so
+// this limit is the real one. Nothing is written to disk.
+func readFile(mr *multipart.Reader) (string, []byte, httpapi.ReadAIRunCVResponseObject) {
+	if mr == nil {
+		return "", nil, respond(http.StatusBadRequest, "invalid_request", "Send the CV as multipart form data.", nil)
+	}
+
+	for {
+		part, err := mr.NextPart()
+		if errors.Is(err, io.EOF) {
+			return "", nil, respond(http.StatusBadRequest, "invalid_request", "The form has no file field.", nil)
+		}
+
+		if err != nil {
+			return "", nil, readFailed(err)
+		}
+
+		if part.FormName() != "file" {
+			continue
+		}
+
+		data, err := io.ReadAll(io.LimitReader(part, MaxFileBytes+1))
+		if err != nil {
+			return "", nil, readFailed(err)
+		}
+
+		if len(data) > MaxFileBytes {
+			return "", nil, tooLarge()
+		}
+
+		return part.FileName(), data, nil
+	}
+}
+
+func readFailed(err error) httpapi.ReadAIRunCVResponseObject {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		return tooLarge()
+	}
+
+	return respond(http.StatusBadRequest, "invalid_request", "The form could not be read.", nil)
+}
+
+func tooLarge() httpapi.ReadAIRunCVResponseObject {
+	return respond(http.StatusRequestEntityTooLarge, "file_too_large", "The CV file is larger than 5 MB.", nil)
+}
+
+// admit runs the guards and the profile cooldown before any model call.
+func (s *Service) admit(ctx context.Context, user airun.User) httpapi.ReadAIRunCVResponseObject {
+	if err := s.Shared.Guards.Check(ctx, user, airun.PurposeCVRead); err != nil {
+		var refusal *airun.Refusal
+		if errors.As(err, &refusal) {
+			return refused(refusal.Reason, nil)
+		}
+
+		return refused("unavailable", nil) // the guards could not decide: refuse
+	}
+
+	next, blocked, err := s.cooldownEnds(ctx, user)
+	if err != nil {
+		return refused("unavailable", nil)
+	}
+
+	if blocked {
+		return refused("cv_cooldown", &next)
+	}
+
+	return nil
+}
+
+// cooldownEnds reports whether a CV-part change is blocked now, and until when. It follows the profile service's own
+// rule, including that an incomplete stored profile counts as having no CV yet.
+func (s *Service) cooldownEnds(ctx context.Context, user airun.User) (next time.Time, blocked bool, err error) {
+	if s.Policy.For(user.Admin).CVCooldown == 0 { // exempt through limits.Policy: no cooldown, no window
+		return time.Time{}, false, nil
+	}
+
+	res, err := s.Profiles.Get(ctx, user.ID)
+	if errors.Is(err, profile.ErrNotFound) {
+		return time.Time{}, false, nil
+	}
+
+	if err != nil {
+		return time.Time{}, false, err
+	}
+
+	st := profile.State{
+		HasCV: res.Dates.NextAllowed != nil, UploadedAt: res.Dates.UploadedAt,
+		CorrectionUntil: res.Dates.CorrectionUntil, NextAllowed: res.Dates.NextAllowed,
+	}
+	if len(profile.Missing(res.Profile)) > 0 {
+		st = profile.State{}
+	}
+
+	d := profile.Decide(s.now(), st, 0, 0)
+
+	return d.NextAllowed, !d.Allowed, nil
+}
+
+// ask calls the model, validating its answer, and retries once while enough time is left. Every attempt is recorded in
+// the ledger. A failure here uses no run: the ledger rows carry succeeded=false.
+func (s *Service) ask(ctx context.Context, user airun.User, text string) (result, httpapi.ReadAIRunCVResponseObject) {
+	total, minRetry := s.Total, s.MinRetry
+	if total == 0 {
+		total = defaultTotal
+	}
+
+	if minRetry == 0 {
+		minRetry = defaultMinRetry
+	}
+
+	deadline := s.now().Add(total)
+
+	for attempt := 0; attempt < 2; attempt++ {
+		remaining := deadline.Sub(s.now())
+		if (attempt > 0 && remaining < minRetry) || ctx.Err() != nil {
+			break
+		}
+
+		res, err := s.attempt(ctx, user, text, remaining)
+		if err == nil {
+			return res, nil
+		}
+
+		if errors.Is(err, errLedger) {
+			return result{}, refused("unavailable", nil)
+		}
+	}
+
+	slog.WarnContext(ctx, "cv read: no usable model answer") // no detail: nothing of the answer may reach the log
+
+	return result{}, refused("unavailable", nil)
+}
+
+// attempt is one model call, recorded whether or not its answer is usable.
+func (s *Service) attempt(ctx context.Context, user airun.User, text string, timeout time.Duration) (result, error) {
+	model := s.Shared.Model()
+
+	out, err := s.Shared.LLM.Complete(ctx, airun.CompletionRequest{
+		Model: model.ID, Hosts: model.Hosts, System: systemPrompt, Schema: answerSchema,
+		User: "<cv>\n" + cvTag.ReplaceAllString(text, " ") + "\n</cv>", Timeout: timeout,
+	})
+
+	var res result
+	if err == nil {
+		res, err = parse(out.JSON, s.Validator)
+	}
+
+	entry := airun.UsageEntry{
+		UserID: user.ID, Purpose: airun.PurposeCVRead, Model: model.ID, Usage: out.Usage, Succeeded: err == nil,
+	}
+	if recErr := s.Shared.Ledger.Record(ctx, entry); recErr != nil {
+		return result{}, errLedger
+	}
+
+	return res, err
+}
+
+// save stores the profile CV part and cv_content.v1 and answers with the CV part and the contact details.
+func (s *Service) save(ctx context.Context, user airun.User, res result) httpapi.ReadAIRunCVResponseObject {
+	ctx = profile.WithLimits(ctx, s.Policy.For(user.Admin))
+	saved, err := s.Profiles.PutCV(ctx, user.ID, res.profile, "")
+
+	var (
+		blocked    *profile.ErrBlocked
+		incomplete *profile.ErrIncomplete
+	)
+
+	switch {
+	case errors.As(err, &blocked):
+		next := blocked.NextAllowed
+
+		return refused("cv_cooldown", &next)
+	case errors.As(err, &incomplete):
+		return respond(http.StatusUnsupportedMediaType, "unreadable_cv", "The CV did not give a usable profile.", nil)
+	case err != nil:
+		return refused("unavailable", nil)
+	}
+
+	err = s.Contents.UpsertCVContent(ctx, store.UpsertCVContentParams{
+		UserID: pgtype.UUID{Bytes: user.ID, Valid: true}, ContentJson: res.cvContent, SchemaVersion: "cv_content.v1",
+	})
+	if err != nil {
+		return refused("unavailable", nil)
+	}
+
+	part, err := cvPartMap(saved.Profile.CV)
+	if err != nil {
+		return refused("unavailable", nil)
+	}
+
+	return httpapi.ReadAIRunCV200JSONResponse{ProfileCvPart: part, Contact: res.contact.response()}
+}
+
+func cvPartMap(cv profile.CV) (map[string]any, error) {
+	raw, err := json.Marshal(cv)
+	if err != nil {
+		return nil, err
+	}
+
+	var m map[string]any
+
+	return m, json.Unmarshal(raw, &m)
+}
+
+func (c contact) response() httpapi.Contact {
+	var out httpapi.Contact
+
+	set := func(dst **string, v string) {
+		if v != "" {
+			*dst = &v
+		}
+	}
+
+	set(&out.Name, c.Name)
+	set(&out.Phone, c.Phone)
+	set(&out.City, c.City)
+
+	if c.Email != "" {
+		e := openapi_types.Email(c.Email)
+		out.Email = &e
+	}
+
+	if len(c.Links) > 0 {
+		out.Links = &c.Links
+	}
+
+	return out
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+
+	return time.Now()
+}
+
+// refused maps an AI run reason (api/openapi.yaml AIRunRefused) to its status.
+func refused(reason string, next *time.Time) httpapi.ReadAIRunCVResponseObject {
+	status := http.StatusServiceUnavailable
+
+	switch reason {
+	case "used", "no_consent", "cv_cooldown", "forbidden":
+		status = http.StatusForbidden
+	case "running", "no_matches":
+		status = http.StatusConflict
+	case "unreadable_cv":
+		status = http.StatusUnsupportedMediaType
+	case "paused", "budget", "unavailable":
+	default:
+		reason = "unavailable"
+	}
+
+	return respond(status, reason, "The AI run could not start: "+reason+".", next)
+}
+
+// respond builds the typed response of one status. Messages are fixed text, never a value from the request.
+func respond(status int, code, message string, next *time.Time) httpapi.ReadAIRunCVResponseObject {
+	body := httpapi.Error{}
+	body.Error.Code, body.Error.Message = code, message
+
+	if next != nil {
+		at := next.UTC()
+		body.Error.NextAllowedAt = &at
+	}
+
+	switch status {
+	case http.StatusBadRequest:
+		return httpapi.ReadAIRunCV400JSONResponse(body)
+	case http.StatusUnauthorized:
+		return httpapi.ReadAIRunCV401JSONResponse{UnauthorizedJSONResponse: httpapi.UnauthorizedJSONResponse(body)}
+	case http.StatusForbidden:
+		return httpapi.ReadAIRunCV403JSONResponse{AIRunRefusedJSONResponse: httpapi.AIRunRefusedJSONResponse(body)}
+	case http.StatusConflict:
+		return httpapi.ReadAIRunCV409JSONResponse(body)
+	case http.StatusRequestEntityTooLarge:
+		return httpapi.ReadAIRunCV413JSONResponse(body)
+	case http.StatusUnsupportedMediaType:
+		return httpapi.ReadAIRunCV415JSONResponse(body)
+	default:
+		return httpapi.ReadAIRunCV503JSONResponse{
+			AuthUnavailableOrPausedJSONResponse: httpapi.AuthUnavailableOrPausedJSONResponse{Body: body},
+		}
+	}
+}

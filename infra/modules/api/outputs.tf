@@ -99,6 +99,16 @@ output "mcp_function_arn" {
   value       = aws_lambda_function.mcp.arn
 }
 
+output "airank_function_name" {
+  description = "Name of the airank Lambda function (the ranking mode of the api binary). The deploy workflow needs it to call update-function-code, like the api function."
+  value       = aws_lambda_function.airank.function_name
+}
+
+output "airank_function_arn" {
+  description = "ARN of the airank Lambda function, the one resource the api role may invoke."
+  value       = aws_lambda_function.airank.arn
+}
+
 # --- Final settings and policies, for the environment roots' tests -----------
 # A root test sees only module outputs, not the resources inside a module.
 # None carries a secret: a function's settings never hold a connection string
@@ -122,4 +132,19 @@ output "api_policy" {
 output "mcp_policy" {
   description = "The mcp role's policy as JSON text. Read by the environment roots' tests; contains ARNs only."
   value       = aws_iam_role_policy.mcp.policy
+}
+
+output "airank_environment_variables" {
+  description = "The airank function's final settings. Read by tests; contains no secret."
+  value       = aws_lambda_function.airank.environment[0].variables
+}
+
+output "airank_policy" {
+  description = "The airank role's policy as JSON text. Read by tests; contains ARNs only."
+  value       = aws_iam_role_policy.airank.policy
+}
+
+output "api_invoke_airank_policy" {
+  description = "The api role's invoke-airank policy as JSON text. Read by tests; contains one ARN."
+  value       = aws_iam_role_policy.api_invoke_airank.policy
 }

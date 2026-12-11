@@ -1,0 +1,102 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contact", "profile_cv_part", "cv_content"],
+  "properties": {
+    "contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "city": { "type": "string" },
+        "links": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "profile_cv_part": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role_families": { "type": "array", "items": { "type": "string" } },
+        "target_titles": { "type": "array", "items": { "type": "string" } },
+        "seniority": { "type": "string" },
+        "years_experience": { "type": "integer" },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "years": { "type": "integer" },
+              "level": { "type": "string" }
+            }
+          }
+        },
+        "leadership": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "people_managed": { "type": "integer" }, "years": { "type": "integer" } }
+        },
+        "domains": { "type": "array", "items": { "type": "string" } },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "level"],
+            "properties": {
+              "code": { "type": "string" },
+              "level": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1", "C2", "native"] }
+            }
+          }
+        }
+      }
+    },
+    "cv_content": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string" },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": { "type": "string" },
+              "company": { "type": "string" },
+              "industry": { "type": "string" },
+              "company_size": { "type": "string" },
+              "start_year": { "type": "integer" },
+              "duration_months": { "type": "integer" },
+              "bullets": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "education": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "degree": { "type": "string" },
+              "field": { "type": "string" },
+              "year": { "type": "integer" }
+            }
+          }
+        },
+        "certifications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": { "name": { "type": "string" }, "year": { "type": "integer" } }
+          }
+        }
+      }
+    }
+  }
+}

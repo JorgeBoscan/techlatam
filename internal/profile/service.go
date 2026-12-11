@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/JorgeBoscan/techlatam/internal/limits"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -64,6 +65,9 @@ type Service struct {
 	window   time.Duration
 }
 
+// limitsKey is the context key of WithLimits.
+type limitsKey struct{}
+
 // stored is a profile row as read, decoded.
 type stored struct {
 	cv        CV
@@ -100,6 +104,13 @@ func (e *ErrInvalid) Error() string { return "profile: invalid request" }
 func (e *ErrIncomplete) Error() string { return "profile: required fields are missing" }
 
 func (e *ErrBlocked) Error() string { return "profile: CV change not allowed yet" }
+
+// WithLimits makes the service apply the caller's CV cooldown and correction window (limits.Policy, ARCHITECTURE §16)
+// instead of its configured ones. A zero CVCooldown exempts the caller: stored dates are ignored too. Callers that
+// attach nothing get the configured values.
+func WithLimits(ctx context.Context, l limits.Limits) context.Context {
+	return context.WithValue(ctx, limitsKey{}, l)
+}
 
 // NewService builds a Service. cooldown and window come from configuration.
 func NewService(db DB, v *schema.Validator, cooldown, window time.Duration) *Service {
@@ -285,7 +296,7 @@ func canonicalizeClosedLists(cv CV, pr Prefs) (CV, Prefs) {
 }
 
 // decide applies the 30-day rule to the CV part the caller wants to save.
-func (s *Service) decide(st stored, cv CV, keepOnBlock bool) (outcome, error) {
+func (s *Service) decide(ctx context.Context, st stored, cv CV, keepOnBlock bool) (outcome, error) {
 	cv.Schema = SchemaVersion
 	out := outcome{cv: cv, cvRaw: st.cvRaw, dates: st.dates}
 
@@ -302,7 +313,17 @@ func (s *Service) decide(st stored, cv CV, keepOnBlock bool) (outcome, error) {
 		state = State{}
 	}
 
-	d := Decide(now, state, s.cooldown, s.window)
+	cooldown, window := s.cooldown, s.window
+
+	if l, ok := ctx.Value(limitsKey{}).(limits.Limits); ok {
+		cooldown, window = l.CVCooldown, l.CVCorrectionWindow
+
+		if cooldown == 0 { // exempt (limits.Policy): the stored dates do not apply
+			state = State{}
+		}
+	}
+
+	d := Decide(now, state, cooldown, window)
 
 	switch {
 	case !d.Allowed && !keepOnBlock:
@@ -324,7 +345,7 @@ func (s *Service) decide(st stored, cv CV, keepOnBlock bool) (outcome, error) {
 func (s *Service) save(
 	ctx context.Context, q *store.Queries, userID uuid.UUID, st stored, cv CV, pr Prefs, o saveOpts,
 ) (Result, error) {
-	out, err := s.decide(st, cv, o.keepOnBlock)
+	out, err := s.decide(ctx, st, cv, o.keepOnBlock)
 	if err != nil {
 		return Result{}, err
 	}

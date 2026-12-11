@@ -7,7 +7,7 @@ import type * as Navigation from "next/navigation";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
+import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 
 import { NoNewMatches } from "./empty-states/no-new-matches";
 import { JobList } from "./job-list";
@@ -293,9 +293,37 @@ describe("the add-a-job entry points (Today.dc.html, F18)", () => {
     expect(link.parentElement).toBe(screen.getByRole("heading", { level: 1 }).parentElement?.parentElement);
   });
 
-  it("never offers the AI ranking link (F12, not this mission)", async () => {
+  // Today.dc.html:57-58 (v0-42, FR-014): the link to the monthly AI run, with a populated list and never on an empty state.
+  it("desktop: the AI ranking link ends the tab row, pushed right (margin-left: auto)", async () => {
     renderList(false);
     await loaded();
-    expect(screen.queryByText(/AI ranking/i)).toBeNull();
+
+    const link = screen.getByRole("link", { name: "See this month's AI ranking" });
+    expect(link.getAttribute("href")).toBe("/en/ai-run");
+    expect(link.className).toContain("ml-auto");
+    expect(link.parentElement?.contains(screen.getByRole("tablist"))).toBe(true);
+    expect(link.previousElementSibling).toBe(screen.getByRole("tablist"));
+  });
+
+  it("phone: the AI ranking link is centred under the list", async () => {
+    renderList(true);
+    await loaded();
+
+    const link = screen.getByRole("link", { name: "See this month's AI ranking" });
+    expect(link.className).toContain("justify-center");
+    const articles = screen.getAllByRole("article");
+    const lastCard = articles[articles.length - 1];
+    expect(lastCard?.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("is not drawn on an empty state (TodayEmpty has no such link)", async () => {
+    setMockRole("admin");
+    renderList(false);
+    await screen.findByRole("heading", { name: "Today" });
+    await waitFor(() => {
+      expect(screen.queryAllByRole("article")).toHaveLength(0);
+      expect(screen.queryByText("Loading…")).toBeNull();
+    });
+    expect(screen.queryByRole("link", { name: /AI ranking/i })).toBeNull();
   });
 });

@@ -110,13 +110,13 @@ func TestGuard_OverTheDatabase_CountsOnlyThisMonthWhateverTheRole(t *testing.T) 
 		    ('00000000-0000-0000-0000-00000000000b', 'b@example.test')`,
 		// Last month: 100 USD, ignored.
 		`INSERT INTO ai_usage (id, user_id, purpose, model, cost_usd, created_at)
-		 VALUES (gen_random_uuid(), '00000000-0000-0000-0000-00000000000a', 'p', 'm', 100,
+		 VALUES (gen_random_uuid(), '00000000-0000-0000-0000-00000000000a', 'ai_rank', 'm', 100,
 		         date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - interval '1 second')`,
 		// This month, two different users: 1.5 + 1.5 = 3.
 		`INSERT INTO ai_usage (id, user_id, purpose, model, cost_usd, created_at)
-		 VALUES (gen_random_uuid(), '00000000-0000-0000-0000-00000000000a', 'p', 'm', 1.5,
+		 VALUES (gen_random_uuid(), '00000000-0000-0000-0000-00000000000a', 'ai_rank', 'm', 1.5,
 		         date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'),
-		        (gen_random_uuid(), '00000000-0000-0000-0000-00000000000b', 'p', 'm', 1.5, now())`,
+		        (gen_random_uuid(), '00000000-0000-0000-0000-00000000000b', 'ai_rank', 'm', 1.5, now())`,
 	} {
 		if _, err := pool.Exec(ctx, q); err != nil {
 			t.Fatalf("seed: %v", err)

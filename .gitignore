@@ -117,3 +117,6 @@ kitty-specs/*/decisions/index.json.lock
 
 # Private curated data (the private data repo, checked out for deploys)
 /data/
+
+# built by "go build ./internal/evallive" in the repo root
+/evallive
