@@ -46,6 +46,7 @@ test.describe("every state of the AI run page", () => {
     await expect(page.getByRole("heading", { name: "3. Results" })).toBeVisible();
     await expect(page.getByTestId("ai-run-regular").getByRole("listitem")).toHaveCount(4);
     await expect(page.getByTestId("ai-run-ai").getByText("Made by AI")).toBeVisible();
+    await expect(page.getByTestId("ai-run-ai").getByRole("listitem").last()).toContainText("Not ranked by the AI");
     await expectNoHorizontalPageScroll(page);
     await expectNoAccessibilityViolations(page);
     await expectTouchTargets(page);

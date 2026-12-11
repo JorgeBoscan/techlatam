@@ -408,7 +408,13 @@ describe("running a ranking", () => {
     expect(within(regular).getAllByRole("listitem")).toHaveLength(4);
     expect(within(regular).getAllByText(/ · score \d+$/)).toHaveLength(4);
     expect(within(ai).getByText("Made by AI")).toBeTruthy();
-    expect(within(ai).getAllByText(/^Why: /)).toHaveLength(4);
+    expect(within(ai).getAllByText(/^Why: /)).toHaveLength(3);
+    // A job the model left out comes last, with a note instead of a reason (v1-10).
+    const last = within(ai).getAllByRole("listitem").at(-1);
+    if (!last) throw new Error("the AI list is empty");
+    expect(within(last).getByText("Not ranked by the AI")).toBeTruthy();
+    expect(within(last).queryByText(/^Why: /)).toBeNull();
+    expect(within(ai).getAllByText("Not ranked by the AI")).toHaveLength(1);
     expect(within(ai).getAllByText(/^Concern: /).length).toBeGreaterThan(0);
     // Every job shows its source (AGENTS.md: always disclose the source), in both lists.
     expect(within(regular).getAllByTestId("source-tag")).toHaveLength(4);

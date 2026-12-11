@@ -61,7 +61,7 @@ func TestValidateOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a, b := uuid.New(), uuid.New()
+	a, b, c := uuid.New(), uuid.New(), uuid.New()
 	input := []uuid.UUID{a, b}
 	item := func(id uuid.UUID, extra string) string {
 		return `{"job_id":"` + id.String() + `","reason":"why","concern":"` + extra + `","confidence":0.7}`
@@ -91,12 +91,10 @@ func TestValidateOutput(t *testing.T) {
 	}
 
 	for name, raw := range map[string]string{
-		"not JSON":                `nope`,
-		"no items":                `{"items":[]}`,
-		"only a job not in input": `{"items":[` + item(uuid.New(), "") + `]}`,
-		"a job left out":          `{"items":[` + item(a, "") + `]}`,
-		"a repeat hiding a gap":   `{"items":[` + item(a, "") + `,` + item(a, "") + `]}`,
-		"an invented id in a gap": `{"items":[` + item(a, "") + `,` + item(uuid.New(), "") + `]}`,
+		"not JSON":                           `nope`,
+		"no items":                           `{"items":[]}`,
+		"only a job not in input":            `{"items":[` + item(uuid.New(), "") + `]}`,
+		"only repeats of a job not in input": `{"items":[` + item(c, "") + `,` + item(c, "") + `]}`,
 		"an extra field": `{"items":[{"job_id":"` + a.String() +
 			`","reason":"r","confidence":0.5,"score":9}]}`,
 		"no confidence":      `{"items":[{"job_id":"` + a.String() + `","reason":"r"}]}`,
@@ -188,8 +186,88 @@ func TestValidateOutput_RepairsRepeatsAndInventedIDs(t *testing.T) {
 	}
 
 	_, err = rank.ValidateOutput(v, json.RawMessage(`{"items":[`+item(invented.String(), "x")+`,`+
-		item(a.String(), "x")+`]}`), input)
+		item(invented.String(), "x")+`]}`), input)
 	if err == nil || strings.Contains(err.Error(), invented.String()) {
-		t.Errorf("a missing job with an invented id: err = %v", err)
+		t.Errorf("only an invented id, repeated: err = %v", err)
+	}
+}
+
+// A job the model left out is not a reason to refuse an answer already paid for: it goes to the end of the AI list,
+// in the order it was sent (the regular ranking's), with no reason, so the list always holds every job.
+func TestValidateOutput_AppendsLeftOutJobsLast(t *testing.T) {
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	input := make([]uuid.UUID, 30)
+	for i := range input {
+		input[i] = uuid.New()
+	}
+
+	item := func(id, reason string) string {
+		return `{"job_id":"` + id + `","reason":"` + reason + `","concern":"","confidence":0.5}`
+	}
+	invented := uuid.NewString()
+
+	answer := func(skip map[int]bool, extra ...string) string {
+		var parts []string
+		for i := len(input) - 1; i >= 0; i-- { // the model's own order: the reverse of the input
+			if !skip[i] {
+				parts = append(parts, item(input[i].String(), "fits"))
+			}
+		}
+
+		return `{"items":[` + strings.Join(append(parts, extra...), ",") + `]}`
+	}
+
+	for name, tc := range map[string]struct {
+		raw      string
+		appended []int // input positions expected at the end, in this order
+	}{
+		"29 of 30":       {answer(map[int]bool{7: true}), []int{7}},
+		"three left out": {answer(map[int]bool{20: true, 3: true, 11: true}), []int{3, 11, 20}},
+		"a repeat and an invented id with a gap": {
+			answer(map[int]bool{0: true}, item(invented, "made up"), item(input[29].String(), "again")),
+			[]int{0},
+		},
+	} {
+		stored, verr := rank.ValidateOutput(v, json.RawMessage(tc.raw), input)
+		if verr != nil {
+			t.Errorf("%s: refused: %v", name, verr)
+
+			continue
+		}
+
+		var out struct{ Items []map[string]any }
+		if verr = json.Unmarshal(stored, &out); verr != nil {
+			t.Fatal(verr)
+		}
+
+		if len(out.Items) != len(input) {
+			t.Fatalf("%s: %d items stored, want %d", name, len(out.Items), len(input))
+		}
+
+		var generic any
+		if verr = json.Unmarshal(stored, &generic); verr == nil {
+			verr = v.Validate("ai_ranking.v1", generic)
+		}
+
+		if verr != nil {
+			t.Errorf("%s: the stored ranking does not fit ai_ranking.v1: %v", name, verr)
+		}
+
+		tail := out.Items[len(input)-len(tc.appended):]
+		for i, pos := range tc.appended {
+			if tail[i]["job_id"] != input[pos].String() || tail[i]["reason"] != "" || tail[i]["concern"] != nil {
+				t.Errorf("%s: appended item %d = %v, want job %d with no reason", name, i, tail[i], pos)
+			}
+		}
+
+		for _, bad := range []string{invented, "again", "made up"} {
+			if strings.Contains(string(stored), bad) {
+				t.Errorf("%s: %q reached the stored ranking", name, bad)
+			}
+		}
 	}
 }

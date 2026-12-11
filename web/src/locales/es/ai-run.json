@@ -110,7 +110,8 @@
     "madeByAi": "Hecho por IA",
     "score": "{company} · puntaje {score}",
     "why": "Por qué: {reason}",
-    "concern": "Reparo: {concern}"
+    "concern": "Reparo: {concern}",
+    "notRanked": "No ordenado por la IA"
   },
   "vote": {
     "question": "¿Qué ranking te sirve más?",

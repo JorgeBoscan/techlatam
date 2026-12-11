@@ -257,11 +257,12 @@ function rankedJobs(): { regular: Result["regular"]; ai: Result["ai"] } {
     score: 82 - index * 3,
     source: job.source,
   }));
-  const ai = [...picked].reverse().map((job, index) => ({
+  // The model left the first regular job out: the server appends it last with an empty reason (v1-10).
+  const ai = [...picked.slice(1).reverse(), ...picked.slice(0, 1)].map((job, index, all) => ({
     job_id: job.id,
     title: job.title,
     company: job.company,
-    reason: `strongest skills match for role ${String(index + 1)}.`,
+    reason: index === all.length - 1 ? "" : `strongest skills match for role ${String(index + 1)}.`,
     ...(index % 2 === 0 ? { concern: "on-call rotation not described." } : {}),
     source: job.source,
   }));

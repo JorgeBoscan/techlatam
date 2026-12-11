@@ -81,7 +81,11 @@ function AiCard({ locale, items }: Readonly<{ locale: Locale; items: readonly Ai
           {items.map((item, index) => (
             <Row key={item.job_id} locale={locale} rank={index + 1} item={item}>
               <span className="text-[13px] break-words text-muted">{item.company}</span>
-              <p className={`${NOTE} break-words`}>{t(locale, "ai-run", "results.why", { reason: item.reason })}</p>
+              {item.reason ? (
+                <p className={`${NOTE} break-words`}>{t(locale, "ai-run", "results.why", { reason: item.reason })}</p>
+              ) : (
+                <p className={NOTE}>{t(locale, "ai-run", "results.notRanked")}</p>
+              )}
               {item.concern && (
                 <p className={`${NOTE} break-words`}>
                   {t(locale, "ai-run", "results.concern", { concern: item.concern })}

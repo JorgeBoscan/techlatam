@@ -203,7 +203,7 @@ func (s *Service) attempt(
 func (s *Service) logAttempt(ctx context.Context, n, sent int, c outputCheck, err error, d time.Duration) {
 	args := []any{
 		"attempt", n, "duration_ms", d.Milliseconds(), "jobs_sent", sent, "items_returned", c.returned,
-		"dropped_duplicate", c.duplicates, "dropped_unknown", c.unknown,
+		"dropped_duplicate", c.duplicates, "dropped_unknown", c.unknown, "appended_missing", c.appended,
 	}
 
 	if err == nil {

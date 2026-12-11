@@ -56,8 +56,8 @@ var errInvalidOutput = errors.New("rank: the model's answer is not a valid ranki
 
 // outputCheck is what checking one answer found, for the log: counts and a reason class, never a value or an id.
 type outputCheck struct {
-	returned, duplicates, unknown int
-	// reason is empty for a valid answer, else not_json, schema or missing_jobs.
+	returned, duplicates, unknown, appended int
+	// reason is empty for a valid answer, else not_json, schema or no_valid_items.
 	reason string
 }
 
@@ -280,7 +280,8 @@ func cleanList(in []string) []string {
 
 // ValidateOutput checks the model's answer and repairs what is safe to repair: a repeated job keeps its first place,
 // and an id that is not one of the input jobs is dropped (a job the model made up is never shown or stored). The rest
-// must fit ai_ranking.v1 and name every input job; an answer that leaves one out is refused. It returns the ranking to
+// must fit ai_ranking.v1 and keep at least one input job; every input job it left out is appended at the end, in input
+// (regular ranking) order, with no reason, so the call already paid for is never wasted. It returns the ranking to
 // store, with an empty concern left out. The error never carries a value from the answer.
 func ValidateOutput(v *schema.Validator, raw json.RawMessage, input []uuid.UUID) (json.RawMessage, error) {
 	out, c := checkOutput(v, raw, input)
@@ -314,11 +315,13 @@ func checkOutput(v *schema.Validator, raw json.RawMessage, input []uuid.UUID) (j
 		return nil, c
 	}
 
-	if len(out.Items) == 0 || len(out.Items) != len(input) {
-		c.reason = "missing_jobs"
+	if len(out.Items) == 0 {
+		c.reason = "no_valid_items"
 
 		return nil, c
 	}
+
+	c.appended = appendMissing(&out, input)
 
 	stored, err := json.Marshal(out)
 	if err != nil {
@@ -328,6 +331,26 @@ func checkOutput(v *schema.Validator, raw json.RawMessage, input []uuid.UUID) (j
 	}
 
 	return stored, c
+}
+
+// appendMissing adds every input job the answer left out at its end, in input order, with an empty reason (the page
+// shows "not ranked by the AI") and confidence 0, and returns how many it added.
+func appendMissing(out *rankedOutput, input []uuid.UUID) int {
+	ranked := make(map[string]bool, len(out.Items))
+	for _, it := range out.Items {
+		ranked[it.JobID] = true
+	}
+
+	n := 0
+
+	for _, id := range input {
+		if !ranked[id.String()] {
+			out.Items = append(out.Items, rankedItem{JobID: id.String()})
+			n++
+		}
+	}
+
+	return n
 }
 
 // repairItems keeps, in order, the first item for each input job and drops every other one (a repeat, or an id that

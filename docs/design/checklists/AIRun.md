@@ -92,3 +92,4 @@ None drawn. The Running card's placeholder is static.
 - "Used ... from [date]" shows a day, not a time.
 - The disabled run button, the vote's selected state, the unavailable, no-matches and failed cards, and the "Tick the consent above" line have no render (FR-021, approved).
 - The header's usage pill reads "Used this month: N · resets <date>" with no "of N" when the server names no limit (an admin).
+- An AI result row for a job the model left out (v1-10, approved by the maintainer 2026-12-11; no render) comes last in the AI list and shows "Not ranked by the AI" in the note style (13 / 1.6 muted) in place of the "Why:" line, with no "Concern:" line. Checked in used-390, used-1440 and both dark: pass.

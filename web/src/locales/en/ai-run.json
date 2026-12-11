@@ -110,7 +110,8 @@
     "madeByAi": "Made by AI",
     "score": "{company} · score {score}",
     "why": "Why: {reason}",
-    "concern": "Concern: {concern}"
+    "concern": "Concern: {concern}",
+    "notRanked": "Not ranked by the AI"
   },
   "vote": {
     "question": "Which ranking is better for you?",

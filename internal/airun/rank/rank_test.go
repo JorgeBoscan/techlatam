@@ -296,11 +296,11 @@ func TestRunRanking_InvalidOutputRetriesOnceThenFails(t *testing.T) {
 func TestRunRanking_AFailedAttemptLogsItsClassAndCountsOnly(t *testing.T) {
 	e := newEnv(t)
 	u := e.readyUser(fakeGoogleID, false)
-	kept, invented := e.items[0].ID.String(), uuid.NewString()
+	invented := uuid.NewString()
 	item := func(id string) string {
 		return `{"job_id":"` + id + `","reason":"Quokka fit","concern":"","confidence":0.5}`
 	}
-	e.llm.answers = []fakeAnswer{{json: `{"items":[` + item(kept) + `,` + item(kept) + `,` + item(invented) + `]}`}}
+	e.llm.answers = []fakeAnswer{{json: `{"items":[` + item(invented) + `,` + item(invented) + `]}`}}
 
 	e.startOK(u)
 
@@ -326,8 +326,9 @@ func TestRunRanking_AFailedAttemptLogsItsClassAndCountsOnly(t *testing.T) {
 
 	for i, a := range attempts {
 		want := map[string]any{
-			"level": "WARN", "attempt": float64(i + 1), "outcome": "invalid_output", "reason": "missing_jobs",
-			"jobs_sent": float64(len(e.items)), "items_returned": 3.0, "dropped_duplicate": 1.0, "dropped_unknown": 1.0,
+			"level": "WARN", "attempt": float64(i + 1), "outcome": "invalid_output", "reason": "no_valid_items",
+			"jobs_sent": float64(len(e.items)), "items_returned": 2.0, "dropped_duplicate": 0.0, "dropped_unknown": 2.0,
+			"appended_missing": 0.0,
 		}
 		for k, v := range want {
 			if a[k] != v {
@@ -340,10 +341,61 @@ func TestRunRanking_AFailedAttemptLogsItsClassAndCountsOnly(t *testing.T) {
 		}
 	}
 
-	for _, secret := range []string{kept, invented, "Quokka"} {
+	for _, secret := range []string{invented, "Quokka"} {
 		if strings.Contains(e.logs.String(), secret) {
 			t.Errorf("the logs contain %q", secret)
 		}
+	}
+}
+
+// An answer that leaves jobs out is accepted on the first call (no retry spent): the left-out jobs are appended, the
+// attempt line counts them, and neither the logs nor the stored ranking carry the repeat or the invented id.
+func TestRunRanking_AnIncompleteAnswerIsCompletedNotRetried(t *testing.T) {
+	e := newEnv(t)
+	u := e.readyUser(fakeGoogleID, false)
+	kept, invented := e.items[0].ID.String(), uuid.NewString()
+	item := func(id, reason string) string {
+		return `{"job_id":"` + id + `","reason":"` + reason + `","concern":"","confidence":0.5}`
+	}
+	e.llm.answers = []fakeAnswer{
+		{json: `{"items":[` + item(kept, "Quokka fit") + `,` + item(kept, "Wombat again") + `,` +
+			item(invented, "Numbat made up") + `]}`},
+	}
+
+	id := e.startOK(u)
+
+	got := e.ranking(id)
+	if got.Status != "done" || e.llm.calls() != 1 {
+		t.Fatalf("ranking = %s after %d calls, want done after 1", got.Status, e.llm.calls())
+	}
+
+	var out struct{ Items []map[string]any }
+	if err := json.Unmarshal(got.OutputJson, &out); err != nil || len(out.Items) != len(e.items) {
+		t.Fatalf("stored = %s, want all %d jobs", got.OutputJson, len(e.items))
+	}
+
+	for i, it := range e.items[1:] {
+		if a := out.Items[i+1]; a["job_id"] != it.ID.String() || a["reason"] != "" {
+			t.Errorf("item %d = %v, want job %d appended with no reason", i+1, a, i+1)
+		}
+	}
+
+	for _, secret := range []string{invented, "Wombat", "Numbat"} {
+		if strings.Contains(string(got.OutputJson), secret) {
+			t.Errorf("the stored ranking contains %q", secret)
+		}
+	}
+
+	for _, secret := range []string{kept, invented, "Quokka", "Wombat", "Numbat"} {
+		if strings.Contains(e.logs.String(), secret) {
+			t.Errorf("the logs contain %q", secret)
+		}
+	}
+
+	want := `"outcome":"ok"`
+	appended := fmt.Sprintf(`"appended_missing":%d`, len(e.items)-1)
+	if !strings.Contains(e.logs.String(), appended) || !strings.Contains(e.logs.String(), want) {
+		t.Errorf("no ok attempt line with %s in the logs", appended)
 	}
 }
 
@@ -379,15 +431,16 @@ func TestRunRanking_ARetrySucceeds(t *testing.T) {
 	}
 }
 
-// A job id the model made up is rejected whole (never shown, never stored).
+// An answer with no job that was sent (only made-up ids, even repeated) is refused (never shown, never stored).
 func TestRunRanking_AJobNotInTheInputIsRejected(t *testing.T) {
 	e := newEnv(t)
 	u := e.readyUser(fakeGoogleID, false)
 
 	invented := e.validAnswer()
 	invented.json = `{"items":[{"job_id":"` + uuid.NewString() + `","reason":"r","concern":"","confidence":0.5}]}`
-	duplicate := `{"items":[{"job_id":"` + e.items[0].ID.String() + `","reason":"r","concern":"","confidence":0.5},` +
-		`{"job_id":"` + e.items[0].ID.String() + `","reason":"r","concern":"","confidence":0.5}]}`
+	other := uuid.NewString()
+	duplicate := `{"items":[{"job_id":"` + other + `","reason":"r","concern":"","confidence":0.5},` +
+		`{"job_id":"` + other + `","reason":"r","concern":"","confidence":0.5}]}`
 	e.llm.answers = []fakeAnswer{invented, {json: duplicate}}
 
 	id := e.startOK(u)
