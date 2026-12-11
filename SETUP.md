@@ -32,7 +32,7 @@ Configure Git only if not already set: ask the maintainer for `user.name` and `u
 
 | Tool | Version | How |
 |---|---|---|
-| Go | `1.27.4` (`go.mod` `toolchain` line) | Official tarball or Homebrew; make sure `$(go env GOPATH)/bin` is on `PATH` |
+| Go | `1.27.5` (`go.mod` `toolchain` line) | Official tarball or Homebrew; make sure `$(go env GOPATH)/bin` is on `PATH` |
 | Node.js | `26.13.1` (`.nvmrc`) | Through `fnm` or `nvm` so the version can follow `.nvmrc` |
 | Python + `uv` | Python 3.12+; `uv` latest | `uv` from its official installer or Homebrew (needed for Spec Kitty and checkov) |
 
