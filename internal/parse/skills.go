@@ -32,10 +32,12 @@ var latinFolds = func() (t [0x250]rune) {
 	return t
 }()
 
-// aliasEntry is one line of taxonomy/skill_aliases.yaml: a name that stands for a skill.
+// aliasEntry is one line of taxonomy/skill_aliases.yaml: a name that stands for a skill, written either as
+// `alias: Skill` or as `alias: {skill: Skill, case_sensitive: true}`.
 type aliasEntry struct {
 	hidden
 	alias, target string
+	exact         bool
 }
 
 // vocabulary is the skills the parser knows: canonical names (taxonomy/skills.yaml) and their aliases
@@ -46,12 +48,14 @@ type vocabulary struct {
 	aliases []aliasEntry
 }
 
-// skillTerm is one name to look for: a canonical skill or an alias, folded rune by rune as the patterns are.
+// skillTerm is one name to look for: a canonical skill or an alias, folded rune by rune as the patterns are, or
+// as written when exact (a case_sensitive alias).
 type skillTerm struct {
 	hidden
 	runes     []rune
 	canonical string
 	id        string
+	exact     bool
 }
 
 // skillHit is a skill found in a text.
@@ -115,7 +119,18 @@ func readAliases(fsys fs.FS, v *schema.Validator) ([]aliasEntry, error) {
 	pairs := doc.Content[0].Content
 	out := make([]aliasEntry, 0, len(pairs)/2)
 	for i := 0; i+1 < len(pairs); i += 2 {
-		out = append(out, aliasEntry{alias: pairs[i].Value, target: pairs[i+1].Value})
+		e := aliasEntry{alias: pairs[i].Value, target: pairs[i+1].Value}
+		if pairs[i+1].Kind == yaml.MappingNode {
+			var long struct { // the long form of a value
+				Skill         string `yaml:"skill"`
+				CaseSensitive bool   `yaml:"case_sensitive"`
+			}
+			if err := pairs[i+1].Decode(&long); err != nil {
+				return nil, fmt.Errorf("%s: entry %d: invalid value", aliasesFile, i/2+1)
+			}
+			e.target, e.exact = long.Skill, long.CaseSensitive
+		}
+		out = append(out, e)
 	}
 	return out, nil
 }
@@ -123,23 +138,34 @@ func readAliases(fsys fs.FS, v *schema.Validator) ([]aliasEntry, error) {
 func newSkillIndex(voc vocabulary) skillIndex {
 	x := skillIndex{byFirst: map[rune][]skillTerm{}}
 	seen := map[string]bool{}
-	add := func(term, canonical string) {
+	add := func(term, canonical string, exact bool) {
 		runes := []rune(term)
+		folded := make([]rune, len(runes))
 		for i, r := range runes {
-			runes[i] = foldR(r)
+			folded[i] = foldR(r)
 		}
-		if key := string(runes); !seen[key] {
+		if !exact {
+			runes = folded
+		}
+		if key := string(folded); !seen[key] {
 			seen[key] = true
-			x.byFirst[runes[0]] = append(x.byFirst[runes[0]], skillTerm{
-				runes: runes, canonical: canonical, id: RuleID("skill", "", term, canonical),
+			x.byFirst[folded[0]] = append(x.byFirst[folded[0]], skillTerm{
+				runes: runes, canonical: canonical, id: RuleID("skill", "", term, canonical), exact: exact,
 			})
 		}
 	}
-	for _, s := range voc.skills { // canonical names first: an alias that repeats one never replaces it
-		add(s, s)
+	// Case-sensitive aliases first: one spelled like a canonical name ("Go") makes that name case-sensitive too.
+	// Then canonical names: any other alias that repeats one never replaces it.
+	for _, a := range voc.aliases {
+		if a.exact {
+			add(a.alias, a.target, true)
+		}
+	}
+	for _, s := range voc.skills {
+		add(s, s, false)
 	}
 	for _, a := range voc.aliases {
-		add(a.alias, a.target)
+		add(a.alias, a.target, false)
 	}
 	for _, terms := range x.byFirst {
 		slices.SortStableFunc(terms, func(a, b skillTerm) int { return len(b.runes) - len(a.runes) })
@@ -178,11 +204,19 @@ func (x skillIndex) at(rs []rune, i int) (skillTerm, bool) {
 		if end > len(rs) || (end < len(rs) && wordRune(rs[end])) {
 			continue
 		}
-		if slices.EqualFunc(rs[i:end], t.runes, func(a, b rune) bool { return foldR(a) == b }) {
+		if t.matches(rs[i:end]) {
 			return t, true
 		}
 	}
 	return skillTerm{}, false
+}
+
+// matches says whether the text is the term: as written for an exact term, folded otherwise.
+func (t skillTerm) matches(rs []rune) bool {
+	if t.exact {
+		return slices.Equal(rs, t.runes)
+	}
+	return slices.EqualFunc(rs, t.runes, func(a, b rune) bool { return foldR(a) == b })
 }
 
 // wordRune is what a term may not touch: a letter, a digit or a mark.

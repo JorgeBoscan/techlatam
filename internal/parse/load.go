@@ -328,7 +328,12 @@ func version(rules []ruleEntry, flags []flagEntry, vocab vocabulary) string {
 		"aliases",
 		array(
 			vocab.aliases,
-			func(a aliasEntry) string { return object("alias", quote(a.alias), "skill", quote(a.target)) },
+			func(a aliasEntry) string {
+				if a.exact { // only when set, so the version of data without the flag stays as it was
+					return object("alias", quote(a.alias), "skill", quote(a.target), "case_sensitive", "true")
+				}
+				return object("alias", quote(a.alias), "skill", quote(a.target))
+			},
 		),
 	)
 	sum := sha256.Sum256([]byte(content))

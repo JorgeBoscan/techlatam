@@ -465,3 +465,30 @@
     seniority: unknown
     countries: [BR]
     skills: {required: [Java, PostgreSQL], years: {Java: 6}}
+# The verb "go" is not the Go language (v1-08): the sample flags the Go alias case_sensitive.
+- lang: en
+  title: Product Analyst
+  text: You go to every planning meeting, and the best people here go on to lead teams.
+  locations: ["Chile"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [CL]
+- lang: en
+  title: Backend Engineer
+  text: "Skills: Go, PostgreSQL."
+  locations: ["Chile"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [CL]
+    skills: {required: [Go, PostgreSQL]}
+- lang: en
+  title: Backend Engineer
+  text: You write services in golang every day.
+  locations: ["Chile"]
+  expect:
+    work_mode: unknown
+    seniority: unknown
+    countries: [CL]
+    skills: {required: [Go]}

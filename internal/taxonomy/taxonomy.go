@@ -46,6 +46,10 @@ type Vocabulary struct {
 // pair is two folded canonical names in sorted order, so a relation reads the same both ways.
 type pair struct{ a, b string }
 
+// aliasTarget is the skill an alias names, written `alias: Skill` or `alias: {skill: Skill, case_sensitive: true}`.
+// Names resolve ignoring case here either way: case_sensitive is for matching posting text (internal/parse).
+type aliasTarget string
+
 type relation struct {
 	A      string  `yaml:"a"`
 	B      string  `yaml:"b"`
@@ -110,14 +114,14 @@ func Load(fsys fs.FS, v *schema.Validator) (*Vocabulary, error) {
 }
 
 func (voc *Vocabulary) addAliases(fsys fs.FS, v *schema.Validator, skills []string) error {
-	aliases, err := readFile[map[string]string](fsys, v, aliasesFile, "data/taxonomy/skill_aliases")
+	aliases, err := readFile[map[string]aliasTarget](fsys, v, aliasesFile, "data/taxonomy/skill_aliases")
 	if err != nil {
 		return err
 	}
 
 	// Sorted, so two aliases that fold alike always resolve alike.
 	for _, alias := range slices.Sorted(maps.Keys(aliases)) {
-		target := aliases[alias]
+		target := string(aliases[alias])
 		if !slices.Contains(skills, target) {
 			return fmt.Errorf("%s: an alias names a skill that is not in %s", aliasesFile, skillsFile)
 		}
@@ -128,6 +132,24 @@ func (voc *Vocabulary) addAliases(fsys fs.FS, v *schema.Validator, skills []stri
 	}
 
 	return nil
+}
+
+func (t *aliasTarget) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.MappingNode {
+		var long struct {
+			Skill string `yaml:"skill"`
+		}
+		err := n.Decode(&long)
+		*t = aliasTarget(long.Skill)
+
+		return err
+	}
+
+	var name string
+	err := n.Decode(&name)
+	*t = aliasTarget(name)
+
+	return err
 }
 
 // addRelations reads the relations. Each names two skills of skills.yaml exactly, as an alias's target does: a name

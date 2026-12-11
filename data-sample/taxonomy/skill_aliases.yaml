@@ -1,4 +1,5 @@
 # Sample for local runs and public CI (ARCHITECTURE §19). Alias -> canonical name in skills.yaml.
+Go: {skill: Go, case_sensitive: true} # the language, not the verb "go" (v1-08)
 golang: Go
 k8s: Kubernetes
 postgres: PostgreSQL

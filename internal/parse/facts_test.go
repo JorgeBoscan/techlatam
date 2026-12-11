@@ -159,6 +159,35 @@ func TestSkills_RequiredAndNiceToHave(t *testing.T) {
 	}
 }
 
+// A case_sensitive alias matches only as written (v1-08): "Go" is the language, the verb "go" is not. It also makes
+// a canonical name of the same spelling case-sensitive; other aliases of the skill keep ignoring case.
+func TestSkills_CaseSensitiveAlias(t *testing.T) {
+	flagged := factAliases + "Go: {skill: Go, case_sensitive: true}\n"
+	tests := []struct {
+		name, aliases, text string
+		want                []string
+	}{
+		{"verb go is no skill", flagged, "You go to the planning meeting and go on to lead.", []string{}},
+		{"Go in a skills list", flagged, "Skills: Go, Rust.", []string{"Go", "Rust"}},
+		{"golang ignores case", flagged, "We write GoLang services.", []string{"Go"}},
+		{"another spelling is no skill", flagged, "We use GO daily.", []string{}},
+		{"known limit: Go starting a sentence", flagged, "Go to the dashboard.", []string{"Go"}},
+		{"without the flag the verb still counts", factAliases, "You go to the meeting.", []string{"Go"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			p, err := loadData(t, factFiles(factRules, factSkills, tc.aliases))
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			got := values(p.Parse(parse.Input{Title: "x", Text: tc.text}).Skills.Required)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("required %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSkills_WholeWordsAndSymbols(t *testing.T) {
 	p := factParser(t)
 	tests := []struct {

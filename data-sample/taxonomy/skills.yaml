@@ -1,5 +1,6 @@
 # Sample for local runs and public CI (ARCHITECTURE §19). Canonical skill names the parser outputs; every
-# alias target in skill_aliases.yaml must be listed here. Names match as whole words, ignoring case.
+# alias target in skill_aliases.yaml must be listed here. Names match as whole words, ignoring case,
+# unless a case_sensitive alias of the same spelling says otherwise (skill_aliases.yaml).
 - Go
 - Python
 - Java
