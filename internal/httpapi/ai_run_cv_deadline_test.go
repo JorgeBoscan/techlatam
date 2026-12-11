@@ -30,7 +30,8 @@ func (s slowCVAIRun) ReadAIRunCV(context.Context, ReadAIRunCVRequestObject) (Rea
 // TestReadAIRunCV_ExtendsTheServersWriteDeadline: the server's write timeout is 100 ms, the read takes 400 ms, and the
 // answer still arrives because the CV route sets its own, longer, write deadline.
 func TestReadAIRunCV_ExtendsTheServersWriteDeadline(t *testing.T) {
-	handler, _ := NewHandler(NewServer(nil, WithAIRun(slowCVAIRun{pause: 400 * time.Millisecond})),
+	handler, _ := NewHandler(NewServer(nil, WithAIRun(slowCVAIRun{pause: 400 * time.Millisecond}),
+		WithAPITimeout(29*time.Second)),
 		func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				id := auth.Identity{UserID: uuid.New(), Method: auth.MethodSession}

@@ -14,9 +14,16 @@ import (
 // which the CV service answers as 413.
 const maxCVBody = 6 << 20
 
-// CVWriteTimeout is the CV route's own write deadline: longer than the CV read's total budget
-// (internal/airun/cvread), under the api function's 29 s timeout. Every other route keeps the server's.
-const CVWriteTimeout = 28 * time.Second
+// The CV route's time limits are derived from the api function's timeout (Terraform api_timeout, passed as
+// API_TIMEOUT_SECONDS), their one source: the 1.3.2 and 1.3.3 CV failures came from three numbers drifting apart.
+const (
+	// cvWriteMargin: the route's write deadline ends this long before the function is cut, so the answer, even a
+	// refusal, is written before Lambda stops the process.
+	cvWriteMargin = time.Second
+	// cvResponseMargin: the CV read's model budget ends this long before the write deadline, which leaves time to save
+	// the CV part and cv_content and to write the response.
+	cvResponseMargin = 3 * time.Second
+)
 
 // AIRunService is the monthly AI run (F12), one method per /v1/ai-run* operation, in the generated strict types.
 // airun.Service implements it; the routes answer 501 until WithAIRun gives one.
@@ -172,8 +179,10 @@ func (s *Server) WithdrawAIRunConsent(w http.ResponseWriter, r *http.Request) {
 func (s *Server) ReadAIRunCV(w http.ResponseWriter, r *http.Request) {
 	if h := s.aiRunHandler(w, r); h != nil {
 		r.Body = http.MaxBytesReader(w, r.Body, maxCVBody)
-		// A writer without deadline support (a test recorder) keeps the server's limit, so the error is ignored.
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(CVWriteTimeout))
+		if s.cvWrite > 0 {
+			// A writer without deadline support (a test recorder) keeps the server's limit, so the error is ignored.
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(s.cvWrite))
+		}
 		h.ReadAIRunCV(w, r)
 	}
 }
@@ -246,4 +255,21 @@ func (a AIRunNotImplemented) VisitPutAIRunReviewResponse(w http.ResponseWriter) 
 
 func (a AIRunNotImplemented) VisitDismissAIRunReviewResponse(w http.ResponseWriter) error {
 	return a.write(w)
+}
+
+// CVTimeouts derives the CV route's write deadline and the CV read's total model budget from the api function's
+// timeout. Both are zero when the timeout leaves no budget.
+func CVTimeouts(apiTimeout time.Duration) (write, budget time.Duration) {
+	write, budget = apiTimeout-cvWriteMargin, apiTimeout-cvWriteMargin-cvResponseMargin
+	if budget <= 0 {
+		return 0, 0
+	}
+
+	return write, budget
+}
+
+// WithAPITimeout sets the CV route's write deadline from the api function's timeout (CVTimeouts). Without it the
+// route keeps the server's write timeout, like every other route.
+func WithAPITimeout(apiTimeout time.Duration) ServerOption {
+	return func(s *Server) { s.cvWrite, _ = CVTimeouts(apiTimeout) }
 }

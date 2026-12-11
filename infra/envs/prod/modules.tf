@@ -105,7 +105,9 @@ module "api" {
     COST_ALERT_USD   = tostring(min(var.budget_thresholds...))
     # The ingest function's own time limit: the overview calls a source row that never finished past it "interrupted".
     INGEST_TIMEOUT_SECONDS = tostring(var.ingest_timeout)
-    AI_MONTHLY_BUDGET_USD  = tostring(var.ai_monthly_budget_usd)
+    # The api function's own timeout: the CV route's write deadline and the CV read's budget derive from it (v1-06).
+    API_TIMEOUT_SECONDS   = tostring(var.api_timeout)
+    AI_MONTHLY_BUDGET_USD = tostring(var.ai_monthly_budget_usd)
     # AI secrets by parameter ARN, like the database: the app reads the value itself, none is set here. Empty = no AI key.
     AI_SUBJECT_KEY_SECRET_PARAMETER = module.data.ai_subject_key_secret_parameter_arn
     AI_PROVIDER_API_KEY_PARAMETER   = var.ai_provider_key_enabled ? module.data.model_provider_api_key_parameter_arn : ""

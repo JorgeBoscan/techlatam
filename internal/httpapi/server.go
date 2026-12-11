@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/JorgeBoscan/techlatam"
@@ -31,6 +32,7 @@ type Server struct {
 	kit       KitService
 	reports   ReportsService
 	aiRun     ServerInterface // the /v1/ai-run* routes behind WithAIRun; nil answers 501
+	cvWrite   time.Duration   // the CV route's write deadline (WithAPITimeout); zero keeps the server's
 	rulesURL  string
 	metrics   AdminMetricsService
 	oauth     *oauth.Service

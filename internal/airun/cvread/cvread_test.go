@@ -186,7 +186,7 @@ func newRig(t *testing.T, answers ...string) *rig {
 			Model: func() airun.ModelEntry { return airun.ModelEntry{ID: "test/model", Hosts: []string{"host-a"}} },
 		},
 		Profiles: profile.NewService(pool, v, 30*24*time.Hour, 24*time.Hour), Policy: policy,
-		Contents: store.New(pool), Validator: v, Now: func() time.Time { return r.now },
+		Contents: store.New(pool), Validator: v, Now: func() time.Time { return r.now }, Total: 25 * time.Second,
 	}
 
 	return r

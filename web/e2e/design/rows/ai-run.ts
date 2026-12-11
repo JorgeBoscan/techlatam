@@ -32,7 +32,7 @@ const row: ScreenRow = {
   states: [
     // Consent given, nothing used: the upload card alone (the render's card 2).
     { name: "default" },
-    // The upload card with a file picked: the file name beside the secondary "Choose file" button, and Remove.
+    // The upload card with a file picked: the drop zone gone, only the file name and "Remove file" (maintainer, 2026-12-11).
     {
       name: "file-chosen",
       prepare: async (page: Page): Promise<void> => {

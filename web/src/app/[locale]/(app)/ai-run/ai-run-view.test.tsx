@@ -338,18 +338,27 @@ describe("running a ranking", () => {
     expect(requests().filter((entry) => entry !== "GET /v1/ai-run")).toEqual([]);
   });
 
-  it("the file input stays real and reachable: labelled by the button too, focusable, and no longer display:none", async () => {
+  it("the drop zone is the file control: the real input behind it, reachable, and replaced by the name once chosen", async () => {
     const user = userEvent.setup();
     renderPage("available");
-    const input = await screen.findByLabelText("Choose file");
-    expect(input).toBe(await screen.findByLabelText(/Choose a file or drop it here/));
-    expect((input as HTMLInputElement).type).toBe("file");
+    const input = await screen.findByLabelText<HTMLInputElement>(/Choose a file or drop it here/);
+    expect(input.type).toBe("file");
     expect(input.className).toContain("sr-only");
-    expect(screen.getByTestId("ai-run-file-name").textContent).toBe("No file chosen");
+    expect(screen.queryByText("Choose file")).toBeNull();
+    expect(screen.queryByTestId("ai-run-file-name")).toBeNull();
     for (let i = 0; i < 10 && document.activeElement !== input; i += 1) await user.tab(); // keyboard reaches it
     expect(document.activeElement).toBe(input);
+
     await user.upload(input, pickFile());
     expect(screen.getByTestId("ai-run-file-name").textContent).toBe("cv.pdf");
+    expect(screen.queryByText("Choose a file or drop it here")).toBeNull();
+    expect(screen.queryByLabelText(/Choose a file or drop it here/)).toBeNull(); // no control nobody sees
+
+    await user.click(screen.getByRole("button", { name: "Remove file" }));
+    expect(screen.queryByTestId("ai-run-file-name")).toBeNull();
+    const fresh = screen.getByLabelText<HTMLInputElement>(/Choose a file or drop it here/);
+    expect(fresh.value).toBe("");
+    expect(document.activeElement).toBe(fresh);
   });
 
   it("refuses a file over 5 MB or of another type before any request", async () => {

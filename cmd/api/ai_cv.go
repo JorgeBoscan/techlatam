@@ -5,12 +5,15 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/airun"
 	"github.com/JorgeBoscan/techlatam/internal/airun/cvread"
+	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 )
 
 // init sets the CV-reading hook (the CV part of the AI run). It is the one sanctioned use of init here: it keeps this
 // file apart from the ranking part's, which sets its own hook in its own file.
 func init() {
 	newCVPart = func(base Base, shared airun.Shared) (airun.CVPart, error) {
+		_, budget := httpapi.CVTimeouts(base.Config.APITimeout)
+
 		return &cvread.Service{
 			Shared:    shared,
 			Profiles:  base.Profiles,
@@ -18,6 +21,7 @@ func init() {
 			Contents:  base.Queries,
 			Validator: base.Validator,
 			Now:       time.Now,
+			Total:     budget,
 		}, nil
 	}
 }

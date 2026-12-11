@@ -90,6 +90,11 @@ type request struct {
 	Usage struct {
 		Include bool `json:"include"`
 	} `json:"usage"`
+	Reasoning *reasoning `json:"reasoning,omitempty"`
+}
+
+type reasoning struct {
+	Effort string `json:"effort"`
 }
 
 type response struct {
@@ -148,6 +153,10 @@ func buildBody(req airun.CompletionRequest) ([]byte, error) {
 	body.Provider.Only = req.Hosts
 	body.Provider.RequireParameters = true
 	body.Usage.Include = true
+
+	if req.ReasoningEffort != "" {
+		body.Reasoning = &reasoning{Effort: req.ReasoningEffort}
+	}
 
 	return json.Marshal(body)
 }

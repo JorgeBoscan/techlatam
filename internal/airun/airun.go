@@ -40,6 +40,9 @@ type CompletionRequest struct {
 	User    string
 	Schema  json.RawMessage
 	Timeout time.Duration
+	// ReasoningEffort is OpenRouter's reasoning.effort ("none", "minimal", "low", …); empty sends none, so the model
+	// keeps its own default.
+	ReasoningEffort string
 }
 
 // CompletionResult is the model's JSON answer and what it cost.
@@ -96,6 +99,8 @@ type ModelEntry struct {
 	InputUSDPerMTok    float64
 	OutputUSDPerMTok   float64
 	ConsentTextVersion string
+	// CVReadReasoningEffort is settings ai.cv_read_reasoning_effort; empty leaves the model's default.
+	CVReadReasoningEffort string
 }
 
 // Shared is what both parts use; the rank part builds it and the CV part is built with it.

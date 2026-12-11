@@ -56,6 +56,8 @@ reports_per_day: 20
 # refuses a model above it, with no hosts, or one that `model` does not name.
 ai:
   model: openai/gpt-6-luna
+  # The CV read needs no reasoning; with it a 2-page CV took 16-23 s against the 25 s budget (v1-06).
+  cv_read_reasoning_effort: none
   price_ceiling_per_m: {input: 0.10, output: 0.50}
   # Who may start a run: an account at least 7 days old, onboarded, active on 2 different UTC days.
   eligibility: {min_account_days: 7, min_active_days: 2}

@@ -31,11 +31,8 @@ import (
 // MaxFileBytes is the largest CV file accepted.
 const MaxFileBytes = 5 << 20
 
-// Defaults of Service.Total and Service.MinRetry (NFR-001: the API's upstream limit is 30 s).
-const (
-	defaultTotal    = 25 * time.Second
-	defaultMinRetry = 5 * time.Second
-)
+// defaultMinRetry is Service.MinRetry's default: a retry with less time left than this cannot finish.
+const defaultMinRetry = 5 * time.Second
 
 var (
 	_         airun.CVPart = (*Service)(nil)
@@ -67,7 +64,8 @@ type Service struct {
 	Contents  Contents
 	Validator *schema.Validator
 	Now       func() time.Time
-	// Total is the time the whole reading, retry included, may take; a retry starts only if MinRetry is left.
+	// Total is the time the whole reading, retry included, may take (httpapi.CVTimeouts, from the api function's
+	// timeout); a retry starts only if MinRetry is left. A zero Total refuses every read: there is no default in code.
 	Total, MinRetry time.Duration
 }
 
@@ -209,8 +207,10 @@ func (s *Service) cooldownEnds(ctx context.Context, user airun.User) (next time.
 // the ledger. A failure here uses no run: the ledger rows carry succeeded=false.
 func (s *Service) ask(ctx context.Context, user airun.User, text string) (result, httpapi.ReadAIRunCVResponseObject) {
 	total, minRetry := s.Total, s.MinRetry
-	if total == 0 {
-		total = defaultTotal
+	if total <= 0 {
+		slog.ErrorContext(ctx, "cv read: no time budget is configured")
+
+		return result{}, refused("unavailable", nil)
 	}
 
 	if minRetry == 0 {
@@ -218,7 +218,7 @@ func (s *Service) ask(ctx context.Context, user airun.User, text string) (result
 	}
 
 	deadline := s.now().Add(total)
-	class := "no_attempt"
+	class, detail := "no_attempt", ""
 
 	for attempt := 0; attempt < 2; attempt++ {
 		remaining := deadline.Sub(s.now())
@@ -235,11 +235,12 @@ func (s *Service) ask(ctx context.Context, user airun.User, text string) (result
 			return result{}, refused("unavailable", nil)
 		}
 
-		class = failureClass(err)
+		class, detail = failureClass(err), schemaDetail(err)
 	}
 
-	// Only the class of the last failure: nothing of the answer, the prompt or the CV may reach the log.
-	slog.WarnContext(ctx, "cv read: no usable model answer", "class", class)
+	// Only the class of the last failure and, for a schema failure, the field pointers and rules it broke: nothing of
+	// the answer, the prompt or the CV may reach the log.
+	slog.WarnContext(ctx, "cv read: no usable model answer", "class", class, "detail", detail)
 
 	return result{}, refused("unavailable", nil)
 }
@@ -261,6 +262,17 @@ func failureClass(err error) string {
 	}
 }
 
+// schemaDetail is the schema, field pointers and rules an invalid answer broke (schema.ValidationError holds no value),
+// or empty for any other failure.
+func schemaDetail(err error) string {
+	var verr *schema.ValidationError
+	if errors.As(err, &verr) {
+		return verr.Error()
+	}
+
+	return ""
+}
+
 // attempt is one model call, recorded whether or not its answer is usable.
 func (s *Service) attempt(ctx context.Context, user airun.User, text string, timeout time.Duration) (result, error) {
 	model := s.Shared.Model()
@@ -268,6 +280,7 @@ func (s *Service) attempt(ctx context.Context, user airun.User, text string, tim
 	out, err := s.Shared.LLM.Complete(ctx, airun.CompletionRequest{
 		Model: model.ID, Hosts: model.Hosts, System: systemPrompt, Schema: answerSchema,
 		User: "<cv>\n" + cvTag.ReplaceAllString(text, " ") + "\n</cv>", Timeout: timeout,
+		ReasoningEffort: model.CVReadReasoningEffort,
 	})
 
 	var res result

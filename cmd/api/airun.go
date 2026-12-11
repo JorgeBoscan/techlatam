@@ -87,6 +87,7 @@ func wireAIRun(base Base) ([]httpapi.ServerOption, error) {
 
 	return []httpapi.ServerOption{
 		httpapi.WithAIRun(service), httpapi.WithAdminReviews(review.Admin{Q: base.Queries}),
+		httpapi.WithAPITimeout(base.Config.APITimeout),
 	}, nil
 }
 

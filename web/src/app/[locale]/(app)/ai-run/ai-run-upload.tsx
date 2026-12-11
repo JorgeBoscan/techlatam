@@ -1,7 +1,7 @@
 "use client";
 
-import type { DragEvent, ReactElement, RefObject } from "react";
-import { useId, useRef, useState } from "react";
+import type { DragEvent, ReactElement } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { FormCard } from "@/components/app/forms/form-kit";
 import { CheckboxRow } from "@/components/app/list/filters/checkbox-group";
@@ -82,61 +82,29 @@ interface UploadProps {
   readonly onRun: (file: File | undefined) => void;
 }
 
-/** The real file input (sr-only, never display:none), the secondary button that is its second label, and the name. */
-function FileRow({
+/** The chosen file: its name and the button that removes it, the one way to pick another (maintainer, 2026-12-11). */
+function ChosenFile({
   locale,
-  id,
-  inputRef,
   file,
-  describedBy,
-  onChange,
-}: Readonly<{
-  locale: Locale;
-  id: string;
-  inputRef: RefObject<HTMLInputElement | null>;
-  file: File | undefined;
-  describedBy: string | undefined;
-  onChange: (file: File | undefined) => void;
-}>): ReactElement {
+  onRemove,
+}: Readonly<{ locale: Locale; file: File; onRemove: () => void }>): ReactElement {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <input
-        id={id}
-        ref={inputRef}
-        type="file"
-        accept=".pdf,.docx,.txt"
-        aria-describedby={describedBy}
-        aria-invalid={describedBy ? true : undefined}
-        onChange={(event) => {
-          onChange(event.target.files?.item(0) ?? undefined);
-        }}
-        className="peer sr-only"
-      />
-      <label
-        htmlFor={id}
-        className={`${PAGE_SECONDARY_BUTTON} peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text`}
-      >
-        {t(locale, "ai-run", "upload.choose")}
-      </label>
       <span data-testid="ai-run-file-name" className="min-w-0 break-words text-sm text-muted">
-        {file ? file.name : t(locale, "ai-run", "upload.none")}
+        {file.name}
       </span>
-      {file && (
-        <button
-          type="button"
-          className={PAGE_SECONDARY_BUTTON}
-          onClick={() => {
-            onChange(undefined);
-          }}
-        >
-          {t(locale, "ai-run", "upload.remove")}
-        </button>
-      )}
+      <button type="button" className={PAGE_SECONDARY_BUTTON} onClick={onRemove}>
+        {t(locale, "ai-run", "upload.remove")}
+      </button>
     </div>
   );
 }
 
-/** The dashed drop zone, a real file input behind its label, and what the person picked. */
+/**
+ * The dashed drop zone is the file control: the real input (sr-only, never display:none) sits behind it as its label,
+ * so a click, a drop, Enter or Space all pick a file, and the zone shows the focus ring. Once a file is chosen the zone
+ * goes with its input, and only the name and "Remove file" stay, so no hidden control can take focus.
+ */
 function FilePicker({
   locale,
   file,
@@ -145,6 +113,13 @@ function FilePicker({
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<FileProblem | undefined>();
+  const refocus = useRef(false);
+
+  useEffect(() => {
+    // After "Remove file" the button is gone: focus goes to the new, empty control, so the keyboard user is not lost.
+    if (!file && refocus.current) input.current?.focus();
+    refocus.current = false;
+  }, [file]);
 
   function accept(next: File | undefined): void {
     const found = next ? checkFile(next) : undefined;
@@ -168,31 +143,47 @@ function FilePicker({
     accept(dropped);
   }
 
+  const describedBy = problem ? `${id}-problem` : undefined;
   return (
     <>
-      <label
-        htmlFor={id}
-        onDragOver={(event) => {
-          event.preventDefault();
-        }}
-        onDrop={onDrop}
-        className="box-border flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-panel p-8 max-[640px]:p-4"
-      >
-        <strong className="text-center text-text">{t(locale, "ai-run", "upload.drop")}</strong>
-        <span className="text-[13px] text-muted">{t(locale, "ai-run", "upload.hint")}</span>
-      </label>
-      <FileRow
-        locale={locale}
-        id={id}
-        inputRef={input}
-        file={file}
-        describedBy={problem ? `${id}-problem` : undefined}
-        onChange={(next) => {
-          accept(next);
-        }}
-      />
+      {file ? (
+        <ChosenFile
+          locale={locale}
+          file={file}
+          onRemove={() => {
+            refocus.current = true;
+            accept(undefined);
+          }}
+        />
+      ) : (
+        <>
+          <input
+            id={id}
+            ref={input}
+            type="file"
+            accept=".pdf,.docx,.txt"
+            aria-describedby={describedBy}
+            aria-invalid={describedBy ? true : undefined}
+            onChange={(event) => {
+              accept(event.target.files?.item(0) ?? undefined);
+            }}
+            className="peer sr-only"
+          />
+          <label
+            htmlFor={id}
+            onDragOver={(event) => {
+              event.preventDefault();
+            }}
+            onDrop={onDrop}
+            className="box-border flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-panel p-8 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text max-[640px]:p-4"
+          >
+            <strong className="text-center text-text">{t(locale, "ai-run", "upload.drop")}</strong>
+            <span className="text-[13px] text-muted">{t(locale, "ai-run", "upload.hint")}</span>
+          </label>
+        </>
+      )}
       {problem && (
-        <p id={`${id}-problem`} role="alert" className="m-0 text-sm text-danger">
+        <p id={describedBy} role="alert" className="m-0 text-sm text-danger">
           {t(locale, "ai-run", `upload.${problem}`)}
         </p>
       )}

@@ -4,10 +4,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/mail"
+	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+)
+
+// Limits of contact.v1 (schemas/contact.v1.json), applied by dropping a value instead of failing the read.
+const (
+	maxContactName, maxContactEmail, maxContactPhone, maxContactCity = 200, 320, 40, 100
+	maxContactLinks, maxContactLink                                  = 10, 500
 )
 
 // errInvalidOutput means the model's answer did not fit the three schemas. It never holds the answer.
@@ -123,7 +132,8 @@ func scrubValidate(part any, name, schemaName string, v *schema.Validator, tags 
 	return raw, validate(raw, schemaName, v)
 }
 
-// validate checks a JSON document against a named schema. The error names the schema, never a value.
+// validate checks a JSON document against a named schema. The error names the schema and, for a rule the answer
+// broke, the field's JSON pointer and the rule (schema.ValidationError), never a value.
 func validate(raw []byte, schemaName string, v *schema.Validator) error {
 	var tree any
 	if err := json.Unmarshal(raw, &tree); err != nil {
@@ -131,13 +141,64 @@ func validate(raw []byte, schemaName string, v *schema.Validator) error {
 	}
 
 	if err := v.Validate(schemaName, tree); err != nil {
+		var verr *schema.ValidationError
+		if errors.As(err, &verr) {
+			return fmt.Errorf("%w: %w", errInvalidOutput, verr)
+		}
+
 		return fmt.Errorf("%w: %s", errInvalidOutput, schemaName)
 	}
 
 	return nil
 }
 
+// trim tidies the contact so one odd value never fails the whole read: the contact is never stored, and CVs print
+// links as "linkedin.com/in/…" with no scheme, which contact.v1's uri format refuses (v1-06). A link without a scheme
+// gets https://; a link, email or field that still does not fit contact.v1 is dropped.
 func (c *contact) trim() {
-	c.Name, c.Email = strings.TrimSpace(c.Name), strings.TrimSpace(c.Email)
-	c.Phone, c.City = strings.TrimSpace(c.Phone), strings.TrimSpace(c.City)
+	c.Name = fit(c.Name, maxContactName)
+	c.Phone = fit(c.Phone, maxContactPhone)
+	c.City = fit(c.City, maxContactCity)
+
+	c.Email = fit(c.Email, maxContactEmail)
+	if a, err := mail.ParseAddress(c.Email); err != nil || a.Address != c.Email {
+		c.Email = ""
+	}
+
+	links := make([]string, 0, len(c.Links))
+	for _, l := range c.Links {
+		if l = webLink(l); l != "" && len(links) < maxContactLinks {
+			links = append(links, l)
+		}
+	}
+
+	c.Links = links
+}
+
+// fit is the value trimmed, or empty when it is longer than limit characters.
+func fit(v string, limit int) string {
+	v = strings.TrimSpace(v)
+	if utf8.RuneCountInString(v) > limit {
+		return ""
+	}
+
+	return v
+}
+
+// webLink is an absolute http(s) link, with https:// added when it has no scheme, or empty when it is not one. A link
+// with user info is refused: it is a "mailto:" or an email read as a link.
+func webLink(l string) string {
+	l = strings.TrimSpace(l)
+	if !strings.Contains(l, "://") {
+		l = "https://" + l
+	}
+
+	u, err := url.Parse(l)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||
+		strings.ContainsAny(l, " \t\n") ||
+		len(l) > maxContactLink {
+		return ""
+	}
+
+	return l
 }

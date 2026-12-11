@@ -21,8 +21,6 @@
     "headingRequired": "2. Envie seu currículo",
     "drop": "Escolha um arquivo ou solte aqui",
     "hint": "PDF, DOCX ou TXT · até 5 MB",
-    "choose": "Escolher arquivo",
-    "none": "Nenhum arquivo escolhido",
     "remove": "Remover arquivo",
     "help": "Pule esta etapa para rodar o ranking com IA no seu perfil atual. Remova dados sensíveis (foto, números de documentos, saúde) antes de enviar.",
     "helpRequired": "Remova dados sensíveis (foto, números de documentos, saúde) antes de enviar.",

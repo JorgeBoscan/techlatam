@@ -21,8 +21,6 @@
     "headingRequired": "2. Sube tu CV",
     "drop": "Elige un archivo o suéltalo aquí",
     "hint": "PDF, DOCX o TXT · hasta 5 MB",
-    "choose": "Elegir archivo",
-    "none": "Ningún archivo elegido",
     "remove": "Quitar archivo",
     "help": "Omite este paso para ejecutar el ranking con IA sobre tu perfil actual. Quita los datos sensibles (foto, números de identificación, salud) antes de subirlo.",
     "helpRequired": "Quita los datos sensibles (foto, números de identificación, salud) antes de subirlo.",

@@ -146,7 +146,12 @@ func (s *Service) model(ctx context.Context) (settings.AIModel, bool) {
 
 // ModelEntry is airun.Shared.Model: the active model, or the zero entry when AI is not configured.
 func (s *Service) ModelEntry() airun.ModelEntry {
-	m, ok := s.model(context.Background())
+	g, err := s.Settings.ActiveGlobal(context.Background())
+	if err != nil {
+		return airun.ModelEntry{}
+	}
+
+	m, ok := g.AI.ActiveModel()
 	if !ok {
 		return airun.ModelEntry{}
 	}
@@ -159,7 +164,7 @@ func (s *Service) ModelEntry() airun.ModelEntry {
 	return airun.ModelEntry{
 		ID: m.ID, Maker: m.Maker, Hosts: slugs, RetentionCopy: m.RetentionCopy,
 		InputUSDPerMTok: m.PricePerM.Input, OutputUSDPerMTok: m.PricePerM.Output,
-		ConsentTextVersion: m.ConsentTextVersion,
+		ConsentTextVersion: m.ConsentTextVersion, CVReadReasoningEffort: g.AI.CVReadReasoningEffort,
 	}
 }
 

@@ -77,11 +77,18 @@ const (
 	defaultAddedJobsDailyLimit = 10
 	defaultAddedJobsTotalLimit = 200
 
-	keyIDTokenTTLMinutes     = "ID_TOKEN_TTL_MINUTES" //nolint:gosec // an environment variable name, not a credential
-	keyCostCeilingUSD        = "COST_CEILING_USD"
-	keyCostAlertUSD          = "COST_ALERT_USD"
-	keyIngestTimeoutSeconds  = "INGEST_TIMEOUT_SECONDS"
-	maxIngestTimeoutSeconds  = 900 // Lambda's own ceiling, the one infra's ingest_timeout is validated against
+	keyIDTokenTTLMinutes    = "ID_TOKEN_TTL_MINUTES" //nolint:gosec // an environment variable name, not a credential
+	keyCostCeilingUSD       = "COST_CEILING_USD"
+	keyCostAlertUSD         = "COST_ALERT_USD"
+	keyIngestTimeoutSeconds = "INGEST_TIMEOUT_SECONDS"
+	keyAPITimeoutSeconds    = "API_TIMEOUT_SECONDS"
+	maxIngestTimeoutSeconds = 900 // Lambda's own ceiling, the one infra's ingest_timeout is validated against
+	// The api function's timeout (Terraform api_timeout). Its default is that variable's default, for local runs; the
+	// most is the one infra validates against, strictly under API Gateway's ~30 s; under the least, the CV read
+	// (httpapi.CVTimeouts) has too little time to answer.
+	defaultAPITimeoutSeconds = 29
+	minAPITimeoutSeconds     = 10
+	maxAPITimeoutSeconds     = 29
 	keyAWSBudgetName         = "AWS_BUDGET_NAME"
 	keyAWSAccountID          = "AWS_ACCOUNT_ID"
 	defaultIDTokenTTLMinutes = 60
@@ -242,6 +249,12 @@ var settings = []setting{
 	{keyIngestTimeoutSeconds, false, func(v *validator, c *Config, k string) {
 		c.IngestTimeout = time.Duration(v.intRangeDefault(k, 1, maxIngestTimeoutSeconds, 0)) * time.Second
 	}},
+	// The api function's own timeout, which the CV route's write deadline and the CV read's budget derive from (v1-06).
+	{keyAPITimeoutSeconds, false, func(v *validator, c *Config, k string) {
+		c.APITimeout = time.Duration(
+			v.intRangeDefault(k, minAPITimeoutSeconds, maxAPITimeoutSeconds, defaultAPITimeoutSeconds),
+		) * time.Second
+	}},
 	{keyCostAlertUSD, false, func(v *validator, c *Config, k string) { c.CostAlertUSD = v.positiveFloat(k) }},
 	{
 		keyAWSBudgetName,
@@ -384,7 +397,9 @@ type Config struct {
 	// from; both are set or both are empty (Load enforces it).
 	CostCeilingUSD, CostAlertUSD float64
 	// IngestTimeout is the ingest run's own time limit (INGEST_TIMEOUT_SECONDS); zero when unset.
-	IngestTimeout               time.Duration
+	IngestTimeout time.Duration
+	// APITimeout is the api function's timeout (API_TIMEOUT_SECONDS, Terraform api_timeout); 29 s when unset.
+	APITimeout                  time.Duration
 	AWSBudgetName, AWSAccountID string
 	// The monthly AI run (v0-42). AIProviderAPIKeyParameter and AISubjectKeySecretParameter are SSM parameter names
 	// (AWS); AIProviderAPIKey and AISubjectKeySecret are the values for local runs. Exactly one of each pair, and the

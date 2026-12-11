@@ -21,8 +21,6 @@
     "headingRequired": "2. Upload your CV",
     "drop": "Choose a file or drop it here",
     "hint": "PDF, DOCX or TXT · up to 5 MB",
-    "choose": "Choose file",
-    "none": "No file chosen",
     "remove": "Remove file",
     "help": "Skip this to run the AI ranking on your current profile. Remove sensitive data (photo, ID numbers, health) before uploading.",
     "helpRequired": "Remove sensitive data (photo, ID numbers, health) before uploading.",

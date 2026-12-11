@@ -63,29 +63,39 @@ test.describe("every state of the AI run page", () => {
   });
 });
 
-test("the file picker is a design-system button beside the file name, with the real input kept", async ({ page }) => {
+test("the drop zone is the file control, and a chosen file shows only its name and Remove", async ({ page }) => {
   await scenario(page, "available");
   await page.goto("/en/ai-run");
   const upload = page.getByTestId("ai-run-upload");
-  const name = upload.getByTestId("ai-run-file-name");
-  await expect(upload.getByText("Choose file", { exact: true })).toBeVisible();
-  await expect(name).toHaveText("No file chosen");
+  const zone = upload.getByText("Choose a file or drop it here");
   const input = upload.locator("input[type=file]");
+  await expect(upload.getByText("Choose file", { exact: true })).toHaveCount(0);
   await expect(input).toBeAttached();
   await expect(input).not.toHaveCSS("display", "none");
   await expectNoHorizontalPageScroll(page);
   await expectNoAccessibilityViolations(page);
   await expectTouchTargets(page);
 
+  await input.focus();
+  await expect(upload.locator("label", { hasText: "Choose a file or drop it here" })).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
+
   await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
-  await expect(name).toHaveText("cv.pdf");
-  await expect(upload.getByRole("button", { name: "Remove file" })).toBeVisible();
+  await expect(upload.getByTestId("ai-run-file-name")).toHaveText("cv.pdf");
+  await expect(zone).toHaveCount(0);
+  await expect(input).toHaveCount(0);
+  const remove = upload.getByRole("button", { name: "Remove file" });
+  await expect(remove).toBeVisible();
   await expectNoHorizontalPageScroll(page);
   await expectNoAccessibilityViolations(page);
   await expectTouchTargets(page);
 
-  await input.focus();
-  await expect(upload.getByText("Choose file", { exact: true })).toHaveCSS("outline-style", "solid");
+  await remove.click();
+  await expect(zone).toBeVisible();
+  await expect(upload.getByTestId("ai-run-file-name")).toHaveCount(0);
+  await expect(input).toBeFocused();
 });
 
 test("the consent card is never pre-ticked, and the run button waits for the tick", async ({ page }) => {

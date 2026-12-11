@@ -335,6 +335,7 @@
       "description": "Optional. The monthly AI run (F12): the model in use and the models it may use. Absent means the AI run is unavailable. Each model is on OpenRouter with zero data retention, only on the listed hosts, and costs at most the ceiling.",
       "properties": {
         "model": { "type": "string", "minLength": 1, "maxLength": 100, "description": "The id of the entry of models in use." },
+        "cv_read_reasoning_effort": { "type": "string", "enum": ["none", "minimal", "low", "medium", "high"], "description": "Optional. The reasoning effort the CV read asks the model for (OpenRouter reasoning.effort). Absent sends none, so the model keeps its own default. \"none\" keeps a 2-page CV read well inside the API's 25 s budget (v1-06)." },
         "price_ceiling_per_m": { "$ref": "#/$defs/ai_price" },
         "eligibility": {
           "type": "object",
