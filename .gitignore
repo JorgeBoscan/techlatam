@@ -45,6 +45,9 @@ infra/modules/*/.terraform.lock.hcl
 # Serena (local agent-tooling config; worktree-specific, never shared)
 .serena/
 
+# CodeGraph local index; per checkout, never shared
+.codegraph/
+
 # Added by Spec Kitty CLI (auto-managed)
 .kittify/charter/context-state.json
 .kittify/derived/

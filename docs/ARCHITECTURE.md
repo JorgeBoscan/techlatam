@@ -587,8 +587,8 @@ How the repo is set up for AI coding agents. Machine setup: [SETUP.md](../SETUP.
 | `gotestsum` (pinned Go tool) | `make test` | Compact test output: one line per package, full detail for failures |
 | RTK hook | `.claude/hooks/rtk-rewrite.sh` | Shortens output of read-only commands (`git status/log/diff/show/branch`, `ls`, `find`, `tree`); never touches test or lint commands; does nothing if RTK isn't installed |
 | Status line | `.claude/hooks/statusline.sh` | Model, branch and context use |
-| Language servers (`gopls`, TypeScript) | Developer machine | Exact symbol lookup for agents |
-| **CodeGraph** | **Enabled after the v0 release** | Local code graph; added in its own commit before roadmap mission R-01; kept only if cost per completed task goes down. At most one code index |
+| Language servers (`gopls`, TypeScript) | Developer machine; plugins enabled in `.claude/settings.json` | Exact symbol lookup for agents |
+| **CodeGraph** | **Enabled 2026-12-15** (`.mcp.json`; index `.codegraph/`, git-ignored) | Local code graph, project-scoped MCP server, telemetry off, no LLM; kept only if cost per completed task goes down. At most one code index |
 
 - Not used: prompt-compression proxies (e.g., Headroom, LLMLingua), hosted or vector code indexes. Reason: lossy or redundant at this size; revisit only with `/usage` evidence.
 - Personal Claude Code settings go in `.claude/settings.local.json` (git-ignored).

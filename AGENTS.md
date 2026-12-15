@@ -71,6 +71,7 @@ Run `make fmt`, `make lint` and `make test` before every commit.
 - **Logs and CI output:** use the `log-reader` subagent instead of reading long output yourself; it returns failures with file and line. (Subagents can't start other subagents; inside one, rely on `gotestsum` output and read only the failures.)
 - **Parallel work packages:** the main session orchestrates them with the `orchestrate` skill; see `CLAUDE.md`.
 - **Architecture overview:** use the `architecture` skill before exploring unfamiliar parts of the repo.
+- **Code graph:** the project's CodeGraph MCP server (`.mcp.json`; local index in `.codegraph/`, built once per checkout with `codegraph init`; the running server keeps it in sync). Use its one tool `codegraph_explore` to read symbols with callers and blast radius; CLI `codegraph node <symbol>` for one symbol's callers and callees, `codegraph impact <symbol>` before changing a shared symbol, `codegraph affected <files>` to pick tests; grep stays for literal strings.
 - **Docs:** read `docs/INDEX.md` first and open only the docs you need.
 - **One feature per session.** Use plan mode for changes touching more than two files.
 - **Never trim lint or test output** you need to fix; command-output compression (RTK) skips test and lint commands on purpose.
