@@ -9,16 +9,18 @@
   "loadError": "We couldn't load your AI run. Try again.",
   "retry": "Try again",
   "consent": {
-    "heading": "1. Your consent (first time only)",
+    "heading": "Your consent",
     "body": "Your CV is read once to build your profile. Processed by OpenRouter, a US company, through {hosts}, which may process it outside your country and do not keep it (zero data retention). techlatam never stores the file or your contact details; they stay on this device.",
     "hostsFallback": "its hosting providers",
     "checkbox": "I agree to my CV being processed this way",
     "policy": "Read the privacy policy",
+    "given": "You consented to this AI processing on {date}.",
+    "givenNoDate": "You consented to this AI processing.",
     "error": "We couldn't save your consent. Try again."
   },
   "upload": {
-    "heading": "2. Upload your CV (optional)",
-    "headingRequired": "2. Upload your CV",
+    "heading": "Upload your CV (optional)",
+    "headingRequired": "Upload your CV",
     "drop": "Choose a file or drop it here",
     "hint": "PDF, DOCX or TXT · up to 5 MB",
     "remove": "Remove file",
@@ -104,7 +106,7 @@
     }
   },
   "results": {
-    "heading": "3. Results",
+    "heading": "Results",
     "regular": "Regular ranking",
     "ai": "AI ranking",
     "madeByAi": "Made by AI",

@@ -30,6 +30,9 @@ type Result = components["schemas"]["AIRunResult"];
 type Vote = components["schemas"]["AIRunVoteRequest"]["vote"];
 type Latest = components["schemas"]["AIRunLatest"];
 
+/** When the consented scenarios consented: fixed, so the screenshots do not move. */
+export const MOCK_AI_RUN_CONSENT_AT = "2026-11-20T15:30:00Z";
+
 export const MOCK_AI_RUN_CONTACT = {
   name: "Ana Pérez",
   email: "ana.perez@example.test",
@@ -47,7 +50,8 @@ const DAY_MS = 24 * HOUR_MS;
 
 interface MockAiRun {
   scenario: AiRunScenario;
-  consent: boolean;
+  /** When the consent was given; undefined while none is. */
+  consentAt: string | undefined;
   used: number;
   ranking: { status: Latest["status"]; polls: number; createdAt: string } | undefined;
   vote: Vote | undefined;
@@ -89,11 +93,11 @@ const STATE_OF = new Map<AiRunScenario, State["state"]>([
 
 function seed(scenario: AiRunScenario): MockAiRun {
   const now = Date.now();
-  const consent = scenario !== "fresh";
+  const consentAt = scenario === "fresh" ? undefined : MOCK_AI_RUN_CONSENT_AT;
   const status = RANKING_STATUS.get(scenario);
   return {
     scenario,
-    consent,
+    consentAt,
     used: USED.get(scenario) ?? 0,
     ranking: status ? { status, polls: 0, createdAt: new Date(now - 2 * DAY_MS).toISOString() } : undefined,
     vote: undefined,
@@ -159,8 +163,8 @@ function handleGetState(): State {
     ...(w.scenario === "unlimited" ? {} : { limit: 1 }),
     resets_on: resetsOn(),
     consent: {
-      granted: w.consent,
-      ...(w.consent ? { text_version: CONSENT_VERSION } : {}),
+      granted: w.consentAt !== undefined,
+      ...(w.consentAt ? { text_version: CONSENT_VERSION, granted_at: w.consentAt } : {}),
       current_text_version: CONSENT_VERSION,
     },
     processor: {
@@ -200,7 +204,7 @@ function checkGate(w: MockAiRun): void {
 /** Every reason `POST /v1/ai-run` (and the CV read) can refuse with, in the order the server checks them. */
 function checkCanRun(w: MockAiRun): void {
   if (w.scenario === "paused") refuse(503, "paused", "AI is paused.");
-  if (!w.consent) refuse(403, "no_consent", "Consent is needed.");
+  if (!w.consentAt) refuse(403, "no_consent", "Consent is needed.");
   if (w.scenario === "unavailable") refuse(503, "unavailable", "AI is unavailable.");
   checkGate(w);
   if (w.scenario === "noMatches") refuse(409, "no_matches", "Nothing to rank.");
@@ -217,13 +221,13 @@ function handleStart(): operations["startAIRun"]["responses"][202]["content"]["a
 }
 
 function handleGrantConsent(): undefined {
-  world().consent = true;
+  world().consentAt = new Date().toISOString();
   return undefined;
 }
 
 function handleWithdrawConsent(): undefined {
   const w = world();
-  w.consent = false;
+  w.consentAt = undefined;
   w.correctionUntil = undefined;
   w.nextUploadOn = undefined;
   return undefined;
@@ -237,7 +241,7 @@ function handleReadCv(body: unknown): operations["readAIRunCV"]["responses"][200
   if (!(file instanceof File)) refuse(400, "bad_request", "No file.");
   if (file.size > MAX_CV_BYTES) refuse(413, "too_large", "The file is over 5 MB.");
   if (w.scenario === "paused") refuse(503, "paused", "AI is paused.");
-  if (!w.consent) refuse(403, "no_consent", "Consent is needed.");
+  if (!w.consentAt) refuse(403, "no_consent", "Consent is needed.");
   checkGate(w);
   if (w.nextUploadOn) refuse(403, "cv_cooldown", "The CV part was replaced recently.");
   if (w.ranking?.status === "running") refuse(409, "running", "A ranking is running.");

@@ -132,6 +132,10 @@ func (s *Service) consentOf(
 	}
 
 	out.Granted = c.Granted && c.TextVersion == model.ConsentTextVersion
+	if out.Granted {
+		out.GrantedAt = &c.CreatedAt.Time
+	}
+
 	if c.Granted {
 		out.TextVersion = &c.TextVersion
 	}

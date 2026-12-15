@@ -79,11 +79,11 @@ describe("pageCards: the server's state decides the card", () => {
     }
   });
 
-  it("no_matches shows consent (when not current) and an upload that needs a file; everything else needs none", () => {
+  it("no_matches shows the consent card and an upload that needs a file; everything else needs none", () => {
     const empty = state({ state: "no_matches" });
     expect(pageCards({ state: empty, now: NOW })).toEqual({
       cards: ["noMatches"],
-      showConsent: false,
+      showConsent: true,
       showUpload: true,
       fileRequired: true,
     });
@@ -180,8 +180,8 @@ describe("pageCards: the consent card", () => {
     expect(pageCards({ state: s, now: NOW }).showConsent).toBe(true);
   });
 
-  it("is hidden once consent is current", () => {
-    expect(pageCards({ state: state(), now: NOW }).showConsent).toBe(false);
+  it("stays once consent is current, as the given consent", () => {
+    expect(pageCards({ state: state(), now: NOW }).showConsent).toBe(true);
   });
 
   it("shows again when the consent text version is not the current one", () => {
@@ -193,6 +193,7 @@ describe("pageCards: the consent card", () => {
     for (const other of ["used", "paused", "running", "unavailable"] as const) {
       const s = state({ state: other, consent: { granted: false, current_text_version: "v2" } });
       expect(pageCards({ state: s, now: NOW }).showConsent).toBe(false);
+      expect(pageCards({ state: state({ state: other }), now: NOW }).showConsent).toBe(false);
     }
   });
 });

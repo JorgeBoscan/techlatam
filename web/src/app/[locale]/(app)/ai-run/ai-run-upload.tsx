@@ -10,7 +10,7 @@ import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import type { AIRunState } from "@/lib/queries/ai-run";
 
-import { joinNames } from "./ai-run-format";
+import { dayOf, joinNames } from "./ai-run-format";
 
 const H2 = "m-0 font-display text-lg font-bold leading-[1.2] tracking-[-0.01em] text-text";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -25,19 +25,25 @@ export function checkFile(file: File): FileProblem | undefined {
 }
 
 /**
- * AIRun.dc.html:45. The card shows only until consent is current. The box is never ticked for the person: ticking it is
- * what records the consent (one consent per purpose, FR-020), and the approved sentence names who processes the CV.
+ * AIRun.dc.html:45. Before consent it is the form: the box is never ticked for the person, because ticking it is what
+ * records the consent (one consent per purpose, FR-020), and the approved sentence names who processes the CV. Once
+ * consent is current the card stays where a run can start, with the box ticked and disabled and the date of the
+ * consent (maintainer-approved change, 2026-12-11); withdrawing is in Settings.
  */
 export function ConsentCard({
   locale,
   processor,
   pending,
+  given,
+  grantedAt,
   failed,
   onGrant,
 }: Readonly<{
   locale: Locale;
   processor: AIRunState["processor"];
   pending: boolean;
+  given: boolean;
+  grantedAt: string | undefined;
   failed: boolean;
   onGrant: () => void;
 }>): ReactElement {
@@ -51,12 +57,20 @@ export function ConsentCard({
         <CheckboxRow
           compact={false}
           label={t(locale, "ai-run", "consent.checkbox")}
-          checked={pending}
+          checked={pending || given}
+          disabled={given}
           onChange={(checked) => {
-            if (checked && !pending) onGrant();
+            if (checked && !pending && !given) onGrant();
           }}
         />
-        {failed && (
+        {given && (
+          <p className="m-0 text-[13px] leading-[1.6] text-muted">
+            {grantedAt
+              ? t(locale, "ai-run", "consent.given", { date: dayOf(locale, grantedAt) })
+              : t(locale, "ai-run", "consent.givenNoDate")}
+          </p>
+        )}
+        {failed && !given && (
           <p role="alert" className="m-0 text-sm text-danger">
             {t(locale, "ai-run", "consent.error")}
           </p>

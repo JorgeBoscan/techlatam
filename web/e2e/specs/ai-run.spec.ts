@@ -15,8 +15,8 @@ const CV = { name: "cv.pdf", mimeType: "application/pdf", buffer: Buffer.from("%
 const SCANNED = { name: "scanned.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 stand-in") };
 
 const STATES: readonly { scenario: string; title: string }[] = [
-  { scenario: "fresh", title: "1. Your consent (first time only)" },
-  { scenario: "available", title: "2. Upload your CV (optional)" },
+  { scenario: "fresh", title: "Your consent" },
+  { scenario: "available", title: "Upload your CV (optional)" },
   { scenario: "used", title: "You've used this month's AI run" },
   { scenario: "paused", title: "AI features are paused until next month" },
   { scenario: "cooldown", title: "You can upload a new CV on" },
@@ -43,7 +43,7 @@ test.describe("every state of the AI run page", () => {
   test("the results of a used month, with the vote, fit both widths", async ({ page }) => {
     await scenario(page, "used");
     await page.goto("/en/ai-run");
-    await expect(page.getByRole("heading", { name: "3. Results" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Results" })).toBeVisible();
     await expect(page.getByTestId("ai-run-regular").getByRole("listitem")).toHaveCount(4);
     await expect(page.getByTestId("ai-run-ai").getByText("Made by AI")).toBeVisible();
     await expect(page.getByTestId("ai-run-ai").getByRole("listitem").last()).toContainText("Not ranked by the AI");
@@ -107,7 +107,9 @@ test("the consent card is never pre-ticked, and the run button waits for the tic
   const run = page.getByRole("button", { name: "Run this month's AI ranking" });
   await expect(run).toHaveAttribute("aria-disabled", "true");
   await box.click();
-  await expect(page.getByTestId("ai-run-consent")).toHaveCount(0);
+  await expect(box).toBeChecked();
+  await expect(box).toBeDisabled();
+  await expect(page.getByTestId("ai-run-consent")).toContainText("You consented to this AI processing on");
   await expect(run).not.toHaveAttribute("aria-disabled", "true");
 });
 
@@ -129,7 +131,7 @@ test("a run with a CV follows the ranking to its results, and the vote can be ch
   await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
   await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
   await expect(page.getByText("Reading your CV and ranking your matches…")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "3. Results" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Results" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Already used this month")).toBeVisible();
 
   const group = page.getByRole("group", { name: "Which ranking is better for you?" });

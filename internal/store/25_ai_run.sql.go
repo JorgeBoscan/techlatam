@@ -306,21 +306,22 @@ func (q *Queries) LatestAIRankingThisMonth(ctx context.Context, userID pgtype.UU
 }
 
 const latestAIRunConsent = `-- name: LatestAIRunConsent :one
-SELECT granted, text_version FROM consents
+SELECT granted, text_version, created_at FROM consents
 WHERE user_id = $1 AND purpose = 'ai_run'
 ORDER BY created_at DESC
 LIMIT 1
 `
 
 type LatestAIRunConsentRow struct {
-	Granted     bool   `db:"granted" json:"granted"`
-	TextVersion string `db:"text_version" json:"text_version"`
+	Granted     bool               `db:"granted" json:"granted"`
+	TextVersion string             `db:"text_version" json:"text_version"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
 func (q *Queries) LatestAIRunConsent(ctx context.Context, userID pgtype.UUID) (LatestAIRunConsentRow, error) {
 	row := q.db.QueryRow(ctx, latestAIRunConsent, userID)
 	var i LatestAIRunConsentRow
-	err := row.Scan(&i.Granted, &i.TextVersion)
+	err := row.Scan(&i.Granted, &i.TextVersion, &i.CreatedAt)
 	return i, err
 }
 

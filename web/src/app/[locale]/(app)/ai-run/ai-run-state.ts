@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/api-client";
-import { type AIRunResult, type AIRunState, consentIsCurrent } from "@/lib/queries/ai-run";
+import type { AIRunResult, AIRunState } from "@/lib/queries/ai-run";
 
 // What the AI run page shows, decided from what the server said. A card is never chosen by guessing: it comes from the
 // server's `state`, from `cv` (the cooldown date and the correction window), or from the `error.code` of a refusal.
@@ -137,8 +137,11 @@ export function pageCards(input: Inputs): PageCards {
   };
 }
 
-/** Consent is asked where a run could start (with no matches, only where the upload shows); not on a gate card, because the run is closed and consent changes nothing. */
+/**
+ * The consent card shows where a run could start (with no matches, only where the upload shows): as the form before
+ * consent and as the given consent after it. Not on a gate card, because the run is closed and consent changes nothing.
+ */
 function showsConsent(state: AIRunState, primary: StateCard | undefined, emptyProfile: boolean): boolean {
   const canRun = state.state === "available" || state.state === "failed" || emptyProfile;
-  return canRun && primary !== "notYet" && primary !== "tryTomorrow" && !consentIsCurrent(state);
+  return canRun && primary !== "notYet" && primary !== "tryTomorrow";
 }

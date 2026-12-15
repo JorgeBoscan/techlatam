@@ -35,26 +35,30 @@ export function CheckboxRow({
   checked,
   onChange,
   compact = true,
+  disabled = false,
 }: {
   readonly label: string;
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
   readonly compact?: boolean;
+  readonly disabled?: boolean;
 }): ReactElement {
   return (
     <label
       className={cn(
-        "relative flex cursor-pointer items-center gap-2.5 text-sm text-text",
+        "relative flex items-center gap-2.5 text-sm text-text",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
         compact ? "min-h-9" : "min-h-11",
       )}
     >
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => {
           onChange(event.target.checked);
         }}
-        className="relative z-10 m-0 size-[18px] flex-none cursor-pointer accent-accent"
+        className="relative z-10 m-0 size-[18px] flex-none cursor-[inherit] accent-accent"
       />
       {label}
       {compact && <span aria-hidden="true" className="absolute inset-x-0 -inset-y-px" />}

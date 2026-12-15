@@ -9,16 +9,18 @@
   "loadError": "Não conseguimos carregar sua execução com IA. Tente de novo.",
   "retry": "Tentar de novo",
   "consent": {
-    "heading": "1. Seu consentimento (só na primeira vez)",
+    "heading": "Seu consentimento",
     "body": "Seu currículo é lido uma vez para montar seu perfil. Processado pela OpenRouter, uma empresa dos EUA, por meio de {hosts}, que podem processá-lo fora do seu país e não o guardam (retenção zero de dados). O techlatam nunca guarda o arquivo nem seus dados de contato; eles ficam neste dispositivo.",
     "hostsFallback": "seus provedores de hospedagem",
     "checkbox": "Concordo que meu currículo seja processado dessa forma",
     "policy": "Ler a política de privacidade",
+    "given": "Você consentiu com este processamento por IA em {date}.",
+    "givenNoDate": "Você consentiu com este processamento por IA.",
     "error": "Não conseguimos salvar seu consentimento. Tente de novo."
   },
   "upload": {
-    "heading": "2. Envie seu currículo (opcional)",
-    "headingRequired": "2. Envie seu currículo",
+    "heading": "Envie seu currículo (opcional)",
+    "headingRequired": "Envie seu currículo",
     "drop": "Escolha um arquivo ou solte aqui",
     "hint": "PDF, DOCX ou TXT · até 5 MB",
     "remove": "Remover arquivo",
@@ -104,7 +106,7 @@
     }
   },
   "results": {
-    "heading": "3. Resultados",
+    "heading": "Resultados",
     "regular": "Ranking normal",
     "ai": "Ranking com IA",
     "madeByAi": "Feito por IA",

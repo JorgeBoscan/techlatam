@@ -216,6 +216,8 @@ func TestConsent_GrantIsAppendOnlyAndWithdrawDeletesTheCV(t *testing.T) {
 	); !st.Consent.Granted || st.Consent.TextVersion == nil ||
 		*st.Consent.TextVersion != consentVersion {
 		t.Errorf("consent after grant = %+v", st.Consent)
+	} else if g := st.Consent.GrantedAt; g == nil || time.Since(*g).Abs() > time.Minute {
+		t.Errorf("granted_at after grant = %v, want about now", g)
 	}
 
 	if n := e.count("consents WHERE user_id = '" + u.id.String() + "'"); n != 1 {
@@ -239,8 +241,8 @@ func TestConsent_GrantIsAppendOnlyAndWithdrawDeletesTheCV(t *testing.T) {
 		t.Errorf("%d consent rows, want the grant and the withdrawal (append-only)", n)
 	}
 
-	if st := e.state(u); st.Consent.Granted {
-		t.Error("consent still granted after the withdrawal")
+	if st := e.state(u); st.Consent.Granted || st.Consent.GrantedAt != nil {
+		t.Errorf("consent after the withdrawal = %+v, want not granted and no date", st.Consent)
 	}
 }
 
@@ -261,8 +263,9 @@ func TestConsent_ANewTextVersionAsksAgain(t *testing.T) {
 	u := e.addUser(fakeGoogleID, false)
 	e.consent(u, "2026-06-old")
 
-	if st := e.state(u); st.Consent.Granted || st.Consent.CurrentTextVersion != consentVersion {
-		t.Errorf("consent = %+v, want not granted at the current version", st.Consent)
+	if st := e.state(u); st.Consent.Granted || st.Consent.GrantedAt != nil ||
+		st.Consent.CurrentTextVersion != consentVersion {
+		t.Errorf("consent = %+v, want not granted, no date, at the current version", st.Consent)
 	}
 
 	if _, err := e.svc.GrantAIRunConsent(u.ctx(), httpapi.GrantAIRunConsentRequestObject{}); err != nil {

@@ -16,7 +16,7 @@ async function open(page: Page, review: string, role?: "admin"): Promise<void> {
     { state: review, who: role ?? "" },
   );
   await page.goto("/en/ai-run");
-  await expect(page.getByRole("heading", { level: 2, name: "3. Results" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Results" })).toBeVisible();
 }
 
 const card = (page: Page) => page.getByTestId("ai-run-review");

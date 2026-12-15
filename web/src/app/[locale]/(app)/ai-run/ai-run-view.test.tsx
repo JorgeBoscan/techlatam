@@ -7,9 +7,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
-import { type AiRunScenario, MOCK_AI_RUN_CONTACT, setMockAiRunScenario } from "@/lib/api-mock/ai-run";
+import {
+  type AiRunScenario,
+  MOCK_AI_RUN_CONSENT_AT,
+  MOCK_AI_RUN_CONTACT,
+  setMockAiRunScenario,
+} from "@/lib/api-mock/ai-run";
 import { indexedDbStore } from "@/lib/contact-store";
+import en from "@/locales/en/ai-run.json";
+import es from "@/locales/es/ai-run.json";
+import pt from "@/locales/pt/ai-run.json";
 
+import { dayOf } from "./ai-run-format";
 import { AiRunView } from "./ai-run-view";
 
 interface Call {
@@ -97,14 +106,21 @@ describe("consent and the run button", () => {
     expect(requests()).toEqual(["GET /v1/ai-run"]);
   });
 
-  it("ticking records the consent, hides the card and enables the button", async () => {
+  it("ticking records the consent, keeps the card with a disabled ticked box and today's date, and enables the button", async () => {
     const user = userEvent.setup();
     renderPage("fresh");
     await user.click(await screen.findByRole("checkbox", { name: /I agree/ }));
 
     await waitFor(() => {
-      expect(screen.queryByTestId("ai-run-consent")).toBeNull();
+      expect(screen.getByTestId("ai-run-consent").textContent).toContain(
+        `You consented to this AI processing on ${dayOf("en", new Date().toISOString())}.`,
+      );
     });
+    const box = within(screen.getByTestId("ai-run-consent")).getByRole<HTMLInputElement>("checkbox", {
+      name: /I agree/,
+    });
+    expect(box.checked).toBe(true);
+    expect(box.disabled).toBe(true);
     expect(requests()).toContain("POST /v1/ai-run/consent");
     expect(
       screen.getByRole("button", { name: "Run this month's AI ranking" }).getAttribute("aria-disabled"),
@@ -125,10 +141,21 @@ describe("consent and the run button", () => {
     );
   });
 
-  it("is not shown once consent is current", async () => {
+  it("once consent is current the card stays: ticked, disabled, with the consent date, and sends nothing", async () => {
+    const user = userEvent.setup();
     renderPage("available");
-    await screen.findByTestId("ai-run-upload");
-    expect(screen.queryByTestId("ai-run-consent")).toBeNull();
+    const card = await screen.findByTestId("ai-run-consent");
+    const box = within(card).getByRole<HTMLInputElement>("checkbox", {
+      name: "I agree to my CV being processed this way",
+    });
+    expect(box.checked).toBe(true);
+    expect(box.disabled).toBe(true);
+    expect(card.textContent).toContain(
+      `You consented to this AI processing on ${dayOf("en", MOCK_AI_RUN_CONSENT_AT)}.`,
+    );
+    expect(within(card).getByRole("link", { name: "Read the privacy policy" })).toBeTruthy();
+    await user.click(box);
+    expect(requests()).toEqual(["GET /v1/ai-run"]);
   });
 });
 
@@ -182,7 +209,7 @@ describe("every state the server reports shows its card", () => {
 
   it("an 'used' month shows the ranking from the server, with its vote, below the card", async () => {
     renderPage("used");
-    expect(await screen.findByRole("heading", { name: "3. Results" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
     expect(requests()).toContain("GET /v1/ai-run/{id}");
   });
 });
@@ -282,7 +309,7 @@ describe("running a ranking", () => {
 
   it("when a file is optional the heading says so and the help offers to skip it", async () => {
     renderPage("available");
-    expect(await screen.findByRole("heading", { name: "2. Upload your CV (optional)" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Upload your CV (optional)" })).toBeTruthy();
     expect(screen.getByText(/^Skip this to run the AI ranking on your current profile\./)).toBeTruthy();
   });
 
@@ -304,7 +331,7 @@ describe("running a ranking", () => {
     renderPage("noMatches");
     const run = await screen.findByRole("button", { name: "Run this month's AI ranking" });
     expect(screen.getByText(/Upload your CV below to build your profile/)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "2. Upload your CV" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Upload your CV" })).toBeTruthy();
     expect(screen.getByText("Remove sensitive data (photo, ID numbers, health) before uploading.")).toBeTruthy();
     expect(screen.queryByText(/optional/)).toBeNull();
     expect(screen.queryByText(/Skip this/)).toBeNull();
@@ -398,7 +425,7 @@ describe("running a ranking", () => {
     const polls = (): number => calls.filter((call) => call.path === "/v1/ai-run/{id}").length;
     await act(() => vi.advanceTimersByTimeAsync(3100));
     await act(() => vi.advanceTimersByTimeAsync(4600));
-    await screen.findByRole("heading", { name: "3. Results" });
+    await screen.findByRole("heading", { name: "Results" });
     const settled = polls();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(polls()).toBe(settled);
@@ -519,5 +546,23 @@ describe("contact details stay on the device", () => {
         .map((mutation) => mutation.state.data),
     ]);
     expect(held).not.toContain(MOCK_AI_RUN_CONTACT.email);
+  });
+});
+
+describe("the page's three headings are not steps", () => {
+  it.each([
+    ["en", en],
+    ["es", es],
+    ["pt", pt],
+  ])("%s: no numbers, and the consent heading has no 'first time only'", (_locale, strings) => {
+    for (const heading of [
+      strings.consent.heading,
+      strings.upload.heading,
+      strings.upload.headingRequired,
+      strings.results.heading,
+    ]) {
+      expect(heading).not.toMatch(/^\d\. /);
+    }
+    expect(strings.consent.heading).not.toContain("(");
   });
 });

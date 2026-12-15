@@ -86,7 +86,7 @@ WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
   AND month = (date_trunc('month', now() AT TIME ZONE 'UTC'))::date;
 
 -- name: LatestAIRunConsent :one
-SELECT granted, text_version FROM consents
+SELECT granted, text_version, created_at FROM consents
 WHERE user_id = sqlc.arg(user_id) AND purpose = 'ai_run'
 ORDER BY created_at DESC
 LIMIT 1;

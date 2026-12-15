@@ -145,7 +145,7 @@ function VoteCard({
   );
 }
 
-/** AIRun.dc.html:47-49: "3. Results", the two lists side by side (stacked at 390 px), and the vote under them. */
+/** AIRun.dc.html:47-49: "Results", the two lists side by side (stacked at 390 px), and the vote under them. */
 export function ResultsSection({
   locale,
   result,

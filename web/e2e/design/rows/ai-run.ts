@@ -30,7 +30,7 @@ const row: ScreenRow = {
   reference: "AIRun.png",
   route: "/en/ai-run",
   states: [
-    // Consent given, nothing used: the upload card alone (the render's card 2).
+    // Consent given, nothing used: the consented card (disabled ticked box and its date) above the upload card.
     { name: "default" },
     // The upload card with a file picked: the drop zone gone, only the file name and "Remove file" (maintainer, 2026-12-11).
     {
@@ -45,9 +45,9 @@ const row: ScreenRow = {
       },
     },
     // The render's cards 1 and 2 together: consent not given yet, the run button waiting for the tick.
-    state("consent", "fresh", "1. Your consent (first time only)"),
+    state("consent", "fresh", "Your consent"),
     // The render's cards 3 and 4 (results and vote) with the "used" card above them.
-    state("used", "used", "3. Results"),
+    state("used", "used", "Results"),
     {
       name: "voted",
       prepare: async (page: Page): Promise<void> => {

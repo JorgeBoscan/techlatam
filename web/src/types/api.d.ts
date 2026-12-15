@@ -1017,6 +1017,11 @@ export interface components {
             /** @description The version the caller agreed to; absent when none. */
             text_version?: string;
             current_text_version: string;
+            /**
+             * Format: date-time
+             * @description When the caller gave the consent that is current; absent when `granted` is false.
+             */
+            granted_at?: string;
         };
         /** @description Who processes the CV, from the model's settings entry, for the consent card. */
         AIRunProcessor: {

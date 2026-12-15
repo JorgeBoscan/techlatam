@@ -109,6 +109,8 @@ function Loaded({ locale, state }: Readonly<{ locale: Locale; state: AIRunState 
           locale={locale}
           processor={state.processor}
           pending={grant.isPending}
+          given={consentGiven}
+          grantedAt={state.consent.granted_at}
           failed={grant.isError}
           onGrant={() => {
             grant.mutate();

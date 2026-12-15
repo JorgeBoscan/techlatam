@@ -2,7 +2,7 @@
 
 Written from `docs/design/pages/AIRun.dc.html` (lines 44-49) and `AIRunStates.dc.html` (lines 44-49), read as source. Evidence: `web/e2e/design/out/ai-run/<state>-<width>[-dark].png` (`cd web && npx playwright test -c e2e/design/design.config.ts -g ai-run`). Reference image: `AIRun.png`. The service review prompt (AIRun.dc.html:50-55) is v1-01 and is not on the page.
 
-States of the row (`web/e2e/design/rows/ai-run.ts`): `default` (consent given, upload card), `consent` (consent not given), `used`, `voted`, `budget`, `cooldown`, `correction`, `unreadable`, `running`, `unavailable`, `noMatches`, `failed`.
+States of the row (`web/e2e/design/rows/ai-run.ts`): `default` (consent given: the consented card above the upload card), `consent` (consent not given), `used`, `voted`, `budget`, `cooldown`, `correction`, `unreadable`, `running`, `unavailable`, `noMatches`, `failed`.
 
 ## 1. Shell
 
@@ -26,7 +26,7 @@ States of the row (`web/e2e/design/rows/ai-run.ts`): `default` (consent given, u
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
 | 8 | h1 Space Grotesk 700, 34 px (30 at 390), 1.1, -0.02em; subtitle 15 / 1.6 muted | AIRun:44 | consent-390 | consent-1440 | n/a | pass |
-| 9 | Card headings 18 px 700 (consent, upload, "3. Results") | AIRun:45-47 `h2` | consent-390 | consent-1440 | n/a | pass |
+| 9 | Card headings 18 px 700 (consent, upload, "Results") | AIRun:45-47 `h2` | consent-390 | consent-1440 | n/a | pass |
 | 10 | Card body text 14 / 1.6 muted; notes 13 / 1.6; the state card title is `strong` | AIRun:45, AIRunStates | cooldown-390 | correction-1440-dark | correction-1440-dark | pass |
 | 11 | Accent labels 12 px 700, 0.08em, uppercase (`Regular ranking`, `AI ranking`, state labels) | `text-transform: uppercase` | used-390 | used-1440 | n/a | pass |
 | 12 | Result rows: rank Space Grotesk 700 muted at 24 px width, title 600, "Company · score N" 13 px muted, "Why:" and "Concern:" 13 / 1.6 | AIRun:48 | used-390 | used-1440 | voted-1440-dark | pass |
@@ -53,7 +53,7 @@ States of the row (`web/e2e/design/rows/ai-run.ts`): `default` (consent given, u
 
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
-| 21 | Consent card (first time only), consent copy per C-009, box unticked | AIRun:45 | consent-390 | consent-1440 | consent-1440-dark | pass |
+| 21 | Consent card before consent, consent copy per C-009, box unticked | AIRun:45 | consent-390 | consent-1440 | consent-1440-dark | pass |
 | 22 | Upload card with the run button (disabled until consent) | AIRun:46 | consent-390 | default-1440 | default-1440-dark | pass |
 | 23 | Results with both lists, then the vote | AIRun:47-49 | used-390 | used-1440 | voted-1440-dark | pass |
 | 24 | Already used this month, "See my AI ranking" | AIRunStates:44 | used-390 | used-1440 | n/a | pass |
@@ -64,6 +64,8 @@ States of the row (`web/e2e/design/rows/ai-run.ts`): `default` (consent given, u
 | 29 | Running, "Progress" placeholder | AIRunStates:49 | running-390 | running-1440 | running-1440-dark | pass |
 | 30 | No render: "AI is unavailable right now, try again later", "No matches to rank yet", the failed ranking: built from the same state card | FR-021 | unavailable-390, noMatches-390, failed-390 | unavailable-1440, noMatches-1440, failed-1440 | n/a | pass |
 | 31 | No render: the vote's selected state uses the primary (accent) button | FR-021 | n/a | voted-1440 | voted-1440-dark | pass |
+| 39 | The three headings have no numbers: "Your consent", "Upload your CV (optional)" (or "Upload your CV"), "Results". Maintainer-approved change to AIRun:45-47 (2026-12-11); onboarding keeps its numbers | AIRun:45-47 `h2` | default-390, consent-390 | default-1440, used-1440 | default-1440-dark | pass |
+| 40 | Consented card (state `default`): same card as before consent (24 px padding, 12 px gap, 18 px heading, body, privacy link), the box ticked and disabled at 60 %, then a 13 / 1.6 muted line "You consented to this AI processing on <date>." at full opacity. Maintainer-approved change to AIRun:45 (2026-12-11, placement confirmed 2026-12-15); shows only where a run can start | AIRun:45, FR-003 | default-390 | default-1440 | default-390-dark, default-1440-dark | pass |
 
 ## 7. Interactions
 
@@ -71,7 +73,7 @@ Exercised by `web/e2e/design/interactions/ai-run.spec.ts`.
 
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
-| 32 | Ticking the consent box records it and the card goes away | `input#consent` | n/a | n/a | n/a | pass |
+| 32 | Ticking the consent box records it; the card stays with the box ticked and disabled and the date | `input#consent` | n/a | n/a | n/a | pass |
 | 33 | The run button does nothing until the consent is ticked | no render (FR-021) | n/a | n/a | n/a | pass |
 | 34 | The drop zone and the file input choose a file; over 5 MB or another type is refused before upload | AIRun:46 | n/a | n/a | n/a | pass |
 | 35 | "Run this month's AI ranking" starts the run and shows the Running card | AIRun:46 | n/a | n/a | n/a | pass |

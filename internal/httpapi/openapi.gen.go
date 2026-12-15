@@ -982,6 +982,9 @@ type AIRunConsent struct {
 	CurrentTextVersion string `json:"current_text_version"`
 	Granted            bool   `json:"granted"`
 
+	// GrantedAt When the caller gave the consent that is current; absent when `granted` is false.
+	GrantedAt *time.Time `json:"granted_at,omitempty"`
+
 	// TextVersion The version the caller agreed to; absent when none.
 	TextVersion *string `json:"text_version,omitempty"`
 }

@@ -10,12 +10,16 @@ async function open(page: Page, scenario: string): Promise<void> {
 }
 
 test.describe("ai-run", () => {
-  test("the consent box starts empty; ticking it records the consent and the card goes away", async ({ page }) => {
+  test("the consent box starts empty; ticking it records the consent and the card stays, ticked and disabled", async ({
+    page,
+  }) => {
     await open(page, "fresh");
     const box = page.getByRole("checkbox", { name: "I agree to my CV being processed this way" });
     await expect(box).not.toBeChecked();
     await box.click();
-    await expect(page.getByTestId("ai-run-consent")).toHaveCount(0);
+    await expect(box).toBeChecked();
+    await expect(box).toBeDisabled();
+    await expect(page.getByTestId("ai-run-consent")).toContainText("You consented to this AI processing on");
   });
 
   test("the privacy policy link goes to the privacy page", async ({ page }) => {
