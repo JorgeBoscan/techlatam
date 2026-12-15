@@ -342,7 +342,7 @@ func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, erro
 	bySource := indexTasksBySource(tasks)
 
 	acc := newAccumulator()
-	active, runnable, err := startSources(ctx, q, deps.Limits, bySource, acc, now)
+	active, runnable, err := startSources(ctx, q, deps.Limits, bySource, acc, now, settingsLoadedAt(deps))
 	if err != nil {
 		return RunResult{}, err
 	}
@@ -373,13 +373,13 @@ func startSources(
 	lim source.Limits,
 	bySource map[string][]Task,
 	acc *accumulator,
-	now time.Time,
+	now, setLoadedAt time.Time,
 ) (active []string, runnable []Task, err error) {
 	for _, s := range lim.Sources() {
 		if !s.Enabled {
 			continue
 		}
-		skip, skipErr := resumeSkip(ctx, q, s.Key, now)
+		skip, skipErr := resumeSkip(ctx, q, s.Key, now, setLoadedAt)
 		if skipErr != nil {
 			return nil, nil, fmt.Errorf("ingest: run: resume check %q (%s)", s.Key, safeErrorText(skipErr))
 		}
@@ -405,12 +405,16 @@ func startSources(
 
 // resumeSkip reports whether src's latest run record means "already done
 // today": outcome 'ok' AND a non-null finished_at AND that moment falls
-// on now's date (T055 step 1b). A row absent entirely, a non-'ok'
-// outcome, an in-flight row (finished_at null -- a crashed run, however
-// its outcome reads), or an 'ok' row from an earlier date are all "do not
-// skip" -- never the other way around, since skipping exactly the
-// sources a restart exists to recover would defeat FR-018.
-func resumeSkip(ctx context.Context, q *store.Queries, src string, now time.Time) (bool, error) {
+// on now's date AND after setLoadedAt, the moment the active settings set
+// became active (T055 step 1b). A new set makes the next run read every
+// source again, even on the same day (v0-09 FR-022); a zero setLoadedAt
+// (no set read from the store) keeps the date rule alone, and a run that
+// finished at the very moment the set loaded is read again. A row absent
+// entirely, a non-'ok' outcome, an in-flight row (finished_at null -- a
+// crashed run, however its outcome reads), or an 'ok' row from an earlier
+// date are all "do not skip" -- never the other way around, since skipping
+// exactly the sources a restart exists to recover would defeat FR-018.
+func resumeSkip(ctx context.Context, q *store.Queries, src string, now, setLoadedAt time.Time) (bool, error) {
 	row, err := q.GetSourceRun(ctx, src)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -421,7 +425,15 @@ func resumeSkip(ctx context.Context, q *store.Queries, src string, now time.Time
 	if row.Outcome != "ok" || !row.FinishedAt.Valid {
 		return false, nil
 	}
-	return sameUTCDate(row.FinishedAt.Time, now), nil
+	return sameUTCDate(row.FinishedAt.Time, now) && row.FinishedAt.Time.After(setLoadedAt), nil
+}
+
+// settingsLoadedAt is when the run's settings set became active; zero without one.
+func settingsLoadedAt(deps Deps) time.Time {
+	if deps.Settings == nil {
+		return time.Time{}
+	}
+	return deps.Settings.LoadedAt
 }
 
 // sameUTCDate compares a and b's calendar date in UTC, since every

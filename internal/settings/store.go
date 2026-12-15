@@ -104,6 +104,7 @@ func (s *Store) Active(ctx context.Context) (*Set, pgtype.UUID, error) {
 	if len(probs) > 0 {
 		return nil, pgtype.UUID{}, errors.New("settings: the stored set cannot be decoded")
 	}
+	set.LoadedAt = row.LoadedAt.Time
 	return set, row.ID, nil
 }
 

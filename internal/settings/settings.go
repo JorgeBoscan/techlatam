@@ -251,6 +251,9 @@ type Set struct {
 	Global    Global
 	Sites     map[string]Site
 	Companies []Company // sorted by file, then entry
+	// LoadedAt is when the set became active. Zero for a set not read from the store, which keeps the same-day
+	// resume skip as before.
+	LoadedAt time.Time
 
 	adminEmails    []string // private: never exported, never logged
 	maxActiveUsers *int

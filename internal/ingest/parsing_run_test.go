@@ -65,7 +65,8 @@ func TestParsedRun_NewRulesReachUnchangedJobsOnTheNextDay(t *testing.T) {
 		t.Fatalf("control: before the rule edit the job is %q, want unknown", el.Status)
 	}
 
-	// Nothing runs again on the same day: a source that finished is skipped.
+	// Nothing runs again on the same day with no new settings set: a source that finished is skipped (a new set
+	// ends that skip: see resume_set_test.go).
 	if res, err := e.run(before); err != nil || len(res.Sources) != 0 {
 		t.Fatalf("a second run on the same day: %d source(s), err %v, want none", len(res.Sources), err)
 	}

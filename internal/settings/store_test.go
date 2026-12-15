@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -120,6 +121,9 @@ func TestStore_ActivateSample(t *testing.T) {
 	}
 	if !set.IsAdminEmail("dev-admin@example.test") {
 		t.Error("the stored set lost admin_emails")
+	}
+	if set.LoadedAt.IsZero() || time.Since(set.LoadedAt) > time.Minute {
+		t.Errorf("Active set LoadedAt = %v, want the moment it was activated", set.LoadedAt)
 	}
 
 	var actor, action, outcome string
