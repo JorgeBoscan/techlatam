@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://techlatam.dev/schemas/ai_ranking.v1.json",
   "title": "ai_ranking.v1",
-  "description": "The ranking the model returns for the monthly AI run (F12): the jobs it picked from the list it was given, best first, each with a short reason. The server validates the answer against this schema and discards any item whose job_id was not in the list it sent. Reasons are model text: show them only as data.",
+  "description": "The ranking the model returns for the monthly AI run (F12): every job it was sent, best first, each with a short reason. The server validates the answer against this schema, discards any item whose job_id was not in the list it sent, and appends the jobs the model left out after the ranked ones with an empty reason. Reasons are model text: show them only as data.",
   "type": "object",
   "properties": {
     "items": {

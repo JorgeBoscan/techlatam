@@ -107,6 +107,9 @@ type response struct {
 		PromptTokens     int     `json:"prompt_tokens"`
 		CompletionTokens int     `json:"completion_tokens"`
 		Cost             float64 `json:"cost"`
+		Details          struct {
+			ReasoningTokens int `json:"reasoning_tokens"`
+		} `json:"completion_tokens_details"`
 	} `json:"usage"`
 	Error *apiError `json:"error"`
 }
@@ -231,6 +234,7 @@ func parse(status int, raw []byte) (airun.CompletionResult, error) {
 
 	usage := airun.Usage{
 		InputTokens: out.Usage.PromptTokens, OutputTokens: out.Usage.CompletionTokens, CostUSD: out.Usage.Cost,
+		ReasoningTokens: out.Usage.Details.ReasoningTokens,
 	}
 
 	if status != http.StatusOK || out.Error != nil {

@@ -37,3 +37,26 @@ func TestComplete_ReasoningEffortOnlyWhenNamed(t *testing.T) {
 		}
 	}
 }
+
+// The provider's reasoning-token count reaches Usage (the live eval reports it); absent, it is 0.
+func TestComplete_ReasoningTokensInUsage(t *testing.T) {
+	withDetails := `{"choices":[{"message":{"content":"{\"items\":[]}"}}],"usage":{"prompt_tokens":120,` +
+		`"completion_tokens":30,"cost":0.00027,"completion_tokens_details":{"reasoning_tokens":812}}}`
+
+	for body, want := range map[string]int{withDetails: 812, okBody: 0} {
+		var got capture
+
+		srv := httptest.NewServer(got.handler(200, body))
+		res, err := newClient(srv.URL, "fake-key").Complete(context.Background(), request())
+
+		srv.Close()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if res.Usage.ReasoningTokens != want {
+			t.Errorf("ReasoningTokens = %d, want %d", res.Usage.ReasoningTokens, want)
+		}
+	}
+}

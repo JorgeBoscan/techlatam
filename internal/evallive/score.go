@@ -95,6 +95,22 @@ func placeOf(place map[uuid.UUID]int, id uuid.UUID, last int) int {
 }
 
 // percentile95 is the 95th percentile (nearest rank) of ms.
+// median is the middle value of ms, the mean of the two middle ones for an even count; 0 for none.
+func median(ms []float64) float64 {
+	if len(ms) == 0 {
+		return 0
+	}
+
+	s := append([]float64(nil), ms...)
+	sort.Float64s(s)
+
+	if n := len(s); n%2 == 0 {
+		return (s[n/2-1] + s[n/2]) / 2
+	}
+
+	return s[len(s)/2]
+}
+
 func percentile95(ms []float64) float64 {
 	if len(ms) == 0 {
 		return 0

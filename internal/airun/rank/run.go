@@ -157,12 +157,13 @@ func (s *Service) attempt(
 ) (out outcome, retry bool) {
 	start := time.Now()
 	res, err := s.LLM.Complete(ctx, airun.CompletionRequest{
-		Model:   model,
-		Hosts:   s.hostSlugs(ctx),
-		System:  SystemPromptFor(s.localeOf(ctx, row)),
-		User:    prompt,
-		Schema:  ProviderSchema(),
-		Timeout: s.RankTimeout,
+		Model:           model,
+		Hosts:           s.hostSlugs(ctx),
+		System:          SystemPromptFor(s.localeOf(ctx, row)),
+		User:            prompt,
+		Schema:          ProviderSchema(),
+		Timeout:         s.RankTimeout,
+		ReasoningEffort: s.rankEffort(ctx),
 	})
 
 	var (
@@ -253,6 +254,16 @@ func (s *Service) priced(u airun.Usage) airun.Usage {
 	u.CostUSD = (float64(u.InputTokens)*m.InputUSDPerMTok + float64(u.OutputTokens)*m.OutputUSDPerMTok) / 1e6
 
 	return u
+}
+
+// rankEffort is settings ai.rank_reasoning_effort; empty (also when settings cannot be read) sends no parameter.
+func (s *Service) rankEffort(ctx context.Context) string {
+	g, err := s.Settings.ActiveGlobal(ctx)
+	if err != nil {
+		return ""
+	}
+
+	return g.AI.RankReasoningEffort
 }
 
 func (s *Service) hostSlugs(ctx context.Context) []string {

@@ -162,10 +162,12 @@ type Admin struct {
 // Models in use; PriceCeilingPerM is the most any entry may cost, which the load enforces. Eligibility and
 // NewAccounts are optional because a set stored by an earlier release has an ai block without them; nil means the AI
 // run is unavailable (fail closed: the guard refuses with the unavailable reason). There is no default in code.
-// CVReadReasoningEffort is the reasoning effort the CV read asks for; empty leaves the model's own default.
+// CVReadReasoningEffort and RankReasoningEffort are the reasoning effort the CV read and the ranking ask for; empty
+// leaves the model's own default.
 type AI struct {
 	Model                 string         `yaml:"model"`
 	CVReadReasoningEffort string         `yaml:"cv_read_reasoning_effort"`
+	RankReasoningEffort   string         `yaml:"rank_reasoning_effort"`
 	PriceCeilingPerM      AIPrice        `yaml:"price_ceiling_per_m"`
 	Eligibility           *AIEligibility `yaml:"eligibility"`
 	NewAccounts           *AINewAccounts `yaml:"new_accounts"`

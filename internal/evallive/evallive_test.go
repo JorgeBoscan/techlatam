@@ -34,10 +34,12 @@ type hostRecorder struct {
 }
 
 type fake struct {
-	mu     sync.Mutex
-	calls  int
-	cost   float64
-	answer func(persona string, call int) string
+	mu    sync.Mutex
+	calls int
+	cost  float64
+	// reasoning is the reasoning-token count every answer reports.
+	reasoning int
+	answer    func(persona string, call int) string
 }
 
 type fake2 struct {
@@ -49,12 +51,7 @@ type fake2 struct {
 func loadAll(t *testing.T) []fixture {
 	t.Helper()
 
-	fx, err := loadFixtures(os.DirFS(fixturesDir))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return fx
+	return loadDir(t, fixturesDir)
 }
 
 func TestFixtures_PoolsHoldEveryRelevantJobAndNoMoreThanThirty(t *testing.T) {
@@ -105,7 +102,7 @@ func (c *fake2) Complete(context.Context, airun.CompletionRequest) (airun.Comple
 		JSON: json.RawMessage(
 			c.f.answer(c.persona, c.n),
 		),
-		Usage: airun.Usage{InputTokens: 5000, OutputTokens: 800, CostUSD: c.f.cost},
+		Usage: airun.Usage{InputTokens: 5000, OutputTokens: 800, CostUSD: c.f.cost, ReasoningTokens: c.f.reasoning},
 	}, nil
 }
 

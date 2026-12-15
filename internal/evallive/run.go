@@ -1,12 +1,15 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -27,6 +30,12 @@ const (
 )
 
 var errNoRecording = errors.New("evallive: the recording has no more answers")
+
+// The caps the system prompt gives the reason and the concern; -short-caps halves them.
+var (
+	reasonCap  = regexp.MustCompile(`at most 300(\s+characters)`)
+	concernCap = regexp.MustCompile(`at most 200(\s+characters)`)
+)
 
 // spec is one model to evaluate: where it may run and what it costs, from its settings entry.
 type spec struct {
@@ -64,18 +73,21 @@ type PersonaResult struct {
 
 // ModelReport sums one model's runs.
 type ModelReport struct {
-	Model            string          `json:"model"`
-	Runs             int             `json:"runs"`
-	Planned          int             `json:"planned"`
-	Overlap          float64         `json:"overlap_at_10"`
-	Spearman         float64         `json:"rank_correlation"`
-	FirstValidPct    float64         `json:"first_attempt_valid_pct"`
-	Retries          int             `json:"retries"`
-	Failures         int             `json:"failures"`
-	P95RankLatencyMS float64         `json:"p95_rank_latency_ms"`
-	CostPerRunUSD    float64         `json:"usd_per_run"`
-	TotalUSD         float64         `json:"total_usd"`
-	Personas         []PersonaResult `json:"personas"`
+	Model            string  `json:"model"`
+	Runs             int     `json:"runs"`
+	Planned          int     `json:"planned"`
+	Overlap          float64 `json:"overlap_at_10"`
+	Spearman         float64 `json:"rank_correlation"`
+	FirstValidPct    float64 `json:"first_attempt_valid_pct"`
+	Retries          int     `json:"retries"`
+	Failures         int     `json:"failures"`
+	P95RankLatencyMS float64 `json:"p95_rank_latency_ms"`
+	// MedianRankLatencyMS and MedianReasoningTokens are over every call, retries included.
+	MedianRankLatencyMS   float64         `json:"median_rank_latency_ms"`
+	MedianReasoningTokens float64         `json:"median_reasoning_tokens"`
+	CostPerRunUSD         float64         `json:"usd_per_run"`
+	TotalUSD              float64         `json:"total_usd"`
+	Personas              []PersonaResult `json:"personas"`
 }
 
 // Report is the whole evaluation; Stopped says why it ended early (the budget), "" when every run finished.
@@ -96,7 +108,18 @@ type Options struct {
 	RecordDir string // when set, every model's answers are written under it
 	Validator *schema.Validator
 	Now       func() time.Time
+	// Effort is sent as the reasoning effort of every call; empty sends none, so the model keeps its default.
+	Effort string
+	// ShortCaps halves the reason and concern caps in the system prompt. For measuring only: never used by the service.
+	ShortCaps bool
+	// Repeats is how many times each persona is ranked; 0 or 1 is once.
+	Repeats int
+	// Log, when set, gets one line per model call.
+	Log io.Writer
 }
+
+// samples are what each call measured, in call order.
+type samples struct{ latency, reasoning []float64 }
 
 // latencyReporter is a client that knows the latency of its last call itself (a replay gives the recorded one).
 type latencyReporter interface{ LastLatencyMS() float64 }
@@ -114,6 +137,7 @@ type failing struct{ err error }
 // started, and the run stops when the next call would pass it; the report then holds what was measured.
 func Run(ctx context.Context, o Options) (Report, error) {
 	rep := Report{Date: o.Now().UTC().Format("2006-01-02"), BudgetUSD: o.Budget}
+	o.Fixtures = repeated(o.Fixtures, o.Repeats)
 
 	for _, sp := range o.Specs {
 		mr := ModelReport{Model: sp.ID, Planned: len(o.Fixtures)}
@@ -141,9 +165,9 @@ func Run(ctx context.Context, o Options) (Report, error) {
 
 // runModel ranks every fixture with one model, stopping when the next call would pass the budget.
 func runModel(ctx context.Context, o Options, sp spec, mr *ModelReport, rep *Report) error {
-	var lat []float64
+	var s samples
 
-	defer func() { mr.finish(lat) }()
+	defer func() { mr.finish(s) }()
 
 	for _, fx := range o.Fixtures {
 		next := estimate(sp, fx)
@@ -163,13 +187,13 @@ func runModel(ctx context.Context, o Options, sp spec, mr *ModelReport, rep *Rep
 		}
 
 		rep.SpentUSD += pr.CostUSD
-		mr.add(pr, atts, &lat)
+		mr.add(pr, atts, &s)
 	}
 
 	return nil
 }
 
-func (m *ModelReport) add(pr PersonaResult, atts []attempt, lat *[]float64) {
+func (m *ModelReport) add(pr PersonaResult, atts []attempt, s *samples) {
 	m.Runs++
 	m.TotalUSD += pr.CostUSD
 	m.Retries += pr.Retries
@@ -186,11 +210,12 @@ func (m *ModelReport) add(pr PersonaResult, atts []attempt, lat *[]float64) {
 	}
 
 	for _, a := range atts {
-		*lat = append(*lat, a.LatencyMS)
+		s.latency = append(s.latency, a.LatencyMS)
+		s.reasoning = append(s.reasoning, float64(a.Usage.ReasoningTokens))
 	}
 }
 
-func (m *ModelReport) finish(lat []float64) {
+func (m *ModelReport) finish(s samples) {
 	if m.Runs > 0 {
 		n := float64(m.Runs)
 		m.Overlap /= n
@@ -199,7 +224,36 @@ func (m *ModelReport) finish(lat []float64) {
 		m.CostPerRunUSD = m.TotalUSD / n
 	}
 
-	m.P95RankLatencyMS = percentile95(lat)
+	m.P95RankLatencyMS = percentile95(s.latency)
+	m.MedianRankLatencyMS = median(s.latency)
+	m.MedianReasoningTokens = median(s.reasoning)
+}
+
+// repeated is every fixture n times over (once for n below 2). A repeat gets its own id ("<id>#<n>"), so its recording
+// does not overwrite the first run's.
+func repeated(fx []fixture, n int) []fixture {
+	out := append([]fixture(nil), fx...)
+
+	for r := 2; r <= n; r++ {
+		for _, f := range fx {
+			f.ID = fmt.Sprintf("%s#%d", f.ID, r)
+			out = append(out, f)
+		}
+	}
+
+	return out
+}
+
+// systemPrompt is the service's system prompt; with shortCaps the reason cap is 150 and the concern cap 100 instead of
+// 300 and 200, to measure what shorter text would save. The service itself never does this.
+func systemPrompt(shortCaps bool) string {
+	s := rank.SystemPrompt()
+	if shortCaps {
+		s = reasonCap.ReplaceAllString(s, "at most 150$1")
+		s = concernCap.ReplaceAllString(s, "at most 100$1")
+	}
+
+	return s
 }
 
 // estimate projects one ranking call's cost from the declared price and the size of its prompt.
@@ -226,10 +280,12 @@ func runOne(ctx context.Context, o Options, sp spec, fx fixture) (PersonaResult,
 	req := airun.CompletionRequest{
 		Model:   sp.ID,
 		Hosts:   sp.Hosts,
-		System:  rank.SystemPrompt(),
+		System:  systemPrompt(o.ShortCaps),
 		User:    user,
 		Schema:  rank.ProviderSchema(),
 		Timeout: callTimeout,
+
+		ReasoningEffort: o.Effort,
 	}
 	llm := o.NewLLM(sp.ID, fx.ID)
 	pr := PersonaResult{Persona: fx.ID}
@@ -239,6 +295,7 @@ func runOne(ctx context.Context, o Options, sp spec, fx fixture) (PersonaResult,
 	for n := 0; n < maxAttempts; n++ {
 		a, stored := callOnce(ctx, llm, req, o.Validator, ids)
 		atts = append(atts, a)
+		logCall(o.Log, a, len(ids))
 		pr.CostUSD += a.Usage.CostUSD
 
 		if stored != nil {
@@ -253,6 +310,23 @@ func runOne(ctx context.Context, o Options, sp spec, fx fixture) (PersonaResult,
 	pr.Failed, pr.Retries = true, maxAttempts-1
 
 	return pr, atts, o.save(sp.ID, fx.ID, atts)
+}
+
+// logCall writes one line for a call: its time, tokens, and the items the model returned against the ones sent.
+func logCall(w io.Writer, a attempt, sent int) {
+	if w == nil {
+		return
+	}
+
+	var out struct {
+		Items []json.RawMessage `json:"items"`
+	}
+
+	_ = json.Unmarshal(a.JSON, &out)
+
+	_, _ = fmt.Fprintf(w, "call ms=%.0f in=%d out=%d reasoning=%d items=%d/%d usd=%.5f %s\n",
+		a.LatencyMS, a.Usage.InputTokens, a.Usage.OutputTokens, a.Usage.ReasoningTokens, len(out.Items), sent,
+		a.Usage.CostUSD, cmp.Or(a.Error, "ok"))
 }
 
 func callOnce(ctx context.Context, llm airun.LLM, req airun.CompletionRequest, v *schema.Validator, ids []uuid.UUID,

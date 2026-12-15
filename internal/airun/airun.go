@@ -29,6 +29,9 @@ type Usage struct {
 	InputTokens  int
 	OutputTokens int
 	CostUSD      float64
+	// ReasoningTokens is the part of OutputTokens the model spent reasoning, as the provider reports it. The live eval
+	// reads it; it is never stored.
+	ReasoningTokens int
 }
 
 // CompletionRequest is one model call. Hosts are the only providers it may be routed to; Schema is the JSON Schema the

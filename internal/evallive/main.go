@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/airun"
+	"github.com/JorgeBoscan/techlatam/internal/parse"
 	"github.com/JorgeBoscan/techlatam/internal/platform/openrouter"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
@@ -43,6 +44,13 @@ func run(ctx context.Context, args []string, stdout io.Writer, env func(string) 
 	out := fs.String("out", ".eval", "folder for live-<date>.json")
 	record := fs.String("record", "", "write each model's answers here (default <out>/recorded-<date>)")
 	replayDir := fs.String("replay", "", "score recorded answers from this folder instead of calling the provider")
+	effort := fs.String(
+		"effort",
+		"",
+		"reasoning effort of every call (none, minimal, low, medium, high); empty sends none",
+	)
+	shortCaps := fs.Bool("short-caps", false, "measure only: halve the reason and concern caps in the system prompt")
+	repeats := fs.Int("repeats", 1, "how many times each persona is ranked")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -53,6 +61,7 @@ func run(ctx context.Context, args []string, stdout io.Writer, env func(string) 
 		return err
 	}
 
+	o.Effort, o.ShortCaps, o.Repeats, o.Log = *effort, *shortCaps, *repeats, os.Stderr
 	o.Budget, o.RecordDir = *budget, *record
 	if o.RecordDir == "" && *replayDir == "" {
 		o.RecordDir = filepath.Join(*out, "recorded-"+time.Now().UTC().Format("2006-01-02"))
@@ -115,7 +124,12 @@ func options(data, fixtures, models string) (Options, error) {
 		return Options{}, fmt.Errorf("settings: %w", err)
 	}
 
-	fx, err := loadFixtures(os.DirFS(fixtures))
+	parser, err := parse.Load(os.DirFS(data))
+	if err != nil {
+		return Options{}, fmt.Errorf("parse rules: %w", err)
+	}
+
+	fx, err := loadFixtures(os.DirFS(fixtures), parser)
 	if err != nil {
 		return Options{}, err
 	}
@@ -168,14 +182,15 @@ func Markdown(rep Report) string {
 
 	fmt.Fprintf(
 		&b,
-		"| model | runs | overlap@10 | rank corr. | valid 1st try | retries | p95 rank ms | US$/run | US$ total |\n",
+		"| model | runs | overlap@10 | rank corr. | valid 1st try | retries | median rank ms | p95 rank ms | "+
+			"median reasoning tok | US$/run | US$ total |\n",
 	)
-	fmt.Fprintf(&b, "|---|---|---|---|---|---|---|---|---|\n")
+	fmt.Fprintf(&b, "|---|---|---|---|---|---|---|---|---|---|---|\n")
 
 	for _, m := range rep.Models {
 		fmt.Fprintf(
 			&b,
-			"| %s | %d/%d | %.2f | %.2f | %.0f%% | %d | %.0f | %.5f | %.4f |\n",
+			"| %s | %d/%d | %.2f | %.2f | %.0f%% | %d | %.0f | %.0f | %.0f | %.5f | %.4f |\n",
 			m.Model,
 			m.Runs,
 			m.Planned,
@@ -183,7 +198,9 @@ func Markdown(rep Report) string {
 			m.Spearman,
 			m.FirstValidPct,
 			m.Retries,
+			m.MedianRankLatencyMS,
 			m.P95RankLatencyMS,
+			m.MedianReasoningTokens,
 			m.CostPerRunUSD,
 			m.TotalUSD,
 		)

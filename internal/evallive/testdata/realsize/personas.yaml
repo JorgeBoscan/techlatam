@@ -1,0 +1,375 @@
+# Generated once from the frozen fixtures by a scratch script that was not kept; see README.md. Invented data only.
+- id: engineer_cl
+  profile:
+    schema: profile.v1
+    role_families:
+    - software_engineering
+    target_titles:
+    - Senior Backend Engineer
+    - Backend Engineer
+    - Platform Engineer
+    - Senior Software Engineer
+    - Staff Backend Engineer
+    - Backend Developer
+    - Go Developer
+    seniority: senior
+    years_experience: 8
+    skills:
+    - name: Go
+      years: 5
+      level: expert
+    - name: PostgreSQL
+      years: 6
+      level: advanced
+    - name: Docker
+      years: 5
+      level: advanced
+    - name: Kubernetes
+      years: 3
+      level: intermediate
+    - name: AWS
+      years: 4
+      level: advanced
+    - name: Python
+      years: 3
+      level: intermediate
+    - name: gRPC
+      years: 2
+      level: intermediate
+    - name: Kafka
+      years: 2
+      level: intermediate
+    - name: Redis
+      years: 4
+      level: advanced
+    - name: REST
+      years: 8
+      level: expert
+    - name: Terraform
+      years: 3
+      level: intermediate
+    - name: GitHub Actions
+      years: 4
+      level: advanced
+    - name: Linux
+      years: 8
+      level: advanced
+    - name: SQL
+      years: 8
+      level: expert
+    - name: Microservices
+      years: 5
+      level: advanced
+    - name: OpenTelemetry
+      years: 2
+      level: intermediate
+    - name: Prometheus
+      years: 3
+      level: intermediate
+    - name: Grafana
+      years: 3
+      level: intermediate
+    - name: TypeScript
+      years: 2
+      level: intermediate
+    - name: Event-driven architecture
+      years: 3
+      level: advanced
+    - name: CI/CD
+      years: 6
+      level: advanced
+    - name: Code review
+      years: 7
+      level: expert
+    domains:
+    - fintech
+    - e-commerce
+    - logistics
+    - SaaS
+    languages:
+    - code: es
+      level: native
+    - code: en
+      level: B2
+    location:
+      country: CL
+      city: Santiago
+    work_modes:
+    - remote
+    - hybrid
+    employment_types:
+    - employee
+    - contractor
+    min_salary:
+      amount: 4500
+      currency: USD
+      period: month
+      basis: gross
+    include_no_salary: true
+    exclude_keywords:
+    - PHP
+    leadership:
+      people_managed: 3
+      years: 2
+- id: designer_br
+  profile:
+    schema: profile.v1
+    role_families:
+    - design
+    target_titles:
+    - Product Designer
+    - Senior Product Designer
+    - UX Designer
+    - UX/UI Designer
+    - Lead Product Designer
+    - Product Designer II
+    - Service Designer
+    seniority: senior
+    years_experience: 6
+    skills:
+    - name: Figma
+      years: 5
+      level: expert
+    - name: User Research
+      years: 4
+      level: advanced
+    - name: Prototyping
+      years: 5
+      level: advanced
+    - name: Design Systems
+      years: 3
+      level: advanced
+    - name: Usability Testing
+      years: 4
+      level: advanced
+    - name: HTML
+      years: 2
+      level: basic
+    - name: Information architecture
+      years: 5
+      level: advanced
+    - name: Wireframing
+      years: 6
+      level: expert
+    - name: Interaction design
+      years: 5
+      level: advanced
+    - name: Accessibility
+      years: 3
+      level: intermediate
+    - name: Journey mapping
+      years: 4
+      level: advanced
+    - name: CSS
+      years: 3
+      level: intermediate
+    - name: Miro
+      years: 5
+      level: advanced
+    - name: Design critique
+      years: 5
+      level: advanced
+    - name: A/B testing
+      years: 2
+      level: intermediate
+    domains:
+    - fintech
+    - saas
+    - edtech
+    - healthtech
+    languages:
+    - code: pt
+      level: native
+    - code: en
+      level: B1
+    - code: es
+      level: A2
+    location:
+      country: BR
+      city: São Paulo
+    work_modes:
+    - remote
+    - hybrid
+    employment_types:
+    - employee
+    min_salary:
+      amount: 12000
+      currency: BRL
+      period: month
+      basis: gross
+    include_no_salary: true
+    leadership:
+      people_managed: 2
+      years: 1
+- id: sales_mx
+  profile:
+    schema: profile.v1
+    role_families:
+    - sales
+    target_titles:
+    - Account Executive
+    - Senior Account Executive
+    - Account Manager
+    - Ejecutivo de Cuentas
+    - Sales Manager
+    - Key Account Manager
+    seniority: mid
+    years_experience: 5
+    skills:
+    - name: Salesforce
+      years: 4
+      level: advanced
+    - name: HubSpot
+      years: 3
+      level: advanced
+    - name: B2B SaaS Sales
+      years: 5
+      level: advanced
+    - name: Negotiation
+      years: 5
+      level: advanced
+    - name: Pipeline Management
+      years: 4
+      level: advanced
+    - name: Cold calling
+      years: 5
+      level: advanced
+    - name: Account planning
+      years: 5
+      level: advanced
+    - name: Forecasting
+      years: 4
+      level: advanced
+    - name: Discovery calls
+      years: 6
+      level: advanced
+    - name: Contract renewal
+      years: 4
+      level: advanced
+    - name: Presentations
+      years: 7
+      level: expert
+    - name: Customer success
+      years: 3
+      level: intermediate
+    - name: Spanish copywriting
+      years: 4
+      level: advanced
+    - name: Excel
+      years: 6
+      level: advanced
+    domains:
+    - saas
+    - fintech
+    - logistics
+    - retail
+    languages:
+    - code: es
+      level: native
+    - code: en
+      level: C1
+    location:
+      country: MX
+      city: Ciudad de México
+    work_modes:
+    - remote
+    - hybrid
+    employment_types:
+    - employee
+    min_salary:
+      amount: 45000
+      currency: MXN
+      period: month
+      basis: gross
+    include_no_salary: true
+    leadership:
+      people_managed: 4
+      years: 3
+- id: data_engineer_co
+  profile:
+    schema: profile.v1
+    role_families:
+    - data_engineering
+    target_titles:
+    - Data Engineer
+    - Senior Data Engineer
+    - Ingeniero de Datos
+    - Analytics Engineer
+    - Data Platform Engineer
+    seniority: senior
+    years_experience: 6
+    skills:
+    - name: Python
+      years: 5
+      level: expert
+    - name: SQL
+      years: 6
+      level: expert
+    - name: Spark
+      years: 3
+      level: advanced
+    - name: Airflow
+      years: 3
+      level: advanced
+    - name: AWS
+      years: 3
+      level: advanced
+    - name: dbt
+      years: 2
+      level: intermediate
+    - name: Pandas
+      years: 4
+      level: advanced
+    - name: Kafka
+      years: 1
+      level: basic
+    - name: Scala
+      years: 1
+      level: basic
+    - name: Snowflake
+      years: 2
+      level: intermediate
+    - name: BigQuery
+      years: 3
+      level: advanced
+    - name: Docker
+      years: 3
+      level: intermediate
+    - name: Terraform
+      years: 2
+      level: intermediate
+    - name: Data modeling
+      years: 5
+      level: advanced
+    - name: Data quality
+      years: 4
+      level: advanced
+    - name: Looker
+      years: 2
+      level: intermediate
+    - name: GitHub Actions
+      years: 3
+      level: intermediate
+    domains:
+    - retail
+    - logistics
+    - telecom
+    languages:
+    - code: es
+      level: native
+    - code: en
+      level: B2
+    location:
+      country: CO
+      city: Medellín
+    work_modes:
+    - remote
+    employment_types:
+    - employee
+    - contractor
+    min_salary:
+      amount: 4000
+      currency: USD
+      period: month
+      basis: gross
+    include_no_salary: true

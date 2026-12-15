@@ -264,3 +264,29 @@ func TestAbuseControls_AnEarlierReleasesAIBlockLoadsWithTheKeysAbsent(t *testing
 		t.Errorf("Active: ai = %+v; want the model and both keys absent", active.Global.AI)
 	}
 }
+
+// ai.rank_reasoning_effort is optional (absent loads as empty, which sends no parameter) and only takes a value the
+// provider accepts (v1-12).
+func TestAI_RankReasoningEffortIsOptionalAndRefusesUnknownValues(t *testing.T) {
+	block := func(extra string) string {
+		return "ai:\n  price_ceiling_per_m: {input: 0.10, output: 0.50}\n" + abuseKeys + extra +
+			"  model: x/y\n  models:\n    - {id: x/y, maker: M, display: D, hosts: [{slug: a, name: A}], " +
+			"price_per_m: {input: 0.1, output: 0.5}, consent_text_version: v1}\n"
+	}
+
+	for _, tc := range []struct{ name, extra, want string }{
+		{"set to none", "  rank_reasoning_effort: none\n", "none"},
+		{"set to high", "  rank_reasoning_effort: high\n", "high"},
+		{"absent", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := mustLoad(t, withAIBlock(t, block(tc.extra))).Global.AI.RankReasoningEffort; got != tc.want {
+				t.Errorf("RankReasoningEffort = %q, want %q", got, tc.want)
+			}
+		})
+	}
+
+	if _, err := load(t, withAIBlock(t, block("  rank_reasoning_effort: turbo\n"))); err == nil {
+		t.Error("an unknown rank_reasoning_effort loaded, want the schema to refuse it")
+	}
+}
