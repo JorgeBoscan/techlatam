@@ -97,9 +97,9 @@ eval: ## Run the parser, eligibility and ranking evals; write results as JSON
 # Calls the paid provider (never in CI): needs AI_PROVIDER_API_KEY in the environment and stops before BUDGET_USD.
 # The model answers are always recorded to .eval/recorded-<date>/ (git-ignored; answers only, no key or headers) so a run
 # can be re-scored for free with -replay. RECORD=internal/evallive/testdata/recorded records somewhere else instead.
-eval-live: ## Rank the frozen fixtures with real models (MODELS=a,b BUDGET_USD=1); prints a table, writes .eval/live-<date>.json
-	@test -n "$(MODELS)" -a -n "$(BUDGET_USD)" || { echo "usage: make eval-live MODELS=id1,id2 BUDGET_USD=1"; exit 2; }
-	go run ./internal/evallive -data ./data-sample -models "$(MODELS)" -budget "$(BUDGET_USD)" -out .eval $(if $(RECORD),-record "$(RECORD)")
+eval-live: ## Rank the ranking fixtures with real models (MODELS=a,b BUDGET_USD=1; FIXTURES=internal/evallive/testdata/realsize for real-size, EFFORT=none|low|...); prints a table, writes .eval/live-<date>.json
+	@test -n "$(MODELS)" -a -n "$(BUDGET_USD)" || { echo "usage: make eval-live MODELS=id1,id2 BUDGET_USD=1 [FIXTURES=dir] [EFFORT=level]"; exit 2; }
+	go run ./internal/evallive -data ./data-sample -models "$(MODELS)" -budget "$(BUDGET_USD)" -out .eval $(if $(RECORD),-record "$(RECORD)") $(if $(FIXTURES),-fixtures "$(FIXTURES)") $(if $(EFFORT),-effort "$(EFFORT)")
 
 generate: ## Regenerate committed code from api/openapi.yaml and /schemas
 	go tool oapi-codegen -config oapi-codegen.yaml api/openapi.yaml

@@ -65,7 +65,7 @@ States of the row (`web/e2e/design/rows/ai-run.ts`): `default` (consent given: t
 | 30 | No render: "AI is unavailable right now, try again later", "No matches to rank yet", the failed ranking: built from the same state card | FR-021 | unavailable-390, noMatches-390, failed-390 | unavailable-1440, noMatches-1440, failed-1440 | n/a | pass |
 | 31 | No render: the vote's selected state uses the primary (accent) button | FR-021 | n/a | voted-1440 | voted-1440-dark | pass |
 | 39 | The three headings have no numbers: "Your consent", "Upload your CV (optional)" (or "Upload your CV"), "Results". Maintainer-approved change to AIRun:45-47 (2026-12-11); onboarding keeps its numbers | AIRun:45-47 `h2` | default-390, consent-390 | default-1440, used-1440 | default-1440-dark | pass |
-| 40 | Consented card (state `default`): same card as before consent (24 px padding, 12 px gap, 18 px heading, body, privacy link), the box ticked and disabled at 60 %, then a 13 / 1.6 muted line "You consented to this AI processing on <date>." at full opacity. Maintainer-approved change to AIRun:45 (2026-12-11, placement confirmed 2026-12-15); shows only where a run can start | AIRun:45, FR-003 | default-390 | default-1440 | default-390-dark, default-1440-dark | pass |
+| 40 | Consented card (state `default`): same card as before consent (24 px padding, 12 px gap, 18 px heading, body, privacy link), the box ticked and disabled at 60 % in the render's 36 px row (AIRun:45 `min-height: 36px`), not the 44 px touch-target row (v1-17, 2026-12-15), then a 13 / 1.6 muted line "You consented to this AI processing on <date>." at full opacity. Maintainer-approved change to AIRun:45 (2026-12-11, placement confirmed 2026-12-15); shows only where a run can start | AIRun:45, FR-003 | default-390 | default-1440 | default-390-dark, default-1440-dark | pass |
 
 ## 7. Interactions
 
@@ -89,7 +89,7 @@ None drawn. The Running card's placeholder is static.
 
 - Title and body copy name OpenRouter, the hosts from the API and zero retention, in place of AIRun.dc.html:45's provider sentence (copy change approved 2026-12-10, C-009).
 - "techlatam" in lower case in the consent sentence (maintainer, 2026-12-06), where the render writes "TechLatam".
-- The native file input under the drop zone has its "Choose File" button drawn as the secondary page button (radius 8, 14 px / 600, border and surface tokens) and is 44 px high (the render's input is the browser's 21 px); the consent row is 44 px high, and the "Read the privacy policy" link and the result titles have a 44 px hit area: the touch-target rule outranks the render's heights.
+- The native file input under the drop zone has its "Choose File" button drawn as the secondary page button (radius 8, 14 px / 600, border and surface tokens) and is 44 px high (the render's input is the browser's 21 px); the consent row is 44 px high while it can be ticked (36 px, as drawn, once consent is given and the box is disabled), and the "Read the privacy policy" link and the result titles have a 44 px hit area: the touch-target rule outranks the render's heights.
 - Each result row also shows the job's source tag (the job list's), which the render omits: every job returned anywhere discloses its source.
 - "Used ... from [date]" shows a day, not a time.
 - The disabled run button, the vote's selected state, the unavailable, no-matches and failed cards, and the "Tick the consent above" line have no render (FR-021, approved).

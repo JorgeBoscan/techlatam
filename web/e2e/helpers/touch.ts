@@ -73,8 +73,9 @@ function sweepInBrowser(sel: string): Swept {
   // via page.evaluate's serialization boundary, which cannot carry a
   // reference to a helper defined outside it.
 
-  /** Not visible, not rendered, sr-only, or inline prose (see this function's doc comment) — no pointer target to measure, or WCAG 2.2 SC 2.5.8's "Inline" exception applies. */
+  /** Not visible, not rendered, sr-only, natively disabled (takes no input), or inline prose (see this function's doc comment) — no pointer target to measure, or WCAG 2.2 SC 2.5.8's "Inline" exception applies. */
   function isExemptFromSizing(el: Element): boolean {
+    if (el.matches(":disabled")) return true;
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return true;
     const style = getComputedStyle(el);
@@ -151,10 +152,11 @@ function sweepInBrowser(sel: string): Swept {
     );
   }
 
-  /** Hit boxes of every element a thumb could land on: rendered, not sr-only or clipped, not a scroll region. */
+  /** Hit boxes of every element a thumb could land on: rendered, not sr-only or clipped, not a scroll region, not natively disabled (it takes no thumb). */
   function neighbourBoxes(): Box[] {
     const boxes: Box[] = [];
     for (const el of document.querySelectorAll(sel)) {
+      if (el.matches(":disabled")) continue;
       const r = el.getBoundingClientRect();
       const style = getComputedStyle(el);
       if (r.width === 0 || r.height === 0 || style.display === "none" || style.visibility === "hidden") continue;

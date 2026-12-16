@@ -11,9 +11,9 @@ Why they exist (v1-12): the small fixtures understated a real ranking's input by
 The live eval gives every job in both sets what a stored job carries: a company (`Empresa <ID>`), `eligible` and the real parser's facts (skills, languages, salary), so the prompt is production-shaped. This applies to the old fixtures too.
 
 ```
-make eval-live ... # the Makefile target uses the small set
+make eval-live MODELS=openai/gpt-6-luna BUDGET_USD=1 FIXTURES=internal/evallive/testdata/realsize EFFORT=none
 go run ./internal/evallive -data ./data-sample -fixtures internal/evallive/testdata/realsize \
   -models openai/gpt-6-luna -budget 1 -out .eval -effort none -repeats 3
 ```
 
-`-effort` sets the reasoning effort of every call, `-short-caps` (measure only) halves the reason and concern caps, `-repeats` ranks each persona that many times. It spends real money: by hand only.
+Without `FIXTURES` the make target uses the small frozen set. `-effort` sets the reasoning effort of every call, `-short-caps` (measure only) halves the reason and concern caps, `-repeats` ranks each persona that many times. It spends real money: by hand only.

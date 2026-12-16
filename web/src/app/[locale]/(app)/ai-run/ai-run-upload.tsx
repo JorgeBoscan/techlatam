@@ -28,7 +28,8 @@ export function checkFile(file: File): FileProblem | undefined {
  * AIRun.dc.html:45. Before consent it is the form: the box is never ticked for the person, because ticking it is what
  * records the consent (one consent per purpose, FR-020), and the approved sentence names who processes the CV. Once
  * consent is current the card stays where a run can start, with the box ticked and disabled and the date of the
- * consent (maintainer-approved change, 2026-12-11); withdrawing is in Settings.
+ * consent (maintainer-approved change, 2026-12-11); withdrawing is in Settings. The disabled row is the render's 36 px
+ * row: the 44 px touch target is only for the box while it can still be ticked.
  */
 export function ConsentCard({
   locale,
@@ -55,7 +56,7 @@ export function ConsentCard({
         <h2 className={H2}>{t(locale, "ai-run", "consent.heading")}</h2>
         <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "ai-run", "consent.body", { hosts })}</p>
         <CheckboxRow
-          compact={false}
+          compact={given}
           label={t(locale, "ai-run", "consent.checkbox")}
           checked={pending || given}
           disabled={given}
