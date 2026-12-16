@@ -151,6 +151,11 @@ type Deps struct {
 	// (v0-09): a set activated while the run goes changes nothing in it. Upsert reads both.
 	Settings      *settings.Set
 	SettingsSetID pgtype.UUID
+
+	// Only, when set, makes the run collect that one source and touch no other source's run record (the admin
+	// re-run, v1-21). The source runs even if its record says it finished ok today. The caller has checked it is an
+	// enabled configured source; empty is the daily run over every enabled source.
+	Only string
 }
 
 // SourceOutcome is one enabled source's part of a run's RunResult: what
@@ -342,7 +347,7 @@ func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, erro
 	bySource := indexTasksBySource(tasks)
 
 	acc := newAccumulator()
-	active, runnable, err := startSources(ctx, q, deps.Limits, bySource, acc, now, settingsLoadedAt(deps))
+	active, runnable, err := startSources(ctx, q, deps, bySource, acc, now)
 	if err != nil {
 		return RunResult{}, err
 	}
@@ -370,16 +375,16 @@ func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, erro
 func startSources(
 	ctx context.Context,
 	q *store.Queries,
-	lim source.Limits,
+	deps Deps,
 	bySource map[string][]Task,
 	acc *accumulator,
-	now, setLoadedAt time.Time,
+	now time.Time,
 ) (active []string, runnable []Task, err error) {
-	for _, s := range lim.Sources() {
-		if !s.Enabled {
+	for _, s := range deps.Limits.Sources() {
+		if !s.Enabled || (deps.Only != "" && s.Key != deps.Only) {
 			continue
 		}
-		skip, skipErr := resumeSkip(ctx, q, s.Key, now, setLoadedAt)
+		skip, skipErr := resumeSkipUnlessOnly(ctx, q, s.Key, deps, now)
 		if skipErr != nil {
 			return nil, nil, fmt.Errorf("ingest: run: resume check %q (%s)", s.Key, safeErrorText(skipErr))
 		}
@@ -401,6 +406,15 @@ func startSources(
 		runnable = append(runnable, bySource[s.Key]...)
 	}
 	return active, runnable, nil
+}
+
+// resumeSkipUnlessOnly is resumeSkip, except that a one-source re-run (Deps.Only) is never skipped: a source that
+// finished ok today must still run when an admin asks for it.
+func resumeSkipUnlessOnly(ctx context.Context, q *store.Queries, src string, deps Deps, now time.Time) (bool, error) {
+	if deps.Only != "" {
+		return false, nil
+	}
+	return resumeSkip(ctx, q, src, now, settingsLoadedAt(deps))
 }
 
 // resumeSkip reports whether src's latest run record means "already done

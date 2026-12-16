@@ -224,6 +224,42 @@ func (e AdminSecondFactorState) Valid() bool {
 	}
 }
 
+// Defines values for AdminSourceRerunConflictError.
+const (
+	AdminSourceRerunConflictErrorConflict AdminSourceRerunConflictError = "conflict"
+)
+
+// Valid indicates whether the value is a known member of the AdminSourceRerunConflictError enum.
+func (e AdminSourceRerunConflictError) Valid() bool {
+	switch e {
+	case AdminSourceRerunConflictErrorConflict:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminSourceRerunConflictReason.
+const (
+	AdminSourceRerunConflictReasonCooldown AdminSourceRerunConflictReason = "cooldown"
+	AdminSourceRerunConflictReasonDisabled AdminSourceRerunConflictReason = "disabled"
+	AdminSourceRerunConflictReasonRunning  AdminSourceRerunConflictReason = "running"
+)
+
+// Valid indicates whether the value is a known member of the AdminSourceRerunConflictReason enum.
+func (e AdminSourceRerunConflictReason) Valid() bool {
+	switch e {
+	case AdminSourceRerunConflictReasonCooldown:
+		return true
+	case AdminSourceRerunConflictReasonDisabled:
+		return true
+	case AdminSourceRerunConflictReasonRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminUserRowStatus.
 const (
 	AdminUserRowStatusActive   AdminUserRowStatus = "active"
@@ -1308,6 +1344,26 @@ type AdminSecondFactor struct {
 // AdminSecondFactorState `none`: no factor (enrol); `pending`: a secret was issued and not yet confirmed; `required`: enrolled, this session has not presented a current code; `verified`: this session did (for at most 12 hours); `locked`: five wrong codes in a row, codes are refused until `locked_until`.
 type AdminSecondFactorState string
 
+// AdminSourceRerun defines model for AdminSourceRerun.
+type AdminSourceRerun struct {
+	// NextRerunAt When the next re-run of this source is allowed; null when the cooldown is 0.
+	NextRerunAt *time.Time `json:"next_rerun_at"`
+	Source      string     `json:"source"`
+}
+
+// AdminSourceRerunConflict defines model for AdminSourceRerunConflict.
+type AdminSourceRerunConflict struct {
+	Error       AdminSourceRerunConflictError  `json:"error"`
+	NextRerunAt *time.Time                     `json:"next_rerun_at,omitempty"`
+	Reason      AdminSourceRerunConflictReason `json:"reason"`
+}
+
+// AdminSourceRerunConflictError defines model for AdminSourceRerunConflict.Error.
+type AdminSourceRerunConflictError string
+
+// AdminSourceRerunConflictReason defines model for AdminSourceRerunConflict.Reason.
+type AdminSourceRerunConflictReason string
+
 // AdminSourceRun defines model for AdminSourceRun.
 type AdminSourceRun struct {
 	// FinishedAt When the source's own part of the last run finished; null while it is running.
@@ -1325,6 +1381,24 @@ type AdminSourceRun struct {
 
 	// Status The last run outcome: ok, failed, partial or not_reached (none of this source's tasks were dispatched), or interrupted. While finished_at is null the source's part of the run is still going and the outcome is not final; when it began longer ago than the ingest run's own time limit (INGEST_TIMEOUT_SECONDS) it can no longer be going, and the status is interrupted (derived when read, never stored).
 	Status string `json:"status"`
+}
+
+// AdminSourceStatus defines model for AdminSourceStatus.
+type AdminSourceStatus struct {
+	Enabled bool `json:"enabled"`
+
+	// NextRerunAt When the cooldown ends; null when it allows a re-run now (a disabled or running source still refuses, the row shows why).
+	NextRerunAt *time.Time      `json:"next_rerun_at"`
+	Run         *AdminSourceRun `json:"run"`
+	Source      string          `json:"source"`
+}
+
+// AdminSources Every source of the active settings set, in the set's order, with the last run and when a manual re-run is next allowed. Aggregates and source keys only: no job text, company or link.
+type AdminSources struct {
+	// CooldownHours The configured wait between two re-runs of one source.
+	CooldownHours int                 `json:"cooldown_hours"`
+	GeneratedAt   time.Time           `json:"generated_at"`
+	Sources       []AdminSourceStatus `json:"sources"`
 }
 
 // AdminUnbanResult defines model for AdminUnbanResult.
@@ -2159,6 +2233,12 @@ type ServerInterface interface {
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(w http.ResponseWriter, r *http.Request)
+	// ListAdminSources Every configured source with its last run and when a manual re-run is next allowed. Admins only; every call writes admin_audit (`sources.view`). It stays open while the service is paused (the read-only twin of the metrics view).
+	// (GET /v1/admin/sources)
+	ListAdminSources(w http.ResponseWriter, r *http.Request)
+	// RerunAdminSource Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection.
+	// (POST /v1/admin/sources/{source}/rerun)
+	RerunAdminSource(w http.ResponseWriter, r *http.Request, source string)
 	// AdminListUsers The Users and waitlist table: email, status, dates and activity counts only, never profiles (F11). Newest first, 50 per page, filtered by status and an email prefix. Every call writes admin_audit (`users.list`). It stays open while the service is paused.
 	// (GET /v1/admin/users)
 	AdminListUsers(w http.ResponseWriter, r *http.Request, params AdminListUsersParams)
@@ -2467,6 +2547,46 @@ func (siw *ServerInterfaceWrapper) RefreshSettings(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RefreshSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminSources operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminSources(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminSources(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RerunAdminSource operation middleware
+func (siw *ServerInterfaceWrapper) RerunAdminSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var source string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &source, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RerunAdminSource(w, r, source)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3919,6 +4039,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/admin/users/{id}/ai-grant", wrapper.AdminGrantAIRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reviews", wrapper.GetAdminReviews)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/metrics", wrapper.GetAdminMetrics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/sources", wrapper.ListAdminSources)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/sources/{source}/rerun", wrapper.RerunAdminSource)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reports", wrapper.AdminListReports)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/reports/{job_id}/resolve", wrapper.AdminResolveReports)
@@ -4855,6 +4977,181 @@ func (response RefreshSettings504JSONResponse) VisitRefreshSettingsResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(504)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSourcesRequestObject struct {
+}
+
+type ListAdminSourcesResponseObject interface {
+	VisitListAdminSourcesResponse(w http.ResponseWriter) error
+}
+
+type ListAdminSources200JSONResponse AdminSources
+
+func (response ListAdminSources200JSONResponse) VisitListAdminSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSources401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAdminSources401JSONResponse) VisitListAdminSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSources403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAdminSources403JSONResponse) VisitListAdminSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSources503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response ListAdminSources503JSONResponse) VisitListAdminSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunAdminSourceRequestObject struct {
+	Source string `json:"source"`
+}
+
+type RerunAdminSourceResponseObject interface {
+	VisitRerunAdminSourceResponse(w http.ResponseWriter) error
+}
+
+type RerunAdminSource202JSONResponse AdminSourceRerun
+
+func (response RerunAdminSource202JSONResponse) VisitRerunAdminSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunAdminSource401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RerunAdminSource401JSONResponse) VisitRerunAdminSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunAdminSource403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RerunAdminSource403JSONResponse) VisitRerunAdminSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunAdminSource404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RerunAdminSource404JSONResponse) VisitRerunAdminSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunAdminSource409JSONResponse AdminSourceRerunConflict
+
+func (response RerunAdminSource409JSONResponse) VisitRerunAdminSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunAdminSource503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response RerunAdminSource503JSONResponse) VisitRerunAdminSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8815,6 +9112,12 @@ type StrictServerInterface interface {
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
+	// ListAdminSources Every configured source with its last run and when a manual re-run is next allowed. Admins only; every call writes admin_audit (`sources.view`). It stays open while the service is paused (the read-only twin of the metrics view).
+	// (GET /v1/admin/sources)
+	ListAdminSources(ctx context.Context, request ListAdminSourcesRequestObject) (ListAdminSourcesResponseObject, error)
+	// RerunAdminSource Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection.
+	// (POST /v1/admin/sources/{source}/rerun)
+	RerunAdminSource(ctx context.Context, request RerunAdminSourceRequestObject) (RerunAdminSourceResponseObject, error)
 	// AdminListUsers The Users and waitlist table: email, status, dates and activity counts only, never profiles (F11). Newest first, 50 per page, filtered by status and an email prefix. Every call writes admin_audit (`users.list`). It stays open while the service is paused.
 	// (GET /v1/admin/users)
 	AdminListUsers(ctx context.Context, request AdminListUsersRequestObject) (AdminListUsersResponseObject, error)
@@ -9252,6 +9555,56 @@ func (sh *strictHandler) RefreshSettings(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RefreshSettingsResponseObject); ok {
 		if err := validResponse.VisitRefreshSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminSources operation middleware
+func (sh *strictHandler) ListAdminSources(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminSourcesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminSources(ctx, request.(ListAdminSourcesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminSources")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminSourcesResponseObject); ok {
+		if err := validResponse.VisitListAdminSourcesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RerunAdminSource operation middleware
+func (sh *strictHandler) RerunAdminSource(w http.ResponseWriter, r *http.Request, source string) {
+	var request RerunAdminSourceRequestObject
+
+	request.Source = source
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RerunAdminSource(ctx, request.(RerunAdminSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RerunAdminSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RerunAdminSourceResponseObject); ok {
+		if err := validResponse.VisitRerunAdminSourceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,214 @@
+process.env.NEXT_PUBLIC_API_MOCK = "1";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { apiClient, ApiError } from "@/lib/api-client";
+import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
+import type { AdminSources } from "@/lib/queries/admin";
+
+import { AdminSourcesTab } from "./admin-sources-tab";
+
+const RERUN = "/v1/admin/sources/{source}/rerun";
+const LIST = "/v1/admin/sources";
+/** The client before any spy, so a test can refuse one route and pass the rest through. */
+const real = apiClient.request.bind(apiClient) as (...args: unknown[]) => Promise<unknown>;
+
+function renderTab() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AdminSourcesTab locale="en" />
+    </QueryClientProvider>,
+  );
+}
+
+async function table(): Promise<HTMLElement> {
+  return screen.findByRole("table", { name: "Sources" });
+}
+
+/** The table row of a source, by the name in its first cell. */
+async function rowOf(name: string): Promise<HTMLElement> {
+  const row = within(await table())
+    .getAllByRole("row")
+    .find((r) => r.querySelector("td")?.textContent === name);
+  if (!row) throw new Error(`no row for ${name}`);
+  return row;
+}
+
+/** Refuses the re-run POST with `failure` and passes every other route through. */
+function refuseRerun(failure: ApiError) {
+  return vi.spyOn(apiClient, "request").mockImplementation((path: string, ...rest: unknown[]) => {
+    if (path === RERUN) return Promise.reject(failure);
+    return real(path, ...rest);
+  });
+}
+
+function conflict(reason: string, next: string | null = null): ApiError {
+  return new ApiError(409, "http_409", "Conflict", { error: "conflict", reason, next_rerun_at: next });
+}
+
+async function openDialogFor(name: string): Promise<HTMLElement> {
+  renderTab();
+  const user = userEvent.setup();
+  await user.click(within(await table()).getByRole("button", { name: `Re-run ${name}` }));
+  return screen.getByRole("dialog");
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  resetMockState();
+  setMockLatencyMs(0);
+  setMockRole("admin");
+});
+
+describe("AdminSourcesTab, list", () => {
+  it("shows one row per configured source, in key order, with the Overview's chips", async () => {
+    renderTab();
+    const rows = within(await table()).getAllByRole("row");
+    expect(rows).toHaveLength(5); // header + four sources
+    expect(rows.map((row) => within(row).queryAllByRole("cell")[0]?.textContent).slice(1)).toEqual([
+      "Ashby",
+      "Get on Board",
+      "Greenhouse",
+      "Lever",
+    ]);
+    expect(within(await rowOf("Get on Board")).getByText("Failed")).toBeTruthy();
+    expect(within(await rowOf("Greenhouse")).getByText("OK")).toBeTruthy();
+  });
+
+  it("disables the cooling-down row's button and says how long is left", async () => {
+    renderTab();
+    const button = within(await table()).getByRole("button", { name: /Ashby: Available in 4 h/ });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.textContent).toBe("Available in 4 h");
+  });
+
+  it("shows Never and no chip or wait for a source that never ran", async () => {
+    renderTab();
+    const lever = await rowOf("Lever");
+    expect(within(lever).getByText("Never")).toBeTruthy();
+    expect(within(lever).getByRole("button", { name: "Re-run Lever" })).toBeTruthy();
+    expect(within(lever).queryByText("OK")).toBeNull();
+  });
+
+  it("says the rule under the list", async () => {
+    renderTab();
+    await table();
+    expect(screen.getByText("Manual re-runs: one per source every 6 h.")).toBeTruthy();
+  });
+
+  it("shows no button on a disabled source, a disabled Running button while one runs, and no wait when the cooldown is 0", async () => {
+    const list = (await real(LIST, "get")) as AdminSources;
+    const edited: AdminSources = {
+      ...list,
+      cooldown_hours: 0,
+      sources: list.sources.map((s, i) => {
+        if (i === 0) return { ...s, enabled: false };
+        return i === 1 && s.run ? { ...s, run: { ...s.run, finished_at: null } } : s;
+      }),
+    };
+    vi.spyOn(apiClient, "request").mockImplementation((path: string, ...args: unknown[]) =>
+      path === LIST ? Promise.resolve(edited) : real(path, ...args),
+    );
+    renderTab();
+    await table();
+    const ashby = await rowOf("Ashby");
+    expect(within(ashby).getByText("Disabled")).toBeTruthy();
+    expect(within(ashby).queryByRole("button")).toBeNull();
+    expect(
+      within(await rowOf("Get on Board"))
+        .getByRole("button", { name: /Running/ })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    expect(screen.getByText("Manual re-runs have no wait.")).toBeTruthy();
+  });
+
+  it("marks Sources as the current page, third in the admin menu", async () => {
+    renderTab();
+    await table();
+    const nav = screen.getByRole("navigation", { name: "Admin" });
+    const links = within(nav).getAllByRole("link");
+    expect(links[2]?.textContent).toBe("Sources");
+    expect(links[2]?.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("AdminSourcesTab, Re-run", () => {
+  it("asks first, names the source and the wait, and sends nothing on Cancel", async () => {
+    const request = vi.spyOn(apiClient, "request");
+    const dialog = await openDialogFor("Get on Board");
+    expect(within(dialog).getByText("Re-run Get on Board?")).toBeTruthy();
+    expect(
+      within(dialog).getByText("Collection for Get on Board starts within the hour. You can re-run it again in 6 h."),
+    ).toBeTruthy();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(request.mock.calls.filter(([path]) => path === RERUN)).toHaveLength(0);
+  });
+
+  it("confirming sends the source key, closes the dialog and shows the wait from the refreshed list", async () => {
+    const request = vi.spyOn(apiClient, "request");
+    const dialog = await openDialogFor("Get on Board");
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Re-run" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    const sent = request.mock.calls.filter(([path]) => path === RERUN);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.[2]).toMatchObject({ params: { path: { source: "getonbrd" } } });
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole("table")).getByRole("button", { name: /Get on Board: Available in 6 h/ }),
+      ).toBeTruthy();
+    });
+  });
+
+  it.each([
+    ["cooldown", "Already re-run. Available in 3 h."],
+    ["running", "Get on Board is collecting right now."],
+    ["disabled", "Get on Board is turned off in the settings."],
+  ])("a 409 for %s keeps the dialog open with its message", async (reason, message) => {
+    refuseRerun(conflict(reason, new Date(Date.now() + 3 * 3_600_000).toISOString()));
+    const dialog = await openDialogFor("Get on Board");
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Re-run" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it.each([
+    ["a past", new Date(Date.now() - 3_600_000).toISOString()],
+    ["a missing", null],
+  ])("a 409 for cooldown with %s next_rerun_at says to try again later, not that it failed", async (_name, next) => {
+    refuseRerun(conflict("cooldown", next));
+    const dialog = await openDialogFor("Get on Board");
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Re-run" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Already re-run; try again later.");
+  });
+
+  it("the confirm button shows the pending look (aria-disabled) while the request is in flight, and a second click sends nothing", async () => {
+    const request = vi.spyOn(apiClient, "request").mockImplementation((path: string, ...rest: unknown[]) => {
+      if (path === RERUN) return new Promise<never>(() => undefined);
+      return real(path, ...rest);
+    });
+    const dialog = await openDialogFor("Get on Board");
+    const confirm = within(dialog).getByRole("button", { name: "Re-run" });
+    const user = userEvent.setup();
+    await user.click(confirm);
+    await waitFor(() => {
+      expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    });
+    await user.click(confirm);
+    expect(request.mock.calls.filter(([path]) => path === RERUN)).toHaveLength(1);
+  });
+
+  it("a 503 says the re-run could not start", async () => {
+    refuseRerun(new ApiError(503, "unavailable", "Down"));
+    const dialog = await openDialogFor("Get on Board");
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Re-run" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The re-run could not start. Try again in a few minutes.",
+    );
+  });
+});

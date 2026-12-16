@@ -85,6 +85,8 @@ export const ROUTES: Route[] = [
   { path: "/admin", access: "app", seedRole: "admin" },
   // Users and waitlist (v0-25): same admin session.
   { path: "/admin/users", access: "app", seedRole: "admin" },
+  // Sources and Re-run (v1-21): same admin session; added so the responsive and a11y sweeps cover the tab.
+  { path: "/admin/sources", access: "app", seedRole: "admin" },
   { path: "/admin/reports", access: "app", seedRole: "admin" },
   // jobId(5) (api-mock/fixtures/jobs.ts), the same deterministic
   // short-title fixture job-detail.spec.ts uses as its "ordinary" case.

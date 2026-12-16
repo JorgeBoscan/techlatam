@@ -1,4 +1,4 @@
-package main
+package pass
 
 import (
 	"bytes"
@@ -100,7 +100,7 @@ func TestStepFailed(t *testing.T) {
 		"deadline": fmt.Errorf("entry %q: %w", marker, context.DeadlineExceeded),
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := stepFailed("loading the companies", cause).Error()
+			got := StepFailed("loading the companies", cause).Error()
 			if strings.Contains(got, marker) {
 				t.Errorf("the error holds the quoted text: %q", got)
 			}

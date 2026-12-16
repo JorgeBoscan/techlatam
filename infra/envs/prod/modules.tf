@@ -147,6 +147,10 @@ module "api" {
   # Account deletion (v0-19): the api role may sign out and delete users in this one pool.
   cognito_user_pool_arn = module.auth.user_pool_arn
 
+  # Admin source re-run (v1-21): the api role may invoke this one function, and is told its name.
+  ingest_function_arn  = module.ingest.function_arn
+  ingest_function_name = module.ingest.function_name
+
   access_log_retention_in_days = var.log_retention_in_days
   cors_allowed_origins         = ["https://${var.public_hostname}"]
 

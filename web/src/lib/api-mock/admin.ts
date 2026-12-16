@@ -1,3 +1,4 @@
+import { isE2eFlag } from "@/lib/api-mock/e2e-flags";
 import { ApiError } from "@/lib/api-mock/errors";
 import { getMockRole } from "@/lib/api-mock/role";
 import type { components, operations } from "@/types/api";
@@ -249,4 +250,75 @@ export function handleChangeAdminAIGrant(id: string, body: unknown, granted: boo
   const user = findUser(id);
   user.row = { ...user.row, ai_grant: granted };
   return undefined;
+}
+
+// ---- Sources (`/v1/admin/sources*`) ------------------------------------------------------------------------------
+
+type AdminSources = components["schemas"]["AdminSources"];
+type AdminSourceStatus = components["schemas"]["AdminSourceStatus"];
+type AdminSourceRun = components["schemas"]["AdminSourceRun"];
+
+const COOLDOWN_HOURS = 6;
+const HOUR_MS = 3_600_000;
+/** `localStorage.tl.e2eRerunFail = "1"` makes the next re-run fail with a 503 (the design run's error state). */
+export const MOCK_RERUN_FAIL_KEY = "tl.e2eRerunFail";
+
+function sourceRun(source: string, jobs: number, status: string, at: string): AdminSourceRun {
+  return { source, jobs, status, last_run_at: at, finished_at: at, last_skipped_at: null };
+}
+
+/** In the settings' (key) order: cooling down for 4 more hours, failed, ok, and one that never ran. */
+function seedSources(): AdminSourceStatus[] {
+  const idle = { enabled: true, next_rerun_at: null };
+  return [
+    {
+      source: "ashby",
+      enabled: true,
+      next_rerun_at: new Date(Date.now() + 4 * HOUR_MS).toISOString(),
+      run: sourceRun("ashby", 2890, "ok", "2026-12-06T13:15:00Z"),
+    },
+    { source: "getonbrd", ...idle, run: sourceRun("getonbrd", 2100, "failed", "2026-12-06T13:02:00Z") },
+    { source: "greenhouse", ...idle, run: sourceRun("greenhouse", 9120, "ok", "2026-12-06T13:10:00Z") },
+    { source: "lever", ...idle, run: null },
+  ];
+}
+
+let sources = seedSources();
+
+/** Back to the seed, as `resetMockAdminUsers` is for the users. */
+export function resetMockAdminSources(): void {
+  sources = seedSources();
+}
+
+/** `GET /v1/admin/sources`: every configured source, with the last run and when a re-run is next allowed. */
+export function handleListAdminSources(): AdminSources {
+  requireAdmin();
+  return { generated_at: new Date().toISOString(), cooldown_hours: COOLDOWN_HOURS, sources };
+}
+
+function conflict(reason: "cooldown" | "running" | "disabled", next: string | null | undefined): ApiError {
+  return new ApiError(409, "conflict", "The re-run was refused.", {
+    error: "conflict",
+    reason,
+    next_rerun_at: next ?? null,
+  });
+}
+
+/** `POST /v1/admin/sources/{source}/rerun`: 202 and a new wait, or the 409 reason; the e2e flag forces a 503. */
+export function handleRerunAdminSource(
+  source: string | undefined,
+): operations["rerunAdminSource"]["responses"][202]["content"]["application/json"] {
+  requireAdmin();
+  if (!source) throw new ApiError(400, "bad_request", "Missing path parameter 'source'.");
+  const row = sources.find((s) => s.source === source);
+  if (!row) throw new ApiError(404, "not_found", "There is no such source.");
+  if (isE2eFlag(MOCK_RERUN_FAIL_KEY)) throw new ApiError(503, "unavailable", "The re-run could not start.");
+  if (!row.enabled) throw conflict("disabled", null);
+  if (row.run?.finished_at === null) throw conflict("running", null);
+  if (row.next_rerun_at && new Date(row.next_rerun_at).getTime() > Date.now()) {
+    throw conflict("cooldown", row.next_rerun_at);
+  }
+  const next = new Date(Date.now() + COOLDOWN_HOURS * HOUR_MS).toISOString();
+  sources = sources.map((s) => (s.source === source ? { ...s, next_rerun_at: next } : s));
+  return { source, next_rerun_at: next };
 }

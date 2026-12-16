@@ -9,10 +9,13 @@ import {
   handleChangeAdminAIGrant,
   handleGetAdminMetrics,
   handleLetInAdminUser,
+  handleListAdminSources,
   handleListAdminUsers,
+  handleRerunAdminSource,
   handleResetAdminUser,
   handleSuggestAdminUsers,
   handleUnbanAdminUser,
+  resetMockAdminSources,
   resetMockAdminUsers,
 } from "@/lib/api-mock/admin";
 import { aiRunRoutes, resetMockAiRun } from "@/lib/api-mock/ai-run";
@@ -63,6 +66,7 @@ export {
 export function resetMockState(): void {
   resetMockStore();
   resetMockAdminUsers();
+  resetMockAdminSources();
   resetMockAiRun();
   resetMockReviews();
 }
@@ -413,6 +417,9 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "GET /v1/me/preferences": () => handleGetMyPreferences(),
   "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
   "GET /v1/admin/metrics": () => handleGetAdminMetrics(),
+  "GET /v1/admin/sources": () => handleListAdminSources(),
+  "POST /v1/admin/sources/{source}/rerun": (init) =>
+    handleRerunAdminSource(init?.params?.path?.["source"] as string | undefined),
   "GET /v1/admin/users": (init) => handleListAdminUsers(init?.params?.query),
   "GET /v1/admin/users/suggest": (init) => handleSuggestAdminUsers(init?.params?.query),
   "POST /v1/admin/users/{id}/ban": (init) => handleBanAdminUser(requirePathId(init), init?.body as AdminReason),

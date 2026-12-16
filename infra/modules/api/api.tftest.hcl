@@ -55,6 +55,8 @@ variables {
   settings_ref                       = "main"
   settings_token_parameter_name      = "/techlatam/dev/settings/github_token"
   cognito_user_pool_arn              = "arn:aws:cognito-idp:us-east-2:000000000000:userpool/us-east-2_EXAMPLE"
+  ingest_function_arn                = "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest"
+  ingest_function_name               = "tl-dev-ingest"
 }
 
 # --- Throttling (FR-003, NFR-003) -----------------------------------------
@@ -1569,4 +1571,47 @@ run "cors_max_age_follows_input_control" {
     condition     = aws_apigatewayv2_api.this.cors_configuration[0].max_age == 60
     error_message = "a hardcoded max_age would fail this control (different fixture, different expected value)"
   }
+}
+
+# --- ingest re-run: the API starts one source's collection (v1-21, AGENTS.md exception 7) --------------------------
+# One action on the one ingest function, never a wildcard; the name goes to the api function only.
+
+run "api_may_invoke_the_ingest_function_and_nothing_else" {
+  command = plan
+
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_iam_role_policy.api_invoke_ingest.policy).Statement[0].Resource == "arn:aws:lambda:us-east-2:000000000000:function:tl-dev-ingest" &&
+      jsondecode(aws_iam_role_policy.api_invoke_ingest.policy).Statement[0].Action == ["lambda:InvokeFunction"] &&
+      length(jsondecode(aws_iam_role_policy.api_invoke_ingest.policy).Statement) == 1
+    )
+    error_message = "the api role must be allowed lambda:InvokeFunction on the ingest function's ARN exactly, in one statement"
+  }
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.api_invoke_ingest.policy, "*")
+    error_message = "the ingest invoke policy must contain no wildcard"
+  }
+  assert {
+    condition     = aws_lambda_function.api.environment[0].variables["INGEST_FUNCTION_NAME"] == "tl-dev-ingest"
+    error_message = "the api function must be handed the ingest function's name in INGEST_FUNCTION_NAME"
+  }
+  assert {
+    condition     = !contains(keys(aws_lambda_function.mcp.environment[0].variables), "INGEST_FUNCTION_NAME") && !contains(keys(aws_lambda_function.airank.environment[0].variables), "INGEST_FUNCTION_NAME")
+    error_message = "only the api function may be told the ingest function's name"
+  }
+}
+
+run "ingest_function_arn_refuses_a_wildcard" {
+  command = plan
+
+  variables {
+    ingest_function_arn = "arn:aws:lambda:us-east-2:000000000000:function:*"
+  }
+
+  expect_failures = [var.ingest_function_arn]
 }

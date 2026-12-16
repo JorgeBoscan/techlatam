@@ -72,6 +72,7 @@ const (
 	keyAIRankTimeout      = "AI_RANK_TIMEOUT_SECONDS"
 	keyAIRunsPerMonth     = "AI_RUNS_PER_MONTH"
 	keyAIRankFunction     = "AIRANK_FUNCTION_NAME"
+	keyIngestFunction     = "INGEST_FUNCTION_NAME"
 	defaultAICallTimeout  = 12
 	defaultAIRankTimeout  = 45
 	maxAITimeoutSeconds   = 100
@@ -254,6 +255,13 @@ var settings = []setting{
 		false,
 		func(v *validator, c *Config, k string) { c.AIRankFunctionName = v.pattern(k, lambdaFunctionName) },
 	},
+	// The ingest Lambda the API invokes for an admin's one-source re-run (AGENTS.md exception 7); empty runs the re-run
+	// in the API process (local).
+	{
+		keyIngestFunction,
+		false,
+		func(v *validator, c *Config, k string) { c.IngestFunctionName = v.pattern(k, lambdaFunctionName) },
+	},
 	{
 		"AI_MONTHLY_BUDGET_USD",
 		true,
@@ -413,6 +421,9 @@ type Config struct {
 	CostCeilingUSD, CostAlertUSD float64
 	// IngestTimeout is the ingest run's own time limit (INGEST_TIMEOUT_SECONDS); zero when unset.
 	IngestTimeout time.Duration
+	// IngestFunctionName is the ingest Lambda the API invokes to re-run one source (INGEST_FUNCTION_NAME); empty runs
+	// the re-run in the API process (local).
+	IngestFunctionName string
 	// APITimeout is the api function's timeout (API_TIMEOUT_SECONDS, Terraform api_timeout); 29 s when unset.
 	APITimeout                  time.Duration
 	AWSBudgetName, AWSAccountID string

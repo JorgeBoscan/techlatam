@@ -1,4 +1,4 @@
-package main
+package pass
 
 import (
 	"bytes"
@@ -136,7 +136,7 @@ func TestCheckLoaded_RefusesAMissingParserOrPlaces(t *testing.T) {
 	if err := checkLoaded(nil, nil); err == nil {
 		t.Error("a nil parser and gazetteer were accepted")
 	}
-	p, g, err := loadParsing(os.DirFS("../../data-sample"))
+	p, g, err := loadParsing(os.DirFS("../../../data-sample"))
 	if err != nil {
 		t.Fatal(err)
 	}

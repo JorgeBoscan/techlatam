@@ -326,6 +326,12 @@
           "type": "integer",
           "minimum": 0,
           "description": "The overview warns when this many accounts or more were created in one UTC day. 0 or absent means no warning."
+        },
+        "source_rerun_cooldown_hours": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 168,
+          "description": "Minimum hours between two manual re-runs of one source (admin Sources tab). 0: no wait."
         }
       },
       "additionalProperties": false

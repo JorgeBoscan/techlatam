@@ -3,6 +3,42 @@
   "navLabel": "Admin",
   "navOverview": "Overview",
   "navUsers": "Users and waitlist",
+  "navSources": "Sources",
+  "sources": {
+    "heading": "Sources",
+    "tableLabel": "Sources",
+    "actions": "Actions",
+    "loading": "Loading the sources…",
+    "loadError": {
+      "heading": "We couldn't load the sources",
+      "body": "Try again in a moment.",
+      "retry": "Try again"
+    },
+    "rerun": "Re-run",
+    "rerunLabel": "Re-run {source}",
+    "availableIn": "Available in {time}",
+    "hours": "{count} h",
+    "minutes": "{count} min",
+    "running": "Running",
+    "disabled": "Disabled",
+    "cooldownNote": "Manual re-runs: one per source every {hours} h.",
+    "noCooldown": "Manual re-runs have no wait.",
+    "dialog": {
+      "title": "Re-run {source}?",
+      "body": "Collection for {source} starts within the hour. You can re-run it again in {hours} h.",
+      "bodyNoWait": "Collection for {source} starts within the hour.",
+      "confirm": "Re-run",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
+    "error": {
+      "cooldown": "Already re-run. Available in {time}.",
+      "cooldownLater": "Already re-run; try again later.",
+      "running": "{source} is collecting right now.",
+      "disabled": "{source} is turned off in the settings.",
+      "failed": "The re-run could not start. Try again in a few minutes."
+    }
+  },
   "loading": "Loading the overview…",
   "status": {
     "running": "running",

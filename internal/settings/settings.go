@@ -15,6 +15,10 @@ import (
 	"time"
 )
 
+// defaultSourceRerunCooldown is the wait between two manual re-runs of one source when the file sets none: the
+// restrictive direction, so a missing key never opens the re-run up.
+const defaultSourceRerunCooldown = 6 * time.Hour
+
 // defaultReportsPerDay is the daily cap on job reports per user when the file sets none.
 const defaultReportsPerDay = 20
 
@@ -153,9 +157,11 @@ type AINewAccounts struct {
 }
 
 // Admin is the admin overview's block (optional). SignupBurstPerDay is the number of accounts created in one UTC day at
-// which the overview warns; 0, or no block, means no warning.
+// which the overview warns; 0, or no block, means no warning. SourceRerunCooldownHours is the minimum wait between two
+// manual re-runs of one source (the admin Sources tab); nil means the default (SourceRerunCooldown), 0 means no wait.
 type Admin struct {
-	SignupBurstPerDay int `yaml:"signup_burst_per_day"`
+	SignupBurstPerDay        int  `yaml:"signup_burst_per_day"`
+	SourceRerunCooldownHours *int `yaml:"source_rerun_cooldown_hours"`
 }
 
 // AI is the monthly AI run's block (optional: absent means the AI run is unavailable). Model names the entry of
@@ -383,6 +389,9 @@ func (g Global) ReportCap() int {
 	return defaultReportsPerDay
 }
 
+// ActiveSet is the active settings set, from the same cache as ActiveGlobal; ErrNoActiveSet when none has been loaded.
+func (a *AuthSource) ActiveSet(ctx context.Context) (*Set, error) { return a.current(ctx) }
+
 // ActiveGlobal is the global block of the active settings set; with no active set it is the zero Global, whose
 // accessors give the defaults. It reads the same cache as IsAdmin and MaxActiveUsers.
 func (a *AuthSource) ActiveGlobal(ctx context.Context) (Global, error) {
@@ -396,4 +405,14 @@ func (a *AuthSource) ActiveGlobal(ctx context.Context) (Global, error) {
 	}
 
 	return set.Global, nil
+}
+
+// SourceRerunCooldown is the minimum wait between two manual re-runs of one source: the configured hours, or 6 h when
+// the block or the key is absent.
+func (a Admin) SourceRerunCooldown() time.Duration {
+	if a.SourceRerunCooldownHours == nil {
+		return defaultSourceRerunCooldown
+	}
+
+	return time.Duration(*a.SourceRerunCooldownHours) * time.Hour
 }

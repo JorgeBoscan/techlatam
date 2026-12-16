@@ -48,3 +48,5 @@ Every table uses this header:
 ## The ask rule
 
 If the source does not settle something, ask through the orchestrator. Never guess a value into a checklist.
+
+Screens built from other screens' pieces, with no render of their own: [AdminSources.md](AdminSources.md) (admin Sources tab: `Admin.dc.html` and `AdminUsers.dc.html`).

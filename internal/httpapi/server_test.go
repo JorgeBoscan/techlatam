@@ -64,7 +64,9 @@ const openAPIPath = "../../api/openapi.yaml"
 //     /v1/admin/users/{id}/ai-grant, approved with that mission's spec.
 //   - 55 — POST /v1/admin/users/{id}/let-in, the waitlist let-in mission v1-18 (PRD F1 and F11), approved with that
 //     mission's spec; website session only.
-const approvedV0Operations = 55
+//   - 57 — GET /v1/admin/sources and POST /v1/admin/sources/{source}/rerun, the admin Sources mission v1-21
+//     (PRD F11), approved with that mission's spec (maintainer, 2026-12-16); website session only.
+const approvedV0Operations = 57
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

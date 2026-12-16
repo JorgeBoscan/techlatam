@@ -3,6 +3,42 @@
   "navLabel": "Administração",
   "navOverview": "Visão geral",
   "navUsers": "Usuários e lista de espera",
+  "navSources": "Fontes",
+  "sources": {
+    "heading": "Fontes",
+    "tableLabel": "Fontes",
+    "actions": "Ações",
+    "loading": "Carregando as fontes…",
+    "loadError": {
+      "heading": "Não conseguimos carregar as fontes",
+      "body": "Tente de novo em instantes.",
+      "retry": "Tentar de novo"
+    },
+    "rerun": "Executar de novo",
+    "rerunLabel": "Executar {source} de novo",
+    "availableIn": "Disponível em {time}",
+    "hours": "{count} h",
+    "minutes": "{count} min",
+    "running": "Em andamento",
+    "disabled": "Desativada",
+    "cooldownNote": "Reexecuções manuais: uma por fonte a cada {hours} h.",
+    "noCooldown": "As reexecuções manuais não têm espera.",
+    "dialog": {
+      "title": "Executar {source} de novo?",
+      "body": "A coleta de {source} começa dentro de uma hora. Você poderá executá-la de novo em {hours} h.",
+      "bodyNoWait": "A coleta de {source} começa dentro de uma hora.",
+      "confirm": "Executar de novo",
+      "cancel": "Cancelar",
+      "close": "Fechar"
+    },
+    "error": {
+      "cooldown": "Já foi executada de novo. Disponível em {time}.",
+      "cooldownLater": "Já foi executada de novo; tente de novo mais tarde.",
+      "running": "{source} está coletando agora.",
+      "disabled": "{source} está desativada nas configurações.",
+      "failed": "Não foi possível iniciar a execução. Tente de novo em alguns minutos."
+    }
+  },
   "loading": "Carregando a visão geral…",
   "status": {
     "running": "em execução",

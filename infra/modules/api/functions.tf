@@ -90,6 +90,8 @@ resource "aws_lambda_function" "api" {
         API_PORT     = tostring(var.api_port)
         # The ranking function the API starts (v0-42); the name, never a URL.
         AIRANK_FUNCTION_NAME = aws_lambda_function.airank.function_name
+        # The ingest function an admin's one-source re-run starts (v1-21): the name, never a URL.
+        INGEST_FUNCTION_NAME = var.ingest_function_name
       },
     )
   }

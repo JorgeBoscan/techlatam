@@ -61,6 +61,7 @@ Each page is HTML with inline styles, written for a design canvas. Read it for *
 | Admin overview | `Admin.dc.html` | F11 |
 | Admin: users and waitlist | `AdminUsers.dc.html` | F11 |
 | Admin: companies and sources | `AdminCompanies.dc.html` | F11 |
+| Admin: sources (re-run) | none; built from `Admin.dc.html` + `AdminUsers.dc.html` | F11 |
 | Admin: review queue | `AdminReview.dc.html` | F11 |
 | Admin: job reports | `AdminReports.dc.html` | F14 |
 | Admin: service reviews | `AdminReviews.dc.html` | F12 |

@@ -173,3 +173,21 @@ variable "budget_name" {
     error_message = "budget_name must be one budget's literal name: no wildcard, colon or backslash."
   }
 }
+
+variable "ingest_function_arn" {
+  type        = string
+  description = "ARN of the ingest function the api role may invoke asynchronously, for an admin's one-source re-run (v1-21, AGENTS.md outbound exception 7). That one function only, never a wildcard."
+  validation {
+    condition     = can(regex("^arn:aws[a-z-]*:lambda:[a-z0-9-]+:[0-9]{12}:function:[A-Za-z0-9_-]+$", var.ingest_function_arn))
+    error_message = "ingest_function_arn must be the ARN of one Lambda function (no wildcard, no version or alias)."
+  }
+}
+
+variable "ingest_function_name" {
+  type        = string
+  description = "Name of the ingest function, handed to the api function as INGEST_FUNCTION_NAME (the name, never a URL)."
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{1,64}$", var.ingest_function_name))
+    error_message = "ingest_function_name must be a Lambda function name."
+  }
+}

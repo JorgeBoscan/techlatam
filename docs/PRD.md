@@ -217,7 +217,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - An **admin area on the website**, visible only to admins, plus the admin CLI for data loading.
 - Manage companies and sources, manage the user cap and waitlist (including letting a waitlisted user in: confirm, optional note, audited, not limited by the cap), handle job reports (F14), see costs and usage, and read service reviews (F12).
 - **Unknown terms and unresolved locations** are reviewed through the read-only admin MCP tool `list_unknown_terms` (F1), not a website page: the maintainer's Claude session reads the queue, edits the data repository, the maintainer approves the diff, then refreshes the configuration (maintainer, 2026-12-10). The app never writes resolutions.
-- **Sources page** (requested 2026-12-11, not built): a table of every source with its last run time, last status and job count, and a **Re-run** button per source that starts collection for that one source. Re-runs are limited per source (a minimum wait between manual runs, set in configuration) so the button can never hammer a source, and each one is recorded in the audit log.
+- **Sources page** (built in v1-21): a table of every source with its last run time, last status and job count, and a **Re-run** button per source that starts collection for that one source. Re-runs are limited per source (a minimum wait between manual runs, set in configuration) so the button can never hammer a source, and each one is recorded in the audit log.
 - **AI access grant:** on the Users page an admin can grant a user the monthly AI run without meeting the eligibility conditions (F12), and revoke it, with an optional note; the list marks granted users and both actions are audited. A grant skips only the eligibility conditions and the new-accounts daily cap, never the monthly limit, the global AI budget or the pause.
 - **Sign-up burst warning:** the admin overview warns when the day's sign-ups pass a configured threshold, linking to Users filtered to accounts created today.
 - Admins see users' email, status and activity counts, not their profiles; opening a user's profile for support requires entering a reason.
@@ -418,7 +418,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
   - ~~the admin second factor (item 5, the TOTP ACs above)~~ shipped in 1.4.0;
   - country × role pages (item 4);
   - items 6, 7 and 8;
-  - the F11 Sources page and company management.
+  - company management (the F11 Sources page is built).
 8. **Published quality numbers and a regression gate.** Every release publishes how well the parser, eligibility and ranking actually work, measured from `/data-sample` so anyone can reproduce them, and a pull request that makes any of them worse is blocked.
    - **AC:** `make eval` writes one JSON file per release with parser accuracy and `unknown` share per field, eligibility precision and recall per region, and ranking precision@10 and NDCG@10 per persona (ARCHITECTURE §18.2).
    - **AC:** a quality page on the website and a section in the README show the current numbers and their trend; both are generated from those JSON files, never hand-edited.

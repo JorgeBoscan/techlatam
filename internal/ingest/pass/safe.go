@@ -1,4 +1,4 @@
-package main
+package pass
 
 import (
 	"context"
@@ -30,9 +30,9 @@ func safeText(err error) string {
 	return text
 }
 
-// stepFailed is how this command reports that a step failed: fixed words naming the step, then safeText. Whatever
+// StepFailed is how this command reports that a step failed: fixed words naming the step, then safeText. Whatever
 // the error says, its text is never passed on: a company file's or a database's message can quote a name or a value.
-func stepFailed(step string, err error) error {
+func StepFailed(step string, err error) error {
 	return fmt.Errorf("ingest: %s failed (%s)", step, safeText(err))
 }
 

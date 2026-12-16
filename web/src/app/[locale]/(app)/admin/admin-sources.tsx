@@ -8,16 +8,16 @@ import type { AdminMetrics } from "@/lib/queries/admin";
 import { JOB_SOURCES } from "../../(public)/sources/sources-data";
 import { CARD, H2 } from "./admin-card";
 
-const CHIP = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px]";
-const TH = "border-b border-border px-3 py-2";
-const TD = "border-b border-border px-3 py-2.5 text-[14px]";
+export const CHIP = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px]";
+export const TH = "border-b border-border px-3 py-2";
+export const TD = "border-b border-border px-3 py-2.5 text-[14px]";
 
 /**
  * Status chip: OK is the neutral `chip` of the render; "Interrupted" (the run died before this source finished) uses the
  * danger tokens like "Failed"; "Running" (a source whose part of the run is unfinished) is the
  * render's accent "Retrying" chip; the others are built from the warning and danger tokens.
  */
-function statusChip(locale: Locale, status: string, running: boolean): ReactElement {
+export function statusChip(locale: Locale, status: string, running: boolean): ReactElement {
   if (status === "interrupted") {
     return (
       <span className={`${CHIP} bg-danger-soft font-semibold text-danger`}>
@@ -61,7 +61,7 @@ function statusChip(locale: Locale, status: string, running: boolean): ReactElem
  * The source id is a data key (`greenhouse`, `getonbrd`); the design shows its public name, taken from the Sources page's
  * list. An id that list does not know keeps the id, capitalised.
  */
-function sourceName(source: string): string {
+export function sourceName(source: string): string {
   const known = JOB_SOURCES.find((s) => s.key === source);
   return known?.name ?? source.charAt(0).toUpperCase() + source.slice(1);
 }
@@ -70,7 +70,7 @@ const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "shor
 const TIME: Intl.DateTimeFormatOptions = { timeStyle: "short" };
 
 /** The render's "Last run" is a time; a run from an earlier day keeps its date so it cannot be misread. */
-function lastRun(locale: Locale, at: string, now: string): string {
+export function lastRun(locale: Locale, at: string, now: string): string {
   const [run, today] = [new Date(at), new Date(now)];
   return formatDate(locale, run, run.toDateString() === today.toDateString() ? TIME : WHEN);
 }
@@ -81,12 +81,12 @@ type SourceRun = AdminMetrics["sources"][number];
  * A source whose part of the run has not finished: its row says "Running", never its provisional outcome. Past the run's
  * time limit the API says "interrupted" instead (the run was killed), which is never "Running".
  */
-function isRunning(run: SourceRun): boolean {
+export function isRunning(run: SourceRun): boolean {
   return run.finished_at === null && run.status !== "interrupted";
 }
 
 /** A later run skipped the source because it had already finished OK that day, and that skip is newer than the fetch. */
-function skippedAfterFinish(run: SourceRun): boolean {
+export function skippedAfterFinish(run: SourceRun): boolean {
   if (!run.last_skipped_at || !run.finished_at) return false;
   return new Date(run.last_skipped_at).getTime() > new Date(run.finished_at).getTime();
 }

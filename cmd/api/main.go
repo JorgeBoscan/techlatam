@@ -154,11 +154,15 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
+	sourcesOpt, err := sourcesOption(cfg, pool, src, logger)
+	if err != nil {
+		return nil, err
+	}
 	factorOpt, err := secondFactorOption(ctx, cfg, pool, readParameter)
 	if err != nil {
 		return nil, err
 	}
-	opts = append(opts, metricsOpt, factorOpt)
+	opts = append(opts, metricsOpt, sourcesOpt, factorOpt)
 	opts = append(opts, accountOpts...)
 
 	return append(opts, refreshOpts...), nil

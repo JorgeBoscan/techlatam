@@ -10,9 +10,9 @@ const pauseRetryAfter = "3600"
 
 // pauseAllowlist is what still works while the service is paused (ARCHITECTURE §16 "Spend ceiling"): health, the
 // user's own data rights (see, change, export, delete, pause their account) and the two admin routes that are the way
-// back (the settings refresh clears the flag; the overview shows it) and the admin Users routes (find, ban,
-// unban and let in an account), and the admin second-factor routes that let an admin through to those. Keys are
-// mux patterns, "METHOD /path".
+// back (the settings refresh clears the flag; the overview and the sources list show it) and the admin Users routes
+// (find, ban, unban and let in an account), and the admin second-factor routes that let an admin through to those.
+// Keys are mux patterns, "METHOD /path".
 var pauseAllowlist = map[string]bool{
 	"GET /healthz":                    true,
 	"GET /v1/me":                      true,
@@ -23,6 +23,8 @@ var pauseAllowlist = map[string]bool{
 	"POST /v1/me/pause":               true,
 	"POST /v1/admin/settings/refresh": true,
 	"GET /v1/admin/metrics":           true,
+	// The read-only twin of the metrics view. Its re-run stays closed: a pause stops collection.
+	"GET /v1/admin/sources": true,
 	// Stopping an abusive account matters most when the service is under strain.
 	"GET /v1/admin/users":              true,
 	"GET /v1/admin/users/suggest":      true,

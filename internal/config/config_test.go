@@ -1334,6 +1334,30 @@ func TestLoad_AIRunDefaultsAndBounds(t *testing.T) {
 	}
 }
 
+// INGEST_FUNCTION_NAME is optional (empty runs a re-run in the API process) and must look like a function name.
+func TestLoad_IngestFunctionName(t *testing.T) {
+	cfg, err := load(getenvFrom(validEnv()), alwaysExists)
+	if err != nil || cfg.IngestFunctionName != "" {
+		t.Fatalf("default = %q, %v; want empty", cfg.IngestFunctionName, err)
+	}
+
+	m := validEnv()
+	m["INGEST_FUNCTION_NAME"] = "techlatam-dev-ingest"
+
+	if cfg, err = load(getenvFrom(m), alwaysExists); err != nil || cfg.IngestFunctionName != "techlatam-dev-ingest" {
+		t.Fatalf("set = %q, %v", cfg.IngestFunctionName, err)
+	}
+
+	m["INGEST_FUNCTION_NAME"] = "bad name"
+	if _, err = load(
+		getenvFrom(m),
+		alwaysExists,
+	); err == nil ||
+		!strings.Contains(err.Error(), "INGEST_FUNCTION_NAME") {
+		t.Errorf("a bad function name: load() = %v, want an error naming the key", err)
+	}
+}
+
 func TestConfigString_NeverPrintsTheAISecrets(t *testing.T) {
 	cfg := &Config{AIProviderAPIKey: "fake-key-value", //nolint:gosec // fake values, not credentials
 		AISubjectKeySecret:        "fake-subject-value",

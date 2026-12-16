@@ -203,3 +203,50 @@ export function useResolveReports(): UseMutationResult<
     },
   });
 }
+
+export type AdminSources = operations["listAdminSources"]["responses"][200]["content"]["application/json"];
+export type AdminSourceStatus = AdminSources["sources"][number];
+export type AdminSourceRerun = operations["rerunAdminSource"]["responses"][202]["content"]["application/json"];
+export type AdminSourceRerunConflict = operations["rerunAdminSource"]["responses"][409]["content"]["application/json"];
+
+const SOURCES_KEY = ["admin", "sources"] as const;
+
+/** `GET /v1/admin/sources`, the Sources tab. Every call is audited (`sources.view`): no automatic retries or refetches. */
+export function useAdminSources(enabled: boolean): UseQueryResult<AdminSources> {
+  return useQuery({
+    queryKey: SOURCES_KEY,
+    queryFn: () => apiClient.request("/v1/admin/sources", "get"),
+    enabled,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * `POST /v1/admin/sources/{source}/rerun`. The list is read again after a 202 and after a 409, because the server's
+ * `next_rerun_at` is the truth; the 409 body (`reason`, `next_rerun_at`) is on the thrown `ApiError` (`rerunConflictOf`).
+ */
+export function useRerunSource(): UseMutationResult<AdminSourceRerun, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (source: string) =>
+      apiClient.request("/v1/admin/sources/{source}/rerun", "post", { params: { path: { source } } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SOURCES_KEY }),
+    onError: (error) =>
+      error instanceof ApiError && error.status === 409
+        ? queryClient.invalidateQueries({ queryKey: SOURCES_KEY })
+        : undefined,
+  });
+}
+
+/** The 409 body of a refused re-run (`cooldown`, `running` or `disabled`), `undefined` for any other failure. */
+export function rerunConflictOf(error: unknown): AdminSourceRerunConflict | undefined {
+  if (!(error instanceof ApiError) || error.status !== 409) return undefined;
+  const body = error.body as Partial<AdminSourceRerunConflict> | undefined;
+  const reason = body?.reason;
+  return reason === "cooldown" || reason === "running" || reason === "disabled"
+    ? { error: "conflict", reason, next_rerun_at: body?.next_rerun_at ?? null }
+    : undefined;
+}

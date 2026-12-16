@@ -432,3 +432,36 @@ describe("the mock seeds, the complete-never-incomplete rule and canonical work 
     expect(afterPrefs.work_modes).toEqual(["onsite", "hybrid"]);
   });
 });
+
+describe("the admin sources routes", () => {
+  const rerun = (source: string) =>
+    mockTransport.request("/v1/admin/sources/{source}/rerun", "post", { params: { path: { source } } });
+
+  it("lists four sources for an admin and answers a user session with 403", async () => {
+    setMockRole("admin");
+    const list = (await mockTransport.request("/v1/admin/sources", "get")) as { sources: { source: string }[] };
+    expect(list.sources.map((s) => s.source)).toEqual(["ashby", "getonbrd", "greenhouse", "lever"]);
+    setMockRole("user");
+    await expect(mockTransport.request("/v1/admin/sources", "get")).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("a re-run is a 202 that starts the wait; a second one is a 409 cooldown with the time; an unknown source is a 404", async () => {
+    setMockRole("admin");
+    await expect(rerun("lever")).resolves.toMatchObject({ source: "lever" });
+    await expect(rerun("lever")).rejects.toMatchObject({ status: 409, body: { reason: "cooldown" } });
+    await expect(rerun("ashby")).rejects.toMatchObject({ status: 409, body: { reason: "cooldown" } });
+    await expect(rerun("nope")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("tl.e2eRerunFail makes the next re-run a 503", async () => {
+    vi.stubEnv("NEXT_PUBLIC_E2E_MOCK_BUILD", "1");
+    window.localStorage.setItem("tl.e2eRerunFail", "1");
+    setMockRole("admin");
+    try {
+      await expect(rerun("lever")).rejects.toMatchObject({ status: 503 });
+    } finally {
+      window.localStorage.removeItem("tl.e2eRerunFail");
+      vi.unstubAllEnvs();
+    }
+  });
+});

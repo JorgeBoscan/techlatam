@@ -3,6 +3,42 @@
   "navLabel": "Administración",
   "navOverview": "Resumen",
   "navUsers": "Usuarios y lista de espera",
+  "navSources": "Fuentes",
+  "sources": {
+    "heading": "Fuentes",
+    "tableLabel": "Fuentes",
+    "actions": "Acciones",
+    "loading": "Cargando las fuentes…",
+    "loadError": {
+      "heading": "No pudimos cargar las fuentes",
+      "body": "Inténtalo de nuevo en un momento.",
+      "retry": "Intentar de nuevo"
+    },
+    "rerun": "Relanzar",
+    "rerunLabel": "Relanzar {source}",
+    "availableIn": "Disponible en {time}",
+    "hours": "{count} h",
+    "minutes": "{count} min",
+    "running": "En curso",
+    "disabled": "Desactivada",
+    "cooldownNote": "Relanzamientos manuales: uno por fuente cada {hours} h.",
+    "noCooldown": "Los relanzamientos manuales no tienen espera.",
+    "dialog": {
+      "title": "¿Relanzar {source}?",
+      "body": "La recolección de {source} empieza dentro de la hora. Podrás relanzarla de nuevo dentro de {hours} h.",
+      "bodyNoWait": "La recolección de {source} empieza dentro de la hora.",
+      "confirm": "Relanzar",
+      "cancel": "Cancelar",
+      "close": "Cerrar"
+    },
+    "error": {
+      "cooldown": "Ya se relanzó. Disponible en {time}.",
+      "cooldownLater": "Ya se relanzó; inténtalo de nuevo más tarde.",
+      "running": "{source} se está recolectando ahora mismo.",
+      "disabled": "{source} está desactivada en la configuración.",
+      "failed": "No se pudo iniciar el relanzamiento. Inténtalo de nuevo en unos minutos."
+    }
+  },
   "loading": "Cargando el resumen…",
   "status": {
     "running": "en marcha",

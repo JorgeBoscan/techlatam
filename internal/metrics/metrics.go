@@ -305,27 +305,34 @@ func (s *Service) sources(ctx context.Context, o *Overview) error {
 
 	o.Sources = make([]Source, 0, len(runs))
 	for _, r := range runs {
-		src := Source{Name: r.Source, Status: r.Outcome, Jobs: int(r.OpenJobs)}
-		if s.interrupted(r) {
-			src.Status = StatusInterrupted
-		}
-		src.FinishedAt = utcTime(r.FinishedAt)
-		src.LastSkippedAt = utcTime(r.LastSkippedAt)
-		src.LastRunAt = utcTime(r.FinishedAt)
-		if src.LastRunAt == nil {
-			src.LastRunAt = utcTime(r.StartedAt)
-		}
-
-		o.Sources = append(o.Sources, src)
+		o.Sources = append(o.Sources, SourceFromRun(r, s.cfg.Now(), s.cfg.IngestTimeout))
 	}
 
 	return nil
 }
 
-// interrupted reports whether r never finished and began longer ago than the ingest run is allowed to last.
-func (s *Service) interrupted(r store.AdminSourceRunsRow) bool {
-	return s.cfg.IngestTimeout > 0 && !r.FinishedAt.Valid && r.StartedAt.Valid &&
-		s.cfg.Now().Sub(r.StartedAt.Time) > s.cfg.IngestTimeout
+// SourceFromRun is one source's row of the overview, and of the admin Sources tab: the run's outcome, or interrupted
+// when it never finished and began longer ago than ingestTimeout (zero means unknown: never interrupted).
+func SourceFromRun(r store.AdminSourceRunsRow, now time.Time, ingestTimeout time.Duration) Source {
+	src := Source{Name: r.Source, Status: r.Outcome, Jobs: int(r.OpenJobs)}
+	if Interrupted(r, now, ingestTimeout) {
+		src.Status = StatusInterrupted
+	}
+
+	src.FinishedAt = utcTime(r.FinishedAt)
+	src.LastSkippedAt = utcTime(r.LastSkippedAt)
+
+	src.LastRunAt = utcTime(r.FinishedAt)
+	if src.LastRunAt == nil {
+		src.LastRunAt = utcTime(r.StartedAt)
+	}
+
+	return src
+}
+
+// Interrupted reports whether r never finished and began longer ago than the ingest run is allowed to last.
+func Interrupted(r store.AdminSourceRunsRow, now time.Time, ingestTimeout time.Duration) bool {
+	return ingestTimeout > 0 && !r.FinishedAt.Valid && r.StartedAt.Valid && now.Sub(r.StartedAt.Time) > ingestTimeout
 }
 
 // utcTime is t in UTC, or nil when it is null.

@@ -1,4 +1,4 @@
-package main
+package pass
 
 import (
 	"bytes"
@@ -26,7 +26,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
-const sampleData = "../../data-sample"
+const sampleData = "../../../data-sample"
 
 var sourceHosts = []string{
 	"boards-api.greenhouse.io", "api.lever.co", "api.ashbyhq.com", "www.getonbrd.com",
@@ -210,7 +210,7 @@ func TestExecute_BadDataMakesNoRequest(t *testing.T) {
 			requests := countingSources(t)
 			storeActive(t, pool, sampleWith(t, c.rel, c.old, c.replacement))
 
-			err := execute(context.Background(), pool, &bytes.Buffer{})
+			err := Run(context.Background(), pool, &bytes.Buffer{}, Options{})
 
 			if err == nil || exitCode(err) != exitStartupFailed {
 				t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
@@ -231,9 +231,9 @@ func TestExecute_MissingLatamStillStarts(t *testing.T) {
 	requests := countingSources(t)
 	storeActive(t, pool, sampleWith(t, "geo/regions.yaml", "- name: LATAM\n  countries: [MX, CO, AR, BR, CL]\n", ""))
 
-	err := execute(context.Background(), pool, &bytes.Buffer{})
+	err := Run(context.Background(), pool, &bytes.Buffer{}, Options{})
 
-	var start *startupError
+	var start *StartupError
 	if errors.As(err, &start) {
 		t.Fatalf("the command refused to start: %v", err)
 	}
@@ -259,7 +259,7 @@ func TestExecute_DatabaseTextNeverReachesTheError(t *testing.T) {
 	}
 	activate(t, pool, sampleWith(t, "settings/companies/sample.yaml", "name: Northwind Software", "name: "+quoted))
 
-	err := execute(context.Background(), pool, &bytes.Buffer{})
+	err := Run(context.Background(), pool, &bytes.Buffer{}, Options{})
 
 	if err == nil || exitCode(err) != exitStartupFailed {
 		t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
@@ -283,7 +283,7 @@ func TestExecute_CompanyNameNeverReachesTheError(t *testing.T) {
 		"name: Quetzal Labs\n  match: [{ site: lever, id: quetzal-labs }]",
 		"name: "+quoted+"\n  match: [{ site: greenhouse, id: northwind-software }]"))
 
-	err := execute(context.Background(), pool, &bytes.Buffer{})
+	err := Run(context.Background(), pool, &bytes.Buffer{}, Options{})
 
 	if err == nil || exitCode(err) != exitStartupFailed {
 		t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
@@ -302,7 +302,7 @@ func TestExecute_NoActiveSetStopsBeforeAnyRequest(t *testing.T) {
 	pool := freshPool(t)
 	requests := countingSources(t)
 
-	err := execute(context.Background(), pool, &bytes.Buffer{})
+	err := Run(context.Background(), pool, &bytes.Buffer{}, Options{})
 
 	if err == nil || exitCode(err) != exitStartupFailed {
 		t.Fatalf("exit code %d for %v, want %d", exitCode(err), err, exitStartupFailed)
@@ -324,7 +324,7 @@ func TestExecute_RunsFromTheActiveSetWithNoDataDir(t *testing.T) {
 	requests := countingSources(t)
 	activate(t, pool, sampleFS(t))
 
-	err := execute(context.Background(), pool, &bytes.Buffer{})
+	err := Run(context.Background(), pool, &bytes.Buffer{}, Options{})
 
 	if err != nil {
 		t.Fatalf("execute() = %v, want nil", err)
@@ -375,7 +375,7 @@ func TestExecute_NothingToCollectIsAStartupError(t *testing.T) {
 	m["settings/companies/career-sites.yaml"] = &fstest.MapFile{Data: []byte("[]\n")}
 	storeActive(t, pool, m)
 
-	err := execute(context.Background(), pool, &bytes.Buffer{})
+	err := Run(context.Background(), pool, &bytes.Buffer{}, Options{})
 
 	if err == nil || exitCode(err) != exitStartupFailed || !strings.Contains(err.Error(), "nothing to collect") {
 		t.Fatalf("exit code %d for %v, want %d and \"nothing to collect\"", exitCode(err), err, exitStartupFailed)

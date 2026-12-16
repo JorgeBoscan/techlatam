@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
@@ -288,5 +289,63 @@ func TestAI_RankReasoningEffortIsOptionalAndRefusesUnknownValues(t *testing.T) {
 
 	if _, err := load(t, withAIBlock(t, block("  rank_reasoning_effort: turbo\n"))); err == nil {
 		t.Error("an unknown rank_reasoning_effort loaded, want the schema to refuse it")
+	}
+}
+
+// withCooldown is the sample set with the source re-run cooldown line changed to value.
+func withCooldown(t *testing.T, value string) fstest.MapFS {
+	t.Helper()
+
+	const line = "source_rerun_cooldown_hours: 6"
+
+	m := baseFS(t)
+	sample := os.DirFS(sampleDir)
+
+	err := fs.WalkDir(sample, "settings", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+
+		raw, readErr := fs.ReadFile(sample, p)
+		if p == "settings/global.yaml" {
+			if !strings.Contains(string(raw), line) {
+				t.Fatal("the sample global.yaml has no " + line + " line")
+			}
+
+			raw = []byte(strings.Replace(string(raw), line, "source_rerun_cooldown_hours: "+value, 1))
+		}
+
+		m[p] = &fstest.MapFile{Data: raw}
+
+		return readErr
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return m
+}
+
+// The cooldown comes from the sample (6), 0 means no wait, a missing block or key is 6 h (the restrictive direction),
+// and the schema refuses more than a week.
+func TestAdmin_SourceRerunCooldown(t *testing.T) {
+	if got := mustLoad(t, os.DirFS(sampleDir)).Global.Admin.SourceRerunCooldown(); got != 6*time.Hour {
+		t.Errorf("sample cooldown = %v, want 6h", got)
+	}
+
+	if got := (settings.Admin{}).SourceRerunCooldown(); got != 6*time.Hour {
+		t.Errorf("absent cooldown = %v, want the 6h fallback", got)
+	}
+
+	if got := mustLoad(t, withCooldown(t, "0")).Global.Admin.SourceRerunCooldown(); got != 0 {
+		t.Errorf("cooldown 0 = %v, want no wait", got)
+	}
+
+	if _, err := load(t, withCooldown(t, "169")); err == nil {
+		t.Error("a cooldown of 169 hours loaded, want it refused by the schema")
+	}
+
+	if _, err := load(t, withCooldown(t, "-1")); err == nil {
+		t.Error("a negative cooldown loaded, want it refused by the schema")
 	}
 }

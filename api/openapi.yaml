@@ -250,6 +250,58 @@ components:
           type: array
           description: Thirty points, oldest first, zero-filled.
           items: { $ref: '#/components/schemas/AdminUsageDay' }
+    AdminSources:
+      type: object
+      description: >-
+        Every source of the active settings set, in the set's order, with the last run and when a manual re-run is next
+        allowed. Aggregates and source keys only: no job text, company or link.
+      required: [generated_at, cooldown_hours, sources]
+      properties:
+        generated_at: { type: string, format: date-time }
+        cooldown_hours: { type: integer, minimum: 0, description: The configured wait between two re-runs of one source. }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/AdminSourceStatus' }
+    AdminSourceStatus:
+      type: object
+      additionalProperties: false
+      # next_rerun_at and run are nullable and always sent (x-omitempty: false); like the Overview's nullable fields they
+      # stay out of `required`, or the generator emits a plain value that cannot be null.
+      required: [source, enabled]
+      properties:
+        source: { type: string }
+        enabled: { type: boolean }
+        next_rerun_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: false
+          description: >-
+            When the cooldown ends; null when it allows a re-run now (a disabled or running source still refuses, the
+            row shows why).
+        run:
+          # The Overview's row, unchanged (additionalProperties: false, so nested rather than extended); null = never ran.
+          allOf: [{ $ref: '#/components/schemas/AdminSourceRun' }]
+          nullable: true
+          x-omitempty: false
+    AdminSourceRerun:
+      type: object
+      required: [source]
+      properties:
+        source: { type: string }
+        next_rerun_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: false
+          description: When the next re-run of this source is allowed; null when the cooldown is 0.
+    AdminSourceRerunConflict:
+      type: object
+      required: [error, reason]
+      properties:
+        error: { type: string, enum: [conflict] }
+        reason: { type: string, enum: [cooldown, running, disabled] }
+        next_rerun_at: { type: string, format: date-time, nullable: true }
     AdminSourceRun:
       type: object
       additionalProperties: false
@@ -2784,6 +2836,55 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/sources:
+    get:
+      tags: [admin]
+      operationId: listAdminSources
+      summary: >-
+        Every configured source with its last run and when a manual re-run is next allowed. Admins only; every call
+        writes admin_audit (`sources.view`). It stays open while the service is paused (the read-only twin of the
+        metrics view).
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '200':
+          description: The sources, as of `generated_at`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSources' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/sources/{source}/rerun:
+    post:
+      tags: [admin]
+      operationId: rerunAdminSource
+      summary: >-
+        Start collection for one configured, enabled source now. The source must be in the active settings set; the
+        wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must
+        not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the
+        hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is
+        paused, because a pause stops collection.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
+      responses:
+        '202':
+          description: The re-run was started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSourceRerun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: >-
+            Not now: `reason` is `cooldown` (see `next_rerun_at`), `running` or `disabled`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSourceRerunConflict' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }   # also: the run could not be started (`unavailable`)
 
   /v1/admin/settings/refresh:
     post:

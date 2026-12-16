@@ -778,6 +778,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every configured source with its last run and when a manual re-run is next allowed. Admins only; every call writes admin_audit (`sources.view`). It stays open while the service is paused (the read-only twin of the metrics view). */
+        get: operations["listAdminSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sources/{source}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection. */
+        post: operations["rerunAdminSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/settings/refresh": {
         parameters: {
             query?: never;
@@ -967,6 +1001,40 @@ export interface components {
             cost_by_day: components["schemas"]["AdminCostDay"][];
             /** @description Thirty points, oldest first, zero-filled. */
             usage_by_day: components["schemas"]["AdminUsageDay"][];
+        };
+        /** @description Every source of the active settings set, in the set's order, with the last run and when a manual re-run is next allowed. Aggregates and source keys only: no job text, company or link. */
+        AdminSources: {
+            /** Format: date-time */
+            generated_at: string;
+            /** @description The configured wait between two re-runs of one source. */
+            cooldown_hours: number;
+            sources: components["schemas"]["AdminSourceStatus"][];
+        };
+        AdminSourceStatus: {
+            source: string;
+            enabled: boolean;
+            /**
+             * Format: date-time
+             * @description When the cooldown ends; null when it allows a re-run now (a disabled or running source still refuses, the row shows why).
+             */
+            next_rerun_at?: string | null;
+            run?: components["schemas"]["AdminSourceRun"] | null;
+        };
+        AdminSourceRerun: {
+            source: string;
+            /**
+             * Format: date-time
+             * @description When the next re-run of this source is allowed; null when the cooldown is 0.
+             */
+            next_rerun_at?: string | null;
+        };
+        AdminSourceRerunConflict: {
+            /** @enum {string} */
+            error: "conflict";
+            /** @enum {string} */
+            reason: "cooldown" | "running" | "disabled";
+            /** Format: date-time */
+            next_rerun_at?: string | null;
         };
         AdminSourceRun: {
             source: string;
@@ -3493,6 +3561,64 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    listAdminSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources, as of `generated_at`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSources"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    rerunAdminSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The re-run was started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSourceRerun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Not now: `reason` is `cooldown` (see `next_rerun_at`), `running` or `disabled`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSourceRerunConflict"];
+                };
+            };
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     refreshSettings: {

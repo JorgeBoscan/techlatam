@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -118,5 +119,18 @@ func TestResolveDatabaseURL_BadValueNeverLeaks(t *testing.T) {
 	err := cfg.ResolveDatabaseURL(context.Background(), read)
 	if err == nil || strings.Contains(err.Error()+buf.String(), "s3cr3t") {
 		t.Fatalf("err = %v log = %s, want an error without the value", err, buf)
+	}
+}
+
+// -source narrows the pass to one source; without it every enabled source runs.
+func TestParseFlags_SourceNarrowsThePass(t *testing.T) {
+	for args, want := range map[string]string{"": "", "-source lever": "lever"} {
+		opts, err := parseFlags(strings.Fields(args), io.Discard)
+		if err != nil || opts.Only != want {
+			t.Errorf("parseFlags(%q) = %+v, %v; want Only %q", args, opts, err, want)
+		}
+	}
+	if _, err := parseFlags([]string{"-nonsense"}, io.Discard); err == nil {
+		t.Error("an unknown flag was accepted")
 	}
 }

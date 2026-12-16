@@ -20,7 +20,7 @@ var (
 var wantAllowed = map[string]bool{
 	"GET /healthz": true, "GET /v1/me": true, "DELETE /v1/me": true, "GET /v1/me/settings": true,
 	"PATCH /v1/me/settings": true, "GET /v1/me/export": true, "POST /v1/me/pause": true,
-	"POST /v1/admin/settings/refresh": true, "GET /v1/admin/metrics": true,
+	"POST /v1/admin/settings/refresh": true, "GET /v1/admin/metrics": true, "GET /v1/admin/sources": true,
 	"GET /v1/admin/users": true, "GET /v1/admin/users/suggest": true, "POST /v1/admin/users/{id}/ban": true,
 	"POST /v1/admin/users/{id}/unban": true, "POST /v1/admin/users/{id}/reset": true,
 	"POST /v1/admin/users/{id}/let-in":   true,
@@ -89,7 +89,9 @@ func assertPaused(t *testing.T, what string, rec *httptest.ResponseRecorder) {
 // The way back: while paused an admin can still see the overview and refresh the settings (which clears the flag).
 func TestKillSwitch_TheAdminCanStillRefreshAndSeeTheOverview(t *testing.T) {
 	h, _ := pauseChain(adminSession, always)
-	for _, route := range []string{"POST /v1/admin/settings/refresh", "GET /v1/admin/metrics"} {
+	for _, route := range []string{
+		"POST /v1/admin/settings/refresh", "GET /v1/admin/metrics", "GET /v1/admin/sources",
+	} {
 		method, path, _ := strings.Cut(route, " ")
 		if rec := call(h, method, path, ""); rec.Code != reached {
 			t.Errorf("%s while paused: status %d, want it served (%d)", route, rec.Code, reached)
@@ -169,5 +171,20 @@ func TestKillSwitch_ContractDeclaresThePauseOnExactlyTheOperationsItCovers(t *te
 			t.Errorf("%s can be paused but its 503 is %q, want AuthUnavailableOrPaused or RankingUnavailableOrPaused",
 				pattern, declared)
 		}
+	}
+}
+
+// A pause stops collection, so the re-run stays closed while the read-only list stays open (v1-21).
+func TestKillSwitch_ASourceRerunIsRefusedWhilePaused(t *testing.T) {
+	h, _ := pauseChain(adminSession, always)
+
+	rec := call(h, http.MethodPost, "/v1/admin/sources/lever/rerun", "")
+
+	if rec.Code != http.StatusServiceUnavailable || decodeError(t, rec.Body.Bytes()).Error.Code != "service_paused" {
+		t.Errorf("POST rerun while paused: %d %s, want 503 service_paused", rec.Code, rec.Body)
+	}
+
+	if pauseAllowlist["POST /v1/admin/sources/{source}/rerun"] {
+		t.Error("the re-run is on the pause allowlist")
 	}
 }
