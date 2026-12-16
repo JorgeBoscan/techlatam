@@ -18,7 +18,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
-	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
 
@@ -81,16 +80,10 @@ type fakeDeleter struct {
 	err   error
 }
 
-type fakeMailer struct {
-	sent []mailer.Message
-	err  error
-}
-
 type rig struct {
 	pool    *pgxpool.Pool
 	svc     *Service
 	deleter *fakeDeleter
-	mail    *fakeMailer
 	logs    *bytes.Buffer
 }
 
@@ -128,18 +121,12 @@ func (f *fakeDeleter) DeleteIdentity(_ context.Context, username string) error {
 	return f.err
 }
 
-func (f *fakeMailer) Send(_ context.Context, m mailer.Message) error {
-	f.sent = append(f.sent, m)
-
-	return f.err
-}
-
 func newRig(t *testing.T) *rig {
 	t.Helper()
 
-	r := &rig{pool: testPool(t), deleter: &fakeDeleter{}, mail: &fakeMailer{}, logs: &bytes.Buffer{}}
+	r := &rig{pool: testPool(t), deleter: &fakeDeleter{}, logs: &bytes.Buffer{}}
 	r.svc = New(Config{
-		Pool: r.pool, Deleter: r.deleter, Mailer: r.mail, MailFrom: "hola@example.test", TombstoneTTLMinutes: 60,
+		Pool: r.pool, Deleter: r.deleter, TombstoneTTLMinutes: 60,
 		Log: slog.New(slog.NewJSONHandler(r.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 
@@ -400,10 +387,6 @@ func TestDelete_RetryAfterAnIdentityFailureFinishesTheJob(t *testing.T) {
 		t.Fatalf("the rows should already be gone: %d (%v)", users, err)
 	}
 
-	if len(r.mail.sent) != 0 {
-		t.Error("a note was sent although the identity is still there")
-	}
-
 	for _, secret := range []string{a.name, a.email, a.sub} {
 		if strings.Contains(r.logs.String(), secret) {
 			t.Fatalf("the logs hold %q: %s", secret, r.logs)
@@ -420,10 +403,6 @@ func TestDelete_RetryAfterAnIdentityFailureFinishesTheJob(t *testing.T) {
 
 	if len(r.deleter.calls) != 2 || r.deleter.calls[1] != a.name {
 		t.Errorf("deleter calls = %v, want two for %s", r.deleter.calls, a.name)
-	}
-
-	if len(r.mail.sent) != 0 {
-		t.Error("a note was sent on the retry, when the address is gone")
 	}
 
 	// A third call stays a success: the identity is already gone.
@@ -489,25 +468,6 @@ func TestDelete_TombstoneHoldsTheSubjectAndNoEmail(t *testing.T) {
 
 	if docs[0]["cognito_sub"] != a.sub {
 		t.Errorf("tombstone = %v, want the subject %s", docs[0], a.sub)
-	}
-}
-
-func TestDelete_NoteIsSentInTheUsersLocaleAndFailuresAreHarmless(t *testing.T) {
-	r := newRig(t)
-	a := r.addUser(t, "active", "es")
-	r.mail.err = errors.New("smtp down for " + a.email)
-
-	if err := r.svc.Delete(context.Background(), a.identity()); err != nil {
-		t.Fatalf("a mail failure must not fail the deletion: %v", err)
-	}
-
-	if len(r.mail.sent) != 1 || r.mail.sent[0].To[0] != a.email ||
-		!strings.Contains(r.mail.sent[0].Subject, "eliminada") {
-		t.Fatalf("sent = %+v, want one Spanish note to the user", r.mail.sent)
-	}
-
-	if strings.Contains(r.logs.String(), a.email) {
-		t.Errorf("the address reached the logs: %s", r.logs)
 	}
 }
 

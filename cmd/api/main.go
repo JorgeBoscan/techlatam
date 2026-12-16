@@ -29,7 +29,6 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/oauth"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
-	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
@@ -256,7 +255,7 @@ func accountOptions(
 	limits := httpapi.AdminUsersLimits{SuggestLimit: cfg.AdminSuggestLimit, SuggestPerMinute: cfg.AdminSuggestPerMinute}
 
 	return []httpapi.ServerOption{
-		httpapi.WithAccount(newAccountService(cfg, pool, idp, newMailer(cfg), logger)),
+		httpapi.WithAccount(newAccountService(cfg, pool, idp, logger)),
 		httpapi.WithAdminUsers(users, limits),
 	}, nil
 }
@@ -277,14 +276,11 @@ func newAccountService(
 	cfg *config.Config,
 	pool *pgxpool.Pool,
 	deleter account.IdentityDeleter,
-	m mailer.Mailer,
 	logger *slog.Logger,
 ) *account.Service {
 	return account.New(account.Config{
 		Pool:                pool,
 		Deleter:             deleter,
-		Mailer:              m,
-		MailFrom:            cfg.MailFrom,
 		TombstoneTTLMinutes: cfg.IDTokenTTLMinutes,
 		Log:                 logger,
 	})
@@ -313,15 +309,6 @@ func newIdentity(ctx context.Context, cfg *config.Config) (account.Identity, err
 	}
 
 	return d, nil
-}
-
-// newMailer is SMTP (Mailpit) when SMTP_HOST is set, otherwise a no-op: there is no email in AWS.
-func newMailer(cfg *config.Config) mailer.Mailer {
-	if cfg.SMTPHost == "" {
-		return mailer.Noop{}
-	}
-
-	return mailer.NewSMTPMailer(cfg.SMTPHost, cfg.SMTPPort)
 }
 
 // settingsOptions turns on the admin settings refresh when SETTINGS_REPO is set. The refresher reads the

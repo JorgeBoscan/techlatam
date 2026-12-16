@@ -21,7 +21,6 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
-	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 )
 
 const (
@@ -409,15 +408,6 @@ func TestNewDeleter_PicksByAuthMode(t *testing.T) {
 	}
 }
 
-func TestNewMailer_SMTPOnlyWhenAHostIsSet(t *testing.T) {
-	if _, ok := newMailer(&config.Config{}).(mailer.Noop); !ok {
-		t.Fatal("no SMTP_HOST must give the no-op mailer")
-	}
-	if _, ok := newMailer(&config.Config{SMTPHost: "localhost", SMTPPort: 1025}).(*mailer.SMTPMailer); !ok {
-		t.Fatal("SMTP_HOST must give the SMTP mailer")
-	}
-}
-
 func (r *recordingDeleter) DeleteIdentity(_ context.Context, username string) error {
 	r.usernames = append(r.usernames, username)
 	return nil
@@ -458,7 +448,7 @@ func TestAccountWiring_TombstoneTTLIsTheIDTokenLifetimeOnBothSides(t *testing.T)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	accounts := authAccounts(cfg, pool, auth.Uncapped{}, logger)
 	deleter := &recordingDeleter{}
-	svc := newAccountService(cfg, pool, deleter, mailer.Noop{}, logger)
+	svc := newAccountService(cfg, pool, deleter, logger)
 
 	// Account service: the new tombstone is kept (TTL 0 would purge it in the same transaction), an 8-minute one is
 	// purged (a longer TTL keeps it) and a 6-minute one is kept (a shorter TTL purges it).

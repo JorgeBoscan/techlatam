@@ -28,7 +28,7 @@ We process data under Chile's Law No. 19,628 and are designed to the standard of
 
 | Data | Why | Basis |
 |---|---|---|
-| Email, name and Google account ID (when you sign in) | Create and secure your account, send service notices | Providing the service you asked for |
+| Email, name and Google account ID (when you sign in) | Create and secure your account | Providing the service you asked for |
 | Profile: target roles, seniority, years of experience, skills, languages, country, work modes, employment types, minimum salary and preferences | Filter and rank jobs for you | Providing the service |
 | CV content without personal details: job titles, companies, industries, durations, start years, descriptions of your work, education, certifications | Build your profile, tailor your CV for a job, and (only if you allow it) group statistics | Your consent |
 | Your CV file, while it's being read (monthly AI run) | Extract your profile and CV content; then discarded | Your consent |
@@ -55,7 +55,7 @@ Only with providers that run parts of the service, under their data processing a
 
 | Provider | What for | Country |
 |---|---|---|
-| Amazon Web Services | Hosting, sign-in (Cognito), email (SES) | United States |
+| Amazon Web Services | Hosting, sign-in (Cognito) | United States |
 | Neon | Database | United States |
 | Google | Sign-in with your Google account | United States |
 | **OpenRouter**, through OpenAI and Microsoft Azure | Reading your CV, AI ranking and CV tailoring, only if you use them | United States (OpenRouter); its hosts may process it outside your country |
@@ -73,8 +73,7 @@ To generate tailored CVs, your browser keeps your contact details (name, email, 
 
 - While your account is active.
 - Your CV file and its full text: only while it's being read, seconds.
-- If you don't use your account for **12 months**, we email you; if you don't come back within **30 days**, we delete it.
-- When you delete your account or withdraw a consent, the related data is removed from the main database immediately; backups expire on their own within **[7] days**.
+- When you delete your account or withdraw a consent, the related data is removed from the main database immediately; backups (the database's restore history) expire on their own within **6 hours**.
 - Technical logs: up to **30 days**.
 - The subject key (a one-way identifier of your account, kept with the AI usage records for abuse prevention): until the end of the month, then removed.
 - Aggregate counts and group statistics don't identify you and may be kept.

@@ -28,7 +28,7 @@ Tratamos dados de acordo com a Lei nº 19.628 do Chile e seguimos o padrão da L
 
 | Dado | Para quê | Base |
 |---|---|---|
-| E-mail, nome e ID da conta Google (quando você entra) | Criar e proteger a sua conta e enviar avisos do serviço | Prestação do serviço que você pediu |
+| E-mail, nome e ID da conta Google (quando você entra) | Criar e proteger a sua conta | Prestação do serviço que você pediu |
 | Perfil: cargos desejados, senioridade, anos de experiência, habilidades, idiomas, país, modalidades de trabalho, tipos de contratação, salário mínimo e preferências | Filtrar e ordenar vagas para você | Prestação do serviço |
 | Conteúdo do currículo sem dados pessoais: cargos, empresas, setores, durações, anos de início, descrições do seu trabalho, formação, certificações | Montar o seu perfil, adaptar o seu currículo a uma vaga e (só se você permitir) estatísticas de grupo | Seu consentimento |
 | O arquivo do seu currículo, enquanto é lido (análise mensal com IA) | Extrair o seu perfil e o conteúdo do currículo; depois é descartado | Seu consentimento |
@@ -55,7 +55,7 @@ Somente com provedores que operam partes do serviço, sob os seus contratos de t
 
 | Provedor | Para quê | País |
 |---|---|---|
-| Amazon Web Services | Hospedagem, login (Cognito), e-mail (SES) | Estados Unidos |
+| Amazon Web Services | Hospedagem, login (Cognito) | Estados Unidos |
 | Neon | Banco de dados | Estados Unidos |
 | Google | Login com a sua conta Google | Estados Unidos |
 | **OpenRouter**, por meio de OpenAI e Microsoft Azure | Leitura do seu currículo, ordenação com IA e adaptação do currículo, só se você usar esses recursos | Estados Unidos (OpenRouter); seus hosts podem processar fora do seu país |
@@ -73,8 +73,7 @@ Para gerar currículos adaptados, o seu navegador guarda os seus dados de contat
 
 - Enquanto a sua conta estiver ativa.
 - O arquivo do seu currículo e o texto completo: só enquanto está sendo lido, segundos.
-- Se você não usar a conta por **12 meses**, enviamos um e-mail; se você não voltar em **30 dias**, nós a apagamos.
-- Quando você apaga a conta ou retira um consentimento, os dados relacionados são removidos do banco de dados principal imediatamente; os backups expiram sozinhos em até **[7] dias**.
+- Quando você apaga a conta ou retira um consentimento, os dados relacionados são removidos do banco de dados principal imediatamente; os backups (o histórico de restauração do banco de dados) expiram sozinhos em até **6 horas**.
 - Registros técnicos: até **30 dias**.
 - A chave de sujeito (um identificador unidirecional da sua conta, guardado com os registros de uso da IA para prevenir abusos): até o fim do mês e depois removida.
 - Contagens agregadas e estatísticas de grupo não identificam você e podem ser mantidas.

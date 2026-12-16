@@ -16,15 +16,12 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/account"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
-	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 )
 
 type fakeDeleter struct {
 	calls []string
 	err   error
 }
-
-type noMail struct{}
 
 type accountRig struct {
 	pool    *pgxpool.Pool
@@ -38,8 +35,6 @@ func (f *fakeDeleter) DeleteIdentity(_ context.Context, username string) error {
 	return f.err
 }
 
-func (noMail) Send(context.Context, mailer.Message) error { return nil }
-
 func newAccountRig(t *testing.T) *accountRig {
 	t.Helper()
 
@@ -51,7 +46,7 @@ func newAccountRig(t *testing.T) *accountRig {
 	d := &fakeDeleter{}
 
 	return &accountRig{pool: pool, deleter: d, svc: account.New(account.Config{
-		Pool: pool, Deleter: d, Mailer: noMail{}, MailFrom: "hola@example.test", TombstoneTTLMinutes: 60,
+		Pool: pool, Deleter: d, TombstoneTTLMinutes: 60,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})}
 }

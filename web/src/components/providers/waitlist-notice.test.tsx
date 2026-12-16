@@ -32,7 +32,7 @@ describe("WaitlistNotice (FR-015, SC-008)", () => {
     show();
     expect(screen.getByText("You are on the waitlist")).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Thanks for signing up" })).not.toBeNull();
-    expect(screen.getByText(/We will email you at own@example\.test as soon as your spot opens/)).not.toBeNull();
+    expect(screen.getByText(/you’ll have full access the next time you sign in with own@example\.test/)).not.toBeNull();
     expect(screen.getByText(/Meanwhile you can browse the jobs by country/)).not.toBeNull();
     const main = within(screen.getByRole("main"));
     expect(main.getByRole("link", { name: "Jobs by country" }).getAttribute("href")).toBe("/en/countries");
@@ -53,10 +53,9 @@ describe("WaitlistNotice (FR-015, SC-008)", () => {
 
   it("shows no email other than the person's own, and no id", () => {
     show();
-    const emails = document.body.textContent.split(/\s+/).filter((word) => word.includes("@"));
     // The footer's general contact address is not a person's; the person's own is the only one in the card.
     expect(within(screen.getByRole("main")).queryAllByText(/@/)).toHaveLength(1);
-    expect(emails).toContain(OWN_EMAIL);
+    expect(document.body.textContent).toContain(OWN_EMAIL);
   });
 
   it.each(SUPPORTED_LOCALES)("leaves out the place number in %s", (locale) => {

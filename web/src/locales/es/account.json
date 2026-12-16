@@ -56,7 +56,7 @@
   "waitlist": {
     "badge": "Estás en la lista de espera",
     "heading": "Gracias por registrarte",
-    "body": "techlatam está abierto a un número limitado de personas mientras crece. Te escribiremos a {email} en cuanto se libere tu lugar.",
+    "body": "techlatam está abierto a un número limitado de personas mientras crece. Cuando se libere tu lugar, tendrás acceso completo la próxima vez que inicies sesión con {email}.",
     "place": "Tu lugar",
     "placeNumber": "#{position}",
     "meanwhile": "Mientras tanto, puedes explorar los empleos por país o leer cómo funciona el servicio.",

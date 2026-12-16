@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/JorgeBoscan/techlatam/internal/platform/mailer"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -25,9 +24,6 @@ var (
 	ErrIncomplete = errors.New("data deleted, identity not yet removed")
 )
 
-// Mailer sends the optional "your account was deleted" note (local only: AWS runs with a no-op mailer).
-type Mailer = mailer.Mailer
-
 // IdentityDeleter signs the user out everywhere and removes their sign-in identity (Cognito in AWS). An identity
 // that is already gone is success (nil), so a retry can finish the job.
 type IdentityDeleter interface {
@@ -38,9 +34,6 @@ type IdentityDeleter interface {
 type Config struct {
 	Pool    *pgxpool.Pool
 	Deleter IdentityDeleter
-	Mailer  Mailer
-	// MailFrom is the sender address of the deletion note.
-	MailFrom string
 	// TombstoneTTLMinutes is the sign-in (ID) token lifetime: how long a deleted account's subject is remembered.
 	TombstoneTTLMinutes int
 	Log                 *slog.Logger

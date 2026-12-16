@@ -56,7 +56,7 @@
   "waitlist": {
     "badge": "You are on the waitlist",
     "heading": "Thanks for signing up",
-    "body": "techlatam is open to a limited number of people while it grows. We will email you at {email} as soon as your spot opens.",
+    "body": "techlatam is open to a limited number of people while it grows. When your spot opens, you’ll have full access the next time you sign in with {email}.",
     "place": "Your place",
     "placeNumber": "#{position}",
     "meanwhile": "Meanwhile you can browse the jobs by country or read how the service works.",

@@ -28,7 +28,7 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 
 | Dato | Para qué | Base |
 |---|---|---|
-| Correo, nombre e identificador de tu cuenta de Google (al iniciar sesión) | Crear y proteger tu cuenta, enviarte avisos del servicio | Ejecución del servicio que solicitas |
+| Correo, nombre e identificador de tu cuenta de Google (al iniciar sesión) | Crear y proteger tu cuenta | Ejecución del servicio que solicitas |
 | Perfil: roles buscados, seniority, años de experiencia, habilidades, idiomas, país, modalidades, tipos de contratación, salario mínimo y preferencias | Filtrar y ordenar ofertas para ti | Ejecución del servicio |
 | Contenido del CV sin datos personales: cargos, empresas, industrias, duraciones, años de inicio, descripción de tu trabajo, estudios, certificaciones | Crear tu perfil, adaptar tu CV a una oferta y (solo si lo autorizas) estadísticas agregadas | Tu consentimiento |
 | Tu archivo de CV, mientras se lee (ejecución mensual con IA) | Extraer tu perfil y el contenido del CV; luego se descarta | Tu consentimiento |
@@ -55,7 +55,7 @@ Solo con proveedores que prestan partes del servicio, bajo sus acuerdos de trata
 
 | Proveedor | Para qué | País |
 |---|---|---|
-| Amazon Web Services | Alojamiento, inicio de sesión (Cognito), correo (SES) | Estados Unidos |
+| Amazon Web Services | Alojamiento, inicio de sesión (Cognito) | Estados Unidos |
 | Neon | Base de datos | Estados Unidos |
 | Google | Inicio de sesión con tu cuenta de Google | Estados Unidos |
 | **OpenRouter**, a través de OpenAI y Microsoft Azure | Leer tu CV, ranking con IA y adaptación de CV, solo si los usas | Estados Unidos (OpenRouter); sus proveedores de alojamiento pueden procesarlo fuera de tu país |
@@ -73,8 +73,7 @@ Para generar CV adaptados, tu navegador guarda tus datos de contacto (nombre, co
 
 - Mientras tu cuenta esté activa.
 - Tu archivo de CV y su texto completo: solo mientras se lee, segundos.
-- Si no usas tu cuenta durante **12 meses**, te avisamos por correo; si no vuelves en **30 días**, la eliminamos.
-- Si eliminas tu cuenta o retiras un consentimiento, borramos los datos relacionados de inmediato de la base principal; las copias de respaldo se eliminan solas en un máximo de **[7] días**.
+- Si eliminas tu cuenta o retiras un consentimiento, borramos los datos relacionados de inmediato de la base principal; las copias de respaldo (el historial de restauración de la base de datos) se eliminan solas en un máximo de **6 horas**.
 - Registros técnicos: hasta **30 días**.
 - La clave de sujeto (un identificador de un solo sentido de tu cuenta, guardado con los registros de uso de la IA para prevenir abusos): hasta el final del mes y luego se elimina.
 - Los conteos y estadísticas agregadas no te identifican y pueden conservarse.

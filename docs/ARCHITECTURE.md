@@ -128,7 +128,7 @@ Claude Code can connect to an HTTP MCP server on `localhost`, so MCP can be test
 /cmd/api            also F12's AI ranking, in ranking mode (TECHLATAM_MODE=airank; website only)
 /cmd/fx             daily exchange rates
 /cmd/stats          per-country aggregates for public country pages (F19)
-/cmd/lifecycle      inactive accounts, backups
+/cmd/lifecycle      placeholder: no backup job; Neon history only
 /cmd/killswitch     stub, not built: the pause is manual, a settings flag (§16)
 /cmd/admin          admin CLI
 /internal/source    company ATS adapters (greenhouse, lever, ashby, gem, teamtailor, workday, recruitee, personio, workable, pinpoint) + boards (getonbrd, himalayas, remoteok, jobicy)

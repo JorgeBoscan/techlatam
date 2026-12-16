@@ -147,4 +147,17 @@ describe("LegalPage", () => {
       expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(current);
     },
   );
+
+  // The policy must not promise what the service does not do (v1-16): no inactivity deletion, no email, a 6-hour
+  // restore window.
+  it.each([
+    ["en", ["12 months", "email (SES)", "service notices", "[7]"], "6 hours"],
+    ["es", ["12 meses", "correo (SES)", "avisos del servicio", "[7]"], "6 horas"],
+    ["pt", ["12 meses", "e-mail (SES)", "avisos do serviço", "[7]"], "6 horas"],
+  ] as const)("the %s privacy policy makes no promise the service does not keep", (locale, banned, window) => {
+    render(<LegalPage locale={locale} kind="privacy" doc={loadLegalDocument("privacy", locale)} />);
+    const text = document.body.textContent;
+    for (const phrase of banned) expect(text).not.toContain(phrase);
+    expect(text).toContain(window);
+  });
 });

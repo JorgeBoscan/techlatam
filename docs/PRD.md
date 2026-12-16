@@ -138,7 +138,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - Sign in with Google; create, list and revoke personal access tokens for MCP.
 - **Tokens:** each token has a name chosen by the user (e.g., "Claude Desktop on my laptop"). The token is shown **once**, right after it's created, with a copy button and setup instructions for each client with the token already filled in; that dialog closes only when the user confirms they copied it. Only a hash of the token is stored. The token list shows name, creation date and last use; revoking asks for confirmation and takes effect immediately.
 - A maximum number of active users; sign-ups beyond the cap see a waitlist message, opened by the maintainer.
-- Account deletion removes all user data and sends a confirmation email. One exception, for abuse prevention: the AI-run quota record, keyed by a one-way hash of the Google account (never the email or the user id), is kept until the end of the calendar month and then removed, so deleting and re-creating an account doesn't give a second AI run that month (§10).
+- Account deletion removes all user data; it is confirmed on screen (no email is sent). One exception, for abuse prevention: the AI-run quota record, keyed by a one-way hash of the Google account (never the email or the user id), is kept until the end of the calendar month and then removed, so deleting and re-creating an account doesn't give a second AI run that month (§10).
 - **Two roles: user and admin.** Everyone who signs up is a user. Admins are named by the maintainer (never self-service) and must use two-factor sign-in. Admin rights only come from a website sign-in, never from a personal access token. MCP clients get no admin access, with one exception: an admin connected by OAuth also sees the read-only `list_unknown_terms` tool (v1-02); a personal access token never does.
 - **Admins have no per-user limits:** no 30-day CV limit or correction window, no monthly AI ranking limit, no added-jobs limits, no per-user or per-token rate limits. The global protections still apply to everyone, admins included: the monthly AI budget, the US$10 cost ceiling and the site-wide throttling.
 - **AC:** sign-in works; revoked tokens stop working immediately; the user cap is enforced; deletion is complete; a user gets "forbidden" on every admin page and endpoint; a personal token never reaches admin endpoints.
@@ -307,8 +307,8 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 - **AC:** statistics only include users who consented; no published figure covers fewer than 20 people; withdrawing consent removes the user from future statistics.
 
 ### F16. Data lifecycle
-- Accounts inactive for 12 months get a warning, then are deleted 30 days later unless the user returns.
-- Daily backups with short retention; restores are tested.
+- Accounts are kept until they are deleted (by the user, or by an admin reset); there is no inactivity warning or inactivity deletion (maintainer, 2026-12-15).
+- The database keeps a restore history of at most 6 hours (Neon Free plan); there is no other backup. Restores are not tested yet.
 
 ### F17. Launch package
 - README (problem, how it works, sources, quality numbers, monthly cost, how to connect), a 1–2 minute demo, a launch post, announcements.
