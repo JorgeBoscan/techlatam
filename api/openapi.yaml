@@ -163,6 +163,254 @@ components:
       required: [user]
       properties:
         user: { $ref: '#/components/schemas/AdminUserRow' }
+    UsagePoint:
+      type: object
+      additionalProperties: false
+      required: [date, value]
+      properties:
+        date: { type: string, format: date }
+        value: { type: number, nullable: true, x-omitempty: false, description: Null when nothing was collected that day yet (a counter before its first day). }
+    UsageSeries:
+      type: object
+      additionalProperties: false
+      description: >-
+        One figure per UTC day over the range, with the range's total and the same total for the previous range of the
+        same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its
+        last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) /
+        previous_total, null when either total is null or the previous total is 0.
+      required: [points, total, previous_total, change]
+      properties:
+        points:
+          type: array
+          items: { $ref: '#/components/schemas/UsagePoint' }
+        total: { type: number, nullable: true, x-omitempty: false }
+        previous_total: { type: number, nullable: true, x-omitempty: false }
+        change: { type: number, nullable: true, x-omitempty: false }
+    UsageCohortCell:
+      description: 'A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.'
+      oneOf:
+        - { type: integer, minimum: 0 }
+        - type: object
+          additionalProperties: false
+          required: [lt]
+          properties:
+            lt: { type: integer, minimum: 1 }
+    UsageScreen:
+      type: string
+      description: The signed-in screens counted by `POST /v1/usage/screen`.
+      enum: [today, jobs, job, applications, add_job, ai_run, connect, profile, settings, onboarding, oauth_consent]
+    UsageScreenRequest:
+      type: object
+      additionalProperties: false
+      required: [screen]
+      properties:
+        screen: { $ref: '#/components/schemas/UsageScreen' }
+    UsageOperations:
+      type: object
+      additionalProperties: false
+      description: >-
+        The Operations tab. Totals only: no account, email or id. Accounts listed as admins or test accounts are left
+        out of every figure computed from account data. `unknown_term_pct` is today's value only: every earlier point is
+        null and its change is null. `ai_votes` are dated by the day the ranking was created, not the day it was voted.
+      required: [days, generated_at, sources_last_run, requests, spend, today, jobs_open, jobs_closed, unknown_term_pct,
+                 ai_runs, ai_votes, reviews, job_reports, users, signup_burst_threshold]
+      properties:
+        days: { type: integer, enum: [7, 30, 90] }
+        generated_at: { type: string, format: date-time }
+        sources_last_run:
+          type: object
+          additionalProperties: false
+          description: Each source's last run; every outcome other than ok counts as failed.
+          required: [ok, failed, names_failed]
+          properties:
+            ok: { type: integer, minimum: 0 }
+            failed: { type: integer, minimum: 0 }
+            names_failed: { type: array, items: { type: string } }
+        requests:
+          type: object
+          additionalProperties: false
+          required: [api, mcp, api_errors_4xx, api_errors_5xx, mcp_errors_4xx, mcp_errors_5xx]
+          properties:
+            api: { $ref: '#/components/schemas/UsageSeries' }
+            mcp: { $ref: '#/components/schemas/UsageSeries' }
+            api_errors_4xx: { $ref: '#/components/schemas/UsageSeries' }
+            api_errors_5xx: { $ref: '#/components/schemas/UsageSeries' }
+            mcp_errors_4xx: { $ref: '#/components/schemas/UsageSeries' }
+            mcp_errors_5xx: { $ref: '#/components/schemas/UsageSeries' }
+        spend:
+          type: object
+          additionalProperties: false
+          required: [aws_month_usd, aws_ceiling_usd, ai_month_usd, ai_budget_usd]
+          properties:
+            aws_month_usd: { type: number, format: double, nullable: true, x-omitempty: false }
+            aws_ceiling_usd: { type: number, format: double }
+            ai_month_usd: { type: number, format: double }
+            ai_budget_usd: { type: number, format: double }
+        today:
+          type: object
+          additionalProperties: false
+          required: [unique_visitors, active_users, signups]
+          properties:
+            unique_visitors: { type: integer, nullable: true, x-omitempty: false, description: Null until the site summary has run for today. }
+            active_users: { type: integer, minimum: 0 }
+            signups: { type: integer, minimum: 0 }
+        jobs_open: { $ref: '#/components/schemas/UsageSeries' }
+        jobs_closed: { $ref: '#/components/schemas/UsageSeries' }
+        unknown_term_pct: { $ref: '#/components/schemas/UsageSeries' }
+        ai_runs: { $ref: '#/components/schemas/UsageSeries' }
+        ai_votes:
+          type: object
+          additionalProperties: false
+          required: [ai, algo, same]
+          properties:
+            ai: { $ref: '#/components/schemas/UsageSeries' }
+            algo: { $ref: '#/components/schemas/UsageSeries' }
+            same: { $ref: '#/components/schemas/UsageSeries' }
+        reviews: { $ref: '#/components/schemas/UsageSeries' }
+        job_reports: { $ref: '#/components/schemas/UsageSeries' }
+        users:
+          type: object
+          additionalProperties: false
+          required: [active, cap, waitlist]
+          properties:
+            active: { type: integer, minimum: 0 }
+            cap: { type: integer, nullable: true, x-omitempty: false }
+            waitlist: { type: integer, minimum: 0 }
+        signup_burst_threshold: { type: integer, minimum: 0 }
+    UsageTraffic:
+      type: object
+      additionalProperties: false
+      description: >-
+        The Traffic tab: public-site visits summarised daily from the access logs (no cookie, no stored address), plus
+        API and MCP requests. Anonymous visits by admins cannot be told apart and are counted.
+      required: [days, generated_at, visits, unique_visitors, by_page, by_country, by_referrer, api_requests, mcp_requests]
+      properties:
+        days: { type: integer, enum: [7, 30, 90] }
+        generated_at: { type: string, format: date-time }
+        visits: { $ref: '#/components/schemas/UsageSeries' }
+        unique_visitors: { $ref: '#/components/schemas/UsageSeries' }
+        by_page:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [group, visits, previous]
+            properties:
+              group: { type: string }
+              visits: { type: integer, minimum: 0 }
+              previous: { type: integer, nullable: true, x-omitempty: false }
+        by_country:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [country, visits]
+            properties:
+              country: { type: string, description: Two-letter country code from the edge. }
+              visits: { type: integer, minimum: 0 }
+        by_referrer:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [host, visits]
+            properties:
+              host: { type: string, description: A registrable host, or `other` for the rest. }
+              visits: { type: integer, minimum: 0 }
+        api_requests: { $ref: '#/components/schemas/UsageSeries' }
+        mcp_requests: { $ref: '#/components/schemas/UsageSeries' }
+    UsageFunnelWeek:
+      type: object
+      additionalProperties: false
+      required: [week_start, signed_up, onboarded, first_saved, first_applied, first_mcp]
+      properties:
+        week_start: { type: string, format: date, description: The Monday (UTC) of the sign-up week. }
+        signed_up: { $ref: '#/components/schemas/UsageCohortCell' }
+        onboarded: { $ref: '#/components/schemas/UsageCohortCell' }
+        first_saved: { $ref: '#/components/schemas/UsageCohortCell' }
+        first_applied: { $ref: '#/components/schemas/UsageCohortCell' }
+        first_mcp: { $ref: '#/components/schemas/UsageCohortCell' }
+    UsageRetentionWeek:
+      type: object
+      additionalProperties: false
+      description: >-
+        People of one sign-up week active again in week N after their own sign-up day (days 7N to 7N+6). A cell is
+        null while week N has not ended for the whole cohort. Cells are counts of people, never shares: read each
+        beside the cohort `size`.
+      required: [week_start, size, w1, w2, w4, w8]
+      properties:
+        week_start: { type: string, format: date }
+        size: { $ref: '#/components/schemas/UsageCohortCell' }
+        w1: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false }
+        w2: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false }
+        w4: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false }
+        w8: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false }
+    UsageProduct:
+      type: object
+      additionalProperties: false
+      description: >-
+        The Product tab: funnel and retention by sign-up week, daily active users by channel, use per screen and MCP
+        tool, and source value. Totals only; admin and test accounts are left out. Days before the channel split began
+        are null in `dau.web` and `dau.mcp`.
+      required: [days, generated_at, funnel, retention, dau, retention_by_channel, screens, tools, source_value]
+      properties:
+        days: { type: integer, enum: [7, 30, 90] }
+        generated_at: { type: string, format: date-time }
+        funnel:
+          type: array
+          items: { $ref: '#/components/schemas/UsageFunnelWeek' }
+        retention:
+          type: array
+          items: { $ref: '#/components/schemas/UsageRetentionWeek' }
+        dau:
+          type: object
+          additionalProperties: false
+          required: [total, web, mcp]
+          properties:
+            total: { $ref: '#/components/schemas/UsageSeries' }
+            web: { $ref: '#/components/schemas/UsageSeries' }
+            mcp: { $ref: '#/components/schemas/UsageSeries' }
+        retention_by_channel:
+          type: object
+          additionalProperties: false
+          required: [web, mcp]
+          properties:
+            web: { type: array, items: { $ref: '#/components/schemas/UsageRetentionWeek' } }
+            mcp: { type: array, items: { $ref: '#/components/schemas/UsageRetentionWeek' } }
+        screens:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [screen, views, previous]
+            properties:
+              screen: { type: string }
+              views: { type: integer, minimum: 0 }
+              previous: { type: integer, nullable: true, x-omitempty: false }
+        tools:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [tool, calls, previous]
+            properties:
+              tool: { type: string }
+              calls: { type: integer, minimum: 0 }
+              previous: { type: integer, nullable: true, x-omitempty: false }
+        source_value:
+          type: array
+          description: >-
+            Per source: jobs open now, and the people who hold at least one of its jobs as saved (saved or any later
+            status) or as applied (applied, interview or offer).
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, open, saved, applied]
+            properties:
+              source: { type: string }
+              open: { type: integer, minimum: 0 }
+              saved: { $ref: '#/components/schemas/UsageCohortCell' }
+              applied: { $ref: '#/components/schemas/UsageCohortCell' }
     AdminMetrics:
       type: object
       additionalProperties: false
@@ -1166,6 +1414,12 @@ components:
       name: limit
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    UsageDays:
+      name: days
+      in: query
+      required: false
+      description: The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`.
+      schema: { type: integer, enum: [7, 30, 90] }
     # Repeatable query parameters on GET /v1/jobs (work_mode, role_family,
     # seniority, employment_type, language) all use the same style:
     # `style: form, explode: false` — one comma-separated value
@@ -1228,6 +1482,18 @@ components:
         (no confirmed factor yet: enrol first) or `second_factor_required`
         (enrolled, but this sign-in session has not presented a current code, or is
         locked after wrong codes).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidRange:
+      description: >-
+        The `days` query parameter is missing or not 7, 30 or 90 (`error.code` `invalid_range`). A non-numeric value is
+        refused as `bad_request` while the request is being read, before sign-in is checked.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InternalError:
+      description: The request failed on the server (`error.code` `internal`). Nothing was changed.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -2835,6 +3101,99 @@ paths:
               schema: { $ref: '#/components/schemas/AdminMetrics' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/usage/screen:
+    post:
+      tags: [account]
+      operationId: reportUsageScreen
+      summary: >-
+        Count one view of a signed-in screen (F15). Website session only; the count carries no account and sets no
+        cookie. An account listed as admin or test is answered 204 and not counted.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UsageScreenRequest' }
+      responses:
+        '204': { description: Counted, or deliberately not counted for an excluded account. }
+        '400':
+          description: The screen is not one of the listed ones (`error.code` `invalid_screen`); nothing is counted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/admin/usage/operations:
+    get:
+      tags: [admin]
+      operationId: getAdminUsageOperations
+      summary: >-
+        Operations figures per day over 7, 30 or 90 days, each with its change against the previous range (F15).
+        Totals only. Admins only; every call writes admin_audit (`usage.view`) before any figure is read, and a
+        failed audit is a 500. It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - $ref: '#/components/parameters/UsageDays'
+      responses:
+        '200':
+          description: The Operations figures.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageOperations' }
+        '400': { $ref: '#/components/responses/InvalidRange' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/usage/traffic:
+    get:
+      tags: [admin]
+      operationId: getAdminUsageTraffic
+      summary: >-
+        Public-site traffic and API and MCP requests per day over 7, 30 or 90 days (F15). Totals only. Admins only;
+        audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - $ref: '#/components/parameters/UsageDays'
+      responses:
+        '200':
+          description: The Traffic figures.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageTraffic' }
+        '400': { $ref: '#/components/responses/InvalidRange' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/usage/product:
+    get:
+      tags: [admin]
+      operationId: getAdminUsageProduct
+      summary: >-
+        Funnel, retention, active users by channel, screen and tool use and source value over 7, 30 or 90 days (F15).
+        Totals only; small cohort cells are fewer-than-k objects. Admins only; audited (`usage.view`) before any figure is
+        read. It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - $ref: '#/components/parameters/UsageDays'
+      responses:
+        '200':
+          description: The Product figures.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageProduct' }
+        '400': { $ref: '#/components/responses/InvalidRange' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
 
   /v1/admin/sources:

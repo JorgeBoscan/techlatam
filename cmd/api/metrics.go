@@ -29,6 +29,22 @@ func metricsOptions(
 	src *settings.AuthSource,
 	logger *slog.Logger,
 ) (httpapi.ServerOption, error) {
+	svc, err := newMetricsService(ctx, cfg, pool, src, logger)
+	if err != nil {
+		return nil, err
+	}
+
+	return httpapi.WithAdminMetrics(svc), nil
+}
+
+// newMetricsService is the overview's read model; the usage dashboard reuses its figures through Snapshot.
+func newMetricsService(
+	ctx context.Context,
+	cfg *config.Config,
+	pool *pgxpool.Pool,
+	src *settings.AuthSource,
+	logger *slog.Logger,
+) (*metrics.Service, error) {
 	q := store.New(pool)
 	guard, err := aibudget.New(q.AiSpendThisMonth, cfg.AIMonthlyBudgetUSD)
 	if err != nil {
@@ -38,7 +54,8 @@ func metricsOptions(
 	if err != nil {
 		return nil, err
 	}
-	svc, err := metrics.New(metrics.Config{
+
+	return metrics.New(metrics.Config{
 		Store:         q,
 		AIBudget:      guard,
 		Log:           logger,
@@ -50,11 +67,6 @@ func metricsOptions(
 		SignupBurst:   signupBurstFrom(src),
 		IngestTimeout: cfg.IngestTimeout,
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	return httpapi.WithAdminMetrics(svc), nil
 }
 
 // spendSource is the AWS month total from the one configured budget (AGENTS.md exception 4), or nil, so the

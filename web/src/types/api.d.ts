@@ -778,6 +778,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/usage/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count one view of a signed-in screen (F15). Website session only; the count carries no account and sets no cookie. An account listed as admin or test is answered 204 and not counted. */
+        post: operations["reportUsageScreen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/usage/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operations figures per day over 7, 30 or 90 days, each with its change against the previous range (F15). Totals only. Admins only; every call writes admin_audit (`usage.view`) before any figure is read, and a failed audit is a 500. It stays open while the service is paused. */
+        get: operations["getAdminUsageOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/usage/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public-site traffic and API and MCP requests per day over 7, 30 or 90 days (F15). Totals only. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused. */
+        get: operations["getAdminUsageTraffic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/usage/product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Funnel, retention, active users by channel, screen and tool use and source value over 7, 30 or 90 days (F15). Totals only; small cohort cells are fewer-than-k objects. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused. */
+        get: operations["getAdminUsageProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sources": {
         parameters: {
             query?: never;
@@ -940,6 +1008,168 @@ export interface components {
         };
         AdminResetResult: {
             user: components["schemas"]["AdminUserRow"];
+        };
+        UsagePoint: {
+            /** Format: date */
+            date: string;
+            /** @description Null when nothing was collected that day yet (a counter before its first day). */
+            value: number | null;
+        };
+        /** @description One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0. */
+        UsageSeries: {
+            points: components["schemas"]["UsagePoint"][];
+            total: number | null;
+            previous_total: number | null;
+            change: number | null;
+        };
+        /** @description A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold. */
+        UsageCohortCell: number | {
+            lt: number;
+        };
+        /**
+         * @description The signed-in screens counted by `POST /v1/usage/screen`.
+         * @enum {string}
+         */
+        UsageScreen: "today" | "jobs" | "job" | "applications" | "add_job" | "ai_run" | "connect" | "profile" | "settings" | "onboarding" | "oauth_consent";
+        UsageScreenRequest: {
+            screen: components["schemas"]["UsageScreen"];
+        };
+        /** @description The Operations tab. Totals only: no account, email or id. Accounts listed as admins or test accounts are left out of every figure computed from account data. `unknown_term_pct` is today's value only: every earlier point is null and its change is null. `ai_votes` are dated by the day the ranking was created, not the day it was voted. */
+        UsageOperations: {
+            /** @enum {integer} */
+            days: 7 | 30 | 90;
+            /** Format: date-time */
+            generated_at: string;
+            /** @description Each source's last run; every outcome other than ok counts as failed. */
+            sources_last_run: {
+                ok: number;
+                failed: number;
+                names_failed: string[];
+            };
+            requests: {
+                api: components["schemas"]["UsageSeries"];
+                mcp: components["schemas"]["UsageSeries"];
+                api_errors_4xx: components["schemas"]["UsageSeries"];
+                api_errors_5xx: components["schemas"]["UsageSeries"];
+                mcp_errors_4xx: components["schemas"]["UsageSeries"];
+                mcp_errors_5xx: components["schemas"]["UsageSeries"];
+            };
+            spend: {
+                /** Format: double */
+                aws_month_usd: number | null;
+                /** Format: double */
+                aws_ceiling_usd: number;
+                /** Format: double */
+                ai_month_usd: number;
+                /** Format: double */
+                ai_budget_usd: number;
+            };
+            today: {
+                /** @description Null until the site summary has run for today. */
+                unique_visitors: number | null;
+                active_users: number;
+                signups: number;
+            };
+            jobs_open: components["schemas"]["UsageSeries"];
+            jobs_closed: components["schemas"]["UsageSeries"];
+            unknown_term_pct: components["schemas"]["UsageSeries"];
+            ai_runs: components["schemas"]["UsageSeries"];
+            ai_votes: {
+                ai: components["schemas"]["UsageSeries"];
+                algo: components["schemas"]["UsageSeries"];
+                same: components["schemas"]["UsageSeries"];
+            };
+            reviews: components["schemas"]["UsageSeries"];
+            job_reports: components["schemas"]["UsageSeries"];
+            users: {
+                active: number;
+                cap: number | null;
+                waitlist: number;
+            };
+            signup_burst_threshold: number;
+        };
+        /** @description The Traffic tab: public-site visits summarised daily from the access logs (no cookie, no stored address), plus API and MCP requests. Anonymous visits by admins cannot be told apart and are counted. */
+        UsageTraffic: {
+            /** @enum {integer} */
+            days: 7 | 30 | 90;
+            /** Format: date-time */
+            generated_at: string;
+            visits: components["schemas"]["UsageSeries"];
+            unique_visitors: components["schemas"]["UsageSeries"];
+            by_page: {
+                group: string;
+                visits: number;
+                previous: number | null;
+            }[];
+            by_country: {
+                /** @description Two-letter country code from the edge. */
+                country: string;
+                visits: number;
+            }[];
+            by_referrer: {
+                /** @description A registrable host */
+                host: string;
+                visits: number;
+            }[];
+            api_requests: components["schemas"]["UsageSeries"];
+            mcp_requests: components["schemas"]["UsageSeries"];
+        };
+        UsageFunnelWeek: {
+            /**
+             * Format: date
+             * @description The Monday (UTC) of the sign-up week.
+             */
+            week_start: string;
+            signed_up: components["schemas"]["UsageCohortCell"];
+            onboarded: components["schemas"]["UsageCohortCell"];
+            first_saved: components["schemas"]["UsageCohortCell"];
+            first_applied: components["schemas"]["UsageCohortCell"];
+            first_mcp: components["schemas"]["UsageCohortCell"];
+        };
+        /** @description People of one sign-up week active again in week N after their own sign-up day (days 7N to 7N+6). A cell is null while week N has not ended for the whole cohort. Cells are counts of people, never shares: read each beside the cohort `size`. */
+        UsageRetentionWeek: {
+            /** Format: date */
+            week_start: string;
+            size: components["schemas"]["UsageCohortCell"];
+            w1: components["schemas"]["UsageCohortCell"] | null;
+            w2: components["schemas"]["UsageCohortCell"] | null;
+            w4: components["schemas"]["UsageCohortCell"] | null;
+            w8: components["schemas"]["UsageCohortCell"] | null;
+        };
+        /** @description The Product tab: funnel and retention by sign-up week, daily active users by channel, use per screen and MCP tool, and source value. Totals only; admin and test accounts are left out. Days before the channel split began are null in `dau.web` and `dau.mcp`. */
+        UsageProduct: {
+            /** @enum {integer} */
+            days: 7 | 30 | 90;
+            /** Format: date-time */
+            generated_at: string;
+            funnel: components["schemas"]["UsageFunnelWeek"][];
+            retention: components["schemas"]["UsageRetentionWeek"][];
+            dau: {
+                total: components["schemas"]["UsageSeries"];
+                web: components["schemas"]["UsageSeries"];
+                mcp: components["schemas"]["UsageSeries"];
+            };
+            retention_by_channel: {
+                web: components["schemas"]["UsageRetentionWeek"][];
+                mcp: components["schemas"]["UsageRetentionWeek"][];
+            };
+            screens: {
+                screen: string;
+                views: number;
+                previous: number | null;
+            }[];
+            tools: {
+                tool: string;
+                calls: number;
+                previous: number | null;
+            }[];
+            /** @description Per source: jobs open now, and the people who hold at least one of its jobs as saved (saved or any later status) or as applied (applied, interview or offer). */
+            source_value: {
+                source: string;
+                open: number;
+                saved: components["schemas"]["UsageCohortCell"];
+                applied: components["schemas"]["UsageCohortCell"];
+            }[];
         };
         AdminMetrics: {
             /** Format: date-time */
@@ -1786,6 +2016,24 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
+        /** @description The `days` query parameter is missing or not 7, 30 or 90 (`error.code` `invalid_range`). A non-numeric value is refused as `bad_request` while the request is being read, before sign-in is checked. */
+        InvalidRange: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
+        /** @description The request failed on the server (`error.code` `internal`). Nothing was changed. */
+        InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error.v1"];
+            };
+        };
         /** @description The request conflicts with the account's state (`error.code` `conflict`): banning an account that is already banned, or unbanning one that is not. */
         Conflict: {
             headers: {
@@ -1929,6 +2177,8 @@ export interface components {
         /** @description Language of `analysis.why`: en, es or pt. Anything else gives en. */
         Locale: string;
         Limit: number;
+        /** @description The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`. */
+        UsageDays: 7 | 30 | 90;
     };
     requestBodies: never;
     headers: never;
@@ -3560,6 +3810,125 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    reportUsageScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsageScreenRequest"];
+            };
+        };
+        responses: {
+            /** @description Counted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The screen is not one of the listed ones (`error.code` `invalid_screen`); nothing is counted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    getAdminUsageOperations: {
+        parameters: {
+            query?: {
+                /** @description The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`. */
+                days?: components["parameters"]["UsageDays"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Operations figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOperations"];
+                };
+            };
+            400: components["responses"]["InvalidRange"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    getAdminUsageTraffic: {
+        parameters: {
+            query?: {
+                /** @description The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`. */
+                days?: components["parameters"]["UsageDays"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Traffic figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageTraffic"];
+                };
+            };
+            400: components["responses"]["InvalidRange"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    getAdminUsageProduct: {
+        parameters: {
+            query?: {
+                /** @description The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`. */
+                days?: components["parameters"]["UsageDays"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Product figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageProduct"];
+                };
+            };
+            400: components["responses"]["InvalidRange"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["AuthUnavailable"];
         };
     };

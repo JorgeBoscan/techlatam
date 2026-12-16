@@ -20,7 +20,7 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 
 - **Nunca guardamos tu CV, su texto completo ni tus datos de contacto.** Si subes tu CV, se lee una vez para crear tu perfil y luego se descarta. Tu nombre, correo, teléfono, ciudad y enlaces a perfiles que aparecen en el CV se devuelven a tu navegador y se guardan **solo en tu dispositivo**.
 - No vendemos, arrendamos ni compartimos tus datos con fines publicitarios.
-- No usamos rastreadores de terceros, píxeles publicitarios ni cookies de analítica.
+- No usamos rastreadores de terceros, píxeles publicitarios ni cookies de analítica. Para contar visitas no usamos cookies ni guardamos nada en tu navegador.
 - No postulamos a trabajos en tu nombre ni decidimos nada sobre ti: recomendamos, tú eliges.
 - No usamos edad, género, nacionalidad, estado civil, fotos ni datos sensibles para ordenar ofertas.
 
@@ -39,6 +39,8 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 | Registro de consentimientos (qué aceptaste, cuándo y qué versión) | Acreditar y respetar tus decisiones | Obligación legal |
 | Tokens de acceso (guardados como hash) y registros técnicos (dirección IP, fecha, ruta, resultado; nunca tu CV) | Seguridad, límites de uso y prevención de abuso | Interés legítimo en la seguridad |
 | Conteos agregados de uso | Medir si el producto funciona, sin identificarte | Interés legítimo |
+| Datos de tu cuenta y actividad: cuándo te registraste y completaste tu perfil, los empleos que guardaste y a los que postulaste, y los días en que usaste el sitio o una app de IA | Estadísticas de uso que muestran cómo se usa el servicio. Solo se ven totales, nunca la actividad de una persona | Interés legítimo en mejorar el servicio |
+| Visitas al sitio público: la página, la hora, tu dirección IP, tu navegador y el sitio de origen | Contar visitas por página, visitantes únicos por día y su país. Tu dirección IP y tu navegador se convierten en un código de un solo sentido con una clave que cambia y se elimina cada día; el código nunca se guarda. Tu país se obtiene de tu dirección IP, que no guardamos. De la dirección de origen solo guardamos el sitio (por ejemplo `google.com`). Solo se guardan totales diarios | Interés legítimo en saber cómo se usa el sitio |
 
 **Por favor, no incluyas datos sensibles en tu CV** (salud, religión, opiniones políticas, origen étnico, vida sexual, números de identificación, foto). No los necesitamos ni los guardamos, pero el proveedor de IA los verá mientras lee el archivo.
 
@@ -75,6 +77,7 @@ Para generar CV adaptados, tu navegador guarda tus datos de contacto (nombre, co
 - Tu archivo de CV y su texto completo: solo mientras se lee, segundos.
 - Si eliminas tu cuenta o retiras un consentimiento, borramos los datos relacionados de inmediato de la base principal; las copias de respaldo (el historial de restauración de la base de datos) se eliminan solas en un máximo de **6 horas**.
 - Registros técnicos: hasta **30 días**.
+- Los registros de acceso del sitio público (usados para contar visitas): se eliminan a los **3 días**.
 - La clave de sujeto (un identificador de un solo sentido de tu cuenta, guardado con los registros de uso de la IA para prevenir abusos): hasta el final del mes y luego se elimina.
 - Los conteos y estadísticas agregadas no te identifican y pueden conservarse.
 
@@ -98,7 +101,7 @@ Si no puedes iniciar sesión, escribe a **privacy@techlatam.dev**; respondemos d
 
 ## 10. Cookies y almacenamiento local
 
-Solo usamos cookies o almacenamiento local **necesarios**: para mantener tu sesión, recordar tus ajustes y, si lo eliges, guardar tus datos de contacto en tu dispositivo. No hay cookies de analítica ni de publicidad.
+Solo usamos cookies o almacenamiento local **necesarios**: para mantener tu sesión, recordar tus ajustes y, si lo eliges, guardar tus datos de contacto en tu dispositivo. No hay cookies de analítica ni de publicidad. Para contar visitas no usamos ninguno de los dos.
 
 ## 11. Edad
 

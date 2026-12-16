@@ -26,6 +26,10 @@ defaults:
 # Manual cost pause (ARCHITECTURE §16): true makes every route outside the data-rights allowlist answer 503.
 paused: false
 admin_emails: [dev-admin@example.test]
+# Test accounts: left out of every usage figure like the admins (F15). metrics_min_group: cells with fewer people show as
+# "fewer than k" (absent: 5).
+metrics_excluded_emails: [test-account@example.test]
+metrics_min_group: 5
 max_active_users: 500
 admin:
   # The overview warns when this many accounts or more are created in one UTC day (0 or absent: no warning).

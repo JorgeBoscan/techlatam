@@ -57,6 +57,34 @@ module "site" {
   basic_auth = { username = local.site_basic_auth_username, password = random_password.site_basic_auth.result }
 }
 
+# Site-log pipeline (v1-24): the private log bucket, CloudFront standard logging
+# v2 into it, and the daily summary function. After "site" (it logs that
+# distribution) and before "deploy-identity" (which may ship the function's code).
+module "sitelogs" {
+  source = "../../modules/sitelogs"
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  name_prefix           = local.name_prefix
+  tags                  = local.tags
+  distribution_arn      = module.site.distribution_arn
+  site_host             = var.public_hostname
+  log_expiry_days       = var.site_log_expiry_days
+  schedule_expression   = var.sitestats_schedule_expression
+  memory_size           = var.sitestats_memory_size
+  timeout               = var.sitestats_timeout
+  log_retention_in_days = var.log_retention_in_days
+  # The pooled database parameter only, like "ingest": cmd/sitestats reads its value itself at start-up.
+  parameter_arns = [module.data.database_url_parameter_arn]
+  environment_variables = {
+    LOG_LEVEL              = "info"
+    DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
+  }
+  alarm_topic_arn = module.cost.topic_arn
+}
+
 module "deploy_identity" {
   source = "../../modules/deploy-identity"
 
@@ -79,10 +107,11 @@ module "deploy_identity" {
   github_environment      = var.github_environment
   allowed_tag_ref_pattern = var.allowed_tag_ref_pattern
 
-  api_function_arn    = module.api.api_function_arn
-  mcp_function_arn    = module.api.mcp_function_arn
-  ingest_function_arn = module.ingest.function_arn
-  airank_function_arn = module.api.airank_function_arn
+  api_function_arn       = module.api.api_function_arn
+  mcp_function_arn       = module.api.mcp_function_arn
+  ingest_function_arn    = module.ingest.function_arn
+  sitestats_function_arn = module.sitelogs.function_arn
+  airank_function_arn    = module.api.airank_function_arn
 
   # Constraint 4: the DIRECT parameter only, and only here — never the
   # pooled one (that one goes to "api"/"ingest" in modules.tf). A deploy

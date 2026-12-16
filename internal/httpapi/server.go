@@ -35,6 +35,9 @@ type Server struct {
 	cvWrite   time.Duration   // the CV route's write deadline (WithAPITimeout); zero keeps the server's
 	rulesURL  string
 	metrics   AdminMetricsService
+	usage     AdminUsageService
+	screens   RequestCounter
+	requests  RequestCounter
 	sources   AdminSourcesService
 	oauth     *oauth.Service
 	users     *adminUsers

@@ -84,6 +84,8 @@ export interface ApiRequestInit<P extends keyof paths, M extends DefinedMethods<
   responseType?: "json" | "blob";
   /** Cancels the request, and the wait before the one GET retry. */
   signal?: AbortSignal;
+  /** Lets the request finish after the page is left (the screen-view beacon). */
+  keepalive?: boolean;
 }
 
 /**
@@ -172,9 +174,14 @@ export interface RealTransportOptions {
  * so T031 can point an instance at a stub server — `apiClient` below is
  * still the single production-facing export.
  */
-function buildFetchInit(method: string, body: unknown, signal?: AbortSignal): RequestInit {
+function buildFetchInit(method: string, body: unknown, signal?: AbortSignal, keepalive?: boolean): RequestInit {
   const headers: Record<string, string> = {};
-  const requestInit: RequestInit = { method: method.toUpperCase(), headers, ...(signal ? { signal } : {}) };
+  const requestInit: RequestInit = {
+    method: method.toUpperCase(),
+    headers,
+    ...(signal ? { signal } : {}),
+    ...(keepalive ? { keepalive } : {}),
+  };
   if (body instanceof FormData) {
     // No Content-Type: fetch sets multipart/form-data with the boundary itself.
     requestInit.body = body;
@@ -246,7 +253,7 @@ export function createRealTransport(options: RealTransportOptions): Transport {
       const url = buildUrl(options.baseUrl, path, params);
       const token = options.getToken?.();
 
-      const requestInit = buildFetchInit(method, init?.body, init?.signal);
+      const requestInit = buildFetchInit(method, init?.body, init?.signal, init?.keepalive);
       if (token) {
         (requestInit.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
       }

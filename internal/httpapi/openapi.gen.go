@@ -22,19 +22,19 @@ import (
 
 // Defines values for AIRunEligibilityMissingCondition.
 const (
-	AccountAge AIRunEligibilityMissingCondition = "account_age"
-	ActiveDays AIRunEligibilityMissingCondition = "active_days"
-	Onboarding AIRunEligibilityMissingCondition = "onboarding"
+	AIRunEligibilityMissingConditionAccountAge AIRunEligibilityMissingCondition = "account_age"
+	AIRunEligibilityMissingConditionActiveDays AIRunEligibilityMissingCondition = "active_days"
+	AIRunEligibilityMissingConditionOnboarding AIRunEligibilityMissingCondition = "onboarding"
 )
 
 // Valid indicates whether the value is a known member of the AIRunEligibilityMissingCondition enum.
 func (e AIRunEligibilityMissingCondition) Valid() bool {
 	switch e {
-	case AccountAge:
+	case AIRunEligibilityMissingConditionAccountAge:
 		return true
-	case ActiveDays:
+	case AIRunEligibilityMissingConditionActiveDays:
 		return true
-	case Onboarding:
+	case AIRunEligibilityMissingConditionOnboarding:
 		return true
 	default:
 		return false
@@ -833,6 +833,135 @@ func (e SourceType) Valid() bool {
 	}
 }
 
+// Defines values for UsageOperationsDays.
+const (
+	UsageOperationsDaysN30 UsageOperationsDays = 30
+	UsageOperationsDaysN7  UsageOperationsDays = 7
+	UsageOperationsDaysN90 UsageOperationsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the UsageOperationsDays enum.
+func (e UsageOperationsDays) Valid() bool {
+	switch e {
+	case UsageOperationsDaysN30:
+		return true
+	case UsageOperationsDaysN7:
+		return true
+	case UsageOperationsDaysN90:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageProductDays.
+const (
+	UsageProductDaysN30 UsageProductDays = 30
+	UsageProductDaysN7  UsageProductDays = 7
+	UsageProductDaysN90 UsageProductDays = 90
+)
+
+// Valid indicates whether the value is a known member of the UsageProductDays enum.
+func (e UsageProductDays) Valid() bool {
+	switch e {
+	case UsageProductDaysN30:
+		return true
+	case UsageProductDaysN7:
+		return true
+	case UsageProductDaysN90:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageScreen.
+const (
+	UsageScreenAddJob       UsageScreen = "add_job"
+	UsageScreenAiRun        UsageScreen = "ai_run"
+	UsageScreenApplications UsageScreen = "applications"
+	UsageScreenConnect      UsageScreen = "connect"
+	UsageScreenJob          UsageScreen = "job"
+	UsageScreenJobs         UsageScreen = "jobs"
+	UsageScreenOauthConsent UsageScreen = "oauth_consent"
+	UsageScreenOnboarding   UsageScreen = "onboarding"
+	UsageScreenProfile      UsageScreen = "profile"
+	UsageScreenSettings     UsageScreen = "settings"
+	UsageScreenToday        UsageScreen = "today"
+)
+
+// Valid indicates whether the value is a known member of the UsageScreen enum.
+func (e UsageScreen) Valid() bool {
+	switch e {
+	case UsageScreenAddJob:
+		return true
+	case UsageScreenAiRun:
+		return true
+	case UsageScreenApplications:
+		return true
+	case UsageScreenConnect:
+		return true
+	case UsageScreenJob:
+		return true
+	case UsageScreenJobs:
+		return true
+	case UsageScreenOauthConsent:
+		return true
+	case UsageScreenOnboarding:
+		return true
+	case UsageScreenProfile:
+		return true
+	case UsageScreenSettings:
+		return true
+	case UsageScreenToday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageTrafficDays.
+const (
+	UsageTrafficDaysN30 UsageTrafficDays = 30
+	UsageTrafficDaysN7  UsageTrafficDays = 7
+	UsageTrafficDaysN90 UsageTrafficDays = 90
+)
+
+// Valid indicates whether the value is a known member of the UsageTrafficDays enum.
+func (e UsageTrafficDays) Valid() bool {
+	switch e {
+	case UsageTrafficDaysN30:
+		return true
+	case UsageTrafficDaysN7:
+		return true
+	case UsageTrafficDaysN90:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageDays.
+const (
+	UsageDaysN30 UsageDays = 30
+	UsageDaysN7  UsageDays = 7
+	UsageDaysN90 UsageDays = 90
+)
+
+// Valid indicates whether the value is a known member of the UsageDays enum.
+func (e UsageDays) Valid() bool {
+	switch e {
+	case UsageDaysN30:
+		return true
+	case UsageDaysN7:
+		return true
+	case UsageDaysN90:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetHealth200JSONResponseBodyStatus.
 const (
 	Ok GetHealth200JSONResponseBodyStatus = "ok"
@@ -860,6 +989,69 @@ func (e AdminListReportsParamsStatus) Valid() bool {
 	case AdminListReportsParamsStatusOpen:
 		return true
 	case AdminListReportsParamsStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAdminUsageOperationsParamsDays.
+const (
+	GetAdminUsageOperationsParamsDaysN30 GetAdminUsageOperationsParamsDays = 30
+	GetAdminUsageOperationsParamsDaysN7  GetAdminUsageOperationsParamsDays = 7
+	GetAdminUsageOperationsParamsDaysN90 GetAdminUsageOperationsParamsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the GetAdminUsageOperationsParamsDays enum.
+func (e GetAdminUsageOperationsParamsDays) Valid() bool {
+	switch e {
+	case GetAdminUsageOperationsParamsDaysN30:
+		return true
+	case GetAdminUsageOperationsParamsDaysN7:
+		return true
+	case GetAdminUsageOperationsParamsDaysN90:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAdminUsageProductParamsDays.
+const (
+	GetAdminUsageProductParamsDaysN30 GetAdminUsageProductParamsDays = 30
+	GetAdminUsageProductParamsDaysN7  GetAdminUsageProductParamsDays = 7
+	GetAdminUsageProductParamsDaysN90 GetAdminUsageProductParamsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the GetAdminUsageProductParamsDays enum.
+func (e GetAdminUsageProductParamsDays) Valid() bool {
+	switch e {
+	case GetAdminUsageProductParamsDaysN30:
+		return true
+	case GetAdminUsageProductParamsDaysN7:
+		return true
+	case GetAdminUsageProductParamsDaysN90:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAdminUsageTrafficParamsDays.
+const (
+	GetAdminUsageTrafficParamsDaysN30 GetAdminUsageTrafficParamsDays = 30
+	GetAdminUsageTrafficParamsDaysN7  GetAdminUsageTrafficParamsDays = 7
+	GetAdminUsageTrafficParamsDaysN90 GetAdminUsageTrafficParamsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the GetAdminUsageTrafficParamsDays enum.
+func (e GetAdminUsageTrafficParamsDays) Valid() bool {
+	switch e {
+	case GetAdminUsageTrafficParamsDaysN30:
+		return true
+	case GetAdminUsageTrafficParamsDaysN7:
+		return true
+	case GetAdminUsageTrafficParamsDaysN90:
 		return true
 	default:
 		return false
@@ -895,13 +1087,13 @@ func (e AdminListUsersParamsStatus) Valid() bool {
 
 // Defines values for AdminListUsersParamsCreated.
 const (
-	Today AdminListUsersParamsCreated = "today"
+	AdminListUsersParamsCreatedToday AdminListUsersParamsCreated = "today"
 )
 
 // Valid indicates whether the value is a known member of the AdminListUsersParamsCreated enum.
 func (e AdminListUsersParamsCreated) Valid() bool {
 	switch e {
-	case Today:
+	case AdminListUsersParamsCreatedToday:
 		return true
 	default:
 		return false
@@ -1928,6 +2120,238 @@ type Source struct {
 // SourceType Closed at exactly these three values on purpose: a fourth source kind is a product decision, not a schema convenience.
 type SourceType string
 
+// UsageCohortCell A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+type UsageCohortCell struct {
+	union json.RawMessage
+}
+
+// UsageCohortCell0 defines model for UsageCohortCell.0.
+type UsageCohortCell0 = int
+
+// UsageCohortCell1 defines model for UsageCohortCell.1.
+type UsageCohortCell1 struct {
+	Lt int `json:"lt"`
+}
+
+// UsageFunnelWeek defines model for UsageFunnelWeek.
+type UsageFunnelWeek struct {
+	// FirstApplied A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	FirstApplied UsageCohortCell `json:"first_applied"`
+
+	// FirstMcp A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	FirstMcp UsageCohortCell `json:"first_mcp"`
+
+	// FirstSaved A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	FirstSaved UsageCohortCell `json:"first_saved"`
+
+	// Onboarded A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	Onboarded UsageCohortCell `json:"onboarded"`
+
+	// SignedUp A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	SignedUp UsageCohortCell `json:"signed_up"`
+
+	// WeekStart The Monday (UTC) of the sign-up week.
+	WeekStart openapi_types.Date `json:"week_start"`
+}
+
+// UsageOperations The Operations tab. Totals only: no account, email or id. Accounts listed as admins or test accounts are left out of every figure computed from account data. `unknown_term_pct` is today's value only: every earlier point is null and its change is null. `ai_votes` are dated by the day the ranking was created, not the day it was voted.
+type UsageOperations struct {
+	// AiRuns One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	AiRuns  UsageSeries `json:"ai_runs"`
+	AiVotes struct {
+		// Ai One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		Ai UsageSeries `json:"ai"`
+
+		// Algo One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		Algo UsageSeries `json:"algo"`
+
+		// Same One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		Same UsageSeries `json:"same"`
+	} `json:"ai_votes"`
+	Days        UsageOperationsDays `json:"days"`
+	GeneratedAt time.Time           `json:"generated_at"`
+
+	// JobReports One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	JobReports UsageSeries `json:"job_reports"`
+
+	// JobsClosed One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	JobsClosed UsageSeries `json:"jobs_closed"`
+
+	// JobsOpen One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	JobsOpen UsageSeries `json:"jobs_open"`
+	Requests struct {
+		// Api One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		Api UsageSeries `json:"api"`
+
+		// ApiErrors4xx One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		ApiErrors4xx UsageSeries `json:"api_errors_4xx"`
+
+		// ApiErrors5xx One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		ApiErrors5xx UsageSeries `json:"api_errors_5xx"`
+
+		// Mcp One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		Mcp UsageSeries `json:"mcp"`
+
+		// McpErrors4xx One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		McpErrors4xx UsageSeries `json:"mcp_errors_4xx"`
+
+		// McpErrors5xx One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		McpErrors5xx UsageSeries `json:"mcp_errors_5xx"`
+	} `json:"requests"`
+
+	// Reviews One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	Reviews              UsageSeries `json:"reviews"`
+	SignupBurstThreshold int         `json:"signup_burst_threshold"`
+
+	// SourcesLastRun Each source's last run; every outcome other than ok counts as failed.
+	SourcesLastRun struct {
+		Failed      int      `json:"failed"`
+		NamesFailed []string `json:"names_failed"`
+		Ok          int      `json:"ok"`
+	} `json:"sources_last_run"`
+	Spend struct {
+		AiBudgetUsd   float64 `json:"ai_budget_usd"`
+		AiMonthUsd    float64 `json:"ai_month_usd"`
+		AwsCeilingUsd float64 `json:"aws_ceiling_usd"`
+		AwsMonthUsd   float64 `json:"aws_month_usd"`
+	} `json:"spend"`
+	Today struct {
+		ActiveUsers int `json:"active_users"`
+		Signups     int `json:"signups"`
+
+		// UniqueVisitors Null until the site summary has run for today.
+		UniqueVisitors int `json:"unique_visitors"`
+	} `json:"today"`
+
+	// UnknownTermPct One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	UnknownTermPct UsageSeries `json:"unknown_term_pct"`
+	Users          struct {
+		Active   int `json:"active"`
+		Cap      int `json:"cap"`
+		Waitlist int `json:"waitlist"`
+	} `json:"users"`
+}
+
+// UsageOperationsDays defines model for UsageOperations.Days.
+type UsageOperationsDays int
+
+// UsagePoint defines model for UsagePoint.
+type UsagePoint struct {
+	Date openapi_types.Date `json:"date"`
+
+	// Value Null when nothing was collected that day yet (a counter before its first day).
+	Value float32 `json:"value"`
+}
+
+// UsageProduct The Product tab: funnel and retention by sign-up week, daily active users by channel, use per screen and MCP tool, and source value. Totals only; admin and test accounts are left out. Days before the channel split began are null in `dau.web` and `dau.mcp`.
+type UsageProduct struct {
+	Dau struct {
+		// Mcp One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		Mcp UsageSeries `json:"mcp"`
+
+		// Total One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		Total UsageSeries `json:"total"`
+
+		// Web One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+		Web UsageSeries `json:"web"`
+	} `json:"dau"`
+	Days               UsageProductDays     `json:"days"`
+	Funnel             []UsageFunnelWeek    `json:"funnel"`
+	GeneratedAt        time.Time            `json:"generated_at"`
+	Retention          []UsageRetentionWeek `json:"retention"`
+	RetentionByChannel struct {
+		Mcp []UsageRetentionWeek `json:"mcp"`
+		Web []UsageRetentionWeek `json:"web"`
+	} `json:"retention_by_channel"`
+	Screens []struct {
+		Previous int    `json:"previous"`
+		Screen   string `json:"screen"`
+		Views    int    `json:"views"`
+	} `json:"screens"`
+
+	// SourceValue Per source: jobs open now, and the people who hold at least one of its jobs as saved (saved or any later status) or as applied (applied, interview or offer).
+	SourceValue []struct {
+		// Applied A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Applied UsageCohortCell `json:"applied"`
+		Open    int             `json:"open"`
+
+		// Saved A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Saved  UsageCohortCell `json:"saved"`
+		Source string          `json:"source"`
+	} `json:"source_value"`
+	Tools []struct {
+		Calls    int    `json:"calls"`
+		Previous int    `json:"previous"`
+		Tool     string `json:"tool"`
+	} `json:"tools"`
+}
+
+// UsageProductDays defines model for UsageProduct.Days.
+type UsageProductDays int
+
+// UsageRetentionWeek People of one sign-up week active again in week N after their own sign-up day (days 7N to 7N+6). A cell is null while week N has not ended for the whole cohort. Cells are counts of people, never shares: read each beside the cohort `size`.
+type UsageRetentionWeek struct {
+	// Size A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	Size      UsageCohortCell    `json:"size"`
+	W1        UsageCohortCell    `json:"w1"`
+	W2        UsageCohortCell    `json:"w2"`
+	W4        UsageCohortCell    `json:"w4"`
+	W8        UsageCohortCell    `json:"w8"`
+	WeekStart openapi_types.Date `json:"week_start"`
+}
+
+// UsageScreen The signed-in screens counted by `POST /v1/usage/screen`.
+type UsageScreen string
+
+// UsageScreenRequest defines model for UsageScreenRequest.
+type UsageScreenRequest struct {
+	// Screen The signed-in screens counted by `POST /v1/usage/screen`.
+	Screen UsageScreen `json:"screen"`
+}
+
+// UsageSeries One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+type UsageSeries struct {
+	Change        float32      `json:"change"`
+	Points        []UsagePoint `json:"points"`
+	PreviousTotal float32      `json:"previous_total"`
+	Total         float32      `json:"total"`
+}
+
+// UsageTraffic The Traffic tab: public-site visits summarised daily from the access logs (no cookie, no stored address), plus API and MCP requests. Anonymous visits by admins cannot be told apart and are counted.
+type UsageTraffic struct {
+	// ApiRequests One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	ApiRequests UsageSeries `json:"api_requests"`
+	ByCountry   []struct {
+		// Country Two-letter country code from the edge.
+		Country string `json:"country"`
+		Visits  int    `json:"visits"`
+	} `json:"by_country"`
+	ByPage []struct {
+		Group    string `json:"group"`
+		Previous int    `json:"previous"`
+		Visits   int    `json:"visits"`
+	} `json:"by_page"`
+	ByReferrer []struct {
+		// Host A registrable host
+		Host   string `json:"host"`
+		Visits int    `json:"visits"`
+	} `json:"by_referrer"`
+	Days        UsageTrafficDays `json:"days"`
+	GeneratedAt time.Time        `json:"generated_at"`
+
+	// McpRequests One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	McpRequests UsageSeries `json:"mcp_requests"`
+
+	// UniqueVisitors One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	UniqueVisitors UsageSeries `json:"unique_visitors"`
+
+	// Visits One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	Visits UsageSeries `json:"visits"`
+}
+
+// UsageTrafficDays defines model for UsageTraffic.Days.
+type UsageTrafficDays int
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -1936,6 +2360,9 @@ type Limit = int
 
 // Locale defines model for Locale.
 type Locale = string
+
+// UsageDays defines model for UsageDays.
+type UsageDays int
 
 // AIRunRefused The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type AIRunRefused = Error
@@ -1961,8 +2388,14 @@ type Conflict = Error
 // Forbidden The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type Forbidden = Error
 
+// InternalError The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type InternalError = Error
+
 // InvalidProfile The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type InvalidProfile = Error
+
+// InvalidRange The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
+type InvalidRange = Error
 
 // NotFound The project's uniform error body (research.md R10, ARCHITECTURE §4/§6). Every non-2xx HTTP response and every MCP tool error uses this one shape, so a client can always find a machine-readable code at the same path instead of parsing prose.
 type NotFound = Error
@@ -1995,6 +2428,33 @@ type AdminListReportsParams struct {
 
 // AdminListReportsParamsStatus defines parameters for AdminListReports.
 type AdminListReportsParamsStatus string
+
+// GetAdminUsageOperationsParams defines parameters for GetAdminUsageOperations.
+type GetAdminUsageOperationsParams struct {
+	// Days The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`.
+	Days *GetAdminUsageOperationsParamsDays `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// GetAdminUsageOperationsParamsDays defines parameters for GetAdminUsageOperations.
+type GetAdminUsageOperationsParamsDays int
+
+// GetAdminUsageProductParams defines parameters for GetAdminUsageProduct.
+type GetAdminUsageProductParams struct {
+	// Days The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`.
+	Days *GetAdminUsageProductParamsDays `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// GetAdminUsageProductParamsDays defines parameters for GetAdminUsageProduct.
+type GetAdminUsageProductParamsDays int
+
+// GetAdminUsageTrafficParams defines parameters for GetAdminUsageTraffic.
+type GetAdminUsageTrafficParams struct {
+	// Days The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`.
+	Days *GetAdminUsageTrafficParamsDays `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// GetAdminUsageTrafficParamsDays defines parameters for GetAdminUsageTraffic.
+type GetAdminUsageTrafficParamsDays int
 
 // AdminListUsersParams defines parameters for AdminListUsers.
 type AdminListUsersParams struct {
@@ -2201,6 +2661,71 @@ type OauthRevokeFormdataRequestBody OauthRevokeFormdataBody
 // OauthTokenFormdataRequestBody defines body for OauthToken for application/x-www-form-urlencoded ContentType.
 type OauthTokenFormdataRequestBody OauthTokenFormdataBody
 
+// ReportUsageScreenJSONRequestBody defines body for ReportUsageScreen for application/json ContentType.
+type ReportUsageScreenJSONRequestBody = UsageScreenRequest
+
+// AsUsageCohortCell0 returns the union data inside the UsageCohortCell as a UsageCohortCell0
+func (t UsageCohortCell) AsUsageCohortCell0() (UsageCohortCell0, error) {
+	var body UsageCohortCell0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromUsageCohortCell0 overwrites any union data inside the UsageCohortCell as the provided UsageCohortCell0
+func (t *UsageCohortCell) FromUsageCohortCell0(v UsageCohortCell0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeUsageCohortCell0 performs a merge with any union data inside the UsageCohortCell, using the provided UsageCohortCell0
+func (t *UsageCohortCell) MergeUsageCohortCell0(v UsageCohortCell0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsUsageCohortCell1 returns the union data inside the UsageCohortCell as a UsageCohortCell1
+func (t UsageCohortCell) AsUsageCohortCell1() (UsageCohortCell1, error) {
+	var body UsageCohortCell1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromUsageCohortCell1 overwrites any union data inside the UsageCohortCell as the provided UsageCohortCell1
+func (t *UsageCohortCell) FromUsageCohortCell1(v UsageCohortCell1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeUsageCohortCell1 performs a merge with any union data inside the UsageCohortCell, using the provided UsageCohortCell1
+func (t *UsageCohortCell) MergeUsageCohortCell1(v UsageCohortCell1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t UsageCohortCell) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *UsageCohortCell) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetOauthServerMetadata Authorization server metadata (RFC 8414).
@@ -2239,6 +2764,15 @@ type ServerInterface interface {
 	// RerunAdminSource Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection.
 	// (POST /v1/admin/sources/{source}/rerun)
 	RerunAdminSource(w http.ResponseWriter, r *http.Request, source string)
+	// GetAdminUsageOperations Operations figures per day over 7, 30 or 90 days, each with its change against the previous range (F15). Totals only. Admins only; every call writes admin_audit (`usage.view`) before any figure is read, and a failed audit is a 500. It stays open while the service is paused.
+	// (GET /v1/admin/usage/operations)
+	GetAdminUsageOperations(w http.ResponseWriter, r *http.Request, params GetAdminUsageOperationsParams)
+	// GetAdminUsageProduct Funnel, retention, active users by channel, screen and tool use and source value over 7, 30 or 90 days (F15). Totals only; small cohort cells are fewer-than-k objects. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+	// (GET /v1/admin/usage/product)
+	GetAdminUsageProduct(w http.ResponseWriter, r *http.Request, params GetAdminUsageProductParams)
+	// GetAdminUsageTraffic Public-site traffic and API and MCP requests per day over 7, 30 or 90 days (F15). Totals only. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+	// (GET /v1/admin/usage/traffic)
+	GetAdminUsageTraffic(w http.ResponseWriter, r *http.Request, params GetAdminUsageTrafficParams)
 	// AdminListUsers The Users and waitlist table: email, status, dates and activity counts only, never profiles (F11). Newest first, 50 per page, filtered by status and an email prefix. Every call writes admin_audit (`users.list`). It stays open while the service is paused.
 	// (GET /v1/admin/users)
 	AdminListUsers(w http.ResponseWriter, r *http.Request, params AdminListUsersParams)
@@ -2374,6 +2908,9 @@ type ServerInterface interface {
 	// OauthToken Exchange a code or a refresh token for tokens.
 	// (POST /v1/oauth/token)
 	OauthToken(w http.ResponseWriter, r *http.Request)
+	// ReportUsageScreen Count one view of a signed-in screen (F15). Website session only; the count carries no account and sets no cookie. An account listed as admin or test is answered 204 and not counted.
+	// (POST /v1/usage/screen)
+	ReportUsageScreen(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -2587,6 +3124,105 @@ func (siw *ServerInterfaceWrapper) RerunAdminSource(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RerunAdminSource(w, r, source)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminUsageOperations operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminUsageOperations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminUsageOperationsParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminUsageOperations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminUsageProduct operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminUsageProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminUsageProductParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminUsageProduct(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminUsageTraffic operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminUsageTraffic(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminUsageTrafficParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminUsageTraffic(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3867,6 +4503,20 @@ func (siw *ServerInterfaceWrapper) OauthToken(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ReportUsageScreen operation middleware
+func (siw *ServerInterfaceWrapper) ReportUsageScreen(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportUsageScreen(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -4039,6 +4689,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/admin/users/{id}/ai-grant", wrapper.AdminGrantAIRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reviews", wrapper.GetAdminReviews)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/metrics", wrapper.GetAdminMetrics)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/usage/screen", wrapper.ReportUsageScreen)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/usage/operations", wrapper.GetAdminUsageOperations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/usage/traffic", wrapper.GetAdminUsageTraffic)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/usage/product", wrapper.GetAdminUsageProduct)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/sources", wrapper.ListAdminSources)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/sources/{source}/rerun", wrapper.RerunAdminSource)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
@@ -4078,7 +4732,11 @@ type ConflictJSONResponse Error
 
 type ForbiddenJSONResponse Error
 
+type InternalErrorJSONResponse Error
+
 type InvalidProfileJSONResponse Error
+
+type InvalidRangeJSONResponse Error
 
 type NotFoundJSONResponse Error
 
@@ -5136,6 +5794,309 @@ type RerunAdminSource503JSONResponse struct {
 }
 
 func (response RerunAdminSource503JSONResponse) VisitRerunAdminSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageOperationsRequestObject struct {
+	Params GetAdminUsageOperationsParams
+}
+
+type GetAdminUsageOperationsResponseObject interface {
+	VisitGetAdminUsageOperationsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminUsageOperations200JSONResponse UsageOperations
+
+func (response GetAdminUsageOperations200JSONResponse) VisitGetAdminUsageOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageOperations400JSONResponse struct{ InvalidRangeJSONResponse }
+
+func (response GetAdminUsageOperations400JSONResponse) VisitGetAdminUsageOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRangeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageOperations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAdminUsageOperations401JSONResponse) VisitGetAdminUsageOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageOperations403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAdminUsageOperations403JSONResponse) VisitGetAdminUsageOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageOperations500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetAdminUsageOperations500JSONResponse) VisitGetAdminUsageOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageOperations503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response GetAdminUsageOperations503JSONResponse) VisitGetAdminUsageOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageProductRequestObject struct {
+	Params GetAdminUsageProductParams
+}
+
+type GetAdminUsageProductResponseObject interface {
+	VisitGetAdminUsageProductResponse(w http.ResponseWriter) error
+}
+
+type GetAdminUsageProduct200JSONResponse UsageProduct
+
+func (response GetAdminUsageProduct200JSONResponse) VisitGetAdminUsageProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageProduct400JSONResponse struct{ InvalidRangeJSONResponse }
+
+func (response GetAdminUsageProduct400JSONResponse) VisitGetAdminUsageProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRangeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageProduct401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAdminUsageProduct401JSONResponse) VisitGetAdminUsageProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageProduct403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAdminUsageProduct403JSONResponse) VisitGetAdminUsageProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageProduct500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetAdminUsageProduct500JSONResponse) VisitGetAdminUsageProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageProduct503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response GetAdminUsageProduct503JSONResponse) VisitGetAdminUsageProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageTrafficRequestObject struct {
+	Params GetAdminUsageTrafficParams
+}
+
+type GetAdminUsageTrafficResponseObject interface {
+	VisitGetAdminUsageTrafficResponse(w http.ResponseWriter) error
+}
+
+type GetAdminUsageTraffic200JSONResponse UsageTraffic
+
+func (response GetAdminUsageTraffic200JSONResponse) VisitGetAdminUsageTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageTraffic400JSONResponse struct{ InvalidRangeJSONResponse }
+
+func (response GetAdminUsageTraffic400JSONResponse) VisitGetAdminUsageTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRangeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageTraffic401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAdminUsageTraffic401JSONResponse) VisitGetAdminUsageTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageTraffic403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAdminUsageTraffic403JSONResponse) VisitGetAdminUsageTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageTraffic500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetAdminUsageTraffic500JSONResponse) VisitGetAdminUsageTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageTraffic503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response GetAdminUsageTraffic503JSONResponse) VisitGetAdminUsageTrafficResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -9080,6 +10041,103 @@ func (response OauthToken503JSONResponse) VisitOauthTokenResponse(w http.Respons
 	return err
 }
 
+type ReportUsageScreenRequestObject struct {
+	Body *ReportUsageScreenJSONRequestBody
+}
+
+type ReportUsageScreenResponseObject interface {
+	VisitReportUsageScreenResponse(w http.ResponseWriter) error
+}
+
+type ReportUsageScreen204Response struct {
+}
+
+func (response ReportUsageScreen204Response) VisitReportUsageScreenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReportUsageScreen400JSONResponse Error
+
+func (response ReportUsageScreen400JSONResponse) VisitReportUsageScreenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportUsageScreen401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReportUsageScreen401JSONResponse) VisitReportUsageScreenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportUsageScreen403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReportUsageScreen403JSONResponse) VisitReportUsageScreenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportUsageScreen500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ReportUsageScreen500JSONResponse) VisitReportUsageScreenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportUsageScreen503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response ReportUsageScreen503JSONResponse) VisitReportUsageScreenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetOauthServerMetadata Authorization server metadata (RFC 8414).
@@ -9118,6 +10176,15 @@ type StrictServerInterface interface {
 	// RerunAdminSource Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection.
 	// (POST /v1/admin/sources/{source}/rerun)
 	RerunAdminSource(ctx context.Context, request RerunAdminSourceRequestObject) (RerunAdminSourceResponseObject, error)
+	// GetAdminUsageOperations Operations figures per day over 7, 30 or 90 days, each with its change against the previous range (F15). Totals only. Admins only; every call writes admin_audit (`usage.view`) before any figure is read, and a failed audit is a 500. It stays open while the service is paused.
+	// (GET /v1/admin/usage/operations)
+	GetAdminUsageOperations(ctx context.Context, request GetAdminUsageOperationsRequestObject) (GetAdminUsageOperationsResponseObject, error)
+	// GetAdminUsageProduct Funnel, retention, active users by channel, screen and tool use and source value over 7, 30 or 90 days (F15). Totals only; small cohort cells are fewer-than-k objects. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+	// (GET /v1/admin/usage/product)
+	GetAdminUsageProduct(ctx context.Context, request GetAdminUsageProductRequestObject) (GetAdminUsageProductResponseObject, error)
+	// GetAdminUsageTraffic Public-site traffic and API and MCP requests per day over 7, 30 or 90 days (F15). Totals only. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+	// (GET /v1/admin/usage/traffic)
+	GetAdminUsageTraffic(ctx context.Context, request GetAdminUsageTrafficRequestObject) (GetAdminUsageTrafficResponseObject, error)
 	// AdminListUsers The Users and waitlist table: email, status, dates and activity counts only, never profiles (F11). Newest first, 50 per page, filtered by status and an email prefix. Every call writes admin_audit (`users.list`). It stays open while the service is paused.
 	// (GET /v1/admin/users)
 	AdminListUsers(ctx context.Context, request AdminListUsersRequestObject) (AdminListUsersResponseObject, error)
@@ -9253,6 +10320,9 @@ type StrictServerInterface interface {
 	// OauthToken Exchange a code or a refresh token for tokens.
 	// (POST /v1/oauth/token)
 	OauthToken(ctx context.Context, request OauthTokenRequestObject) (OauthTokenResponseObject, error)
+	// ReportUsageScreen Count one view of a signed-in screen (F15). Website session only; the count carries no account and sets no cookie. An account listed as admin or test is answered 204 and not counted.
+	// (POST /v1/usage/screen)
+	ReportUsageScreen(ctx context.Context, request ReportUsageScreenRequestObject) (ReportUsageScreenResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -9605,6 +10675,84 @@ func (sh *strictHandler) RerunAdminSource(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RerunAdminSourceResponseObject); ok {
 		if err := validResponse.VisitRerunAdminSourceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminUsageOperations operation middleware
+func (sh *strictHandler) GetAdminUsageOperations(w http.ResponseWriter, r *http.Request, params GetAdminUsageOperationsParams) {
+	var request GetAdminUsageOperationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminUsageOperations(ctx, request.(GetAdminUsageOperationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminUsageOperations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminUsageOperationsResponseObject); ok {
+		if err := validResponse.VisitGetAdminUsageOperationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminUsageProduct operation middleware
+func (sh *strictHandler) GetAdminUsageProduct(w http.ResponseWriter, r *http.Request, params GetAdminUsageProductParams) {
+	var request GetAdminUsageProductRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminUsageProduct(ctx, request.(GetAdminUsageProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminUsageProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminUsageProductResponseObject); ok {
+		if err := validResponse.VisitGetAdminUsageProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminUsageTraffic operation middleware
+func (sh *strictHandler) GetAdminUsageTraffic(w http.ResponseWriter, r *http.Request, params GetAdminUsageTrafficParams) {
+	var request GetAdminUsageTrafficRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminUsageTraffic(ctx, request.(GetAdminUsageTrafficRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminUsageTraffic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminUsageTrafficResponseObject); ok {
+		if err := validResponse.VisitGetAdminUsageTrafficResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -10878,6 +12026,37 @@ func (sh *strictHandler) OauthToken(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(OauthTokenResponseObject); ok {
 		if err := validResponse.VisitOauthTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReportUsageScreen operation middleware
+func (sh *strictHandler) ReportUsageScreen(w http.ResponseWriter, r *http.Request) {
+	var request ReportUsageScreenRequestObject
+
+	var body ReportUsageScreenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReportUsageScreen(ctx, request.(ReportUsageScreenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReportUsageScreen")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReportUsageScreenResponseObject); ok {
+		if err := validResponse.VisitReportUsageScreenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

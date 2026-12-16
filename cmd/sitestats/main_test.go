@@ -1,0 +1,188 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JorgeBoscan/techlatam/internal/platform/blobstore"
+	"github.com/JorgeBoscan/techlatam/internal/sitestats"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
+)
+
+const fixtureDir = "../../internal/sitestats/testdata"
+
+var fixtureDay = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+
+func noParameter(context.Context, string) (string, error) { return "", io.EOF }
+
+func testPool(t *testing.T) (*pgxpool.Pool, string) {
+	t.Helper()
+	dsn := testdb.Migrated(t)
+	pool, err := pgxpool.New(context.Background(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := pool.Exec(context.Background(), "TRUNCATE metrics_daily"); err != nil {
+		t.Fatal(err)
+	}
+
+	return pool, dsn
+}
+
+func metrics(t *testing.T, pool *pgxpool.Pool) map[string]int64 {
+	t.Helper()
+	rows, err := pool.Query(
+		context.Background(),
+		"SELECT metric, value::bigint FROM metrics_daily WHERE date = $1",
+		fixtureDay,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var k string
+		var v int64
+		if err := rows.Scan(&k, &v); err != nil {
+			t.Fatal(err)
+		}
+		out[k] = v
+	}
+
+	return out
+}
+
+// The local mode runs the whole command (settings, database, directory store) over the fixture and stores the day.
+func TestRunLocalOverTheFixture(t *testing.T) {
+	pool, dsn := testPool(t)
+	t.Setenv("DATABASE_URL", dsn)
+	t.Setenv("LOG_LEVEL", "info")
+	getenv := func(k string) string {
+		return map[string]string{"SITE_HOST": "techlatam.example"}[k]
+	}
+	opts, err := parseFlags([]string{"-dir", fixtureDir, "-day", "2026-12-15"}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setClock(t, fixtureDay.Add(27*time.Hour)) // D-1: open
+	for range 2 {                             // a second run replaces
+		if err := run(context.Background(), noParameter, opts, getenv); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := metrics(t, pool)
+	if got["site:visits"] != 4 || got["site:uniques"] != 2 || got["site:page:faq"] != 1 ||
+		got["site:ref:google.com"] != 1 {
+		t.Errorf("stored = %v", got)
+	}
+}
+
+func setClock(t *testing.T, now time.Time) {
+	t.Helper()
+	old := clock
+	clock = func() time.Time { return now }
+	t.Cleanup(func() { clock = old })
+}
+
+// A manual run over a closed day that already has totals fails (so the exit code is non-zero) and changes nothing.
+func TestClosedDayRerunFailsAndKeepsTotals(t *testing.T) {
+	pool, dsn := testPool(t)
+	t.Setenv("DATABASE_URL", dsn)
+	t.Setenv("LOG_LEVEL", "info")
+	getenv := func(k string) string { return map[string]string{"SITE_HOST": "techlatam.example"}[k] }
+	opts, err := parseFlags([]string{"-dir", fixtureDir, "-day", "2026-12-15"}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setClock(t, fixtureDay.Add(27*time.Hour))
+	if err = run(context.Background(), noParameter, opts, getenv); err != nil {
+		t.Fatal(err)
+	}
+	setClock(t, fixtureDay.AddDate(0, 0, 10))
+	err = run(context.Background(), noParameter, opts, getenv)
+	if !errors.Is(err, sitestats.ErrDayClosed) {
+		t.Fatalf("err = %v; want ErrDayClosed", err)
+	}
+	if got := metrics(t, pool); got["site:visits"] != 4 {
+		t.Errorf("stored = %v; want the first run's 4 visits kept", got)
+	}
+}
+
+// With the bucket the expiry must be set to a positive number; with -dir it defaults.
+func TestExpiryDaysSetting(t *testing.T) {
+	for _, bad := range []string{"", "0", "-3", "abc", "2.5"} {
+		env := map[string]string{"SITE_HOST": "techlatam.example", "SITE_LOGS_BUCKET": "b"}
+		env["SITE_LOGS_EXPIRY_DAYS"] = bad
+		_, _, err := logStore(context.Background(), options{}, func(k string) string { return env[k] })
+		if err == nil || !strings.Contains(err.Error(), "SITE_LOGS_EXPIRY_DAYS") {
+			t.Errorf("bucket mode with expiry %q: err = %v; want a SITE_LOGS_EXPIRY_DAYS error", bad, err)
+		}
+	}
+	local := options{dir: t.TempDir()}
+	_, sc, err := logStore(context.Background(), local, func(string) string { return "" })
+	if err != nil || sc.ExpiryDays != sitestats.DefaultExpiryDays {
+		t.Errorf("local default: days = %d, err %v; want %d", sc.ExpiryDays, err, sitestats.DefaultExpiryDays)
+	}
+	_, sc, err = logStore(context.Background(), local, func(k string) string {
+		return map[string]string{"SITE_LOGS_EXPIRY_DAYS": "7"}[k]
+	})
+	if err != nil || sc.ExpiryDays != 7 {
+		t.Errorf("local with 7: days = %d, err %v", sc.ExpiryDays, err)
+	}
+	if _, _, err = logStore(context.Background(), local, func(k string) string {
+		return map[string]string{"SITE_LOGS_EXPIRY_DAYS": "x"}[k]
+	}); err == nil {
+		t.Error("local mode accepted a malformed expiry")
+	}
+}
+
+// The run log has counts only: none of the fixture's addresses, agents, referrers or paths.
+func TestLogHasCountsOnly(t *testing.T) {
+	pool, _ := testPool(t)
+	bs, err := blobstore.NewLocalBlobStore(fixtureDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&out, nil))
+	sc := sitestats.Config{SiteHost: "techlatam.example"}
+	if err := summarise(context.Background(), log, pool, bs, sc, fixtureDay); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	if !strings.Contains(text, `"visits":4`) {
+		t.Fatalf("the log has no counts: %s", text)
+	}
+	for _, id := range []string{"203.0.113", "198.51.100", "Firefox", "Safari", "google", "secret", "/en", "/faq"} {
+		if strings.Contains(text, id) {
+			t.Errorf("the log holds %q: %s", id, text)
+		}
+	}
+}
+
+func TestFlags(t *testing.T) {
+	if _, err := parseFlags([]string{"-day", "15/12/2026"}, io.Discard); err == nil {
+		t.Error("a malformed -day was accepted")
+	}
+	if o, err := parseFlags(nil, io.Discard); err != nil || !o.day.IsZero() || o.dir != "" {
+		t.Errorf("defaults = %+v, %v", o, err)
+	}
+}
+
+// Without -dir the bucket and the site host must be configured; nothing reaches AWS before that check.
+func TestBucketAndHostAreRequired(t *testing.T) {
+	_, _, err := logStore(context.Background(), options{}, func(string) string { return "" })
+	if err == nil {
+		t.Fatal("the S3 mode started without a bucket")
+	}
+}

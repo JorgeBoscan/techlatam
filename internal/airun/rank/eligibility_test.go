@@ -140,8 +140,11 @@ func TestGate_TheStateCarriesProgress(t *testing.T) {
 	u := e.plain(fakeGoogleID, 2, false, 1)
 
 	got := e.state(u).Eligibility.Missing
-	if len(got) != 3 || got[0].Condition != httpapi.AccountAge || got[0].Have != 2 || got[0].Need != minAge ||
-		got[1].Condition != httpapi.Onboarding || got[2].Condition != httpapi.ActiveDays || got[2].Have != 1 ||
+	if len(got) != 3 || got[0].Condition != httpapi.AIRunEligibilityMissingConditionAccountAge || got[0].Have != 2 ||
+		got[0].Need != minAge ||
+		got[1].Condition != httpapi.AIRunEligibilityMissingConditionOnboarding ||
+		got[2].Condition != httpapi.AIRunEligibilityMissingConditionActiveDays ||
+		got[2].Have != 1 ||
 		got[2].Need != minDays {
 		t.Errorf("missing = %+v", got)
 	}

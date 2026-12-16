@@ -123,7 +123,7 @@ func (s *Server) AdminListUsers(w http.ResponseWriter, r *http.Request, p AdminL
 		return
 	}
 
-	createdToday := p.Created != nil && *p.Created == Today
+	createdToday := p.Created != nil && *p.Created == AdminListUsersParamsCreatedToday
 
 	res, err := s.users.svc.List(r.Context(), id.UserID, status, prefix, cursor, createdToday)
 	if err != nil {

@@ -26,7 +26,8 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, cognito_sub, email, status) VALUES ($1, $2, $3, $4)
 ON CONFLICT DO NOTHING
 RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at,
-       status_before_ban, banned_at, cognito_username
+       status_before_ban, banned_at, cognito_username,
+       onboarded_at, first_saved_at, first_applied_at, first_mcp_at
 `
 
 type CreateUserParams struct {
@@ -58,13 +59,18 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.StatusBeforeBan,
 		&i.BannedAt,
 		&i.CognitoUsername,
+		&i.OnboardedAt,
+		&i.FirstSavedAt,
+		&i.FirstAppliedAt,
+		&i.FirstMcpAt,
 	)
 	return i, err
 }
 
 const getUserByCognitoSub = `-- name: GetUserByCognitoSub :one
 SELECT id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at,
-       status_before_ban, banned_at, cognito_username FROM users WHERE cognito_sub = $1
+       status_before_ban, banned_at, cognito_username,
+       onboarded_at, first_saved_at, first_applied_at, first_mcp_at FROM users WHERE cognito_sub = $1
 `
 
 func (q *Queries) GetUserByCognitoSub(ctx context.Context, cognitoSub pgtype.Text) (User, error) {
@@ -82,6 +88,10 @@ func (q *Queries) GetUserByCognitoSub(ctx context.Context, cognitoSub pgtype.Tex
 		&i.StatusBeforeBan,
 		&i.BannedAt,
 		&i.CognitoUsername,
+		&i.OnboardedAt,
+		&i.FirstSavedAt,
+		&i.FirstAppliedAt,
+		&i.FirstMcpAt,
 	)
 	return i, err
 }
@@ -89,7 +99,8 @@ func (q *Queries) GetUserByCognitoSub(ctx context.Context, cognitoSub pgtype.Tex
 const getUserByID = `-- name: GetUserByID :one
 
 SELECT id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at,
-       status_before_ban, banned_at, cognito_username
+       status_before_ban, banned_at, cognito_username,
+       onboarded_at, first_saved_at, first_applied_at, first_mcp_at
 FROM users
 WHERE id = $1
 `
@@ -112,6 +123,10 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.StatusBeforeBan,
 		&i.BannedAt,
 		&i.CognitoUsername,
+		&i.OnboardedAt,
+		&i.FirstSavedAt,
+		&i.FirstAppliedAt,
+		&i.FirstMcpAt,
 	)
 	return i, err
 }

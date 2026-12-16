@@ -68,7 +68,14 @@ func (s *Service) unmet(
 
 	age := int(s.Now().Sub(u.CreatedAt.Time) / (hoursPerDay * time.Hour))
 	if age < el.MinAccountDays {
-		out = append(out, missingItem{Condition: httpapi.AccountAge, Have: max(age, 0), Need: el.MinAccountDays})
+		out = append(
+			out,
+			missingItem{
+				Condition: httpapi.AIRunEligibilityMissingConditionAccountAge,
+				Have:      max(age, 0),
+				Need:      el.MinAccountDays,
+			},
+		)
 	}
 
 	p, err := q.GetProfile(ctx, u.ID)
@@ -77,7 +84,7 @@ func (s *Service) unmet(
 	}
 
 	if !profile.Complete(p.CvJson, p.PrefsJson) {
-		out = append(out, missingItem{Condition: httpapi.Onboarding, Have: 0, Need: 1})
+		out = append(out, missingItem{Condition: httpapi.AIRunEligibilityMissingConditionOnboarding, Have: 0, Need: 1})
 	}
 
 	days, err := q.CountActiveDays(ctx, u.ID)
@@ -86,7 +93,14 @@ func (s *Service) unmet(
 	}
 
 	if int(days) < el.MinActiveDays {
-		out = append(out, missingItem{Condition: httpapi.ActiveDays, Have: int(days), Need: el.MinActiveDays})
+		out = append(
+			out,
+			missingItem{
+				Condition: httpapi.AIRunEligibilityMissingConditionActiveDays,
+				Have:      int(days),
+				Need:      el.MinActiveDays,
+			},
+		)
 	}
 
 	return out, nil

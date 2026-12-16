@@ -31,6 +31,9 @@ const (
 	LayerCompany Layer = "company"
 )
 
+// defaultMinGroup is the smallest cohort cell shown when the file sets none.
+const defaultMinGroup = 5
+
 // Layer says where a value came from. The strings are the spec's wording and
 // are stored in skip_reason.layer.
 type Layer string
@@ -262,6 +265,8 @@ type Set struct {
 	LoadedAt time.Time
 
 	adminEmails    []string // private: never exported, never logged
+	excludedEmails []string // private: the test accounts of metrics_excluded_emails
+	minGroup       *int
 	maxActiveUsers *int
 	paused         bool
 	byMatch        map[match]int // (site, id) -> index in Companies
@@ -361,6 +366,29 @@ func (s *Set) Paused() bool { return s.paused }
 // exported, and neither it nor email is logged.
 func (s *Set) IsAdminEmail(email string) bool {
 	return slices.Contains(s.adminEmails, strings.ToLower(strings.TrimSpace(email)))
+}
+
+// ExcludedEmails is every account the usage figures leave out: admin_emails and metrics_excluded_emails, lower-cased
+// and without duplicates. The list is never logged.
+func (s *Set) ExcludedEmails() []string {
+	out := make([]string, 0, len(s.adminEmails)+len(s.excludedEmails))
+
+	for _, e := range slices.Concat(s.adminEmails, s.excludedEmails) {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" && !slices.Contains(out, e) {
+			out = append(out, e)
+		}
+	}
+
+	return out
+}
+
+// MinGroup is the fewest people a funnel or retention cell may show (metrics_min_group); 5 when the file sets none.
+func (s *Set) MinGroup() int {
+	if s.minGroup == nil {
+		return defaultMinGroup
+	}
+
+	return *s.minGroup
 }
 
 // Checklist returns the apply steps in a language (en, es or pt); a missing translation or any other language

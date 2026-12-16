@@ -105,6 +105,11 @@ variable "ingest_function_arn" {
   description = "ARN of WP04's ingest Lambda function. The deploy role may update and publish its code, nothing else."
 }
 
+variable "sitestats_function_arn" {
+  type        = string
+  description = "ARN of the sitestats Lambda function (the daily site-log summary, v1-24). The deploy role may update and publish its code, nothing else."
+}
+
 variable "airank_function_arn" {
   type        = string
   description = "ARN of the airank Lambda function (the api artifact in ranking mode, v0-42). The deploy role may update and publish its code, nothing else."

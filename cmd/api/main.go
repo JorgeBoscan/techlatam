@@ -162,7 +162,12 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
+	usageOpts, err := usageOptions(ctx, cfg, pool, src, logger)
+	if err != nil {
+		return nil, err
+	}
 	opts = append(opts, metricsOpt, sourcesOpt, factorOpt)
+	opts = append(opts, usageOpts...)
 	opts = append(opts, accountOpts...)
 
 	return append(opts, refreshOpts...), nil
@@ -178,7 +183,9 @@ func apiHandler(
 ) http.Handler {
 	srv := httpapi.NewServer(me, opts...)
 	// The admin guard asks the server's own second factor, so no admin route can be mounted without one.
-	handler, _ := httpapi.NewHandler(srv, httpapi.MiddlewaresWithPause(authn, paused, srv.FactorStates())...)
+	handler, _ := httpapi.NewHandler(
+		srv,
+		srv.Counted(httpapi.MiddlewaresWithPause(authn, paused, srv.FactorStates()))...)
 	return answerPreflight(handler)
 }
 

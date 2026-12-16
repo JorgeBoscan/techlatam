@@ -407,6 +407,10 @@ WITH t AS (
     WHERE id = $1
       AND (last_web_active_at IS NULL OR last_web_active_at < now() - interval '1 hour')
     RETURNING id
+), c AS (
+    INSERT INTO user_channel_days (user_id, day, channel)
+    SELECT id, (now() AT TIME ZONE 'UTC')::date, 'web' FROM t
+    ON CONFLICT DO NOTHING
 )
 INSERT INTO user_active_days (user_id, day)
 SELECT id, (now() AT TIME ZONE 'UTC')::date FROM t
@@ -415,8 +419,9 @@ ON CONFLICT DO NOTHING
 
 // v0-21 admin overview. Every query is an aggregate: no email, job text or review text leaves the database.
 // The month and the day boundaries are UTC.
-// At most one write an hour per user, so a busy session costs one cheap conditional UPDATE. The day row (UTC) is
-// written only when that UPDATE ran, and a second touch the same day conflicts, so a user gets one row a day.
+// At most one write an hour per user, so a busy session costs one cheap conditional UPDATE. The day rows (UTC) are
+// written only when that UPDATE ran, and a second touch the same day conflicts, so a user gets one row a day, and one
+// per channel (v1-24: the web channel beside the any-channel day).
 func (q *Queries) TouchWebActivity(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, touchWebActivity, id)
 	return err

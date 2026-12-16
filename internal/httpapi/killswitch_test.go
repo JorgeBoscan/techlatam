@@ -26,6 +26,8 @@ var wantAllowed = map[string]bool{
 	"POST /v1/admin/users/{id}/let-in":   true,
 	"POST /v1/admin/second-factor/enrol": true, "POST /v1/admin/second-factor/confirm": true,
 	"POST /v1/admin/second-factor/verify": true,
+	// v1-24: the usage dashboard's three tabs, the read-only twins of the metrics view.
+	"GET /v1/admin/usage/operations": true, "GET /v1/admin/usage/traffic": true, "GET /v1/admin/usage/product": true,
 }
 
 // pauseChain is the real router, the real AdminGuard and the real KillSwitch, with a handler that only answers

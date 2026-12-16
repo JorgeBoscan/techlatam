@@ -29,22 +29,42 @@ FROM api_tokens AS t
 JOIN users AS u ON u.id = t.user_id
 WHERE t.hash = $1;
 
--- TouchToken records a use, at most once a minute per token, and the owner's active day (UTC) once a day.
+-- TouchToken records a use, at most once a minute per token, and the owner's active day (UTC) once a day, on the mcp
+-- channel too. The first use of any of the owner's tokens also stamps users.first_mcp_at (v1-24 funnel).
 -- name: TouchToken :exec
 WITH t AS (
     UPDATE api_tokens
     SET last_used_at = now()
-    WHERE id = $1
+    WHERE api_tokens.id = $1
       AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')
     RETURNING user_id
+), c AS (
+    INSERT INTO user_channel_days (user_id, day, channel)
+    SELECT user_id, (now() AT TIME ZONE 'UTC')::date, 'mcp' FROM t
+    ON CONFLICT DO NOTHING
+), m AS (
+    UPDATE users SET first_mcp_at = now()
+    WHERE first_mcp_at IS NULL AND id IN (SELECT user_id FROM t)
 )
 INSERT INTO user_active_days (user_id, day)
 SELECT user_id, (now() AT TIME ZONE 'UTC')::date FROM t
 ON CONFLICT DO NOTHING;
 
 -- UpsertUserJobStatus sets the user's application status for a job. It writes status, discard_reason and
--- updated_at only; a score column is never named here (spec C-003).
+-- updated_at only; a score column is never named here (spec C-003). The first time the status is saved or any later
+-- step (saved, applied, interview, offer), or applied or later, the user's funnel milestone is stamped (v1-24); a later
+-- discard never erases it.
 -- name: UpsertUserJobStatus :exec
+WITH m AS (
+    UPDATE users
+    SET first_saved_at = COALESCE(first_saved_at, CASE WHEN $3::text IN ('saved', 'applied', 'interview', 'offer') THEN now() END),
+        first_applied_at = COALESCE(first_applied_at, CASE WHEN $3::text IN ('applied', 'interview', 'offer') THEN now() END)
+    WHERE id = $1
+      AND (
+          (first_saved_at IS NULL AND $3::text IN ('saved', 'applied', 'interview', 'offer'))
+          OR (first_applied_at IS NULL AND $3::text IN ('applied', 'interview', 'offer'))
+      )
+)
 INSERT INTO user_jobs (user_id, job_id, status, discard_reason, updated_at)
 VALUES ($1, $2, $3, $4, now())
 ON CONFLICT (user_id, job_id) DO UPDATE

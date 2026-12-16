@@ -28,4 +28,5 @@ SET locale = COALESCE(sqlc.narg(locale), locale),
     theme = COALESCE(sqlc.narg(theme), theme)
 WHERE id = @id
 RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at,
-       status_before_ban, banned_at, cognito_username;
+       status_before_ban, banned_at, cognito_username,
+       onboarded_at, first_saved_at, first_applied_at, first_mcp_at;

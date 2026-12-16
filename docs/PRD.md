@@ -257,7 +257,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 ### F15. Product metrics (privacy-friendly)
 - Sign-ups, waitlist, weekly active users (web and MCP), tool usage, jobs saved and applied, apply kits opened, reports, AI rankings and votes.
 - Counted in our own database; **no third-party trackers or analytics cookies.**
-- **Operations dashboard in the admin area (requested 2026-12-11, not built):** admin pages that show how the service runs and how it is used. Every figure is per day over a chosen range (7, 30 or 90 days), with a chart and its change against the previous period of the same length (e.g. ▲12 %). Admins see totals only, never one person's activity. Admin and test accounts are left out of every figure.
+- **Operations dashboard in the admin area (requested 2026-12-11; part 1, the data and the admin endpoints `/v1/admin/usage/*`, is built in v1-24; part 2, the page, is pending):** admin pages that show how the service runs and how it is used. Every figure is per day over a chosen range (7, 30 or 90 days), with a chart and its change against the previous period of the same length (e.g. ▲12 %). Admins see totals only, never one person's activity. Admin and test accounts are left out of every figure.
   - **Operations tab** (7 days by default):
     - **at the top:**
       - source status (sources that ran fine and that failed in the last collection run);
@@ -285,6 +285,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
       - web vs MCP: active users per channel and each channel's retention;
     - **below:** source value, meaning open, saved and applied jobs per source, to decide which sources to keep.
   - **How it is counted:**
+    - **Public site visits include admins** (maintainer, 2026-12-16): an anonymous visit cannot be told from an admin's, so these figures are the one exception to "admin and test accounts are left out"; part 2 shows a note saying so.
     - **Public site:** from the site's access logs, summarised once a day. Each visitor is counted as unique for that day through a hash of the IP address, the browser and a salt that changes and is thrown away every day; the hash is not kept. The visitor country is looked up from the IP address, which is never stored. The referring site comes from the referrer header (the site only, no full address). Only the day's totals are stored, and the raw logs expire within a few days.
     - **Signed-in figures:** from data the service already keeps (account creation, profile, saved and applied jobs, token last use, active days), plus daily counters per screen and per MCP tool that carry no account.
     - **No cookies, no browser storage for this, no third-party analytics.**

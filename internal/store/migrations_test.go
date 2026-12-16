@@ -53,6 +53,8 @@ var expectedTables = []string{
 	"oauth_clients", "oauth_requests",
 	// M26 -- AI run abuse controls: the days a user was active and the admin grants (mission v1-01).
 	"user_active_days", "ai_grants",
+	// M29 -- usage metrics: the channel of each active day (mission v1-24).
+	"user_channel_days",
 }
 
 // columnInfo is one (table, column) pair from information_schema.

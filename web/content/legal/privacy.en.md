@@ -20,7 +20,7 @@ We process data under Chile's Law No. 19,628 and are designed to the standard of
 
 - **We never store your CV file, its full text or your contact details.** If you upload your CV, it's read once to build your profile and then discarded. Your name, email, phone, city and profile links found in the CV are sent back to your browser and kept **only on your device**.
 - We don't sell, rent or share your data for advertising.
-- We don't use third-party trackers, ad pixels or analytics cookies.
+- We don't use third-party trackers, ad pixels or analytics cookies. Counting visits uses no cookies and nothing stored in your browser.
 - We don't apply to jobs on your behalf, and we never decide anything about you: we recommend, you choose.
 - We don't use age, gender, nationality, marital status, photos or any sensitive data to rank jobs.
 
@@ -39,6 +39,8 @@ We process data under Chile's Law No. 19,628 and are designed to the standard of
 | Consent records (what you agreed to, when, which version) | Prove and respect your choices | Legal obligation |
 | Access tokens (stored hashed) and technical logs (IP address, time, path, result; never your CV) | Security, usage limits and abuse prevention | Legitimate interest in security |
 | Aggregate usage counts | Measure whether the product works, without identifying you | Legitimate interest |
+| Account and activity data: when you signed up and finished your profile, jobs you saved and applied to, and the days you used the website or an AI app | Usage statistics that show how the service is used. Only totals are seen, never one person's activity | Legitimate interest in improving the service |
+| Visits to the public site: the page, time, your IP address, your browser and the referring site | Count visits per page, daily unique visitors and their country. Your IP address and browser are turned into a one-way code with a key that changes and is deleted every day; the code is never stored. Your country is derived from your IP address, which we don't store. From the referring address we keep only the site (for example `google.com`). Only daily totals are kept | Legitimate interest in knowing how the site is used |
 
 **Please don't include sensitive data in your CV** (health, religion, political opinions, ethnic origin, sex life, ID numbers, photo). We don't need it and we don't keep it, but the AI provider will see it while reading the file.
 
@@ -75,6 +77,7 @@ To generate tailored CVs, your browser keeps your contact details (name, email, 
 - Your CV file and its full text: only while it's being read, seconds.
 - When you delete your account or withdraw a consent, the related data is removed from the main database immediately; backups (the database's restore history) expire on their own within **6 hours**.
 - Technical logs: up to **30 days**.
+- The public site's access logs (used to count visits): deleted after **3 days**.
 - The subject key (a one-way identifier of your account, kept with the AI usage records for abuse prevention): until the end of the month, then removed.
 - Aggregate counts and group statistics don't identify you and may be kept.
 
@@ -98,7 +101,7 @@ If you can't sign in, write to **privacy@techlatam.dev**; we answer within the l
 
 ## 10. Cookies and local storage
 
-We only use cookies or local storage that are **needed**: to keep you signed in, remember your settings and, if you choose, keep your contact details on your device. No analytics or advertising cookies.
+We only use cookies or local storage that are **needed**: to keep you signed in, remember your settings and, if you choose, keep your contact details on your device. No analytics or advertising cookies. Counting visits uses neither.
 
 ## 11. Age
 

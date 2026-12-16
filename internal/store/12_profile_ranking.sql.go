@@ -248,6 +248,9 @@ func (q *Queries) ListRankableJobs(ctx context.Context, userID pgtype.UUID) ([]L
 }
 
 const upsertProfile = `-- name: UpsertProfile :exec
+WITH o AS (
+    UPDATE users SET onboarded_at = now() WHERE id = $1 AND onboarded_at IS NULL
+)
 INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until,
                       next_cv_upload_at, source, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
@@ -275,6 +278,7 @@ type UpsertProfileParams struct {
 
 // UpsertProfile creates or replaces the profile row. The caller decides every date (the pure rule in
 // internal/profile); this only stores them. A NULL source (the preferences write) keeps the stored one.
+// The first save also stamps users.onboarded_at (v1-24 funnel), once.
 func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) error {
 	_, err := q.db.Exec(ctx, upsertProfile,
 		arg.UserID,

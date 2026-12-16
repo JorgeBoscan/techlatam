@@ -235,12 +235,15 @@ func (s *Set) decodeSettings(rel string, raw []byte) error {
 		var g struct {
 			Global         `yaml:",inline"`
 			AdminEmails    []string `yaml:"admin_emails"`
+			ExcludedEmails []string `yaml:"metrics_excluded_emails"`
+			MinGroup       *int     `yaml:"metrics_min_group"`
 			MaxActiveUsers *int     `yaml:"max_active_users"`
 			Paused         bool     `yaml:"paused"`
 		}
 		err := yaml.Unmarshal(raw, &g)
 		s.Global, s.maxActiveUsers = g.Global, g.MaxActiveUsers
 		s.adminEmails, s.paused = slices.Clone(g.AdminEmails), g.Paused
+		s.excludedEmails, s.minGroup = slices.Clone(g.ExcludedEmails), g.MinGroup
 		return err
 	case strings.HasPrefix(rel, sitesDir):
 		var site Site

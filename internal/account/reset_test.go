@@ -22,7 +22,8 @@ var (
 	}
 	// admin_second_factors is kept: it is the admin's security setting, not data about their use, and its only reset
 	// is the maintainer's command line (admin-totp D1), never an admin action on the web.
-	keptTables = []string{"admin_audit", "ai_usage", "user_active_days", "ai_grants", "admin_second_factors"}
+	keptTables = []string{"admin_audit", "ai_usage", "user_active_days", "user_channel_days", "ai_grants",
+		"admin_second_factors"}
 )
 
 // userRow is the whole users row of one account as JSON, without the two columns a reset rewrites.

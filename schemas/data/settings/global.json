@@ -271,6 +271,24 @@
       },
       "description": "Lowercase emails of the admins; absent or empty means no admins."
     },
+    "metrics_excluded_emails": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "format": "email",
+        "pattern": "^[^A-Z]*$"
+      },
+      "description": "Lowercase emails of test accounts. Together with admin_emails they are left out of every usage figure of the admin dashboard (F15); absent or empty means only the admins."
+    },
+    "metrics_min_group": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 5,
+      "description": "Funnel and retention cells with fewer people than this are returned as 'fewer than k' (F15); absent means 5."
+    },
     "paused": {
       "type": "boolean",
       "default": false,

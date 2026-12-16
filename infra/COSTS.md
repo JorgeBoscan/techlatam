@@ -18,13 +18,15 @@ The real hard stop lives entirely outside this repository — see
 
 | Resource | Free, or cost | Notes |
 |---|---|---|
-| Lambda (`api`, `mcp`, `ingest`, `airank` functions) | $0 (always-free tier) | No VPC, no NAT gateway, no always-on compute anywhere (C-004). `airank` (v0-42) is the api binary in ranking mode, invoked asynchronously about once per AI run; a run of up to 150 s at the api's memory size stays far inside the free tier at this volume, and its reserved concurrency (2) also bounds the spend rate. |
+| Lambda (`api`, `mcp`, `ingest`, `airank`, `sitestats` functions) | $0 (always-free tier) | No VPC, no NAT gateway, no always-on compute anywhere (C-004). `airank` (v0-42) is the api binary in ranking mode, invoked asynchronously about once per AI run; a run of up to 150 s at the api's memory size stays far inside the free tier at this volume, and its reserved concurrency (2) also bounds the spend rate. |
 | AI calls (OpenRouter, F12; not an AWS resource) | Capped: US$3/month in the app (`AI_MONTHLY_BUDGET_USD`), US$5/month at OpenRouter | Expected well under the cap: about US$0.005 per run (CV reading plus ranking, zero-data-retention endpoints). Dev has the key; prod has none until v1-01 (maintainer, 2026-12-10), so prod spends US$0 on AI until then. |
-| CloudWatch Logs (5 log groups per environment: `api`, `mcp`, `airank`, gateway access log, `ingest`) | ~$0–0.50/month | Retention set explicitly everywhere (14 days dev, 30 days prod) — see "Cost cliffs" below for why this is not a rounding detail. |
+| CloudWatch Logs (6 log groups per environment: `api`, `mcp`, `airank`, gateway access log, `ingest`, `sitestats`) | ~$0–0.50/month | Retention set explicitly everywhere (14 days dev, 30 days prod) — see "Cost cliffs" below for why this is not a rounding detail. |
 | API Gateway (HTTP API, one per environment) | ~$0.05–0.20/month | HTTP API, not REST (research R3): ~US$1.00/million requests against ~US$3.50 for REST, at v0 traffic this stays in the lower part of the range. |
-| EventBridge (one scheduled rule, `ingest`'s trigger) | $0 (always-free tier) | |
-| CloudWatch alarm (one per environment, ingest `Errors`) | $0 expected (first 10 standard alarms are free) | Notifies the cost module's existing SNS topic; no new topic. |
+| EventBridge (two scheduled rules, `ingest`'s and `sitestats`' triggers) | $0 (always-free tier) | |
+| CloudWatch alarms (two per environment: ingest and sitestats `Errors`) | $0 expected (first 10 standard alarms are free) | Notifies the cost module's existing SNS topic; no new topic. |
 | S3 (one site bucket per environment) | ~$0–0.20/month | Storage and requests for a small static export; versioning on, SSE-S3 on (both near-free at this size). |
+| S3 site-log bucket (one per environment, v1-24) | ~$0.01/month at 10k requests a day, under $1/month at 1M a day | Raw CloudFront logs (standard logging v2, delivery itself is free), SSE-S3, every object expired after 3 days. S3 storage $0.023/GB-month, PUT $0.005 per 1,000, GET $0.0004 per 1,000; lifecycle expiry is free. Approved by the maintainer 2026-12-16 (gate 1). |
+| Lambda `sitestats` + EventBridge rule + `Errors` alarm (one each per environment, v1-24) | $0 (inside the always-free tier) | One daily run on arm64, 256 MB, 120 s, reading the day's log files from the log bucket. Its log group follows the same retention as the other functions. Approved with gate 1, 2026-12-16. |
 | CloudFront (one distribution per environment, site only) | $0–0.20/month | `PriceClass_200` (adds South America; `infra/modules/site/README.md`). Dev's website password gate runs as a CloudFront Function inside the free allowance (2,000,000 invocations a month; dev traffic is a small fraction): no paid resource. No CloudFront in front of the API (research R5, superseded) — an authenticated JSON API gains nothing from edge caching, so there is exactly one distribution per environment, not two. |
 | ACM certificates (site's `us-east-1` cert, api/mcp's regional `us-east-2` cert, prod's Cognito `us-east-1` cert) | $0 | ACM certificates are free; the only cost near them is the hosted zone below, needed for DNS validation. |
 | Cognito (one user pool per environment, Google federation only) | $0 at this scale | No native username/password sign-in, no advanced security features (C-007). |
@@ -53,7 +55,7 @@ rejected (see "What was deliberately not added" below).
 | prod (everything above, including the $0.50 hosted zone) | ~$1.00–3.50/month |
 | **Combined** | **~$2–6/month**, against the **US$10/month hard ceiling** (NFR-004) |
 
-This matches `docs/ARCHITECTURE.md` §20.7's own ~US$2–6/month estimate.
+This matches `docs/ARCHITECTURE.md` §20.7's own ~US$2–6/month estimate. The site-log bucket and the sitestats function (v1-24, approved by the maintainer 2026-12-16, under US$1/month per environment, expected cents) sit inside the ranges above; the "Paid CloudFront access logging" exclusion that used to be listed here was lifted by that approval.
 The service sends no email (since 1.4.1), so the Terraform declares no SES
 resource and none is planned.
 
@@ -67,7 +69,6 @@ resource and none is planned.
 | A DynamoDB lock table | a small but nonzero per-request cost | Terraform's native S3 lock file (`use_lockfile = true`, research R8) replaces it entirely — no lock table exists anywhere in this mission |
 | A container registry (ECR) | storage + data transfer | Lambda packaging uses a zip artifact via the custom `provided.al2023` runtime, not a container image (research R4) |
 | Customer-managed KMS keys (SNS topic encryption, Lambda environment/log encryption) | a per-key monthly charge | The alerts SNS topic is not encrypted (alert text only; `alias/aws/sns` would block Budgets/CloudWatch publishing — maintainer, 2026-12-05); `infra/modules/api/README.md` and `infra/modules/ingest/README.md` both suppress the customer-managed-KMS checkov findings with a dated reason |
-| Paid CloudFront access logging | its own S3 destination bucket | `infra/modules/site/README.md`: no standard access logging anywhere — a second bucket this budget has no room for |
 | X-Ray tracing | a per-trace charge past the free tier | Suppressed with a dated `checkov:skip` reason in `infra/modules/api` and `infra/modules/ingest` |
 | Lambda code signing | needs a Code Signing Config and a signing profile, neither free to operate at scale | Same suppression pattern, same two modules |
 

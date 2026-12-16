@@ -23,6 +23,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -62,6 +63,10 @@ type Config struct {
 	// returns nothing so a failure to count cannot fail the call; it logs its own errors. Nil: no counting. The
 	// admin overview's "MCP calls per day" comes from here.
 	CountCall func(ctx context.Context)
+	// CountTool runs once for every call of a registered tool, with the tool's name (never a name the server does not
+	// register), before the tool; the per-tool usage counter. It returns nothing so a failure to count cannot fail the
+	// call. Nil: no counting.
+	CountTool func(ctx context.Context, tool string)
 	// IsAdmin decides, for every request and every tool call, whether the caller is an admin (see AdminOnOAuth). An
 	// admin gets the admin server, which lists the admin tools too. Nil: nobody is.
 	IsAdmin func(ctx context.Context, id auth.Identity) bool
@@ -114,7 +119,29 @@ func newServer(cfg Config, admin bool) *mcp.Server {
 		server.AddReceivingMiddleware(countToolCalls(cfg.CountCall))
 	}
 
+	if cfg.CountTool != nil {
+		server.AddReceivingMiddleware(countToolNames(cfg.CountTool))
+	}
+
 	return server
+}
+
+// countToolNames runs count with the tool's name at each tools/call of a tool this server registers. A name that
+// is not registered is never counted: it comes from the client, so it must not become a counter key.
+func countToolNames(count func(context.Context, string)) mcp.Middleware {
+	known := slices.Concat(ToolNames(), []string{ToolListUnknownTerms})
+
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			if method == methodCallTool {
+				if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok && slices.Contains(known, p.Name) {
+					count(ctx, p.Name)
+				}
+			}
+
+			return next(ctx, method, req)
+		}
+	}
 }
 
 // countToolCalls runs count before each tools/call and leaves every other request alone.

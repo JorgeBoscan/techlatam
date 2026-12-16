@@ -169,6 +169,12 @@ func (s *Service) Overview(ctx context.Context, admin uuid.UUID) (Overview, erro
 		return Overview{}, err
 	}
 
+	return s.Snapshot(ctx)
+}
+
+// Snapshot reads every figure of the overview without writing an audit row: the caller audits its own view first
+// (the usage dashboard reuses the sources, spend and user figures through it).
+func (s *Service) Snapshot(ctx context.Context) (Overview, error) {
 	o := Overview{
 		GeneratedAt: s.cfg.Now().UTC(), CeilingUSD: s.cfg.CeilingUSD, AlertUSD: s.cfg.AlertUSD,
 		Paused: s.cfg.Paused != nil && s.cfg.Paused(ctx),

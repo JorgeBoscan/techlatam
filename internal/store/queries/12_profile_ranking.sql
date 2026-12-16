@@ -17,7 +17,11 @@ FOR UPDATE;
 
 -- UpsertProfile creates or replaces the profile row. The caller decides every date (the pure rule in
 -- internal/profile); this only stores them. A NULL source (the preferences write) keeps the stored one.
+-- The first save also stamps users.onboarded_at (v1-24 funnel), once.
 -- name: UpsertProfile :exec
+WITH o AS (
+    UPDATE users SET onboarded_at = now() WHERE id = $1 AND onboarded_at IS NULL
+)
 INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version, cv_uploaded_at, correction_until,
                       next_cv_upload_at, source, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, sqlc.narg('source'), now())

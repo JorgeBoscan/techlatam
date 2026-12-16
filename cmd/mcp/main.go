@@ -39,6 +39,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
 // Explicit net/http.Server timeouts: an MCP server with none of these set
@@ -169,14 +170,39 @@ func newHTTPServer(
 	paused func(context.Context) bool,
 	logger *slog.Logger,
 ) *http.Server {
-	mux := http.NewServeMux()
-	mux.Handle(mcpPath, mcpserver.AcceptHostname(mcpURL.Hostname(), mcpserver.New(mcpserver.Config{
+	return httpServerCounting(cfg, mcpURL, services, pool, paused, logger, newUsageCounter(cfg, pool, logger))
+}
+
+// httpServerCounting is newHTTPServer with the usage counter given (nil counts nothing), so a test can watch it.
+func httpServerCounting(
+	cfg *config.Config,
+	mcpURL *url.URL,
+	services *mcpserver.Services,
+	pool *pgxpool.Pool,
+	paused func(context.Context) bool,
+	logger *slog.Logger,
+	counter *usage.Counter,
+) *http.Server {
+	mcpCfg := mcpserver.Config{
 		Name: serverName, Version: serverVersion, Services: services,
-		CountCall: metrics.MCPCallCounter(store.New(pool), logger),
+		// The tool is noted for the request counter, which writes it with the request in one statement.
+		CountTool: usage.NoteTool,
 		IsAdmin:   newAdminCheck(cfg, pool, logger),
-	})))
-	gate := mcpserver.Authenticate(cfg.AuthMode, auth.NewTokens(store.New(pool)), mux,
-		mcpserver.WithMetadataURL(mcpserver.MetadataURL(cfg.MCPURL)))
+	}
+	if counter == nil {
+		// Without the usage counter the overview's call total is still written, by itself.
+		mcpCfg.CountCall = metrics.MCPCallCounter(store.New(pool), logger)
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle(mcpPath, mcpserver.AcceptHostname(mcpURL.Hostname(), mcpserver.New(mcpCfg)))
+
+	gate := mcpserver.Authenticate(cfg.AuthMode, auth.NewTokens(store.New(pool)),
+		httpapi.NoteIdentity(mux), mcpserver.WithMetadataURL(mcpserver.MetadataURL(cfg.MCPURL)))
+	if counter != nil {
+		// Around the sign-in gate, so a refused request is counted too; an excluded account is not counted.
+		gate = httpapi.CountRequests(counter, "mcp")(gate)
+	}
 
 	return &http.Server{
 		Handler:           httpapi.PauseAll(paused)(withMetadata(cfg, gate)),
@@ -188,6 +214,26 @@ func newHTTPServer(
 		// including the sign-in gate, runs.
 		DisableGeneralOptionsHandler: true,
 	}
+}
+
+// newUsageCounter is the daily usage counter (F15): requests and tool calls carry no account, and admin and test
+// accounts are skipped (the active settings' lists; the fixed dev admin in dev mode). Nil when the settings schemas
+// cannot be loaded: nothing is counted rather than counted without the list.
+func newUsageCounter(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) *usage.Counter {
+	if cfg.AuthMode == config.AuthModeDev {
+		return usage.NewCounter(store.New(pool), usage.ExcludedFrom(nil, auth.DevAdminEmail), logger)
+	}
+
+	v, err := schema.New()
+	if err != nil {
+		logger.Error("mcp: usage counting is off: the settings schemas cannot be loaded")
+
+		return nil
+	}
+
+	src := settings.NewAuthSource(settings.NewStore(pool, v))
+
+	return usage.NewCounter(store.New(pool), usage.ExcludedFrom(src), logger)
 }
 
 // newAdminCheck is the admin rule of the one admin tool: an OAuth connection of an account whose stored email the

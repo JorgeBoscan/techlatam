@@ -659,6 +659,38 @@ func TestDeployWorkflowsLimitsAndPermissions(t *testing.T) {
 	}
 }
 
+// The daily site-log summary (v1-24) is its own binary and its own function: both workflows build and zip
+// ./cmd/sitestats, and ship that zip, and only that zip, to the "-sitestats" function derived from the ingest
+// function's name, before the site upload.
+func TestDeployWorkflowsShipTheSitestatsFunction(t *testing.T) {
+	for _, d := range deployEnvs {
+		t.Run(d.lower, func(t *testing.T) {
+			w, _ := readWorkflow(t, d.file)
+			job := deployJob(t, w)
+			build := job.indexOf(runContains("go build -trimpath -o dist/sitestats/bootstrap ./cmd/sitestats"))
+			deploy := job.indexOf(runContains("--zip-file fileb://dist/sitestats.zip"))
+			upload := job.indexOf(runContains("scripts/deploy/upload-site.sh"))
+			if build < 0 || deploy < 0 {
+				t.Fatalf("no sitestats build step (%d) or deploy step (%d)", build, deploy)
+			}
+			if build >= deploy || deploy >= upload {
+				t.Errorf("order must be build (%d), deploy (%d), site upload (%d)", build, deploy, upload)
+			}
+			if !strings.Contains(job.Steps[build].script(), "zip -X -q ../sitestats.zip bootstrap") {
+				t.Errorf("the sitestats build step does not zip dist/sitestats.zip")
+			}
+			script := job.Steps[deploy].script()
+			for _, want := range []string{
+				d.upper + "_INGEST_FUNCTION_NAME", "${ingest_name%-ingest}-sitestats", "publish-version",
+			} {
+				if !strings.Contains(script, want) {
+					t.Errorf("the sitestats deploy step does not contain %q", want)
+				}
+			}
+		})
+	}
+}
+
 func TestDeployWorkflowsRunNoLambdaSettingsCommand(t *testing.T) {
 	allowed := map[string]bool{
 		"lambda update-function-code": true, "lambda wait": true, "lambda publish-version": true,

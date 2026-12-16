@@ -1,0 +1,313 @@
+package usage_test
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/JorgeBoscan/techlatam/internal/usage"
+)
+
+// milestones sets the four funnel milestones of an account at fixed times.
+func (r *rig) milestones(t *testing.T, u uuid.UUID, saved, applied, mcp bool) {
+	t.Helper()
+
+	for col, on := range map[string]bool{
+		"onboarded_at": true, "first_saved_at": saved, "first_applied_at": applied, "first_mcp_at": mcp,
+	} {
+		if on {
+			r.exec(t, "UPDATE users SET "+col+" = created_at + interval '1 hour' WHERE id = $1", u)
+		}
+	}
+}
+
+// seedProduct: the sign-up week of Nov 30 (3 normal accounts and a test account that did everything) and the week of
+// Nov 23 (3 normal accounts and an admin), with activity for retention, and the channel split from Dec 12.
+func (r *rig) seedProduct(t *testing.T) {
+	t.Helper()
+
+	n1 := r.user(t, "n1@example.test", "2026-12-01T09:00:00Z")
+	n2 := r.user(t, "n2@example.test", "2026-12-02T09:00:00Z")
+	n3 := r.user(t, "n3@example.test", "2026-12-03T09:00:00Z")
+	qa := r.user(t, testerEmail2, "2026-12-02T10:00:00Z")
+	r.milestones(t, n1, true, true, true)
+	r.milestones(t, n2, true, false, false)
+	r.milestones(t, n3, false, false, false)
+	r.milestones(t, qa, true, true, true)
+
+	m1 := r.user(t, "m1@example.test", "2026-11-24T09:00:00Z")
+	m2 := r.user(t, "m2@example.test", "2026-11-25T09:00:00Z")
+	r.user(t, "m3@example.test", "2026-11-26T09:00:00Z")
+	adm := r.user(t, adminEmail2, "2026-11-24T10:00:00Z")
+
+	// Week 1 after sign-up is days 7-13 after the person's own day: m1 Dec 1-7, m2 Dec 2-8.
+	r.activeDay(t, m1, "2026-12-03", "web")
+	r.activeDay(t, m2, "2026-12-01", "web") // the day before m2's own week 1: not counted
+	r.activeDay(t, m2, "2026-12-08", "mcp")
+	r.activeDay(t, adm, "2026-12-04", "web") // an admin of the cohort: never counted
+
+	r.activeDay(t, qa, "2026-12-12", "mcp")
+	r.activeDay(t, n1, "2026-12-12", "web", "mcp")
+	r.activeDay(t, n2, "2026-12-14", "web")
+	r.activeDay(t, n3, "2026-12-11") // before the channel split began: any channel only
+}
+
+func find[T any](t *testing.T, rows []T, match func(T) bool) T {
+	t.Helper()
+
+	for _, r := range rows {
+		if match(r) {
+			return r
+		}
+	}
+
+	t.Fatalf("no matching row in %+v", rows)
+
+	return rows[0]
+}
+
+func cellJSON(t *testing.T, c any) string {
+	t.Helper()
+
+	raw, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(raw)
+}
+
+func cellPtr(t *testing.T, c *usage.Cell) string {
+	t.Helper()
+
+	if c == nil {
+		return "null"
+	}
+
+	return cellJSON(t, *c)
+}
+
+// User Story 3, scenarios 1-3: funnel counts per sign-up week, retention against each person's own sign-up day with
+// null for weeks not yet ended, and the channel split of DAU (one person on both channels is 1 total, 1 web, 1 mcp).
+func TestProduct_FunnelRetentionAndDAU(t *testing.T) {
+	r := newRig(t, 1)
+	r.seedProduct(t)
+	admin := r.user(t, "viewer-admin@example.test", "2026-11-01T00:00:00Z")
+
+	got, err := r.svc.Product(context.Background(), admin, 30)
+	if err != nil {
+		t.Fatalf("Product: %v", err)
+	}
+
+	// Weeks starting Nov 23, Nov 30 (Dec 7 and Dec 14 have nobody). The test account is left out.
+	if len(got.Funnel) != 2 || got.Funnel[0].WeekStart != "2026-11-23" || got.Funnel[1].WeekStart != "2026-11-30" {
+		t.Fatalf("funnel weeks = %+v", got.Funnel)
+	}
+
+	w := got.Funnel[1]
+	if cellJSON(t, []usage.Cell{w.SignedUp, w.Onboarded, w.FirstSaved, w.FirstApplied, w.FirstMCP}) != "[3,3,2,1,1]" {
+		t.Errorf("week Nov 30 funnel = %+v, want 3/3/2/1/1 (the test account would make 4/4/3/2/2)", w)
+	}
+
+	// Cohort Nov 23 (3 normal + the admin, who is left out): week 1 ended; weeks 2, 4 and 8 have not (null).
+	c := find(t, got.Retention, func(x usage.RetentionWeek) bool { return x.WeekStart == "2026-11-23" })
+	if cellJSON(t, c.Size) != "3" || cellPtr(t, c.W1) != "2" {
+		t.Errorf(
+			"cohort Nov 23: size %s, w1 %s, want 3 and 2 (m1, m2; not the admin, not m2's early day)",
+			cellJSON(t, c.Size),
+			cellPtr(t, c.W1),
+		)
+	}
+
+	if c.W2 != nil || c.W4 != nil || c.W8 != nil {
+		t.Errorf("weeks not yet ended must be null: w2 %v w4 %v w8 %v", c.W2, c.W4, c.W8)
+	}
+
+	if y := find(
+		t,
+		got.Retention,
+		func(x usage.RetentionWeek) bool { return x.WeekStart == "2026-11-30" },
+	); y.W1 != nil {
+		t.Errorf("cohort Nov 30 week 1 ends Dec 19, after today: got %s, want null", cellPtr(t, y.W1))
+	}
+
+	web := find(t, got.RetentionByChannel.Web, func(x usage.RetentionWeek) bool { return x.WeekStart == "2026-11-23" })
+	mcp := find(t, got.RetentionByChannel.MCP, func(x usage.RetentionWeek) bool { return x.WeekStart == "2026-11-23" })
+
+	if cellPtr(t, web.W1) != "1" || cellPtr(t, mcp.W1) != "1" {
+		t.Errorf("by channel w1: web %s, mcp %s, want 1 and 1", cellPtr(t, web.W1), cellPtr(t, mcp.W1))
+	}
+
+	// DAU: Dec 11 {n3} any channel only; Dec 12 {n1 on both, the test account is out}; Dec 14 {n2}.
+	i11, i12, i14 := 24, 25, 27 // positions of Dec 11, 12 and 14 in the 30 days ending Dec 16
+	if got.DAU.Total.Points[i11].Date != "2026-12-11" {
+		t.Fatalf("point %d is %s", i11, got.DAU.Total.Points[i11].Date)
+	}
+
+	if val(t, got.DAU.Total, i11) != 1 || val(t, got.DAU.Total, i12) != 1 || val(t, got.DAU.Total, i14) != 1 {
+		t.Errorf("dau total points = %+v", got.DAU.Total.Points)
+	}
+
+	if val(t, got.DAU.Web, i12) != 1 || val(t, got.DAU.MCP, i12) != 1 {
+		t.Errorf("one person on both channels the same day: web %v, mcp %v, want 1 and 1",
+			got.DAU.Web.Points[i12], got.DAU.MCP.Points[i12])
+	}
+
+	// The first channel row is Dec 1 (m2): earlier days are null, not 0, and Dec 11 has data (n3 had no channel).
+	if got.DAU.Web.Points[0].Value != nil || val(t, got.DAU.Web, i11) != 0 {
+		t.Errorf(
+			"web before the split %+v, Dec 11 %+v, want null then 0",
+			got.DAU.Web.Points[0],
+			got.DAU.Web.Points[i11],
+		)
+	}
+}
+
+// Q4: a funnel or retention cell under k people is returned as {"lt": k}, every cell of a cohort under k.
+func TestProduct_SmallGroupsAreHidden(t *testing.T) {
+	r := newRig(t, 3)
+	r.seedProduct(t)
+	admin := r.user(t, "viewer-admin@example.test", "2026-11-01T00:00:00Z")
+
+	got, err := r.svc.Product(context.Background(), admin, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w := got.Funnel[1] // 3 signed up, 3 onboarded, 2 saved, 1 applied, 1 mcp
+	if cellJSON(t, []usage.Cell{w.SignedUp, w.Onboarded, w.FirstSaved, w.FirstApplied, w.FirstMCP}) !=
+		`[3,3,{"lt":3},{"lt":3},{"lt":3}]` {
+		t.Errorf("funnel with k=3 = %s", cellJSON(t, w))
+	}
+
+	c := find(t, got.Retention, func(x usage.RetentionWeek) bool { return x.WeekStart == "2026-11-23" })
+	if cellJSON(t, c.Size) != "3" || cellPtr(t, c.W1) != `{"lt":3}` {
+		t.Errorf("retention with k=3: size %s, w1 %s, want 3 and fewer than 3", cellJSON(t, c.Size), cellPtr(t, c.W1))
+	}
+
+	r5 := newRig(t, 5)
+	r5.seedProduct(t)
+
+	admin = r5.user(t, "viewer-admin@example.test", "2026-11-01T00:00:00Z")
+
+	small, err := r5.svc.Product(context.Background(), admin, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cellJSON(t, small.Funnel[1].SignedUp) != `{"lt":5}` || cellJSON(t, small.Retention[0].Size) != `{"lt":5}` ||
+		cellPtr(t, small.Retention[0].W1) != `{"lt":5}` {
+		t.Errorf("with k=5 every cell of a cohort of 3 must be fewer than 5: %+v", small.Funnel[1])
+	}
+}
+
+// Screens and tools are totals per key over the range and the range before; the previous total is null when the
+// counters had not started by then.
+func TestProduct_ScreensToolsAndSourceValue(t *testing.T) {
+	r := newRig(t, 1)
+	r.counter(t, "2026-12-05", "screen:jobs", 2)
+	r.counter(t, "2026-12-12", "screen:jobs", 5)
+	r.counter(t, "2026-12-13", "screen:today", 3)
+	r.counter(t, "2026-12-14", "tool:search_jobs", 4)
+
+	n1 := r.user(t, "n1@example.test", "2026-12-01T09:00:00Z")
+	n2 := r.user(t, "n2@example.test", "2026-12-02T09:00:00Z")
+	adm := r.user(t, adminEmail, "2026-12-02T10:00:00Z")
+	l1 := r.job(t, "lever", "2026-12-01T00:00:00Z", nil)
+	l2 := r.job(t, "lever", "2026-12-01T00:00:00Z", nil)
+	r.job(t, "greenhouse", "2026-12-01T00:00:00Z", nil)
+
+	for u, jobs := range map[uuid.UUID]map[uuid.UUID]string{
+		n1: {l1: "saved", l2: "applied"}, n2: {l1: "saved"}, adm: {l1: "applied", l2: "offer"},
+	} {
+		for j, status := range jobs {
+			r.exec(t, "INSERT INTO user_jobs (user_id, job_id, status) VALUES ($1, $2, $3)", u, j, status)
+		}
+	}
+
+	admin := r.user(t, "viewer-admin@example.test", "2026-11-01T00:00:00Z")
+
+	got, err := r.svc.Product(context.Background(), admin, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	jobs := find(t, got.Screens, func(s usage.ScreenRow) bool { return s.Screen == "jobs" })
+	if jobs.Views != 5 || jobs.Previous == nil || *jobs.Previous != 2 {
+		t.Errorf("screen jobs = %+v, want 5 views and 2 before", jobs)
+	}
+
+	today := find(t, got.Screens, func(s usage.ScreenRow) bool { return s.Screen == "today" })
+	if today.Views != 3 || today.Previous == nil || *today.Previous != 0 {
+		t.Errorf("screen today = %+v, want 3 views and 0 before", today)
+	}
+
+	if tool := find(t, got.Tools, func(s usage.ToolRow) bool { return s.Tool == "search_jobs" }); tool.Calls != 4 {
+		t.Errorf("tool search_jobs = %+v", tool)
+	}
+
+	// n1 and n2 saved a lever job, n1 applied to one; the admin's applied and offer are left out.
+	lever := find(t, got.SourceValue, func(s usage.SourceRow) bool { return s.Source == "lever" })
+	if lever.Open != 2 || cellJSON(t, lever.Saved) != "2" || cellJSON(t, lever.Applied) != "1" {
+		t.Errorf("source lever = open %d saved %s applied %s, want 2, 2 and 1", lever.Open, cellJSON(t, lever.Saved),
+			cellJSON(t, lever.Applied))
+	}
+
+	// With 30 days the previous range (Oct 18 - Nov 16) ended before the counters began: no comparison at all.
+	long, err := r.svc.Product(context.Background(), admin, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if j := find(t, long.Screens, func(s usage.ScreenRow) bool { return s.Screen == "jobs" }); j.Previous != nil {
+		t.Errorf("previous before the counters began = %d, want null", *j.Previous)
+	}
+}
+
+// Traffic reads the site totals the summary writes by key, folds the rarest referrers into "other", and a day before
+// the first site row is null.
+func TestTraffic_ReadsSiteTotals(t *testing.T) {
+	r := newRig(t, 1)
+	r.counter(t, "2026-12-08", "site:visits", 10)
+	r.counter(t, "2026-12-08", "site:uniques", 4)
+	r.counter(t, "2026-12-12", "site:visits", 30)
+	r.counter(t, "2026-12-12", "site:uniques", 12)
+	r.counter(t, "2026-12-12", "site:page:landing", 20)
+	r.counter(t, "2026-12-12", "site:page:faq", 10)
+	r.counter(t, "2026-12-08", "site:page:landing", 10)
+	r.counter(t, "2026-12-12", "site:country:CO", 25)
+	r.counter(t, "2026-12-12", "site:country:MX", 5)
+	r.counter(t, "2026-12-12", "site:ref:google.com", 9)
+	r.counter(t, "2026-12-12", "site:ref:_other", 3)
+	r.counter(t, "2026-12-12", "req:mcp", 7)
+
+	admin := r.user(t, "viewer-admin@example.test", "2026-11-01T00:00:00Z")
+
+	got, err := r.svc.Traffic(context.Background(), admin, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want(t, "visits.total", got.Visits.Total, 30)
+	want(t, "visits.previous_total", got.Visits.PreviousTotal, 10)
+	want(t, "visits.change", got.Visits.Change, 2)
+	want(t, "unique_visitors.total", got.UniqueVisitors.Total, 12)
+	want(t, "mcp_requests.total", got.MCPRequests.Total, 7)
+	wantNil(t, "api_requests.total (never counted)", got.APIRequests.Total)
+
+	landing := find(t, got.ByPage, func(p usage.PageRow) bool { return p.Group == "landing" })
+	if landing.Visits != 20 || landing.Previous == nil || *landing.Previous != 10 || got.ByPage[0].Group != "landing" {
+		t.Errorf("by_page = %+v, want landing first with 20 now and 10 before", got.ByPage)
+	}
+
+	if len(got.ByCountry) != 2 || got.ByCountry[0].Country != "CO" || got.ByCountry[0].Visits != 25 {
+		t.Errorf("by_country = %+v", got.ByCountry)
+	}
+
+	if len(got.ByReferrer) != 2 || got.ByReferrer[0].Host != "google.com" || got.ByReferrer[1].Host != "other" ||
+		got.ByReferrer[1].Visits != 3 {
+		t.Errorf("by_referrer = %+v", got.ByReferrer)
+	}
+}

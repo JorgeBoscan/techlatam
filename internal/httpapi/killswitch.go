@@ -23,6 +23,10 @@ var pauseAllowlist = map[string]bool{
 	"POST /v1/me/pause":               true,
 	"POST /v1/admin/settings/refresh": true,
 	"GET /v1/admin/metrics":           true,
+	// The usage dashboard's tabs are read-only twins of the metrics view.
+	"GET /v1/admin/usage/operations": true,
+	"GET /v1/admin/usage/traffic":    true,
+	"GET /v1/admin/usage/product":    true,
 	// The read-only twin of the metrics view. Its re-run stays closed: a pause stops collection.
 	"GET /v1/admin/sources": true,
 	// Stopping an abusive account matters most when the service is under strain.

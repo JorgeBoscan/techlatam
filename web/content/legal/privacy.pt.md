@@ -20,7 +20,7 @@ Tratamos dados de acordo com a Lei nº 19.628 do Chile e seguimos o padrão da L
 
 - **Nunca guardamos o arquivo do seu currículo, o texto completo dele nem os seus dados de contato.** Se você enviar o seu currículo, ele é lido uma vez para montar o seu perfil e depois descartado. O seu nome, e-mail, telefone, cidade e links de perfil encontrados no currículo são devolvidos ao seu navegador e ficam **somente no seu dispositivo**.
 - Não vendemos, alugamos nem compartilhamos os seus dados para publicidade.
-- Não usamos rastreadores de terceiros, pixels de anúncios nem cookies de análise.
+- Não usamos rastreadores de terceiros, pixels de anúncios nem cookies de análise. Para contar visitas, não usamos cookies nem guardamos nada no seu navegador.
 - Não nos candidatamos a vagas em seu nome e nunca decidimos nada sobre você: nós recomendamos, você escolhe.
 - Não usamos idade, gênero, nacionalidade, estado civil, fotos nem qualquer dado sensível para ordenar vagas.
 
@@ -39,6 +39,8 @@ Tratamos dados de acordo com a Lei nº 19.628 do Chile e seguimos o padrão da L
 | Registros de consentimento (com o que você concordou, quando e em qual versão) | Comprovar e respeitar as suas escolhas | Obrigação legal |
 | Tokens de acesso (guardados com hash) e registros técnicos (endereço IP, horário, caminho, resultado; nunca o seu currículo) | Segurança, limites de uso e prevenção de abusos | Interesse legítimo em segurança |
 | Contagens de uso agregadas | Medir se o produto funciona, sem identificar você | Interesse legítimo |
+| Dados da sua conta e atividade: quando você se cadastrou e completou o perfil, as vagas que salvou e às quais se candidatou, e os dias em que usou o site ou um app de IA | Estatísticas de uso que mostram como o serviço é usado. Só se veem totais, nunca a atividade de uma pessoa | Interesse legítimo em melhorar o serviço |
+| Visitas ao site público: a página, o horário, o seu endereço IP, o seu navegador e o site de origem | Contar visitas por página, visitantes únicos por dia e o país deles. O seu endereço IP e o seu navegador viram um código unidirecional com uma chave que muda e é apagada todo dia; o código nunca é guardado. O seu país é obtido do seu endereço IP, que não guardamos. Do endereço de origem guardamos só o site (por exemplo `google.com`). Só guardamos totais diários | Interesse legítimo em saber como o site é usado |
 
 **Por favor, não inclua dados sensíveis no seu currículo** (saúde, religião, opiniões políticas, origem étnica, vida sexual, números de documentos, foto). Não precisamos deles e não os guardamos, mas o provedor de IA vai vê-los enquanto lê o arquivo.
 
@@ -75,6 +77,7 @@ Para gerar currículos adaptados, o seu navegador guarda os seus dados de contat
 - O arquivo do seu currículo e o texto completo: só enquanto está sendo lido, segundos.
 - Quando você apaga a conta ou retira um consentimento, os dados relacionados são removidos do banco de dados principal imediatamente; os backups (o histórico de restauração do banco de dados) expiram sozinhos em até **6 horas**.
 - Registros técnicos: até **30 dias**.
+- Os registros de acesso do site público (usados para contar visitas): apagados após **3 dias**.
 - A chave de sujeito (um identificador unidirecional da sua conta, guardado com os registros de uso da IA para prevenir abusos): até o fim do mês e depois removida.
 - Contagens agregadas e estatísticas de grupo não identificam você e podem ser mantidas.
 
@@ -98,7 +101,7 @@ Se você não conseguir entrar, escreva para **privacy@techlatam.dev**; responde
 
 ## 10. Cookies e armazenamento local
 
-Só usamos cookies ou armazenamento local **necessários**: para manter você conectado, lembrar as suas configurações (como idioma e tema) e, se você escolher, guardar os seus dados de contato no seu dispositivo. Nenhum cookie de análise ou de publicidade.
+Só usamos cookies ou armazenamento local **necessários**: para manter você conectado, lembrar as suas configurações (como idioma e tema) e, se você escolher, guardar os seus dados de contato no seu dispositivo. Nenhum cookie de análise ou de publicidade. Para contar visitas, não usamos nenhum dos dois.
 
 ## 11. Idade
 

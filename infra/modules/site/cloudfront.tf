@@ -171,11 +171,11 @@ resource "aws_cloudfront_distribution" "site" {
   # §16) — no Terraform resource represents that; it is simply already
   # true of this one.
   # checkov:skip=CKV_AWS_68:no paid WAF without the maintainer's approval (C-007, ARCHITECTURE §16). Review by 2027-05-30.
-  # No standard logging: it needs its own S3 destination bucket, which
-  # is a second bucket this budget (~$2-6/month, ARCHITECTURE §20.7) has
-  # no room for at this scale, and CloudWatch/S3 access logs are not
-  # named by any requirement this module covers (C-007).
-  # checkov:skip=CKV_AWS_86:no access-logging destination bucket provisioned in this mission; not effectively free at this scale, and not named by any requirement (C-007). Review by 2027-05-30.
+  # No logging_config block (legacy logging): access logs are delivered by
+  # standard logging v2 in infra/modules/sitelogs (v1-24, gate 1 approved
+  # 2026-12-16), a separate resource CKV_AWS_86 does not look at, so the check
+  # still fires here.
+  # checkov:skip=CKV_AWS_86:access logs are delivered by standard logging v2 (infra/modules/sitelogs, approved 2026-12-16), not by this resource's legacy logging_config, which would need ACLs on a bucket. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_310:no origin failover — this distribution has exactly one origin by design (research R5 rewrite removed the second); failover needs a second origin group member, which would reintroduce the complexity this module deliberately does not have. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_374:no geo restriction — the product serves Latin America broadly with no country-level allow/deny list named by any requirement (PRD §8); restrictions.geo_restriction.restriction_type is explicitly "none", not left to a provider default. Review by 2027-05-30.
   # checkov:skip=CKV2_AWS_47:this check asks for a WAFv2 managed rule group covering Log4j — moot with no WAF attached at all (see the CKV_AWS_68 skip above, same reason, C-007). Review by 2027-05-30.

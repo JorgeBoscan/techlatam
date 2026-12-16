@@ -36,7 +36,8 @@ func TestNewHTTPServer_PausedAnswers503ToEveryRequest(t *testing.T) {
 		want   int
 	}{{true, http.StatusServiceUnavailable}, {false, http.StatusUnauthorized}} {
 		paused := func(context.Context) bool { return tc.paused }
-		srv := newHTTPServer(cfg, mcpURL, &mcpserver.Services{}, nil, paused, newLogger(&syncBuffer{}))
+		// No database here, so no usage counter: a refused sign-in would be counted into it.
+		srv := httpServerCounting(cfg, mcpURL, &mcpserver.Services{}, nil, paused, newLogger(&syncBuffer{}), nil)
 		for _, method := range []string{http.MethodPost, http.MethodGet} {
 			req := httptest.NewRequestWithContext(context.Background(), method, "/mcp", strings.NewReader(initBody))
 			req.Host = publicHost

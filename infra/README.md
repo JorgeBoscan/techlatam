@@ -4,9 +4,9 @@ Terraform for techlatam's AWS infrastructure. Rules: [AGENTS.md](AGENTS.md).
 
 ## What's here
 
-This folder now declares the mission's whole v0 shape: seven modules
-(`site`, `api`, `ingest`, `auth`, `cost`, `deploy-identity`, `data`), two
-environment roots that call all seven, the hygiene scripts that back
+This folder now declares the mission's whole v0 shape: eight modules
+(`site`, `api`, `ingest`, `auth`, `cost`, `deploy-identity`, `data`, `sitelogs`), two
+environment roots that call all eight, the hygiene scripts that back
 CI's `terraform` job, this folder's own offline-check runner, and the
 maintainer-facing documents below.
 
@@ -17,7 +17,9 @@ maintainer-facing documents below.
   provider pins, S3 backend partial configuration), `main.tf` (provider
   wiring and locals), `variables.tf` / `variables_limits.tf`,
   `outputs.tf`, and (prod only) `zone.tf` for the shared hosted zone.
-- `modules/` — the seven reusable modules above, each called by both
+- `modules/` — the eight reusable modules above (`sitelogs`: the public site's
+  visit counts from a private log bucket and a daily summary Lambda, nothing
+  identifying a visitor stored), each called by both
   environment roots, each with its own `README.md`, `*.tftest.hcl` and
   `outputs.tf`.
 - `scripts/` — `offline-checks.sh` (the whole offline verification suite

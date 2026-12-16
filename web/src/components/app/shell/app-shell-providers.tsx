@@ -3,6 +3,7 @@
 import { QueryProvider } from "@/components/providers/query-provider";
 import { SessionProvider } from "@/components/providers/session-provider";
 import type { Locale } from "@/i18n/locales";
+import { UsageBeacon } from "@/lib/usage-beacon";
 
 import { AppShell } from "./app-shell";
 
@@ -22,6 +23,7 @@ export function AppShellProviders({
   return (
     <QueryProvider>
       <SessionProvider locale={locale}>
+        <UsageBeacon />
         <AppShell locale={locale}>{children}</AppShell>
       </SessionProvider>
     </QueryProvider>

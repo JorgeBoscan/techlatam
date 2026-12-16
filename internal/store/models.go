@@ -414,12 +414,27 @@ type User struct {
 	BannedAt        pgtype.Timestamptz `db:"banned_at" json:"banned_at"`
 	// The identity provider user name (cognito:username) as read from the account's own verified sign-in token. An opaque id, not contact data. The ban sign-out is the only reader. NULL until the account signs in again.
 	CognitoUsername pgtype.Text `db:"cognito_username" json:"cognito_username"`
+	// When the profile was first saved (the end of onboarding). Set once.
+	OnboardedAt pgtype.Timestamptz `db:"onboarded_at" json:"onboarded_at"`
+	// When a job first reached saved or any later status (saved, applied, interview, offer). Set once.
+	FirstSavedAt pgtype.Timestamptz `db:"first_saved_at" json:"first_saved_at"`
+	// When a job first reached applied or any later status (applied, interview, offer). Set once.
+	FirstAppliedAt pgtype.Timestamptz `db:"first_applied_at" json:"first_applied_at"`
+	// When a personal token or OAuth connection of the account was first used. Set once.
+	FirstMcpAt pgtype.Timestamptz `db:"first_mcp_at" json:"first_mcp_at"`
 }
 
 // One row per user per UTC day the account was active (website, or a personal token, OAuth connections included). Counted by the AI run eligibility gate. Deleted with the account; kept by an admin reset.
 type UserActiveDay struct {
 	UserID pgtype.UUID `db:"user_id" json:"user_id"`
 	Day    pgtype.Date `db:"day" json:"day"`
+}
+
+// One row per user per UTC day per channel the account was active on: web (the website) or mcp (a personal token, OAuth connections included). Written beside user_active_days. Days before this table existed are only in user_active_days. Deleted with the account; kept by an admin reset.
+type UserChannelDay struct {
+	UserID  pgtype.UUID `db:"user_id" json:"user_id"`
+	Day     pgtype.Date `db:"day" json:"day"`
+	Channel string      `db:"channel" json:"channel"`
 }
 
 type UserJob struct {

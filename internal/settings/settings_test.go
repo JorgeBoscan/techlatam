@@ -349,3 +349,49 @@ func TestAdmin_SourceRerunCooldown(t *testing.T) {
 		t.Error("a negative cooldown loaded, want it refused by the schema")
 	}
 }
+
+// The two usage keys (F15): the sample sets both, a set with neither gets the default group of 5 and only the admins
+// excluded, the lists are merged without duplicates, and the schema refuses a group of 0 or an entry that is no email.
+func TestUsageSettings(t *testing.T) {
+	sample := mustLoad(t, os.DirFS(sampleDir))
+	if got := sample.ExcludedEmails(); !slices.Equal(
+		got,
+		[]string{"dev-admin@example.test", "test-account@example.test"},
+	) {
+		t.Errorf("sample ExcludedEmails = %v, want the admin then the test account", got)
+	}
+
+	bare := layering(t)
+	if got := bare.ExcludedEmails(); !slices.Equal(got, []string{"dev-admin@example.test"}) || bare.MinGroup() != 5 {
+		t.Errorf("absent keys: ExcludedEmails = %v, MinGroup = %d, want the admin only and 5", got, bare.MinGroup())
+	}
+
+	m := edit(t, globalRel, "admin_emails: [dev-admin@example.test]\n",
+		"admin_emails: [dev-admin@example.test]\nmetrics_excluded_emails: [qa@example.test, dev-admin@example.test]\n"+
+			"metrics_min_group: 3\n")
+
+	set := mustLoad(t, m)
+	if got := set.ExcludedEmails(); !slices.Equal(got, []string{"dev-admin@example.test", "qa@example.test"}) {
+		t.Errorf("merged ExcludedEmails = %v, want the admin once and the test account", got)
+	}
+
+	if set.MinGroup() != 3 {
+		t.Errorf("MinGroup = %d, want 3", set.MinGroup())
+	}
+
+	for name, line := range map[string]string{
+		"group 0":      "metrics_min_group: 0\n",
+		"group 51":     "metrics_min_group: 51\n",
+		"not an email": "metrics_excluded_emails: [not-an-email]\n",
+	} {
+		bad := edit(
+			t,
+			globalRel,
+			"admin_emails: [dev-admin@example.test]\n",
+			"admin_emails: [dev-admin@example.test]\n"+line,
+		)
+		if _, err := load(t, bad); err == nil {
+			t.Errorf("%s: loaded, want it refused by the schema", name)
+		}
+	}
+}
