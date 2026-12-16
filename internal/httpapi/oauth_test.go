@@ -47,7 +47,7 @@ func newOAuthRig(t *testing.T) *oauthRig {
 		CodeTTL: time.Minute, RequestTTL: 10 * time.Minute, UnusedClientTTL: 24 * time.Hour, RegistrationsPerHour: 100,
 	})
 	h, _ := NewHandler(NewServer(q, WithOAuth(svc), WithTokens(auth.NewTokens(q))),
-		MiddlewaresWithPause(realAuth(pool, capOf(100)), nil)...)
+		MiddlewaresWithPause(realAuth(pool, capOf(100)), nil, verifiedStates{})...)
 
 	return &oauthRig{h: h, pool: pool}
 }
@@ -393,7 +393,7 @@ func TestOAuth_AdminApprovalGivesANonAdminToken(t *testing.T) {
 func TestOAuth_RoutesAnswer501WithoutTheService(t *testing.T) {
 	h, _ := NewHandler(
 		NewServer(nil),
-		MiddlewaresWithPause(identityAuth(auth.Identity{Method: auth.MethodSession}), nil)...)
+		MiddlewaresWithPause(identityAuth(auth.Identity{Method: auth.MethodSession}), nil, verifiedStates{})...)
 
 	for _, route := range []struct{ method, path string }{
 		{http.MethodGet, "/.well-known/oauth-authorization-server"}, {http.MethodPost, "/v1/oauth/register"},

@@ -155,7 +155,7 @@ func serveAdminReviews(t *testing.T, svc AdminReviewsService, id auth.Identity) 
 		opts = append(opts, WithAdminReviews(svc))
 	}
 
-	h, _ := NewHandler(NewServer(nil, opts...), MiddlewaresWithPause(identityAuth(id), nil)...)
+	h, _ := NewHandler(NewServer(nil, opts...), MiddlewaresWithPause(identityAuth(id), nil, verifiedStates{})...)
 	rec := call(h, http.MethodGet, "/v1/admin/reviews", "")
 
 	return rec.Code, rec.Body.Bytes()
@@ -222,7 +222,7 @@ func TestNewAdminRoutes_RefuseUserSessionAndPersonalToken(t *testing.T) {
 		{"personal token", tokenIdentity, is403},
 		{"admin session", adminSession, func(c int) bool { return c == http.StatusOK || c == http.StatusNoContent }},
 	} {
-		h, table := NewHandler(srv, MiddlewaresWithPause(identityAuth(tc.id), nil)...)
+		h, table := NewHandler(srv, MiddlewaresWithPause(identityAuth(tc.id), nil, verifiedStates{})...)
 
 		for _, r := range routes {
 			if !routeExists(table, r.Method+" "+r.Path) {

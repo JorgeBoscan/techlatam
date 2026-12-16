@@ -402,7 +402,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 2. Remaining sources, company discovery, exchange rates (F3).
 3. Apply kit, reports and privately added jobs (F13, F14, F18); URL-only MCP connection; full MCP toolset (F8).
 4. Coverage page (F9); country × role pages (F19).
-5. Monthly AI run with CV upload and service reviews (F12); Privacy center (F21); website admin area (F11), which brings its own second factor for admins.
+5. Monthly AI run with CV upload and service reviews (F12); Privacy center (F21); website admin area (F11), which brings its own second factor for admins (shipped in 1.4.0: server side, with the website screens in the same release).
    - **AC:** an admin enrols a TOTP authenticator once; every admin session requires a current code, and an admin without an enrolled factor cannot reach `/v1/admin/*` at all.
    - **AC:** the code is never sent by email — an emailed code lands in the inbox of the same Google account that just signed in, which is the same factor twice. Until this ships, the requirement is 2-Step Verification on the admin's Google account (ARCHITECTURE §16).
 6. CV tailoring on the website (F22); CV statistics (F15).
@@ -414,7 +414,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
   - item 2: the remaining sources are in. Employers seen on job boards are recorded as discovered but never fetched, and exchange rates are not built.
   - F21: "Pause my account" exists in the API, but the website doesn't offer it yet, and Consent history is not built.
 - **Not built:**
-  - the admin second factor (item 5, the TOTP ACs above), the most urgent;
+  - ~~the admin second factor (item 5, the TOTP ACs above)~~ shipped in 1.4.0;
   - country × role pages (item 4);
   - items 6, 7 and 8;
   - the F11 Sources page and company management.

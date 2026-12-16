@@ -264,5 +264,42 @@
   "burst": {
     "warning": "{count} accounts were created today, above the alert level of {threshold}.",
     "link": "See today's new accounts"
+  },
+  "secondFactor": {
+    "enrol": {
+      "title": "Set up your authenticator app",
+      "why": "Admin access needs a second step: a 6-digit code from an authenticator app on your phone.",
+      "scan": "Scan this code with your authenticator app, or type the key below.",
+      "qrLabel": "QR code to add techlatam to your authenticator app",
+      "keyLabel": "Key",
+      "copy": "Copy key",
+      "copied": "Key copied",
+      "submit": "Confirm and turn on",
+      "preparing": "Preparing your key…",
+      "loadError": "We couldn't prepare your key. Check your connection and try again."
+    },
+    "code": {
+      "title": "Enter your code",
+      "why": "Open your authenticator app and type the 6-digit code it shows for techlatam.",
+      "submit": "Continue"
+    },
+    "field": {
+      "label": "6-digit code",
+      "hint": "The code changes every 30 seconds."
+    },
+    "locked": {
+      "title": "Codes are paused",
+      "body": "Too many wrong codes in a row. Try again after {time}."
+    },
+    "unavailable": {
+      "title": "We couldn't check your access",
+      "body": "We couldn't confirm your admin sign-in step. Check your connection and try again."
+    },
+    "error": {
+      "invalid": "That code didn't work. Check your app and try again.",
+      "short": "Enter the 6 digits from your app.",
+      "network": "We couldn't reach the server. Your code is still here: try again.",
+      "retry": "Try again"
+    }
   }
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
@@ -61,7 +62,7 @@ func TestMetricsOptions_BuildsAndRefusesAZeroAIBudget(t *testing.T) {
 func TestApiHandler_PauseAnswers503ExceptHealthAndTheWayBack(t *testing.T) {
 	admin := auth.Identity{Subject: "a", Method: auth.MethodSession, Admin: true, Status: auth.StatusActive}
 	paused := func(context.Context) bool { return true }
-	h := apiHandler(nil, identityMiddleware(&admin), paused)
+	h := apiHandler(nil, identityMiddleware(&admin), paused, httpapi.WithSecondFactor(verifiedFactor{}))
 	for _, tc := range []struct {
 		method, path string
 		want         int
@@ -126,6 +127,8 @@ func TestRun_PausedByTheActiveSettings(t *testing.T) {
 
 	port, _, stop := startForAuth(t, map[string]string{"DATABASE_URL": testDB})
 	_ = waitForHealth(t, port).Body.Close()
+	// The way to present the code stays open while paused: an unverified admin could not reach the overview otherwise.
+	verifyDevAdmin(t, port)
 	for _, tc := range []struct {
 		path, bearer string
 		want         int

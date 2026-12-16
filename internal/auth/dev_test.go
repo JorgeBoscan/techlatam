@@ -59,3 +59,14 @@ func TestDevAdminIsAdminUserIsNot(t *testing.T) {
 		t.Fatal("dev-user is admin")
 	}
 }
+
+// Admin tier (FULL): a dev token has one fixed session id, different for each of the two dev identities.
+func TestDevVerifierGivesAFixedSessionID(t *testing.T) {
+	a1, _ := DevVerifier{}.Verify(context.Background(), "dev-admin")
+	a2, _ := DevVerifier{}.Verify(context.Background(), "dev-admin")
+	u, _ := DevVerifier{}.Verify(context.Background(), "dev-user")
+
+	if a1.SessionID == "" || a1.SessionID != a2.SessionID || a1.SessionID == u.SessionID {
+		t.Fatalf("session ids: admin %q then %q, user %q", a1.SessionID, a2.SessionID, u.SessionID)
+	}
+}

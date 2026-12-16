@@ -7,6 +7,9 @@ const (
 	// The dev identities' subject, user name and external id are all the same text.
 	devAdminName = "dev:admin"
 	devUserName  = "dev:user"
+	// A dev token is one fixed sign-in session each.
+	devAdminSession = "dev-session:admin"
+	devUserSession  = "dev-session:user"
 
 	DevAdminEmail = "dev-admin@example.test"
 	DevUserEmail  = "dev-user@example.test"
@@ -24,6 +27,7 @@ func (DevVerifier) Verify(_ context.Context, bearer string) (Claims, error) {
 			Subject:       devAdminName,
 			Username:      devAdminName,
 			ExternalID:    devAdminName,
+			SessionID:     devAdminSession,
 			Email:         DevAdminEmail,
 			EmailVerified: true,
 		}, nil
@@ -32,6 +36,7 @@ func (DevVerifier) Verify(_ context.Context, bearer string) (Claims, error) {
 			Subject:       devUserName,
 			Username:      devUserName,
 			ExternalID:    devUserName,
+			SessionID:     devUserSession,
 			Email:         DevUserEmail,
 			EmailVerified: true,
 		}, nil

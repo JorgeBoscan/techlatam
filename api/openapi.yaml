@@ -701,7 +701,39 @@ components:
               description: >-
                 A profile exists and holds every field of the required set
                 (`x-required-profile` in `schemas/mcp/set_profile.input.json`).
+        # The admin's second factor (TOTP) state for this sign-in session. Present only for an admin session, so the
+        # admin area can show the right screen without trying an admin call.
+        admin_second_factor: { $ref: '#/components/schemas/AdminSecondFactor' }
       x-provisional: true
+
+    AdminSecondFactor:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [none, pending, required, verified, locked]
+          description: >-
+            `none`: no factor (enrol); `pending`: a secret was issued and not yet confirmed; `required`: enrolled, this
+            session has not presented a current code; `verified`: this session did (for at most 12 hours); `locked`:
+            five wrong codes in a row, codes are refused until `locked_until`.
+        locked_until: { type: string, format: date-time, description: Present only when `state` is `locked`. }
+
+    SecondFactorCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, pattern: '^[0-9]{6}$', description: The 6-digit code the authenticator app shows. }
+
+    SecondFactorEnrolment:
+      type: object
+      additionalProperties: false
+      required: [secret, otpauth_uri]
+      properties:
+        secret: { type: string, description: The new secret, base32 without padding, to type into an authenticator app. }
+        otpauth_uri: { type: string, description: The same secret as an otpauth:// address, for the QR code. }
 
     PersonalToken:
       type: object
@@ -1132,6 +1164,12 @@ components:
         `POST /v1/admin/users/{id}/ban` the code `cannot_ban_admin` means the
         target is the caller or an admin) or
         `account_inactive` (a paused or deleted account).
+        On every /v1/admin/* route except the three `/v1/admin/second-factor/*`
+        ones, an admin session is also refused until its second factor is
+        proved (decided by the server on every call): `second_factor_enrolment_required`
+        (no confirmed factor yet: enrol first) or `second_factor_required`
+        (enrolled, but this sign-in session has not presented a current code, or is
+        locked after wrong codes).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -2378,6 +2416,115 @@ paths:
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   # ─── 5. admin (F11) ───────────────────────────────────────────────────────
+  /v1/admin/second-factor/enrol:
+    post:
+      tags: [admin]
+      operationId: adminSecondFactorEnrol
+      summary: >-
+        Start (or restart) enrolment of the admin's second factor: a new secret, as text and as an otpauth address
+        for a QR code. The factor is inactive until confirmed. Restarting replaces a pending secret and keeps the
+        wrong-code count and any lock. Admin session only; allowed before the factor check. Writes admin_audit
+        (`second_factor.enrol_start`); the secret is never logged or audited.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '200':
+          description: The new pending secret. Shown once; the server keeps it only encrypted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecondFactorEnrolment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: The admin already has an active factor (`error.code` `second_factor_already_enrolled`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/second-factor/confirm:
+    post:
+      tags: [admin]
+      operationId: adminSecondFactorConfirm
+      summary: >-
+        Confirm enrolment with a current code for the pending secret: the factor becomes active and this sign-in
+        session is verified. Admin session only; allowed before the factor check. Writes admin_audit.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SecondFactorCode' }
+      responses:
+        '204': { description: The factor is active and this session is verified. }
+        '400':
+          description: >-
+            `error.code` `invalid_code`: the code is wrong, already used or out of the time window (one answer, no
+            hint which), or the sign-in token carries no session id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: There is no pending enrolment to confirm (`error.code` `second_factor_not_pending`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: >-
+            Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry
+            after `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds until the lock lifts.
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/second-factor/verify:
+    post:
+      tags: [admin]
+      operationId: adminSecondFactorVerify
+      summary: >-
+        Present a current code for this sign-in session: admin features then answer for it, for at most 12 hours.
+        Admin session only; allowed before the factor check. Writes admin_audit on a wrong code and on a lockout.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SecondFactorCode' }
+      responses:
+        '204': { description: This session is verified for up to 12 hours. }
+        '400':
+          description: >-
+            `error.code` `invalid_code`: the code is wrong, already used or out of the time window (one answer, no
+            hint which), or the sign-in token carries no session id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: The admin has no active factor (`error.code` `second_factor_enrolment_required`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: >-
+            Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry
+            after `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds until the lock lifts.
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
   /v1/admin/users:
     get:
       tags: [admin]

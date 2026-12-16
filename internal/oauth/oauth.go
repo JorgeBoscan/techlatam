@@ -90,6 +90,8 @@ type Service struct {
 	q   *store.Queries
 	cfg Config
 	now func() time.Time
+	// factors reads the approving admin's second-factor state. Nil: an approval is never recorded as verified.
+	factors auth.FactorStates
 }
 
 // DB is what the service needs from the database; *pgxpool.Pool implements it.
@@ -139,6 +141,29 @@ func New(db DB, cfg Config) *Service {
 	cfg.SiteURL = strings.TrimRight(cfg.SiteURL, "/")
 
 	return &Service{db: db, q: store.New(db), cfg: cfg, now: time.Now}
+}
+
+// WithSecondFactor sets where Approve reads the approving admin's second-factor state, so an approval from a
+// code-verified website session is recorded as such. Without it no approval is.
+func (s *Service) WithSecondFactor(f auth.FactorStates) *Service {
+	s.factors = f
+
+	return s
+}
+
+// secondFactorVerified is whether who is an admin whose website session has presented a current code right now. A
+// state that cannot be read is an error, never a yes.
+func (s *Service) secondFactorVerified(ctx context.Context, who auth.Identity) (bool, error) {
+	if !who.Admin || s.factors == nil {
+		return false, nil
+	}
+
+	st, err := s.factors.State(ctx, who.UserID, who.SessionID)
+	if err != nil {
+		return false, fmt.Errorf("oauth: second-factor state: %w", err)
+	}
+
+	return st.State == auth.FactorVerified, nil
 }
 
 // Issuer is the authorization server's identifier: API_URL without a trailing slash.
@@ -434,11 +459,16 @@ func (s *Service) Approve(ctx context.Context, id uuid.UUID, who auth.Identity) 
 		return "", err
 	}
 
+	verified, err := s.secondFactorVerified(ctx, who)
+	if err != nil {
+		return "", err
+	}
+
 	now := s.now()
 
 	row, err := s.q.ApproveOAuthRequest(ctx, store.ApproveOAuthRequestParams{
 		ID: pgUUID(id), UserID: pgUUID(who.UserID), CodeHash: text(auth.HashToken(code)),
-		CodeExpiresAt: ts(now.Add(s.cfg.CodeTTL)), ExpiresAt: ts(now),
+		CodeExpiresAt: ts(now.Add(s.cfg.CodeTTL)), ExpiresAt: ts(now), SecondFactorVerified: verified,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound

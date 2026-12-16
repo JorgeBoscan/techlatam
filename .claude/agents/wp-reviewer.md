@@ -3,7 +3,7 @@ name: wp-reviewer
 description: Reviews one implemented Spec Kitty work package against its acceptance criteria and the repo rules, and returns APPROVE or CHANGES with numbered feedback. Read-only. Spawned by the orchestrate skill; not for direct use.
 model: opus
 effort: high
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, mcp__codegraph__codegraph_explore
 ---
 You review one work package (WP). You didn't write it; judge it only against what it was supposed to do.
 

@@ -682,6 +682,36 @@ never creates or reads either parameter. Dev may read the OpenRouter key; prod m
    When `ai.model`, its maker or its allowed hosts change, edit the policy in the same release and raise the model's
    consent text version, so every user consents again (spec FR-002).
 
+### admin-totp (1.4.0): the admin second factor (sealing key by parameter)
+
+Every `/v1/admin/*` call now needs an enrolled TOTP factor and a session that presented a current code. Each admin's TOTP
+secret is stored only encrypted (AES-256-GCM); the key is one SecureString per environment that the API reads **by
+parameter**, like the AI secrets: the environment holds only its ARN (`ADMIN_TOTP_KEY_PARAMETER`), never a value, and
+Terraform never creates or reads the parameter. **The API refuses to start without it**, so store it before applying.
+
+1. **Store the key, dev first, then prod, before applying.** The base64 of 32 random bytes, made on the spot so no one sees it:
+
+   ```
+   aws ssm put-parameter --name /techlatam/<env>/admin_totp_key --type SecureString \
+     --value "$(openssl rand -base64 32)"
+   ```
+
+2. Apply `dev`, then `prod`, with `tf-apply.sh`. The plan in each root must show only an in-place update of the api role's
+   policy (and of the airank role's, which reads the same parameter list) with the new parameter, and of
+   `aws_lambda_function.api` (and airank: new `ADMIN_TOTP_KEY_PARAMETER`). Anything replaced (`-/+`) or any other
+   resource means stop.
+3. After the deploy, each admin signs in, sees the enrolment card, scans the QR code and confirms with a code. Before that
+   every admin page answers "set up your authenticator app". Test it on dev first (enrol, verify, sign in again and be
+   asked for a code, reset) with the HTTP status of each request, before prod.
+4. **A lost phone: the maintainer resets the factor** with `admin reset-totp <email>` (the admin CLI, against that
+   environment's database). It deletes the factor and every verified session of that admin and writes `admin_audit` with
+   the operator as actor; the admin enrols again at their next visit. Nothing else resets a factor: no email, recovery
+   code or web route. Until the admin enrols again, **whoever holds their Google session can enrol first**, so the Google
+   account's 2-Step Verification stays required.
+5. **Rotating the key makes every enrolled admin enrol again** (their sealed secrets no longer open): put the new value
+   with `--overwrite`, restart the functions, then run `admin reset-totp <email>` for each admin. Rotate only on suspicion
+   of a leak.
+
 ## Undo
 
 | Step | How to undo |

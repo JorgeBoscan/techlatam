@@ -30,6 +30,10 @@ type Claims struct {
 	Email         string
 	EmailVerified bool
 	Groups        []string
+	// SessionID is the sign-in session the token belongs to (the ID token's origin_jti): the same across silent
+	// renewals, new on every sign-in. The admin second factor binds to it. Empty when the token has none, and a token
+	// without one can never be verified. Never logged or stored as is.
+	SessionID string
 }
 
 // Verifier turns a bearer token into claims, or an error wrapping

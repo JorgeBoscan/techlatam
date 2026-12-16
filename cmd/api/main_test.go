@@ -125,6 +125,7 @@ func setEnv(t *testing.T, vars map[string]string) {
 	t.Helper()
 	clearEnv(t)
 	t.Setenv("AUTH_MODE", config.AuthModeDev)
+	t.Setenv("ADMIN_TOTP_KEY", testAdminKey)
 	t.Setenv("PROFILE_CV_COOLDOWN_DAYS", "30")
 	t.Setenv("PROFILE_CORRECTION_WINDOW_HOURS", "24")
 	t.Setenv("AI_MONTHLY_BUDGET_USD", "3")
@@ -351,7 +352,7 @@ func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 		"PROFILE_CV_COOLDOWN_DAYS": "30", "PROFILE_CORRECTION_WINDOW_HOURS": "24",
 		"AI_MONTHLY_BUDGET_USD": "3", "COST_CEILING_USD": "10", "COST_ALERT_USD": "5",
 		"SITE_URL": "https://site.example.test", "API_URL": "https://api.example.test",
-		"MCP_URL": "https://mcp.example.test/mcp",
+		"MCP_URL": "https://mcp.example.test/mcp", "ADMIN_TOTP_KEY_PARAMETER": "/t/admin_totp_key",
 	}
 	if err := apiEnv(t, good); err != nil {
 		t.Fatalf("Load() = %v with only the AWS settings, want nil (the API must not need anything else)", err)
@@ -360,6 +361,7 @@ func TestRequiredSettings_AreExactlyWhatTheAPIUses(t *testing.T) {
 		"LOG_LEVEL", "API_PORT", "AUTH_MODE", "DATABASE_URL_PARAMETER",
 		"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS",
 		"AI_MONTHLY_BUDGET_USD", "COST_CEILING_USD", "COST_ALERT_USD", "SITE_URL", "API_URL", "MCP_URL",
+		"ADMIN_TOTP_KEY_PARAMETER",
 	} {
 		m := map[string]string{}
 		for k, v := range good {

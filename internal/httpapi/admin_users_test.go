@@ -47,7 +47,7 @@ func newUsersAPI(t *testing.T, perMinute int) *usersAPI {
 		queries(pool),
 		WithAdminUsers(svc, AdminUsersLimits{SuggestLimit: 10, SuggestPerMinute: perMinute}),
 	)
-	h, _ := NewHandler(srv, MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil)...)
+	h, _ := NewHandler(srv, MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil, verifiedStates{})...)
 
 	return &usersAPI{t: t, pool: pool, h: h, signer: signer}
 }

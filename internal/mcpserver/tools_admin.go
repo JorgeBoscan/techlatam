@@ -74,29 +74,45 @@ type sampleOut struct {
 
 type termsReader struct{ pool *pgxpool.Pool }
 
+// AdminAccount is what the admin rule reads about an OAuth connection and its owner, in one read.
+type AdminAccount struct {
+	// Email is the owner's stored email.
+	Email string
+	// FactorConfirmed is whether the owner still has a confirmed second factor (a maintainer reset removes it).
+	FactorConfirmed bool
+	// GrantVerified is whether this connection was approved from a website session that had presented a current code.
+	GrantVerified bool
+}
+
 // AdminToolNames lists the tools only the admin server registers. They are not in ToolNames.
 func AdminToolNames() []string { return []string{ToolListUnknownTerms} }
 
 // AdminOnOAuth builds Config.IsAdmin: true only for an active account connected by OAuth (never a personal access
-// token) whose stored email the admin source accepts right now. A users row exists only for a verified email, so
-// the claims say so. Any failure answers false; the log never holds the email.
+// token) whose stored email the admin source accepts right now, whose connection was approved from a code-verified
+// website session, and who still has a confirmed second factor. An MCP client has nowhere to type a code, so the factor
+// is proved at approval and re-checked on every call. A users row exists only for a verified email, so the claims say
+// so. Any failure answers false; the log never holds the email.
 func AdminOnOAuth(
 	admins auth.AdminSource,
-	email func(ctx context.Context, userID uuid.UUID) (string, error),
+	account func(ctx context.Context, id auth.Identity) (AdminAccount, error),
 ) func(ctx context.Context, id auth.Identity) bool {
 	return func(ctx context.Context, id auth.Identity) bool {
-		if admins == nil || email == nil || !id.OAuth || id.Status != auth.StatusActive || id.UserID == uuid.Nil {
+		if admins == nil || account == nil || !id.OAuth || id.Status != auth.StatusActive || id.UserID == uuid.Nil {
 			return false
 		}
 
-		address, err := email(ctx, id.UserID)
+		acct, err := account(ctx, id)
 		if err != nil {
 			slog.ErrorContext(ctx, "mcp admin check: reading the account failed", "err", err)
 
 			return false
 		}
 
-		ok, err := admins.IsAdmin(ctx, auth.Claims{Email: address, EmailVerified: true})
+		if !acct.GrantVerified || !acct.FactorConfirmed {
+			return false
+		}
+
+		ok, err := admins.IsAdmin(ctx, auth.Claims{Email: acct.Email, EmailVerified: true})
 		if err != nil {
 			slog.ErrorContext(ctx, "mcp admin check failed", "err", err)
 

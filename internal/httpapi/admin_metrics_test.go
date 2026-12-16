@@ -60,8 +60,8 @@ func newMetricsRig(t *testing.T, spend metrics.SpendSource) metricsRig {
 	}
 
 	srv := func() *Server { return NewServer(q, WithAdminMetrics(svc)) }
-	session, _ := NewHandler(srv(), MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil)...)
-	token, _ := NewHandler(srv(), MiddlewaresWithPause(identityAuth(tokenIdentity), nil)...)
+	session, _ := NewHandler(srv(), MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil, verifiedStates{})...)
+	token, _ := NewHandler(srv(), MiddlewaresWithPause(identityAuth(tokenIdentity), nil, verifiedStates{})...)
 
 	return metricsRig{pool: pool, session: session, token: token}
 }
@@ -453,7 +453,7 @@ func TestAdminMetrics_SignupsTodayAndTheBurstThreshold(t *testing.T) {
 
 	h, _ := NewHandler(
 		NewServer(q, WithAdminMetrics(svc)),
-		MiddlewaresWithPause(realAuth(m.pool, auth.Uncapped{}), nil)...)
+		MiddlewaresWithPause(realAuth(m.pool, auth.Uncapped{}), nil, verifiedStates{})...)
 
 	const midnight = `date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
 

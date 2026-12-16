@@ -43,10 +43,12 @@ type recordingTerms struct {
 	err   error
 }
 
-// adminEmails is the email an account id has, and how often it was asked for.
+// adminEmails is the email an account id has, and how often it was asked for. Every account has a confirmed second
+// factor and every connection a verified grant, unless the test turns that off (factorOff, grantOff).
 type adminEmails struct {
-	byUser map[uuid.UUID]string
-	reads  atomic.Int32
+	byUser              map[uuid.UUID]string
+	reads               atomic.Int32
+	factorOff, grantOff atomic.Bool
 }
 
 // adminRig serves the real handler with the real admin rule over fake identities and a fake terms service.
@@ -86,14 +88,14 @@ func oneTerm() []UnknownTerm {
 	}
 }
 
-func (e *adminEmails) read(_ context.Context, id uuid.UUID) (string, error) {
+func (e *adminEmails) account(_ context.Context, id auth.Identity) (AdminAccount, error) {
 	e.reads.Add(1)
 
-	if addr, ok := e.byUser[id]; ok {
-		return addr, nil
+	if addr, ok := e.byUser[id.UserID]; ok {
+		return AdminAccount{Email: addr, FactorConfirmed: !e.factorOff.Load(), GrantVerified: !e.grantOff.Load()}, nil
 	}
 
-	return "", errors.New("no such account")
+	return AdminAccount{}, errors.New("no such account")
 }
 
 func newAdminRig(t *testing.T) *adminRig {
@@ -120,7 +122,7 @@ func newAdminRig(t *testing.T) *adminRig {
 
 	cfg := Config{
 		Name: "t", Version: "0", Services: &Services{Schemas: v, AdminTerms: r.terms},
-		IsAdmin: AdminOnOAuth(auth.NewEmailAdmins(adminEmail), r.emails.read),
+		IsAdmin: AdminOnOAuth(auth.NewEmailAdmins(adminEmail), r.emails.account),
 	}
 
 	srv := httptest.NewServer(Authenticate("aws", verifier, New(cfg)))
@@ -384,7 +386,7 @@ func TestAdminOnOAuth(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			e := &adminEmails{byUser: tc.emails}
 
-			if got := AdminOnOAuth(admins, e.read)(context.Background(), tc.id); got != tc.want {
+			if got := AdminOnOAuth(admins, e.account)(context.Background(), tc.id); got != tc.want {
 				t.Errorf("AdminOnOAuth = %v, want %v", got, tc.want)
 			}
 
@@ -399,12 +401,80 @@ func TestAdminOnOAuth_AdminSourceFailureAndNilSourceAreNotAdmin(t *testing.T) {
 	id := auth.Identity{UserID: adminUser, OAuth: true, Status: auth.StatusActive}
 	e := &adminEmails{byUser: map[uuid.UUID]string{adminUser: adminEmail}}
 
-	if AdminOnOAuth(failingAdmins{}, e.read)(context.Background(), id) {
+	if AdminOnOAuth(failingAdmins{}, e.account)(context.Background(), id) {
 		t.Error("an admin source that failed said yes")
 	}
 
-	if AdminOnOAuth(nil, e.read)(context.Background(), id) {
+	if AdminOnOAuth(nil, e.account)(context.Background(), id) {
 		t.Error("no admin source said yes")
+	}
+}
+
+// Admin tier (FULL): FR-012 / D2. The admin tool needs the connection's grant (approved from a code-verified session)
+// AND a confirmed factor, each read on the check itself, one read per check.
+func TestAdminOnOAuth_NeedsTheGrantAndAConfirmedFactor(t *testing.T) {
+	admins := auth.NewEmailAdmins(adminEmail)
+	id := auth.Identity{UserID: adminUser, OAuth: true, Status: auth.StatusActive}
+
+	for _, tc := range []struct {
+		name                string
+		factorOff, grantOff bool
+		want                bool
+	}{
+		{"grant and factor", false, false, true},
+		{"no grant (approved without a code, or before 1.4.0)", false, true, false},
+		{"no confirmed factor (reset)", true, false, false},
+		{"neither", true, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := &adminEmails{byUser: map[uuid.UUID]string{adminUser: adminEmail}}
+			e.factorOff.Store(tc.factorOff)
+			e.grantOff.Store(tc.grantOff)
+
+			if got := AdminOnOAuth(admins, e.account)(context.Background(), id); got != tc.want {
+				t.Errorf("AdminOnOAuth = %v, want %v", got, tc.want)
+			}
+
+			if got := e.reads.Load(); got != 1 {
+				t.Errorf("the account was read %d times, want 1", got)
+			}
+		})
+	}
+}
+
+// Admin tier (FULL): FR-012. Over the wire: a connection without the grant sees the user tools only and its call is
+// refused; resetting the factor takes the tool away on the very next request.
+func TestListUnknownTerms_GateFollowsTheGrantAndTheFactorOnEveryCall(t *testing.T) {
+	r := newAdminRig(t)
+	s := connectAs(t, r.url, "admin-oauth")
+
+	if !slices.Contains(toolNamesOf(t, s), ToolListUnknownTerms) {
+		t.Fatal("a granted admin with a factor must see the tool")
+	}
+
+	r.emails.grantOff.Store(true)
+
+	if names := toolNamesOf(t, s); slices.Contains(names, ToolListUnknownTerms) {
+		t.Errorf("a connection without the grant lists %v", names)
+	}
+
+	if answer, data := attempt(t, s); data {
+		t.Errorf("a connection without the grant got data: %s", answer)
+	}
+
+	r.emails.grantOff.Store(false)
+	r.emails.factorOff.Store(true) // the maintainer reset the factor
+
+	if answer, data := attempt(t, s); data {
+		t.Errorf("a call after the factor reset got data: %s", answer)
+	}
+
+	if names := toolNamesOf(t, s); slices.Contains(names, ToolListUnknownTerms) {
+		t.Errorf("after the reset the admin tool is still listed: %v", names)
+	}
+
+	if got := r.terms.calls.Load(); got != 0 {
+		t.Errorf("the service was reached %d times, want 0", got)
 	}
 }
 

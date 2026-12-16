@@ -182,10 +182,11 @@ func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	_ = t.q.TouchToken(ctx, row.ID)
 
 	return Identity{
-		UserID: toUUID(row.UserID),
-		Method: MethodPersonalToken,
-		Admin:  false,
-		OAuth:  row.ClientID.Valid,
-		Status: status,
+		UserID:  toUUID(row.UserID),
+		TokenID: toUUID(row.ID),
+		Method:  MethodPersonalToken,
+		Admin:   false,
+		OAuth:   row.ClientID.Valid,
+		Status:  status,
 	}, nil
 }

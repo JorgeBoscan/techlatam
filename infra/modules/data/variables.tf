@@ -65,6 +65,12 @@ variable "model_provider_api_key_parameter_name" {
   default     = null
 }
 
+variable "admin_totp_key_parameter_name" {
+  type        = string
+  description = "SSM parameter name holding the admin second-factor key (the AES-256 key that seals each admin's TOTP secret, admin-totp 1.4.0). Stored by hand, never by Terraform. Null adopts the documented default, /techlatam/<env>/admin_totp_key."
+  default     = null
+}
+
 variable "ai_subject_key_secret_parameter_name" {
   type        = string
   description = "SSM parameter name holding the AI subject-key secret (the HMAC key that counts AI runs per person, v0-42). Stored by hand, never by Terraform. Null adopts the documented default, /techlatam/<env>/ai_subject_key_secret."

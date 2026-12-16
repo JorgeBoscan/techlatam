@@ -38,6 +38,11 @@ type Identity struct {
 	// ExternalID is the person's id at the sign-in provider (Claims.ExternalID); only set for sessions. Use it only
 	// to make the AI run's subject key, never to log or store.
 	ExternalID string
+	// SessionID is the sign-in session id (Claims.SessionID); only set for sessions. The admin guard keys the second
+	// factor on it. Never log it.
+	SessionID string
+	// TokenID is the api_tokens row of a token identity (personal token or OAuth connection); empty for sessions.
+	TokenID uuid.UUID
 	// Deleted is true only on DELETE /v1/me for an account that is already gone but whose sign-in token is still
 	// valid: the caller is retrying a deletion whose identity step failed. UserID is empty then.
 	Deleted bool
@@ -51,11 +56,12 @@ type Identity struct {
 // ctxKey is unexported so no other package can forge an identity.
 type ctxKey struct{}
 
-// WithIdentity stores id in the context. Admin is cleared unless the identity
-// came from a session, so a personal token can never be admin.
+// WithIdentity stores id in the context. Admin and SessionID are cleared unless the identity came from a session, so a
+// personal token can never be admin or borrow a session's verification.
 func WithIdentity(ctx context.Context, id Identity) context.Context {
 	if id.Method != MethodSession {
 		id.Admin = false
+		id.SessionID = ""
 	}
 
 	return context.WithValue(ctx, ctxKey{}, id)

@@ -46,7 +46,9 @@ func grantRequest(t *testing.T, svc AIGrantService, method, body string) *httpte
 		opts = append(opts, WithAIGrants(svc))
 	}
 
-	h, _ := NewHandler(NewServer(nil, opts...), MiddlewaresWithPause(identityAuth(adminSession), nil)...)
+	h, _ := NewHandler(
+		NewServer(nil, opts...),
+		MiddlewaresWithPause(identityAuth(adminSession), nil, verifiedStates{})...)
 	req := httptest.NewRequestWithContext(
 		context.Background(), method, "/v1/admin/users/"+uuid.Nil.String()+"/ai-grant", strings.NewReader(body),
 	)

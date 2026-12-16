@@ -38,7 +38,7 @@ func tokenUser(t *testing.T, pool *pgxpool.Pool, status string) uuid.UUID {
 
 // adminStatus is what RequireAdmin answers for id.
 func adminStatus(id Identity) int {
-	h := RequireAdmin(
+	h := NewAdminGuard(verified)(
 		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
 	)
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/admin/users", nil)

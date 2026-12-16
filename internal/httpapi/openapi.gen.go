@@ -197,6 +197,33 @@ func (e AdminReportGroupStatus) Valid() bool {
 	}
 }
 
+// Defines values for AdminSecondFactorState.
+const (
+	AdminSecondFactorStateLocked   AdminSecondFactorState = "locked"
+	AdminSecondFactorStateNone     AdminSecondFactorState = "none"
+	AdminSecondFactorStatePending  AdminSecondFactorState = "pending"
+	AdminSecondFactorStateRequired AdminSecondFactorState = "required"
+	AdminSecondFactorStateVerified AdminSecondFactorState = "verified"
+)
+
+// Valid indicates whether the value is a known member of the AdminSecondFactorState enum.
+func (e AdminSecondFactorState) Valid() bool {
+	switch e {
+	case AdminSecondFactorStateLocked:
+		return true
+	case AdminSecondFactorStateNone:
+		return true
+	case AdminSecondFactorStatePending:
+		return true
+	case AdminSecondFactorStateRequired:
+		return true
+	case AdminSecondFactorStateVerified:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminUserRowStatus.
 const (
 	AdminUserRowStatusActive   AdminUserRowStatus = "active"
@@ -1263,6 +1290,18 @@ type AdminReviewsAverage struct {
 	Count   int     `json:"count"`
 }
 
+// AdminSecondFactor defines model for AdminSecondFactor.
+type AdminSecondFactor struct {
+	// LockedUntil Present only when `state` is `locked`.
+	LockedUntil *time.Time `json:"locked_until,omitempty"`
+
+	// State `none`: no factor (enrol); `pending`: a secret was issued and not yet confirmed; `required`: enrolled, this session has not presented a current code; `verified`: this session did (for at most 12 hours); `locked`: five wrong codes in a row, codes are refused until `locked_until`.
+	State AdminSecondFactorState `json:"state"`
+}
+
+// AdminSecondFactorState `none`: no factor (enrol); `pending`: a secret was issued and not yet confirmed; `required`: enrolled, this session has not presented a current code; `verified`: this session did (for at most 12 hours); `locked`: five wrong codes in a row, codes are refused until `locked_until`.
+type AdminSecondFactorState string
+
 // AdminSourceRun defines model for AdminSourceRun.
 type AdminSourceRun struct {
 	// FinishedAt When the source's own part of the last run finished; null while it is running.
@@ -1697,6 +1736,21 @@ type ReportResolve struct {
 // ReportResolveOutcome defines model for ReportResolve.Outcome.
 type ReportResolveOutcome string
 
+// SecondFactorCode defines model for SecondFactorCode.
+type SecondFactorCode struct {
+	// Code The 6-digit code the authenticator app shows.
+	Code string `json:"code"`
+}
+
+// SecondFactorEnrolment defines model for SecondFactorEnrolment.
+type SecondFactorEnrolment struct {
+	// OtpauthUri The same secret as an otpauth:// address
+	OtpauthUri string `json:"otpauth_uri"`
+
+	// Secret The new secret
+	Secret string `json:"secret"`
+}
+
 // ServiceReviewRequest defines model for ServiceReviewRequest.
 type ServiceReviewRequest struct {
 	Comment *string `json:"comment,omitempty"`
@@ -1718,9 +1772,10 @@ type ServiceReviewStateState string
 
 // Session The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values.
 type Session struct {
-	Email  openapi_types.Email `json:"email"`
-	Id     openapi_types.UUID  `json:"id"`
-	Locale SessionLocale       `json:"locale"`
+	AdminSecondFactor *AdminSecondFactor  `json:"admin_second_factor,omitempty"`
+	Email             openapi_types.Email `json:"email"`
+	Id                openapi_types.UUID  `json:"id"`
+	Locale            SessionLocale       `json:"locale"`
 
 	// Onboarding What the account holds, so the website derives onboarding completeness from the server rather than a local flag (data-model.md, Onboarding).
 	Onboarding struct {
@@ -2006,6 +2061,12 @@ type OauthTokenFormdataBody struct {
 // AdminResolveReportsJSONRequestBody defines body for AdminResolveReports for application/json ContentType.
 type AdminResolveReportsJSONRequestBody = ReportResolve
 
+// AdminSecondFactorConfirmJSONRequestBody defines body for AdminSecondFactorConfirm for application/json ContentType.
+type AdminSecondFactorConfirmJSONRequestBody = SecondFactorCode
+
+// AdminSecondFactorVerifyJSONRequestBody defines body for AdminSecondFactorVerify for application/json ContentType.
+type AdminSecondFactorVerifyJSONRequestBody = SecondFactorCode
+
 // AdminRevokeAIRunJSONRequestBody defines body for AdminRevokeAIRun for application/json ContentType.
 type AdminRevokeAIRunJSONRequestBody = AdminAIGrantRequest
 
@@ -2077,6 +2138,15 @@ type ServerInterface interface {
 	// GetAdminReviews Service reviews for admins: average and count (all time and this month), the share with a comment, the stars distribution and the newest 20 comments. Aggregates only, never who wrote one. Read-only, so no admin_audit row.
 	// (GET /v1/admin/reviews)
 	GetAdminReviews(w http.ResponseWriter, r *http.Request)
+	// AdminSecondFactorConfirm Confirm enrolment with a current code for the pending secret: the factor becomes active and this sign-in session is verified. Admin session only; allowed before the factor check. Writes admin_audit.
+	// (POST /v1/admin/second-factor/confirm)
+	AdminSecondFactorConfirm(w http.ResponseWriter, r *http.Request)
+	// AdminSecondFactorEnrol Start (or restart) enrolment of the admin's second factor: a new secret, as text and as an otpauth address for a QR code. The factor is inactive until confirmed. Restarting replaces a pending secret and keeps the wrong-code count and any lock. Admin session only; allowed before the factor check. Writes admin_audit (`second_factor.enrol_start`); the secret is never logged or audited.
+	// (POST /v1/admin/second-factor/enrol)
+	AdminSecondFactorEnrol(w http.ResponseWriter, r *http.Request)
+	// AdminSecondFactorVerify Present a current code for this sign-in session: admin features then answer for it, for at most 12 hours. Admin session only; allowed before the factor check. Writes admin_audit on a wrong code and on a lockout.
+	// (POST /v1/admin/second-factor/verify)
+	AdminSecondFactorVerify(w http.ResponseWriter, r *http.Request)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(w http.ResponseWriter, r *http.Request)
@@ -2329,6 +2399,48 @@ func (siw *ServerInterfaceWrapper) GetAdminReviews(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminReviews(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminSecondFactorConfirm operation middleware
+func (siw *ServerInterfaceWrapper) AdminSecondFactorConfirm(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminSecondFactorConfirm(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminSecondFactorEnrol operation middleware
+func (siw *ServerInterfaceWrapper) AdminSecondFactorEnrol(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminSecondFactorEnrol(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminSecondFactorVerify operation middleware
+func (siw *ServerInterfaceWrapper) AdminSecondFactorVerify(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminSecondFactorVerify(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3756,6 +3868,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai-run/{id}/review", wrapper.GetAIRunReview)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ai-run/{id}/review", wrapper.PutAIRunReview)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ai-run/{id}/review/dismiss", wrapper.DismissAIRunReview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/second-factor/enrol", wrapper.AdminSecondFactorEnrol)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/second-factor/confirm", wrapper.AdminSecondFactorConfirm)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/second-factor/verify", wrapper.AdminSecondFactorVerify)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users/suggest", wrapper.AdminSuggestUserEmails)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/ban", wrapper.AdminBanUser)
@@ -4221,6 +4336,342 @@ type GetAdminReviews503JSONResponse struct {
 }
 
 func (response GetAdminReviews503JSONResponse) VisitGetAdminReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorConfirmRequestObject struct {
+	Body *AdminSecondFactorConfirmJSONRequestBody
+}
+
+type AdminSecondFactorConfirmResponseObject interface {
+	VisitAdminSecondFactorConfirmResponse(w http.ResponseWriter) error
+}
+
+type AdminSecondFactorConfirm204Response struct {
+}
+
+func (response AdminSecondFactorConfirm204Response) VisitAdminSecondFactorConfirmResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminSecondFactorConfirm400JSONResponse Error
+
+func (response AdminSecondFactorConfirm400JSONResponse) VisitAdminSecondFactorConfirmResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorConfirm401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminSecondFactorConfirm401JSONResponse) VisitAdminSecondFactorConfirmResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorConfirm403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminSecondFactorConfirm403JSONResponse) VisitAdminSecondFactorConfirmResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorConfirm409JSONResponse Error
+
+func (response AdminSecondFactorConfirm409JSONResponse) VisitAdminSecondFactorConfirmResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorConfirm429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type AdminSecondFactorConfirm429JSONResponse struct {
+	Body    Error
+	Headers AdminSecondFactorConfirm429ResponseHeaders
+}
+
+func (response AdminSecondFactorConfirm429JSONResponse) VisitAdminSecondFactorConfirmResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorConfirm503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminSecondFactorConfirm503JSONResponse) VisitAdminSecondFactorConfirmResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorEnrolRequestObject struct {
+}
+
+type AdminSecondFactorEnrolResponseObject interface {
+	VisitAdminSecondFactorEnrolResponse(w http.ResponseWriter) error
+}
+
+type AdminSecondFactorEnrol200JSONResponse SecondFactorEnrolment
+
+func (response AdminSecondFactorEnrol200JSONResponse) VisitAdminSecondFactorEnrolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorEnrol401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminSecondFactorEnrol401JSONResponse) VisitAdminSecondFactorEnrolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorEnrol403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminSecondFactorEnrol403JSONResponse) VisitAdminSecondFactorEnrolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorEnrol409JSONResponse Error
+
+func (response AdminSecondFactorEnrol409JSONResponse) VisitAdminSecondFactorEnrolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorEnrol503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminSecondFactorEnrol503JSONResponse) VisitAdminSecondFactorEnrolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorVerifyRequestObject struct {
+	Body *AdminSecondFactorVerifyJSONRequestBody
+}
+
+type AdminSecondFactorVerifyResponseObject interface {
+	VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error
+}
+
+type AdminSecondFactorVerify204Response struct {
+}
+
+func (response AdminSecondFactorVerify204Response) VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminSecondFactorVerify400JSONResponse Error
+
+func (response AdminSecondFactorVerify400JSONResponse) VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorVerify401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminSecondFactorVerify401JSONResponse) VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorVerify403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminSecondFactorVerify403JSONResponse) VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorVerify409JSONResponse Error
+
+func (response AdminSecondFactorVerify409JSONResponse) VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorVerify429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type AdminSecondFactorVerify429JSONResponse struct {
+	Body    Error
+	Headers AdminSecondFactorVerify429ResponseHeaders
+}
+
+func (response AdminSecondFactorVerify429JSONResponse) VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSecondFactorVerify503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminSecondFactorVerify503JSONResponse) VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -8197,6 +8648,15 @@ type StrictServerInterface interface {
 	// GetAdminReviews Service reviews for admins: average and count (all time and this month), the share with a comment, the stars distribution and the newest 20 comments. Aggregates only, never who wrote one. Read-only, so no admin_audit row.
 	// (GET /v1/admin/reviews)
 	GetAdminReviews(ctx context.Context, request GetAdminReviewsRequestObject) (GetAdminReviewsResponseObject, error)
+	// AdminSecondFactorConfirm Confirm enrolment with a current code for the pending secret: the factor becomes active and this sign-in session is verified. Admin session only; allowed before the factor check. Writes admin_audit.
+	// (POST /v1/admin/second-factor/confirm)
+	AdminSecondFactorConfirm(ctx context.Context, request AdminSecondFactorConfirmRequestObject) (AdminSecondFactorConfirmResponseObject, error)
+	// AdminSecondFactorEnrol Start (or restart) enrolment of the admin's second factor: a new secret, as text and as an otpauth address for a QR code. The factor is inactive until confirmed. Restarting replaces a pending secret and keeps the wrong-code count and any lock. Admin session only; allowed before the factor check. Writes admin_audit (`second_factor.enrol_start`); the secret is never logged or audited.
+	// (POST /v1/admin/second-factor/enrol)
+	AdminSecondFactorEnrol(ctx context.Context, request AdminSecondFactorEnrolRequestObject) (AdminSecondFactorEnrolResponseObject, error)
+	// AdminSecondFactorVerify Present a current code for this sign-in session: admin features then answer for it, for at most 12 hours. Admin session only; allowed before the factor check. Writes admin_audit on a wrong code and on a lockout.
+	// (POST /v1/admin/second-factor/verify)
+	AdminSecondFactorVerify(ctx context.Context, request AdminSecondFactorVerifyRequestObject) (AdminSecondFactorVerifyResponseObject, error)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
@@ -8524,6 +8984,92 @@ func (sh *strictHandler) GetAdminReviews(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminReviewsResponseObject); ok {
 		if err := validResponse.VisitGetAdminReviewsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminSecondFactorConfirm operation middleware
+func (sh *strictHandler) AdminSecondFactorConfirm(w http.ResponseWriter, r *http.Request) {
+	var request AdminSecondFactorConfirmRequestObject
+
+	var body AdminSecondFactorConfirmJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminSecondFactorConfirm(ctx, request.(AdminSecondFactorConfirmRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminSecondFactorConfirm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminSecondFactorConfirmResponseObject); ok {
+		if err := validResponse.VisitAdminSecondFactorConfirmResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminSecondFactorEnrol operation middleware
+func (sh *strictHandler) AdminSecondFactorEnrol(w http.ResponseWriter, r *http.Request) {
+	var request AdminSecondFactorEnrolRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminSecondFactorEnrol(ctx, request.(AdminSecondFactorEnrolRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminSecondFactorEnrol")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminSecondFactorEnrolResponseObject); ok {
+		if err := validResponse.VisitAdminSecondFactorEnrolResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminSecondFactorVerify operation middleware
+func (sh *strictHandler) AdminSecondFactorVerify(w http.ResponseWriter, r *http.Request) {
+	var request AdminSecondFactorVerifyRequestObject
+
+	var body AdminSecondFactorVerifyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminSecondFactorVerify(ctx, request.(AdminSecondFactorVerifyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminSecondFactorVerify")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminSecondFactorVerifyResponseObject); ok {
+		if err := validResponse.VisitAdminSecondFactorVerifyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

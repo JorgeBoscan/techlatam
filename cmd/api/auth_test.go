@@ -103,7 +103,7 @@ func TestAPIHandler_AuthenticationRunsBeforeTheAdminGuard(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := serveOnce(
-				apiHandler(nil, identityMiddleware(tc.id), nil),
+				apiHandler(nil, identityMiddleware(tc.id), nil, httpapi.WithSecondFactor(verifiedFactor{})),
 				http.MethodGet,
 				adminPath,
 			).Code; got != tc.want {
@@ -150,6 +150,13 @@ func TestRun_DevModeSignsInTheDevBearers(t *testing.T) {
 	testDB := migratedTestDB(t)
 	port, _, stop := startForAuth(t, map[string]string{"DATABASE_URL": testDB})
 	_ = waitForHealth(t, port).Body.Close()
+
+	// An admin session is served only after its second factor: before it, the dev admin is refused with 403.
+	if got := get(t, port, adminPath, "dev-admin"); got != http.StatusForbidden {
+		t.Errorf("GET %s as an unenrolled dev-admin = %d, want 403", adminPath, got)
+	}
+
+	verifyDevAdmin(t, port)
 
 	for _, tc := range []struct {
 		path, bearer string

@@ -12,6 +12,7 @@ import {
 } from "@/lib/api-mock/fixtures/users";
 import { resetMockReports } from "@/lib/api-mock/reports";
 import { getMockRole, type MockRole, resetMockRole } from "@/lib/api-mock/role";
+import { resetMockSecondFactor } from "@/lib/api-mock/second-factor";
 import type { components } from "@/types/api";
 
 type Session = components["schemas"]["Session"];
@@ -234,6 +235,7 @@ export function resetMockState(): void {
   resetMockReports();
   world = freshWorld();
   resetMockRole();
+  resetMockSecondFactor();
 }
 
 // `setMockRole`/`getMockRole` live in `role.ts` (see that file) and are

@@ -149,3 +149,16 @@ func TestDenyAllAndUncapped(t *testing.T) {
 		t.Fatalf("Uncapped = %d, %v, %v", n, capped, err)
 	}
 }
+
+// Admin tier (FULL): a token identity never carries a sign-in session id, so it cannot borrow a verification.
+func TestWithIdentityClearsSessionIDForTokens(t *testing.T) {
+	got, _ := FromContext(WithIdentity(context.Background(), Identity{Method: MethodPersonalToken, SessionID: "s"}))
+	if got.SessionID != "" {
+		t.Fatalf("a token identity kept session id %q", got.SessionID)
+	}
+
+	got, _ = FromContext(WithIdentity(context.Background(), Identity{Method: MethodSession, SessionID: "s"}))
+	if got.SessionID != "s" {
+		t.Fatalf("a session identity lost its session id: %q", got.SessionID)
+	}
+}

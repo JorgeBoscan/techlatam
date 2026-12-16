@@ -39,6 +39,7 @@ type Server struct {
 	users     *adminUsers
 	reviews   AdminReviewsService
 	grants    AIGrantService
+	factor    SecondFactorService
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -74,6 +75,12 @@ func NewServer(me MeStore, opts ...ServerOption) *Server {
 	s := &Server{me: me}
 	for _, o := range opts {
 		o(s)
+	}
+
+	// An admin's OAuth approval records whether their website session passed the second factor; the two options may
+	// come in either order, so they meet here.
+	if s.oauth != nil && s.factor != nil {
+		s.oauth.WithSecondFactor(s.factor)
 	}
 
 	return s
@@ -167,26 +174,31 @@ func validUTF8(values url.Values) bool {
 // MiddlewaresWithPause lists the middlewares in NewHandler's order, so the request runs
 // authn -> AdminGuard -> limits -> kill switch -> handler. authn is auth.Middleware(...) in production. While paused
 // reports true, every route outside the allowlist answers 503 (KillSwitch). A nil paused is never paused: only tests
-// pass nil, production always wires the pause.
-func MiddlewaresWithPause(authn MiddlewareFunc, paused func(context.Context) bool) []MiddlewareFunc {
-	return []MiddlewareFunc{KillSwitch(paused), LimitsMiddleware, AdminGuard, authn}
+// pass nil, production always wires the pause. states is the admin second factor the guard asks (AdminGuard).
+func MiddlewaresWithPause(
+	authn MiddlewareFunc, paused func(context.Context) bool, states auth.FactorStates,
+) []MiddlewareFunc {
+	return []MiddlewareFunc{KillSwitch(paused), LimitsMiddleware, AdminGuard(states), authn}
 }
 
-// AdminGuard puts auth.RequireAdmin in front of every /v1/admin/* route and
-// nothing else. It is the only place the guard is mounted, and it must run
-// after authentication: it reads the Identity the auth middleware set.
-func AdminGuard(next http.Handler) http.Handler {
-	guarded := auth.RequireAdmin(next)
+// AdminGuard puts auth.NewAdminGuard in front of every /v1/admin/* route and nothing else. It is the only place the
+// guard is mounted, and it must run after authentication: it reads the Identity the auth middleware set.
+func AdminGuard(states auth.FactorStates) MiddlewareFunc {
+	guard := auth.NewAdminGuard(states)
 
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(parseMuxPattern(r.Pattern).Path, adminPrefix) {
-			guarded.ServeHTTP(w, r)
+	return func(next http.Handler) http.Handler {
+		guarded := guard(next)
 
-			return
-		}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(parseMuxPattern(r.Pattern).Path, adminPrefix) {
+				guarded.ServeHTTP(w, r)
 
-		next.ServeHTTP(w, r)
-	})
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // PublicRoutes lists the patterns that need no sign-in: the operations whose
@@ -207,3 +219,13 @@ func PublicRoutes() map[string]bool {
 // wires real behaviour here (ARCHITECTURE §16 "Admin exemptions" / limits
 // policy). Pass-through only — no rate limiting (C-002).
 func LimitsMiddleware(next http.Handler) http.Handler { return next }
+
+// FactorStates is the second factor the guard asks, or nil when none is configured (the guard then refuses every
+// admin route: a server without a second factor serves no admin feature).
+func (s *Server) FactorStates() auth.FactorStates {
+	if s.factor == nil {
+		return nil
+	}
+
+	return s.factor
+}

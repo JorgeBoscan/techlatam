@@ -37,7 +37,7 @@ WHERE r.id = $1
 -- ApproveOAuthRequest decides once: a second call, a denied or an expired request returns no row.
 -- name: ApproveOAuthRequest :one
 UPDATE oauth_requests
-SET user_id = $2, code_hash = $3, code_expires_at = $4
+SET user_id = $2, code_hash = $3, code_expires_at = $4, second_factor_verified = $6
 WHERE id = $1
   AND user_id IS NULL
   AND denied_at IS NULL
@@ -65,11 +65,13 @@ RETURNING *;
 -- name: GetOAuthRequestByCodeHash :one
 SELECT * FROM oauth_requests WHERE code_hash = $1;
 
--- Creates the connection and links the authorization request to it in one statement, so a failure leaves neither.
+-- Creates the connection (carrying the approval's second_factor_verified) and links the authorization request to it in one statement, so a failure leaves neither.
 -- name: CreateOAuthToken :exec
 WITH t AS (
-    INSERT INTO api_tokens (id, user_id, name, hash, client_id, scope, expires_at, refresh_hash, refresh_expires_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    INSERT INTO api_tokens (id, user_id, name, hash, client_id, scope, expires_at, refresh_hash, refresh_expires_at,
+                            admin_second_factor)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+            (SELECT second_factor_verified FROM oauth_requests WHERE oauth_requests.id = sqlc.arg(request_id)))
     RETURNING id
 )
 UPDATE oauth_requests SET token_id = (SELECT id FROM t) WHERE oauth_requests.id = sqlc.arg(request_id);

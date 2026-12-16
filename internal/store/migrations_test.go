@@ -39,7 +39,7 @@ var expectedTables = []string{
 	"skill_relations", "unknown_terms", "fx_rates", "job_reports",
 	"added_jobs", "metrics_daily", "country_stats", "ai_rankings",
 	"ai_usage", "consents", "cv_contents", "tailorings",
-	"service_reviews", "review_prompts", "admin_audit",
+	"service_reviews", "review_prompts", "admin_audit", "admin_second_factors", "admin_verified_sessions",
 	// M9 — the per-source ingestion run record (ARCHITECTURE §6.2).
 	// §15's list predates it; it is listed here because this test is the
 	// drift guard in both directions and the table is part of the

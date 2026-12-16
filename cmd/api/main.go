@@ -60,6 +60,9 @@ var requiredSettings = []string{
 	"PROFILE_CV_COOLDOWN_DAYS", "PROFILE_CORRECTION_WINDOW_HOURS", "ID_TOKEN_TTL_MINUTES",
 	"AI_MONTHLY_BUDGET_USD", "COST_CEILING_USD", "COST_ALERT_USD", "INGEST_TIMEOUT_SECONDS",
 	"SITE_URL", "API_URL", "MCP_URL", // the OAuth endpoints build their redirects and metadata from these (v0-23)
+	// The admin second factor's sealing key: ADMIN_TOTP_KEY locally, ADMIN_TOTP_KEY_PARAMETER on AWS (admin-totp).
+	// The API does not start without one, so the admin area is never served without a factor.
+	config.AdminTOTPKeySource,
 }
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
@@ -152,7 +155,11 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
-	opts = append(opts, metricsOpt)
+	factorOpt, err := secondFactorOption(ctx, cfg, pool, readParameter)
+	if err != nil {
+		return nil, err
+	}
+	opts = append(opts, metricsOpt, factorOpt)
 	opts = append(opts, accountOpts...)
 
 	return append(opts, refreshOpts...), nil
@@ -166,7 +173,9 @@ func apiHandler(
 	paused func(context.Context) bool,
 	opts ...httpapi.ServerOption,
 ) http.Handler {
-	handler, _ := httpapi.NewHandler(httpapi.NewServer(me, opts...), httpapi.MiddlewaresWithPause(authn, paused)...)
+	srv := httpapi.NewServer(me, opts...)
+	// The admin guard asks the server's own second factor, so no admin route can be mounted without one.
+	handler, _ := httpapi.NewHandler(srv, httpapi.MiddlewaresWithPause(authn, paused, srv.FactorStates())...)
 	return answerPreflight(handler)
 }
 

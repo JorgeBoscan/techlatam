@@ -8,6 +8,7 @@ package config
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"math"
@@ -40,6 +41,11 @@ const lambdaEnvKey = "AWS_LAMBDA_FUNCTION_NAME"
 // holds it)". Naming DATABASE_URL instead means that setting only.
 const DatabaseSource = "DATABASE_SOURCE"
 
+// AdminTOTPKeySource is not an environment variable either. Passed to Load, it means "this program needs the admin
+// second-factor key, from exactly one of ADMIN_TOTP_KEY (local, base64 of 32 bytes) or ADMIN_TOTP_KEY_PARAMETER (AWS:
+// the SSM parameter that holds it)". Only the API names it: the MCP server needs the factor's existence, not the key.
+const AdminTOTPKeySource = "ADMIN_TOTP_KEY_SOURCE"
+
 const (
 	keyDatabaseURL      = "DATABASE_URL"
 	keyDatabaseURLParam = "DATABASE_URL_PARAMETER"
@@ -59,6 +65,9 @@ const (
 	keyAIProviderKeyParam = "AI_PROVIDER_API_KEY_PARAMETER"
 	keyAISubjectKey       = "AI_SUBJECT_KEY_SECRET"
 	keyAISubjectKeyParam  = "AI_SUBJECT_KEY_SECRET_PARAMETER"
+	keyAdminTOTPKey       = "ADMIN_TOTP_KEY"
+	keyAdminTOTPKeyParam  = "ADMIN_TOTP_KEY_PARAMETER"
+	adminTOTPKeyBytes     = 32
 	keyAICallTimeout      = "AI_CALL_TIMEOUT_SECONDS"
 	keyAIRankTimeout      = "AI_RANK_TIMEOUT_SECONDS"
 	keyAIRunsPerMonth     = "AI_RUNS_PER_MONTH"
@@ -184,6 +193,18 @@ var settings = []setting{
 		keyCognitoClientID,
 		false,
 		func(v *validator, c *Config, k string) { c.CognitoAppClientID = v.pattern(k, cognitoClientIDPattern) },
+	},
+	// The admin second factor's secret-sealing key (admin-totp, 1.4.0): exactly one of the two when the program names
+	// AdminTOTPKeySource. A key that is set is always checked.
+	{
+		keyAdminTOTPKey,
+		false,
+		func(v *validator, c *Config, k string) { c.AdminTOTPKey = v.adminTOTPKey(k) },
+	},
+	{
+		keyAdminTOTPKeyParam,
+		false,
+		func(v *validator, c *Config, k string) { c.AdminTOTPKeyParameter = v.parameterName(k) },
 	},
 	// Optional: empty means "unavailable", never invalid.
 	{
@@ -410,6 +431,9 @@ type Config struct {
 	AICallTimeout, AIRankTimeout                                               time.Duration
 	AIRunsPerMonth                                                             int
 	AIRankFunctionName                                                         string
+	// The admin second factor's key (admin-totp): AdminTOTPKey is the base64 text for local runs, AdminTOTPKeyParameter
+	// the SSM parameter that holds it in AWS. Exactly one when the program named AdminTOTPKeySource. Never printed.
+	AdminTOTPKey, AdminTOTPKeyParameter string
 	// The settings repository the admin refresh reads (v0-09). SettingsRef defaults to main.
 	SettingsRepo       string
 	SettingsRef        string
@@ -479,6 +503,10 @@ func load(getenv func(string) string, envExists func() bool, required ...string)
 	v.checkBudgetPair()
 	v.checkAISecrets()
 
+	if slices.Contains(required, AdminTOTPKeySource) {
+		v.checkAdminTOTPKey()
+	}
+
 	if len(v.errs) == 0 {
 		return cfg, nil
 	}
@@ -505,6 +533,8 @@ func requiredSet(names []string) (need map[string]bool, sourceNeeded bool, err e
 		switch {
 		case n == DatabaseSource:
 			sourceNeeded = true
+		case n == AdminTOTPKeySource:
+			// Handled by load: it is a rule over two settings, not a setting.
 		case slices.Contains(awsOnlySettings, n):
 			// Naming it says the program reads it; checkAuthMode decides whether it must be set.
 		case known[n]:
@@ -574,6 +604,47 @@ func (v *validator) checkAISecrets() {
 			keyAISubjectKey+" or "+keyAISubjectKeyParam+" is required when the AI provider key is set",
 		)
 	}
+}
+
+// checkAdminTOTPKey makes the second-factor key come from exactly one place. No error repeats a value.
+func (v *validator) checkAdminTOTPKey() {
+	hasKey := strings.TrimSpace(v.getenv(keyAdminTOTPKey)) != ""
+	hasParam := strings.TrimSpace(v.getenv(keyAdminTOTPKeyParam)) != ""
+
+	switch {
+	case hasKey && hasParam:
+		v.errs = append(v.errs, keyAdminTOTPKey+" and "+keyAdminTOTPKeyParam+" are both set; set exactly one")
+	case !hasKey && !hasParam:
+		v.errs = append(v.errs, keyAdminTOTPKey+" or "+keyAdminTOTPKeyParam+
+			" is required (admin sign-in needs a second-factor key; make one with: openssl rand -base64 32)")
+	}
+}
+
+// ParseAdminTOTPKey decodes the second-factor key (base64 of exactly 32 bytes), from the environment or from the
+// parameter store. The error never contains the value.
+func ParseAdminTOTPKey(raw string) ([]byte, error) {
+	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(raw))
+	if err != nil || len(key) != adminTOTPKeyBytes {
+		return nil, errors.New("the admin second-factor key must be the base64 of 32 bytes (openssl rand -base64 32)")
+	}
+
+	return key, nil
+}
+
+// adminTOTPKey returns the local key text if it parses; a bad one is an error that names the key only.
+func (v *validator) adminTOTPKey(key string) string {
+	raw := strings.TrimSpace(v.getenv(key))
+	if raw == "" {
+		return ""
+	}
+
+	if _, err := ParseAdminTOTPKey(raw); err != nil {
+		v.errs = append(v.errs, key+" must be the base64 of 32 bytes (openssl rand -base64 32)")
+
+		return ""
+	}
+
+	return raw
 }
 
 // CognitoRegion is the AWS region of the user pool: the part of the pool id before "_". Empty when no pool id is set.
@@ -660,6 +731,7 @@ func (c *Config) String() string {
 			"SiteURL:%s APIURL:%s MCPURL:%s APIPort:%d MCPPort:%d AuthMode:%s "+
 			"CognitoUserPoolID:%s CognitoAppClientID:%s "+
 			"AIProviderAPIKey:%s AIProviderAPIKeyParameter:%s AISubjectKeySecret:%s AIMonthlyBudgetUSD:%g "+
+			"AdminTOTPKey:%s AdminTOTPKeyParameter:%s "+
 			"BlobstoreDir:%s LogLevel:%s "+
 			"SettingsRepo:%s SettingsRef:%s SettingsTokenParameter:%s SettingsToken:%s}",
 		redactSecret(c.DatabaseURL), redactSecret(c.DatabaseURLParameter), redactSecret(c.TestDatabaseURL),
@@ -667,7 +739,8 @@ func (c *Config) String() string {
 		c.SiteURL, c.APIURL, c.MCPURL, c.APIPort, c.MCPPort, c.AuthMode,
 		c.CognitoUserPoolID, c.CognitoAppClientID,
 		redactSecret(c.AIProviderAPIKey), redactSecret(c.AIProviderAPIKeyParameter), redactSecret(c.AISubjectKeySecret),
-		c.AIMonthlyBudgetUSD, c.BlobstoreDir, c.LogLevel,
+		c.AIMonthlyBudgetUSD, redactSecret(c.AdminTOTPKey), redactSecret(c.AdminTOTPKeyParameter),
+		c.BlobstoreDir, c.LogLevel,
 		c.SettingsRepo, c.SettingsRef, redactSecret(c.SettingsTokenParam), redactSecret(c.SettingsToken),
 	)
 }

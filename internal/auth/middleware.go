@@ -155,6 +155,7 @@ func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Id
 		Subject:    claims.Subject,
 		Username:   claims.Username,
 		ExternalID: claims.ExternalID,
+		SessionID:  claims.SessionID,
 		Method:     MethodSession,
 		Admin:      a.isAdmin(ctx, claims),
 		Status:     Status(u.Status),

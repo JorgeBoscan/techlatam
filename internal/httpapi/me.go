@@ -55,6 +55,27 @@ func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(session) // headers are sent; nothing safe left on failure
 }
 
+// markAdmin gives an admin session its role and its second-factor state. The same test the admin guard applies: an
+// admin needs a session, whatever the Admin flag says. A state that cannot be read leaves the field out (the website
+// then shows its retry state); the admin guard still refuses every admin route, so nothing opens. The warning carries
+// no id.
+func (s *Server) markAdmin(ctx context.Context, id auth.Identity, out *Session) {
+	if !id.Admin || id.Method != auth.MethodSession {
+		return
+	}
+
+	out.Role = Admin
+
+	state, err := s.factorState(ctx, id)
+	if err != nil {
+		slog.WarnContext(ctx, "second-factor state unreadable; left out of GET /v1/me")
+
+		return
+	}
+
+	out.AdminSecondFactor = state
+}
+
 func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error) {
 	pgID := pgtype.UUID{Bytes: id.UserID, Valid: true}
 
@@ -76,10 +97,7 @@ func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error)
 		Locale: SessionLocale(u.Locale),
 		Theme:  SessionTheme(u.Theme),
 	}
-	// The same test RequireAdmin applies: admin needs a session, whatever the Admin flag says.
-	if id.Admin && id.Method == auth.MethodSession {
-		out.Role = Admin
-	}
+	s.markAdmin(ctx, id, &out)
 
 	// Only a waitlisted caller gets a place, and only its own: a bare number computed from the caller's own row.
 	if id.Status == auth.StatusWaitlist {

@@ -138,7 +138,9 @@ func claimsFrom(mc jwt.MapClaims) (auth.Claims, error) {
 	// cognito:username is the sub for native users and "<provider>_<id>" (google_123) for federated ones; account
 	// deletion needs it, and may be empty (the deleter refuses an empty one).
 	username, _ := mc["cognito:username"].(string)
-	c := auth.Claims{
+	// origin_jti is the id of the sign-in the token descends from: constant across refresh-token renewals.
+	sessionID, _ := mc["origin_jti"].(string)
+	c := auth.Claims{SessionID: sessionID,
 		Subject: sub, Username: username, Email: email, EmailVerified: isTrue(mc["email_verified"]),
 		ExternalID: googleID(mc["identities"], username),
 	}

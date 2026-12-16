@@ -11,7 +11,8 @@ const pauseRetryAfter = "3600"
 // pauseAllowlist is what still works while the service is paused (ARCHITECTURE §16 "Spend ceiling"): health, the
 // user's own data rights (see, change, export, delete, pause their account) and the two admin routes that are the way
 // back (the settings refresh clears the flag; the overview shows it) and the admin Users routes (find, ban and
-// unban an account). Keys are mux patterns, "METHOD /path".
+// unban an account), and the admin second-factor routes that let an admin through to those. Keys are mux patterns,
+// "METHOD /path".
 var pauseAllowlist = map[string]bool{
 	"GET /healthz":                    true,
 	"GET /v1/me":                      true,
@@ -28,6 +29,11 @@ var pauseAllowlist = map[string]bool{
 	"POST /v1/admin/users/{id}/ban":   true,
 	"POST /v1/admin/users/{id}/unban": true,
 	"POST /v1/admin/users/{id}/reset": true,
+	// The admin routes above need a verified second factor, so the way to present one stays open too: an unverified
+	// admin could otherwise not reach the overview or the settings refresh that clear a pause.
+	"POST /v1/admin/second-factor/enrol":   true,
+	"POST /v1/admin/second-factor/confirm": true,
+	"POST /v1/admin/second-factor/verify":  true,
 }
 
 // KillSwitch answers 503 service_paused to every route outside pauseAllowlist while paused reports true. It never

@@ -23,6 +23,9 @@ const sharedFixtureEnvMatching = "FOO=real\nBAR=real\n"
 const sharedFixtureEnvMissingBar = "FOO=real\n"                   // .env is missing BAR
 const sharedFixtureEnvExtraBaz = "FOO=real\nBAR=real\nBAZ=real\n" // .env has an extra key, BAZ
 
+// adminKey is a fake 32-byte key: 32 zero bytes in base64.
+const adminKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
 const (
 	fakePoolID   = "us-east-2_AbC123"
 	fakeClientID = "exampleclientid"
@@ -1340,6 +1343,83 @@ func TestConfigString_NeverPrintsTheAISecrets(t *testing.T) {
 		if strings.Contains(out, secret) {
 			t.Errorf("String() prints a secret: %s", out)
 		}
+	}
+}
+
+// --- The admin second factor (admin-totp, 1.4.0) ---
+
+func TestLoad_AdminTOTPKeyComesFromExactlyOnePlaceWhenTheProgramNeedsIt(t *testing.T) {
+	cases := []struct {
+		name    string
+		env     map[string]string
+		need    bool
+		wantErr string
+	}{
+		{"a program that does not name it needs nothing", nil, false, ""},
+		{"local key", map[string]string{"ADMIN_TOTP_KEY": adminKey}, true, ""},
+		{"AWS parameter name", map[string]string{"ADMIN_TOTP_KEY_PARAMETER": "/t/admin_totp_key"}, true, ""},
+		{"AWS parameter ARN", map[string]string{
+			"ADMIN_TOTP_KEY_PARAMETER": "arn:aws:ssm:us-east-2:000000000000:parameter/t/admin_totp_key"}, true, ""},
+		{"neither", nil, true, "ADMIN_TOTP_KEY or ADMIN_TOTP_KEY_PARAMETER is required"},
+		{"both", map[string]string{"ADMIN_TOTP_KEY": adminKey, "ADMIN_TOTP_KEY_PARAMETER": "/t/k"}, true,
+			"ADMIN_TOTP_KEY and ADMIN_TOTP_KEY_PARAMETER are both set"},
+		{"not base64", map[string]string{"ADMIN_TOTP_KEY": "not base64 !!"}, true, "ADMIN_TOTP_KEY must be"},
+		{"too short", map[string]string{"ADMIN_TOTP_KEY": "AAAA"}, true, "ADMIN_TOTP_KEY must be"},
+		{"too long", map[string]string{"ADMIN_TOTP_KEY": adminKey + adminKey}, true, "ADMIN_TOTP_KEY must be"},
+		{"a bad key is refused even when the program does not need one", map[string]string{"ADMIN_TOTP_KEY": "AAAA"},
+			false, "ADMIN_TOTP_KEY must be"},
+		{"a parameter name with a space", map[string]string{"ADMIN_TOTP_KEY_PARAMETER": "a b"}, true,
+			"ADMIN_TOTP_KEY_PARAMETER"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validEnv()
+			maps.Copy(m, tc.env)
+
+			var required []string
+			if tc.need {
+				required = []string{AdminTOTPKeySource}
+			}
+
+			cfg, err := load(getenvFrom(m), alwaysExists, required...)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("load() = %v", err)
+				}
+
+				return
+			}
+
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("load() = %v, %v; want an error containing %q", cfg, err, tc.wantErr)
+			}
+
+			if strings.Contains(err.Error(), tc.env["ADMIN_TOTP_KEY"]) && tc.env["ADMIN_TOTP_KEY"] != "" {
+				t.Errorf("the error repeats the key: %v", err)
+			}
+		})
+	}
+}
+
+func TestParseAdminTOTPKey(t *testing.T) {
+	key, err := ParseAdminTOTPKey(" " + adminKey + "\n")
+	if err != nil || len(key) != 32 {
+		t.Fatalf("ParseAdminTOTPKey = %d bytes, %v", len(key), err)
+	}
+
+	for _, bad := range []string{"", "AAAA", "!!!", adminKey + adminKey} {
+		if _, err := ParseAdminTOTPKey(bad); err == nil {
+			t.Errorf("ParseAdminTOTPKey(%q) accepted it", bad)
+		} else if bad != "" && strings.Contains(err.Error(), bad) {
+			t.Errorf("the error repeats the value: %v", err)
+		}
+	}
+}
+
+func TestConfigString_NeverPrintsTheAdminTOTPKey(t *testing.T) {
+	cfg := &Config{AdminTOTPKey: adminKey, AdminTOTPKeyParameter: "/t/secret-name"}
+	if out := cfg.String(); strings.Contains(out, adminKey) || strings.Contains(out, "secret-name") {
+		t.Errorf("String() prints the key or its parameter: %s", out)
 	}
 }
 

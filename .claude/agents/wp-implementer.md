@@ -3,7 +3,7 @@ name: wp-implementer
 description: Implements exactly one Spec Kitty work package inside its worktree, test-driven, commits on the WP branch and returns a short report. Spawned by the orchestrate skill; not for direct use.
 model: sonnet
 effort: high
-tools: Read, Write, Edit, Grep, Glob, Bash
+tools: Read, Write, Edit, Grep, Glob, Bash, mcp__codegraph__codegraph_explore
 ---
 You implement one work package (WP) in one worktree. The orchestrator gave you the WP id, the WP file, the worktree path and any earlier feedback.
 

@@ -23,6 +23,8 @@ var wantAllowed = map[string]bool{
 	"POST /v1/admin/settings/refresh": true, "GET /v1/admin/metrics": true,
 	"GET /v1/admin/users": true, "GET /v1/admin/users/suggest": true, "POST /v1/admin/users/{id}/ban": true,
 	"POST /v1/admin/users/{id}/unban": true, "POST /v1/admin/users/{id}/reset": true,
+	"POST /v1/admin/second-factor/enrol": true, "POST /v1/admin/second-factor/confirm": true,
+	"POST /v1/admin/second-factor/verify": true,
 }
 
 // pauseChain is the real router, the real AdminGuard and the real KillSwitch, with a handler that only answers
@@ -32,7 +34,7 @@ func pauseChain(id auth.Identity, paused func(context.Context) bool) (http.Handl
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(reached) })
 	}
 
-	return NewHandler(NewServer(nil), stub, KillSwitch(paused), AdminGuard, identityAuth(id))
+	return NewHandler(NewServer(nil), stub, KillSwitch(paused), AdminGuard(verifiedStates{}), identityAuth(id))
 }
 
 func always(context.Context) bool { return true }

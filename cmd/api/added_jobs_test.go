@@ -15,6 +15,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
@@ -76,7 +77,7 @@ func newAddedJobsWorld(t *testing.T) *addedJobsWorld {
 			next.ServeHTTP(rw, r.WithContext(auth.WithIdentity(r.Context(), w.who)))
 		})
 	}
-	w.handler = apiHandler(store.New(pool), authn, nil, opts...)
+	w.handler = apiHandler(store.New(pool), authn, nil, append(opts, httpapi.WithSecondFactor(verifiedFactor{}))...)
 
 	profiles := profile.NewService(pool, v, 30*24*time.Hour, 24*time.Hour)
 

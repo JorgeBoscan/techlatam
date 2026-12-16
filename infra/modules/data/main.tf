@@ -80,6 +80,7 @@ locals {
     database_url_direct    = coalesce(var.database_url_direct_parameter_name, "${local.parameter_prefix}/database_url_direct")
     model_provider_api_key = coalesce(var.model_provider_api_key_parameter_name, "${local.parameter_prefix}/openrouter_api_key")
     ai_subject_key_secret  = coalesce(var.ai_subject_key_secret_parameter_name, "${local.parameter_prefix}/ai_subject_key_secret")
+    admin_totp_key         = coalesce(var.admin_totp_key_parameter_name, "${local.parameter_prefix}/admin_totp_key")
   }
 
   # An SSM parameter ARN is arn:aws:ssm:<region>:<account>:parameter/<name>

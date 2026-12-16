@@ -72,6 +72,7 @@ module "api" {
   api_parameter_arns = concat(
     [module.data.database_url_parameter_arn, module.data.ai_subject_key_secret_parameter_arn],
     var.ai_provider_key_enabled ? [module.data.model_provider_api_key_parameter_arn] : [],
+    [module.data.admin_totp_key_parameter_arn],
   )
   # DATABASE_URL_PARAMETER is that same pooled ARN: the API reads its value
   # itself at start-up. Terraform never reads it, and no Lambda setting holds
@@ -105,6 +106,8 @@ module "api" {
     # AI secrets by parameter ARN, like the database: the app reads the value itself, none is set here. Empty = no AI key.
     AI_SUBJECT_KEY_SECRET_PARAMETER = module.data.ai_subject_key_secret_parameter_arn
     AI_PROVIDER_API_KEY_PARAMETER   = var.ai_provider_key_enabled ? module.data.model_provider_api_key_parameter_arn : ""
+    # The admin second factor's sealing key, by parameter ARN like the secrets above. The API does not start without it.
+    ADMIN_TOTP_KEY_PARAMETER = module.data.admin_totp_key_parameter_arn
   }
 
   # This month's AWS spend is read from the ceiling budget (DescribeBudget, read-only; AGENTS.md exception 4).

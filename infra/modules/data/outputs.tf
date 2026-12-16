@@ -33,6 +33,11 @@ output "model_provider_api_key_parameter_arn" {
   value       = local.parameter_arns["model_provider_api_key"]
 }
 
+output "admin_totp_key_parameter_arn" {
+  description = "ARN of the SSM parameter holding the admin second-factor sealing key (admin-totp 1.4.0). Grant read access to exactly this ARN — never its value."
+  value       = local.parameter_arns["admin_totp_key"]
+}
+
 output "ai_subject_key_secret_parameter_arn" {
   description = "ARN of the SSM parameter holding the AI subject-key secret (v0-42). Grant read access to exactly this ARN — never its value."
   value       = local.parameter_arns["ai_subject_key_secret"]

@@ -18,7 +18,7 @@ import (
 )
 
 func meHandler(pool *pgxpool.Pool, authn MiddlewareFunc) http.Handler {
-	h, _ := NewHandler(NewServer(queries(pool)), MiddlewaresWithPause(authn, nil)...)
+	h, _ := NewHandler(NewServer(queries(pool)), MiddlewaresWithPause(authn, nil, verifiedStates{})...)
 
 	return h
 }

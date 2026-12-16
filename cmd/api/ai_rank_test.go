@@ -207,6 +207,8 @@ func TestReviewRoutes_AdminOnlyReadsAndAdminsDoNotReview(t *testing.T) {
 
 	defer func() { _ = stop() }()
 
+	verifyDevAdmin(t, port)
+
 	const review = "/v1/ai-run/00000000-0000-0000-0000-000000000001/review"
 
 	if got, _ := send(t, port, http.MethodPut, review, "dev-admin", `{"stars":5}`); got != http.StatusForbidden {

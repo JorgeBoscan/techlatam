@@ -112,6 +112,10 @@ run "adopts_dev_branch" {
     condition     = output.ai_subject_key_secret_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/ai_subject_key_secret"
     error_message = "ai_subject_key_secret_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/dev/ai_subject_key_secret"
   }
+  assert {
+    condition     = output.admin_totp_key_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/admin_totp_key"
+    error_message = "admin_totp_key_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/dev/admin_totp_key"
+  }
 }
 
 # --- prod, with different identifiers: the inverse control ---------------
@@ -196,6 +200,10 @@ run "adopts_prod_branch" {
   assert {
     condition     = output.ai_subject_key_secret_parameter_arn == "arn:aws:ssm:eu-west-1:111111111111:parameter/techlatam/prod/ai_subject_key_secret"
     error_message = "ai_subject_key_secret_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/prod/ai_subject_key_secret"
+  }
+  assert {
+    condition     = output.admin_totp_key_parameter_arn == "arn:aws:ssm:eu-west-1:111111111111:parameter/techlatam/prod/admin_totp_key"
+    error_message = "admin_totp_key_parameter_arn must be exactly arn:aws:ssm:<region>:<account>:parameter/techlatam/prod/admin_totp_key"
   }
 }
 

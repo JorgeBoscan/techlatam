@@ -28,6 +28,10 @@ type rig struct {
 
 type auditRow struct{ action, targetType, targetID, reason, details string }
 
+// verifiedStates answers "verified" for every admin and session: a test that is not about the second factor uses it
+// so the admin guard lets its admin through.
+type verifiedStates struct{}
+
 func newRig(t *testing.T) *rig {
 	t.Helper()
 
@@ -197,7 +201,7 @@ func (r *rig) serve(id auth.Identity, method string) *httptest.ResponseRecorder 
 	}
 
 	h, _ := httpapi.NewHandler(httpapi.NewServer(nil, httpapi.WithAIGrants(r.svc)),
-		httpapi.MiddlewaresWithPause(authn, nil)...)
+		httpapi.MiddlewaresWithPause(authn, nil, verifiedStates{})...)
 	req := httptest.NewRequestWithContext(
 		context.Background(), method, "/v1/admin/users/"+r.user.String()+"/ai-grant", strings.NewReader(`{"note":"x"}`))
 	rec := httptest.NewRecorder()
@@ -235,4 +239,8 @@ func TestRoutes_OnlyAnAdminSessionMayGrantOrRevoke(t *testing.T) {
 	if a := r.audits(); len(a) != 2 || a[0].action != grant.ActionGrant || a[1].action != grant.ActionRevoke {
 		t.Errorf("audit after the two admin calls = %+v", a)
 	}
+}
+
+func (verifiedStates) State(context.Context, uuid.UUID, string) (auth.FactorStatus, error) {
+	return auth.FactorStatus{State: auth.FactorVerified}, nil
 }

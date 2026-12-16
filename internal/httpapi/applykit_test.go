@@ -67,7 +67,7 @@ func newKitFixture(t *testing.T, perDay int, rulesURL string) *kitFixture {
 		srv := NewServer(queries(f.pool), WithProfiles(profiles), WithJobs(jobsSvc),
 			WithApplyKit(applykit.NewService(jobsSvc, global)),
 			WithReports(reports.NewService(f.pool, jobsSvc, global), rulesURL))
-		h, _ := NewHandler(srv, MiddlewaresWithPause(authn, nil)...)
+		h, _ := NewHandler(srv, MiddlewaresWithPause(authn, nil, verifiedStates{})...)
 
 		return h
 	}

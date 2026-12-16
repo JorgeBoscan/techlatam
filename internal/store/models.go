@@ -41,6 +41,26 @@ type AdminAudit struct {
 	Actor       string             `db:"actor" json:"actor"`
 }
 
+// One TOTP factor per admin. confirmed_at is null while the enrolment is pending. A maintainer reset deletes the row.
+type AdminSecondFactor struct {
+	UserID pgtype.UUID `db:"user_id" json:"user_id"`
+	// AES-256-GCM (nonce then ciphertext), the user id as associated data. Never the plain secret.
+	SecretSealed []byte             `db:"secret_sealed" json:"secret_sealed"`
+	ConfirmedAt  pgtype.Timestamptz `db:"confirmed_at" json:"confirmed_at"`
+	// The last accepted RFC 6238 time step: a code from that step or an earlier one is a replay.
+	LastStep    int64              `db:"last_step" json:"last_step"`
+	FailedCount int32              `db:"failed_count" json:"failed_count"`
+	LockedUntil pgtype.Timestamptz `db:"locked_until" json:"locked_until"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
+}
+
+// Sign-in sessions that presented a current code. session_hash is sha256 of the sign-in token's origin_jti: the session id itself is never stored. Expired rows are deleted when the same admin verifies again.
+type AdminVerifiedSession struct {
+	UserID      pgtype.UUID        `db:"user_id" json:"user_id"`
+	SessionHash []byte             `db:"session_hash" json:"session_hash"`
+	ExpiresAt   pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+}
+
 // Users an admin let past the AI run eligibility gate. Revoking deletes the row; the actor and note are in admin_audit. Deleted with the account; kept by an admin reset.
 type AiGrant struct {
 	UserID    pgtype.UUID        `db:"user_id" json:"user_id"`
@@ -98,6 +118,8 @@ type ApiToken struct {
 	// Only a hash of the previous refresh token is stored, to detect its reuse; the plaintext is never persisted.
 	PreviousRefreshHash pgtype.Text        `db:"previous_refresh_hash" json:"previous_refresh_hash"`
 	RefreshExpiresAt    pgtype.Timestamptz `db:"refresh_expires_at" json:"refresh_expires_at"`
+	// True only for an OAuth connection issued from an approval with second_factor_verified. Personal tokens: always false.
+	AdminSecondFactor bool `db:"admin_second_factor" json:"admin_second_factor"`
 }
 
 // Loaded from companies/seed.yaml (C-008). Snapshot fields in the seed file (e.g. latam_jobs) are informational and ignored by the loader (ARCHITECTURE §15) — they have no column here.
@@ -250,6 +272,8 @@ type OauthRequest struct {
 	UsedAt        pgtype.Timestamptz `db:"used_at" json:"used_at"`
 	TokenID       pgtype.UUID        `db:"token_id" json:"token_id"`
 	DeniedAt      pgtype.Timestamptz `db:"denied_at" json:"denied_at"`
+	// The approving admin session had presented a current code when it approved.
+	SecondFactorVerified bool `db:"second_factor_verified" json:"second_factor_verified"`
 }
 
 type ParseRule struct {

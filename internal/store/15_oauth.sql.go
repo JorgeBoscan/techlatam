@@ -13,7 +13,7 @@ import (
 
 const approveOAuthRequest = `-- name: ApproveOAuthRequest :one
 UPDATE oauth_requests
-SET user_id = $2, code_hash = $3, code_expires_at = $4
+SET user_id = $2, code_hash = $3, code_expires_at = $4, second_factor_verified = $6
 WHERE id = $1
   AND user_id IS NULL
   AND denied_at IS NULL
@@ -22,11 +22,12 @@ RETURNING redirect_uri, state
 `
 
 type ApproveOAuthRequestParams struct {
-	ID            pgtype.UUID        `db:"id" json:"id"`
-	UserID        pgtype.UUID        `db:"user_id" json:"user_id"`
-	CodeHash      pgtype.Text        `db:"code_hash" json:"code_hash"`
-	CodeExpiresAt pgtype.Timestamptz `db:"code_expires_at" json:"code_expires_at"`
-	ExpiresAt     pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	ID                   pgtype.UUID        `db:"id" json:"id"`
+	UserID               pgtype.UUID        `db:"user_id" json:"user_id"`
+	CodeHash             pgtype.Text        `db:"code_hash" json:"code_hash"`
+	CodeExpiresAt        pgtype.Timestamptz `db:"code_expires_at" json:"code_expires_at"`
+	ExpiresAt            pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	SecondFactorVerified bool               `db:"second_factor_verified" json:"second_factor_verified"`
 }
 
 type ApproveOAuthRequestRow struct {
@@ -42,6 +43,7 @@ func (q *Queries) ApproveOAuthRequest(ctx context.Context, arg ApproveOAuthReque
 		arg.CodeHash,
 		arg.CodeExpiresAt,
 		arg.ExpiresAt,
+		arg.SecondFactorVerified,
 	)
 	var i ApproveOAuthRequestRow
 	err := row.Scan(&i.RedirectUri, &i.State)
@@ -118,8 +120,10 @@ func (q *Queries) CreateOAuthRequest(ctx context.Context, arg CreateOAuthRequest
 
 const createOAuthToken = `-- name: CreateOAuthToken :exec
 WITH t AS (
-    INSERT INTO api_tokens (id, user_id, name, hash, client_id, scope, expires_at, refresh_hash, refresh_expires_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    INSERT INTO api_tokens (id, user_id, name, hash, client_id, scope, expires_at, refresh_hash, refresh_expires_at,
+                            admin_second_factor)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+            (SELECT second_factor_verified FROM oauth_requests WHERE oauth_requests.id = $10))
     RETURNING id
 )
 UPDATE oauth_requests SET token_id = (SELECT id FROM t) WHERE oauth_requests.id = $10
@@ -138,7 +142,7 @@ type CreateOAuthTokenParams struct {
 	RequestID        pgtype.UUID        `db:"request_id" json:"request_id"`
 }
 
-// Creates the connection and links the authorization request to it in one statement, so a failure leaves neither.
+// Creates the connection (carrying the approval's second_factor_verified) and links the authorization request to it in one statement, so a failure leaves neither.
 func (q *Queries) CreateOAuthToken(ctx context.Context, arg CreateOAuthTokenParams) error {
 	_, err := q.db.Exec(ctx, createOAuthToken,
 		arg.ID,
@@ -200,7 +204,7 @@ func (q *Queries) GetOAuthClient(ctx context.Context, id string) (OauthClient, e
 }
 
 const getOAuthRequestByCodeHash = `-- name: GetOAuthRequestByCodeHash :one
-SELECT id, client_id, redirect_uri, code_challenge, state, scope, resource, expires_at, user_id, code_hash, code_expires_at, used_at, token_id, denied_at FROM oauth_requests WHERE code_hash = $1
+SELECT id, client_id, redirect_uri, code_challenge, state, scope, resource, expires_at, user_id, code_hash, code_expires_at, used_at, token_id, denied_at, second_factor_verified FROM oauth_requests WHERE code_hash = $1
 `
 
 // GetOAuthRequestByCodeHash finds an already used code, to revoke the connection it issued (replay).
@@ -222,6 +226,7 @@ func (q *Queries) GetOAuthRequestByCodeHash(ctx context.Context, codeHash pgtype
 		&i.UsedAt,
 		&i.TokenID,
 		&i.DeniedAt,
+		&i.SecondFactorVerified,
 	)
 	return i, err
 }
@@ -406,7 +411,7 @@ UPDATE oauth_requests
 SET used_at = $2
 WHERE code_hash = $1
   AND used_at IS NULL
-RETURNING id, client_id, redirect_uri, code_challenge, state, scope, resource, expires_at, user_id, code_hash, code_expires_at, used_at, token_id, denied_at
+RETURNING id, client_id, redirect_uri, code_challenge, state, scope, resource, expires_at, user_id, code_hash, code_expires_at, used_at, token_id, denied_at, second_factor_verified
 `
 
 type UseOAuthCodeParams struct {
@@ -433,6 +438,7 @@ func (q *Queries) UseOAuthCode(ctx context.Context, arg UseOAuthCodeParams) (Oau
 		&i.UsedAt,
 		&i.TokenID,
 		&i.DeniedAt,
+		&i.SecondFactorVerified,
 	)
 	return i, err
 }

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
@@ -17,6 +18,10 @@ import (
 
 // capOf answers a fixed active-user cap.
 type capOf int
+
+// verifiedStates answers "verified" for every admin and session: tests that are not about the second factor use it
+// so the guard lets their admin through.
+type verifiedStates struct{}
 
 // testPool resets TEST_DATABASE_URL to the migrated schema once per test
 // binary, then empties users for each test. Skips when TEST_DATABASE_URL is unset.
@@ -85,3 +90,7 @@ func call(h http.Handler, method, path, bearer string) *httptest.ResponseRecorde
 }
 
 func queries(pool *pgxpool.Pool) *store.Queries { return store.New(pool) }
+
+func (verifiedStates) State(context.Context, uuid.UUID, string) (auth.FactorStatus, error) {
+	return auth.FactorStatus{State: auth.FactorVerified}, nil
+}

@@ -344,7 +344,7 @@ func TestJobs_UnusableScoringIs503ScoringUnavailable(t *testing.T) {
 	broken := func(context.Context) (*match.Config, error) { return nil, errors.New("scoring data: old format") }
 	jobsSvc := jobs.NewService(queries(f.pool), profiles, broken)
 	srv := NewServer(queries(f.pool), WithProfiles(profiles), WithJobs(jobsSvc))
-	f.h, _ = NewHandler(srv, MiddlewaresWithPause(realAuth(f.pool, auth.Uncapped{}), nil)...)
+	f.h, _ = NewHandler(srv, MiddlewaresWithPause(realAuth(f.pool, auth.Uncapped{}), nil, verifiedStates{})...)
 
 	for _, path := range []string{"/v1/jobs", "/v1/jobs/" + id.String()} {
 		rec := f.mustSend(http.StatusServiceUnavailable, http.MethodGet, path, "")

@@ -31,7 +31,8 @@ export function AdminFrame({
   children,
 }: {
   readonly locale: Locale;
-  readonly current: AdminPage;
+  /** The page the person is on; none on the second-factor gate, which belongs to no page. */
+  readonly current?: AdminPage;
   readonly children: ReactNode;
 }): ReactElement {
   return (

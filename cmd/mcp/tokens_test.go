@@ -30,6 +30,10 @@ import (
 // bearer adds a token to every request.
 type bearer struct{ token string }
 
+// verifiedStates answers "verified" for every admin and session: a test that is not about the second factor uses it
+// so the admin guard lets its admin through.
+type verifiedStates struct{}
+
 func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
 	req.Header.Set("Authorization", "Bearer "+b.token)
@@ -145,7 +149,7 @@ func apiServer(t *testing.T, pool *pgxpool.Pool, mcpURL string) *httptest.Server
 	})
 	handler, _ := httpapi.NewHandler(
 		httpapi.NewServer(q, httpapi.WithOAuth(svc), httpapi.WithTokens(auth.NewTokens(q))),
-		httpapi.MiddlewaresWithPause(authn, nil)...,
+		httpapi.MiddlewaresWithPause(authn, nil, verifiedStates{})...,
 	)
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
@@ -355,4 +359,8 @@ func TestRun_OAuthRoundTrip(t *testing.T) {
 	); status != http.StatusUnauthorized {
 		t.Errorf("GET /v1/me with an OAuth token = %d, want 401", status)
 	}
+}
+
+func (verifiedStates) State(context.Context, uuid.UUID, string) (auth.FactorStatus, error) {
+	return auth.FactorStatus{State: auth.FactorVerified}, nil
 }

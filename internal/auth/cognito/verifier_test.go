@@ -341,3 +341,22 @@ func TestVerifyExternalIDIsTheGoogleAccountID(t *testing.T) {
 		}
 	}
 }
+
+// Admin tier (FULL): the second factor binds to the sign-in session, which the ID token names in origin_jti. A token
+// without one has no session id (the guard then never counts it as verified).
+func TestVerifySessionIDIsTheOriginJTI(t *testing.T) {
+	e := newEnv(t)
+
+	with := mint(t, e.key, "k1", func(m jwt.MapClaims) { m["origin_jti"] = "session-1" })
+	without := mint(t, e.key, "k1", func(m jwt.MapClaims) { delete(m, "origin_jti") })
+	notText := mint(t, e.key, "k1", func(m jwt.MapClaims) { m["origin_jti"] = 42 })
+
+	for _, tc := range []struct{ name, token, want string }{
+		{"present", with, "session-1"}, {"missing", without, ""}, {"not a string", notText, ""},
+	} {
+		got, err := e.v.Verify(context.Background(), tc.token)
+		if err != nil || got.SessionID != tc.want {
+			t.Errorf("%s: SessionID = %q (want %q), err %v", tc.name, got.SessionID, tc.want, err)
+		}
+	}
+}

@@ -209,10 +209,14 @@ func newAdminCheck(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) 
 
 	q := store.New(pool)
 
-	return mcpserver.AdminOnOAuth(admins, func(ctx context.Context, id uuid.UUID) (string, error) {
-		u, err := q.GetUserByID(ctx, pgtype.UUID{Bytes: id, Valid: true})
+	return mcpserver.AdminOnOAuth(admins, func(ctx context.Context, id auth.Identity) (mcpserver.AdminAccount, error) {
+		row, err := q.GetMCPAdminAccount(ctx, store.GetMCPAdminAccountParams{
+			UserID: pgtype.UUID{Bytes: id.UserID, Valid: true}, TokenID: pgtype.UUID{Bytes: id.TokenID, Valid: true},
+		})
 
-		return u.Email, err
+		return mcpserver.AdminAccount{
+			Email: row.Email, FactorConfirmed: row.FactorConfirmed, GrantVerified: row.GrantVerified,
+		}, err
 	})
 }
 

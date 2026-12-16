@@ -573,6 +573,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/second-factor/enrol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start (or restart) enrolment of the admin's second factor: a new secret, as text and as an otpauth address for a QR code. The factor is inactive until confirmed. Restarting replaces a pending secret and keeps the wrong-code count and any lock. Admin session only; allowed before the factor check. Writes admin_audit (`second_factor.enrol_start`); the secret is never logged or audited. */
+        post: operations["adminSecondFactorEnrol"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/second-factor/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm enrolment with a current code for the pending secret: the factor becomes active and this sign-in session is verified. Admin session only; allowed before the factor check. Writes admin_audit. */
+        post: operations["adminSecondFactorConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/second-factor/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Present a current code for this sign-in session: admin features then answer for it, for at most 12 hours. Admin session only; allowed before the factor check. Writes admin_audit on a wrong code and on a lockout. */
+        post: operations["adminSecondFactorVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -1217,6 +1268,29 @@ export interface components {
                 /** @description A profile exists and holds every field of the required set (`x-required-profile` in `schemas/mcp/set_profile.input.json`). */
                 profile_complete: boolean;
             };
+            admin_second_factor?: components["schemas"]["AdminSecondFactor"];
+        };
+        AdminSecondFactor: {
+            /**
+             * @description `none`: no factor (enrol); `pending`: a secret was issued and not yet confirmed; `required`: enrolled, this session has not presented a current code; `verified`: this session did (for at most 12 hours); `locked`: five wrong codes in a row, codes are refused until `locked_until`.
+             * @enum {string}
+             */
+            state: "none" | "pending" | "required" | "verified" | "locked";
+            /**
+             * Format: date-time
+             * @description Present only when `state` is `locked`.
+             */
+            locked_until?: string;
+        };
+        SecondFactorCode: {
+            /** @description The 6-digit code the authenticator app shows. */
+            code: string;
+        };
+        SecondFactorEnrolment: {
+            /** @description The new secret */
+            secret: string;
+            /** @description The same secret as an otpauth:// address */
+            otpauth_uri: string;
         };
         /** @description The list item for `GET /v1/me/tokens`. Never carries the token value — that exists once and only in the `POST /v1/me/tokens` creation response (`PersonalTokenCreated`), which is a distinct schema and not an `allOf` of this one, so a future field added here cannot leak into the list. */
         PersonalToken: {
@@ -1615,7 +1689,7 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route, or a personal access token on DELETE /v1/me, GET /v1/me/export or PATCH /v1/me/settings), `waitlisted` (a waitlisted account on any route except GET /v1/me and DELETE /v1/me), `account_suspended` (a banned account, on every route; on `POST /v1/admin/users/{id}/ban` the code `cannot_ban_admin` means the target is the caller or an admin) or `account_inactive` (a paused or deleted account). */
+        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route, or a personal access token on DELETE /v1/me, GET /v1/me/export or PATCH /v1/me/settings), `waitlisted` (a waitlisted account on any route except GET /v1/me and DELETE /v1/me), `account_suspended` (a banned account, on every route; on `POST /v1/admin/users/{id}/ban` the code `cannot_ban_admin` means the target is the caller or an admin) or `account_inactive` (a paused or deleted account). On every /v1/admin/* route except the three `/v1/admin/second-factor/*` ones, an admin session is also refused until its second factor is proved (decided by the server on every call): `second_factor_enrolment_required` (no confirmed factor yet: enrol first) or `second_factor_required` (enrolled, but this sign-in session has not presented a current code, or is locked after wrong codes). */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -2973,6 +3047,146 @@ export interface operations {
                 };
             };
             503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    adminSecondFactorEnrol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new pending secret. Shown once; the server keeps it only encrypted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactorEnrolment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The admin already has an active factor (`error.code` `second_factor_already_enrolled`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminSecondFactorConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactorCode"];
+            };
+        };
+        responses: {
+            /** @description The factor is active and this session is verified. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `error.code` `invalid_code`: the code is wrong, already used or out of the time window (one answer, no hint which), or the sign-in token carries no session id. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description There is no pending enrolment to confirm (`error.code` `second_factor_not_pending`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            /** @description Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry after `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds until the lock lifts. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminSecondFactorVerify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactorCode"];
+            };
+        };
+        responses: {
+            /** @description This session is verified for up to 12 hours. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `error.code` `invalid_code`: the code is wrong, already used or out of the time window (one answer, no hint which), or the sign-in token carries no session id. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The admin has no active factor (`error.code` `second_factor_enrolment_required`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            /** @description Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry after `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds until the lock lifts. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     adminListUsers: {

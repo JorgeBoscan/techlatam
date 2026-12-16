@@ -31,6 +31,8 @@ const (
 // seeds holds one insert per user-keyed table: $1 the user, $2 a job, $3 a ranking id. A table the catalogue finds
 // with no entry here fails seedUser, so adding a table forces adding its seed (and its cascade check).
 var seeds = map[string]string{
+	"admin_second_factors": "INSERT INTO admin_second_factors (user_id, secret_sealed, confirmed_at) " +
+		"VALUES ($1, '\\x5365616c6564'::bytea, now())",
 	"api_tokens": "INSERT INTO api_tokens (id, user_id, name, hash, refresh_hash, previous_refresh_hash) " +
 		"VALUES (gen_random_uuid(), $1, 'n', '" + secretHash + "' || $1::text, '" + secretHash + "r' || $1::text, '" +
 		secretHash + "p' || $1::text)",
@@ -561,6 +563,7 @@ func TestExport_HoldsTheUsersRowsAndNoOtherUsersNoTokenHash(t *testing.T) {
 	// neither the values nor the columns.
 	for _, secret := range []string{
 		secretHash, secretState, `"hash"`, `"refresh_hash"`, `"previous_refresh_hash"`, `"code_hash"`, `"state"`,
+		`"secret_sealed"`,
 	} {
 		if strings.Contains(string(raw), secret) {
 			t.Errorf("%s is in the export: %s %s", secret, doc["api_tokens"], doc["oauth_requests"])

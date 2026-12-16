@@ -264,5 +264,42 @@
   "burst": {
     "warning": "Hoy se crearon {count} cuentas, por encima del nivel de alerta de {threshold}.",
     "link": "Ver las cuentas nuevas de hoy"
+  },
+  "secondFactor": {
+    "enrol": {
+      "title": "Configura tu app de autenticación",
+      "why": "El acceso de administración pide un segundo paso: un código de 6 dígitos de una app de autenticación en tu teléfono.",
+      "scan": "Escanea este código con tu app de autenticación o escribe la clave de abajo.",
+      "qrLabel": "Código QR para añadir techlatam a tu app de autenticación",
+      "keyLabel": "Clave",
+      "copy": "Copiar clave",
+      "copied": "Clave copiada",
+      "submit": "Confirmar y activar",
+      "preparing": "Preparando tu clave…",
+      "loadError": "No pudimos preparar tu clave. Revisa tu conexión e inténtalo de nuevo."
+    },
+    "code": {
+      "title": "Escribe tu código",
+      "why": "Abre tu app de autenticación y escribe el código de 6 dígitos que muestra para techlatam.",
+      "submit": "Continuar"
+    },
+    "field": {
+      "label": "Código de 6 dígitos",
+      "hint": "El código cambia cada 30 segundos."
+    },
+    "locked": {
+      "title": "Códigos en pausa",
+      "body": "Demasiados códigos incorrectos seguidos. Vuelve a intentarlo a partir de esta hora: {time}."
+    },
+    "unavailable": {
+      "title": "No pudimos comprobar tu acceso",
+      "body": "No pudimos confirmar el segundo paso de tu acceso de administración. Revisa tu conexión e inténtalo de nuevo."
+    },
+    "error": {
+      "invalid": "Ese código no funcionó. Revisa tu app e inténtalo de nuevo.",
+      "short": "Escribe los 6 dígitos de tu app.",
+      "network": "No pudimos conectar con el servidor. Tu código sigue aquí: inténtalo otra vez.",
+      "retry": "Reintentar"
+    }
   }
 }

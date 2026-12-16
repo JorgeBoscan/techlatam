@@ -113,7 +113,7 @@ func newAPI(t *testing.T, window time.Duration) *apiFixture {
 	profiles := profile.NewService(pool, v, testCooldown, window)
 	jobsSvc := jobs.NewService(queries(pool), profiles, jobs.FixedScoring(ranker))
 	srv := NewServer(queries(pool), WithProfiles(profiles), WithJobs(jobsSvc))
-	h, _ := NewHandler(srv, MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil)...)
+	h, _ := NewHandler(srv, MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil, verifiedStates{})...)
 
 	return &apiFixture{t: t, pool: pool, h: h}
 }
@@ -384,7 +384,7 @@ func TestProfileRoutes_UnexpectedErrorIs500WithoutDetail(t *testing.T) {
 	pool := testPool(t)
 	logs := captureLogs(t)
 	h, _ := NewHandler(NewServer(queries(pool), WithProfiles(failingProfiles{})),
-		MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil)...)
+		MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil, verifiedStates{})...)
 
 	for _, rt := range []struct{ method, path, body string }{
 		{http.MethodGet, "/v1/me/profile", ""}, {http.MethodPut, "/v1/me/profile", cvPut},

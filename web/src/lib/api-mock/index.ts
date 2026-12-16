@@ -16,6 +16,7 @@ import {
 } from "@/lib/api-mock/admin";
 import { aiRunRoutes, resetMockAiRun } from "@/lib/api-mock/ai-run";
 import { logMockRequest } from "@/lib/api-mock/ai-run-request-log";
+import { isE2eFlag } from "@/lib/api-mock/e2e-flags";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { isHangingOauthRequest, oauthRedirect, oauthRequest } from "@/lib/api-mock/fixtures/oauth";
@@ -29,6 +30,7 @@ import {
   withReportedAt,
 } from "@/lib/api-mock/reports";
 import { resetMockReviews, reviewRoutes } from "@/lib/api-mock/reviews";
+import { guardAdminCall, mockSecondFactorForMe, secondFactorRoutes } from "@/lib/api-mock/second-factor";
 import {
   currentUserState,
   delay,
@@ -230,33 +232,9 @@ function handleUpdateJobStatus(id: string, body: UpdateStatusBody): UpdateStatus
 /** The place a waitlisted stand-in account holds (`Session.waitlist_position`). */
 export const MOCK_WAITLIST_POSITION = 7;
 
-/**
- * `localStorage.tl.e2eWaitlisted = "1"` (waitlist.spec.ts) or `tl.e2eSuspended = "1"` (admin-users.spec.ts), written by
- * a Playwright init script, makes the stand-in answer `GET /v1/me` as a waitlisted account, or with 403
- * `account_suspended`. Only in the e2e build, like `tl.e2eRole` (role.ts); the real API is what decides this in
- * production.
- */
-function isE2eFlag(key: "tl.e2eWaitlisted" | "tl.e2eSuspended" | "tl.e2eRefuseProfile" | "tl.e2eSetProfile"): boolean {
-  if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD !== "1") return false;
-  try {
-    return window.localStorage.getItem(key) === "1";
-  } catch {
-    return false; // blocked storage: the safe direction is "not waitlisted, not suspended"
-  }
-}
-
-/**
- * `localStorage.tl.e2eSignedOut = "1"` makes `GET /v1/me` answer 401, the signed-out visitor (oauth-consent.spec.ts).
- * Only in the e2e build, like the flags above.
- */
-function isE2eSignedOut(): boolean {
-  if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD !== "1") return false;
-  try {
-    return window.localStorage.getItem("tl.e2eSignedOut") === "1";
-  } catch {
-    return false;
-  }
-}
+// `isE2eFlag` (e2e-flags.ts): `localStorage.tl.e2eWaitlisted = "1"` (waitlist.spec.ts), `tl.e2eSuspended = "1"`
+// (admin-users.spec.ts) and `tl.e2eSignedOut = "1"` (oauth-consent.spec.ts) make `GET /v1/me` answer as a waitlisted
+// account, with 403 `account_suspended`, or with 401: the e2e build's way to reach states a click cannot.
 
 /**
  * "The assistant called `set_profile`" for an e2e (connect path): the account gets a complete profile and preferences
@@ -275,7 +253,7 @@ function applyE2eSetProfile(): void {
 
 function sessionResponse(): operations["getMe"]["responses"][200]["content"]["application/json"] {
   if (isE2eFlag("tl.e2eSuspended")) throw new ApiError(403, "account_suspended", "This account is suspended.");
-  if (isE2eSignedOut()) throw new ApiError(401, "unauthorized", "Sign in first.");
+  if (isE2eFlag("tl.e2eSignedOut")) throw new ApiError(401, "unauthorized", "Sign in first.");
   applyE2eSetProfile();
   const state = currentUserState();
   const status = isE2eFlag("tl.e2eWaitlisted") ? "waitlist" : state.session.status;
@@ -284,6 +262,7 @@ function sessionResponse(): operations["getMe"]["responses"][200]["content"]["ap
   return {
     ...state.session,
     ...place,
+    ...mockSecondFactorForMe(),
     status,
     onboarding: {
       has_profile: state.hasProfile,
@@ -458,6 +437,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "GET /v1/admin/reports": (init) => handleListAdminReports(init?.params?.query),
   ...aiRunRoutes,
   ...reviewRoutes,
+  ...secondFactorRoutes,
 
   "POST /v1/admin/reports/{job_id}/resolve": (init) => {
     handleResolveReports(requireJobIdParam(init), init?.body as ResolveReportBody);
@@ -471,6 +451,7 @@ function dispatch(path: string, method: string, init: DispatchInit | undefined):
   if (!handler) {
     throw new ApiError(404, "not_found", `No mock handler for ${key}.`);
   }
+  guardAdminCall(path);
   return handler(init);
 }
 

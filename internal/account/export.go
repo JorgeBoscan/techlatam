@@ -26,12 +26,14 @@ ORDER BY kcu.table_name, kcu.column_name`
 // exportDenylist names, per table, the columns that never leave the database. One place, so the rule is not
 // repeated per query: api_tokens.hash would let anyone holding the file probe for a leaked token. Every hash column
 // is listed (the refresh token hashes and the authorization code hash too), and so is the client's OAuth state and the
-// subject key of both AI tables (the one-way abuse-prevention identifier of the account).
+// subject key of both AI tables (the one-way abuse-prevention identifier of the account), and the admin's sealed
+// second-factor secret (a credential, never handed out).
 var exportDenylist = map[string][]string{
-	"api_tokens":     {"hash", "refresh_hash", "previous_refresh_hash"},
-	"oauth_requests": {"code_hash", "state"},
-	"ai_usage":       {"subject_key"},
-	"ai_rankings":    {"subject_key"},
+	"admin_second_factors": {"secret_sealed"},
+	"api_tokens":           {"hash", "refresh_hash", "previous_refresh_hash"},
+	"oauth_requests":       {"code_hash", "state"},
+	"ai_usage":             {"subject_key"},
+	"ai_rankings":          {"subject_key"},
 }
 
 type tableColumn struct{ table, column string }
