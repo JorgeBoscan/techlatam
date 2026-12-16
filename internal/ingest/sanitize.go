@@ -210,21 +210,31 @@ func errType(err error) string {
 // errKind names which of our own fixed error kinds err is: fixed words, and a
 // status code, never any of the error's text.
 func errKind(err error) string {
-	var status *source.StatusError
+	kind, status := errKindStatus(err)
+	if status != 0 {
+		return fmt.Sprintf("%s %d", kind, status)
+	}
+	return kind
+}
+
+// errKindStatus is errKind in two parts: the fixed kind word, and the HTTP status for kind "http_status" (zero for
+// every other kind). The admin failure list stores them apart.
+func errKindStatus(err error) (kind string, status int) {
+	var statusErr *source.StatusError
 	var syntax *json.SyntaxError
 	var typ *json.UnmarshalTypeError
 	var xmlSyntax *xml.SyntaxError
 	switch {
 	case errors.Is(err, source.ErrChallenge):
-		return "bot_challenge"
+		return "bot_challenge", 0
 	case errors.Is(err, source.ErrTooLarge):
-		return "cap"
-	case errors.As(err, &status):
-		return fmt.Sprintf("http_status %d", status.Code)
+		return "cap", 0
+	case errors.As(err, &statusErr):
+		return "http_status", statusErr.Code
 	case errors.Is(err, context.DeadlineExceeded):
-		return "timeout"
+		return "timeout", 0
 	case errors.As(err, &syntax), errors.As(err, &typ), errors.As(err, &xmlSyntax):
-		return "bad_shape"
+		return "bad_shape", 0
 	}
-	return "other"
+	return "other", 0
 }

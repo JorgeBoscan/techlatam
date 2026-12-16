@@ -34,6 +34,21 @@
     "wrongType": "Usa un archivo PDF, DOCX o TXT.",
     "error": "Algo salió mal. Inténtalo de nuevo."
   },
+  "progress": {
+    "label": "Progreso",
+    "reading": "Leyendo el CV",
+    "ranking": "Ordenando coincidencias",
+    "finished": "Terminado",
+    "announce": {
+      "reading": "Leyendo tu CV…",
+      "ranking": "Ordenando tus coincidencias…"
+    },
+    "step": {
+      "pending": "en espera",
+      "active": "en curso",
+      "done": "hecho"
+    }
+  },
   "states": {
     "used": {
       "label": "Ya usada este mes",
@@ -75,8 +90,7 @@
     "running": {
       "label": "En curso",
       "title": "Leyendo tu CV y ordenando tus coincidencias…",
-      "body": "Tarda hasta un minuto. Puedes salir de esta página.",
-      "progress": "Progreso"
+      "body": "Tarda hasta un minuto. Puedes salir de esta página."
     },
     "unavailable": {
       "label": "No disponible",

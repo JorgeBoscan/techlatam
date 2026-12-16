@@ -93,25 +93,50 @@ interface Inputs {
   readonly rankingStatus?: AIRunResult["status"] | undefined;
   /** A refusal from this visit's own request (a CV that could not be read, a run the server refused). */
   readonly refusal?: StateCard | undefined;
+  /** This visit's own run request in flight (the CV read, then the start): the running card shows from the first click. */
+  readonly phase?: RunPhase | undefined;
+  /** The ranking just ended and the page holds the progress card for the Finished moment before the results. */
+  readonly finishing?: boolean | undefined;
 }
+
+/** Which request of this visit's run is in flight: the CV read, then the run start. */
+export type RunPhase = "reading" | "starting";
+
+const ENDED: ReadonlySet<AIRunResult["status"] | undefined> = new Set(["done", "failed"]);
 
 /**
  * The abuse controls' card, from what the server said before any upload (FR-009): the conditions first, then the daily
  * cap. They only apply where a run could otherwise start; the server's `used`, `paused` and the rest keep their place.
+ * With no matches the run starts from the CV upload, and the server's gate needs a finished profile, so an account the
+ * state calls not eligible gets the card instead of an upload the server would refuse (maintainer decision A, 2026-12-16).
+ * Admins and granted accounts are reported eligible, so they keep the upload.
  */
 function gateCard(state: AIRunState): StateCard | undefined {
-  if (state.state !== "available" && state.state !== "failed") return undefined;
+  if (state.state !== "available" && state.state !== "failed" && state.state !== "no_matches") return undefined;
   if (!state.eligibility.eligible) return "notYet";
   return state.new_account_cap.full ? "tryTomorrow" : undefined;
 }
 
-function primaryCard({ state, rankingStatus, refusal }: Inputs): StateCard | undefined {
+/** A refusal from this visit's request, unless it is a `running` one and the ranking it speaks of has ended. */
+function liveRefusal({ rankingStatus, refusal }: Inputs): StateCard | undefined {
+  return refusal === "running" && ENDED.has(rankingStatus) ? undefined : refusal;
+}
+
+/**
+ * The one place that decides the running card (FR-008): a ranking that ended (`done` or `failed`) outranks a state read
+ * that has not caught up and a `running` refusal from this visit, so the card can never sit above its own results.
+ */
+function primaryCard(input: Inputs): StateCard | undefined {
+  const { state, rankingStatus, phase, finishing } = input;
+  const refusal = liveRefusal(input);
   if (refusal) return refusal;
+  if (finishing && rankingStatus === "done") return "running";
   const gate = gateCard(state);
   if (gate) return gate;
   if (rankingStatus === "failed") return "failed";
-
-  return CARD_BY_STATE[state.state];
+  if (phase) return "running";
+  const card = CARD_BY_STATE[state.state];
+  return ENDED.has(rankingStatus) && card === "running" ? undefined : card;
 }
 
 /** No matches because the profile is empty: the CV can build it, so the upload shows (and needs a file). */
@@ -143,5 +168,26 @@ export function pageCards(input: Inputs): PageCards {
  */
 function showsConsent(state: AIRunState, primary: StateCard | undefined, emptyProfile: boolean): boolean {
   const canRun = state.state === "available" || state.state === "failed" || emptyProfile;
-  return canRun && primary !== "notYet" && primary !== "tryTomorrow";
+  return canRun && primary !== "notYet" && primary !== "tryTomorrow" && primary !== "running";
+}
+
+export type StepState = "pending" | "active" | "done";
+
+/**
+ * The tracker's two steps, from real signals only (no timer): "Reading CV" is active while the CV read request is in
+ * flight; "Ranking matches" while the start is pending, the followed ranking runs or the server says `running` (a
+ * reload mid-run: Reading CV is already done, never an empty tracker). A run without a new file starts at the second.
+ */
+export function progressSteps(input: {
+  readonly phase?: RunPhase | undefined;
+  readonly rankingStatus?: AIRunResult["status"] | undefined;
+  readonly stateRunning: boolean;
+}): { readonly reading: StepState; readonly ranking: StepState } {
+  const { phase, rankingStatus, stateRunning } = input;
+  if (rankingStatus === "done") return { reading: "done", ranking: "done" };
+  if (phase === "reading") return { reading: "active", ranking: "pending" };
+  if (phase === "starting" || rankingStatus === "running" || stateRunning) {
+    return { reading: "done", ranking: "active" };
+  }
+  return { reading: "pending", ranking: "pending" };
 }

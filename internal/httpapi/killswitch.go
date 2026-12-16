@@ -28,7 +28,8 @@ var pauseAllowlist = map[string]bool{
 	"GET /v1/admin/usage/traffic":    true,
 	"GET /v1/admin/usage/product":    true,
 	// The read-only twin of the metrics view. Its re-run stays closed: a pause stops collection.
-	"GET /v1/admin/sources": true,
+	"GET /v1/admin/sources":                   true,
+	"GET /v1/admin/sources/{source}/failures": true, // read-only, and audited like the list it opens from
 	// Stopping an abusive account matters most when the service is under strain.
 	"GET /v1/admin/users":              true,
 	"GET /v1/admin/users/suggest":      true,

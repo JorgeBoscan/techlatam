@@ -21,6 +21,10 @@
     "minutes": "{count} min",
     "running": "Running",
     "disabled": "Disabled",
+    "starting": "Starting",
+    "dropped": "Dropped",
+    "droppedNote": "The queued run was not picked up in time. Try again.",
+    "failuresOpen": "{status}: see the failures of {source}",
     "cooldownNote": "Manual re-runs: one per source every {hours} h.",
     "noCooldown": "Manual re-runs have no wait.",
     "dialog": {
@@ -38,6 +42,41 @@
       "disabled": "{source} is turned off in the settings.",
       "failed": "The re-run could not start. Try again in a few minutes."
     }
+  },
+  "failures": {
+    "title": "Failures in the last run — {source}",
+    "subtitle": "Run started {time}",
+    "subtitleNone": "The source has no recorded run.",
+    "tableLabel": "Failures",
+    "target": "Target",
+    "error": "Error",
+    "time": "Time",
+    "unsaved": "Jobs that could not be saved: {count}",
+    "notStarted": "Tasks that never started: {count}",
+    "crashed": "Jobs saved with unknown features: {count}",
+    "more": "And {count} more.",
+    "notRecorded": "No details were recorded for this run.",
+    "empty": "No failed board or company was listed for this run.",
+    "loading": "Loading the failures…",
+    "loadError": "We couldn't load the failures. Try again in a moment.",
+    "close": "Close",
+    "kind": {
+      "botChallenge": "blocked by a challenge",
+      "cap": "response too large",
+      "timeout": "timed out",
+      "badShape": "unexpected response",
+      "other": "other error"
+    },
+    "http": {
+      "401": "unauthorized",
+      "403": "forbidden",
+      "404": "not found",
+      "410": "gone",
+      "429": "too many requests",
+      "5xx": "server error"
+    },
+    "httpOther": "HTTP {status}",
+    "httpLine": "{status} {reason}"
   },
   "loading": "Loading the overview…",
   "status": {

@@ -13,7 +13,9 @@ import { useSession } from "@/lib/queries/me";
 
 import { CARD, H1, H2 } from "../admin-card";
 import { AdminFrame } from "../admin-frame";
-import { CHIP, isRunning, lastRun, skippedAfterFinish, sourceName, statusChip, TD, TH } from "../admin-sources";
+import { isRunning, lastRun, skippedAfterFinish, SourceStatus } from "../admin-sources";
+import { sourceName, TD, TH } from "../admin-table";
+import { SourceFailuresDialog, useFailuresDialog } from "../source-failures-dialog";
 import { RerunDialog } from "./rerun-dialog";
 import { timeLeft } from "./time-left";
 import { type RerunFlow, useRerunFlow } from "./use-rerun-flow";
@@ -24,11 +26,13 @@ type Action =
 
 function actionOf(locale: Locale, s: AdminSourceStatus, now: string): Action {
   if (!s.enabled) return { kind: "none" };
-  if (s.run && isRunning(s.run)) return { kind: "blocked", label: t(locale, "admin", "sources.running") };
+  if ((s.run && isRunning(s.run)) || s.rerun?.state === "running") {
+    return { kind: "blocked", label: t(locale, "admin", "sources.running") };
+  }
   const wait = timeLeft(locale, s.next_rerun_at, now);
-  return wait
-    ? { kind: "blocked", label: t(locale, "admin", "sources.availableIn", { time: wait }) }
-    : { kind: "rerun" };
+  if (wait) return { kind: "blocked", label: t(locale, "admin", "sources.availableIn", { time: wait }) };
+  if (s.rerun?.state === "starting") return { kind: "blocked", label: t(locale, "admin", "sources.starting") };
+  return { kind: "rerun" };
 }
 
 /** The Overview row's "Last run" cell: a time (a date when older than today), "Never", and the skipped note. */
@@ -42,13 +46,6 @@ function LastRun({ locale, s, now }: { readonly locale: Locale; readonly s: Admi
       ) : null}
     </>
   );
-}
-
-/** The status chip of the Overview; a disabled source reads "Disabled" in the neutral chip; a never-run one has none. */
-function Status({ locale, s }: { readonly locale: Locale; readonly s: AdminSourceStatus }): ReactElement {
-  if (!s.enabled)
-    return <span className={`${CHIP} bg-chip font-medium text-muted`}>{t(locale, "admin", "sources.disabled")}</span>;
-  return <>{s.run ? statusChip(locale, s.run.status, isRunning(s.run)) : null}</>;
 }
 
 /** AdminUsers.dc.html's outline button (radius 8, 14 / 600, 44 px built); a blocked one is `aria-disabled`, never `disabled`. */
@@ -86,10 +83,11 @@ interface RowProps {
   readonly locale: Locale;
   readonly data: AdminSources;
   readonly flow: RerunFlow;
+  readonly onFailures: (source: string, trigger: HTMLElement) => void;
 }
 
 /** The Overview card's table (same `TH` / `TD`) with an Actions column; at 390 it scrolls inside its card, as the Overview's and the Users table do. */
-function SourcesTable({ locale, data, flow }: RowProps): ReactElement {
+function SourcesTable({ locale, data, flow, onFailures }: RowProps): ReactElement {
   return (
     <div className="relative overflow-x-auto">
       <table className="w-full border-collapse" aria-label={t(locale, "admin", "sources.tableLabel")}>
@@ -120,7 +118,15 @@ function SourcesTable({ locale, data, flow }: RowProps): ReactElement {
                 <LastRun locale={locale} s={s} now={data.generated_at} />
               </td>
               <td className={TD}>
-                <Status locale={locale} s={s} />
+                <SourceStatus
+                  locale={locale}
+                  source={s.source}
+                  enabled={s.enabled}
+                  note={s.note}
+                  run={s.run}
+                  rerun={s.rerun}
+                  onFailures={onFailures}
+                />
               </td>
               <td className={TD}>{s.run ? formatNumber(locale, s.run.jobs) : t(locale, "admin", "users.none")}</td>
               <td className={`${TD} text-right`}>
@@ -135,7 +141,7 @@ function SourcesTable({ locale, data, flow }: RowProps): ReactElement {
 }
 
 /** The Overview card's frame around the table, and the re-run rule under it. */
-function SourcesList({ locale, data, flow }: RowProps): ReactElement {
+function SourcesList({ locale, data, flow, onFailures }: RowProps): ReactElement {
   const note =
     data.cooldown_hours > 0
       ? t(locale, "admin", "sources.cooldownNote", { hours: data.cooldown_hours })
@@ -145,7 +151,7 @@ function SourcesList({ locale, data, flow }: RowProps): ReactElement {
       <div className={CARD}>
         <div className="flex flex-col gap-2.5">
           <h2 className={H2}>{t(locale, "admin", "ingestion.heading")}</h2>
-          <SourcesTable locale={locale} data={data} flow={flow} />
+          <SourcesTable locale={locale} data={data} flow={flow} onFailures={onFailures} />
         </div>
       </div>
       <p className="m-0 text-[13px] leading-[1.6] text-muted">{note}</p>
@@ -174,17 +180,20 @@ export function AdminSourcesTab({ locale }: { readonly locale: Locale }): ReactE
   const isAdmin = session.data?.role === "admin";
   const sources = useAdminSources(isAdmin);
   const flow = useRerunFlow(locale, sources.data);
+  const failures = useFailuresDialog();
+  const shown = sources.data ? flow.withStarted(sources.data) : undefined;
 
   if (session.isPending) return null;
   if (session.data && !isAdmin) notFound();
   if (sources.error instanceof ApiError && sources.error.status === 403) notFound();
 
   let body: ReactNode;
-  if (sources.data) {
+  if (shown) {
     body = (
       <>
-        <SourcesList locale={locale} data={sources.data} flow={flow} />
-        <RerunDialog locale={locale} flow={flow} cooldownHours={sources.data.cooldown_hours} />
+        <SourcesList locale={locale} data={shown} flow={flow} onFailures={failures.open} />
+        <RerunDialog locale={locale} flow={flow} cooldownHours={shown.cooldown_hours} />
+        <SourceFailuresDialog locale={locale} dialog={failures} />
       </>
     );
   } else if (sources.isError) {

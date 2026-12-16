@@ -78,8 +78,8 @@ func sourcesBody(in []metrics.Source) []AdminSourceRun {
 	out := make([]AdminSourceRun, 0, len(in))
 	for _, src := range in {
 		out = append(out, AdminSourceRun{
-			Source: src.Name, Status: src.Status, Jobs: src.Jobs, LastRunAt: src.LastRunAt,
-			FinishedAt: src.FinishedAt, LastSkippedAt: src.LastSkippedAt,
+			Source: src.Name, Enabled: src.Enabled, Note: noteBody(src.Note), Status: src.Status, Jobs: src.Jobs,
+			LastRunAt: src.LastRunAt, FinishedAt: src.FinishedAt, LastSkippedAt: src.LastSkippedAt,
 		})
 	}
 
@@ -99,4 +99,13 @@ func seriesBody(days []metrics.Day) ([]AdminCostDay, []AdminUsageDay) {
 	}
 
 	return cost, usage
+}
+
+// noteBody is a site note for the response: absent when there is none.
+func noteBody(note string) *string {
+	if note == "" {
+		return nil
+	}
+
+	return &note
 }

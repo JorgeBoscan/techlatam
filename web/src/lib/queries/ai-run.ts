@@ -71,11 +71,33 @@ function useInvalidateState(): () => void {
   };
 }
 
+/**
+ * `POST /v1/ai-run/consent`. Once it is recorded the cached state says so at once (the current text version, now), so
+ * the box stays ticked while the state is read again; that read also cancels any read still in flight from before the
+ * consent (invalidating does, by default), so an old "not granted" answer cannot arrive late and untick the box. The
+ * server's own date then replaces the local one.
+ */
 export function useGrantConsent(): UseMutationResult<undefined, Error, void> {
-  const invalidate = useInvalidateState();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => apiClient.request("/v1/ai-run/consent", "post"),
-    onSuccess: invalidate,
+    onSuccess: async () => {
+      queryClient.setQueryData<AIRunState>(aiRunKeys.state(), (old) =>
+        old
+          ? {
+              ...old,
+              consent: {
+                granted: true,
+                text_version: old.consent.current_text_version,
+                granted_at: new Date().toISOString(),
+                current_text_version: old.consent.current_text_version,
+              },
+            }
+          : old,
+      );
+      // A read that starts now is fresh: it replaces the date set above with the server's own.
+      await queryClient.invalidateQueries({ queryKey: aiRunKeys.state() });
+    },
   });
 }
 

@@ -25,6 +25,9 @@ import (
 
 const sampleData = "../../data-sample"
 
+// maxEventAge is the queue age the rigs use; the real value comes from INGEST_MAX_EVENT_AGE_SECONDS.
+const maxEventAge = time.Hour
+
 // fakeStarter records every start, and can fail or hold the caller briefly.
 type fakeStarter struct {
 	mu      sync.Mutex
@@ -105,7 +108,10 @@ func loadSample(t *testing.T, edit func(fstest.MapFS)) *settings.Set {
 	return set
 }
 
-func newRig(t *testing.T, set *settings.Set) *rig {
+func newRig(t *testing.T, set *settings.Set) *rig { return newRigAt(t, set, nil) }
+
+// newRigAt is newRig with the service's clock set (nil: the real one).
+func newRigAt(t *testing.T, set *settings.Set, now func() time.Time) *rig {
 	t.Helper()
 
 	pool, err := pgxpool.New(context.Background(), testdb.Fresh(t))
@@ -124,7 +130,7 @@ func newRig(t *testing.T, set *settings.Set) *rig {
 
 	svc, err := sourcesadmin.New(sourcesadmin.Config{
 		Pool: pool, Settings: fakeSettings{set}, Starter: r.starter, IngestTimeout: 15 * time.Minute,
-		Log: slog.New(slog.NewTextHandler(r.logs, nil)),
+		MaxEventAge: maxEventAge, Now: now, Log: slog.New(slog.NewTextHandler(r.logs, nil)),
 	})
 	if err != nil {
 		t.Fatal(err)

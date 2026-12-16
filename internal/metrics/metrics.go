@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/aibudget"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -74,6 +75,9 @@ type Config struct {
 	// SignupBurst is the sign-ups-a-day threshold of the overview's warning from the active settings; nil, or 0,
 	// means no warning.
 	SignupBurst func(ctx context.Context) int
+	// Sites gives the active settings' job sites by key, for each source's enabled flag and note; nil, or a nil
+	// result (no active set, or it cannot be read), means every source is shown as enabled.
+	Sites func(ctx context.Context) map[string]settings.SiteState
 	// IngestTimeout is the ingest run's own time limit (INGEST_TIMEOUT_SECONDS, from the same Terraform variable that
 	// sets the ingest function's timeout); zero means unknown, and then no row is called interrupted.
 	IngestTimeout time.Duration
@@ -86,7 +90,11 @@ type Service struct{ cfg Config }
 
 // Source is the last run of one ingestion source.
 type Source struct {
-	Name      string
+	Name string
+	// Enabled is false for a source switched off in the active settings (or no longer in them); the views then show
+	// "Disabled" instead of Status. Note is the data's note on why, set only for a disabled source.
+	Enabled   bool
+	Note      string
 	Status    string // the run's outcome: ok, failed, partial, not_reached; or interrupted (derived, never stored)
 	Jobs      int    // open jobs now from this source
 	LastRunAt *time.Time
@@ -309,9 +317,16 @@ func (s *Service) sources(ctx context.Context, o *Overview) error {
 		return err
 	}
 
+	var sites map[string]settings.SiteState
+	if s.cfg.Sites != nil {
+		sites = s.cfg.Sites(ctx)
+	}
+
 	o.Sources = make([]Source, 0, len(runs))
 	for _, r := range runs {
-		o.Sources = append(o.Sources, SourceFromRun(r, s.cfg.Now(), s.cfg.IngestTimeout))
+		row := SourceFromRun(r, s.cfg.Now(), s.cfg.IngestTimeout)
+		row.Enabled, row.Note = SiteOf(sites, r.Source)
+		o.Sources = append(o.Sources, row)
 	}
 
 	return nil
@@ -334,6 +349,18 @@ func SourceFromRun(r store.AdminSourceRunsRow, now time.Time, ingestTimeout time
 	}
 
 	return src
+}
+
+// SiteOf is whether source is enabled and its note. A nil sites (no settings read) enables everything; a source the
+// settings do not list is disabled, with no note.
+func SiteOf(sites map[string]settings.SiteState, source string) (enabled bool, note string) {
+	if sites == nil {
+		return true, ""
+	}
+
+	st := sites[source]
+
+	return st.Enabled, st.Note
 }
 
 // Interrupted reports whether r never finished and began longer ago than the ingest run is allowed to last.

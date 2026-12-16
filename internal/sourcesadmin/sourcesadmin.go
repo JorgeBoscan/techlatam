@@ -32,6 +32,9 @@ const (
 	actionView = "sources.view"
 	targetView = "sources"
 	reasonView = "admin sources"
+
+	actionFailures = "sources.failures_view"
+	reasonFailures = "admin source failures"
 )
 
 // Why a re-run is refused with a conflict.
@@ -39,6 +42,13 @@ const (
 	ReasonCooldown = "cooldown"
 	ReasonRunning  = "running"
 	ReasonDisabled = "disabled"
+)
+
+// Re-run states.
+const (
+	RerunStarting = "starting"
+	RerunRunning  = "running"
+	RerunDropped  = "dropped"
 )
 
 var (
@@ -67,7 +77,10 @@ type Config struct {
 	// IngestTimeout is the ingest run's own time limit (as metrics.Config): zero means unknown, and then no run is
 	// called interrupted.
 	IngestTimeout time.Duration
-	Log           *slog.Logger
+	// MaxEventAge is how long the ingest function's queue keeps an async invoke before dropping it
+	// (INGEST_MAX_EVENT_AGE_SECONDS); required, so a queued re-run that never started can be told from one that will.
+	MaxEventAge time.Duration
+	Log         *slog.Logger
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }
@@ -83,6 +96,16 @@ type Status struct {
 	NextRerunAt *time.Time
 	// Run is the Overview's row for the source; nil when it has never run.
 	Run *metrics.Source
+	// Note is the site's note from the settings data, set only while the source is disabled.
+	Note string
+	// Rerun is the state of the last accepted re-run; nil when there is nothing to show, and for a disabled source.
+	Rerun *Rerun
+}
+
+// Rerun is the state of the last accepted manual re-run of a source, derived when read.
+type Rerun struct {
+	RequestedAt time.Time
+	State       string
 }
 
 // Sources is the tab.
@@ -98,6 +121,10 @@ func (e *ConflictError) Error() string { return "sourcesadmin: re-run refused: "
 func New(cfg Config) (*Service, error) {
 	if cfg.Pool == nil || cfg.Settings == nil || cfg.Starter == nil || cfg.Log == nil {
 		return nil, errors.New("sourcesadmin: a pool, settings, a starter and a logger are required")
+	}
+
+	if cfg.MaxEventAge <= 0 {
+		return nil, errors.New("sourcesadmin: the maximum event age must be positive")
 	}
 
 	if cfg.Now == nil {
@@ -134,27 +161,67 @@ func (s *Service) List(ctx context.Context, admin uuid.UUID) (Sources, error) {
 	now := s.cfg.Now()
 	cooldown := set.Global.Admin.SourceRerunCooldown()
 	out := Sources{GeneratedAt: now.UTC(), CooldownHours: int(cooldown / time.Hour)}
+	sites := set.SiteStates()
 
 	for _, l := range lim.Sources() {
-		st := Status{Source: l.Key, Enabled: l.Enabled}
-
-		for _, r := range runs {
-			if r.Source == l.Key {
-				row := metrics.SourceFromRun(r, now, s.cfg.IngestTimeout)
-				st.Run = &row
-			}
-		}
-
-		for _, r := range last {
-			if r.Source.String == l.Key {
-				st.NextRerunAt = cooldownEnd(r.LastAt.Time, cooldown, now)
-			}
-		}
-
-		out.Sources = append(out.Sources, st)
+		out.Sources = append(out.Sources, s.statusOf(l, sites[l.Key].Note, runs, last, cooldown, now))
 	}
 
 	return out, nil
+}
+
+// statusOf is one source's row: its run, its cooldown and, while it is enabled, the state of its last re-run.
+func (s *Service) statusOf(
+	l source.SourceLimit, note string, runs []store.AdminSourceRunsRow, last []store.LastSourceRerunsRow,
+	cooldown time.Duration, now time.Time,
+) Status {
+	st := Status{Source: l.Key, Enabled: l.Enabled, Note: note}
+
+	var run *store.AdminSourceRunsRow
+
+	for i, r := range runs {
+		if r.Source == l.Key {
+			row := metrics.SourceFromRun(r, now, s.cfg.IngestTimeout)
+			row.Enabled, row.Note = l.Enabled, note
+			st.Run, run = &row, &runs[i]
+		}
+	}
+
+	for _, r := range last {
+		if r.Source.String == l.Key {
+			st.NextRerunAt = cooldownEnd(r.LastAt.Time, cooldown, now)
+
+			if l.Enabled {
+				st.Rerun = s.rerunState(r.LastAt.Time, run, now)
+			}
+		}
+	}
+
+	return st
+}
+
+// rerunState derives what a source's last accepted re-run (at requested) is doing from the source's run row (nil: it
+// never ran): the run began after the request and is unfinished (running) or finished (nothing to show: the row shows
+// the new last run); with no run begun since, the request is starting until the ingest queue's maximum event age has
+// passed, and dropped from then on (the queue discarded it). Any later run of the source, a scheduled one too, ends a
+// dropped state.
+func (s *Service) rerunState(requested time.Time, run *store.AdminSourceRunsRow, now time.Time) *Rerun {
+	out := &Rerun{RequestedAt: requested.UTC()}
+
+	switch {
+	case run != nil && run.StartedAt.Valid && !run.StartedAt.Time.Before(requested):
+		if run.FinishedAt.Valid || metrics.Interrupted(*run, now, s.cfg.IngestTimeout) {
+			return nil
+		}
+
+		out.State = RerunRunning
+	case now.Before(requested.Add(s.cfg.MaxEventAge)):
+		out.State = RerunStarting
+	default:
+		out.State = RerunDropped
+	}
+
+	return out
 }
 
 // Rerun starts collection for one source, in one transaction: lock the source, check the key, the source's state and

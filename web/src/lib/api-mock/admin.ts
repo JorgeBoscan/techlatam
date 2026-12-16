@@ -10,12 +10,23 @@ import pausedMetrics from "../../../fixtures/admin-metrics.paused.json";
 
 type AdminMetrics = operations["getAdminMetrics"]["responses"][200]["content"]["application/json"];
 
+/** The loaded fixture's rows with its second and third source switched off (the first with the data's note). */
+function disabledSources(): AdminMetrics["sources"] {
+  const note = "Paused while the tenants' terms are reviewed.";
+  return loadedMetrics.sources.map((row, i) => {
+    if (i === 1) return { ...row, enabled: false, status: "failed", note };
+    return i === 2 ? { ...row, enabled: false, status: "failed" } : row;
+  });
+}
+
 const VARIANTS = new Map<string, AdminMetrics>([
   ["empty", emptyMetrics as AdminMetrics],
   ["no-aws", noAwsMetrics as AdminMetrics],
   ["paused", pausedMetrics as AdminMetrics],
   // More accounts today than the burst threshold: the overview's sign-up burst warning.
   ["burst", { ...loadedMetrics, signups_today: loadedMetrics.signup_burst_threshold + 6 } as AdminMetrics],
+  // Two sources switched off in the data: one with its note, one without, each with an old failed run under it.
+  ["disabled", { ...loadedMetrics, sources: disabledSources() } as AdminMetrics],
 ]);
 
 /** The e2e and design runs pick a variant (or `error`) through this sessionStorage key, written before the first load. */
@@ -257,14 +268,25 @@ export function handleChangeAdminAIGrant(id: string, body: unknown, granted: boo
 type AdminSources = components["schemas"]["AdminSources"];
 type AdminSourceStatus = components["schemas"]["AdminSourceStatus"];
 type AdminSourceRun = components["schemas"]["AdminSourceRun"];
+type AdminSourceFailures = components["schemas"]["AdminSourceFailures"];
 
 const COOLDOWN_HOURS = 6;
 const HOUR_MS = 3_600_000;
 /** `localStorage.tl.e2eRerunFail = "1"` makes the next re-run fail with a 503 (the design run's error state). */
 export const MOCK_RERUN_FAIL_KEY = "tl.e2eRerunFail";
+/**
+ * The e2e and design runs pick a state of the list through this sessionStorage key, written before the first load:
+ * `starting`, `running` and `dropped` put Ashby's re-run in that state, `disabled` switches two sources off (one with a
+ * note), `failures` makes Greenhouse, Ashby and Lever Partial (Lever lost jobs and no target failed).
+ */
+export const MOCK_ADMIN_SOURCES_KEY = "tl.mockAdminSources";
+/** A re-run made in the mock is Starting for this long, Running for the next, then finished. */
+export const MOCK_RERUN_STARTING_MS = 2500;
+export const MOCK_RERUN_RUNNING_MS = 3500;
+const MOCK_MAX_FAILURES = 50;
 
 function sourceRun(source: string, jobs: number, status: string, at: string): AdminSourceRun {
-  return { source, jobs, status, last_run_at: at, finished_at: at, last_skipped_at: null };
+  return { source, enabled: true, jobs, status, last_run_at: at, finished_at: at, last_skipped_at: null };
 }
 
 /** In the settings' (key) order: cooling down for 4 more hours, failed, ok, and one that never ran. */
@@ -284,16 +306,143 @@ function seedSources(): AdminSourceStatus[] {
 }
 
 let sources = seedSources();
+/** When each source was re-run in this page's mock (ms): its state moves on with the clock, as the server's does. */
+const rerunAt = new Map<string, number>();
 
 /** Back to the seed, as `resetMockAdminUsers` is for the users. */
 export function resetMockAdminSources(): void {
   sources = seedSources();
+  rerunAt.clear();
+}
+
+function sourcesScenario(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(MOCK_ADMIN_SOURCES_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function withRun(row: AdminSourceStatus, patch: Partial<AdminSourceRun>): AdminSourceStatus {
+  return row.run ? { ...row, run: { ...row.run, ...patch } } : row;
+}
+
+/** The list a scenario shows: the seed with one or two rows changed. */
+function scenarioRows(rows: AdminSourceStatus[], scenario: string | null): AdminSourceStatus[] {
+  const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
+  return rows.map((row) => {
+    switch (`${scenario ?? ""}:${row.source}`) {
+      case "starting:ashby":
+        return { ...row, rerun: { requested_at: ago(60_000), state: "starting" } };
+      case "running:ashby":
+        return {
+          ...withRun(row, { finished_at: null, last_run_at: ago(45_000) }),
+          rerun: { requested_at: ago(90_000), state: "running" },
+        };
+      case "dropped:ashby":
+        return { ...row, rerun: { requested_at: ago(2 * HOUR_MS), state: "dropped" } };
+      case "disabled:lever":
+        return { ...row, enabled: false, note: "Paused while the tenants' terms are reviewed." };
+      case "disabled:getonbrd":
+        return { ...row, enabled: false };
+      case "failures:greenhouse":
+      case "failures:ashby":
+        return withRun(row, { status: "partial" });
+      case "failures:lever":
+        return {
+          ...row,
+          run: { source: row.source, enabled: true, status: "partial", jobs: 120, last_run_at: ago(HOUR_MS) },
+        };
+      default:
+        return row;
+    }
+  });
+}
+
+/** What the clock did to a re-run made in this page: Starting, then Running, then a finished run (it stays in the list). */
+function settleReruns(): void {
+  for (const [source, at] of rerunAt) {
+    if (Date.now() - at < MOCK_RERUN_STARTING_MS + MOCK_RERUN_RUNNING_MS) continue;
+    const done = new Date().toISOString();
+    sources = sources.map((s) =>
+      s.source === source ? withRun(s, { status: "ok", last_run_at: done, finished_at: done }) : s,
+    );
+    rerunAt.delete(source);
+  }
+}
+
+function inFlight(row: AdminSourceStatus): AdminSourceStatus {
+  const at = rerunAt.get(row.source);
+  if (at === undefined) return row;
+  const requested_at = new Date(at).toISOString();
+  if (Date.now() - at < MOCK_RERUN_STARTING_MS) return { ...row, rerun: { requested_at, state: "starting" } };
+  const started = new Date(at + MOCK_RERUN_STARTING_MS).toISOString();
+  return {
+    ...withRun(row, { last_run_at: started, finished_at: null }),
+    rerun: { requested_at, state: "running" },
+  };
 }
 
 /** `GET /v1/admin/sources`: every configured source, with the last run and when a re-run is next allowed. */
 export function handleListAdminSources(): AdminSources {
   requireAdmin();
-  return { generated_at: new Date().toISOString(), cooldown_hours: COOLDOWN_HOURS, sources };
+  settleReruns();
+  const rows = scenarioRows(sources, sourcesScenario()).map(inFlight);
+  return { generated_at: new Date().toISOString(), cooldown_hours: COOLDOWN_HOURS, sources: rows };
+}
+
+function failureEntries(count: number): AdminSourceFailures["failures"] {
+  return Array.from({ length: count }, (_, i) =>
+    i % 3 === 1
+      ? {
+          target: `acme-slow-${String(i + 1)}`,
+          kind: "timeout" as const,
+          at: new Date(Date.now() - 600_000).toISOString(),
+        }
+      : {
+          target: i === 0 ? "puzzle-consulting-services" : `acme-board-${String(i + 1)}`,
+          kind: "http_status" as const,
+          status: i % 3 === 0 ? 404 : 503,
+          at: new Date(Date.now() - 600_000).toISOString(),
+        },
+  );
+}
+
+const NO_LOSS = { not_started: 0, unsaved: 0, crashed: 0 };
+
+/** `GET /v1/admin/sources/{source}/failures`: Get on Board has 60 (50 listed), Greenhouse 2, Ashby's run is from before the list existed. */
+export function handleGetAdminSourceFailures(source: unknown): AdminSourceFailures {
+  requireAdmin();
+  if (typeof source !== "string" || !sources.some((s) => s.source === source))
+    throw new ApiError(404, "not_found", "There is no such source.");
+  const started = new Date(Date.now() - 3_600_000).toISOString();
+  switch (source) {
+    case "getonbrd":
+      return {
+        source,
+        run_started_at: started,
+        recorded: true,
+        failures: failureEntries(MOCK_MAX_FAILURES),
+        more: 10,
+        ...NO_LOSS,
+      };
+    case "greenhouse":
+      return { source, run_started_at: started, recorded: true, failures: failureEntries(2), more: 0, ...NO_LOSS };
+    case "lever": // Partial with no failed target: it lost jobs and never started tasks
+      return {
+        source,
+        run_started_at: started,
+        recorded: true,
+        failures: [],
+        more: 0,
+        not_started: 3,
+        unsaved: 7,
+        crashed: 0,
+      };
+    default:
+      return { source, run_started_at: started, recorded: false, failures: [], more: 0, ...NO_LOSS };
+  }
 }
 
 function conflict(reason: "cooldown" | "running" | "disabled", next: string | null | undefined): ApiError {
@@ -320,5 +469,6 @@ export function handleRerunAdminSource(
   }
   const next = new Date(Date.now() + COOLDOWN_HOURS * HOUR_MS).toISOString();
   sources = sources.map((s) => (s.source === source ? { ...s, next_rerun_at: next } : s));
+  rerunAt.set(source, Date.now());
   return { source, next_rerun_at: next };
 }

@@ -21,6 +21,10 @@
     "minutes": "{count} min",
     "running": "Em andamento",
     "disabled": "Desativada",
+    "starting": "Iniciando",
+    "dropped": "Descartada",
+    "droppedNote": "A execução na fila não começou a tempo. Tente de novo.",
+    "failuresOpen": "{status}: ver as falhas de {source}",
     "cooldownNote": "Reexecuções manuais: uma por fonte a cada {hours} h.",
     "noCooldown": "As reexecuções manuais não têm espera.",
     "dialog": {
@@ -38,6 +42,41 @@
       "disabled": "{source} está desativada nas configurações.",
       "failed": "Não foi possível iniciar a execução. Tente de novo em alguns minutos."
     }
+  },
+  "failures": {
+    "title": "Falhas na última execução — {source}",
+    "subtitle": "Execução iniciada {time}",
+    "subtitleNone": "A fonte não tem nenhuma execução registrada.",
+    "tableLabel": "Falhas",
+    "target": "Alvo",
+    "error": "Erro",
+    "time": "Hora",
+    "unsaved": "Vagas que não puderam ser salvas: {count}",
+    "notStarted": "Tarefas que nunca começaram: {count}",
+    "crashed": "Vagas salvas com atributos desconhecidos: {count}",
+    "more": "E mais {count}.",
+    "notRecorded": "Nenhum detalhe foi registrado para esta execução.",
+    "empty": "Nenhum quadro ou empresa com falha foi listado nesta execução.",
+    "loading": "Carregando as falhas…",
+    "loadError": "Não conseguimos carregar as falhas. Tente de novo em instantes.",
+    "close": "Fechar",
+    "kind": {
+      "botChallenge": "bloqueado por um desafio",
+      "cap": "resposta grande demais",
+      "timeout": "tempo esgotado",
+      "badShape": "resposta inesperada",
+      "other": "outro erro"
+    },
+    "http": {
+      "401": "não autorizado",
+      "403": "proibido",
+      "404": "não encontrado",
+      "410": "removido",
+      "429": "muitas solicitações",
+      "5xx": "erro do servidor"
+    },
+    "httpOther": "HTTP {status}",
+    "httpLine": "{status} {reason}"
   },
   "loading": "Carregando a visão geral…",
   "status": {

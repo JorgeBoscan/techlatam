@@ -219,9 +219,11 @@ type Site struct {
 	Concurrency int `yaml:"concurrency"`
 	// MaxPages, when set, makes a board's walk a window of its newest pages,
 	// treated as the whole board.
-	MaxPages int    `yaml:"max_pages"`
-	Attrs    Attrs  `yaml:",inline"`
-	File     string `yaml:"-"`
+	MaxPages int `yaml:"max_pages"`
+	// Note is plain text shown to admins when the site is disabled (why).
+	Note  string `yaml:"note"`
+	Attrs Attrs  `yaml:",inline"`
+	File  string `yaml:"-"`
 }
 
 // Match is one place a company is found: the job site and its id there (the
@@ -250,6 +252,13 @@ type Company struct {
 type Target struct {
 	Company Company
 	ID      string
+}
+
+// SiteState is what the admin views show of one job site: whether it is enabled and, when it is not, the data's note
+// on why (Site.Note).
+type SiteState struct {
+	Enabled bool
+	Note    string
 }
 
 // Set is one loaded settings set. Files holds every data file as parsed JSON
@@ -317,6 +326,22 @@ func (s *Set) EnabledSites() []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+// SiteStates gives the state of every job site by key. The note is kept only for a disabled site: an enabled one
+// shows none.
+func (s *Set) SiteStates() map[string]SiteState {
+	out := make(map[string]SiteState, len(s.Sites))
+	for k, site := range s.Sites {
+		e, err := s.Resolve(k, "")
+		enabled := err == nil && e.IsEnabled()
+		st := SiteState{Enabled: enabled}
+		if !enabled {
+			st.Note = site.Note
+		}
+		out[k] = st
+	}
+	return out
 }
 
 // CompanyFor returns the company entry that matches id on site.

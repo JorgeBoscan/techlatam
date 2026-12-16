@@ -197,3 +197,36 @@ func TestSet_GlobalDisabledIsFinal(t *testing.T) {
 		t.Errorf("Targets(lever) = %v, want none", got)
 	}
 }
+
+// v1-25 FR-007: a site's note reaches the admin views only while the site is disabled.
+func TestSet_SiteStatesKeepTheNoteOnlyForADisabledSite(t *testing.T) {
+	on := mustLoad(t, edit(t, leverRel, "kind: ats", "kind: ats\nnote: why it was once off"))
+	if st := on.SiteStates()["lever"]; !st.Enabled || st.Note != "" {
+		t.Errorf("enabled lever = %+v, want enabled with no note", st)
+	}
+
+	off := mustLoad(
+		t,
+		edit(t, leverRel, "kind: ats", "kind: ats\nenabled: false\nnote: Paused while terms are reviewed"),
+	)
+	if st := off.SiteStates()["lever"]; st.Enabled || st.Note != "Paused while terms are reviewed" {
+		t.Errorf("disabled lever = %+v, want disabled with its note", st)
+	}
+
+	if st := off.SiteStates()["greenhouse"]; !st.Enabled {
+		t.Errorf("greenhouse = %+v, want enabled", st)
+	}
+}
+
+// The schema holds the note to 1..200 plain characters.
+func TestSet_SiteNoteIsHeldToTheSchema(t *testing.T) {
+	for name, note := range map[string]string{"empty": `""`, "too long": strings.Repeat("a", 201)} {
+		if _, err := load(t, edit(t, leverRel, "kind: ats", "kind: ats\nnote: "+note)); err == nil {
+			t.Errorf("a %s note was accepted, want a schema error", name)
+		}
+	}
+
+	if _, err := load(t, edit(t, leverRel, "kind: ats", "kind: ats\nnote: "+strings.Repeat("a", 200))); err != nil {
+		t.Errorf("a 200-character note was refused: %v", err)
+	}
+}

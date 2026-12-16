@@ -39,24 +39,28 @@
   "sources": [
     {
       "source": "greenhouse",
+      "enabled": true,
       "jobs": 9120,
       "status": "ok",
       "last_run_at": "2026-12-06T13:10:00Z"
     },
     {
       "source": "lever",
+      "enabled": true,
       "jobs": 4310,
       "status": "ok",
       "last_run_at": "2026-12-06T13:12:00Z"
     },
     {
       "source": "ashby",
+      "enabled": true,
       "jobs": 2890,
       "status": "ok",
       "last_run_at": "2026-12-06T13:15:00Z"
     },
     {
       "source": "getonbrd",
+      "enabled": true,
       "jobs": 2100,
       "status": "partial",
       "last_run_at": "2026-12-06T13:02:00Z"

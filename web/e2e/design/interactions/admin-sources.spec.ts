@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { expectTouchTargets } from "../../helpers";
+
 // Interactions of the Sources tab (docs/design/checklists/AdminSources.md). No render draws it; the admin session is
 // the stand-in's "admin" seed, and `tl.e2eRerunFail` makes the next re-run a 503.
 const RERUN = "Re-run Get on Board";
@@ -71,7 +73,13 @@ test.describe("admin sources", () => {
   test("Tab reaches each row's button in the list's order, the cooling-down one included", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Ashby: Available in 4 h" }).focus();
-    for (const name of ["Re-run Get on Board", "Re-run Greenhouse", "Re-run Lever"]) {
+    // v1-25: a Failed or Partial chip is a button too (it opens the failures), so it takes its own stop in its row.
+    for (const name of [
+      /Failed: see the failures of Get on Board/,
+      "Re-run Get on Board",
+      "Re-run Greenhouse",
+      "Re-run Lever",
+    ]) {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name })).toBeFocused();
     }
@@ -86,5 +94,31 @@ test.describe("admin sources", () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
     ).toBe(true);
+  });
+
+  test("the Failed and Partial chips answer a tap 22 px above and below their centre (44 px, geometrically)", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("tl.e2eRole", "admin");
+      window.sessionStorage.setItem("tl.mockAdminSources", "failures");
+    });
+    await page.goto("/en/admin/sources");
+    const chips = page.getByRole("button", { name: /see the failures of/ });
+    await expect(chips.first()).toBeVisible();
+    await expectTouchTargets(page);
+    for (const chip of await chips.all()) {
+      await chip.scrollIntoViewIfNeeded();
+      const box = await chip.boundingBox();
+      if (!box) throw new Error("chip has no box");
+      // The chip's ::after is the hit area: the page must hand a tap 21.9 px from the centre to the chip itself.
+      for (const dy of [-21.9, 21.9]) {
+        const hit = await chip.evaluate((el, point) => document.elementFromPoint(point.x, point.y) === el, {
+          x: box.x + box.width / 2,
+          y: box.y + box.height / 2 + dy,
+        });
+        expect(hit, `${await chip.innerText()} at ${String(dy)} px`).toBe(true);
+      }
+    }
   });
 });

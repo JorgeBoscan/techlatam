@@ -64,6 +64,18 @@ test.describe("not yet: the account does not meet the conditions", () => {
   });
 });
 
+test("no matches and an unfinished profile: the not-yet card with its conditions and no CV upload", async ({
+  page,
+}) => {
+  await scenario(page, "noMatchesNotYet");
+  await page.goto("/en/ai-run");
+  const card = page.getByTestId("ai-run-card-notYet");
+  await expect(card.getByText("Your AI run isn't available yet")).toBeVisible();
+  await expect(card.getByRole("listitem")).toHaveText(["Set up your profile and preferences."]);
+  await expect(page.getByRole("main").locator("input[type=file]")).toHaveCount(0);
+  await expectClosedRun(page);
+});
+
 test("try tomorrow: the daily cap for new accounts is full, the card says when it opens and nothing can run", async ({
   page,
 }) => {

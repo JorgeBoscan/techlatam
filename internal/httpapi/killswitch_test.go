@@ -18,16 +18,30 @@ var (
 // wantAllowed is the allowlist written out again, from ARCHITECTURE §16 and the maintainer's 2026-12-05 decision
 // (Q1 a) plus the way back, so that adding a route to pauseAllowlist is a change this test must also be told about.
 var wantAllowed = map[string]bool{
-	"GET /healthz": true, "GET /v1/me": true, "DELETE /v1/me": true, "GET /v1/me/settings": true,
-	"PATCH /v1/me/settings": true, "GET /v1/me/export": true, "POST /v1/me/pause": true,
-	"POST /v1/admin/settings/refresh": true, "GET /v1/admin/metrics": true, "GET /v1/admin/sources": true,
-	"GET /v1/admin/users": true, "GET /v1/admin/users/suggest": true, "POST /v1/admin/users/{id}/ban": true,
-	"POST /v1/admin/users/{id}/unban": true, "POST /v1/admin/users/{id}/reset": true,
-	"POST /v1/admin/users/{id}/let-in":   true,
-	"POST /v1/admin/second-factor/enrol": true, "POST /v1/admin/second-factor/confirm": true,
-	"POST /v1/admin/second-factor/verify": true,
+	"GET /healthz":                            true,
+	"GET /v1/me":                              true,
+	"DELETE /v1/me":                           true,
+	"GET /v1/me/settings":                     true,
+	"PATCH /v1/me/settings":                   true,
+	"GET /v1/me/export":                       true,
+	"POST /v1/me/pause":                       true,
+	"POST /v1/admin/settings/refresh":         true,
+	"GET /v1/admin/metrics":                   true,
+	"GET /v1/admin/sources":                   true,
+	"GET /v1/admin/sources/{source}/failures": true,
+	"GET /v1/admin/users":                     true,
+	"GET /v1/admin/users/suggest":             true,
+	"POST /v1/admin/users/{id}/ban":           true,
+	"POST /v1/admin/users/{id}/unban":         true,
+	"POST /v1/admin/users/{id}/reset":         true,
+	"POST /v1/admin/users/{id}/let-in":        true,
+	"POST /v1/admin/second-factor/enrol":      true,
+	"POST /v1/admin/second-factor/confirm":    true,
+	"POST /v1/admin/second-factor/verify":     true,
 	// v1-24: the usage dashboard's three tabs, the read-only twins of the metrics view.
-	"GET /v1/admin/usage/operations": true, "GET /v1/admin/usage/traffic": true, "GET /v1/admin/usage/product": true,
+	"GET /v1/admin/usage/operations": true,
+	"GET /v1/admin/usage/traffic":    true,
+	"GET /v1/admin/usage/product":    true,
 }
 
 // pauseChain is the real router, the real AdminGuard and the real KillSwitch, with a handler that only answers
@@ -93,6 +107,7 @@ func TestKillSwitch_TheAdminCanStillRefreshAndSeeTheOverview(t *testing.T) {
 	h, _ := pauseChain(adminSession, always)
 	for _, route := range []string{
 		"POST /v1/admin/settings/refresh", "GET /v1/admin/metrics", "GET /v1/admin/sources",
+		"GET /v1/admin/sources/lever/failures",
 	} {
 		method, path, _ := strings.Cut(route, " ")
 		if rec := call(h, method, path, ""); rec.Code != reached {

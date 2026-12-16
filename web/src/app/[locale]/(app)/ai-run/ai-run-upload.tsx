@@ -10,6 +10,7 @@ import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import type { AIRunState } from "@/lib/queries/ai-run";
 
+import { focusClear } from "./ai-run-focus";
 import { dayOf, joinNames } from "./ai-run-format";
 
 const H2 = "m-0 font-display text-lg font-bold leading-[1.2] tracking-[-0.01em] text-text";
@@ -94,6 +95,9 @@ interface UploadProps {
   readonly error: FileProblem | "other" | undefined;
   /** The run is blocked until a file is chosen (an empty profile has nothing to rank without one). */
   readonly fileRequired?: boolean;
+  /** The chosen file lives above this card: it unmounts while the CV is read and must not lose the file on an error. */
+  readonly file: File | undefined;
+  readonly onFile: (file: File | undefined) => void;
   readonly onRun: (file: File | undefined) => void;
 }
 
@@ -225,22 +229,28 @@ export function UploadCard({
   busy,
   error,
   fileRequired,
+  file,
+  onFile,
   onRun,
 }: Readonly<UploadProps>): ReactElement {
-  const [file, setFile] = useState<File | undefined>();
+  const problem = useRef<HTMLParagraphElement>(null);
   const hint = useId();
   const why = blockedReason(consentGiven, fileRequired === true && !file);
   // A file the run needs is no longer "optional" and nothing offers to skip it: the "Required" strings say so.
   const required = fileRequired ? "Required" : "";
   const blocked = busy || why !== undefined;
+  // An error after a run (the CV read failed): the card was unmounted while it ran, so focus goes to the message.
+  useEffect(() => {
+    if (error) focusClear(problem.current);
+  }, [error]);
   return (
     <FormCard data-testid="ai-run-upload">
       <div className="flex flex-col gap-3">
         <h2 className={H2}>{t(locale, "ai-run", `upload.heading${required}`)}</h2>
-        <FilePicker locale={locale} file={file} onPick={setFile} />
+        <FilePicker locale={locale} file={file} onPick={onFile} />
         <p className="m-0 text-[13px] leading-[1.6] text-muted">{t(locale, "ai-run", `upload.help${required}`)}</p>
         {error && (
-          <p role="alert" className="m-0 text-sm text-danger">
+          <p ref={problem} tabIndex={-1} role="alert" className="m-0 text-sm text-danger outline-none">
             {t(locale, "ai-run", error === "other" ? "upload.error" : `upload.${error}`)}
           </p>
         )}

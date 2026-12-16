@@ -88,4 +88,16 @@ test.describe("ai-run", () => {
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByTestId("ai-run-upload")).toBeVisible();
   });
+
+  test("the running card's tracker: a still bar under reduced motion, the whole card ends in Finished and the results", async ({
+    page,
+  }) => {
+    test.setTimeout(30_000);
+    await open(page, "runningEnds");
+    const tracker = page.getByTestId("ai-run-progress");
+    await expect(tracker.locator("[data-step=ranking][data-state=active]")).toBeVisible();
+    await expect(tracker.getByText("Finished", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: "Results" })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId("ai-run-card-running")).toHaveCount(0);
+  });
 });

@@ -178,7 +178,15 @@ test.describe("admin: keyboard, touch and contrast", () => {
           .filter((el) => el.tabIndex >= 0)
           .map((el) => el.textContent.trim()),
       );
-    expect(stops).toStrictEqual(["Overview", "Users and waitlist", "Sources", "Job reports", "Service reviews"]);
+    // v1-25: the Partial chip of Get on Board is a button now (it opens the failures), after the menu.
+    expect(stops).toStrictEqual([
+      "Overview",
+      "Users and waitlist",
+      "Sources",
+      "Job reports",
+      "Service reviews",
+      "Partial",
+    ]);
   });
 
   test("keyboard order in the error state: 'Overview', 'Users and waitlist', 'Sources', 'Job reports', 'Service reviews', then 'Try again'", async ({

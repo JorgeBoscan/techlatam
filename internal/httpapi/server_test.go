@@ -68,7 +68,9 @@ const openAPIPath = "../../api/openapi.yaml"
 //     (PRD F11), approved with that mission's spec (maintainer, 2026-12-16); website session only.
 //   - 61 — the three GET /v1/admin/usage/* tabs and POST /v1/usage/screen, the operations dashboard data mission v1-24
 //     (PRD F15), approved with that mission's spec (maintainer, 2026-12-16); website session only.
-const approvedV0Operations = 61
+//   - 62 — GET /v1/admin/sources/{source}/failures, the failed targets of a source's latest run, mission v1-25
+//     (PRD F11), approved with that mission's spec (maintainer, 2026-12-16); website session only.
+const approvedV0Operations = 62
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

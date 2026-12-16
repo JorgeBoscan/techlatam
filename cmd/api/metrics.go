@@ -66,6 +66,7 @@ func newMetricsService(
 		Cap:           capFrom(src),
 		SignupBurst:   signupBurstFrom(src),
 		IngestTimeout: cfg.IngestTimeout,
+		Sites:         sitesFrom(src),
 	})
 }
 
@@ -105,5 +106,18 @@ func capFrom(src *settings.AuthSource) func(context.Context) *int {
 		}
 
 		return &n
+	}
+}
+
+// sitesFrom is the active settings' job sites by key (enabled flag and note), nil when there is no active set or it
+// cannot be read (the overview then shows every source as enabled).
+func sitesFrom(src *settings.AuthSource) func(context.Context) map[string]settings.SiteState {
+	return func(ctx context.Context) map[string]settings.SiteState {
+		set, err := src.ActiveSet(ctx)
+		if err != nil || set == nil {
+			return nil
+		}
+
+		return set.SiteStates()
 	}
 }

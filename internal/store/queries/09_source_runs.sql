@@ -15,7 +15,12 @@ SET started_at = EXCLUDED.started_at,
     returned = 0,
     stored = 0,
     updated = 0,
-    rejected = 0;
+    rejected = 0,
+    target_failures = '[]'::jsonb,
+    target_failures_more = 0,
+    tasks_not_started = 0,
+    jobs_unsaved = 0,
+    jobs_crashed = 0;
 
 -- FinishSourceRun records the outcome and the tally. A non-'ok' outcome
 -- must carry an error: the table's check constraint enforces it. It only
@@ -29,7 +34,12 @@ SET finished_at = sqlc.narg('finished_at'),
     returned = $3,
     stored = $4,
     updated = $5,
-    rejected = $6
+    rejected = $6,
+    target_failures = sqlc.arg('target_failures')::jsonb,
+    target_failures_more = sqlc.arg('target_failures_more')::int,
+    tasks_not_started = sqlc.arg('tasks_not_started')::int,
+    jobs_unsaved = sqlc.arg('jobs_unsaved')::int,
+    jobs_crashed = sqlc.arg('jobs_crashed')::int
 WHERE source = $1 AND started_at = sqlc.arg('started_at');
 
 -- MarkSourceSkipped records that a run skipped this source: it had already
@@ -37,9 +47,17 @@ WHERE source = $1 AND started_at = sqlc.arg('started_at');
 -- name: MarkSourceSkipped :exec
 UPDATE source_runs SET last_skipped_at = $2 WHERE source = $1;
 
+-- GetSourceRunFailures is the failed targets of a source's last run (v1-25). target_failures is null for a run
+-- recorded before the column existed.
+-- name: GetSourceRunFailures :one
+SELECT started_at, target_failures, target_failures_more, tasks_not_started, jobs_unsaved, jobs_crashed
+FROM source_runs
+WHERE source = $1;
+
 -- name: GetSourceRun :one
 SELECT source, started_at, finished_at, outcome, error,
-       returned, stored, updated, rejected, last_skipped_at
+       returned, stored, updated, rejected, last_skipped_at, target_failures, target_failures_more,
+       tasks_not_started, jobs_unsaved, jobs_crashed
 FROM source_runs
 WHERE source = $1;
 
@@ -47,7 +65,8 @@ WHERE source = $1;
 -- source at once (NFR-014).
 -- name: ListSourceRuns :many
 SELECT source, started_at, finished_at, outcome, error,
-       returned, stored, updated, rejected, last_skipped_at
+       returned, stored, updated, rejected, last_skipped_at, target_failures, target_failures_more,
+       tasks_not_started, jobs_unsaved, jobs_crashed
 FROM source_runs
 ORDER BY source;
 

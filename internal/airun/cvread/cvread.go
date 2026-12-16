@@ -383,7 +383,7 @@ func refused(reason string, next *time.Time) httpapi.ReadAIRunCVResponseObject {
 	status := http.StatusServiceUnavailable
 
 	switch reason {
-	case "used", "no_consent", "cv_cooldown", "forbidden":
+	case "used", "no_consent", "cv_cooldown", "forbidden", "not_eligible", "new_account_cap":
 		status = http.StatusForbidden
 	case "running", "no_matches":
 		status = http.StatusConflict

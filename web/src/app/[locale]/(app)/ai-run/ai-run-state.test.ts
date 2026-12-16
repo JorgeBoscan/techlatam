@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@/lib/api-client";
-import type { AIRunState } from "@/lib/queries/ai-run";
+import type { AIRunResult, AIRunState } from "@/lib/queries/ai-run";
 
-import { inCooldown, pageCards, refusalOf, type StateCard } from "./ai-run-state";
+import { inCooldown, pageCards, progressSteps, refusalOf, type StateCard } from "./ai-run-state";
+
+type AIRunResultStatus = AIRunResult["status"];
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 
@@ -92,6 +94,20 @@ describe("pageCards: the server's state decides the card", () => {
     expect(pageCards({ state: state(), now: NOW }).fileRequired).toBe(false);
   });
 
+  it.each<[string, Partial<AIRunState>, StateCard, boolean]>([
+    ["not eligible: the not-yet card, no upload", { eligibility: { eligible: false, missing: [] } }, "notYet", false],
+    [
+      "eligible, the new-account cap full: try tomorrow, no upload",
+      { new_account_cap: { full: true } },
+      "tryTomorrow",
+      false,
+    ],
+    ["eligible: the no-matches card with the upload (unchanged)", {}, "noMatches", true],
+  ])("no_matches, %s", (_name, patch, card, upload) => {
+    const cards = pageCards({ state: state({ state: "no_matches", ...patch }), now: NOW });
+    expect(cards).toMatchObject({ cards: [card], showUpload: upload, fileRequired: upload, showConsent: upload });
+  });
+
   it("no_matches in a CV cooldown shows the no-matches card only: no consent, no upload", () => {
     const s = state({
       state: "no_matches",
@@ -153,7 +169,7 @@ describe("pageCards: the abuse controls' cards (FR-009)", () => {
     expect(pageCards({ state: state(), now: NOW })).toMatchObject({ cards: [], showUpload: true });
   });
 
-  it.each<AIRunState["state"]>(["used", "paused", "running", "unavailable", "no_matches"])(
+  it.each<AIRunState["state"]>(["used", "paused", "running", "unavailable"])(
     "the server's %s state keeps its card over the gate",
     (serverState) => {
       const s = state({ state: serverState, eligibility: closed });
@@ -229,5 +245,80 @@ describe("refusalOf: the server's error.code decides", () => {
     expect(refusal(403, "forbidden")).toEqual({ kind: "other" });
     expect(refusal(500, "constructor")).toEqual({ kind: "other" });
     expect(refusalOf(new TypeError("network"))).toEqual({ kind: "other" });
+  });
+});
+
+describe("pageCards: a ranking that ended never leaves the running card (FR-008)", () => {
+  const RUNNING = state({ state: "running" });
+
+  it.each<[AIRunResultStatus | undefined, StateCard | undefined]>([
+    ["running", "running"],
+    [undefined, "running"],
+    ["done", undefined],
+    ["failed", "failed"],
+  ])("state running, followed ranking %s: %s", (rankingStatus, card) => {
+    expect(pageCards({ state: RUNNING, now: NOW, rankingStatus }).cards).toEqual(card ? [card] : []);
+  });
+
+  it.each<AIRunResultStatus>(["done", "failed"])(
+    "a 'running' refusal from this visit does not outlive the ranking (%s)",
+    (rankingStatus) => {
+      const { cards } = pageCards({ state: state(), now: NOW, rankingStatus, refusal: "running" });
+      expect(cards).not.toContain("running");
+    },
+  );
+
+  it("a 'running' refusal still shows while the ranking runs", () => {
+    expect(pageCards({ state: state(), now: NOW, rankingStatus: "running", refusal: "running" }).cards).toEqual([
+      "running",
+    ]);
+  });
+
+  it("any other refusal still wins over a done ranking", () => {
+    expect(pageCards({ state: RUNNING, now: NOW, rankingStatus: "done", refusal: "unreadable" }).cards).toEqual([
+      "unreadable",
+    ]);
+  });
+});
+
+describe("pageCards: the run in flight and the Finished hold", () => {
+  it("the running card shows from the CV read, before the state says running, with no upload or consent card", () => {
+    for (const phase of ["reading", "starting"] as const) {
+      expect(pageCards({ state: state(), now: NOW, phase })).toMatchObject({
+        cards: ["running"],
+        showUpload: false,
+        showConsent: false,
+      });
+    }
+  });
+
+  it("finishing keeps the running card for a done ranking, and only a done one", () => {
+    const running = state({ state: "running" });
+    expect(pageCards({ state: running, now: NOW, rankingStatus: "done", finishing: true }).cards).toEqual(["running"]);
+    expect(pageCards({ state: running, now: NOW, rankingStatus: "failed", finishing: true }).cards).toEqual(["failed"]);
+    expect(pageCards({ state: state({ state: "used" }), now: NOW, rankingStatus: "done" }).cards).toEqual(["used"]);
+  });
+
+  it("a refusal shows at once, even while finishing or running", () => {
+    expect(pageCards({ state: state(), now: NOW, phase: "starting", refusal: "unreadable" }).cards).toEqual([
+      "unreadable",
+    ]);
+  });
+});
+
+describe("progressSteps: the tracker follows real signals only", () => {
+  it.each<[string, Parameters<typeof progressSteps>[0], ReturnType<typeof progressSteps>]>([
+    ["the CV read in flight", { phase: "reading", stateRunning: false }, { reading: "active", ranking: "pending" }],
+    [
+      "a run without a file (start pending)",
+      { phase: "starting", stateRunning: false },
+      { reading: "done", ranking: "active" },
+    ],
+    ["the ranking running", { rankingStatus: "running", stateRunning: true }, { reading: "done", ranking: "active" }],
+    ["a reload mid-run (state running, nothing local)", { stateRunning: true }, { reading: "done", ranking: "active" }],
+    ["the ranking done", { rankingStatus: "done", stateRunning: true }, { reading: "done", ranking: "done" }],
+    ["nothing happening", { stateRunning: false }, { reading: "pending", ranking: "pending" }],
+  ])("%s", (_name, input, expected) => {
+    expect(progressSteps(input)).toEqual(expected);
   });
 });

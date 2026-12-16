@@ -21,6 +21,10 @@
     "minutes": "{count} min",
     "running": "En curso",
     "disabled": "Desactivada",
+    "starting": "Iniciando",
+    "dropped": "Descartada",
+    "droppedNote": "La ejecución en cola no se inició a tiempo. Inténtalo de nuevo.",
+    "failuresOpen": "{status}: ver los fallos de {source}",
     "cooldownNote": "Relanzamientos manuales: uno por fuente cada {hours} h.",
     "noCooldown": "Los relanzamientos manuales no tienen espera.",
     "dialog": {
@@ -38,6 +42,41 @@
       "disabled": "{source} está desactivada en la configuración.",
       "failed": "No se pudo iniciar el relanzamiento. Inténtalo de nuevo en unos minutos."
     }
+  },
+  "failures": {
+    "title": "Fallos de la última ejecución — {source}",
+    "subtitle": "Ejecución iniciada {time}",
+    "subtitleNone": "La fuente no tiene ninguna ejecución registrada.",
+    "tableLabel": "Fallos",
+    "target": "Destino",
+    "error": "Error",
+    "time": "Hora",
+    "unsaved": "Ofertas que no se pudieron guardar: {count}",
+    "notStarted": "Tareas que nunca empezaron: {count}",
+    "crashed": "Ofertas guardadas con rasgos desconocidos: {count}",
+    "more": "Y {count} más.",
+    "notRecorded": "No se registraron detalles de esta ejecución.",
+    "empty": "No se listó ningún tablero ni empresa con fallo en esta ejecución.",
+    "loading": "Cargando los fallos…",
+    "loadError": "No pudimos cargar los fallos. Inténtalo de nuevo en un momento.",
+    "close": "Cerrar",
+    "kind": {
+      "botChallenge": "bloqueado por un desafío",
+      "cap": "respuesta demasiado grande",
+      "timeout": "tiempo agotado",
+      "badShape": "respuesta inesperada",
+      "other": "otro error"
+    },
+    "http": {
+      "401": "no autorizado",
+      "403": "prohibido",
+      "404": "no encontrado",
+      "410": "eliminado",
+      "429": "demasiadas solicitudes",
+      "5xx": "error del servidor"
+    },
+    "httpOther": "HTTP {status}",
+    "httpLine": "{status} {reason}"
   },
   "loading": "Cargando el resumen…",
   "status": {

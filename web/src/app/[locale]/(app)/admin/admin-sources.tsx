@@ -5,19 +5,46 @@ import { formatDate, formatNumber } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import type { AdminMetrics } from "@/lib/queries/admin";
 
-import { JOB_SOURCES } from "../../(public)/sources/sources-data";
 import { CARD, H2 } from "./admin-card";
+import { CHIP, sourceName, TD, TH } from "./admin-table";
+import { SourceFailuresDialog, useFailuresDialog } from "./source-failures-dialog";
 
-export const CHIP = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px]";
-export const TH = "border-b border-border px-3 py-2";
-export const TD = "border-b border-border px-3 py-2.5 text-[14px]";
+export { CHIP, sourceName, TD, TH };
+
+/** What opens the failure dialog from a Partial or Failed chip: the source and the callback given the chip as the trigger. */
+export interface FailuresLink {
+  readonly source: string;
+  readonly open: (trigger: HTMLElement) => void;
+}
+
+/**
+ * Partial and Failed are buttons that open the failure dialog (the chip keeps its look, gains an underline on hover and
+ * the shared focus ring, and a 44 px hit area through an invisible `::after`).
+ */
+function failureChip(locale: Locale, label: string, tone: string, link: FailuresLink | undefined): ReactElement {
+  const classes = `${CHIP} font-semibold ${tone}`;
+  if (!link) return <span className={classes}>{label}</span>;
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={t(locale, "admin", "sources.failuresOpen", { status: label, source: sourceName(link.source) })}
+      onClick={(event) => {
+        link.open(event.currentTarget);
+      }}
+      className={`${classes} relative cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-['']`}
+    >
+      {label}
+    </button>
+  );
+}
 
 /**
  * Status chip: OK is the neutral `chip` of the render; "Interrupted" (the run died before this source finished) uses the
  * danger tokens like "Failed"; "Running" (a source whose part of the run is unfinished) is the
  * render's accent "Retrying" chip; the others are built from the warning and danger tokens.
  */
-export function statusChip(locale: Locale, status: string, running: boolean): ReactElement {
+export function statusChip(locale: Locale, status: string, running: boolean, failures?: FailuresLink): ReactElement {
   if (status === "interrupted") {
     return (
       <span className={`${CHIP} bg-danger-soft font-semibold text-danger`}>
@@ -40,30 +67,13 @@ export function statusChip(locale: Locale, status: string, running: boolean): Re
     );
   }
   if (status === "failed") {
-    return (
-      <span className={`${CHIP} bg-danger-soft font-semibold text-danger`}>
-        {t(locale, "admin", "ingestion.failed")}
-      </span>
-    );
+    return failureChip(locale, t(locale, "admin", "ingestion.failed"), "bg-danger-soft text-danger", failures);
   }
   if (status === "partial") {
-    return (
-      <span className={`${CHIP} bg-warning-soft font-semibold text-warning`}>
-        {t(locale, "admin", "ingestion.partial")}
-      </span>
-    );
+    return failureChip(locale, t(locale, "admin", "ingestion.partial"), "bg-warning-soft text-warning", failures);
   }
   const label = status === "ok" ? t(locale, "admin", "ingestion.ok") : status;
   return <span className={`${CHIP} bg-chip font-medium text-muted`}>{label}</span>;
-}
-
-/**
- * The source id is a data key (`greenhouse`, `getonbrd`); the design shows its public name, taken from the Sources page's
- * list. An id that list does not know keeps the id, capitalised.
- */
-export function sourceName(source: string): string {
-  const known = JOB_SOURCES.find((s) => s.key === source);
-  return known?.name ?? source.charAt(0).toUpperCase() + source.slice(1);
 }
 
 const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
@@ -76,6 +86,64 @@ export function lastRun(locale: Locale, at: string, now: string): string {
 }
 
 type SourceRun = AdminMetrics["sources"][number];
+
+/** What a row's status cell needs; both admin views build it from their own row shape. */
+export interface SourceStatusProps {
+  readonly locale: Locale;
+  readonly source: string;
+  readonly enabled: boolean;
+  readonly note?: string | undefined;
+  readonly run: { readonly status: string; readonly finished_at?: string | null | undefined } | null | undefined;
+  /** The Sources tab only: a re-run waiting to start, or one the queue dropped. */
+  readonly rerun?: { readonly state: "starting" | "running" | "dropped" } | undefined;
+  /** Opens the failure dialog; without it Partial and Failed are plain chips. */
+  readonly onFailures?: ((source: string, trigger: HTMLElement) => void) | undefined;
+}
+
+/**
+ * The status cell of both admin views. A source switched off in the data reads "Disabled" (and the data's note under
+ * it) whatever its last run said; a queued re-run reads Starting (the render's accent "Retrying" chip), one the queue
+ * dropped reads Dropped (warning tokens) with a line saying so; everything else is the run's own chip. No render shows
+ * these states: they are built from the chip, text-12 and token classes of the table (DECISIONS 2026-12-16).
+ */
+export function SourceStatus(props: SourceStatusProps): ReactElement | null {
+  const { locale, source, enabled, note, run, rerun, onFailures } = props;
+  if (!enabled) {
+    return (
+      <div>
+        <span className={`${CHIP} bg-chip font-medium text-muted`}>{t(locale, "admin", "sources.disabled")}</span>
+        {note ? <span className="mt-1 block text-[12px] break-words text-muted">{note}</span> : null}
+      </div>
+    );
+  }
+  if (rerun?.state === "starting") {
+    return (
+      <span className={`${CHIP} bg-accent-soft font-semibold text-accent-text`}>
+        {t(locale, "admin", "sources.starting")}
+      </span>
+    );
+  }
+  if (rerun?.state === "dropped") {
+    return (
+      <div>
+        <span className={`${CHIP} bg-warning-soft font-semibold text-warning`}>
+          {t(locale, "admin", "sources.dropped")}
+        </span>
+        <span className="mt-1 block text-[12px] text-muted">{t(locale, "admin", "sources.droppedNote")}</span>
+      </div>
+    );
+  }
+  if (!run) return null;
+  const link = onFailures
+    ? {
+        source,
+        open: (trigger: HTMLElement) => {
+          onFailures(source, trigger);
+        },
+      }
+    : undefined;
+  return statusChip(locale, run.status, run.finished_at === null && run.status !== "interrupted", link);
+}
 
 /**
  * A source whose part of the run has not finished: its row says "Running", never its provisional outcome. Past the run's
@@ -93,6 +161,7 @@ export function skippedAfterFinish(run: SourceRun): boolean {
 
 /** "Last ingestion run": the header line (date, jobs open, closed today) and one row per source. */
 export function SourcesCard({ locale, data }: { readonly locale: Locale; readonly data: AdminMetrics }): ReactElement {
+  const dialog = useFailuresDialog();
   const summary = t(locale, "admin", "ingestion.summary", {
     date: formatDate(locale, new Date(data.generated_at), WHEN),
     open: formatNumber(locale, data.jobs.open),
@@ -130,7 +199,16 @@ export function SourcesCard({ locale, data }: { readonly locale: Locale; readonl
                         <span className="block text-[12px] text-muted">{t(locale, "admin", "ingestion.skipped")}</span>
                       ) : null}
                     </td>
-                    <td className={TD}>{statusChip(locale, run.status, isRunning(run))}</td>
+                    <td className={TD}>
+                      <SourceStatus
+                        locale={locale}
+                        source={run.source}
+                        enabled={run.enabled}
+                        note={run.note}
+                        run={run}
+                        onFailures={dialog.open}
+                      />
+                    </td>
                     <td className={TD}>{formatNumber(locale, run.jobs)}</td>
                   </tr>
                 ))}
@@ -139,6 +217,7 @@ export function SourcesCard({ locale, data }: { readonly locale: Locale; readonl
           </div>
         )}
       </div>
+      <SourceFailuresDialog locale={locale} dialog={dialog} />
     </div>
   );
 }

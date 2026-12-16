@@ -32,6 +32,7 @@ interface Call {
 let calls: Call[];
 let failVotes: boolean;
 let stored: Map<string, unknown>;
+let pinnedState: unknown;
 let client: QueryClient;
 
 function renderPage(scenario: AiRunScenario) {
@@ -49,12 +50,14 @@ beforeEach(() => {
   setMockLatencyMs(0);
   calls = [];
   failVotes = false;
+  pinnedState = undefined;
   stored = new Map();
   // Every request goes through the real stand-in, and is written down on the way.
   const real = apiClient.request.bind(apiClient) as (...args: unknown[]) => Promise<unknown>;
   vi.spyOn(apiClient, "request").mockImplementation((path: string, method: string, init?: { body?: unknown }) => {
     calls.push({ path, method, body: init?.body, init });
     if (failVotes && path === "/v1/ai-run/{id}/vote") return Promise.reject(new Error("offline"));
+    if (pinnedState && path === "/v1/ai-run" && method === "get") return Promise.resolve(pinnedState);
     return real(path, method, init);
   });
   // jsdom has no IndexedDB: the contact store's database is a Map here (the real one is covered in the e2e spec).
@@ -185,9 +188,11 @@ describe("every state the server reports shows its card", () => {
     expect((await screen.findByRole("link", { name })).getAttribute("href")).toBe(href);
   });
 
-  it("the running card has the dotted Progress placeholder and no upload card", async () => {
+  it("the running card has the progress tracker (a reload mid-run: Ranking matches active) and no upload card", async () => {
     renderPage("running");
-    await screen.findByText("Progress");
+    const tracker = await screen.findByTestId("ai-run-progress");
+    expect(within(tracker).getByText("Reading CV").closest("li")?.getAttribute("data-state")).toBe("done");
+    expect(within(tracker).getByText("Ranking matches").closest("li")?.getAttribute("data-state")).toBe("active");
     expect(screen.queryByTestId("ai-run-upload")).toBeNull();
   });
 
@@ -349,6 +354,19 @@ describe("running a ranking", () => {
     });
   });
 
+  it("with no matches and an unfinished profile the not-yet card shows its conditions and there is no upload", async () => {
+    renderPage("noMatchesNotYet");
+    const card = await screen.findByTestId("ai-run-card-notYet");
+    expect(
+      within(card)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Set up your profile and preferences."]);
+    expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+    expect(screen.queryByLabelText(/Choose a file/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run this month's AI ranking" })).toBeNull();
+  });
+
   it("with no matches and consent not current the consent card shows and the run is blocked on it", async () => {
     const user = userEvent.setup();
     renderPage("noMatches");
@@ -448,6 +466,60 @@ describe("running a ranking", () => {
     expect(within(ai).getAllByTestId("source-tag")).toHaveLength(4);
     // The score is the regular list's only.
     expect(within(ai).queryByText(/score/)).toBeNull();
+  });
+});
+
+describe("the running card never outlives the ranking (FR-008)", () => {
+  /** A state read that keeps answering "running" (a read that lags, or one already in flight) while it is set. */
+  const pin = async (): Promise<void> => {
+    pinnedState = await apiClient.request("/v1/ai-run", "get");
+  };
+
+  async function startRun(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    renderPage("available");
+    await user.click(await screen.findByRole("button", { name: "Run this month's AI ranking" }));
+    await screen.findByTestId("ai-run-card-running");
+  }
+
+  it("(b) the state read after the ranking ended still says running: the results show, the running card does not", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+    await startRun(user);
+    await pin();
+
+    await act(() => vi.advanceTimersByTimeAsync(3100));
+    await act(() => vi.advanceTimersByTimeAsync(4600));
+    await act(() => vi.advanceTimersByTimeAsync(3000)); // the Finished hold and the fade
+    await screen.findByRole("heading", { name: "Results" });
+    expect(screen.queryByTestId("ai-run-card-running")).toBeNull();
+  });
+
+  it("(b) the state is read again until it agrees, and then shows the used card", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+    await startRun(user);
+    await pin();
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    pinnedState = undefined; // the server catches up
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(await screen.findByTestId("ai-run-card-used")).toBeTruthy();
+    expect(screen.queryByTestId("ai-run-card-running")).toBeNull();
+  });
+
+  it("(a) a start refused with 'running' (a second tab started the run) follows that ranking, and its card goes with it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+    renderPage("available");
+    const run = await screen.findByRole("button", { name: "Run this month's AI ranking" });
+    await apiClient.request("/v1/ai-run", "post"); // the other tab
+    await user.click(run);
+    await screen.findByTestId("ai-run-card-running");
+
+    await act(() => vi.advanceTimersByTimeAsync(3100));
+    await act(() => vi.advanceTimersByTimeAsync(4600));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    await screen.findByRole("heading", { name: "Results" });
+    expect(screen.queryByTestId("ai-run-card-running")).toBeNull();
   });
 });
 

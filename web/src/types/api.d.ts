@@ -880,6 +880,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sources/{source}/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The failed boards or companies of one source's latest run (kind, HTTP status and time of each; at most 50 and the count of the rest). Admins only and read-only; every call writes admin_audit (`sources.failures_view`). It stays open while the service is paused. The source must be in the active settings set. */
+        get: operations["getAdminSourceFailures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/settings/refresh": {
         parameters: {
             query?: never;
@@ -1249,6 +1266,15 @@ export interface components {
              */
             next_rerun_at?: string | null;
             run?: components["schemas"]["AdminSourceRun"] | null;
+            /** @description The site's plain-text note from the settings data (why it is disabled); sent only when the source is disabled and has one. */
+            note?: string;
+            /** @description The state of the last accepted manual re-run (the `source.rerun` audit row, so it survives a reload and shows to every admin); absent when there is nothing to show and always absent for a disabled source. `starting`: accepted at `requested_at` and the source's run has not begun, and `requested_at` plus the ingest function's maximum event age (INGEST_MAX_EVENT_AGE_SECONDS, default 3600, pinned to the infra value by a test) is still ahead. `running`: the source's run began after `requested_at` and is unfinished (not interrupted). `dropped`: no run of the source began by `requested_at` plus the maximum event age, so the queued run was never picked up; it shows until the next run of that source (a scheduled one too) or the next re-run. A run that began after `requested_at` and finished leaves no `rerun`: the row shows its new last run. */
+            rerun?: {
+                /** Format: date-time */
+                requested_at: string;
+                /** @enum {string} */
+                state: "starting" | "running" | "dropped";
+            };
         };
         AdminSourceRerun: {
             source: string;
@@ -1266,8 +1292,42 @@ export interface components {
             /** Format: date-time */
             next_rerun_at?: string | null;
         };
+        /** @description The failed boards or companies of a source's latest run: fixed error kinds and a status code, never error or log text. At most 50 are kept; `more` counts the rest. */
+        AdminSourceFailures: {
+            source: string;
+            /**
+             * Format: date-time
+             * @description When the latest run of the source began; null when it has no run.
+             */
+            run_started_at?: string | null;
+            /** @description False for a run recorded before the failure list existed, or a source with no run. */
+            recorded: boolean;
+            failures: components["schemas"]["AdminSourceFailure"][];
+            /** @description Failures beyond the 50 kept. */
+            more: number;
+            /** @description Tasks of the run that never started (the run was cut short). */
+            not_started: number;
+            /** @description Jobs of the run that could not be stored. */
+            unsaved: number;
+            /** @description Jobs of the run stored with unknown features. */
+            crashed: number;
+        };
+        AdminSourceFailure: {
+            /** @description The curated company's board id, or the source key for a job board. Shown as text only. */
+            target: string;
+            /** @enum {string} */
+            kind: "bot_challenge" | "cap" | "http_status" | "timeout" | "bad_shape" | "other";
+            /** @description The HTTP status; only for kind http_status. */
+            status?: number;
+            /** Format: date-time */
+            at: string;
+        };
         AdminSourceRun: {
             source: string;
+            /** @description Whether the source is enabled in the active settings set. A disabled source shows "Disabled" (and `note`) instead of its last run's status, in both admin views. */
+            enabled: boolean;
+            /** @description The site's plain-text note from the settings data (why it is disabled); sent only when the source is disabled and has one. */
+            note?: string;
             /** @description Open jobs now from this source */
             jobs: number;
             /** @description The last run outcome: ok, failed, partial or not_reached (none of this source's tasks were dispatched), or interrupted. While finished_at is null the source's part of the run is still going and the outcome is not final; when it began longer ago than the ingest run's own time limit (INGEST_TIMEOUT_SECONDS) it can no longer be going, and the status is interrupted (derived when read, never stored). */
@@ -3988,6 +4048,32 @@ export interface operations {
                 };
             };
             503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    getAdminSourceFailures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The failures of the latest run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSourceFailures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     refreshSettings: {

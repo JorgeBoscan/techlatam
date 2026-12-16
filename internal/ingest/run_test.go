@@ -17,6 +17,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -1733,5 +1734,146 @@ func TestRunIngestion_ErrorTextIsBoundedToMaxErrorChars(t *testing.T) {
 	if n := len([]rune(row.Error.String)); n > 500 {
 		t.Errorf("source_runs.error length = %d runes, want <= 500 (C-006: it must never carry unbounded "+
 			"third-party-influenced text)", n)
+	}
+}
+
+// runFailureRows runs one greenhouse-only ingestion over boards (curated companies) and returns the stored failure
+// list of the greenhouse source_runs row, with the time the run's clock said.
+func runFailureRows(
+	t *testing.T, boards []string, limitsYAML string, handler http.HandlerFunc,
+) (store.GetSourceRunFailuresRow, time.Time) {
+	t.Helper()
+
+	ctx := context.Background()
+	pool := runFreshSchema(ctx, t)
+	runDialRoutes(t, map[string]string{"boards-api.greenhouse.io": runServer(t, handler).Listener.Addr().String()})
+
+	var companies strings.Builder
+	for _, b := range boards {
+		fmt.Fprintf(&companies, "- name: %s\n  source: greenhouse\n  board: %s\n", b, b)
+	}
+
+	set, lim := runFixtureSet(t, companies.String(), limitsYAML)
+	curated, err := ingest.CompaniesFrom(ctx, store.New(pool), set, lim)
+	if err != nil {
+		t.Fatalf("CompaniesFrom() = %v, want nil", err)
+	}
+
+	tasks, err := ingest.BuildTasks(curated, lim)
+	if err != nil {
+		t.Fatalf("BuildTasks() = %v, want nil", err)
+	}
+
+	clock := newRunClock(time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC))
+	_, _ = ingest.RunIngestion(ctx, tasks, runDeps(t, lim, pool, clock.Now)) // a failed source is the point here
+
+	row, err := store.New(pool).GetSourceRunFailures(ctx, "greenhouse")
+	if err != nil {
+		t.Fatalf("GetSourceRunFailures(greenhouse) = %v, want nil", err)
+	}
+
+	return row, clock.Now()
+}
+
+func runDecodeFailures(t *testing.T, raw []byte) []map[string]any {
+	t.Helper()
+
+	var out []map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("target_failures = %q, want a JSON array: %v", raw, err)
+	}
+
+	for _, f := range out {
+		for k := range f {
+			if k != "target" && k != "kind" && k != "status" && k != "at" {
+				t.Errorf(
+					"target_failures entry %v has key %q, want only target, kind, status and at (never text)",
+					f,
+					k,
+				)
+			}
+		}
+	}
+
+	return out
+}
+
+// FR-004: a run with two failing targets stores exactly those two, with the fixed kind and the status apart, and the
+// target that worked is not listed.
+func TestRunIngestion_StoresTheFailedTargetsOfARun(t *testing.T) {
+	block := make(chan struct{})
+	t.Cleanup(func() { close(block) })
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/boards/acme-ok/jobs", runGreenhouseHandler(0, nil, nil))
+	mux.HandleFunc("/v1/boards/acme-gone/jobs", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+	mux.HandleFunc("/v1/boards/acme-slow/jobs", func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-block:
+		case <-r.Context().Done():
+		}
+	})
+
+	boards := []string{"acme-ok", "acme-gone", "acme-slow"}
+	row, now := runFailureRows(t, boards, runShortTaskTimeoutLimitsYAML, mux.ServeHTTP)
+
+	got := runDecodeFailures(t, row.TargetFailures)
+	if len(got) != 2 || row.TargetFailuresMore != 0 {
+		t.Fatalf(
+			"stored %d failures (+%d more) = %v, want exactly 2 and none more",
+			len(got),
+			row.TargetFailuresMore,
+			got,
+		)
+	}
+
+	byTarget := map[string]map[string]any{}
+	for _, f := range got {
+		byTarget[fmt.Sprint(f["target"])] = f
+	}
+
+	gone, slow := byTarget["acme-gone"], byTarget["acme-slow"]
+	if gone["kind"] != "http_status" || gone["status"] != float64(404) {
+		t.Errorf("acme-gone = %v, want kind http_status and status 404 (kind and status apart)", gone)
+	}
+
+	if slow["kind"] != "timeout" || slow["status"] != nil {
+		t.Errorf("acme-slow = %v, want kind timeout and no status", slow)
+	}
+
+	if want := now.UTC().Format(time.RFC3339Nano); gone["at"] != want {
+		t.Errorf("acme-gone at = %v, want the run clock's time %s", gone["at"], want)
+	}
+}
+
+// FR-004: at most 50 failed targets are kept, the rest are counted, and each one is the fixed words only.
+func TestRunIngestion_KeepsAtMostFiftyFailedTargets(t *testing.T) {
+	boards := make([]string, 60)
+	for i := range boards {
+		boards[i] = fmt.Sprintf("acme-%02d", i)
+	}
+
+	row, _ := runFailureRows(t, boards, runGreenhouseOnlyFastFailLimitsYAML, runAlways500Handler(nil, nil))
+
+	got := runDecodeFailures(t, row.TargetFailures)
+	if len(got) != 50 || row.TargetFailuresMore != 10 {
+		t.Fatalf("stored %d failures (+%d more), want 50 and 10 more", len(got), row.TargetFailuresMore)
+	}
+
+	for _, f := range got {
+		if f["kind"] != "http_status" || f["status"] != float64(500) {
+			t.Errorf("entry %v, want kind http_status and status 500", f)
+		}
+	}
+}
+
+// FR-004: a run with no failed target stores an empty list, not null (null means "recorded before v1-25").
+func TestRunIngestion_ACleanRunStoresAnEmptyFailureList(t *testing.T) {
+	row, _ := runFailureRows(t, []string{"acme-ok"}, runGreenhouseOnlyLimitsYAML, runGreenhouseHandler(0, nil, nil))
+
+	if string(row.TargetFailures) != "[]" || row.TargetFailuresMore != 0 {
+		t.Errorf("target_failures = %q (+%d more), want [] and 0", row.TargetFailures, row.TargetFailuresMore)
 	}
 }

@@ -23,6 +23,18 @@ export interface RerunFlow {
   readonly open: (source: string, trigger: HTMLElement | null) => void;
   readonly close: () => void;
   readonly confirm: () => void;
+  /**
+   * The list with a re-run just accepted shown as Starting (and its new wait) until the list is read again: the 202 is
+   * the server's own answer, and the refetch that follows replaces it (a list read since is the truth).
+   */
+  readonly withStarted: (data: AdminSources) => AdminSources;
+}
+
+/** A re-run the server accepted, and the list it was accepted against. */
+interface Accepted {
+  readonly source: string;
+  readonly nextRerunAt: string | null | undefined;
+  readonly listAt: string | undefined;
 }
 
 /** The sentence for a refused (409) or failed re-run: each refusal names its reason, anything else is "could not start". */
@@ -44,7 +56,9 @@ function failureMessage(locale: Locale, error: unknown, source: string, data: Ad
 /** The Re-run flow of the page: which source the dialog is for, the request and what it said. */
 export function useRerunFlow(locale: Locale, data: AdminSources | undefined): RerunFlow {
   const [target, setTarget] = useState<RerunTarget | undefined>(undefined);
+  const [accepted, setAccepted] = useState<Accepted | undefined>(undefined);
   const rerun = useRerunSource();
+  const listAt = data?.generated_at;
 
   function close(): void {
     setTarget(undefined);
@@ -61,7 +75,28 @@ export function useRerunFlow(locale: Locale, data: AdminSources | undefined): Re
     close,
     confirm: () => {
       if (!target || rerun.isPending) return;
-      rerun.mutate(target.source, { onSuccess: close });
+      rerun.mutate(target.source, {
+        onSuccess: (done) => {
+          setAccepted({ source: done.source, nextRerunAt: done.next_rerun_at, listAt });
+          close();
+        },
+      });
     },
+    withStarted: (list) => (accepted?.listAt === list.generated_at ? startedIn(list, accepted) : list),
+  };
+}
+
+function startedIn(list: AdminSources, accepted: Accepted): AdminSources {
+  return {
+    ...list,
+    sources: list.sources.map((s) =>
+      s.source === accepted.source
+        ? {
+            ...s,
+            next_rerun_at: accepted.nextRerunAt ?? null,
+            rerun: { requested_at: list.generated_at, state: "starting" },
+          }
+        : s,
+    ),
   };
 }

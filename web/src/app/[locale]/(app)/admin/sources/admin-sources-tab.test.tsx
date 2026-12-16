@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient, ApiError } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
+import { MOCK_ADMIN_SOURCES_KEY } from "@/lib/api-mock/admin";
 import type { AdminSources } from "@/lib/queries/admin";
 
 import { AdminSourcesTab } from "./admin-sources-tab";
@@ -58,6 +59,7 @@ async function openDialogFor(name: string): Promise<HTMLElement> {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  window.sessionStorage.clear();
   resetMockState();
   setMockLatencyMs(0);
   setMockRole("admin");
@@ -210,5 +212,137 @@ describe("AdminSourcesTab, Re-run", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "The re-run could not start. Try again in a few minutes.",
     );
+  });
+});
+
+/** Opens the tab in one of the mock's states (`MOCK_ADMIN_SOURCES_KEY`). */
+function scenario(name: string): void {
+  window.sessionStorage.setItem(MOCK_ADMIN_SOURCES_KEY, name);
+}
+
+describe("AdminSourcesTab, re-run state (FR-001, FR-003)", () => {
+  it("shows Starting from the server's own answer, with the wait and no Re-run button", async () => {
+    scenario("starting");
+    renderTab();
+    const ashby = await rowOf("Ashby");
+    expect(within(ashby).getByText("Starting")).toBeTruthy();
+    expect(within(ashby).queryByText("OK")).toBeNull();
+    expect(
+      within(ashby)
+        .getByRole("button", { name: /Available in 4 h/ })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+  });
+
+  it("shows Running while the source's run is unfinished", async () => {
+    scenario("running");
+    renderTab();
+    const ashby = await rowOf("Ashby");
+    expect(within(ashby).getByText("Running", { selector: "span" })).toBeTruthy();
+    expect(
+      within(ashby)
+        .getByRole("button", { name: /Running/ })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+  });
+
+  it("shows Dropped with its line, and no live state", async () => {
+    scenario("dropped");
+    renderTab();
+    const ashby = await rowOf("Ashby");
+    expect(within(ashby).getByText("Dropped")).toBeTruthy();
+    expect(within(ashby).getByText("The queued run was not picked up in time. Try again.")).toBeTruthy();
+    expect(within(ashby).queryByText("Starting")).toBeNull();
+  });
+
+  it("a re-run the server accepts reads Starting at once, then Running, then the new last run (SC-001)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+      renderTab();
+      await user.click(within(await table()).getByRole("button", { name: "Re-run Get on Board" }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Re-run" }));
+      await waitFor(() => {
+        expect(within(screen.getByRole("table")).getByText("Starting")).toBeTruthy();
+      });
+      await vi.advanceTimersByTimeAsync(200); // the list read that follows the 202
+      await vi.advanceTimersByTimeAsync(3500); // the first poll, past the mock's Starting
+      await waitFor(() => {
+        expect(within(screen.getByRole("table")).getByText("Running", { selector: "span" })).toBeTruthy();
+      });
+      await vi.advanceTimersByTimeAsync(10_000); // the next polls, past the mock's Running
+      await waitFor(() => {
+        expect(within(screen.getByRole("table")).queryByText("Running", { selector: "span" })).toBeNull();
+      });
+      expect(within(await rowOf("Get on Board")).getByText("OK")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("AdminSourcesTab, disabled sources (FR-007)", () => {
+  it("shows Disabled and the note instead of the run status, and no Re-run button", async () => {
+    scenario("disabled");
+    renderTab();
+    const lever = await rowOf("Lever");
+    expect(within(lever).getByText("Disabled")).toBeTruthy();
+    expect(within(lever).getByText("Paused while the tenants' terms are reviewed.")).toBeTruthy();
+    expect(within(lever).queryByRole("button")).toBeNull();
+    // Get on Board is disabled with no note and an old failed run: Disabled, never Failed.
+    const getonbrd = await rowOf("Get on Board");
+    expect(within(getonbrd).getByText("Disabled")).toBeTruthy();
+    expect(within(getonbrd).queryByText("Failed")).toBeNull();
+    expect(within(getonbrd).queryByRole("button")).toBeNull();
+    expect(getonbrd.textContent).not.toContain("Paused");
+  });
+});
+
+describe("AdminSourcesTab, failure dialog (FR-006)", () => {
+  it("makes Partial and Failed chips buttons and leaves OK and Running as plain chips", async () => {
+    scenario("failures");
+    renderTab();
+    const getonbrd = await rowOf("Get on Board");
+    expect(within(getonbrd).getByRole("button", { name: "Failed: see the failures of Get on Board" })).toBeTruthy();
+    const greenhouse = await rowOf("Greenhouse");
+    expect(
+      within(greenhouse)
+        .getByRole("button", { name: /Partial/ })
+        .getAttribute("aria-haspopup"),
+    ).toBe("dialog");
+  });
+
+  it("opens the dialog from the chip, lists the failures and gives focus back to the chip on Escape", async () => {
+    scenario("failures");
+    renderTab();
+    const chip = within(await rowOf("Greenhouse")).getByRole("button", { name: /Partial/ });
+    const user = userEvent.setup();
+    await user.click(chip);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Failures in the last run — Greenhouse")).toBeTruthy();
+    expect(await within(dialog).findByText("puzzle-consulting-services")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it("a Partial run with no failed target names the jobs it lost and the tasks it never started", async () => {
+    scenario("failures");
+    renderTab();
+    const user = userEvent.setup();
+    await user.click(within(await rowOf("Lever")).getByRole("button", { name: /Partial/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Jobs that could not be saved: 7")).toBeTruthy();
+    expect(within(dialog).getByText("Tasks that never started: 3")).toBeTruthy();
+    expect(within(dialog).queryByText("No failed board or company was listed for this run.")).toBeNull();
+  });
+
+  it("an OK chip is not a button", async () => {
+    renderTab();
+    const ashby = await rowOf("Ashby");
+    expect(within(ashby).getByText("OK")).toBeTruthy();
+    expect(within(ashby).queryByRole("button", { name: /OK/ })).toBeNull();
   });
 });

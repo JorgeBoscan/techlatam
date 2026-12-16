@@ -19,20 +19,30 @@ SET finished_at = $7,
     returned = $3,
     stored = $4,
     updated = $5,
-    rejected = $6
-WHERE source = $1 AND started_at = $9
+    rejected = $6,
+    target_failures = $9::jsonb,
+    target_failures_more = $10::int,
+    tasks_not_started = $11::int,
+    jobs_unsaved = $12::int,
+    jobs_crashed = $13::int
+WHERE source = $1 AND started_at = $14
 `
 
 type FinishSourceRunParams struct {
-	Source     string             `db:"source" json:"source"`
-	Outcome    string             `db:"outcome" json:"outcome"`
-	Returned   int32              `db:"returned" json:"returned"`
-	Stored     int32              `db:"stored" json:"stored"`
-	Updated    int32              `db:"updated" json:"updated"`
-	Rejected   int32              `db:"rejected" json:"rejected"`
-	FinishedAt pgtype.Timestamptz `db:"finished_at" json:"finished_at"`
-	Error      pgtype.Text        `db:"error" json:"error"`
-	StartedAt  pgtype.Timestamptz `db:"started_at" json:"started_at"`
+	Source             string             `db:"source" json:"source"`
+	Outcome            string             `db:"outcome" json:"outcome"`
+	Returned           int32              `db:"returned" json:"returned"`
+	Stored             int32              `db:"stored" json:"stored"`
+	Updated            int32              `db:"updated" json:"updated"`
+	Rejected           int32              `db:"rejected" json:"rejected"`
+	FinishedAt         pgtype.Timestamptz `db:"finished_at" json:"finished_at"`
+	Error              pgtype.Text        `db:"error" json:"error"`
+	TargetFailures     []byte             `db:"target_failures" json:"target_failures"`
+	TargetFailuresMore int32              `db:"target_failures_more" json:"target_failures_more"`
+	TasksNotStarted    int32              `db:"tasks_not_started" json:"tasks_not_started"`
+	JobsUnsaved        int32              `db:"jobs_unsaved" json:"jobs_unsaved"`
+	JobsCrashed        int32              `db:"jobs_crashed" json:"jobs_crashed"`
+	StartedAt          pgtype.Timestamptz `db:"started_at" json:"started_at"`
 }
 
 // FinishSourceRun records the outcome and the tally. A non-'ok' outcome
@@ -49,6 +59,11 @@ func (q *Queries) FinishSourceRun(ctx context.Context, arg FinishSourceRunParams
 		arg.Rejected,
 		arg.FinishedAt,
 		arg.Error,
+		arg.TargetFailures,
+		arg.TargetFailuresMore,
+		arg.TasksNotStarted,
+		arg.JobsUnsaved,
+		arg.JobsCrashed,
 		arg.StartedAt,
 	)
 	return err
@@ -56,7 +71,8 @@ func (q *Queries) FinishSourceRun(ctx context.Context, arg FinishSourceRunParams
 
 const getSourceRun = `-- name: GetSourceRun :one
 SELECT source, started_at, finished_at, outcome, error,
-       returned, stored, updated, rejected, last_skipped_at
+       returned, stored, updated, rejected, last_skipped_at, target_failures, target_failures_more,
+       tasks_not_started, jobs_unsaved, jobs_crashed
 FROM source_runs
 WHERE source = $1
 `
@@ -75,6 +91,42 @@ func (q *Queries) GetSourceRun(ctx context.Context, source string) (SourceRun, e
 		&i.Updated,
 		&i.Rejected,
 		&i.LastSkippedAt,
+		&i.TargetFailures,
+		&i.TargetFailuresMore,
+		&i.TasksNotStarted,
+		&i.JobsUnsaved,
+		&i.JobsCrashed,
+	)
+	return i, err
+}
+
+const getSourceRunFailures = `-- name: GetSourceRunFailures :one
+SELECT started_at, target_failures, target_failures_more, tasks_not_started, jobs_unsaved, jobs_crashed
+FROM source_runs
+WHERE source = $1
+`
+
+type GetSourceRunFailuresRow struct {
+	StartedAt          pgtype.Timestamptz `db:"started_at" json:"started_at"`
+	TargetFailures     []byte             `db:"target_failures" json:"target_failures"`
+	TargetFailuresMore int32              `db:"target_failures_more" json:"target_failures_more"`
+	TasksNotStarted    int32              `db:"tasks_not_started" json:"tasks_not_started"`
+	JobsUnsaved        int32              `db:"jobs_unsaved" json:"jobs_unsaved"`
+	JobsCrashed        int32              `db:"jobs_crashed" json:"jobs_crashed"`
+}
+
+// GetSourceRunFailures is the failed targets of a source's last run (v1-25). target_failures is null for a run
+// recorded before the column existed.
+func (q *Queries) GetSourceRunFailures(ctx context.Context, source string) (GetSourceRunFailuresRow, error) {
+	row := q.db.QueryRow(ctx, getSourceRunFailures, source)
+	var i GetSourceRunFailuresRow
+	err := row.Scan(
+		&i.StartedAt,
+		&i.TargetFailures,
+		&i.TargetFailuresMore,
+		&i.TasksNotStarted,
+		&i.JobsUnsaved,
+		&i.JobsCrashed,
 	)
 	return i, err
 }
@@ -95,7 +147,8 @@ func (q *Queries) LastJobsRefresh(ctx context.Context) (pgtype.Timestamptz, erro
 
 const listSourceRuns = `-- name: ListSourceRuns :many
 SELECT source, started_at, finished_at, outcome, error,
-       returned, stored, updated, rejected, last_skipped_at
+       returned, stored, updated, rejected, last_skipped_at, target_failures, target_failures_more,
+       tasks_not_started, jobs_unsaved, jobs_crashed
 FROM source_runs
 ORDER BY source
 `
@@ -122,6 +175,11 @@ func (q *Queries) ListSourceRuns(ctx context.Context) ([]SourceRun, error) {
 			&i.Updated,
 			&i.Rejected,
 			&i.LastSkippedAt,
+			&i.TargetFailures,
+			&i.TargetFailuresMore,
+			&i.TasksNotStarted,
+			&i.JobsUnsaved,
+			&i.JobsCrashed,
 		); err != nil {
 			return nil, err
 		}
@@ -162,7 +220,12 @@ SET started_at = EXCLUDED.started_at,
     returned = 0,
     stored = 0,
     updated = 0,
-    rejected = 0
+    rejected = 0,
+    target_failures = '[]'::jsonb,
+    target_failures_more = 0,
+    tasks_not_started = 0,
+    jobs_unsaved = 0,
+    jobs_crashed = 0
 `
 
 type StartSourceRunParams struct {

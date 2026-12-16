@@ -34,6 +34,21 @@
     "wrongType": "Use a PDF, DOCX or TXT file.",
     "error": "Something went wrong. Try again."
   },
+  "progress": {
+    "label": "Progress",
+    "reading": "Reading CV",
+    "ranking": "Ranking matches",
+    "finished": "Finished",
+    "announce": {
+      "reading": "Reading your CV…",
+      "ranking": "Ranking your matches…"
+    },
+    "step": {
+      "pending": "waiting",
+      "active": "in progress",
+      "done": "done"
+    }
+  },
   "states": {
     "used": {
       "label": "Already used this month",
@@ -75,8 +90,7 @@
     "running": {
       "label": "Running",
       "title": "Reading your CV and ranking your matches…",
-      "body": "This takes up to a minute. You can leave this page.",
-      "progress": "Progress"
+      "body": "This takes up to a minute. You can leave this page."
     },
     "unavailable": {
       "label": "Unavailable",

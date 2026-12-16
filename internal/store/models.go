@@ -361,6 +361,16 @@ type SourceRun struct {
 	Rejected int32       `db:"rejected" json:"rejected"`
 	// When a run last skipped this source because it had finished ok earlier that UTC day (resume). Null if never.
 	LastSkippedAt pgtype.Timestamptz `db:"last_skipped_at" json:"last_skipped_at"`
+	// The failed targets of the last run: an array (at most 50) of {target, kind, status?, at}; null = recorded before v1-25; [] = none failed. Fixed kinds only, never error text.
+	TargetFailures []byte `db:"target_failures" json:"target_failures"`
+	// Failed targets beyond the 50 kept in target_failures.
+	TargetFailuresMore int32 `db:"target_failures_more" json:"target_failures_more"`
+	// Tasks of the last run that never started (the run was cut short).
+	TasksNotStarted int32 `db:"tasks_not_started" json:"tasks_not_started"`
+	// Jobs of the last run that could not be stored.
+	JobsUnsaved int32 `db:"jobs_unsaved" json:"jobs_unsaved"`
+	// Jobs of the last run stored with unknown features.
+	JobsCrashed int32 `db:"jobs_crashed" json:"jobs_crashed"`
 }
 
 type Tailoring struct {

@@ -1,7 +1,7 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,6 +44,13 @@ afterEach(() => {
   window.sessionStorage.clear();
   vi.restoreAllMocks();
 });
+
+/** The item at `i`, failing the test when it is missing (the lint rules allow neither `!` nor a cast). */
+function nth<T>(items: readonly T[], i: number): T {
+  const item = items.at(i);
+  if (item === undefined) throw new Error(`no item at ${String(i)}`);
+  return item;
+}
 
 describe("AdminOverview, loaded", () => {
   it("shows the heading, the status line, the header line and every tile with its figures", async () => {
@@ -100,6 +107,43 @@ describe("AdminOverview, loaded", () => {
     expect(jobicy?.queryByText("OK")).toBeNull();
     // "Last run" never wraps at 390 px
     expect(greenhouse?.getAllByRole("cell")[1]?.className).toContain("whitespace-nowrap");
+  });
+
+  it("makes Partial a button that opens the failures of that source, and leaves OK and Running as plain chips (FR-006)", async () => {
+    renderOverview();
+    const table = await screen.findByRole("table");
+    const rows = within(table).getAllByRole("row");
+    const getonbrd = within(nth(rows, 4));
+    const chip = getonbrd.getByRole("button", { name: "Partial: see the failures of Get on Board" });
+    expect(chip.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(within(nth(rows, 1)).queryByRole("button")).toBeNull(); // OK
+    expect(within(nth(rows, 3)).queryByRole("button")).toBeNull(); // Running
+    const user = userEvent.setup();
+    await user.click(chip);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Failures in the last run — Get on Board")).toBeTruthy();
+    expect(await within(dialog).findByText("And 10 more.")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it("shows Disabled and the data's note for a source switched off, never its old Failed status (FR-007)", async () => {
+    window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "disabled");
+    renderOverview();
+    const table = await screen.findByRole("table");
+    const [, , lever, ashby] = within(table)
+      .getAllByRole("row")
+      .map((row) => within(row));
+    expect(lever?.getByText("Disabled")).toBeTruthy();
+    expect(lever?.getByText("Paused while the tenants' terms are reviewed.")).toBeTruthy();
+    expect(lever?.queryByText("Failed")).toBeNull();
+    expect(lever?.queryByRole("button")).toBeNull();
+    expect(ashby?.getByText("Disabled")).toBeTruthy(); // no note: the chip alone
+    expect(ashby?.queryByText("Failed")).toBeNull();
+    expect(ashby?.queryByRole("button")).toBeNull();
   });
 
   it("draws the two charts with their series, and tailorings at 0", async () => {

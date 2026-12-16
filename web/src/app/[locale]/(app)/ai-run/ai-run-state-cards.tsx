@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
 
 import { FormCard } from "@/components/app/forms/form-kit";
 import { PAGE_PRIMARY_BUTTON, PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
@@ -9,8 +9,11 @@ import { formatDate } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
 import type { AIRunState } from "@/lib/queries/ai-run";
 
+import { focusClear } from "./ai-run-focus";
 import { dateTime, dayOf, longDate } from "./ai-run-format";
-import type { StateCard } from "./ai-run-state";
+import type { HoldStage } from "./ai-run-hold";
+import { AiRunProgress } from "./ai-run-progress";
+import type { StateCard, StepState } from "./ai-run-state";
 
 /** What a card's button does; the page decides, the card only draws. */
 export interface CardActions {
@@ -127,46 +130,81 @@ function ActionControl({ action, label }: { readonly action: Action; readonly la
   );
 }
 
+/** What the running card's tracker shows: its two steps, and where the Finished hold is (FR-009, FR-010). */
+export interface ProgressView {
+  readonly steps: { readonly reading: StepState; readonly ranking: StepState };
+  readonly stage: HoldStage;
+}
+
+/** The card's button or link and its label; the not-yet card has one only when the profile is what is missing. */
+function cardAction(
+  locale: Locale,
+  card: StateCard,
+  state: AIRunState,
+  actions: CardActions,
+): { readonly action: Action; readonly label: string } | undefined {
+  // Only the profile condition has somewhere to go: the link sits at the right, like Edit profile on the paused card.
+  const needsOnboarding = state.eligibility.missing.some((item) => item.condition === "onboarding");
+  const action = card === "notYet" && !needsOnboarding ? undefined : actionFor(locale, card, actions);
+  if (!action) return undefined;
+  return { action, label: card === "notYet" ? "states.notYet.onboardingLink" : `states.${card}.action` };
+}
+
+/** The card's right side: the running card's tracker, else the action's button or link. */
+function rightSide(
+  locale: Locale,
+  progress: ProgressView | undefined,
+  action: { readonly action: Action; readonly label: string } | undefined,
+): ReactNode {
+  if (progress) return <AiRunProgress locale={locale} steps={progress.steps} finished={progress.stage !== "waiting"} />;
+  if (action) return <ActionControl action={action.action} label={t(locale, "ai-run", action.label as Key)} />;
+  return null;
+}
+
 /**
  * AIRunStates.dc.html:44-49 (and the same shape for the two states with no render): a small accent label, then a card
  * whose text block is `flex 1 1 360px` and whose action sits to its right, wrapping below it at 390 px. The running
- * card's right side is the dotted 160 × 36 "Progress" placeholder (no animation is drawn).
+ * card's right side is the two-step tracker where the render has its "Progress" box; the card fades as a whole once
+ * the ranking ended and "Finished" has been shown.
  */
 export function StateCardView({
   locale,
   card,
   state,
   actions,
-}: Readonly<{ locale: Locale; card: StateCard; state: AIRunState; actions: CardActions }>): ReactElement {
+  progress,
+  focusTitle,
+}: Readonly<{
+  locale: Locale;
+  card: StateCard;
+  state: AIRunState;
+  actions: CardActions;
+  progress?: ProgressView | undefined;
+  /** This card is the answer to the person's own request just now (a refusal): focus moves to its title. */
+  focusTitle?: boolean | undefined;
+}>): ReactElement {
+  const title = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focusTitle) focusClear(title.current);
+  }, [focusTitle]);
   const copy = textFor(locale, card, state);
   const lines = card === "notYet" ? missingLines(locale, state) : [];
-  // Only the profile condition has somewhere to go: the link sits at the right, like Edit profile on the paused card.
-  const needsOnboarding = state.eligibility.missing.some((item) => item.condition === "onboarding");
-  const action = card === "notYet" && !needsOnboarding ? undefined : actionFor(locale, card, actions);
-  const actionKey = card === "notYet" ? "states.notYet.onboardingLink" : `states.${card}.action`;
+  const action = cardAction(locale, card, state, actions);
   const label = t(locale, "ai-run", `states.${card}.label` as Key);
-  let right: ReactNode = null;
-  if (card === "running") {
-    right = (
-      <div
-        aria-hidden="true"
-        className="box-border flex h-9 w-40 items-center justify-center rounded-xl border border-border bg-panel p-3 [background-image:radial-gradient(var(--color-pattern-line)_1.3px,transparent_1.6px)] [background-size:16px_16px]"
-      >
-        <span className="rounded-[10px] border border-border bg-surface px-3 py-2 text-center text-[13px] text-muted">
-          {t(locale, "ai-run", "states.running.progress")}
-        </span>
-      </div>
-    );
-  } else if (action) {
-    right = <ActionControl action={action} label={t(locale, "ai-run", actionKey as Key)} />;
-  }
+  const right = rightSide(locale, card === "running" ? progress : undefined, action);
+  const fading = progress?.stage === "fading" && card === "running";
   return (
-    <div className="flex flex-col gap-4" data-testid={`ai-run-card-${card}`}>
+    <div
+      className={`flex flex-col gap-4${fading ? " opacity-0 motion-safe:transition-opacity motion-safe:duration-300" : ""}`}
+      data-testid={`ai-run-card-${card}`}
+    >
       <span className={LABEL}>{label}</span>
-      <FormCard role={card === "running" ? "status" : undefined}>
+      <FormCard>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-1">
-            <strong className="text-text">{copy.title}</strong>
+            <strong ref={title} tabIndex={-1} className="text-text outline-none">
+              {copy.title}
+            </strong>
             <p className="m-0 text-sm leading-[1.6] text-muted">{copy.body}</p>
             {lines.length > 0 && (
               <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm leading-[1.6] text-muted">

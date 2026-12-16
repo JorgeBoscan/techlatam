@@ -15,6 +15,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/aibudget"
 	"github.com/JorgeBoscan/techlatam/internal/metrics"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
@@ -299,5 +300,54 @@ func TestOverview_AFailedAuditRefusesTheView(t *testing.T) {
 
 	if o, err := svc.Overview(context.Background(), admin); err == nil || o.JobsOpen != 0 {
 		t.Fatalf("Overview = %+v, %v; want an error and no figures", o, err)
+	}
+}
+
+// v1-25 FR-007: a source's row carries its enabled flag and, only when it is disabled, the data's note. A source the
+// settings do not list is disabled; with no settings read at all every source is enabled.
+func TestOverview_RowsCarryTheSiteEnabledFlagAndNote(t *testing.T) {
+	at := pgtype.Timestamptz{Time: now.Add(-time.Hour), Valid: true}
+	st := fakeStore{runs: []store.AdminSourceRunsRow{
+		{Source: "on", Outcome: "ok", StartedAt: at}, {Source: "off", Outcome: "failed", StartedAt: at},
+		{Source: "gone", Outcome: "ok", StartedAt: at},
+	}}
+	sites := map[string]settings.SiteState{
+		"on": {Enabled: true}, "off": {Enabled: false, Note: "Paused: terms review"},
+	}
+
+	for name, tc := range map[string]struct {
+		sites func(context.Context) map[string]settings.SiteState
+		want  []metrics.Source
+	}{
+		"settings read": {
+			func(context.Context) map[string]settings.SiteState { return sites },
+			[]metrics.Source{{Enabled: true}, {Note: "Paused: terms review"}, {}},
+		},
+		"no settings result": {
+			func(context.Context) map[string]settings.SiteState { return nil },
+			[]metrics.Source{{Enabled: true}, {Enabled: true}, {Enabled: true}},
+		},
+		"no settings wired": {nil, []metrics.Source{{Enabled: true}, {Enabled: true}, {Enabled: true}}},
+	} {
+		svc, _ := build(t, st, func(c *metrics.Config) { c.Sites = tc.sites })
+
+		o, err := svc.Overview(context.Background(), admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for i, w := range tc.want {
+			if got := o.Sources[i]; got.Enabled != w.Enabled || got.Note != w.Note {
+				t.Errorf(
+					"%s: %s = enabled %v note %q, want enabled %v note %q",
+					name,
+					got.Name,
+					got.Enabled,
+					got.Note,
+					w.Enabled,
+					w.Note,
+				)
+			}
+		}
 	}
 }

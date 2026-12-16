@@ -247,6 +247,9 @@ type sourceTally struct {
 	crashed, unsaved, skipped           int
 	anySuccess, anyFailure              bool
 	failures                            []string
+	// targetFailures: the failed targets kept for the admin (at most maxTargetFailures); failuresMore counts the rest.
+	targetFailures []targetFailure
+	failuresMore   int
 	// dispatched and undispatched count this source's tasks that did and did not start; finishedAt is when the
 	// last dispatched one finished (zero if none did).
 	dispatched, undispatched int
@@ -259,6 +262,7 @@ type sourceTally struct {
 // It never cancels or blocks a task -- see runTasks -- it only ever
 // records what already happened.
 type accumulator struct {
+	now     func() time.Time // stamps each failed target
 	mu      sync.Mutex
 	sources map[string]*sourceTally
 	targets []TargetTrust
@@ -346,7 +350,7 @@ func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, erro
 	now := deps.Now()
 	bySource := indexTasksBySource(tasks)
 
-	acc := newAccumulator()
+	acc := newAccumulator(deps.Now)
 	active, runnable, err := startSources(ctx, q, deps, bySource, acc, now)
 	if err != nil {
 		return RunResult{}, err
@@ -752,7 +756,7 @@ func finishSources(
 	for _, src := range active {
 		t := acc.snapshot(src)
 		outcome, errText := classify(t)
-		if finishErr := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
+		arg := store.FinishSourceRunParams{
 			Source:     src,
 			StartedAt:  pgtype.Timestamptz{Time: startedAt, Valid: true},
 			Outcome:    outcome,
@@ -762,7 +766,9 @@ func finishSources(
 			Rejected:   int32(t.rejected), //nolint:gosec // bounded by one run's postings, never near int32's range
 			FinishedAt: pgtype.Timestamptz{Time: cmp.Or(t.finishedAt, doneAt), Valid: true},
 			Error:      optionalText(errText),
-		}); finishErr != nil {
+		}
+		t.storeFailuresIn(&arg)
+		if finishErr := q.FinishSourceRun(ctx, arg); finishErr != nil {
 			slog.Error("ingest: run: finish source run failed", "source", src, "error_type", errType(finishErr))
 		}
 
@@ -846,10 +852,9 @@ func truncateError(s string) string {
 	return string(r[:maxErrorChars])
 }
 
-// newAccumulator returns an empty accumulator; no field needs a
-// constructor argument since every value here starts at zero.
-func newAccumulator() *accumulator {
-	return &accumulator{sources: make(map[string]*sourceTally)}
+// newAccumulator returns an empty accumulator; now stamps each failed target.
+func newAccumulator(now func() time.Time) *accumulator {
+	return &accumulator{now: now, sources: make(map[string]*sourceTally)}
 }
 
 // ensure returns src's tally, creating an empty one on first use -- so a
@@ -997,6 +1002,7 @@ func (a *accumulator) recordFailure(task Task, err error) {
 	t.anyFailure = true
 	safe := safeErrorText(err)
 	t.failures = append(t.failures, fmt.Sprintf("%s: %s", task, safe))
+	t.addTargetFailure(task, err, a.now())
 	a.mu.Unlock()
 	slog.Warn("ingest: run: task failed", "source", task.Source, "target", task.Target, "error", safe)
 }

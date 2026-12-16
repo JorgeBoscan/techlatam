@@ -142,6 +142,73 @@ test("a run with a CV follows the ranking to its results, and the vote can be ch
   await expect(group.getByRole("button", { name: "AI" })).toHaveAttribute("aria-pressed", "false");
 });
 
+const stepState = (page: Page, step: "reading" | "ranking") =>
+  page.getByTestId("ai-run-progress").locator(`[data-step=${step}]`);
+
+test("the progress tracker follows the run: Reading CV, Ranking matches, Finished, then the results; no Running card above them", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await scenario(page, "slowCv");
+  await page.goto("/en/ai-run");
+  await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
+  await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
+  await expect(stepState(page, "reading")).toHaveAttribute("data-state", "active");
+  await expect(stepState(page, "ranking")).toHaveAttribute("data-state", "pending");
+  await expectNoHorizontalPageScroll(page);
+  await expectNoAccessibilityViolations(page);
+
+  await expect(stepState(page, "ranking")).toHaveAttribute("data-state", "active", { timeout: 15_000 });
+  await expect(stepState(page, "reading")).toHaveAttribute("data-state", "done");
+  await expect(page.getByRole("heading", { name: "Results" })).toBeHidden();
+
+  await expect(page.getByTestId("ai-run-progress").getByText("Finished", { exact: true }).first()).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("heading", { name: "Results" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Results" })).toBeVisible({ timeout: 5000 });
+  await expect(page.getByTestId("ai-run-card-running")).toHaveCount(0);
+  await expectNoHorizontalPageScroll(page);
+});
+
+test("a failed CV read keeps the file, focuses the error, and the error is not under the bottom tab bar", async ({
+  page,
+}) => {
+  await scenario(page, "cvFails");
+  await page.goto("/en/ai-run");
+  await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
+  await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
+  const alert = page.getByTestId("ai-run-upload").getByRole("alert");
+  await expect(alert).toBeFocused();
+  await expect(page.getByTestId("ai-run-file-name")).toHaveText("cv.pdf");
+  // The point at the message's centre must hit the message itself: the fixed tab bar must not cover it (WCAG 2.4.11).
+  const covered = await alert.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit === null || !element.contains(hit);
+  });
+  expect(covered).toBe(false);
+  await expectNoHorizontalPageScroll(page);
+});
+
+test("a reload mid-run shows Ranking matches active with Reading CV done", async ({ page }) => {
+  await scenario(page, "runningEnds");
+  await page.goto("/en/ai-run");
+  await expect(stepState(page, "reading")).toHaveAttribute("data-state", "done");
+  await expect(stepState(page, "ranking")).toHaveAttribute("data-state", "active");
+});
+
+test("reduced motion: the bar does not move, and the order is the same", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await scenario(page, "running");
+  await page.goto("/en/ai-run");
+  const bar = page.getByTestId("ai-run-progress").locator(".ai-run-progress-bar");
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(bar).not.toHaveCSS("animation-name", "none");
+});
+
 interface ContactDb {
   records: string[];
   keyExtractable?: boolean;

@@ -38,6 +38,7 @@ const row: ScreenRow = {
     state("not-yet-onboarding", "notYetOnboarding", NOT_YET),
     state("not-yet-days", "notYetDays", NOT_YET),
     state("not-yet-all", "notYetAll", NOT_YET),
+    state("no-matches-not-yet", "noMatchesNotYet", NOT_YET),
     state("try-tomorrow", "tryTomorrow", "Busy today"),
   ],
 };

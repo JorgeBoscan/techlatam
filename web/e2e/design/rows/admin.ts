@@ -32,6 +32,32 @@ const burst: ScreenState = {
   },
 };
 
+// v1-25: two sources switched off in the data (one with its note), and the failure dialog behind a Partial chip. No
+// render draws either; both are built from the ingestion table's chips and the Re-run dialog's frame.
+const disabled: ScreenState = {
+  name: "disabled",
+  prepare: async (page: Page): Promise<void> => {
+    await page.goto("/en/admin");
+    await page.evaluate(() => {
+      window.localStorage.setItem("tl.e2eRole", "admin");
+      window.sessionStorage.setItem("tl.mockAdminMetrics", "disabled");
+    });
+    await page.reload();
+    await expect(page.getByText("Paused while the tenants")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+  },
+};
+
+const failuresDialog: ScreenState = {
+  name: "failuresDialog",
+  prepare: async (page: Page): Promise<void> => {
+    await openAdmin(page);
+    await page.getByRole("button", { name: /Partial: see the failures of Get on Board/ }).click();
+    await expect(page.getByRole("dialog").getByText("And 10 more.")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+  },
+};
+
 const row: ScreenRow = {
   screen: "admin",
   design: "Admin.dc.html",
@@ -50,6 +76,8 @@ const row: ScreenRow = {
     variant("paused", "paused"),
     variant("error", "error"),
     burst,
+    disabled,
+    failuresDialog,
     {
       name: "acctOpen",
       prepare: async (page: Page): Promise<void> => {

@@ -105,6 +105,7 @@ func TestSourceRuns_CountsRoundTripAndStartResets(t *testing.T) {
 	if err := q.FinishSourceRun(ctx, store.FinishSourceRunParams{
 		Source: "lever", StartedAt: ts(started), FinishedAt: ts(started.Add(time.Second)), Outcome: "ok",
 		Error: pgtype.Text{}, Returned: 42, Stored: 7, Updated: 3, Rejected: 1,
+		TasksNotStarted: 3, JobsUnsaved: 4, JobsCrashed: 2,
 	}); err != nil {
 		t.Fatalf("finish run: %v", err)
 	}
@@ -116,6 +117,10 @@ func TestSourceRuns_CountsRoundTripAndStartResets(t *testing.T) {
 	if got.Returned != 42 || got.Stored != 7 || got.Updated != 3 || got.Rejected != 1 {
 		t.Errorf("counts did not round-trip: got returned=%d stored=%d updated=%d rejected=%d, want 42/7/3/1",
 			got.Returned, got.Stored, got.Updated, got.Rejected)
+	}
+	if got.TasksNotStarted != 3 || got.JobsUnsaved != 4 || got.JobsCrashed != 2 {
+		t.Errorf("explaining counts did not round-trip: %d/%d/%d, want 3/4/2",
+			got.TasksNotStarted, got.JobsUnsaved, got.JobsCrashed)
 	}
 	if got.Outcome != "ok" || got.Error.Valid {
 		t.Errorf("outcome round-trip: got %q error=%v, want \"ok\" with no error", got.Outcome, got.Error)
@@ -134,6 +139,9 @@ func TestSourceRuns_CountsRoundTripAndStartResets(t *testing.T) {
 	}
 	if after.Returned != 0 || after.Stored != 0 || after.Updated != 0 || after.Rejected != 0 {
 		t.Errorf("StartSourceRun did not reset the counts: %+v", after)
+	}
+	if after.TasksNotStarted != 0 || after.JobsUnsaved != 0 || after.JobsCrashed != 0 {
+		t.Errorf("StartSourceRun did not reset the explaining counts: %+v", after)
 	}
 	if after.FinishedAt.Valid {
 		t.Error("StartSourceRun left the previous finished_at in place; a crashed run would look finished")

@@ -597,12 +597,16 @@ func TestReadCV_GuardsRunBeforeTheCall(t *testing.T) {
 		code int
 		want string
 	}{
-		"no consent":    {&airun.Refusal{Reason: "no_consent"}, http.StatusForbidden, "no_consent"},
-		"used":          {&airun.Refusal{Reason: "used"}, http.StatusForbidden, "used"},
-		"running":       {&airun.Refusal{Reason: "running"}, http.StatusConflict, "running"},
-		"paused":        {&airun.Refusal{Reason: "paused"}, http.StatusServiceUnavailable, "paused"},
-		"budget":        {&airun.Refusal{Reason: "budget"}, http.StatusServiceUnavailable, "budget"},
-		"cannot decide": {errors.New("db down"), http.StatusServiceUnavailable, "unavailable"},
+		"no consent": {&airun.Refusal{Reason: "no_consent"}, http.StatusForbidden, "no_consent"},
+		"used":       {&airun.Refusal{Reason: "used"}, http.StatusForbidden, "used"},
+		// The abuse controls (api/openapi.yaml readAIRunCV: 403): a non-admin account that fails them is refused with
+		// its own reason, not as "unavailable" (v1-25: the dev 503).
+		"not eligible":    {&airun.Refusal{Reason: "not_eligible"}, http.StatusForbidden, "not_eligible"},
+		"new account cap": {&airun.Refusal{Reason: "new_account_cap"}, http.StatusForbidden, "new_account_cap"},
+		"running":         {&airun.Refusal{Reason: "running"}, http.StatusConflict, "running"},
+		"paused":          {&airun.Refusal{Reason: "paused"}, http.StatusServiceUnavailable, "paused"},
+		"budget":          {&airun.Refusal{Reason: "budget"}, http.StatusServiceUnavailable, "budget"},
+		"cannot decide":   {errors.New("db down"), http.StatusServiceUnavailable, "unavailable"},
 	}
 
 	for name, c := range cases {

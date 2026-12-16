@@ -16,8 +16,13 @@ export type AiRunScenario =
   | "cooldown" // the CV part was replaced less than 30 days ago
   | "correction" // a CV was read and its correction window is open
   | "running" // a ranking is in progress and never ends
+  | "runningEnds" // a ranking is in progress (a reload mid-run) and is done after the usual polls
+  | "slowCv" // consent given, nothing used; reading a CV takes a few seconds (the "Reading CV" step stays on screen)
+  | "cvFails" // consent given, nothing used; reading a CV fails with a server error (the file stays chosen)
+  | "runFails" // consent given, nothing used; a started ranking ends failed
   | "unavailable" // OpenRouter has no zero-retention endpoint
   | "noMatches" // nothing to rank
+  | "noMatchesNotYet" // nothing to rank, and the profile is not finished (so not eligible: no upload)
   | "failed" // the last ranking failed
   | "notYetAge" // the account is too young, otherwise ready
   | "notYetOnboarding" // the profile is not finished, otherwise ready
@@ -43,6 +48,8 @@ export const MOCK_AI_RUN_CONTACT = {
 
 /** Polls a started ranking stays `running` before it is `done`, so the running state is seen. */
 const POLLS_UNTIL_DONE = 2;
+/** How long `slowCv` takes to read a CV. */
+const SLOW_CV_MS = 4000;
 const RANKING_ID = "00000000-0000-4000-8000-0000000000a1";
 const CONSENT_VERSION = "ai-run-2026-12";
 const HOUR_MS = 3_600_000;
@@ -80,6 +87,7 @@ const RANKING_STATUS = new Map<AiRunScenario, Latest["status"]>([
   ["used", "done"],
   ["failed", "failed"],
   ["running", "running"],
+  ["runningEnds", "running"],
 ]);
 const USED = new Map<AiRunScenario, number>([
   ["used", 1],
@@ -89,6 +97,7 @@ const STATE_OF = new Map<AiRunScenario, State["state"]>([
   ["paused", "paused"],
   ["unavailable", "unavailable"],
   ["noMatches", "no_matches"],
+  ["noMatchesNotYet", "no_matches"],
 ]);
 
 function seed(scenario: AiRunScenario): MockAiRun {
@@ -145,6 +154,7 @@ const DAYS_MISSING: Missing[number] = { condition: "active_days", have: 1, need:
 const MISSING = new Map<AiRunScenario, Missing>([
   ["notYetAge", [AGE_MISSING]],
   ["notYetOnboarding", [ONBOARDING_MISSING]],
+  ["noMatchesNotYet", [ONBOARDING_MISSING]],
   ["notYetDays", [DAYS_MISSING]],
   ["notYetAll", [AGE_MISSING, ONBOARDING_MISSING, DAYS_MISSING]],
 ]);
@@ -235,10 +245,10 @@ function handleWithdrawConsent(): undefined {
 
 const MAX_CV_BYTES = 5 * 1024 * 1024;
 
-function handleReadCv(body: unknown): operations["readAIRunCV"]["responses"][200]["content"]["application/json"] {
-  const w = world();
-  const file = body instanceof FormData ? body.get("file") : null;
-  if (!(file instanceof File)) refuse(400, "bad_request", "No file.");
+type CvAnswer = operations["readAIRunCV"]["responses"][200]["content"]["application/json"];
+
+function checkCanReadCv(w: MockAiRun, file: File): void {
+  if (w.scenario === "cvFails") refuse(500, "internal", "The CV could not be read.");
   if (file.size > MAX_CV_BYTES) refuse(413, "too_large", "The file is over 5 MB.");
   if (w.scenario === "paused") refuse(503, "paused", "AI is paused.");
   if (!w.consentAt) refuse(403, "no_consent", "Consent is needed.");
@@ -247,9 +257,25 @@ function handleReadCv(body: unknown): operations["readAIRunCV"]["responses"][200
   if (w.ranking?.status === "running") refuse(409, "running", "A ranking is running.");
   // The stand-in's one unreadable CV: a file whose name says so (e2e and unit tests upload "scanned.pdf").
   if (file.name.toLowerCase().includes("scanned")) refuse(415, "unreadable_cv", "No text could be read.");
+}
+
+function handleReadCv(body: unknown): CvAnswer | Promise<CvAnswer> {
+  const w = world();
+  const file = body instanceof FormData ? body.get("file") : null;
+  if (!(file instanceof File)) refuse(400, "bad_request", "No file.");
+  checkCanReadCv(w, file);
   w.correctionUntil = new Date(Date.now() + 24 * HOUR_MS).toISOString();
   w.nextUploadOn = isoDate(Date.now() + 30 * DAY_MS);
-  return { profile_cv_part: { skills: [{ name: "Go" }] }, contact: { ...MOCK_AI_RUN_CONTACT } };
+  const answer = { profile_cv_part: { skills: [{ name: "Go" }] }, contact: { ...MOCK_AI_RUN_CONTACT } };
+  return w.scenario === "slowCv" ? after(SLOW_CV_MS, answer) : answer;
+}
+
+function after<T>(ms: number, value: T): Promise<T> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(value);
+    }, ms);
+  });
 }
 
 function rankedJobs(): { regular: Result["regular"]; ai: Result["ai"] } {
@@ -280,8 +306,8 @@ function handleGetResult(): Result {
   if (ranking.status === "running" && w.scenario !== "running") {
     ranking.polls += 1;
     if (ranking.polls >= POLLS_UNTIL_DONE) {
-      ranking.status = "done";
-      w.used += 1;
+      ranking.status = w.scenario === "runFails" ? "failed" : "done";
+      if (ranking.status === "done") w.used += 1;
     }
   }
   if (ranking.status !== "done") return { status: ranking.status, regular: [], ai: [] };

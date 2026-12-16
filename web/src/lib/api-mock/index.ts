@@ -8,6 +8,7 @@ import {
   handleBanAdminUser,
   handleChangeAdminAIGrant,
   handleGetAdminMetrics,
+  handleGetAdminSourceFailures,
   handleLetInAdminUser,
   handleListAdminSources,
   handleListAdminUsers,
@@ -418,6 +419,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
   "GET /v1/admin/metrics": () => handleGetAdminMetrics(),
   "GET /v1/admin/sources": () => handleListAdminSources(),
+  "GET /v1/admin/sources/{source}/failures": (init) => handleGetAdminSourceFailures(init?.params?.path?.["source"]),
   "POST /v1/admin/sources/{source}/rerun": (init) =>
     handleRerunAdminSource(init?.params?.path?.["source"] as string | undefined),
   "GET /v1/admin/users": (init) => handleListAdminUsers(init?.params?.query),

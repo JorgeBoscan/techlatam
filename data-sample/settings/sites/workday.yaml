@@ -6,3 +6,6 @@ kind: ats
 host: myworkdayjobs.com
 company_hosts: true
 rate: { requests: 3, per: 1s }
+# note: plain text, 1 to 200 characters, shown to admins in the Sources views only while the site is disabled (set
+# `enabled: false` to see it; the adapters' tests need this site enabled, so the sample keeps it on).
+note: Paused while the tenants' terms are reviewed

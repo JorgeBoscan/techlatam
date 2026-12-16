@@ -1,7 +1,7 @@
 // The Admin overview (FR-011): an admin sees it; a user gets the not-found page; neither scrolls sideways. The admin
 // session is the mock's "admin" seed, picked before the first load the way onboarding.spec.ts does it. The page's
 // measurements, states and keyboard order are in web/e2e/design/interactions/admin.spec.ts.
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoAccessibilityViolations, expectNoHorizontalPageScroll } from "../helpers";
 
@@ -60,4 +60,76 @@ test("the overview warns of a sign-up burst, with a link to today's new accounts
 test("the overview shows no warning below the threshold", async ({ page }) => {
   await openOverview(page);
   await expect(page.getByTestId("signup-burst")).toHaveCount(0);
+});
+
+// v1-25: the Sources tab shows a re-run through, a dropped one, a disabled source, and the failures behind a chip. The
+// mock's clock moves a re-run Starting (2.5 s), Running (3.5 s), then finished, as the server's list does.
+const SCENARIO_KEY = "tl.mockAdminSources";
+
+async function openSources(page: Page, scenario?: string): Promise<void> {
+  await page.addInitScript(
+    ({ role, key, name }) => {
+      window.localStorage.setItem(role, "admin");
+      if (name) window.sessionStorage.setItem(key, name);
+    },
+    { role: E2E_ROLE_STORAGE_KEY, key: SCENARIO_KEY, name: scenario ?? "" },
+  );
+  await page.goto("/en/admin/sources");
+  await expect(page.getByRole("table", { name: "Sources" })).toBeVisible();
+}
+
+function rowOf(page: Page, name: string): Locator {
+  return page.getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
+}
+
+test("a re-run reads Starting, then Running, then the new last run; polling stops", async ({ page }) => {
+  test.setTimeout(45_000);
+  await openSources(page);
+  const getonbrd = rowOf(page, "Get on Board");
+  await expect(getonbrd.getByText("Failed")).toBeVisible();
+  await page.getByRole("button", { name: "Re-run Get on Board" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Re-run", exact: true }).click();
+  await expect(getonbrd.getByText("Starting")).toBeVisible();
+  await expect(getonbrd.locator("span", { hasText: /^Running$/ })).toBeVisible({ timeout: 15_000 });
+  await expect(getonbrd.getByText("OK")).toBeVisible({ timeout: 20_000 });
+  // Nothing is starting or running any more: the page stops asking.
+  await expect(page.waitForRequest("**/v1/admin/sources", { timeout: 11_000 })).rejects.toThrow();
+  await expectNoHorizontalPageScroll(page);
+});
+
+test("a re-run the queue dropped says so, and a disabled source says Disabled with its note and no Re-run", async ({
+  page,
+}) => {
+  await openSources(page, "dropped");
+  await expect(rowOf(page, "Ashby").getByText("Dropped")).toBeVisible();
+  await expect(rowOf(page, "Ashby").getByText("The queued run was not picked up in time. Try again.")).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+});
+
+test("a disabled source says Disabled with its note and has no Re-run button", async ({ page }) => {
+  await openSources(page, "disabled");
+  const lever = rowOf(page, "Lever");
+  await expect(lever.getByText("Disabled")).toBeVisible();
+  await expect(lever.getByText("Paused while the tenants' terms are reviewed.")).toBeVisible();
+  await expect(lever.getByRole("button")).toHaveCount(0);
+  await expect(rowOf(page, "Get on Board").getByText("Failed")).toHaveCount(0);
+  await expectNoAccessibilityViolations(page);
+  await expectNoHorizontalPageScroll(page);
+});
+
+test("a Partial chip opens its failures by keyboard; Escape closes and gives focus back to the chip", async ({
+  page,
+}) => {
+  await openSources(page, "failures");
+  const chip = rowOf(page, "Greenhouse").getByRole("button", { name: /Partial/ });
+  await chip.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Failures in the last run — Greenhouse" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("puzzle-consulting-services")).toBeVisible();
+  await expect(dialog.getByText("404 not found")).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(chip).toBeFocused();
 });

@@ -2,6 +2,7 @@
 
 import type { InfiniteData, UseInfiniteQueryResult, UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { apiClient, ApiError, type ApiRequestInit, type DefinedMethods } from "@/lib/api-client";
 import type { operations } from "@/types/api";
@@ -211,12 +212,62 @@ export type AdminSourceRerunConflict = operations["rerunAdminSource"]["responses
 
 const SOURCES_KEY = ["admin", "sources"] as const;
 
-/** `GET /v1/admin/sources`, the Sources tab. Every call is audited (`sources.view`): no automatic retries or refetches. */
+const POLL_START_MS = 3000;
+const POLL_FACTOR = 1.5;
+const POLL_MAX_MS = 10_000;
+
+/** A source whose run is on its way or in progress: a queued re-run not yet running, a running one, or an unfinished row. */
+export function isBusy(s: AdminSourceStatus): boolean {
+  if (!s.enabled) return false;
+  if (s.rerun?.state === "starting" || s.rerun?.state === "running") return true;
+  return s.run?.finished_at === null && s.run.status !== "interrupted";
+}
+
+/**
+ * How long to wait before reading the sources again while one is starting or running: 3 s, then a little longer each
+ * time (3, 4.5, 6.75, then 10 s at most); 0, which TanStack Query reads as "stop", when none is. `polls` is how many
+ * answers came back since the page began asking. Never faster than 3 s.
+ */
+export function sourcesPollDelay(data: AdminSources | undefined, polls: number): number {
+  if (!data?.sources.some(isBusy)) return 0;
+  return Math.min(POLL_START_MS * POLL_FACTOR ** Math.max(polls - 1, 0), POLL_MAX_MS);
+}
+
+/**
+ * `GET /v1/admin/sources`, the Sources tab. Every call is audited (`sources.view`): no automatic retries, no refetch on
+ * focus, and it asks again only while a source is starting or running (`sourcesPollDelay`), and stops on an error.
+ */
 export function useAdminSources(enabled: boolean): UseQueryResult<AdminSources> {
+  const polls = useRef(0);
   return useQuery({
     queryKey: SOURCES_KEY,
     queryFn: () => apiClient.request("/v1/admin/sources", "get"),
     enabled,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchInterval: (query) => {
+      const n = polls.current + 1;
+      const delay = query.state.status === "error" ? 0 : sourcesPollDelay(query.state.data, n);
+      polls.current = delay === 0 ? 0 : n;
+      return delay;
+    },
+  });
+}
+
+export type AdminSourceFailures = operations["getAdminSourceFailures"]["responses"][200]["content"]["application/json"];
+
+/**
+ * `GET /v1/admin/sources/{source}/failures`, the failure dialog. Asks only while a source is chosen, once per opening
+ * (each call is audited: no retries, no refetch, nothing kept after the dialog closes).
+ */
+export function useAdminSourceFailures(source: string | undefined): UseQueryResult<AdminSourceFailures> {
+  return useQuery({
+    queryKey: ["admin", "source-failures", source ?? ""],
+    queryFn: () =>
+      apiClient.request("/v1/admin/sources/{source}/failures", "get", { params: { path: { source: source ?? "" } } }),
+    enabled: source !== undefined,
     retry: false,
     staleTime: 0,
     gcTime: 0,

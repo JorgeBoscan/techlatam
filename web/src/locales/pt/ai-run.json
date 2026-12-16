@@ -34,6 +34,21 @@
     "wrongType": "Use um arquivo PDF, DOCX ou TXT.",
     "error": "Algo deu errado. Tente de novo."
   },
+  "progress": {
+    "label": "Progresso",
+    "reading": "Lendo o currículo",
+    "ranking": "Ordenando correspondências",
+    "finished": "Concluído",
+    "announce": {
+      "reading": "Lendo seu currículo…",
+      "ranking": "Ordenando suas correspondências…"
+    },
+    "step": {
+      "pending": "em espera",
+      "active": "em andamento",
+      "done": "concluído"
+    }
+  },
   "states": {
     "used": {
       "label": "Já usada este mês",
@@ -75,8 +90,7 @@
     "running": {
       "label": "Em andamento",
       "title": "Lendo seu currículo e ordenando suas correspondências…",
-      "body": "Leva até um minuto. Você pode sair desta página.",
-      "progress": "Progresso"
+      "body": "Leva até um minuto. Você pode sair desta página."
     },
     "unavailable": {
       "label": "Indisponível",
