@@ -151,6 +151,12 @@ components:
       required: [user]
       properties:
         user: { $ref: '#/components/schemas/AdminUserRow' }
+    AdminLetInResult:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user: { $ref: '#/components/schemas/AdminUserRow' }
     AdminResetResult:
       type: object
       additionalProperties: false
@@ -2637,6 +2643,35 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminUnbanResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/admin/users/{id}/let-in:
+    post:
+      tags: [admin]
+      operationId: adminLetInUser
+      summary: >-
+        Let a waitlisted account in: its status becomes active. Only waitlist accounts; any other status is a 409.
+        Not limited by the user cap (the cap only places new sign-ups). Writes admin_audit (`user.let_in`) with the
+        note. It stays open while the service is paused, as ban and unban do.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminAIGrantRequest' }   # {note?: string ≤ 200}
+      responses:
+        '200':
+          description: The account is active.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLetInResult' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }

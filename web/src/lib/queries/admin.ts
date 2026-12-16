@@ -3,7 +3,7 @@
 import type { InfiniteData, UseInfiniteQueryResult, UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiClient, ApiError, type ApiRequestInit } from "@/lib/api-client";
+import { apiClient, ApiError, type ApiRequestInit, type DefinedMethods } from "@/lib/api-client";
 import type { operations } from "@/types/api";
 
 export type AdminMetrics = operations["getAdminMetrics"]["responses"][200]["content"]["application/json"];
@@ -112,7 +112,7 @@ export function useBanAction(): UseMutationResult<AdminBanResult | { user: Admin
 /** What the grant dialog sends: the account, whether to give or take the pass, and the optional audit note. */
 export interface GrantVariables {
   readonly id: string;
-  readonly action: "grant" | "revoke";
+  readonly action: "grant" | "revoke" | "letIn";
   readonly note: string;
 }
 
@@ -120,30 +120,43 @@ export interface GrantVariables {
  * The client types a request body only for a required `requestBody`; the note is optional in the contract, so the
  * init is asserted here. A missing note sends no body at all.
  */
-function grantInit<M extends "put" | "delete">(
-  id: string,
-  note: string,
-): ApiRequestInit<"/v1/admin/users/{id}/ai-grant", M> {
-  return { params: { path: { id } }, ...(note ? { body: { note } } : {}) } as unknown as ApiRequestInit<
-    "/v1/admin/users/{id}/ai-grant",
-    M
-  >;
+function grantInit<
+  P extends "/v1/admin/users/{id}/ai-grant" | "/v1/admin/users/{id}/let-in",
+  M extends DefinedMethods<P>,
+>(id: string, note: string): ApiRequestInit<P, M> {
+  return { params: { path: { id } }, ...(note ? { body: { note } } : {}) } as unknown as ApiRequestInit<P, M>;
+}
+
+/** The request of one grant-dialog action: the AI pass, taken or given, or letting a waitlisted account in. */
+function grantRequest({ id, action, note }: GrantVariables): Promise<unknown> {
+  if (action === "letIn") {
+    return apiClient.request(
+      "/v1/admin/users/{id}/let-in",
+      "post",
+      grantInit<"/v1/admin/users/{id}/let-in", "post">(id, note),
+    );
+  }
+  const path = "/v1/admin/users/{id}/ai-grant";
+  return action === "grant"
+    ? apiClient.request(path, "put", grantInit<typeof path, "put">(id, note))
+    : apiClient.request(path, "delete", grantInit<typeof path, "delete">(id, note));
 }
 
 /**
  * `PUT` or `DELETE /v1/admin/users/{id}/ai-grant`: the pass through the AI run's eligibility gate. Either is a no-op on
- * the server when there is nothing to change, so a repeat is safe; the list is read again so the marker follows.
+ * the server when there is nothing to change, so a repeat is safe; the list is read again so the marker follows. A
+ * let-in (`POST /v1/admin/users/{id}/let-in`) shares the dialog; its 409 (the account is no longer waitlisted) reads
+ * the list again too, so the row shows its real status.
  */
 export function useGrantAction(): UseMutationResult<unknown, Error, GrantVariables> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, note }: GrantVariables) => {
-      const path = "/v1/admin/users/{id}/ai-grant";
-      return action === "grant"
-        ? apiClient.request(path, "put", grantInit<"put">(id, note))
-        : apiClient.request(path, "delete", grantInit<"delete">(id, note));
-    },
+    mutationFn: grantRequest,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_LIST_KEY }),
+    onError: (error) =>
+      error instanceof ApiError && error.status === 409
+        ? queryClient.invalidateQueries({ queryKey: USERS_LIST_KEY })
+        : undefined,
   });
 }
 

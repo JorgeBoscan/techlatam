@@ -39,6 +39,7 @@ type AdminUsersService interface {
 	Ban(ctx context.Context, actor auth.Identity, target uuid.UUID, reason string) (account.BanResult, error)
 	Unban(ctx context.Context, actor auth.Identity, target uuid.UUID, reason string) (store.AdminGetUserRow, error)
 	Reset(ctx context.Context, actor auth.Identity, target uuid.UUID) (account.ResetResult, error)
+	LetIn(ctx context.Context, actor auth.Identity, target uuid.UUID, note string) (store.AdminGetUserRow, error)
 }
 
 // AdminUsersLimits are the email suggestion limits: results per request and requests per admin per minute.
@@ -57,7 +58,7 @@ type adminUsers struct {
 	limiters map[uuid.UUID]*rate.Limiter
 }
 
-// WithAdminUsers turns on the admin Users routes: list, email suggestions, ban, unban and reset.
+// WithAdminUsers turns on the admin Users routes: list, email suggestions, ban, unban, reset and let-in.
 func WithAdminUsers(svc AdminUsersService, limits AdminUsersLimits) ServerOption {
 	return func(s *Server) {
 		s.users = &adminUsers{svc: svc, limits: limits, limiters: map[uuid.UUID]*rate.Limiter{}}
@@ -235,6 +236,31 @@ func (s *Server) AdminUnbanUser(w http.ResponseWriter, r *http.Request, target u
 	}
 
 	writeJSON(w, AdminUnbanResult{User: adminUserRowBody(row)})
+}
+
+// AdminLetInUser moves a waitlisted account to active, with an optional note. The user cap does not limit it.
+func (s *Server) AdminLetInUser(w http.ResponseWriter, r *http.Request, target uuid.UUID) {
+	if s.users == nil {
+		notImplemented(w)
+
+		return
+	}
+
+	note, ok := readGrantNote(w, r)
+	if !ok {
+		return
+	}
+
+	actor, _ := auth.FromContext(r.Context())
+
+	row, err := s.users.svc.LetIn(r.Context(), actor, target, note)
+	if err != nil {
+		writeUsersError(w, r, err)
+
+		return
+	}
+
+	writeJSON(w, AdminLetInResult{User: adminUserRowBody(row)})
 }
 
 // AdminResetUser deletes everything an account holds and keeps the account.

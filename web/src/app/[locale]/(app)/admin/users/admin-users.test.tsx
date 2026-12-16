@@ -133,10 +133,10 @@ describe("AdminUsers, the page", () => {
     expect(headers).toStrictEqual(["Email", "Status", "Signed up", "Last active", "Saved / applied", "Actions"]);
   });
 
-  it("builds none of what the brief leaves out: no cap, Let in, Reset, Open profile, Pause or Revoke", async () => {
+  it("builds none of what the brief leaves out: no cap, Reset CV limit, Open profile, Pause or Revoke", async () => {
     renderUsers();
     await loaded();
-    for (const label of [/user cap/i, /let in/i, /reset cv/i, /open profile/i, /^pause$/i, /revoke/i]) {
+    for (const label of [/user cap/i, /reset cv/i, /open profile/i, /^pause$/i, /revoke/i]) {
       expect(screen.queryByText(label)).toBeNull();
     }
   });
@@ -184,7 +184,7 @@ describe("AdminUsers, the page", () => {
     await loaded();
     actionsButton("ana.sample@example.test").focus(); // not the last row: nothing yet
     expect(screen.getAllByRole("row")).toHaveLength(9);
-    actionsButton("lucia.fernandez@example.test").focus();
+    screen.getByRole("button", { name: "Let in lucia.fernandez@example.test" }).focus(); // the last row is waitlisted
     await waitFor(() => {
       expect(screen.getAllByRole("row")).toHaveLength(13);
     });
@@ -327,13 +327,13 @@ describe("AdminUsers, the User actions card and the reason dialog", () => {
     expect(within(card).getByText("valentina.rojas@example.test")).toBeTruthy();
     expect(actionsButton("valentina.rojas@example.test").getAttribute("aria-pressed")).toBe("true");
 
-    await user.click(actionsButton("diego.martinez@example.test")); // another row moves the card
+    await user.click(actionsButton("ana.sample@example.test")); // another row moves the card
     expect(
-      within(await screen.findByRole("region", { name: "User actions" })).getByText("diego.martinez@example.test"),
+      within(await screen.findByRole("region", { name: "User actions" })).getByText("ana.sample@example.test"),
     ).toBeTruthy();
     expect(actionsButton("valentina.rojas@example.test").getAttribute("aria-pressed")).toBe("false");
 
-    await user.click(actionsButton("diego.martinez@example.test"));
+    await user.click(actionsButton("ana.sample@example.test"));
     expect(screen.queryByRole("region", { name: "User actions" })).toBeNull();
   });
 

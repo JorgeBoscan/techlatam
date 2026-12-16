@@ -177,6 +177,14 @@
       "confirmRevoke": "Revoke",
       "granted": "{email} can now run the AI ranking.",
       "revoked": "{email} no longer has AI access granted."
+    },
+    "letIn": {
+      "button": "Let in",
+      "label": "Let in {email}",
+      "title": "Let {email} in?",
+      "body": "They get full access the next time they sign in. This can take the active count over the user cap.",
+      "confirm": "Let in",
+      "done": "{email} can now sign in."
     }
   },
   "navReports": "Job reports",

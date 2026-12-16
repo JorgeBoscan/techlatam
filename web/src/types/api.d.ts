@@ -692,6 +692,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{id}/let-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a waitlisted account in: its status becomes active. Only waitlist accounts; any other status is a 409. Not limited by the user cap (the cap only places new sign-ups). Writes admin_audit (`user.let_in`) with the note. It stays open while the service is paused, as ban and unban do. */
+        post: operations["adminLetInUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}/reset": {
         parameters: {
             query?: never;
@@ -882,6 +899,9 @@ export interface components {
             signed_out: boolean;
         };
         AdminUnbanResult: {
+            user: components["schemas"]["AdminUserRow"];
+        };
+        AdminLetInResult: {
             user: components["schemas"]["AdminUserRow"];
         };
         AdminResetResult: {
@@ -3303,6 +3323,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUnbanResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminLetInUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminAIGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description The account is active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLetInResult"];
                 };
             };
             400: components["responses"]["BadRequest"];

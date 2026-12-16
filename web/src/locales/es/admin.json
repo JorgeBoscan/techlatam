@@ -177,6 +177,14 @@
       "confirmRevoke": "Quitar acceso",
       "granted": "{email} ya puede usar el ranking con IA.",
       "revoked": "{email} ya no tiene acceso a la IA concedido."
+    },
+    "letIn": {
+      "button": "Dejar entrar",
+      "label": "Dejar entrar a {email}",
+      "title": "¿Dejar entrar a {email}?",
+      "body": "Tendrá acceso completo la próxima vez que inicie sesión. Esto puede dejar el número de activos por encima del límite de usuarios.",
+      "confirm": "Dejar entrar",
+      "done": "{email} ya puede iniciar sesión."
     }
   },
   "navReports": "Reportes de empleos",

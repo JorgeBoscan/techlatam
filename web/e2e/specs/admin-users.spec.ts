@@ -22,7 +22,7 @@ test("an admin sees the table, the tabs and the nav, and the page does not scrol
   await expect(main.getByRole("table", { name: "Users" })).toBeVisible();
   await expect(main.getByRole("button", { name: "Banned" })).toBeVisible();
   await expect(main.getByRole("link", { name: "Users and waitlist" })).toHaveAttribute("aria-current", "page");
-  await expect(main.getByText(/user cap|let in|^pause$|revoke all|two-factor/i)).toHaveCount(0);
+  await expect(main.getByText(/user cap|^pause$|revoke all|two-factor/i)).toHaveCount(0);
   await expectNoAccessibilityViolations(page);
   await expectNoHorizontalPageScroll(page);
 });
@@ -213,7 +213,7 @@ test("reset the admin's own account: the admin lands on onboarding and stays sig
 test("the reset dialog's title breaks inside a long email, so the close button stays inside the dialog", async ({
   page,
 }) => {
-  const email = "lucia.fernandez@example.test"; // the longest email in the mock list
+  const email = "valentina.rojas@example.test"; // as long as any email in the mock list, and not waitlisted (those have Let in, not Actions)
   await page.goto("/en/admin/users");
   await page.getByRole("button", { name: `Actions for ${email}` }).click();
   await page.getByRole("region", { name: "User actions" }).getByRole("button", { name: "Reset account" }).click();

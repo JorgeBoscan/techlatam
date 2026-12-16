@@ -224,6 +224,34 @@ func (q *Queries) GetUserStatusByEmail(ctx context.Context, lower string) (strin
 	return status, err
 }
 
+const letInUser = `-- name: LetInUser :one
+UPDATE users
+SET status = 'active'
+WHERE id = $1 AND status = 'waitlist'
+RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at,
+          status_before_ban, banned_at, cognito_username
+`
+
+// Only a waitlisted account, to active. It reads no user cap: the cap only places new sign-ups.
+func (q *Queries) LetInUser(ctx context.Context, id pgtype.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, letInUser, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.CognitoSub,
+		&i.Email,
+		&i.Locale,
+		&i.Theme,
+		&i.Status,
+		&i.CreatedAt,
+		&i.LastWebActiveAt,
+		&i.StatusBeforeBan,
+		&i.BannedAt,
+		&i.CognitoUsername,
+	)
+	return i, err
+}
+
 const revokeAllTokensForUser = `-- name: RevokeAllTokensForUser :execrows
 UPDATE api_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL
 `

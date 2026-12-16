@@ -23,6 +23,14 @@ WHERE id = $1 AND status = 'banned' AND status_before_ban IS NOT NULL
 RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at,
           status_before_ban, banned_at, cognito_username;
 
+-- name: LetInUser :one
+-- Only a waitlisted account, to active. It reads no user cap: the cap only places new sign-ups.
+UPDATE users
+SET status = 'active'
+WHERE id = $1 AND status = 'waitlist'
+RETURNING id, cognito_sub, email, locale, theme, status, created_at, last_web_active_at,
+          status_before_ban, banned_at, cognito_username;
+
 -- name: RevokeAllTokensForUser :execrows
 UPDATE api_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL;
 

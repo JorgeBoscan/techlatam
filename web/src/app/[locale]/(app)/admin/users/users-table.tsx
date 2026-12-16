@@ -35,12 +35,14 @@ function UserRow({
   row,
   selected,
   onSelect,
+  onLetIn,
   onFocus,
 }: {
   readonly locale: Locale;
   readonly row: AdminUserRow;
   readonly selected: boolean;
   readonly onSelect: (row: AdminUserRow) => void;
+  readonly onLetIn: (row: AdminUserRow, action: "letIn", trigger: HTMLElement | null) => void;
   readonly onFocus: (() => void) | undefined;
 }): ReactElement {
   const waiting = row.status === "waitlist";
@@ -70,18 +72,33 @@ function UserRow({
             })}
       </td>
       <td className={TD}>
-        <button
-          type="button"
-          aria-pressed={selected}
-          onFocus={onFocus}
-          aria-label={t(locale, "admin", "users.actionsFor", { email: row.email })}
-          onClick={() => {
-            onSelect(row);
-          }}
-          className={selected ? PAGE_PRIMARY_BUTTON : PAGE_SECONDARY_BUTTON}
-        >
-          {t(locale, "admin", "users.actions")}
-        </button>
+        {waiting ? (
+          // The render draws one accent button here, in place of Actions.
+          <button
+            type="button"
+            onFocus={onFocus}
+            aria-label={t(locale, "admin", "users.letIn.label", { email: row.email })}
+            onClick={(event) => {
+              onLetIn(row, "letIn", event.currentTarget);
+            }}
+            className={PAGE_PRIMARY_BUTTON}
+          >
+            {t(locale, "admin", "users.letIn.button")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-pressed={selected}
+            onFocus={onFocus}
+            aria-label={t(locale, "admin", "users.actionsFor", { email: row.email })}
+            onClick={() => {
+              onSelect(row);
+            }}
+            className={selected ? PAGE_PRIMARY_BUTTON : PAGE_SECONDARY_BUTTON}
+          >
+            {t(locale, "admin", "users.actions")}
+          </button>
+        )}
       </td>
     </tr>
   );
@@ -97,6 +114,7 @@ export function UsersTable({
   busy,
   selectedId,
   onSelect,
+  onLetIn,
   onLastRowFocus,
 }: {
   readonly locale: Locale;
@@ -104,6 +122,8 @@ export function UsersTable({
   readonly busy: boolean;
   readonly selectedId: string | undefined;
   readonly onSelect: (row: AdminUserRow) => void;
+  /** Let in on a waitlisted row: opens the confirm dialog. */
+  readonly onLetIn: (row: AdminUserRow, action: "letIn", trigger: HTMLElement | null) => void;
   /** Focus reached the last row's Actions button: the next page loads, so a keyboard user is never stopped at the end. */
   readonly onLastRowFocus: () => void;
 }): ReactElement {
@@ -128,6 +148,7 @@ export function UsersTable({
                 row={row}
                 selected={row.id === selectedId}
                 onSelect={onSelect}
+                onLetIn={onLetIn}
                 onFocus={index === rows.length - 1 ? onLastRowFocus : undefined}
               />
             ))}

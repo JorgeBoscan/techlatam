@@ -6,9 +6,9 @@ import { type AdminUserRow, useGrantAction } from "@/lib/queries/admin";
 
 import { failureCode, type Outcome } from "./use-user-actions";
 
-export type GrantAction = "grant" | "revoke";
+export type GrantAction = "grant" | "revoke" | "letIn";
 
-/** What the grant dialog is open for: the row, which of the two it is, and the button focus goes back to. */
+/** What the grant dialog is open for: the row, which of grant, revoke or let-in it is, and the button focus goes back to. */
 export interface GrantTarget {
   readonly row: AdminUserRow;
   readonly action: GrantAction;
@@ -25,7 +25,11 @@ export interface GrantFlow {
   readonly confirm: (note: string) => void;
 }
 
-/** The Grant and Revoke AI access flow of the page: which row the dialog is for, the request and what it said. */
+/**
+ * The Grant, Revoke AI access and Let in flow of the page (one dialog frame): which row the dialog is for, the request
+ * and what it said. The mutation reads the list again after any 409, grant and revoke included, so the row shows its
+ * real status.
+ */
 export function useGrantFlow(announce: (outcome: Outcome | undefined) => void): GrantFlow {
   const [target, setTarget] = useState<GrantTarget | undefined>(undefined);
   const act = useGrantAction();

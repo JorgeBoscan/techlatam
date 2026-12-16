@@ -467,7 +467,7 @@ func TestAdminUsers_RoutesAreInTheSweepAndOpenWhilePaused(t *testing.T) {
 
 	want := []string{
 		"GET /v1/admin/users", "GET /v1/admin/users/suggest", "POST /v1/admin/users/{id}/ban",
-		"POST /v1/admin/users/{id}/unban", "POST /v1/admin/users/{id}/reset",
+		"POST /v1/admin/users/{id}/unban", "POST /v1/admin/users/{id}/reset", "POST /v1/admin/users/{id}/let-in",
 	}
 	for _, w := range want {
 		if !routeExists(admin, w) {

@@ -1165,6 +1165,12 @@ type AdminCostDay struct {
 	Date  openapi_types.Date `json:"date"`
 }
 
+// AdminLetInResult defines model for AdminLetInResult.
+type AdminLetInResult struct {
+	// User One account as an admin sees it. Email, status, dates and counts only, never a profile (F11).
+	User AdminUserRow `json:"user"`
+}
+
 // AdminMetrics defines model for AdminMetrics.
 type AdminMetrics struct {
 	AiBudget struct {
@@ -2076,6 +2082,9 @@ type AdminGrantAIRunJSONRequestBody = AdminAIGrantRequest
 // AdminBanUserJSONRequestBody defines body for AdminBanUser for application/json ContentType.
 type AdminBanUserJSONRequestBody = AdminUserReason
 
+// AdminLetInUserJSONRequestBody defines body for AdminLetInUser for application/json ContentType.
+type AdminLetInUserJSONRequestBody = AdminAIGrantRequest
+
 // AdminUnbanUserJSONRequestBody defines body for AdminUnbanUser for application/json ContentType.
 type AdminUnbanUserJSONRequestBody = AdminUserReason
 
@@ -2165,6 +2174,9 @@ type ServerInterface interface {
 	// AdminBanUser Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/ban)
 	AdminBanUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AdminLetInUser Let a waitlisted account in: its status becomes active. Only waitlist accounts; any other status is a 409. Not limited by the user cap (the cap only places new sign-ups). Writes admin_audit (`user.let_in`) with the note. It stays open while the service is paused, as ban and unban do.
+	// (POST /v1/admin/users/{id}/let-in)
+	AdminLetInUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AdminResetUser Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences, consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts, personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call. Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/reset)
 	AdminResetUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -2638,6 +2650,32 @@ func (siw *ServerInterfaceWrapper) AdminBanUser(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminBanUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminLetInUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminLetInUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminLetInUser(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3875,6 +3913,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users/suggest", wrapper.AdminSuggestUserEmails)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/ban", wrapper.AdminBanUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/unban", wrapper.AdminUnbanUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/let-in", wrapper.AdminLetInUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/reset", wrapper.AdminResetUser)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/admin/users/{id}/ai-grant", wrapper.AdminRevokeAIRun)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/admin/users/{id}/ai-grant", wrapper.AdminGrantAIRun)
@@ -5311,6 +5350,122 @@ func (response AdminBanUser409JSONResponse) VisitAdminBanUserResponse(w http.Res
 type AdminBanUser503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response AdminBanUser503JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminLetInUserRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminLetInUserJSONRequestBody
+}
+
+type AdminLetInUserResponseObject interface {
+	VisitAdminLetInUserResponse(w http.ResponseWriter) error
+}
+
+type AdminLetInUser200JSONResponse AdminLetInResult
+
+func (response AdminLetInUser200JSONResponse) VisitAdminLetInUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminLetInUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminLetInUser400JSONResponse) VisitAdminLetInUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminLetInUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminLetInUser401JSONResponse) VisitAdminLetInUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminLetInUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminLetInUser403JSONResponse) VisitAdminLetInUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminLetInUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminLetInUser404JSONResponse) VisitAdminLetInUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminLetInUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminLetInUser409JSONResponse) VisitAdminLetInUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminLetInUser503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminLetInUser503JSONResponse) VisitAdminLetInUserResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -8675,6 +8830,9 @@ type StrictServerInterface interface {
 	// AdminBanUser Ban an account with a reason: status becomes banned (the previous one is kept), every personal token is revoked, the person is signed out at the identity provider, and every later request is refused with `account_suspended`. No data is deleted. Never the caller's own account or an admin's (403 `cannot_ban_admin`, also audited). Writes admin_audit (`user.ban`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/ban)
 	AdminBanUser(ctx context.Context, request AdminBanUserRequestObject) (AdminBanUserResponseObject, error)
+	// AdminLetInUser Let a waitlisted account in: its status becomes active. Only waitlist accounts; any other status is a 409. Not limited by the user cap (the cap only places new sign-ups). Writes admin_audit (`user.let_in`) with the note. It stays open while the service is paused, as ban and unban do.
+	// (POST /v1/admin/users/{id}/let-in)
+	AdminLetInUser(ctx context.Context, request AdminLetInUserRequestObject) (AdminLetInUserResponseObject, error)
 	// AdminResetUser Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences, consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts, personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call. Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/reset)
 	AdminResetUser(ctx context.Context, request AdminResetUserRequestObject) (AdminResetUserResponseObject, error)
@@ -9251,6 +9409,42 @@ func (sh *strictHandler) AdminBanUser(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminBanUserResponseObject); ok {
 		if err := validResponse.VisitAdminBanUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminLetInUser operation middleware
+func (sh *strictHandler) AdminLetInUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AdminLetInUserRequestObject
+
+	request.Id = id
+
+	var body AdminLetInUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminLetInUser(ctx, request.(AdminLetInUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminLetInUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminLetInUserResponseObject); ok {
+		if err := validResponse.VisitAdminLetInUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

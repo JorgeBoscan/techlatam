@@ -8,6 +8,7 @@ import {
   handleBanAdminUser,
   handleChangeAdminAIGrant,
   handleGetAdminMetrics,
+  handleLetInAdminUser,
   handleListAdminUsers,
   handleResetAdminUser,
   handleSuggestAdminUsers,
@@ -417,6 +418,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "POST /v1/admin/users/{id}/ban": (init) => handleBanAdminUser(requirePathId(init), init?.body as AdminReason),
   "POST /v1/admin/users/{id}/unban": (init) => handleUnbanAdminUser(requirePathId(init), init?.body as AdminReason),
   "POST /v1/admin/users/{id}/reset": (init) => handleResetAdminUser(requirePathId(init)),
+  "POST /v1/admin/users/{id}/let-in": (init) => handleLetInAdminUser(requirePathId(init), init?.body),
 
   "PUT /v1/admin/users/{id}/ai-grant": (init) => {
     handleChangeAdminAIGrant(requirePathId(init), init?.body, true);

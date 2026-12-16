@@ -9,6 +9,7 @@ You implement one work package (WP) in one worktree. The orchestrator gave you t
 
 - **Work only inside the worktree path you were given.** Never edit the main checkout or another WP's worktree.
 - Read the WP file, the spec and plan it references, `AGENTS.md`, and only the docs from `docs/INDEX.md` the WP needs.
+- **Find code with `codegraph_explore` first** (source, callers and blast radius in one call). `Read` only the files you edit; never `cat`/`sed`/`head` to read code.
 - Test-driven. `make fmt`, `make lint` and `make test` must pass before committing. Tests use the worktree's own `TEST_DATABASE_URL`.
 - You can't start other subagents. For long output, rely on `gotestsum` (`make test` already uses it) and read only the failures; never paste whole logs into your context.
 - Commit on the WP branch with a clear message. Don't merge, don't push, don't move the WP's lane.

@@ -225,6 +225,20 @@ export function handleResetAdminUser(
 
 const MAX_NOTE = 200;
 
+/** `POST /v1/admin/users/{id}/let-in`: only a waitlisted account becomes active; the note is optional. */
+export function handleLetInAdminUser(
+  id: string,
+  body: unknown,
+): operations["adminLetInUser"]["responses"][200]["content"]["application/json"] {
+  requireAdmin();
+  const note = (body as components["schemas"]["AdminAIGrantRequest"] | undefined)?.note ?? "";
+  if (note.trim().length > MAX_NOTE) throw new ApiError(400, "bad_request", "A note is at most 200 characters.");
+  const user = findUser(id);
+  if (user.row.status !== "waitlist") throw new ApiError(409, "conflict", "This account is not on the waitlist.");
+  user.row = { ...user.row, status: "active" };
+  return { user: user.row };
+}
+
 /** `PUT` and `DELETE /v1/admin/users/{id}/ai-grant`: a no-op when there is nothing to change; the note is optional. */
 export function handleChangeAdminAIGrant(id: string, body: unknown, granted: boolean): undefined {
   requireAdmin();

@@ -42,6 +42,18 @@ function titleWithEmail(title: string, email: string): ReactElement {
   );
 }
 
+/** The strings of each action: grant and revoke are the AI pass, letIn lets a waitlisted account in. */
+const COPY = {
+  grant: { title: "users.grant.title", body: "users.grant.body", confirm: "users.grant.confirm" },
+  revoke: { title: "users.grant.revokeTitle", body: "users.grant.revokeBody", confirm: "users.grant.confirmRevoke" },
+  letIn: { title: "users.letIn.title", body: "users.letIn.body", confirm: "users.letIn.confirm" },
+} as const;
+
+function copyOf(action: GrantAction): (typeof COPY)[GrantAction] {
+  if (action === "letIn") return COPY.letIn;
+  return action === "grant" ? COPY.grant : COPY.revoke;
+}
+
 function NoteForm({
   locale,
   action,
@@ -86,9 +98,9 @@ function NoteForm({
         <button
           type="submit"
           aria-disabled={pending}
-          className={action === "grant" ? DIALOG_PRIMARY_BUTTON : DIALOG_DANGER_BUTTON}
+          className={action === "revoke" ? DIALOG_DANGER_BUTTON : DIALOG_PRIMARY_BUTTON}
         >
-          {t(locale, "admin", action === "grant" ? "users.grant.confirm" : "users.grant.confirmRevoke")}
+          {t(locale, "admin", copyOf(action).confirm)}
         </button>
       </DialogFooter>
     </form>
@@ -96,10 +108,12 @@ function NoteForm({
 }
 
 /**
- * The Grant / Revoke AI access dialog. No render shows it, so it is the reason dialog's frame (480 px card, full screen
- * on a phone, title with the 44 px close button, Cancel then the action: accent-filled to grant, danger-filled to
- * revoke) with an optional note of up to 200 characters in place of the required reason. The note is saved in the
- * audit log. Focus opens in the note field and returns to `returnTo` (the card button that opened it).
+ * The note dialog of three actions, one frame: Grant AI access, Revoke AI access and Let in (a waitlisted account
+ * becomes active). No render shows it, so it is the reason dialog's frame (480 px card, full screen on a phone, title
+ * naming the email with the 44 px close button, Cancel then the action: accent-filled to grant or let in,
+ * danger-filled to revoke) with an optional note of up to 200 characters in place of the required reason. The title,
+ * the one-sentence body and the confirm label come from the action (`COPY`). The note is saved in the audit log. Focus
+ * opens in the note field and returns to `returnTo` (the button that opened it: the card's, or the row's Let in).
  */
 export function GrantDialog({
   locale,
@@ -122,7 +136,7 @@ export function GrantDialog({
   readonly onOpenChange: (open: boolean) => void;
   readonly returnTo: () => HTMLElement | null;
 }): ReactElement {
-  const granting = action === "grant";
+  const copy = copyOf(action);
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -138,16 +152,11 @@ export function GrantDialog({
       >
         <DialogHeader>
           <DialogTitle className="min-w-0 [overflow-wrap:break-word]">
-            {titleWithEmail(
-              t(locale, "admin", granting ? "users.grant.title" : "users.grant.revokeTitle", { email }),
-              email,
-            )}
+            {titleWithEmail(t(locale, "admin", copy.title, { email }), email)}
           </DialogTitle>
           <DialogCloseButton label={t(locale, "admin", "users.dialog.close")} />
         </DialogHeader>
-        <DialogDescription className="text-[14px]!">
-          {t(locale, "admin", granting ? "users.grant.body" : "users.grant.revokeBody")}
-        </DialogDescription>
+        <DialogDescription className="text-[14px]!">{t(locale, "admin", copy.body)}</DialogDescription>
         <NoteForm locale={locale} action={action} pending={pending} error={error} onSubmit={onSubmit} />
       </DialogContent>
     </DialogRoot>

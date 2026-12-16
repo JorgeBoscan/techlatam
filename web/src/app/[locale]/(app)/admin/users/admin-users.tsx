@@ -26,8 +26,12 @@ import { SEARCH_INPUT_ID, UserSearch } from "./users-search";
 import { UsersTable } from "./users-table";
 
 function resultMessage(locale: Locale, outcome: Outcome): string {
-  if (outcome.action === "grant" || outcome.action === "revoke") {
-    const key = outcome.action === "grant" ? "users.grant.granted" : "users.grant.revoked";
+  if (outcome.action === "grant" || outcome.action === "revoke" || outcome.action === "letIn") {
+    const key = {
+      grant: "users.grant.granted",
+      revoke: "users.grant.revoked",
+      letIn: "users.letIn.done",
+    }[outcome.action] as "users.grant.granted";
     return t(locale, "admin", key, { email: outcome.email });
   }
   const key = {
@@ -56,6 +60,7 @@ function Body({
   busy,
   selectedId,
   onSelect,
+  onLetIn,
   onLastRowFocus,
 }: {
   readonly locale: Locale;
@@ -66,6 +71,7 @@ function Body({
   readonly busy: boolean;
   readonly selectedId: string | undefined;
   readonly onSelect: (row: AdminUserRow) => void;
+  readonly onLetIn: GrantFlow["open"];
   readonly onLastRowFocus: () => void;
 }): ReactElement {
   if (rows === undefined && failed) {
@@ -104,6 +110,7 @@ function Body({
       busy={busy}
       selectedId={selectedId}
       onSelect={onSelect}
+      onLetIn={onLetIn}
       onLastRowFocus={onLastRowFocus}
     />
   );
@@ -277,7 +284,7 @@ function useCreatedTodayParam(): boolean {
  * Users and waitlist (F11, `docs/design/pages/AdminUsers.dc.html`): search by email with suggestions, the status tabs,
  * the status tabs, the created-today filter, the table (an "AI granted" pill on a granted account) and, per row, an Actions button that picks the user for the "User actions" card (Ban, Unban, Grant or Revoke AI access, Reset account) and its dialogs. The page is a convenience, never the
  * guard: the server answers a user session and every personal token with 403, and a 403 here shows the not-found page.
- * Not built here: User cap, Let in, Reset CV limit, Open profile, Pause, Revoke all tokens.
+ * A waitlisted row has Let in (a confirm dialog with an optional note) in place of Actions. Not built here: User cap, Reset CV limit, Open profile, Pause, Revoke all tokens.
  */
 export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElement | null {
   const session = useSession();
@@ -330,6 +337,7 @@ export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElemen
           setFocusCard(row.id !== selectedId);
           setSelectedId(row.id === selectedId ? undefined : row.id);
         }}
+        onLetIn={grant.open}
       />
       <ListFooter locale={locale} rows={rows} users={users} sentinelRef={sentinelRef} />
       <SelectedCard
