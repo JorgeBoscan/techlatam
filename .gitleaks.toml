@@ -53,6 +53,8 @@ useDefault = true
 #   tl_0123456789abcdef  internal/auth/cognito/verifier_test.go: fake personal-token shape
 #   dev-admin            kitty-specs/v0-10-sign-in-*/quickstart.md: the local AUTH_MODE=dev bearer
 # EXPIRES 2027-06-05, same rule: re-run gitleaks and delete what no longer fires.
+#   GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ  internal/auth/totp/totp_test.go: base32 of the RFC 6238 test
+#                        secret "12345678901234567890" (v1-15 TestURI). EXPIRES 2027-12-15, same rule.
 [allowlist]
 description = "spec-kitty decision slot name mistaken for a generic API key (see the comment above; expires 2027-06-03) and known fake test values (expires 2027-06-05)"
 regexes = [
@@ -60,4 +62,5 @@ regexes = [
   '''^tok_SECRET_123$''',
   '''^tl_0123456789abcdef$''',
   '''^dev-admin$''',
+  '''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''',
 ]
