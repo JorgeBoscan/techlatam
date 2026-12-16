@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
+import { revealAll } from "../lib/reveal";
 import type { ScreenRow, ScreenState } from "../lib/rows";
 
 // docs/design/pages/Main.dc.html, the hero: the five scenes (s0 to s4), the
@@ -12,8 +13,11 @@ const STAGE = (page: Page) => page.getByRole("region", { name: "Animated demo of
 const TOGGLE = "Pause demo";
 
 /** The globe starts once the page has loaded and the browser is idle; until then the static picture shows. */
-const globeReady = (page: Page): Promise<void> =>
-  expect(STAGE(page).locator('svg circle[r="230"]')).toHaveCount(0, { timeout: 10_000 });
+const globeReady = async (page: Page): Promise<void> => {
+  // The page is shown in its end state first (the scroll reveal), before any scene is driven.
+  await revealAll(page);
+  await expect(STAGE(page).locator('svg circle[r="230"]')).toHaveCount(0, { timeout: 10_000 });
+};
 
 /** Jump to scene `index` with its chapter button and let the camera settle; the scene is still playing. */
 function scene(index: number, name: string): ScreenState {
@@ -81,6 +85,7 @@ const row: ScreenRow = {
         await blockWebGL(page);
         await page.reload();
         await page.waitForLoadState("networkidle");
+        await revealAll(page);
       },
     },
   ],

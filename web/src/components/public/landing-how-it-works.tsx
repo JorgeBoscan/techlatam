@@ -1,6 +1,7 @@
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
+import { reveal, staggerDelay } from "./reveal";
 import { SECTION_INNER, SectionHeading } from "./section-heading";
 
 type StepKey = "step1" | "step2" | "step3";
@@ -15,8 +16,8 @@ export function LandingHowItWorks({ locale }: { readonly locale: Locale }): Reac
           heading={t(locale, "landing", "howItWorks.heading")}
         />
         <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
-          {STEP_KEYS.map((key) => (
-            <Step key={key} locale={locale} stepKey={key} />
+          {STEP_KEYS.map((key, i) => (
+            <Step key={key} locale={locale} stepKey={key} index={i} />
           ))}
         </div>
       </div>
@@ -24,7 +25,15 @@ export function LandingHowItWorks({ locale }: { readonly locale: Locale }): Reac
   );
 }
 
-function Step({ locale, stepKey }: { readonly locale: Locale; readonly stepKey: StepKey }): React.ReactElement {
+function Step({
+  locale,
+  stepKey,
+  index,
+}: {
+  readonly locale: Locale;
+  readonly stepKey: StepKey;
+  readonly index: number;
+}): React.ReactElement {
   // A dynamic template-literal key can't satisfy the typed dictionary's
   // literal key union (the point of that typing — see theme-menu.tsx's
   // LABEL_KEY for the established pattern), so each of the three steps'
@@ -34,7 +43,10 @@ function Step({ locale, stepKey }: { readonly locale: Locale; readonly stepKey: 
   // eslint-disable-next-line security/detect-object-injection -- stepKey: StepKey is a closed three-member union, never external input.
   const Illustration = ILLUSTRATIONS[stepKey];
   return (
-    <div className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-surface p-7">
+    <div
+      {...reveal("up", staggerDelay(index, 120, 100, 320))}
+      className="flex flex-col gap-3.5 rounded-[18px] border border-border bg-surface p-7"
+    >
       <div className="rounded-[12px] bg-panel p-3.5">
         <Illustration />
       </div>

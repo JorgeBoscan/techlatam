@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { reveal } from "../reveal";
 import { createGlobe, type Globe } from "./globe";
 import { buildPointsWhenIdle } from "./globe-start";
 import { css } from "./hero-css";
@@ -192,37 +193,43 @@ export function HeroStage({ copy }: { readonly copy: HeroCopy }): React.ReactEle
   const scenes = sceneCopies(copy);
   const title = scenes.at(player.scene)?.title ?? "";
   const Scene = SCENE_VIEWS.at(player.scene) ?? FindScene;
+  // The reveal mark sits on this root, so its class must never change after the page loads: React would replace the
+  // whole attribute and drop the `rv-in` class, hiding the stage again. The paused class (it changes) is on the
+  // `contents` wrapper below, which makes no box of its own.
   return (
     <div
       ref={stageRef}
       role="region"
       aria-label={copy.region}
-      className={`${css("hstage")} ${player.running ? "" : css("paused")} relative w-full overflow-hidden`}
+      {...reveal("fade", 250)}
+      className={`${css("hstage")} relative w-full overflow-hidden`}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
-        {!globeLive && <StaticGlobe />}
-      </div>
-      <div className="absolute top-10 right-4 left-4 flex justify-center">
-        <span
-          aria-live="polite"
-          className="box-border inline-flex min-h-8 items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-3 pl-1.5 text-[13px] font-semibold"
-        >
-          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent-text">
-            {player.scene + 1} / {scenes.length}
+      <div className={`${player.running ? "" : css("paused")} contents`}>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
+          {!globeLive && <StaticGlobe />}
+        </div>
+        <div className="absolute top-10 right-4 left-4 flex justify-center">
+          <span
+            aria-live="polite"
+            className="box-border inline-flex min-h-8 items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-3 pl-1.5 text-[13px] font-semibold"
+          >
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent-text">
+              {player.scene + 1} / {scenes.length}
+            </span>
+            {title}
           </span>
-          {title}
-        </span>
+        </div>
+        <Scene key={player.run} copy={copy} />
+        <Controls
+          copy={copy}
+          scene={player.scene}
+          run={player.run}
+          playing={player.playing}
+          onToggle={player.toggle}
+          onGo={player.go}
+        />
       </div>
-      <Scene key={player.run} copy={copy} />
-      <Controls
-        copy={copy}
-        scene={player.scene}
-        run={player.run}
-        playing={player.playing}
-        onToggle={player.toggle}
-        onGo={player.go}
-      />
     </div>
   );
 }

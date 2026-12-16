@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
+import { revealAll } from "../lib/reveal";
 import type { ScreenRow } from "../lib/rows";
 
 // docs/design/pages/Main.dc.html below the hero: the sources strip, How it works, Connect your AI, Why
@@ -13,10 +14,11 @@ const row: ScreenRow = {
   reference: "Main.png",
   route: "/en",
   states: [
-    { name: "default" },
+    { name: "default", prepare: revealAll },
     {
       name: "faqOpen",
       prepare: async (page: Page): Promise<void> => {
+        await revealAll(page);
         const first = page.locator("#faq details").first();
         await first.locator("summary").click();
         await expect(first).toHaveAttribute("open", "");

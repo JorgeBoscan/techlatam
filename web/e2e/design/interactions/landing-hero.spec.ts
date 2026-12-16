@@ -26,8 +26,14 @@ const NOT_A_JOB_LINE = /^(3 new|Name|Spanish|source:)/;
 const SCENE_MARKERS = ["via Greenhouse", "Eligible from", "CV.pdf", "Today", "What’s new for me on techlatam today?"];
 
 /** Number of CSS animations of the stage that are running right now. */
+// The demo's own keyframe animations: the stage's one-off reveal transition (opacity and transform on the stage
+// itself, landing-reveal) is not part of the demo and may still be running when the page has just loaded.
 const runningAnimations = (page: Page): Promise<number> =>
-  stage(page).evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+  stage(page).evaluate(
+    (el) =>
+      el.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && !(a instanceof CSSTransition))
+        .length,
+  );
 
 /** The globe's WebGL context exists and has not been lost (a lost one paints a blank, broken canvas). */
 const staticGlobe = (page: Page): Locator => stage(page).locator('svg circle[r="230"]');

@@ -4,6 +4,7 @@ import { type Locale, localePath } from "@/i18n/locales";
 import { COUNTRY_PATH_SEGMENT, type CountryStats } from "@/lib/country-stats";
 
 import { latamDots } from "./latam-map";
+import { reveal, staggerDelay } from "./reveal";
 import { H2_CLASS } from "./section-heading";
 
 /** How many country cards the landing shows (Main.dc.html: `hint-placeholder-count="8"`). */
@@ -43,14 +44,15 @@ export function LandingCountriesTeaser({
         <path d={MAP_PATH} fill="none" className="stroke-map-dot" strokeWidth="5.2" strokeLinecap="round" />
       </svg>
       <div className="relative z-[1] mx-auto box-content flex max-w-[1200px] flex-col gap-7 px-6 py-14 min-[821px]:py-[88px]">
-        <div className="flex max-w-[640px] flex-col gap-3">
+        <div {...reveal("right", 0)} className="flex max-w-[640px] flex-col gap-3">
           <h2 className={H2_CLASS}>{t(locale, "landing", "countries.heading")}</h2>
           <p className="text-lg leading-[1.55] text-muted">{t(locale, "landing", "countries.subtitle")}</p>
         </div>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
-          {shown.map((country) => (
+          {shown.map((country, i) => (
             <a
               key={country.iso2}
+              {...reveal("up", staggerDelay(i, 120, 100, 520))}
               // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
               href={`${localePath(locale)}/${COUNTRY_PATH_SEGMENT[locale]}/${country.slugs[locale]}`}
               className="box-border flex min-h-[60px] items-center justify-between rounded-[12px] border border-border bg-surface p-[18px] text-text"
@@ -63,6 +65,7 @@ export function LandingCountriesTeaser({
             </a>
           ))}
           <a
+            {...reveal("up", staggerDelay(shown.length, 120, 100, 520))}
             href={`${localePath(locale)}/countries`}
             aria-label={
               more > 0

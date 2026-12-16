@@ -16,9 +16,10 @@ import { type Locale, SUPPORTED_LOCALES as LOCALES } from "@/i18n/locales";
 import { allCountries, publishedCountries } from "@/lib/country-stats";
 
 import { LandingConnectAi } from "./landing-connect-ai";
-import { LandingCountriesTeaser } from "./landing-countries";
+import { LANDING_COUNTRY_COUNT, LandingCountriesTeaser } from "./landing-countries";
 import { LandingFaq } from "./landing-faq";
 import { LandingFinalCta } from "./landing-final-cta";
+import { LandingHero } from "./landing-hero";
 import { LandingHowItWorks } from "./landing-how-it-works";
 import { LandingSourcesStrip } from "./landing-sources";
 import { LandingWhy } from "./landing-why";
@@ -67,6 +68,55 @@ function putInSlot(html: string, after: string, from: string, to: string): strin
   expect(at, `slot text "${from}" after ${after}`).toBeGreaterThan(start);
   return html.slice(0, at) + to + html.slice(at + from.length);
 }
+
+/** The whole landing in page order, hero first (the page's own component order). */
+function fullLandingMarkup(locale: Locale): string {
+  return renderToStaticMarkup(<LandingHero locale={locale} />) + landingMarkup(locale);
+}
+
+// FR-004 / FR-005: every marked block, in document order, as "section index:type:delay".
+// Sections: 0 hero, 1 sources, 2 how it works, 3 AI assistant, 4 why, 5 countries, 6 FAQ, 7 final CTA.
+function expectedReveals(): string[] {
+  const shown = Math.min(publishedCountries().length, LANDING_COUNTRY_COUNT);
+  return [
+    ...[0, 100, 200, 300, 400].map((d) => `0:up:${String(d)}`),
+    "0:fade:250",
+    "1:up:0",
+    "2:right:0",
+    ...[120, 220, 320].map((d) => `2:up:${String(d)}`),
+    "3:right:0",
+    "3:up:150",
+    "4:right:0",
+    ...[120, 220, 320, 420].map((d) => `4:up:${String(d)}`),
+    "5:right:0",
+    // Every country card and then the "+ N more" card.
+    ...Array.from({ length: shown + 1 }, (_, i) => `5:up:${String(Math.min(120 + 100 * i, 520))}`),
+    "6:right:0",
+    ...[100, 180, 260, 340].map((d) => `6:up:${String(d)}`),
+    "7:up:0",
+  ];
+}
+
+describe("landing reveal marks (FR-004, FR-005)", () => {
+  it.each(LOCALES)("%s: every marked block has the type and delay of the spec, in document order", (locale) => {
+    const doc = new DOMParser().parseFromString(fullLandingMarkup(locale), "text/html");
+    const sections = [...doc.querySelectorAll("section")];
+    const marks = [...doc.querySelectorAll<HTMLElement>("[data-reveal]")].map((el) => {
+      const section = el.closest("section");
+      const index = section === null ? -1 : sections.indexOf(section);
+      const delay = parseInt(el.style.getPropertyValue("--reveal-delay"), 10);
+      return `${String(index)}:${el.dataset["reveal"] ?? ""}:${String(delay)}`;
+    });
+    expect(marks).toEqual(expectedReveals());
+  });
+
+  it("the countries dot map is not inside a marked block", () => {
+    const doc = new DOMParser().parseFromString(fullLandingMarkup("en"), "text/html");
+    const map = doc.querySelector("#countries > svg");
+    expect(map).not.toBeNull();
+    expect(map?.closest("[data-reveal]")).toBeNull();
+  });
+});
 
 describe("landing sections below the hero", () => {
   it.each(LOCALES)("%s: pass both public-page scanners", (locale) => {

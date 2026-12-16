@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/locales";
 
 import { css } from "./hero/hero-css";
 import { HeroStage } from "./hero/hero-stage";
+import { reveal } from "./reveal";
 import { SessionLink } from "./session-link";
 
 /**
@@ -21,20 +22,26 @@ export function LandingHero({ locale }: { readonly locale: Locale }): React.Reac
           className={`${css("herogrid")} ${css("herocard")} grid items-stretch overflow-hidden rounded-[18px] border border-border`}
         >
           <div className={`${css("htext")} box-border flex min-w-0 flex-col px-10 pt-10`}>
-            <span className="box-border inline-flex min-h-8 items-center gap-2 self-start rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">
+            <span
+              {...reveal("up", 0)}
+              className="box-border inline-flex min-h-8 items-center gap-2 self-start rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-muted"
+            >
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
               {t(locale, "landing", "hero.eyebrow")}
             </span>
             <div className={`${css("hmid")} flex flex-1 flex-col justify-center gap-6 py-10`}>
-              <h1 className={`${css("h1")} m-0 font-display leading-[1.02] font-bold tracking-[-0.03em] text-text`}>
+              <h1
+                {...reveal("up", 100)}
+                className={`${css("h1")} m-0 font-display leading-[1.02] font-bold tracking-[-0.03em] text-text`}
+              >
                 {t(locale, "landing", "hero.headingPrefix")}
                 <span className="text-accent-text">{t(locale, "landing", "hero.headingAccent")}</span>
                 {t(locale, "landing", "hero.headingSuffix")}
               </h1>
-              <p className="m-0 max-w-[540px] text-[19px] leading-[1.55] text-muted">
+              <p {...reveal("up", 200)} className="m-0 max-w-[540px] text-[19px] leading-[1.55] text-muted">
                 {t(locale, "landing", "hero.body")}
               </p>
-              <div className="flex flex-wrap gap-3">
+              <div {...reveal("up", 300)} className="flex flex-wrap gap-3">
                 <SessionLink
                   locale={locale}
                   className="box-border inline-flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-accent px-[22px] py-[15px] text-base font-semibold text-on-accent no-underline"
@@ -66,6 +73,7 @@ export function LandingHero({ locale }: { readonly locale: Locale }): React.Reac
               </div>
             </div>
             <div
+              {...reveal("up", 400)}
               className={`${css("checks")} ${css("hfoot")} box-border flex flex-wrap content-center items-center gap-x-5 gap-y-1.5 text-sm text-muted`}
             >
               <CheckItem text={t(locale, "landing", "hero.checkNoCv")} />

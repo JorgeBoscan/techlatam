@@ -1,6 +1,8 @@
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
+import { reveal } from "./reveal";
+
 // Real source names shown here, as PRD §8.2 requires ("always disclose
 // the source"). This is not "job text" (C-004): a source's own name is
 // not a job title, description or link to a specific posting.
@@ -8,7 +10,11 @@ const SOURCES = ["Greenhouse", "Lever", "Ashby", "Get on Board", "Himalayas", "R
 
 export function LandingSourcesStrip({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <section aria-label={t(locale, "landing", "sources.ariaLabel")} className="border-y border-border bg-panel">
+    <section
+      {...reveal("up", 0)}
+      aria-label={t(locale, "landing", "sources.ariaLabel")}
+      className="border-y border-border bg-panel"
+    >
       <div className="mx-auto box-content flex max-w-[1200px] flex-wrap items-center justify-center gap-x-8 gap-y-3 px-6 py-[22px] text-sm leading-[normal] text-muted">
         <span className="font-semibold text-text">{t(locale, "landing", "sources.label")}</span>
         {SOURCES.map((source) => (

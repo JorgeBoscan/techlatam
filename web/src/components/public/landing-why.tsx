@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
+import { reveal, staggerDelay } from "./reveal";
 import { Pill, SECTION_INNER, SectionHeading } from "./section-heading";
 
 type CardKey = "card1" | "card2" | "card3" | "card4";
@@ -37,8 +38,8 @@ export function LandingWhy({ locale }: { readonly locale: Locale }): React.React
       <div className={`${SECTION_INNER} gap-9`}>
         <SectionHeading eyebrow={t(locale, "landing", "why.eyebrow")} heading={t(locale, "landing", "why.heading")} />
         <div className="grid grid-cols-1 gap-5 min-[641px]:grid-cols-2 min-[1001px]:grid-cols-4">
-          {CARD_KEYS.map((key) => (
-            <WhyCard key={key} locale={locale} cardKey={key} />
+          {CARD_KEYS.map((key, i) => (
+            <WhyCard key={key} locale={locale} cardKey={key} index={i} />
           ))}
         </div>
       </div>
@@ -46,11 +47,22 @@ export function LandingWhy({ locale }: { readonly locale: Locale }): React.React
   );
 }
 
-function WhyCard({ locale, cardKey }: { readonly locale: Locale; readonly cardKey: CardKey }): React.ReactElement {
+function WhyCard({
+  locale,
+  cardKey,
+  index,
+}: {
+  readonly locale: Locale;
+  readonly cardKey: CardKey;
+  readonly index: number;
+}): React.ReactElement {
   // eslint-disable-next-line security/detect-object-injection -- cardKey: CardKey is a closed four-member union, never external input.
   const copy = CARD_COPY[cardKey];
   return (
-    <div className="flex flex-col overflow-hidden rounded-[18px] border border-border bg-surface">
+    <div
+      {...reveal("up", staggerDelay(index, 120, 100, 420))}
+      className="flex flex-col overflow-hidden rounded-[18px] border border-border bg-surface"
+    >
       <div
         className="box-border flex h-[192px] flex-col justify-center border-b border-border bg-panel px-[18px] py-5"
         // eslint-disable-next-line security/detect-object-injection -- cardKey: CardKey is a closed four-member union, never external input.

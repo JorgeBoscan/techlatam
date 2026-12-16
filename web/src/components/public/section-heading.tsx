@@ -1,3 +1,5 @@
+import { reveal } from "./reveal";
+
 /** Shared eyebrow + heading pair used by several landing sections (Main.dc.html: 13/700 caps eyebrow, `.tl-h2`). */
 export function SectionHeading({
   eyebrow,
@@ -7,7 +9,7 @@ export function SectionHeading({
   readonly heading: string;
 }): React.ReactElement {
   return (
-    <div className="flex max-w-[640px] flex-col gap-3">
+    <div {...reveal("right", 0)} className="flex max-w-[640px] flex-col gap-3">
       <span className="text-[13px] leading-[normal] font-bold tracking-[0.08em] text-accent-text uppercase">
         {eyebrow}
       </span>

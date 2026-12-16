@@ -2,6 +2,7 @@ import { MCP_SERVER_URL } from "@/components/app/tokens/mcp-config";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
+import { reveal } from "./reveal";
 import { H2_CLASS } from "./section-heading";
 
 /**
@@ -19,7 +20,7 @@ export function LandingConnectAi({ locale }: { readonly locale: Locale }): React
       className="scroll-mt-[84px] bg-inverse text-inverse-text [background-image:radial-gradient(var(--color-inverse-border)_1.2px,transparent_1.3px)] [background-size:22px_22px]"
     >
       <div className="mx-auto box-content flex max-w-[1200px] flex-wrap items-center gap-12 px-6 py-14 min-[821px]:py-[88px]">
-        <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-[18px]">
+        <div {...reveal("right", 0)} className="flex min-w-0 flex-[1_1_420px] flex-col gap-[18px]">
           <span className="text-[13px] leading-[normal] font-bold tracking-[0.08em] text-accent-on-inverse uppercase">
             {t(locale, "landing", "connectAi.eyebrow")}
           </span>
@@ -42,7 +43,10 @@ export function LandingConnectAi({ locale }: { readonly locale: Locale }): React
 
 function ChatCard({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <div className="box-content flex min-w-0 flex-[1_1_460px] flex-col gap-3.5 rounded-[18px] border border-inverse-border bg-inverse-panel p-[22px] text-sm leading-[1.55]">
+    <div
+      {...reveal("up", 150)}
+      className="box-content flex min-w-0 flex-[1_1_460px] flex-col gap-3.5 rounded-[18px] border border-inverse-border bg-inverse-panel p-[22px] text-sm leading-[1.55]"
+    >
       <div className="max-w-[80%] self-end rounded-[12px] bg-inverse-border px-3.5 py-2.5">
         {t(locale, "landing", "connectAi.demoPrompt")}
       </div>

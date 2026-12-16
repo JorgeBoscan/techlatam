@@ -1,0 +1,9 @@
+/* Reference only (from the mock). Implement in the site's own styles; no color values here. */
+[data-rv]{opacity:0;transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1);transition-delay:var(--rv-d,0ms);will-change:opacity,transform}
+[data-rv="up"]{transform:translate3d(0,40px,0)}
+[data-rv="right"]{transform:translate3d(-48px,0,0)}
+[data-rv="fade"]{transform:scale(.98)}
+[data-rv].rv-in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){[data-rv]{opacity:1 !important;transform:none !important;transition:none !important}}
+.tl-root{overflow-x:clip}
+@media (max-width:640px){[data-rv="up"]{transform:translate3d(0,24px,0)}[data-rv="right"]{transform:translate3d(-24px,0,0)}[data-rv]{transition-duration:.5s;transition-delay:min(var(--rv-d,0ms),150ms)}}

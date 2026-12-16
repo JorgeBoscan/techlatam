@@ -11,6 +11,7 @@ The approved design for the website. **Build UI from these files**, not from mem
 | `pages/*.dc.html` | One file per screen (below). The source of truth. |
 | [screenshots/](screenshots/README.md) | Each page's default state at 1440 px and 390 px, light and dark. The visual reference to compare built pages with; when it disagrees with the page source, the source wins. |
 | [hero-animation/](hero-animation/README.md) | The landing hero (WebGL globe and the 5-scene demo), runnable on its own, with a still per scene. To port into `web/`, never to ship as is. |
+| [pages/landing-reveal-mock.dc.html](pages/landing-reveal-mock.dc.html), [landing-reveal/](landing-reveal/reveal-reference.css) | The landing's reveal on scroll (hero in on load; each later section's heading slides in from the left and its cards rise in, once). The mock is the design source, read as source and never rendered; `landing-reveal/` holds its reference style and script. The end state of every block is still `MainBg.dc.html` / `Main.dc.html`. |
 
 ## How to read a page file
 

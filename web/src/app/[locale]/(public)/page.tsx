@@ -8,6 +8,7 @@ import { LandingHero } from "@/components/public/landing-hero";
 import { LandingHowItWorks } from "@/components/public/landing-how-it-works";
 import { LandingSourcesStrip } from "@/components/public/landing-sources";
 import { LandingWhy } from "@/components/public/landing-why";
+import { RevealObserver } from "@/components/public/reveal-observer";
 import { JsonLd } from "@/components/seo/json-ld";
 import { webApplicationJsonLd } from "@/components/seo/structured-data";
 import { t } from "@/i18n/dictionaries";
@@ -50,7 +51,7 @@ export default async function LandingPage({
   const locale = assertSupportedLocale(rawLocale);
 
   return (
-    <>
+    <div className="overflow-x-clip">
       {/* Organization and WebSite are emitted once per page by the shared public layout; WebApplication's natural home is here and on "Connect your AI" (T057 step 1). */}
       <JsonLd data={webApplicationJsonLd(`/${locale}`)} />
       <LandingHero locale={locale} />
@@ -68,6 +69,7 @@ export default async function LandingPage({
       ) : null}
       <LandingFaq locale={locale} />
       <LandingFinalCta locale={locale} />
-    </>
+      <RevealObserver />
+    </div>
   );
 }

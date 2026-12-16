@@ -107,3 +107,59 @@ body {
     display: inline-flex;
   }
 }
+
+/* Landing reveal on scroll (docs/design/pages/landing-reveal-mock.dc.html, docs/design/landing-reveal/). Every
+   hiding rule sits under html.rv-ready, a class RevealObserver adds in the browser only when it will animate, so a
+   page without JavaScript, without IntersectionObserver or under reduced motion never hides anything. The end
+   state is the block's own styles: opacity and transform only. */
+html.rv-ready [data-reveal] {
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+html.rv-ready [data-reveal]:not(.rv-in) {
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+html.rv-ready [data-reveal="up"]:not(.rv-in) {
+  transform: translate3d(0, 40px, 0);
+}
+
+html.rv-ready [data-reveal="right"]:not(.rv-in) {
+  transform: translate3d(-48px, 0, 0);
+}
+
+html.rv-ready [data-reveal="fade"]:not(.rv-in) {
+  transform: scale(0.98);
+}
+
+@media (width <= 640px) {
+  html.rv-ready [data-reveal] {
+    transition-duration: 0.5s;
+    transition-delay: min(var(--reveal-delay, 0ms), 150ms);
+  }
+
+  html.rv-ready [data-reveal="up"]:not(.rv-in) {
+    transform: translate3d(0, 24px, 0);
+  }
+
+  html.rv-ready [data-reveal="right"]:not(.rv-in) {
+    transform: translate3d(-24px, 0, 0);
+  }
+}
+
+/* Blocks above the viewport when the page loads (an anchor, back navigation) are shown at once. */
+[data-reveal].rv-now {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
