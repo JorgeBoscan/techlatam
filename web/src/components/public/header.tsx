@@ -78,10 +78,10 @@ export function PublicHeader({
           }}
         />
       </div>
-      {/* With JavaScript off the language control in the menu is out of reach,
-          so a phone gets the plain links here (FR-008, NFR-010). */}
+      {/* With JavaScript off the language button and the phone menu are out of reach, so every width gets the plain
+          links here (FR-008, NFR-010). */}
       <noscript>
-        <div className={cn("px-4 pb-2", bar.phoneOnly)}>
+        <div className={cn("mx-auto box-content max-w-[1200px] pb-2", landing ? "px-6" : "px-4 min-[641px]:px-6")}>
           <LocaleFallbackLinks locale={locale} />
         </div>
       </noscript>

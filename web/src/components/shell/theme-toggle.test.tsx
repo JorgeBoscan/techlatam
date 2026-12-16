@@ -107,6 +107,12 @@ describe("ThemeKeeper", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 
+  it("puts the data-js mark back on <html>, which the language button needs to be shown", () => {
+    document.documentElement.removeAttribute("data-js");
+    render(<ThemeKeeper />);
+    expect(document.documentElement.hasAttribute("data-js")).toBe(true);
+  });
+
   it("puts a stored light theme back too", () => {
     window.localStorage.setItem("tl.theme", "light");
     render(<ThemeKeeper />);

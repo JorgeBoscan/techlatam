@@ -111,16 +111,18 @@ for (const locale of LOCALES) {
 }
 
 test("the landing page is readable with JavaScript disabled (NFR-010)", async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
+  // 1440 px, where the bar would hold the language button: with JS off it must not be exposed (it would do nothing).
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await page.goto("/en");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-  // Review cycle 1 item 1: with JS off, LocaleMenu never hydrates over its
-  // Suspense fallback, so the fallback IS the language control. Prove it
-  // is actually there and usable, not just that *some* header renders.
-  await expect(page.getByRole("navigation", { name: "Language" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Español" })).toBeVisible();
+  // With JS off the header's <noscript> links ARE the language control. Prove they are there and usable, and that
+  // the hydrated button (kept in the bar only so its box is the same with and without JS) is hidden from everyone.
+  const language = page.getByRole("navigation", { name: "Language" });
+  await expect(language).toBeVisible();
+  await expect(language.getByRole("link")).toHaveText(["English", "Español", "Português"]);
+  await expect(page.getByRole("button", { name: /Language/ })).toHaveCount(0);
   await context.close();
 });
 
@@ -145,34 +147,76 @@ test("the footer sits at the bottom of the viewport on a short page, with no ver
   expect(Math.abs(footerBottom - 8000)).toBeLessThan(2);
 });
 
-// NFR-005: nothing on the landing moves while it loads and hydrates. The server-rendered header has
-// to be laid out like the hydrated one (one row), or `main` jumps when the buttons fold up (CLS 0.184
-// on a phone before the header was rebuilt). Runs in both projects, so at 390 and at 1440.
-test("the landing's layout does not shift while it loads", async ({ page }) => {
-  // Scripts arrive late, so the server-rendered page is painted first and hydrates after: a
-  // header laid out differently before hydration then shows as a shift (a fast local load can
-  // hydrate before the first paint and hide it).
-  await page.route("**/*.js", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    await route.continue();
-  });
-  await page.goto("/en");
-  await page.waitForLoadState("networkidle");
-  // `buffered: true` replays every shift since navigation; the observer is created after hydration.
-  const shift = await page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        let total = 0;
-        new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) {
-            const { hadRecentInput, value } = entry as PerformanceEntry & { hadRecentInput: boolean; value: number };
-            if (!hadRecentInput) total += value;
-          }
-        }).observe({ type: "layout-shift", buffered: true });
-        setTimeout(() => {
-          resolve(total);
-        }, 1000);
-      }),
-  );
-  expect(shift).toBeLessThan(0.01);
-});
+// NFR-005: nothing on a public page moves while it loads and hydrates, and the shared header never moves at all. The
+// server-rendered header has to be laid out like the hydrated one, or the nav jumps when the language control swaps in
+// (CLS 0.184 on a phone before the header was rebuilt; 0.002 at 1440 px from the language links until v1-22). Runs in both
+// projects, so at 390 and at 1440, on the landing, the countries list and one country page, in both colour schemes.
+const SHIFT_PAGES = ["/en", "/en/countries", "/en/tech-jobs/mexico"];
+
+interface Shifts {
+  readonly total: number;
+  readonly header: number;
+  readonly headerSources: string[];
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const path of SHIFT_PAGES) {
+    test(`the layout does not shift while ${path} loads (${scheme}), and the header not at all`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      // Scripts arrive late, so the server-rendered page is painted first and hydrates after: a
+      // header laid out differently before hydration then shows as a shift (a fast local load can
+      // hydrate before the first paint and hide it).
+      await page.route("**/*.js", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await route.continue();
+      });
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      // `buffered: true` replays every shift since navigation; the observer is created after hydration. An entry counts
+      // for the header when any node it moved is inside it.
+      const shift = await page.evaluate(
+        () =>
+          new Promise<Shifts>((resolve) => {
+            const found = { total: 0, header: 0, headerSources: [] as string[] };
+            const parsedAt = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming)
+              .domContentLoadedEventStart;
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries() as unknown as LayoutShiftEntry[]) {
+                if (entry.hadRecentInput) continue;
+                found.total += entry.value;
+                // While the HTML is still being parsed the browser may paint a header that is only partly there (its last
+                // children not read yet) and then add them: a shift of the parser's own making (about 6% of loads,
+                // the same on the unchanged code), not of hydration, and no layout can avoid it. Hydration comes later,
+                // when the delayed scripts arrive. So the header share below covers hydration only; a header shift
+                // before DOMContentLoaded (a late font or style) is counted only in the page-wide total.
+                if (entry.startTime < parsedAt) continue;
+                const inHeader = entry.sources.filter(
+                  (source) => source.node && document.querySelector("header")?.contains(source.node),
+                );
+                if (inHeader.length === 0) continue;
+                found.header += entry.value;
+                for (const source of inHeader) {
+                  const from = source.previousRect;
+                  const to = source.currentRect;
+                  found.headerSources.push(
+                    `at ${String(Math.round(entry.startTime))} ms ${(source.node as Element).outerHTML.slice(0, 60)} x ${String(from.x)}->${String(to.x)} w ${String(from.width)}->${String(to.width)}`,
+                  );
+                }
+              }
+            }).observe({ type: "layout-shift", buffered: true });
+            setTimeout(() => {
+              resolve(found);
+            }, 1000);
+          }),
+      );
+      expect(shift.header, shift.headerSources.join("\n")).toBe(0);
+      expect(shift.total).toBeLessThan(0.01);
+    });
+  }
+}
+
+interface LayoutShiftEntry extends PerformanceEntry {
+  readonly hadRecentInput: boolean;
+  readonly value: number;
+  readonly sources: readonly { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[];
+}

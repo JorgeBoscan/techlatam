@@ -51,6 +51,22 @@ async function expectAllShown(page: Page): Promise<void> {
   await expect.poll(() => notShown(page), { timeout: 4000 }).toEqual([]);
 }
 
+/** Every marked block above the viewport is at opacity 1 with no transform once its transition has ended. */
+async function expectAllShownAbove(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.$$eval(
+        TARGETS,
+        (els) =>
+          els.filter((el) => {
+            const style = getComputedStyle(el);
+            return el.getBoundingClientRect().bottom <= 0 && (style.opacity !== "1" || style.transform !== "none");
+          }).length,
+      ),
+    )
+    .toBe(0);
+}
+
 async function toggleTheme(page: Page): Promise<void> {
   if (page.viewportSize()?.width !== DESKTOP.width) {
     await page.getByRole("button", { name: "Open menu" }).click();
@@ -155,6 +171,28 @@ test.describe("never hidden without the client", () => {
       .toBe(0);
   });
 
+  // A block that is below the viewport when the observer starts reports "not intersecting"; a jump past it keeps it
+  // "not intersecting", and an IntersectionObserver sends nothing for that, so only the observer's own scroll check
+  // reveals it. Waiting for the first reveal means the observer has started and recorded every block's state.
+  test("a jump to the bottom after the observer has started leaves no block hidden above the viewport", async ({
+    page,
+  }) => {
+    await openLanding(page, PHONE);
+    await expect(page.locator(`${TARGETS}.rv-in`)).not.toHaveCount(0);
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await expect
+      .poll(() =>
+        page.$$eval(
+          TARGETS,
+          (els) => els.filter((el) => el.getBoundingClientRect().bottom <= 0 && !el.classList.contains("rv-in")).length,
+        ),
+      )
+      .toBe(0);
+    await expectAllShownAbove(page);
+  });
+
   test("a landing at /en#countries shows what is above at once and reveals what is in view (FR-008)", async ({
     page,
   }) => {
@@ -227,6 +265,23 @@ test.describe("scroll reveal", () => {
       await stillShown();
     });
   }
+
+  test("at 390 px no reveal delay is above 150 ms, although some are declared longer (FR-007)", async ({ page }) => {
+    await openLanding(page, PHONE);
+    // The computed delay is a list ("0.15s, 0.15s": one per transitioned property); the declared one is the custom property.
+    const { declared, computed } = await page.evaluate((selector) => {
+      const ms = (value: string): number[] =>
+        value.split(",").map((part) => (part.includes("ms") ? parseFloat(part) : parseFloat(part) * 1000));
+      const targets = [...document.querySelectorAll<HTMLElement>(selector)];
+      return {
+        declared: targets.map((el) => parseFloat(getComputedStyle(el).getPropertyValue("--reveal-delay"))),
+        computed: targets.flatMap((el) => ms(getComputedStyle(el).transitionDelay)),
+      };
+    }, TARGETS);
+    // Not vacuous: the cap, and not the markup, is what keeps the phone at 150 ms.
+    expect(Math.max(...declared)).toBeGreaterThan(150);
+    expect(Math.max(...computed)).toBeLessThanOrEqual(150);
+  });
 
   test("the sticky header keeps sticking after a long scroll (FR-010)", async ({ page }) => {
     await openLanding(page, DESKTOP);

@@ -18,6 +18,9 @@
 // right theme with zero JavaScript, which is also what keeps this
 // script's job small and keeps NFR-010's no-JS case trivially correct.
 (function () {
+  // Marks the page as running JavaScript, so CSS can hide what only works with it (the language button in the bar:
+  // globals.css, `html:not([data-js])`). Outside the try on purpose: it must be set even when storage is blocked.
+  document.documentElement.setAttribute("data-js", "");
   try {
     var stored = window.localStorage.getItem("tl.theme");
     if (stored === "light" || stored === "dark") {

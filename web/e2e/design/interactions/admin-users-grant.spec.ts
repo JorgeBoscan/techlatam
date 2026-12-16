@@ -2,6 +2,22 @@ import { expect, type Page, test } from "@playwright/test";
 
 // Interactions of docs/design/pages/AdminUsers.dc.html with what v1-01 adds: the AI granted marker, the created-today
 // button, and the Grant / Revoke dialog. The admin session is the stand-in's "admin" seed.
+// The stand-in's twelve accounts (src/lib/api-mock/admin.ts) plus the header row. The table is visible with its first
+// page (nine rows); the next page loads only when the end-of-list sentinel scrolls into view, which a phone's taller
+// rows leave to the visitor. So the full count is read after scrolling to the end, not when the table first shows.
+const ALL_ROWS = 13;
+
+async function showAllRows(page: Page): Promise<void> {
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      return page.getByRole("row").count();
+    })
+    .toBe(ALL_ROWS);
+}
+
 async function open(page: Page): Promise<void> {
   await page.addInitScript((key: string) => {
     window.localStorage.setItem(key, "admin");
@@ -13,11 +29,11 @@ async function open(page: Page): Promise<void> {
 test.describe("admin users grant", () => {
   test("Created today filters the table and toggles back", async ({ page }) => {
     await open(page);
-    const all = await page.getByRole("row").count();
+    await showAllRows(page);
     await page.getByRole("button", { name: "Created today" }).click();
     await expect(page.getByRole("row")).toHaveCount(3);
     await page.getByRole("button", { name: "Created today" }).click();
-    await expect(page.getByRole("row")).toHaveCount(all);
+    await showAllRows(page);
   });
 
   test("Grant AI access opens the dialog; Cancel closes it without granting", async ({ page }) => {

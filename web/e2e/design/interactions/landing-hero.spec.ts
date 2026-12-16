@@ -58,6 +58,7 @@ const globeIsAlive = (page: Page): Promise<boolean> =>
 
 async function open(page: Page): Promise<void> {
   // The clock is paused before the page loads, so every scene starts at its first second.
+  // A paused clock also freezes requestAnimationFrame, so the hero's stage may sit at opacity 0 until the clock runs.
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await page.goto(ROUTE);

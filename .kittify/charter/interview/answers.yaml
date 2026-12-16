@@ -65,7 +65,7 @@ answers:
     mission. Infrastructure sits behind the interfaces in ARCHITECTURE 3, and
     business logic never imports AWS SDKs — only /internal/platform adapters do,
     and CI enforces this. Terraform owns every cloud resource. AWS regions:
-    us-east-2 for regional services (Cognito, SSM, Lambda, SES, Secrets Manager)
+    us-east-2 for regional services (Cognito, SSM, Lambda, Secrets Manager)
     and us-east-1 only for ACM, CloudFront, Route 53 and WAF, because the account
     is on the "Sign up for AWS (new)" path whose managed SCP denies regional
     services in us-east-1. Secrets live in .env locally and SSM Parameter Store in

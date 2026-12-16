@@ -1,15 +1,20 @@
-import { reveal } from "./reveal";
+import { reveal as revealMark, type RevealType } from "./reveal";
 
-/** Shared eyebrow + heading pair used by several landing sections (Main.dc.html: 13/700 caps eyebrow, `.tl-h2`). */
+/**
+ * Shared eyebrow + heading pair used by several landing sections (Main.dc.html: 13/700 caps eyebrow, `.tl-h2`).
+ * It joins the scroll reveal only when `reveal` is given (the landing passes "right"), so a page that reuses it is not hidden.
+ */
 export function SectionHeading({
   eyebrow,
   heading,
+  reveal,
 }: {
   readonly eyebrow: string;
   readonly heading: string;
+  readonly reveal?: RevealType;
 }): React.ReactElement {
   return (
-    <div {...reveal("right", 0)} className="flex max-w-[640px] flex-col gap-3">
+    <div {...(reveal && revealMark(reveal, 0))} className="flex max-w-[640px] flex-col gap-3">
       <span className="text-[13px] leading-[normal] font-bold tracking-[0.08em] text-accent-text uppercase">
         {eyebrow}
       </span>

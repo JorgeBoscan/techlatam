@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAccountLocale } from "@/i18n/locale-env";
 import { apiClient } from "@/lib/api-client";
@@ -18,7 +18,6 @@ const usePathname = vi.fn<() => string>(() => "/es/sources");
 vi.mock("next/navigation", () => ({
   usePathname: () => usePathname(),
   useRouter: () => ({ push }),
-  useSearchParams: () => new URLSearchParams("page=2"),
 }));
 
 describe("mapPathForLocale", () => {
@@ -49,7 +48,14 @@ describe("mapPathForLocale", () => {
 });
 
 describe("LocaleMenu", () => {
+  // The query is read from the address when a language is chosen (not through `useSearchParams`, which would make the
+  // static export prerender the button as a fallback), so the page's own query is set here.
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/?page=2");
+  });
+
   afterEach(() => {
+    window.history.replaceState(null, "", "/");
     push.mockClear();
     usePathname.mockReturnValue("/es/sources");
     window.localStorage.clear();

@@ -23,6 +23,7 @@ import { LandingHero } from "./landing-hero";
 import { LandingHowItWorks } from "./landing-how-it-works";
 import { LandingSourcesStrip } from "./landing-sources";
 import { LandingWhy } from "./landing-why";
+import { SectionHeading } from "./section-heading";
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), "../../../scripts");
 const tmpRoot = mkdtempSync(join(tmpdir(), "landing-sections-"));
@@ -108,6 +109,21 @@ describe("landing reveal marks (FR-004, FR-005)", () => {
       return `${String(index)}:${el.dataset["reveal"] ?? ""}:${String(delay)}`;
     });
     expect(marks).toEqual(expectedReveals());
+  });
+
+  // FR-005: only the landing marks its headings; a heading used anywhere else carries no mark unless asked.
+  it("a section heading carries no reveal mark unless its caller asks for one", () => {
+    const bare = new DOMParser().parseFromString(
+      renderToStaticMarkup(<SectionHeading eyebrow="Eyebrow" heading="Heading" />),
+      "text/html",
+    );
+    expect(bare.querySelector("[data-reveal]")).toBeNull();
+    expect(bare.body.innerHTML).not.toContain("--reveal-delay");
+    const marked = new DOMParser().parseFromString(
+      renderToStaticMarkup(<SectionHeading eyebrow="Eyebrow" heading="Heading" reveal="right" />),
+      "text/html",
+    );
+    expect(marked.querySelector("[data-reveal='right']")).not.toBeNull();
   });
 
   it("the countries dot map is not inside a marked block", () => {

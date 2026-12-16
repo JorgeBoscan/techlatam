@@ -36,7 +36,11 @@ export function LandingWhy({ locale }: { readonly locale: Locale }): React.React
   return (
     <section aria-label={t(locale, "landing", "why.eyebrow")} className="border-y border-border bg-panel">
       <div className={`${SECTION_INNER} gap-9`}>
-        <SectionHeading eyebrow={t(locale, "landing", "why.eyebrow")} heading={t(locale, "landing", "why.heading")} />
+        <SectionHeading
+          eyebrow={t(locale, "landing", "why.eyebrow")}
+          heading={t(locale, "landing", "why.heading")}
+          reveal="right"
+        />
         <div className="grid grid-cols-1 gap-5 min-[641px]:grid-cols-2 min-[1001px]:grid-cols-4">
           {CARD_KEYS.map((key, i) => (
             <WhyCard key={key} locale={locale} cardKey={key} index={i} />

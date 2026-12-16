@@ -1,5 +1,4 @@
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
 
 import { MenuIcon } from "@/components/shell/icons";
 import { LocaleMenu, mapPathForLocale } from "@/components/shell/locale-menu";
@@ -10,15 +9,10 @@ import type { Locale } from "@/i18n/locales";
 import { localeNativeName, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
 
 /**
- * No-JS fallback for the `Suspense` boundary below (T032 fix, review
- * cycle 1 item 1; WP21 T107 made it reach phones too): plain links to
- * the same page in each locale. Unlike
- * `LocaleMenu`, this does not call `useSearchParams`, so it renders
- * during static prerender without needing the boundary itself — it IS
- * the language control until JS hydrates `LocaleMenu` over it, not a
- * decorative placeholder. `usePathname` resolves at build time for a
- * static export page, so `mapPathForLocale` (exported from
- * `locale-menu.tsx` for exactly this) produces real per-locale URLs.
+ * The language control with JavaScript off (the header puts it in a `<noscript>`, at every width): plain links to the
+ * same page in each locale. With JavaScript on, `LocaleMenu` is the control and these links are not rendered at all, so
+ * nothing about the bar's layout depends on them. `usePathname` resolves at build time for a static export page, so
+ * `mapPathForLocale` (exported from `locale-menu.tsx` for exactly this) produces real per-locale URLs.
  */
 export function LocaleFallbackLinks({ locale }: { readonly locale: Locale }): React.ReactElement {
   const pathname = usePathname();
@@ -77,15 +71,12 @@ export function HeaderActions({
     // gap-1.5 up to 360 px: Spanish "Iniciar sesión" makes the right-hand group 0.9 px too wide for a 360 px phone
     // (scrollWidth 361); 4 px less gap fits it. 361 px and wider, the design's 8 px gap.
     <div className={cn("flex items-center gap-1.5 min-[361px]:gap-2", pending && "invisible")} aria-hidden={pending}>
-      {/* LocaleMenu calls useSearchParams, which Next's static export requires
-          inside a Suspense boundary at prerender time. The fallback is a real,
-          usable language control (LocaleFallbackLinks), the one that works
-          until JavaScript hydrates LocaleMenu over it (NFR-010). On a phone
-          the language control lives in the menu, as in the design. */}
-      <div className={bar.wide}>
-        <Suspense fallback={<LocaleFallbackLinks locale={locale} />}>
-          <LocaleMenu locale={locale} />
-        </Suspense>
+      {/* The button prerenders as it hydrates (LocaleMenu reads the query only on a click), so the bar is laid out once.
+          With JavaScript off the button is hidden (visibility keeps its box, so the bar is the same) and the header's
+          <noscript> carries the plain links (NFR-010). On a phone the language
+          control lives in the menu, as in the design. */}
+      <div className={cn(bar.wide, "tl-needs-js")}>
+        <LocaleMenu locale={locale} />
       </div>
       <ThemeToggle locale={locale} />
       <a

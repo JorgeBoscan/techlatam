@@ -74,11 +74,15 @@ export function useAccountThemeSync(options: AccountThemeSyncOptions): void {
  *    the `light`/`dark` class `theme-init.js` set on first load, so the page
  *    rendered light while the stored theme was dark (found by v0-10's reviewer).
  * 2. The account sync above.
+ *
+ * It also puts the `data-js` mark back (see `theme-init.js`), for the same reason as the theme class: the new
+ * locale's `<html>` does not have it, and the header's language button is hidden without it.
  */
 export function ThemeKeeper(): null {
   const { accountTheme, canAdopt, writeAccountTheme } = useAccountTheme();
   const [current, setCurrent] = useState<ThemePreference>("system");
   useLayoutEffect(() => {
+    document.documentElement.setAttribute("data-js", "");
     const stored = readStoredTheme();
     if (stored !== undefined) {
       applyTheme(stored);

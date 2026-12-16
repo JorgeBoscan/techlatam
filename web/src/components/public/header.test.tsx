@@ -292,9 +292,8 @@ describe("PublicHeader language control", () => {
 });
 
 // The no-JS control itself. With JavaScript off, `LocaleMenu` never
-// hydrates and this Suspense fallback IS the language control, so it is
-// tested directly: in jsdom nothing suspends, so rendering the header
-// alone would only ever exercise the hydrated `LocaleMenu`.
+// hydrates and the header's <noscript> links ARE the language control, so
+// they are tested directly: React renders nothing inside <noscript> in jsdom.
 describe("LocaleFallbackLinks (the control that works with JavaScript off)", () => {
   beforeEach(() => {
     usePathname.mockReturnValue("/en");

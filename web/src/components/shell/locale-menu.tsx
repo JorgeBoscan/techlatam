@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { t } from "@/i18n/dictionaries";
@@ -113,7 +113,6 @@ export function useAdoptStoredLocaleOnSignIn(
 export function useSwitchLocale(locale: Locale): (target: Locale) => void {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const { writeAccountLocale } = useAccountLocale();
 
   return (target: Locale): void => {
@@ -126,9 +125,11 @@ export function useSwitchLocale(locale: Locale): (target: Locale) => void {
     // choice (storage, the URL navigation below) stands regardless.
     storeLocale(target);
     writeAccountLocale(target);
-    const query = searchParams.toString();
-    const path = mapPathForLocale(pathname, target);
-    router.push(query === "" ? path : `${path}?${query}`);
+    // Read when the choice is made, not while rendering: `useSearchParams` would make the static export prerender
+    // this control as a fallback (a different box, so the header's nav moved on hydration), and a click is the
+    // only moment the query is needed.
+    const query = window.location.search;
+    router.push(`${mapPathForLocale(pathname, target)}${query}`);
   };
 }
 

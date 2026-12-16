@@ -14,6 +14,7 @@ export function LandingHowItWorks({ locale }: { readonly locale: Locale }): Reac
         <SectionHeading
           eyebrow={t(locale, "landing", "howItWorks.eyebrow")}
           heading={t(locale, "landing", "howItWorks.heading")}
+          reveal="right"
         />
         <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
           {STEP_KEYS.map((key, i) => (

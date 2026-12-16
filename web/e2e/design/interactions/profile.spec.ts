@@ -112,6 +112,8 @@ test.describe("Profile: the form", () => {
   }) => {
     await open(page);
     const rows = page.getByTestId("profile-skill-row");
+    // The form fills in when the profile arrives, after the heading shows: count once the seeded skills are in.
+    await expect(page.getByRole("button", { name: "Remove Go" })).toBeVisible();
     const before = await rows.count();
     await page.getByRole("button", { name: "Remove Go" }).click();
     await expect(rows).toHaveCount(before - 1);
@@ -139,6 +141,7 @@ test.describe("Profile: the form", () => {
 
   test("the add row can be closed without adding, and an empty name adds nothing", async ({ page }) => {
     await open(page);
+    await expect(page.getByRole("button", { name: "Remove Go" })).toBeVisible();
     const before = await page.getByTestId("profile-skill-row").count();
     await page.getByRole("button", { name: "+ Add skill" }).click();
     await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -167,6 +170,7 @@ test.describe("Profile: the form", () => {
     await expect(page.getByRole("button", { name: "Remove Portuguese (C2)" })).toBeVisible();
     // The seeded user already holds English (C1): unmatched text adds no second English tag.
     const english = page.getByRole("button", { name: /Remove English/ });
+    await expect(english).toHaveCount(1);
     const before = await english.count();
     await input.pressSequentially("english fluent");
     await input.press("Enter");

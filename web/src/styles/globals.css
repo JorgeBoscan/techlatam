@@ -163,3 +163,9 @@ html.rv-ready [data-reveal="fade"]:not(.rv-in) {
     transition: none !important;
   }
 }
+
+/* Without JavaScript (theme-init.js sets data-js on <html> before first paint) a control that needs it is hidden, so
+   it is not exposed or tabbable. visibility keeps its box, so the bar is laid out the same with and without scripts. */
+html:not([data-js]) .tl-needs-js {
+  visibility: hidden;
+}
