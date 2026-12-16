@@ -119,9 +119,13 @@ function GoogleButton({
     );
   }
   return (
+    // data-starts-sign-in: set only once the hydrated card's button has its handler; the static fallback's identical
+    // button is inert (a click before hydration does nothing). Tests wait for it before clicking
+    // (e2e/specs/sign-in.real.spec.ts).
     <button
       type="button"
       onClick={action.onStart}
+      data-starts-sign-in={action.onStart ? "" : undefined}
       disabled={action.disabled}
       aria-busy={action.redirecting === true || undefined}
       className={GOOGLE_BUTTON_CLASS}

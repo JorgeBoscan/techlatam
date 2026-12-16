@@ -46,9 +46,6 @@ func validEnv() map[string]string {
 	return map[string]string{ //nolint:gosec // fake fixture credentials for a test, never real (C-010)
 		"DATABASE_URL":          "postgres://techlatam:techlatam@localhost:5432/techlatam",
 		"TEST_DATABASE_URL":     "postgres://techlatam:techlatam@localhost:5432/techlatam_test",
-		"SMTP_HOST":             "localhost",
-		"SMTP_PORT":             "1025",
-		"MAIL_FROM":             "hola@techlatam.dev",
 		"SITE_URL":              "http://localhost:3000",
 		"API_URL":               "http://localhost:8080",
 		"MCP_URL":               "http://localhost:8080/mcp",
@@ -90,7 +87,7 @@ func TestLoad_ReportsEveryMissingKeyAtOnce(t *testing.T) {
 	// just the first — a contributor fixing five keys one at a time is
 	// five restarts.
 	m := validEnv()
-	delete(m, "SMTP_HOST")
+	delete(m, "MCP_PORT")
 	delete(m, "BLOBSTORE_DIR")
 	delete(m, "AUTH_MODE")
 
@@ -98,7 +95,7 @@ func TestLoad_ReportsEveryMissingKeyAtOnce(t *testing.T) {
 	if err == nil {
 		t.Fatal("load() = nil error, want one naming the missing keys")
 	}
-	for _, key := range []string{"SMTP_HOST", "BLOBSTORE_DIR", "AUTH_MODE"} {
+	for _, key := range []string{"MCP_PORT", "BLOBSTORE_DIR", "AUTH_MODE"} {
 		if !strings.Contains(err.Error(), key) {
 			t.Errorf("error does not name missing key %s: %v", key, err)
 		}
@@ -112,7 +109,7 @@ func TestLoad_InvalidValues(t *testing.T) {
 		value   string
 		wantErr string
 	}{
-		{"bad port", "SMTP_PORT", "not-a-port", "SMTP_PORT"},
+		{"bad port", "MCP_PORT", "not-a-port", "MCP_PORT"},
 		{"port out of range", "API_PORT", "99999", "API_PORT"},
 		{"bad auth mode", "AUTH_MODE", "google", "AUTH_MODE"},
 		{"bad log level", "LOG_LEVEL", "verbose", "LOG_LEVEL"},
@@ -434,13 +431,17 @@ func TestLoad_ProgramNeedsOnlyItsOwnSettings(t *testing.T) {
 	}
 }
 
-func TestLoad_APIDoesNotRequireSMTPHost(t *testing.T) {
-	m := only("LOG_LEVEL", "API_PORT", "DATABASE_URL")
-	if _, ok := m["SMTP_HOST"]; ok {
-		t.Fatal("fixture error: SMTP_HOST must be absent")
+func TestLoad_DefaultLoadNeedsNoMailSettings(t *testing.T) {
+	m := validEnv()
+	for _, k := range []string{"SMTP_HOST", "SMTP_PORT", "MAIL_FROM"} {
+		delete(m, k)
 	}
-	if _, err := load(getenvFrom(m), alwaysExists, apiSettings...); err != nil {
-		t.Fatalf("load() = %v, want nil: the API does not use SMTP_HOST", err)
+	cfg, err := load(getenvFrom(m), alwaysExists)
+	if err != nil {
+		t.Fatalf("load() = %v, want nil: nothing sends mail", err)
+	}
+	if s := cfg.String(); strings.Contains(s, "SMTP") || strings.Contains(s, "MailFrom") {
+		t.Errorf("Config.String() still mentions mail: %s", s)
 	}
 }
 
@@ -480,7 +481,7 @@ func TestLoad_ReportsEveryMissingSettingOfTheProgram(t *testing.T) {
 
 func TestLoad_ChecksASettingThatIsSetButNotRequired(t *testing.T) {
 	for key, bad := range map[string]string{
-		"SMTP_PORT":              "not-a-port",
+		"MCP_PORT":               "not-a-port",
 		"SITE_URL":               "not a url",
 		"AUTH_MODE":              "google",
 		"TEST_DATABASE_URL":      "no-scheme-or-host",
@@ -514,7 +515,7 @@ func TestLoad_NoNamesRequiresWhatItAlwaysDid(t *testing.T) {
 	if err == nil {
 		t.Fatal("load() = nil error for an empty environment")
 	}
-	defaults := []string{"DATABASE_URL", "SMTP_HOST", "API_PORT", "MCP_PORT", "AUTH_MODE", "LOG_LEVEL", "BLOBSTORE_DIR"}
+	defaults := []string{"DATABASE_URL", "API_PORT", "MCP_PORT", "AUTH_MODE", "LOG_LEVEL", "BLOBSTORE_DIR"}
 	for _, k := range defaults {
 		if !strings.Contains(err.Error(), k) {
 			t.Errorf("error does not name %s: %v", k, err)

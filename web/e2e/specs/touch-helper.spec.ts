@@ -33,4 +33,32 @@ test.describe("expectTouchTargets: the real hit area", () => {
   }
 });
 
+// A natively disabled control takes no thumb (DECISIONS 2026-12-15): it is no target to size, and as a neighbour it
+// forces nothing, so a 29px button whose only touching neighbour is disabled is not excused by it. The same pair
+// with both enabled is the control: each touches the other, so the tight-spacing rule passes.
+test.describe("expectTouchTargets: a disabled control", () => {
+  const pair = (second: string): string => `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+    body { margin: 0 } button { display: block; box-sizing: border-box; width: 240px; height: 29px }
+  </style></head><body><button type="button">one</button><button type="button"${second}>two</button></body></html>`;
+
+  test("is no neighbour: the 29px button next to it still fails", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "touch-target size is a phone-project concern");
+    await page.setContent(pair(" disabled"));
+    await expect(expectTouchTargets(page)).rejects.toThrow(/not exempt under the tight-spacing rule/);
+  });
+
+  test("the same pair with both enabled passes", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "touch-target size is a phone-project concern");
+    await page.setContent(pair(""));
+    await expectTouchTargets(page);
+  });
+
+  test("two disabled 29px buttons are no targets to size", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "touch-target size is a phone-project concern");
+    await page.setContent(
+      pair(" disabled").replace('<button type="button">one</button>', '<button type="button" disabled>one</button>'),
+    );
+    await expectTouchTargets(page);
+  });
+});
 /* eslint-enable sonarjs/no-skipped-tests -- end of the conditional-skip block. */

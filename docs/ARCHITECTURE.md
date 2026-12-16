@@ -41,7 +41,6 @@ flowchart LR
     subgraph External["External"]
         sources["Job sources<br/>ATS + job boards"]
         llm["LLM provider"]
-        ses["SES email"]
     end
 
     subgraph Data["Data"]
@@ -69,7 +68,6 @@ flowchart LR
     worker --> neon
 
     rank --> neon
-    rank --> ses
     airank --> neon
     airank --> llm
 
@@ -90,7 +88,7 @@ No VPC, NAT Gateway, load balancer, RDS or always-on compute.
 - **TypeScript + Next.js** (static export) for the website.
 - **PostgreSQL** with `pgx`, `sqlc`, `goose` migrations. Hosted on **Neon** (free plan, scales to zero); the schema must also run on RDS.
 - **Terraform** for all cloud resources; GitHub Actions with OIDC for deployments.
-- **AWS region:** `us-east-2` for all regional services (Cognito, SSM, Lambda, SES, Secrets Manager). `us-east-1` is used only for the global/edge services that require it: ACM certificates for CloudFront, CloudFront itself, Route 53 and WAF. This split is forced by the AWS account type: on the "Sign up for AWS (new)" path, an AWS-managed SCP (`UsEast1Partitional`) denies every regional service in `us-east-1`, allowing only global ones; regional workloads must run in the project's selected region, which is `us-east-2`.
+- **AWS region:** `us-east-2` for all regional services (Cognito, SSM, Lambda, Secrets Manager). `us-east-1` is used only for the global/edge services that require it: ACM certificates for CloudFront, CloudFront itself, Route 53 and WAF. This split is forced by the AWS account type: on the "Sign up for AWS (new)" path, an AWS-managed SCP (`UsEast1Partitional`) denies every regional service in `us-east-1`, allowing only global ones; regional workloads must run in the project's selected region, which is `us-east-2`.
 - **Contracts:** OpenAPI 3.1 (`/api/openapi.yaml`) for the HTTP API and JSON Schema (`/schemas`) for `profile.v1`, MCP tool inputs/outputs and data files. These are the source of truth: Go types and server stubs are generated with `oapi-codegen`, TypeScript types with `openapi-typescript`; generated code is committed and CI fails if it's out of date.
 - **Pinned toolchain:** Go version in `go.mod` (`toolchain` line); Node in `.nvmrc`; golangci-lint, Terraform, tflint, sqlc, goose and oapi-codegen pinned to exact versions in CI and the Makefile (Go tools via `go tool` / `tools.go`).
 - **Linting and formatting:** golangci-lint v2 (`.golangci.yml`), ESLint + Prettier + strict TypeScript (`web/`), `terraform fmt` + tflint (`infra/.tflint.hcl`). Rules and limits: [AGENTS.md](../AGENTS.md).
@@ -105,7 +103,6 @@ Everything runs locally (Docker Compose) until the AWS deploy step. Infrastructu
 | Database | Postgres in Docker Compose | Neon |
 | `Scheduler` (daily ingestion trigger) | `make ingest` / ticker in the dev server | EventBridge |
 | `BlobStore` (backups, exports) | Local folder | S3 |
-| `Mailer` | Mailpit (local inbox UI) | SES |
 | `Secrets` | `.env` (never committed) | SSM Parameter Store (the API reads the database address from it once, at startup) |
 | Settings fetch (the private data repo) | `admin load-data ./data-sample` reads a folder; no network | `internal/settings/github` reads the one configured private data repo from `api.github.com` at an admin's request (`admin refresh-config` or `POST /v1/admin/settings/refresh`): read-only, token from Parameter Store, no redirects, size and time limits (§16, §19) |
 | `Tracer` | No-op implementation (spans created and discarded) | Same seam, with an exporter once tracing ships (§17) |
@@ -362,8 +359,7 @@ Source policy and per-source conditions: PRD §8.
 
 ## 13. Email
 
-- Amazon SES from the project domain with **SPF, DKIM and DMARC**; request SES production access before launch (SES starts in sandbox).
-- Locally, Mailpit.
+The service sends no email (since 1.4.1) and has no mail component: no mailer, no SMTP settings, no local mail sink. If email returns (for example a monthly digest), it comes with its own design and consent.
 
 ## 14. Monthly AI run (F12) and CV tailoring (F22)
 
@@ -434,7 +430,7 @@ Source policy and per-source conditions: PRD §8.
 - **Admin exemptions:** a single `limits.For(user)` policy (package `internal/limits`; today it holds the added-jobs limits, the rate-limit work extends it) returns the per-user limits (CV cooldown and correction window, monthly AI ranking (`AIRunsPerMonth`, 1; admins unlimited), added jobs, per-user and per-token rate limits); for admins it returns no limits. Global guards (F12 monthly AI budget, kill switch, API Gateway throttling) never consult the role. Tests cover both roles.
 - **Admin audit:** every admin action writes `admin_audit` in the same transaction; the table is insert-only for the application role. A command-line run has no user id: its rows carry `actor` = `cli:<operating-system user>`; the settings refresh endpoint writes `actor` = `user:<admin id>`. The settings refresh and load write a row for every attempt, including a failed or unchanged one, never with the token or a value from a file.
 - **Throttling:** API Gateway stage/route throttling (start ~10 req/s, small burst); reserved concurrency on every Lambda (dev's ingest is 0, never running, until ingest is deployed on AWS; prod must not be applied before the account limit is at least 120); per-user and per-token limits.
-- **Paid resources:** SES at most one email per user per day; Neon free plan (stops at limits); AI only in F12 with caps (US$3 in the app, US$5 at OpenRouter). The `airank` Lambda stays inside the free tier. Until the abuse controls ship (mission v1-01), prod keeps `AI_PROVIDER_API_KEY` empty and only dev has the key.
+- **Paid resources:** Neon free plan (stops at limits); AI only in F12 with caps (US$3 in the app, US$5 at OpenRouter). The `airank` Lambda stays inside the free tier. Until the abuse controls ship (mission v1-01), prod keeps `AI_PROVIDER_API_KEY` empty and only dev has the key.
 - **Added jobs (F18):** per-user daily (UTC day) and total limits (`ADDED_JOBS_DAILY_LIMIT`, `ADDED_JOBS_TOTAL_LIMIT`, applied by `internal/limits`; the count and the insert run in one transaction under a row lock on the user, so parallel adds cannot pass the limit); the link is checked by its shape only (`internal/addedjobs`); every query on `added_jobs` is scoped by `user_id`; a test asserts no endpoint or tool returns another user's added jobs.
 - **Deleted accounts:** `DELETE /v1/me` is the only route that accepts a token whose account was deleted (a remembered `deleted_subjects` subject, for one ID-token lifetime), so a failed identity deletion can be retried; every other route answers 401 `account_deleted`.
 - **Banned accounts (v0-25, F11):** an admin bans an account with a required reason (1 to 500 characters): `POST /v1/admin/users/{id}/ban` sets `status` to `banned` (remembering the previous one in `status_before_ban`, stamping `banned_at`), revokes every unrevoked personal token of the user and writes `admin_audit` (`user.ban`, with the reason) in one transaction, then signs the user out at the identity provider (`AdminUserGlobalSignOut`, through `internal/platform/identity`, with `users.cognito_username`). A failed or impossible sign-out (no recorded user name yet, or the provider fails) never rolls the ban back: the response says `signed_out: false` and the status check alone refuses every request. `POST /v1/admin/users/{id}/unban` (also with a reason, audited as `user.unban`) restores `status_before_ban`; revoked tokens stay revoked, as revocation is one-way. The block is the per-request status read at the two authentication points (the API's session check, and the MCP server's token check and admit step), with no cache, so it applies from the next request: every session route answers 403 `account_suspended` for a banned account (the website shows the suspended notice at `/<locale>/account-suspended`; every path that drops a website session, which are the ban, account deletion, a 401 and a failed refresh as well as the normal sign-out, also ends the hosted sign-in session through Cognito's `/logout` with an exact registered `logout_uri`, so the old account is not signed back in silently), and a revoked token is refused as unauthenticated. A first sign-in from a new identity subject whose email belongs to a banned row answers `account_suspended` instead of a conflict (the banned row keeps its email, so no second account can be made). A ban target that is the acting admin or any admin is refused: 403 `cannot_ban_admin`, audited as `user.ban.refused`; banning an account that is already banned, or unbanning one that is not, is 409 `conflict` with no write. `GET /v1/admin/users` (`status`, email prefix `q`, `cursor`; returns the page, `next_cursor` and the per-tab `counts`) and `GET /v1/admin/users/suggest` (email prefix of at least 2 characters, at most 10 results, ids and emails only, rate limited per admin, 429 with `Retry-After`) return email, status, dates and activity counts, never a profile. The list, the suggestions, ban and unban stay open while the service is paused.
@@ -538,7 +534,6 @@ scoring/weights.yaml           scoring weights per role family
 ### 20.3 One-time manual steps
 - Register the domain (Porkbun) and point its nameservers to Route 53.
 - Create one Google OAuth client per environment (Google Auth Platform → Clients, type Web application; redirect URI `https://<cognito-domain>/oauth2/idpresponse`) and store them in Parameter Store as `/techlatam/<env>/google/client-id` (String) and `/techlatam/<env>/google/client-secret` (SecureString). Terraform reads these to add Google as the user pool's identity provider (scopes `openid email profile`; map `email`, `email_verified`, `sub`). Nothing else in Cognito is set up by hand.
-- Request SES production access.
 - Bootstrap the Terraform state bucket.
 - Create the Neon API key.
 
@@ -553,7 +548,7 @@ scoring/weights.yaml           scoring weights per role family
 - Two environments, `dev` and `prod`, in the same AWS account, separated by Terraform environment folders (`infra/envs/dev`, `infra/envs/prod`) with separate state files and a name prefix on every resource (`tl-dev-*`, `tl-prod-*`).
 - Neon: one project (`small-surf-93702472`, AWS `us-east-2`). The **default branch is named `production`** and is prod; `dev` is a schema-only child branch of it. Terraform manages both with the pinned `neondatabase/neon` provider and **imports** what exists — it must never propose renaming or recreating `production`, which holds live data. Connection strings are the **pooled** (`-pooler`) ones, in SSM at `/techlatam/{dev,prod}/database_url`.
 - `dev` deploys on every merge to `main`; `prod` deploys from a tag through the protected `production` environment (20.2).
-- `dev` has its own lower throttling limits, budget alarm and kill switch; it never sends email to real users (SES sandbox or Mailpit-style sink).
+- `dev` has its own lower throttling limits, budget alarm and kill switch; the service sends no email in any environment.
 
 ### 20.6 Database migrations
 - `goose` SQL migrations, numbered, never edited after merge.
@@ -569,7 +564,6 @@ scoring/weights.yaml           scoring weights per role family
 | API Gateway | ~$0.05–0.20 |
 | S3, CloudWatch | ~$0–0.50 |
 | Cognito | $0 at this scale |
-| SES | ~$0–0.10 |
 | Route 53 hosted zone | $0.50 |
 | Domain (`techlatam.dev` at Porkbun: US$8.75 first year, US$12.87/year after) | ~$1 |
 | Neon | $0 (free plan) |

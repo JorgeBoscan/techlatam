@@ -10,7 +10,7 @@
 #      and prove nothing.
 #   2. a throwaway listener on a scratch port, with POSTGRES_PORT pointed at
 #      it -> exit non-zero, naming both that port and the service that wants
-#      it. Uses a scratch port rather than the real 5432/1025/8025: those may
+#      it. Uses a scratch port rather than the real 5432: it may
 #      legitimately be held by the shared dev stack right now and must not
 #      be touched by a test.
 #

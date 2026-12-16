@@ -55,7 +55,15 @@ describe("WaitlistNotice (FR-015, SC-008)", () => {
     show();
     // The footer's general contact address is not a person's; the person's own is the only one in the card.
     expect(within(screen.getByRole("main")).queryAllByText(/@/)).toHaveLength(1);
-    expect(document.body.textContent).toContain(OWN_EMAIL);
+    // Whole words, so "xown@example.test" or "own@example.testx" next to it would not pass; the copy's own trailing
+    // punctuation ("...sign in with own@example.test.") is not part of the address.
+    // Read per element: textContent joins neighbouring blocks with no space ("...own@example.test.Meanwhile").
+    const emails = within(screen.getByRole("main"))
+      .queryAllByText(/@/)
+      .flatMap((element) => element.textContent.split(/\s+/))
+      .map((word) => word.replace(/[.,;:!?)]$/, ""))
+      .filter((word) => word.includes("@"));
+    expect(emails).toContain(OWN_EMAIL);
   });
 
   it.each(SUPPORTED_LOCALES)("leaves out the place number in %s", (locale) => {

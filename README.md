@@ -37,7 +37,7 @@ You need **Git, Make, Docker** (running), **Go 1.27** and **Node 26** (the exact
 ```bash
 git clone https://github.com/JorgeBoscan/techlatam.git && cd techlatam
 cp .env.example .env
-make up                                       # Postgres + Mailpit in Docker, then migrations
+make up                                       # Postgres in Docker, then migrations
 scripts/dev/quickstart-data.sh                # load the sample settings, without the invented companies
 make ingest                                   # collect jobs once, exits 0
 ```

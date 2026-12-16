@@ -94,7 +94,7 @@ Install globally:
 ## 10. Local environment
 
 - If `.env.example` exists and `.env` doesn't: `cp .env.example .env`. Never put real secrets in it.
-- If `docker-compose.yml` exists: `docker compose up -d`, then check Postgres and Mailpit are healthy.
+- If `docker-compose.yml` exists: `docker compose up -d`, then check Postgres is healthy.
 - If the `Makefile` exists: run `make lint` and `make test` and report the results.
 
 ## 11. Verification checklist

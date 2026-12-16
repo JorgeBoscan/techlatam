@@ -19,9 +19,9 @@ import (
 func TestRun_DatabaseFailureIsAStartupError(t *testing.T) {
 	const quoted = "QUOTED-DSN-MARKER"
 	for key, value := range map[string]string{
-		"DATABASE_URL": "postgres://127.0.0.1/" + quoted + "?sslmode=bogus", "SMTP_HOST": "localhost",
-		"SMTP_PORT": "1025", "MAIL_FROM": "a@example.test", "SITE_URL": "http://localhost",
-		"API_URL": "http://localhost", "MCP_URL": "http://localhost", "API_PORT": "8080", "MCP_PORT": "8081",
+		"DATABASE_URL": "postgres://127.0.0.1/" + quoted + "?sslmode=bogus",
+		"SITE_URL":     "http://localhost",
+		"API_URL":      "http://localhost", "MCP_URL": "http://localhost", "API_PORT": "8080", "MCP_PORT": "8081",
 		"AUTH_MODE": config.AuthModeDev, "AI_MONTHLY_BUDGET_USD": "0",
 		"BLOBSTORE_DIR": t.TempDir(), "LOG_LEVEL": "error",
 	} {

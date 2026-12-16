@@ -99,3 +99,37 @@ for (const route of ORDERED_ROUTES) {
     }
   }
 }
+
+// The privacy policy's tables scroll sideways inside their own rounded box (v1-19 WP02, FR-005/FR-006). At 390 px the
+// box was cut off at the right instead of scrolling, so each table box must end on screen, really scroll, and reach
+// its last column (360 and 390 px alike); at 1440 px the table fits and needs no scrollbar. Only the privacy pages carry tables.
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`/privacy tables scroll inside their box (${locale}, ${viewport.label})`, async ({ page }, testInfo) => {
+      // Sets its own viewport per test, so both projects would run the same case: desktop runs it, phone skips.
+      test.skip(testInfo.project.name !== "desktop", "viewport is set explicitly per test below");
+      await page.setViewportSize(viewport);
+      await page.goto(`/${locale}/privacy`);
+      const boxes = page.locator("main div.overflow-x-auto:has(> table)");
+      await expect(boxes.first()).toBeVisible();
+      const phone = viewport.width < 640;
+      const results = await boxes.evaluateAll((nodes) =>
+        nodes.map((box) => {
+          const lastHead = box.querySelectorAll("th");
+          const before = { right: box.getBoundingClientRect().right, scrolls: box.scrollWidth > box.clientWidth };
+          box.scrollLeft = box.scrollWidth;
+          const lastRight = lastHead[lastHead.length - 1]?.getBoundingClientRect().right ?? Infinity;
+          return { ...before, lastInBox: lastRight <= box.getBoundingClientRect().right + 0.5 };
+        }),
+      );
+      const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+      expect(results.length).toBeGreaterThan(0);
+      for (const result of results) {
+        expect(result.right).toBeLessThanOrEqual(clientWidth);
+        expect(result.scrolls).toBe(phone);
+        expect(result.lastInBox).toBe(true);
+      }
+      await expectNoHorizontalPageScroll(page);
+    });
+  }
+}

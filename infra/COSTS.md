@@ -54,14 +54,8 @@ rejected (see "What was deliberately not added" below).
 | **Combined** | **~$2–6/month**, against the **US$10/month hard ceiling** (NFR-004) |
 
 This matches `docs/ARCHITECTURE.md` §20.7's own ~US$2–6/month estimate.
-One difference from that table, stated rather than silently adopted:
-§20.7 lists an SES line (~$0–0.10/month). **This mission's Terraform
-declares no SES resource at all** — sending email is application-level
-work for a later mission, and `docs/ARCHITECTURE.md` §20.3's "Request
-SES production access" is a manual account step with no Terraform
-resource type behind it. SES is not in the per-resource inventory above
-for that reason; if a later mission adds SES infrastructure, its cost
-joins this table then, not before.
+The service sends no email (since 1.4.1), so the Terraform declares no SES
+resource and none is planned.
 
 ## What was deliberately not added, and the cost each exclusion avoided
 

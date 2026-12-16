@@ -4,7 +4,7 @@
 // answers, so this can never reach a real Cognito or API.
 import { createHash } from "node:crypto";
 
-import type { Page, Request, Route } from "@playwright/test";
+import type { Locator, Page, Request, Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 const BASE_URL = `http://127.0.0.1:${process.env["E2E_REAL_PORT"] ?? "0"}`;
@@ -108,13 +108,22 @@ function newSeen(): Seen {
   return { tokenBodies: [], apiAuthorization: [], logouts: [] };
 }
 
+/**
+ * The hydrated "Continue with Google" button. Before hydration the static fallback draws an identical button with no
+ * handler, so a click that wins that race does nothing and the page stays on sign-in; only the hydrated button carries
+ * `data-starts-sign-in`, so clicks wait for it (the same wait as e2e/helpers/sign-in.ts for the mock build's link).
+ */
+function continueWithGoogle(page: Page): Locator {
+  return page.locator("main button[data-starts-sign-in]", { hasText: "Continue with Google" });
+}
+
 async function signIn(page: Page, seen: Seen): Promise<URL> {
   let authorizeUrl: URL | undefined;
   page.on("request", (request) => {
     if (request.url().startsWith(`${COGNITO}/oauth2/authorize`)) authorizeUrl = new URL(request.url());
   });
   await page.goto("/en/sign-in?return=%2Fen%2Fsettings");
-  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await continueWithGoogle(page).click();
   await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
   // Settled: the landing page's own refresh is done and the signed-in session has been read.
   await expect.poll(() => grants(seen)).toEqual(["authorization_code", "refresh_token"]);
@@ -167,7 +176,7 @@ test("a double click on Continue with Google starts one authorize redirect, and 
     if (request.url().startsWith(`${COGNITO}/oauth2/authorize`)) authorizes.push(request.url());
   });
   await page.goto("/en/sign-in?return=%2Fen%2Fsettings");
-  await page.getByRole("button", { name: "Continue with Google" }).dblclick();
+  await continueWithGoogle(page).dblclick();
   await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
   expect(authorizes).toHaveLength(1);
   expect(grants(seen)[0]).toBe("authorization_code");
@@ -244,7 +253,7 @@ test("a refresh the sign-in service refuses signs out at once, with no retry, en
   expect(grants(seen)).toEqual(["authorization_code", "refresh_token", "refresh_token"]);
   expect(await page.evaluate((key) => localStorage.getItem(key), REFRESH_KEY)).toBeNull();
 
-  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await continueWithGoogle(page).click();
   await expect(page).toHaveURL(`${BASE_URL}/en/settings`);
   // One-shot: the kept page is gone once sign-in has started.
   expect(await page.evaluate(() => sessionStorage.getItem("techlatam.return_path"))).toBeNull();

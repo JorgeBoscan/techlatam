@@ -8,9 +8,9 @@
 #      merely `command -v docker` -- an installed-but-stopped daemon is the
 #      common case and `command -v` would miss it). Must run first: the
 #      compose lookup below needs a working daemon too.
-#   2. the ports `docker compose up` needs (POSTGRES_PORT, SMTP_PORT, 8025)
-#      are free -- unless our own compose services already hold them (a
-#      healthy `make up` re-run must stay a no-op).
+#   2. the port `docker compose up` needs (POSTGRES_PORT) is free -- unless
+#      our own compose service already holds it (a healthy `make up` re-run
+#      must stay a no-op).
 #
 # A port number alone can't say who holds it, so an occupied port is only
 # fine when it is one a currently running compose-managed container actually
@@ -18,7 +18,7 @@
 # daemon-wide (`docker ps`, not `docker compose ps`): this worktree does not
 # necessarily have its own docker-compose.yml checked out (it is a sibling
 # work package's file), and worktrees for this project share one
-# Postgres/Mailpit stack that may have been started from a different
+# Postgres stack that may have been started from a different
 # worktree's directory (AGENTS.md "Worktrees").
 #
 # Reports every occupied port in one pass, not just the first, so fixing
@@ -55,7 +55,5 @@ check_port() {
 }
 
 check_port "${POSTGRES_PORT:-5432}" "Postgres"
-check_port "${SMTP_PORT:-1025}" "Mailpit SMTP"
-check_port 8025 "Mailpit inbox"
 
 exit "${status}"

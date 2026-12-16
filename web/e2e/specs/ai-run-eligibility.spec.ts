@@ -52,9 +52,15 @@ test.describe("not yet: the account does not meet the conditions", () => {
 
   test("Finish onboarding goes to the first onboarding step", async ({ page }) => {
     await scenario(page, "notYetOnboarding");
+    // The blank "admin" account (no profile): the seeded user has a finished profile, so onboarding's own guard would
+    // send it on to Today as soon as its session has settled, and this URL would only be seen if the check won the race.
+    await page.addInitScript(() => {
+      window.localStorage.setItem("tl.e2eRole", "admin");
+    });
     await page.goto("/en/ai-run");
     await page.getByRole("link", { name: "Finish onboarding" }).click();
     await expect(page).toHaveURL(/\/en\/onboarding$/);
+    await expect(page.getByTestId("onboarding-progress-text")).toBeVisible();
   });
 });
 

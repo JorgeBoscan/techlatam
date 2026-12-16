@@ -175,9 +175,6 @@ var settings = []setting{
 		func(v *validator, c *Config, k string) { c.DatabaseURLParameter = v.parameterName(k) },
 	},
 	{"TEST_DATABASE_URL", false, func(v *validator, c *Config, k string) { c.TestDatabaseURL = v.url(k, sensitive) }},
-	{"SMTP_HOST", true, func(v *validator, c *Config, k string) { c.SMTPHost = v.value(k) }},
-	{"SMTP_PORT", true, func(v *validator, c *Config, k string) { c.SMTPPort = v.port(k) }},
-	{"MAIL_FROM", true, func(v *validator, c *Config, k string) { c.MailFrom = v.value(k) }},
 	{"SITE_URL", true, func(v *validator, c *Config, k string) { c.SiteURL = v.url(k, notSensitive) }},
 	{"API_URL", true, func(v *validator, c *Config, k string) { c.APIURL = v.url(k, notSensitive) }},
 	{"MCP_URL", true, func(v *validator, c *Config, k string) { c.MCPURL = v.url(k, notSensitive) }},
@@ -380,9 +377,6 @@ type Config struct {
 	DatabaseURL          string
 	DatabaseURLParameter string
 	TestDatabaseURL      string
-	SMTPHost             string
-	SMTPPort             int
-	MailFrom             string
 	SiteURL              string
 	APIURL               string
 	MCPURL               string
@@ -727,7 +721,7 @@ func buildError(errs []string, showHint bool) error {
 // must do the same.
 func (c *Config) String() string {
 	return fmt.Sprintf(
-		"Config{DatabaseURL:%s DatabaseURLParameter:%s TestDatabaseURL:%s SMTPHost:%s SMTPPort:%d MailFrom:%s "+
+		"Config{DatabaseURL:%s DatabaseURLParameter:%s TestDatabaseURL:%s "+
 			"SiteURL:%s APIURL:%s MCPURL:%s APIPort:%d MCPPort:%d AuthMode:%s "+
 			"CognitoUserPoolID:%s CognitoAppClientID:%s "+
 			"AIProviderAPIKey:%s AIProviderAPIKeyParameter:%s AISubjectKeySecret:%s AIMonthlyBudgetUSD:%g "+
@@ -735,7 +729,6 @@ func (c *Config) String() string {
 			"BlobstoreDir:%s LogLevel:%s "+
 			"SettingsRepo:%s SettingsRef:%s SettingsTokenParameter:%s SettingsToken:%s}",
 		redactSecret(c.DatabaseURL), redactSecret(c.DatabaseURLParameter), redactSecret(c.TestDatabaseURL),
-		c.SMTPHost, c.SMTPPort, c.MailFrom,
 		c.SiteURL, c.APIURL, c.MCPURL, c.APIPort, c.MCPPort, c.AuthMode,
 		c.CognitoUserPoolID, c.CognitoAppClientID,
 		redactSecret(c.AIProviderAPIKey), redactSecret(c.AIProviderAPIKeyParameter), redactSecret(c.AISubjectKeySecret),

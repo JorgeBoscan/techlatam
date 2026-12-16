@@ -107,12 +107,12 @@ generate: ## Regenerate committed code from api/openapi.yaml and /schemas
 		else echo "skip: website types not set up yet (WP07)"; fi
 	go tool sqlc generate
 
-up: ## Start Postgres and Mailpit (docker compose), then apply migrations
+up: ## Start Postgres (docker compose), then apply migrations
 	scripts/dev/preflight.sh
 	docker compose up -d --wait
 	$(MAKE) migrate
 
-down: ## Stop Postgres and Mailpit
+down: ## Stop Postgres
 	docker compose down
 
 migrate: ## Apply pending database migrations
