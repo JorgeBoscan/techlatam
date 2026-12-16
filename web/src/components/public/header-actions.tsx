@@ -8,6 +8,8 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { localeNativeName, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
 
+import type { NavItem } from "./header-nav";
+
 /**
  * The language control with JavaScript off (the header puts it in a `<noscript>`, at every width): plain links to the
  * same page in each locale. With JavaScript on, `LocaleMenu` is the control and these links are not rendered at all, so
@@ -31,6 +33,34 @@ export function LocaleFallbackLinks({ locale }: { readonly locale: Locale }): Re
           className="inline-flex min-h-11 items-center"
         >
           {localeNativeName(candidate)}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * The header's nav with JavaScript off, phone widths only: the menu button that holds these links does nothing without
+ * JavaScript, so the same links (the menu's own items and hrefs) sit in the `<noscript>` row. Styled like the language
+ * links above; at the bar's wide widths the bar itself has them.
+ */
+export function NavFallbackLinks({
+  locale,
+  items,
+  phoneOnly,
+}: {
+  readonly locale: Locale;
+  readonly items: readonly NavItem[];
+  readonly phoneOnly: string;
+}): React.ReactElement {
+  return (
+    <nav
+      aria-label={t(locale, "nav", "header.menuLabel")}
+      className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text", phoneOnly)}
+    >
+      {items.map((item) => (
+        <a key={item.key} href={item.href} className="inline-flex min-h-11 items-center">
+          {t(locale, "nav", `header.${item.labelKey}`)}
         </a>
       ))}
     </nav>
@@ -95,7 +125,7 @@ export function HeaderActions({
         aria-expanded={menuOpen}
         {...(!landing && { "aria-haspopup": "dialog" as const })}
         className={cn(
-          "flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text",
+          "tl-needs-js flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text",
           bar.phoneOnly,
         )}
       >

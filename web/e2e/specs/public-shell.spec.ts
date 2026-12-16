@@ -126,6 +126,116 @@ test("the landing page is readable with JavaScript disabled (NFR-010)", async ({
   await context.close();
 });
 
+// v1-23 FR-001/FR-003: with JavaScript off the theme toggle and the phone menu button can do nothing, so they are
+// hidden (visibility only: their boxes stay, so the bar is the same) and cannot take focus.
+const JS_OFF_VIEWPORTS = [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+] as const;
+
+for (const path of ["/en", "/en/sources"]) {
+  for (const viewport of JS_OFF_VIEWPORTS) {
+    test(`with JavaScript off, ${path} at ${String(viewport.width)} px hides the dead buttons and keeps the bar's boxes`, async ({
+      browser,
+    }) => {
+      const barBoxes = async (javaScriptEnabled: boolean) => {
+        const context = await browser.newContext({ javaScriptEnabled, viewport });
+        const page = await context.newPage();
+        await page.goto(path);
+        const parts = {
+          logo: page.locator("header").getByRole("link", { name: "techlatam home" }),
+          theme: page.getByRole("button", { name: "Switch light or dark theme", includeHidden: true }),
+          signIn: page.getByRole("link", { name: "Sign in" }),
+          menu: page.getByRole("button", { name: "Open menu", includeHidden: true }),
+        };
+        // `includeHidden`: a hidden control is still in the page with a box, which is what is compared.
+        const boxOf = async (part: typeof parts.logo) => part.boundingBox();
+        const boxes = {
+          logo: await boxOf(parts.logo),
+          theme: await boxOf(parts.theme),
+          signIn: await boxOf(parts.signIn),
+          menu: await boxOf(parts.menu),
+        };
+        if (!javaScriptEnabled) {
+          await expect(parts.theme).toBeHidden();
+          await expect(parts.menu).toBeHidden();
+          // Not focusable: walk the whole tab order; neither control ever has focus.
+          for (let press = 0; press < 12; press += 1) {
+            await page.keyboard.press("Tab");
+            await expect(parts.theme).not.toBeFocused();
+            await expect(parts.menu).not.toBeFocused();
+          }
+        } else if (viewport.width <= 640) {
+          await expect(parts.menu).toBeVisible();
+        }
+        await expect(parts.theme)[javaScriptEnabled ? "toBeVisible" : "toBeHidden"]();
+        await context.close();
+        return boxes;
+      };
+      const on = await barBoxes(true);
+      const off = await barBoxes(false);
+      for (const key of ["logo", "theme", "signIn", "menu"] as const) {
+        // eslint-disable-next-line security/detect-object-injection -- key is one of the four literals above.
+        const [a, b] = [on[key], off[key]];
+        expect(Boolean(a), `${key} box with JS on`).toBe(Boolean(b));
+        if (a && b) {
+          for (const edge of ["x", "y", "width", "height"] as const) {
+            // eslint-disable-next-line security/detect-object-injection -- edge is one of the four literals above.
+            expect(Math.abs(a[edge] - b[edge]), `${key}.${edge}`).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    });
+  }
+}
+
+// v1-23 FR-002: on a phone the header nav lives behind the menu button, so with JavaScript off the same four links
+// are plain links in the header's <noscript> row (landing: 820 px breakpoint, other pages: 640 px).
+const NOSCRIPT_NAV: Record<string, readonly string[]> = {
+  "/en": ["/en#how", "/en#countries", "/en#ai", "/en#faq"],
+  "/en/sources": ["/en#how", "/en/countries", "/en/connect", "/en#faq"],
+};
+
+for (const [path, hrefs] of Object.entries(NOSCRIPT_NAV)) {
+  test(`with JavaScript off, ${path} at 390 px shows the four nav links, not at 1440 px, and 360 px does not scroll`, async ({
+    browser,
+  }) => {
+    const phone = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 800 } });
+    const page = await phone.newPage();
+    await page.goto(path);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const nav = page.getByRole("navigation", { name: "Menu" });
+    const links = nav.getByRole("link");
+    await expect(links).toHaveText(["How it works", "Countries", "Connect your AI", "FAQ"]);
+    expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")))).toEqual(hrefs);
+    for (const link of await links.all()) {
+      await expect(link).toBeVisible();
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    // The language links stay, at every width.
+    await expect(page.getByRole("navigation", { name: "Language" }).getByRole("link")).toHaveCount(3);
+    await page.setViewportSize({ width: 360, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await phone.close();
+
+    const desktop = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
+    const wide = await desktop.newPage();
+    await wide.goto(path);
+    await expect(wide.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
+    await desktop.close();
+  });
+}
+
+// v1-23 FR-005, and the risk that a locale navigation drops the `data-js` mark (the toggle would vanish with JS on).
+test("choosing another language keeps the hash, and the theme toggle is still shown after it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en#countries");
+  await page.getByRole("button", { name: "English — Language" }).click();
+  await page.getByRole("option", { name: "Español" }).click();
+  await expect(page).toHaveURL(/\/es#countries$/);
+  await expect(page.getByRole("button", { name: "Cambiar entre tema claro y oscuro" })).toBeVisible();
+});
+
 test("the footer sits at the bottom of the viewport on a short page, with no vertical page scroll", async ({
   page,
 }) => {

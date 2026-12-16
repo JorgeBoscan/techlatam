@@ -11,7 +11,7 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
 
-import { BAR, HeaderActions, LocaleFallbackLinks } from "./header-actions";
+import { BAR, HeaderActions, LocaleFallbackLinks, NavFallbackLinks } from "./header-actions";
 import { activeNavKey, DesktopNav, isLandingPath, navItems } from "./header-nav";
 
 /**
@@ -79,9 +79,11 @@ export function PublicHeader({
         />
       </div>
       {/* With JavaScript off the language button and the phone menu are out of reach, so every width gets the plain
-          links here (FR-008, NFR-010). */}
+          links here (FR-008, NFR-010); on a phone the nav links join them, as the menu button that holds them is hidden
+          too (v1-23). */}
       <noscript>
         <div className={cn("mx-auto box-content max-w-[1200px] pb-2", landing ? "px-6" : "px-4 min-[641px]:px-6")}>
+          <NavFallbackLinks locale={locale} items={items} phoneOnly={bar.phoneOnly} />
           <LocaleFallbackLinks locale={locale} />
         </div>
       </noscript>

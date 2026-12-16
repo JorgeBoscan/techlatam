@@ -77,6 +77,7 @@ describe("AppHeader", () => {
     const menu = screen.getByRole("button", { name: "Open menu" });
     expect(menu.getAttribute("aria-haspopup")).toBe("dialog");
     expect(menu.className).toContain("min-[641px]:hidden");
+    expect(menu.className).toContain("tl-needs-js");
     expect(screen.getByRole("navigation", { name: "Main" }).className).toContain("min-[641px]:flex");
   });
 

@@ -86,6 +86,21 @@ describe("LocaleMenu", () => {
     expect(push).toHaveBeenCalledWith("/en/sources?page=2");
   });
 
+  it("keeps the address hash after the query, and adds no trailing # without one", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/?page=2#countries");
+    const { unmount } = render(<LocaleMenu locale="es" />);
+    await user.click(screen.getByRole("button", { name: "Español — Idioma" }));
+    await user.click(screen.getByRole("option", { name: "English" }));
+    expect(push).toHaveBeenLastCalledWith("/en/sources?page=2#countries");
+    unmount();
+    window.history.replaceState(null, "", "/?page=2");
+    render(<LocaleMenu locale="es" />);
+    await user.click(screen.getByRole("button", { name: "Español — Idioma" }));
+    await user.click(screen.getByRole("option", { name: "English" }));
+    expect(push).toHaveBeenLastCalledWith("/en/sources?page=2");
+  });
+
   it("persists the choice to localStorage", async () => {
     const user = userEvent.setup();
     render(<LocaleMenu locale="es" />);

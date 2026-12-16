@@ -38,6 +38,12 @@ describe("ThemeToggle", () => {
     }
   });
 
+  it("is hidden without JavaScript (tl-needs-js: visibility only, the box stays)", () => {
+    systemPrefersDark(false);
+    render(<ThemeToggle locale="en" />);
+    expect(screen.getByRole("button", { name: "Switch light or dark theme" }).className).toContain("tl-needs-js");
+  });
+
   it("starts from a light system: the first click goes dark, the second back to light", async () => {
     systemPrefersDark(false);
     const user = userEvent.setup();

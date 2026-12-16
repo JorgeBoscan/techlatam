@@ -1,7 +1,6 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
 
 import { MenuIcon } from "@/components/shell/icons";
 import { LocaleMenu } from "@/components/shell/locale-menu";
@@ -81,10 +80,7 @@ export function AppHeader({
 
         <div className="flex items-center gap-2">
           <div className="hidden min-[641px]:block">
-            {/* Same reason as the public header: useSearchParams needs a Suspense boundary at prerender. */}
-            <Suspense fallback={null}>
-              <LocaleMenu locale={locale} />
-            </Suspense>
+            <LocaleMenu locale={locale} />
           </div>
           <ThemeToggle locale={locale} />
           <div className="hidden min-[641px]:block">
@@ -96,7 +92,7 @@ export function AppHeader({
             aria-haspopup="dialog"
             aria-expanded={menuOpen}
             aria-label={t(locale, "nav", "header.openMenu")}
-            className="flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text min-[641px]:hidden"
+            className="tl-needs-js flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text min-[641px]:hidden"
           >
             <MenuIcon />
           </button>

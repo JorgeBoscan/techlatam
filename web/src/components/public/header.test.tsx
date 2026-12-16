@@ -45,6 +45,11 @@ describe("PublicHeader", () => {
     ).toEqual(["/en#how", "/en/countries", "/en/connect", "/en#faq"]);
   });
 
+  it("the phone menu button is hidden without JavaScript (tl-needs-js)", () => {
+    render(<PublicHeader locale="en" />);
+    expect(screen.getByRole("button", { name: "Open menu" }).className).toContain("tl-needs-js");
+  });
+
   it("on the landing all four items are the landing's anchors", () => {
     usePathname.mockReturnValue("/en");
     render(<PublicHeader locale="en" />);

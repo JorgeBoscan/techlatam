@@ -125,11 +125,11 @@ export function useSwitchLocale(locale: Locale): (target: Locale) => void {
     // choice (storage, the URL navigation below) stands regardless.
     storeLocale(target);
     writeAccountLocale(target);
-    // Read when the choice is made, not while rendering: `useSearchParams` would make the static export prerender
-    // this control as a fallback (a different box, so the header's nav moved on hydration), and a click is the
-    // only moment the query is needed.
-    const query = window.location.search;
-    router.push(`${mapPathForLocale(pathname, target)}${query}`);
+    // The query and the hash are read when the choice is made, not while rendering: `useSearchParams` would make the
+    // static export prerender this control as a fallback (a different box, so the header's nav moved on hydration), and
+    // a click is the only moment they are needed. The hash keeps the page anchor (`/en#countries` -> `/es#countries`).
+    const { search, hash } = window.location;
+    router.push(`${mapPathForLocale(pathname, target)}${search}${hash}`);
   };
 }
 
