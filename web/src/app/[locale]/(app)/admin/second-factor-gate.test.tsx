@@ -1,7 +1,7 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -84,6 +84,16 @@ describe("the gate in front of the admin area", () => {
     expect(await screen.findByRole("heading", { name: "Enter your code" })).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByText(ADMIN_PAGE)).toBeNull();
+  });
+
+  // v1-29 FR-005: the prompt stands in for the page at the URL, so the menu marks it (the mocked pathname is Users).
+  it("marks the admin page at the URL as current in the menu on the code prompt", async () => {
+    setMockSecondFactor("required");
+    renderArea();
+    await screen.findByRole("heading", { name: "Enter your code" });
+    const menu = screen.getByRole("navigation", { name: "Admin" });
+    expect(within(menu).getByRole("link", { name: "Users and waitlist" }).getAttribute("aria-current")).toBe("page");
+    expect(within(menu).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("shows the locked card, localized, with no field", async () => {

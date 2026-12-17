@@ -61,11 +61,13 @@ async function measure(page: Page): Promise<Measure> {
   });
 }
 
-// Sources has an Actions column after Status, so the note keeps 112 px and the whole Status column (note included) is in
-// the card's first view; the Overview's note keeps 160 px (two lines), so its Status header and chips are in the first
-// view and the note's right edge is reached by scrolling the table.
+// Sources has an Actions column after Status, so its note keeps 112 px; the Overview's note keeps 160 px (two lines).
+// On both, the Status header and chips are in the card's first view and the note's right edge is reached by scrolling the
+// table (Admin.dc.html:46). v1-29 FR-001: Sources' "Last run" is a one-line date at 390 px (about 85 px, no wrapping), which
+// pushes the end of Status's 112 px note about 22 px past the card's first view; the whole-column check (v1-28) is dropped
+// for it, the rest of the check is unchanged.
 for (const { path, wholeColumn, maxLines } of [
-  { path: "/en/admin/sources", wholeColumn: true, maxLines: 3 },
+  { path: "/en/admin/sources", wholeColumn: false, maxLines: 3 },
   { path: "/en/admin", wholeColumn: false, maxLines: 2 },
 ]) {
   test(`${path} at 390: Status shows in the card's first view, and the note does not wrap word by word`, async ({
@@ -86,5 +88,29 @@ for (const { path, wholeColumn, maxLines } of [
     expect(m.notes.length, "the Disabled note was measured").toBeGreaterThan(0);
     for (const note of m.notes) expect(note.lines, "lines of the note").toBeLessThanOrEqual(maxLines);
     await expectNoHorizontalPageScroll(page);
+  });
+}
+
+// v1-29 FR-001: "Last run" is a short date-time on one line at 390 px (the full date wrapped word by word in the narrow column).
+for (const path of ["/en/admin/sources", "/en/admin"]) {
+  test(`${path} at 390: the Last run date is on one line`, async ({ page }, testInfo) => {
+    skipWhen(testInfo.project.name !== "phone", "this is the 390 px check");
+    await openAdmin(page, path);
+    const cells = await page.evaluate(() =>
+      [...document.querySelectorAll("table tbody td:nth-child(2) > span:first-child")]
+        .filter((span) => span.checkVisibility())
+        .map((span) => {
+          const range = document.createRange();
+          range.selectNodeContents(span);
+          const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+          return { text: span.textContent.trim(), lines, height: span.getBoundingClientRect().height };
+        }),
+    );
+    expect(cells.length, "a last-run time was measured").toBeGreaterThan(0);
+    for (const cell of cells) {
+      expect(cell.lines, `${cell.text}: lines`).toBe(1);
+      expect(cell.height, `${cell.text}: height`).toBeLessThanOrEqual(24); // one 14 px line, plus its leading
+      expect(cell.text, "the short form has no year").not.toMatch(/20\d\d/);
+    }
   });
 }

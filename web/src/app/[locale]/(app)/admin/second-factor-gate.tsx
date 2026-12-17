@@ -25,7 +25,7 @@ import { useSession } from "@/lib/queries/me";
 import type { components } from "@/types/api";
 
 import { CARD, H1 } from "./admin-card";
-import { AdminFrame, AdminLoading } from "./admin-frame";
+import { AdminFrame, AdminLoading, pageAt } from "./admin-frame";
 import { QrCode } from "./qr-code";
 
 type Factor = components["schemas"]["AdminSecondFactor"];
@@ -282,6 +282,7 @@ export function SecondFactorGate({
   onVerified,
   onRefresh,
 }: Callbacks & { readonly state: Factor["state"]; readonly lockedUntil?: string | undefined }): ReactElement {
+  const found = pageAt(locale, usePathname()); // the menu marks the page the prompt stands in for (v1-29)
   const enrol = state === "none" || state === "pending";
   let key: "locked" | "enrol" | "code" = "code";
   if (state === "locked") key = "locked";
@@ -301,7 +302,7 @@ export function SecondFactorGate({
     );
   }
   return (
-    <AdminFrame locale={locale}>
+    <AdminFrame locale={locale} {...(found ? { current: found.page } : {})}>
       <h1 className={H1}>{t(locale, "admin", `secondFactor.${key}.title`)}</h1>
       <div className={`${CARD} flex max-w-[720px] flex-col gap-4`}>
         {key !== "locked" && <p className={BODY}>{t(locale, "admin", `secondFactor.${key}.why`)}</p>}

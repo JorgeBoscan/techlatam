@@ -99,10 +99,10 @@ export function HeaderActions({
     // (scrollWidth 361); 4 px less gap fits it. 361 px and wider, the design's 8 px gap.
     <div className="flex items-center gap-1.5 min-[361px]:gap-2">
       {/* The button prerenders as it hydrates (LocaleMenu reads the query only on a click), so the bar is laid out once.
-          With JavaScript off the button is hidden (visibility keeps its box, so the bar is the same) and the header's
-          <noscript> carries the plain links (NFR-010). On a phone the language
+          With JavaScript off the button takes no space (`tl-needs-js-collapse`, v1-29: Sign in sits flush at the bar's end; with
+          scripts on the box is there as before) and the header's <noscript> carries the plain links (NFR-010). On a phone the language
           control lives in the menu, as in the design. */}
-      <div className={cn(bar.wide, "tl-needs-js")}>
+      <div className={cn(bar.wide, "tl-needs-js tl-needs-js-collapse")}>
         <LocaleMenu locale={locale} />
       </div>
       <ThemeToggle locale={locale} />
@@ -122,7 +122,7 @@ export function HeaderActions({
         aria-expanded={menuOpen}
         {...(!landing && { "aria-haspopup": "dialog" as const })}
         className={cn(
-          "tl-needs-js flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text",
+          "tl-needs-js tl-needs-js-collapse flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text",
           bar.phoneOnly,
         )}
       >

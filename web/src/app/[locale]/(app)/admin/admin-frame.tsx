@@ -35,7 +35,7 @@ export function AdminFrame({
   children,
 }: {
   readonly locale: Locale;
-  /** The page the person is on; none on the second-factor gate, which belongs to no page. */
+  /** The page the person is on; none on a route the menu does not list. */
   readonly current?: AdminPage;
   readonly children: ReactNode;
 }): ReactElement {
@@ -68,6 +68,12 @@ export function AdminFrame({
   );
 }
 
+/** The menu entry whose page `pathname` is, if any: the lookup behind `current` for every shell drawn before its page. */
+export function pageAt(locale: Locale, pathname: string): (typeof PAGES)[number] | undefined {
+  const here = pathname.replace(/\/$/, "");
+  return PAGES.find(({ path }) => here === `${localePath(locale)}${path}`);
+}
+
 /**
  * The admin shell while the session (or the second factor) is still being read (v1-28): the menu with the current page
  * marked, its title and the loading line in the content column, so the first paint is the settled layout. No admin
@@ -80,8 +86,7 @@ export function AdminLoading({
   readonly locale: Locale;
   readonly pathname: string;
 }): ReactElement {
-  const here = pathname.replace(/\/$/, "");
-  const found = PAGES.find(({ path }) => here === `${localePath(locale)}${path}`);
+  const found = pageAt(locale, pathname);
   return (
     <AdminFrame locale={locale} {...(found ? { current: found.page } : {})}>
       <LoadingBody locale={locale} title={found ? t(locale, "admin", found.label) : undefined} titleClassName={H1} />

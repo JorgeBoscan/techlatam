@@ -131,7 +131,8 @@ test(
 );
 
 // v1-23 FR-001/FR-003: with JavaScript off the theme toggle and the phone menu button can do nothing, so they are
-// hidden (visibility only: their boxes stay, so the bar is the same) and cannot take focus.
+// hidden and cannot take focus. v1-29 FR-003: and they take no space (`tl-needs-js-collapse`), so Sign in moves to the
+// bar's end; the logo and Sign in keep their row, size and height.
 const JS_OFF_VIEWPORTS = [
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
@@ -184,12 +185,20 @@ for (const path of ["/en", "/en/sources"]) {
         };
         const on = await barBoxes(true);
         const off = await barBoxes(false);
-        for (const key of ["logo", "theme", "signIn", "menu"] as const) {
-          // eslint-disable-next-line security/detect-object-injection -- key is one of the four literals above.
+        // The controls that need scripts have no box at all without them (v1-29); the logo and Sign in keep their row.
+        expect(on.theme, "theme box with JS on").toBeTruthy();
+        expect(off.theme, "theme box with JS off").toBeNull();
+        expect(Boolean(on.menu), "menu box with JS on").toBe(viewport.width <= 640);
+        expect(off.menu, "menu box with JS off").toBeNull();
+        for (const key of ["logo", "signIn"] as const) {
+          // eslint-disable-next-line security/detect-object-injection -- key is one of the two literals above.
           const [a, b] = [on[key], off[key]];
           expect(Boolean(a), `${key} box with JS on`).toBe(Boolean(b));
           if (a && b) {
-            for (const edge of ["x", "y", "width", "height"] as const) {
+            // Sign in sits further right (x) once the dead boxes beside it are gone; nothing else about it changes.
+            for (const edge of key === "logo"
+              ? (["x", "y", "width", "height"] as const)
+              : (["y", "width", "height"] as const)) {
               // eslint-disable-next-line security/detect-object-injection -- edge is one of the four literals above.
               expect(Math.abs(a[edge] - b[edge]), `${key}.${edge}`).toBeLessThanOrEqual(1);
             }

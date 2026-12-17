@@ -170,6 +170,13 @@ html:not([data-js]) .tl-needs-js {
   visibility: hidden;
 }
 
+/* v1-29: a control that needs scripts and whose empty box would only be dead space with them off (the header's theme and
+   menu buttons, the hero's control strip) takes no space at all. Only where nothing is measured against the box: with
+   scripts on (data-js) the rule does not apply and the boxes stay reserved, as v1-27 and v1-28 require. */
+html:not([data-js]) .tl-needs-js-collapse {
+  display: none;
+}
+
 /* v1-27: both public header variants are in the page as built, and theme-init.js marks <html data-session> before the
    first paint when this browser holds a stored session: the signed-in header (and the phone tab bar) then show from the
    first frame, the signed-out one otherwise, and with scripts off nothing is marked, so the signed-out one shows.

@@ -85,6 +85,36 @@ export function lastRun(locale: Locale, at: string, now: string): string {
   return formatDate(locale, run, run.toDateString() === today.toDateString() ? TIME : WHEN);
 }
 
+/** The phone's "Dec 6, 10:15": month, day, 24 h time (no AM/PM, so the column stays narrow), no year, in the locale's order. */
+const SHORT: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+};
+
+/**
+ * A "Last run" cell's time. Under 641 px the short date on one line (the full one wrapped word by word in the table's
+ * narrow column); from 641 px the existing full date. Both are in the markup and CSS picks one, so nothing shifts.
+ */
+export function LastRunTime({
+  locale,
+  at,
+  now,
+}: {
+  readonly locale: Locale;
+  readonly at: string;
+  readonly now: string;
+}): ReactElement {
+  return (
+    <>
+      <span className="whitespace-nowrap min-[641px]:hidden">{formatDate(locale, new Date(at), SHORT)}</span>
+      <span className="hidden min-[641px]:inline">{lastRun(locale, at, now)}</span>
+    </>
+  );
+}
+
 type SourceRun = AdminMetrics["sources"][number];
 
 /** What a row's status cell needs; both admin views build it from their own row shape. */
@@ -208,9 +238,11 @@ export function SourcesCard({ locale, data }: { readonly locale: Locale; readonl
                   <tr key={run.source}>
                     <td className={TD}>{sourceName(run.source)}</td>
                     <td className={TD}>
-                      {run.last_run_at === null || run.last_run_at === undefined
-                        ? t(locale, "admin", "ingestion.never")
-                        : lastRun(locale, run.last_run_at, data.generated_at)}
+                      {run.last_run_at === null || run.last_run_at === undefined ? (
+                        t(locale, "admin", "ingestion.never")
+                      ) : (
+                        <LastRunTime locale={locale} at={run.last_run_at} now={data.generated_at} />
+                      )}
                       {skippedAfterFinish(run) ? (
                         <span className="block text-[12px] text-muted">{t(locale, "admin", "ingestion.skipped")}</span>
                       ) : null}

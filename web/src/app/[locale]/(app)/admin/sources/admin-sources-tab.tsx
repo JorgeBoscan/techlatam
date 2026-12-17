@@ -13,7 +13,7 @@ import { useSession } from "@/lib/queries/me";
 
 import { CARD, H1, H2 } from "../admin-card";
 import { AdminFrame } from "../admin-frame";
-import { isRunning, lastRun, skippedAfterFinish, SourceStatus } from "../admin-sources";
+import { isRunning, LastRunTime, skippedAfterFinish, SourceStatus } from "../admin-sources";
 import { sourceName, TD, TH } from "../admin-table";
 import { SourceFailuresDialog, useFailuresDialog } from "../source-failures-dialog";
 import { RerunDialog } from "./rerun-dialog";
@@ -41,7 +41,7 @@ function LastRun({ locale, s, now }: { readonly locale: Locale; readonly s: Admi
   const at = s.run?.last_run_at;
   return (
     <>
-      {at ? lastRun(locale, at, now) : t(locale, "admin", "ingestion.never")}
+      {at ? <LastRunTime locale={locale} at={at} now={now} /> : t(locale, "admin", "ingestion.never")}
       {s.run && skippedAfterFinish(s.run) ? (
         <span className="block text-[12px] text-muted">{t(locale, "admin", "ingestion.skipped")}</span>
       ) : null}

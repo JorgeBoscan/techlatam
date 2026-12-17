@@ -28,7 +28,7 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 
 | Dato | Para qué | Base |
 |---|---|---|
-| Correo, nombre e identificador de tu cuenta de Google (al iniciar sesión) | Crear y proteger tu cuenta | Ejecución del servicio que solicitas |
+| Correo e identificador de tu cuenta de Google (al iniciar sesión) | Crear y proteger tu cuenta | Ejecución del servicio que solicitas |
 | Perfil: roles buscados, seniority, años de experiencia, habilidades, idiomas, país, modalidades, tipos de contratación, salario mínimo y preferencias | Filtrar y ordenar ofertas para ti | Ejecución del servicio |
 | Contenido del CV sin datos personales: cargos, empresas, industrias, duraciones, años de inicio, descripción de tu trabajo, estudios, certificaciones | Crear tu perfil, adaptar tu CV a una oferta y (solo si lo autorizas) estadísticas agregadas | Tu consentimiento |
 | Tu archivo de CV, mientras se lee (ejecución mensual con IA) | Extraer tu perfil y el contenido del CV; luego se descarta | Tu consentimiento |

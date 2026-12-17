@@ -28,7 +28,7 @@ Tratamos dados de acordo com a Lei nº 19.628 do Chile e seguimos o padrão da L
 
 | Dado | Para quê | Base |
 |---|---|---|
-| E-mail, nome e ID da conta Google (quando você entra) | Criar e proteger a sua conta | Prestação do serviço que você pediu |
+| E-mail e ID da conta Google (quando você entra) | Criar e proteger a sua conta | Prestação do serviço que você pediu |
 | Perfil: cargos desejados, senioridade, anos de experiência, habilidades, idiomas, país, modalidades de trabalho, tipos de contratação, salário mínimo e preferências | Filtrar e ordenar vagas para você | Prestação do serviço |
 | Conteúdo do currículo sem dados pessoais: cargos, empresas, setores, durações, anos de início, descrições do seu trabalho, formação, certificações | Montar o seu perfil, adaptar o seu currículo a uma vaga e (só se você permitir) estatísticas de grupo | Seu consentimento |
 | O arquivo do seu currículo, enquanto é lido (análise mensal com IA) | Extrair o seu perfil e o conteúdo do currículo; depois é descartado | Seu consentimento |

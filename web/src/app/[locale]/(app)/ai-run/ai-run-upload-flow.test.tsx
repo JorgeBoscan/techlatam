@@ -93,7 +93,8 @@ describe("a CV read that fails keeps the chosen file and puts focus on the error
       cvFailure = error;
       await chooseAndRun(user);
 
-      const alert = await screen.findByRole("alert");
+      // 4 s, not the default 1 s: the gate runs the Go race tests beside this suite (v1-28), and a busy machine was slow here.
+      const alert = await screen.findByRole("alert", {}, { timeout: 4000 });
       expect(alert.textContent).toBe(text);
       expect(screen.getByTestId("ai-run-file-name").textContent).toBe("cv.pdf");
       expect(document.activeElement).toBe(alert);

@@ -1,7 +1,7 @@
 {
   "signIn": {
     "heading": "Entrar no techlatam",
-    "subtitle": "Gratuito. Usamos apenas seu nome e e-mail do Google para sua conta.",
+    "subtitle": "Gratuito. Usamos apenas seu e-mail do Google para sua conta.",
     "continueWithGoogle": "Continuar com o Google",
     "consent": "Ao continuar, você aceita os {terms} e a {privacy}.",
     "termsLabel": "termos",

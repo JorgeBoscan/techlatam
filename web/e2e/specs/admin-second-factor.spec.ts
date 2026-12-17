@@ -102,6 +102,21 @@ test("a new sign-in types a code and reaches the overview", async ({ page }, inf
   await expect(main.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
 });
 
+// v1-29 FR-005: the prompt stands in for the page at the URL, so the admin menu marks that page as current.
+for (const { path, link } of [
+  { path: "/en/admin", link: "Overview" },
+  { path: "/en/admin/sources", link: "Sources" },
+]) {
+  test(`the code prompt at ${path} marks "${link}" as the current admin page`, async ({ page }) => {
+    await startAs(page, "required");
+    await page.goto(path);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Enter your code" })).toBeVisible();
+    const menu = page.getByRole("navigation", { name: "Admin" });
+    await expect(menu.getByRole("link", { name: link, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(menu.locator("[aria-current]")).toHaveCount(1);
+  });
+}
+
 test("five wrong codes lock the area, and the locked card has no field", async ({ page }, info) => {
   await startAs(page, "required");
   await page.goto("/en/admin");

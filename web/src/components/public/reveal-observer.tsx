@@ -30,8 +30,9 @@ export function RevealObserver(): null {
       waiting.delete(el);
       io.unobserve(el);
     };
-    // IntersectionObserver reports only while the document is visible, so a page loaded in a background tab keeps its
-    // blocks hidden until the tab is shown. That is by design: nothing needs to reveal what nobody is looking at.
+    // A page loaded in a background tab: requestAnimationFrame callbacks and IntersectionObserver reports do not run until
+    // the tab is shown, so the blocks (and the observing below, which starts in a frame) wait for that. That is by
+    // design: nothing needs to reveal what nobody is looking at.
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {

@@ -1,7 +1,7 @@
 {
   "signIn": {
     "heading": "Sign in to techlatam",
-    "subtitle": "Free. We only use your Google name and email for your account.",
+    "subtitle": "Free. We only use your Google email for your account.",
     "continueWithGoogle": "Continue with Google",
     "consent": "By continuing you accept the {terms} and the {privacy}.",
     "termsLabel": "terms",

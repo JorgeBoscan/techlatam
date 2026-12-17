@@ -87,7 +87,7 @@ function Controls({
   readonly onGo: (scene: number) => void;
 }): React.ReactElement {
   return (
-    <div className="absolute right-0 bottom-0 left-0 flex items-center gap-2.5 border-t border-border bg-panel px-3 py-2">
+    <div className="tl-needs-js-collapse absolute right-0 bottom-0 left-0 flex items-center gap-2.5 border-t border-border bg-panel px-3 py-2">
       <button
         type="button"
         onClick={onToggle}

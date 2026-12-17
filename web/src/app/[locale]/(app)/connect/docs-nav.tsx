@@ -17,7 +17,8 @@ export const DOC_SECTIONS = [
 /**
  * The docs side nav (ConnectAI.dc.html `nav[aria-label="On this page"]`): a "Docs" eyebrow and one link per section,
  * 14 px, the current one on `panel` with radius 6. The design draws "Quick start" as the current link; here the
- * current link follows the section the visitor jumped to (the URL hash). Plain `#anchor` links, so the jump works
+ * current link follows the section the visitor jumped to (the URL hash), and is "Quick start" once the hash is read and
+ * names none. Plain `#anchor` links, so the jump works
  * without the script and the browser's own scroll and history do the rest.
  *
  * The links are drawn 33 px high on a 35 px pitch (padding 8, 14 px text, a 2 px gap), under the 44 px minimum, at
@@ -26,12 +27,15 @@ export const DOC_SECTIONS = [
  * 44 px: the box-measuring touch helper flags these on a phone until WP15 teaches it to count `::after`.
  */
 export function DocsNav({ locale }: { readonly locale: Locale }): ReactElement {
-  const [current, setCurrent] = useState<string>(DOC_SECTIONS[0].id);
+  // No section is current until the hash has been read (v1-29): the static page cannot know the hash, so a first
+  // paint of "Quick start" would jump to the linked section after hydration.
+  const [current, setCurrent] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     function sync(): void {
       const hash = window.location.hash.slice(1);
       if (DOC_SECTIONS.some((section) => section.id === hash)) setCurrent(hash);
+      else if (hash.length === 0) setCurrent((now) => now ?? DOC_SECTIONS[0].id); // a hash naming no section marks none
     }
     sync();
     window.addEventListener("hashchange", sync);

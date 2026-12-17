@@ -117,7 +117,7 @@ export function ThemeToggle({ locale }: { readonly locale: Locale }): React.Reac
         applyTheme(next);
         writeAccountTheme(next);
       }}
-      className="tl-needs-js flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text"
+      className="tl-needs-js tl-needs-js-collapse flex h-11 w-11 flex-none items-center justify-center rounded-[10px] border border-border bg-surface text-text"
     >
       {/* Both icons in the markup; CSS shows the one for the theme on screen (globals.css), so there is no flash. */}
       <span className="theme-icon-light">
