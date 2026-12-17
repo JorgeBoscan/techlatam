@@ -128,3 +128,7 @@ Standing notes:
 | 10.2 | Contrast, every state, both themes                                                                                                     | pass (5.4)                                  |
 | 10.3 | Keyboard order and touch targets                                                                                                       | pass (7.6, 7.7)                             |
 | 10.4 | The structural a11y sweep (`web/e2e/specs/a11y.spec.ts`) now lists `/admin` in `routes.ts`, in three locales, both themes, both widths | run at the mission's end with the full gate |
+
+## v1-26 WP02 addition
+
+- Overview at 390 px with a Disabled source: the Disabled note keeps at least 160 px (`min-w-40`); the "Last ingestion run" table scrolls inside its card as before. Checked in `admin-overview-disabled-390-*` and by `admin.spec.ts`: pass.

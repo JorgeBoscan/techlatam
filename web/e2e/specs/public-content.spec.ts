@@ -62,13 +62,17 @@ for (const locale of LOCALES) {
       // eslint-disable-next-line security/detect-object-injection -- locale: LocaleCode and path: (typeof PUBLIC_PATHS)[number] are both closed literal-union types from the arrays above, never external input.
       const heading = MAIN_HEADING[locale][path];
 
-      test(`${path}: main content present with JavaScript disabled (NFR-010)`, async ({ browser }) => {
-        const context = await browser.newContext({ javaScriptEnabled: false });
-        const page = await context.newPage();
-        await page.goto(localeUrl(locale, path));
-        await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-        await context.close();
-      });
+      test(
+        `${path}: main content present with JavaScript disabled (NFR-010)`,
+        { tag: "@js-off-desktop" },
+        async ({ browser }) => {
+          const context = await browser.newContext({ javaScriptEnabled: false });
+          const page = await context.newPage();
+          await page.goto(localeUrl(locale, path));
+          await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+          await context.close();
+        },
+      );
 
       // The positive control the WP's own text requires: the identical
       // assertion with JavaScript enabled, so the check above cannot
@@ -79,18 +83,29 @@ for (const locale of LOCALES) {
       });
     }
 
-    test("the public header's links are real anchors with JavaScript disabled", async ({ browser }) => {
-      const context = await browser.newContext({ javaScriptEnabled: false });
-      const page = await context.newPage();
-      await page.goto(localeUrl(locale, "/sources"));
-      const nav = page.getByRole("navigation").first();
-      const links = await nav.getByRole("link").all();
-      expect(links.length).toBeGreaterThan(0);
-      for (const link of links) {
-        await expect(link).toHaveAttribute("href", /.+/);
-      }
-      await context.close();
-    });
+    // The header's nav is the "Main" bar on a wide screen and the <noscript> "Menu" row on a phone (below 640 px): each
+    // is its own test, at its own width, run once on the project of that size.
+    for (const { name, viewport, tag } of [
+      { name: "desktop", viewport: { width: 1440, height: 900 }, tag: "@js-off-desktop" },
+      { name: "phone", viewport: { width: 390, height: 844 }, tag: "@js-off-phone" },
+    ]) {
+      test(
+        `the public header's links are real anchors with JavaScript disabled (${name})`,
+        { tag },
+        async ({ browser }) => {
+          const context = await browser.newContext({ javaScriptEnabled: false, viewport });
+          const page = await context.newPage();
+          await page.goto(localeUrl(locale, "/sources"));
+          const nav = page.getByRole("navigation").first();
+          const links = await nav.getByRole("link").all();
+          expect(links.length).toBeGreaterThan(0);
+          for (const link of links) {
+            await expect(link).toHaveAttribute("href", /.+/);
+          }
+          await context.close();
+        },
+      );
+    }
   });
 }
 

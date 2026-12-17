@@ -105,6 +105,11 @@ const (
 	minIDTokenTTLMinutes     = 5
 	maxIDTokenTTLMinutes     = 1440 // Cognito allows ID tokens up to one day
 
+	// How long a consent receipt is kept after its account is deleted or reset (v1-26): 3 years, at most 10.
+	keyConsentReceiptRetentionDays     = "CONSENT_RECEIPT_RETENTION_DAYS"
+	defaultConsentReceiptRetentionDays = 1095
+	maxConsentReceiptRetentionDays     = 3650
+
 	// Admin email suggestions (v0-25): results per request and requests per admin per minute.
 	keyAdminSuggestLimit     = "ADMIN_SUGGEST_LIMIT"
 	keyAdminSuggestPerMinute = "ADMIN_SUGGEST_PER_MINUTE"
@@ -332,6 +337,19 @@ var settings = []setting{
 			)
 		},
 	},
+	// How long a consent receipt is kept; the ingest run purges the older ones (v1-26).
+	{
+		keyConsentReceiptRetentionDays,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.ConsentReceiptRetentionDays = v.intRangeDefault(
+				k,
+				1,
+				maxConsentReceiptRetentionDays,
+				defaultConsentReceiptRetentionDays,
+			)
+		},
+	},
 	// Admin email suggestions (v0-25): how many results one request returns, and how many requests an admin may make a
 	// minute.
 	{
@@ -405,6 +423,8 @@ type Config struct {
 	// IDTokenTTLMinutes is the sign-in token lifetime (ID_TOKEN_TTL_MINUTES, default 60). Never zero after Load
 	// unless the value was invalid.
 	IDTokenTTLMinutes int
+	// ConsentReceiptRetentionDays is how long a consent receipt is kept (CONSENT_RECEIPT_RETENTION_DAYS, default 1095).
+	ConsentReceiptRetentionDays int
 	// AdminSuggestLimit is the most emails one suggestion request returns (ADMIN_SUGGEST_LIMIT, default 10);
 	// AdminSuggestPerMinute is the most requests an admin may make a minute (ADMIN_SUGGEST_PER_MINUTE, default 30).
 	AdminSuggestLimit, AdminSuggestPerMinute int

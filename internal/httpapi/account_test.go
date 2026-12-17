@@ -16,7 +16,11 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/account"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/subjectkey"
 )
+
+const receiptSecret = "http-receipt-secret" //nolint:gosec // a fake secret for the test
 
 type fakeDeleter struct {
 	calls []string
@@ -39,7 +43,7 @@ func newAccountRig(t *testing.T) *accountRig {
 	t.Helper()
 
 	pool := testPool(t)
-	if _, err := pool.Exec(context.Background(), "TRUNCATE deleted_subjects"); err != nil {
+	if _, err := pool.Exec(context.Background(), "TRUNCATE deleted_subjects, consent_receipts"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -47,7 +51,8 @@ func newAccountRig(t *testing.T) *accountRig {
 
 	return &accountRig{pool: pool, deleter: d, svc: account.New(account.Config{
 		Pool: pool, Deleter: d, TombstoneTTLMinutes: 60,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		SubjectSecret: func(context.Context) (string, error) { return receiptSecret, nil },
+		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})}
 }
 
@@ -119,6 +124,33 @@ func TestDeleteMe_APreDeletionTokenReCreatesNoAccount(t *testing.T) {
 
 	if n := countRows(t, a.pool, "users"); n != 0 {
 		t.Fatalf("%d users exist after the old token was used again, want none", n)
+	}
+}
+
+// DELETE /v1/me keeps a receipt of each consent record, found again from the Google id the verified token carries (the
+// dev token's id is "dev:user"), and the account's own consents are gone.
+func TestDeleteMe_KeepsAConsentReceiptFoundAgainFromTheGoogleID(t *testing.T) {
+	a := newAccountRig(t)
+	h := a.signedIn(auth.Uncapped{})
+
+	send(h, "GET", "/v1/me", "dev-user", "")
+
+	if _, err := a.pool.Exec(context.Background(), `INSERT INTO consents (id, user_id, purpose, granted, text_version)
+		SELECT gen_random_uuid(), id, p, true, 'v1' FROM users, unnest(ARRAY['ai_run', 'tailoring']) p`); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := send(h, "DELETE", "/v1/me", "dev-user", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete = %d %s, want 204", rec.Code, rec.Body)
+	}
+
+	got, err := store.New(a.pool).FindConsentReceipts(context.Background(), subjectkey.Key(receiptSecret, "dev:user"))
+	if err != nil || len(got) != 2 || got[0].KeyFingerprint != subjectkey.Fingerprint(receiptSecret) {
+		t.Fatalf("receipts = %+v (%v), want 2 found from the Google id", got, err)
+	}
+
+	if n := countRows(t, a.pool, "consents"); n != 0 {
+		t.Errorf("consents left: %d", n)
 	}
 }
 

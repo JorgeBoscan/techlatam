@@ -36,7 +36,11 @@ type Config struct {
 	Deleter IdentityDeleter
 	// TombstoneTTLMinutes is the sign-in (ID) token lifetime: how long a deleted account's subject is remembered.
 	TombstoneTTLMinutes int
-	Log                 *slog.Logger
+	// SubjectSecret reads the AI subject-key secret, which hashes the Google id in a consent receipt
+	// (internal/subjectkey). An empty value with a nil error means "not configured", and an error means it could not
+	// be read: either way no receipt is kept and the deletion still goes ahead (the error is logged at ERROR level).
+	SubjectSecret func(ctx context.Context) (string, error)
+	Log           *slog.Logger
 }
 
 // Service deletes and exports accounts.

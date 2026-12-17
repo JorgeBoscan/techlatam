@@ -1,5 +1,7 @@
 /* The running card's moving bar (ai-run-progress.tsx). Colours come only from the theme's variables. Without motion
-   (prefers-reduced-motion) the bar is a still, full-width, soft bar: nothing slides. */
+   (prefers-reduced-motion) the bar is a still, full-width bar: nothing slides. In the dark theme the soft accent is
+   under 2:1 from the done bar's accent, so the still bar takes the text colour (over 3:1 from it); the light theme's
+   soft accent is already over 3:1. The dark theme is the `.dark` class or, with no class, the system setting. */
 .ai-run-progress-bar {
   width: 100%;
   height: 100%;
@@ -12,6 +14,18 @@
     width: 40%;
     background-color: var(--color-accent);
     animation: ai-run-progress-slide 1.4s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dark .ai-run-progress-bar {
+    background-color: var(--color-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (prefers-color-scheme: dark) {
+  :root:not(.light) .ai-run-progress-bar {
+    background-color: var(--color-text);
   }
 }
 

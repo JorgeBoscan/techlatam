@@ -9,7 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/ingest/pass"
 )
 
 //nolint:gosec // fake fixture value for a test, never real (C-010)
@@ -132,5 +135,33 @@ func TestParseFlags_SourceNarrowsThePass(t *testing.T) {
 	}
 	if _, err := parseFlags([]string{"-nonsense"}, io.Discard); err == nil {
 		t.Error("an unknown flag was accepted")
+	}
+}
+
+// run hands the pass the receipt retention the configuration holds (v1-26 FR-006): drop that line and the purge never
+// runs in production, with every other test still green.
+func TestRun_HandsThePassTheConfiguredReceiptRetention(t *testing.T) {
+	cases := map[string]int{"": 1095, "730": 730}
+	for value, want := range cases {
+		t.Run("CONSENT_RECEIPT_RETENTION_DAYS="+value, func(t *testing.T) {
+			env := ingestEnv()
+			env["CONSENT_RECEIPT_RETENTION_DAYS"] = value
+			setEnv(t, env)
+
+			var got pass.Options
+			previous := passRun
+			passRun = func(_ context.Context, _ *pgxpool.Pool, _ io.Writer, opts pass.Options) error {
+				got = opts
+				return nil
+			}
+			t.Cleanup(func() { passRun = previous })
+
+			if err := run(context.Background(), noParameter, pass.Options{Only: "lever"}); err != nil {
+				t.Fatalf("run = %v", err)
+			}
+			if got.ReceiptRetentionDays != want || got.Only != "lever" {
+				t.Errorf("the pass got %+v, want %d retention days and the source kept", got, want)
+			}
+		})
 	}
 }

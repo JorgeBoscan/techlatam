@@ -130,17 +130,21 @@ test.describe("the end state, reached by scrolling (nothing forced)", () => {
 });
 
 test.describe("never hidden without the client", () => {
-  test("JavaScript off: every block is shown and the page hides nothing by itself (FR-006)", async ({ browser }) => {
-    const page = await freshPage(browser, { javaScriptEnabled: false, viewport: DESKTOP });
-    await page.goto("/en");
-    await expectAllShown(page);
-    await expect(page.locator("html")).not.toHaveClass(/rv-ready/);
-    const html = await (await page.request.get("/en")).text();
-    const tags = [...html.matchAll(/<[^<>]+>/g)].map((m) => m[0]);
-    expect(tags.filter((tag) => tag.includes("data-reveal") && tag.includes("opacity"))).toEqual([]);
-    expect(html).not.toContain("rv-ready");
-    await page.context().close();
-  });
+  test(
+    "JavaScript off: every block is shown and the page hides nothing by itself (FR-006)",
+    { tag: "@js-off-desktop" },
+    async ({ browser }) => {
+      const page = await freshPage(browser, { javaScriptEnabled: false, viewport: DESKTOP });
+      await page.goto("/en");
+      await expectAllShown(page);
+      await expect(page.locator("html")).not.toHaveClass(/rv-ready/);
+      const html = await (await page.request.get("/en")).text();
+      const tags = [...html.matchAll(/<[^<>]+>/g)].map((m) => m[0]);
+      expect(tags.filter((tag) => tag.includes("data-reveal") && tag.includes("opacity"))).toEqual([]);
+      expect(html).not.toContain("rv-ready");
+      await page.context().close();
+    },
+  );
 
   test("reduced motion: shown at once, no transition, before and after scrolling (FR-007)", async ({ browser }) => {
     const page = await freshPage(browser, { reducedMotion: "reduce", viewport: PHONE });

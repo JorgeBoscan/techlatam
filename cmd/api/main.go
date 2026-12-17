@@ -261,7 +261,9 @@ func accountOptions(
 	}
 
 	users := account.NewAdminUsers(
-		account.AdminUsersConfig{Pool: pool, Admins: adminSource(cfg, src), Signer: idp, Log: logger},
+		account.AdminUsersConfig{
+			Pool: pool, Admins: adminSource(cfg, src), Signer: idp, SubjectSecret: subjectSecret(cfg), Log: logger,
+		},
 	)
 	limits := httpapi.AdminUsersLimits{SuggestLimit: cfg.AdminSuggestLimit, SuggestPerMinute: cfg.AdminSuggestPerMinute}
 
@@ -293,8 +295,15 @@ func newAccountService(
 		Pool:                pool,
 		Deleter:             deleter,
 		TombstoneTTLMinutes: cfg.IDTokenTTLMinutes,
+		SubjectSecret:       subjectSecret(cfg),
 		Log:                 logger,
 	})
+}
+
+// subjectSecret reads the AI subject-key secret, the one key behind the quota record and the consent receipts the
+// account service keeps (v1-26): the same value, so a receipt is found with the Google id the way a quota row is.
+func subjectSecret(cfg *config.Config) func(context.Context) (string, error) {
+	return secrets.New(cfg, readAIParameter).AISubjectKeySecret
 }
 
 // authAccounts is the one place the sign-in side's accounts are built, with the same tombstone lifetime as

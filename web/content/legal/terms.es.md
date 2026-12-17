@@ -1,17 +1,17 @@
 ---
 title: Términos de uso
-updated: "[FECHA DE PUBLICACIÓN]"
+updated: "2026-12-17"
 ---
 
 # Términos de uso de techlatam
 
-**Última actualización:** [FECHA DE PUBLICACIÓN]
+**Última actualización:** 2026-12-17
 
 Al crear una cuenta o usar techlatam (`techlatam.dev`, su API y su servidor MCP) aceptas estos términos. Si no estás de acuerdo, no uses el servicio.
 
 ## 1. Quién ofrece el servicio
 
-techlatam es un proyecto personal y gratuito de **[NOMBRE COMPLETO]**, [CIUDAD], Chile. Contacto: **hola@techlatam.dev**.
+techlatam es un proyecto personal y gratuito operado por **Jorge Boscan**, persona natural, Chile. Contacto: **hola@techlatam.dev**.
 
 ## 2. Qué es y qué no es
 
@@ -71,7 +71,7 @@ Podemos actualizar estos términos. Si el cambio es importante, te avisaremos po
 
 ## 11. Ley aplicable
 
-Estos términos se rigen por las leyes de Chile. Cualquier controversia se someterá a los tribunales competentes de [CIUDAD], Chile, sin perjuicio de los derechos que la ley te otorgue como consumidor.
+Estos términos se rigen por las leyes de Chile. Cualquier controversia se someterá a los tribunales competentes de Chile, sin perjuicio de los derechos que la ley te otorgue como consumidor.
 
 ## 12. Contacto
 

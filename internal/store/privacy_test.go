@@ -37,6 +37,13 @@ var paymentDenylist = []string{
 	"price", "amount_due", "card", "iban", "stripe", "subscription",
 }
 
+// consentReceiptColumns, sorted, is the whole of a consent receipt (FR-005, v1-26): a keyed hash of the Google id, the
+// hash's key fingerprint, and what was consented to and when. Adding a column here is a privacy decision: it needs the
+// maintainer's approval, the privacy policy and DECISIONS, not just this list.
+var consentReceiptColumns = []string{
+	"consented_at", "granted", "kept_at", "key_fingerprint", "purpose", "subject_key", "text_version",
+}
+
 // matchesDenyTerm reports whether column matches term under the rule
 // above.
 func matchesDenyTerm(column, term string) bool {
@@ -193,5 +200,52 @@ func TestPrivacy_CountryStatsHasNoJobTextColumn(t *testing.T) {
 	}
 	if len(actual) != len(allowed) {
 		t.Errorf("country_stats columns = %v, want exactly %v", actual, allowed)
+	}
+}
+
+// TestPrivacy_ConsentReceiptsKeepNoPersonalField pins the receipt table's exact column set and that it points at no
+// other table: a receipt must outlive its account and must not lead back to it (no user_id, no email, no foreign key).
+func TestPrivacy_ConsentReceiptsKeepNoPersonalField(t *testing.T) {
+	dsn := testDSN(t)
+	ctx := context.Background()
+
+	if err := resetToEmpty(ctx, dsn); err != nil {
+		t.Fatalf("resetToEmpty: %v", err)
+	}
+	if _, _, err := applyMigrations(ctx, dsn); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+
+	cols, err := fetchColumns(ctx, dsn)
+	if err != nil {
+		t.Fatalf("fetchColumns: %v", err)
+	}
+
+	var got []string
+	for _, c := range cols {
+		if c.table == "consent_receipts" {
+			got = append(got, c.column)
+		}
+	}
+	sort.Strings(got)
+
+	if strings.Join(got, ",") != strings.Join(consentReceiptColumns, ",") {
+		t.Errorf("consent_receipts columns = %v, want exactly %v", got, consentReceiptColumns)
+	}
+
+	pool, err := newPool(ctx, dsn)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer pool.Close()
+
+	var fks int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_constraint WHERE contype = 'f'
+		AND 'consent_receipts' IN (conrelid::regclass::text, confrelid::regclass::text)`,
+	).Scan(&fks); err != nil {
+		t.Fatalf("foreign keys: %v", err)
+	}
+	if fks != 0 {
+		t.Errorf("consent_receipts is in %d foreign key(s); a receipt must reference no account row", fks)
 	}
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/subjectkey"
 )
 
 // Postgres error codes for a delete blocked by a foreign key: ON DELETE RESTRICT (admin_audit rows keep the
@@ -56,6 +57,12 @@ func (s *Service) deleteRows(ctx context.Context, id auth.Identity) error {
 
 	q := store.New(tx)
 	pgID := pgtype.UUID{Bytes: id.UserID, Valid: true}
+
+	// The receipts come first: DeleteUser cascades to the consents they are made from.
+	if err = keepConsentReceipts(ctx, q, s.cfg.Log, s.cfg.SubjectSecret, pgID,
+		subjectkey.GoogleID(id, id.Username)); err != nil {
+		return err
+	}
 
 	if _, err = q.DeleteUser(ctx, pgID); err != nil {
 		var pgErr *pgconn.PgError

@@ -109,7 +109,10 @@ func testPool(t *testing.T) *pgxpool.Pool {
 
 	t.Cleanup(pool.Close)
 
-	if _, err := pool.Exec(ctx, "TRUNCATE users, deleted_subjects, companies, jobs CASCADE"); err != nil {
+	if _, err := pool.Exec(
+		ctx,
+		"TRUNCATE users, deleted_subjects, consent_receipts, companies, jobs CASCADE",
+	); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 
@@ -128,7 +131,8 @@ func newRig(t *testing.T) *rig {
 	r := &rig{pool: testPool(t), deleter: &fakeDeleter{}, logs: &bytes.Buffer{}}
 	r.svc = New(Config{
 		Pool: r.pool, Deleter: r.deleter, TombstoneTTLMinutes: 60,
-		Log: slog.New(slog.NewJSONHandler(r.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		SubjectSecret: func(context.Context) (string, error) { return receiptSecret, nil },
+		Log:           slog.New(slog.NewJSONHandler(r.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 
 	return r

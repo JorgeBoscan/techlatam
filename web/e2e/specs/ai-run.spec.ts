@@ -191,6 +191,35 @@ test("a failed CV read keeps the file, focuses the error, and the error is not u
   await expectNoHorizontalPageScroll(page);
 });
 
+test("a failed CV read after scrolling to the bottom brings the error just below the header and focuses it", async ({
+  page,
+}) => {
+  await scenario(page, "cvFails");
+  await page.goto("/en/ai-run");
+  await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
+  // A page much taller than the screen, scrolled to its end: the answer lands far above the viewport.
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "3000px";
+    document.body.append(spacer);
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  // A DOM click, not Playwright's: it must not scroll the button back into view first.
+  await page.getByRole("button", { name: "Run this month's AI ranking" }).evaluate((button: HTMLElement) => {
+    button.click();
+  });
+  const alert = page.getByTestId("ai-run-upload").getByRole("alert");
+  await expect(alert).toBeFocused();
+  const header = await page.locator("header").first().boundingBox();
+  const box = await alert.boundingBox();
+  if (!header || !box) throw new Error("the header or the error is not on the page");
+  const viewport = page.viewportSize()?.height ?? 0;
+  // Inside the viewport and clear of the sticky header: `nearest` puts it at the top edge plus its scroll margin (84 px).
+  expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(box.y).toBeLessThan(viewport / 4);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport);
+});
+
 test("a reload mid-run shows Ranking matches active with Reading CV done", async ({ page }) => {
   await scenario(page, "runningEnds");
   await page.goto("/en/ai-run");
@@ -208,6 +237,48 @@ test("reduced motion: the bar does not move, and the order is the same", async (
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(bar).not.toHaveCSS("animation-name", "none");
 });
+
+/** WCAG relative luminance of a computed `rgb(r, g, b)` colour. */
+function luminance(rgb: string): number {
+  const [r = 0, g = 0, b = 0] = (rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => {
+    const c = Number(n) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// The still active bar has its own dark rule per way of being dark: the system setting (`prefers-color-scheme`, no
+// stored choice) and the stored Dark theme (`tl.theme`, which `theme-init.js` turns into the `.dark` class) over a
+// light system. Each must keep the bar 3:1 from the done bar.
+const CONTRAST_CASES = [
+  { name: "light", colorScheme: "light", storedTheme: undefined },
+  { name: "dark (system)", colorScheme: "dark", storedTheme: undefined },
+  { name: "dark (stored theme, light system)", colorScheme: "light", storedTheme: "dark" },
+] as const;
+
+for (const { name, colorScheme, storedTheme } of CONTRAST_CASES) {
+  test(`reduced motion, ${name}: the still active bar is at least 3:1 from the done bar`, async ({ page }) => {
+    if (storedTheme) {
+      await page.addInitScript((value: string) => {
+        window.localStorage.setItem("tl.theme", value);
+      }, storedTheme);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
+    await scenario(page, "runningEnds");
+    await page.goto("/en/ai-run");
+    if (storedTheme) await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    const progress = page.getByTestId("ai-run-progress");
+    const active = progress.locator("[data-step=ranking] .ai-run-progress-bar");
+    const done = progress.locator("[data-step=reading] div.bg-accent");
+    await expect(active).toBeVisible();
+    const [a, d] = await Promise.all([
+      active.evaluate((el) => getComputedStyle(el).backgroundColor),
+      done.first().evaluate((el) => getComputedStyle(el).backgroundColor),
+    ]);
+    const [hi, lo] = [luminance(a), luminance(d)].sort((x, y) => y - x) as [number, number];
+    expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(3);
+  });
+}
 
 interface ContactDb {
   records: string[];

@@ -668,6 +668,12 @@ never creates or reads either parameter. Dev may read the OpenRouter key; prod m
    value with `--overwrite`, then redeploy or wait for the functions to restart, and expect everyone to be able to run
    once more that month. Rotate only on suspicion of a leak. It does not touch the global budget, which is counted from
    the ledger's cost column.
+
+   **Keep the previous value.** When the AI subject-key secret is rotated, keep the previous value read-only (for example
+   a `/techlatam/<env>/ai_subject_key_secret_previous_<fingerprint>` SecureString that no function's role can read) for
+   3 years: consent receipts hashed with it are matched by their `key_fingerprint` (the first 16 hex characters of
+   HMAC-SHA256 of the text `techlatam-subject-key-id` under the secret; `internal/subjectkey.Fingerprint`). Receipts
+   are purged 3 years after they are kept, so after that the old value can go.
 5. **Maintainer steps before prod gets an AI key** (not part of this change, and not done by any code):
    1. In the OpenRouter account, turn on the **zero-data-retention guardrail** (account level), so a request can never
       be routed to an endpoint that keeps data even if a request forgot `provider.zdr`.

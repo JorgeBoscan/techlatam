@@ -20,6 +20,10 @@ var (
 		"profiles", "profile_history", "user_prefs", "consents", "user_jobs", "added_jobs", "job_reports",
 		"ai_rankings", "cv_contents", "tailorings", "service_reviews", "review_prompts", "oauth_requests", "api_tokens",
 	}
+	// consent_receipts is kept by design and is in neither list: it has no foreign key to users (a receipt must outlive
+	// the account and lead back to nobody), so the scan below cannot see it. A reset writes its receipts before it
+	// clears consents (receipts_test.go), and the deletion and the export, which walk the foreign keys, never touch it.
+	//
 	// admin_second_factors is kept: it is the admin's security setting, not data about their use, and its only reset
 	// is the maintainer's command line (admin-totp D1), never an admin action on the web.
 	keptTables = []string{"admin_audit", "ai_usage", "user_active_days", "user_channel_days", "ai_grants",

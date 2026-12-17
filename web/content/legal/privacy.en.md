@@ -1,17 +1,17 @@
 ---
 title: Privacy policy
-updated: "[PUBLICATION DATE]"
+updated: "2026-12-17"
 ---
 
 # techlatam privacy policy
 
-**Last updated:** [PUBLICATION DATE]
+**Last updated:** 2026-12-17
 
 techlatam (`techlatam.dev`) is a free service that shows tech job openings to people in Latin America and ranks them against their profile. This policy explains what data we process, why, who we share it with, how long we keep it and how to use your rights.
 
 ## 1. Controller
 
-**[FULL NAME]**, individual, [CITY], Chile.
+**techlatam, operated by Jorge Boscan**, natural person, Chile.
 Privacy contact: **privacy@techlatam.dev**
 
 We process data under Chile's Law No. 19,628 and are designed to the standard of Law No. 21,719 (in force from 15 October 2027).
@@ -76,6 +76,7 @@ To generate tailored CVs, your browser keeps your contact details (name, email, 
 - While your account is active.
 - Your CV file and its full text: only while it's being read, seconds.
 - When you delete your account or withdraw a consent, the related data is removed from the main database immediately; backups (the database's restore history) expire on their own within **6 hours**.
+- Consent receipt: when you delete your account (or an administrator resets it), we keep a receipt of each consent you gave or withdrew, so that we can prove it if a claim is made. It holds only a one-way hash of your Google account identifier, the purpose, the version of the consent text, whether it was given or withdrawn, and its date; it holds no email, name, user id, CV or profile data. Legal basis: our obligation and interest to be able to prove consent and to defend legal claims (GDPR articles 7(1) and 17(3)(e); LGPD article 8 §2). We keep it for **3 years** and then delete it automatically.
 - Technical logs: up to **30 days**.
 - The public site's access logs (used to count visits): deleted after **3 days**.
 - The subject key (a one-way identifier of your account, kept with the AI usage records for abuse prevention): until the end of the month, then removed.
@@ -94,7 +95,7 @@ You can **access, correct, delete, object to, block** and **take a copy of** you
 - turn the AI run, CV tailoring and CV statistics on or off (turning one off deletes the data kept only for it);
 - **Pause my account**;
 - **Forget on this device**;
-- **Delete my account**;
+- **Delete my account** (we keep only the records described in section 7);
 - see your consent history.
 
 If you can't sign in, write to **privacy@techlatam.dev**; we answer within the legal deadlines. If you're not satisfied, you can complain to the data protection authority of Chile, or of your own country.

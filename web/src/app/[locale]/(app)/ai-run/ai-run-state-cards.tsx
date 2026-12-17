@@ -9,7 +9,7 @@ import { formatDate } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
 import type { AIRunState } from "@/lib/queries/ai-run";
 
-import { focusClear } from "./ai-run-focus";
+import { FOCUS_MARGIN, focusClear } from "./ai-run-focus";
 import { dateTime, dayOf, longDate } from "./ai-run-format";
 import type { HoldStage } from "./ai-run-hold";
 import { AiRunProgress } from "./ai-run-progress";
@@ -202,7 +202,7 @@ export function StateCardView({
       <FormCard>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-1">
-            <strong ref={title} tabIndex={-1} className="text-text outline-none">
+            <strong ref={title} tabIndex={-1} className={`${FOCUS_MARGIN} text-text outline-none`}>
               {copy.title}
             </strong>
             <p className="m-0 text-sm leading-[1.6] text-muted">{copy.body}</p>

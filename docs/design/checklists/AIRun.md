@@ -99,3 +99,8 @@ None drawn for the tracker (no render: built from AIRunStates:49's frame, DECISI
 - The disabled run button, the vote's selected state, the unavailable, no-matches and failed cards, and the "Tick the consent above" line have no render (FR-021, approved).
 - The header's usage pill reads "Used this month: N · resets <date>" with no "of N" when the server names no limit (an admin).
 - An AI result row for a job the model left out (v1-10, approved by the maintainer 2026-12-11; no render) comes last in the AI list and shows "Not ranked by the AI" in the note style (13 / 1.6 muted) in place of the "Why:" line, with no "Concern:" line. Checked in used-390, used-1440 and both dark: pass.
+
+## v1-26 WP02 additions (source: AIRunStates.dc.html, no render for the tracker or the focus move; tokens only)
+
+- A refusal or error that takes focus (the card title, the upload error) sits clear of the sticky header and the phone tab bar: `scroll-my-[84px]`, the design's `[id]` margin, with `scrollIntoView({ block: "nearest" })`. Checked at 390 and 1440 (`ai-run-cv-error-viewport-*`) and by `ai-run.spec.ts` (scrolled to the bottom first): pass.
+- Reduced motion: the still active bar is at least 3:1 from the done bar in both themes (dark takes `--color-text`, light keeps `--color-accent-soft`). Checked in `ai-run-running-reduced-*` and by the contrast test in `ai-run.spec.ts`: pass.

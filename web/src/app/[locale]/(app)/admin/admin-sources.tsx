@@ -112,7 +112,7 @@ export function SourceStatus(props: SourceStatusProps): ReactElement | null {
     return (
       <div>
         <span className={`${CHIP} bg-chip font-medium text-muted`}>{t(locale, "admin", "sources.disabled")}</span>
-        {note ? <span className="mt-1 block text-[12px] break-words text-muted">{note}</span> : null}
+        {note ? <span className="mt-1 block min-w-40 text-[12px] break-words text-muted">{note}</span> : null}
       </div>
     );
   }

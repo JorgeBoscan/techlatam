@@ -6,7 +6,7 @@
 # work package note at the top of versions.tf.
 
 # Default provider: every regional service (Lambda, SSM, Secrets Manager,
-# Cognito, SES, ...) runs in us-east-2. On this AWS account type, an
+# Cognito, ...) runs in us-east-2. On this AWS account type, an
 # AWS-managed SCP (`UsEast1Partitional`) denies regional services in
 # us-east-1 outright, so anything that isn't global/edge must be
 # provisioned here (ARCHITECTURE §2).

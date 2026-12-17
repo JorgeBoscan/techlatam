@@ -99,17 +99,21 @@ test.describe("below-threshold countries carry noindex but stay reachable (F19)"
 });
 
 test.describe("country pages render with no JavaScript (F19/NFR-010)", () => {
-  test("Mexico's figures are in the static HTML, not injected by client-side script", async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
-    await page.goto(`/en/${MEXICO.segment.en}/${MEXICO.slug.en}`);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText(String(MEXICO.eligibleJobs), { exact: false }).first()).toBeVisible();
-    await expect(page.getByText(MEXICO.publishSalaryPercent.en, { exact: false }).first()).toBeVisible();
-    await context.close();
-  });
+  test(
+    "Mexico's figures are in the static HTML, not injected by client-side script",
+    { tag: "@js-off-desktop" },
+    async ({ browser }) => {
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      const page = await context.newPage();
+      await page.goto(`/en/${MEXICO.segment.en}/${MEXICO.slug.en}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByText(String(MEXICO.eligibleJobs), { exact: false }).first()).toBeVisible();
+      await expect(page.getByText(MEXICO.publishSalaryPercent.en, { exact: false }).first()).toBeVisible();
+      await context.close();
+    },
+  );
 
-  test("the countries index renders its list with no JavaScript", async ({ browser }) => {
+  test("the countries index renders its list with no JavaScript", { tag: "@js-off-desktop" }, async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto("/en/countries");

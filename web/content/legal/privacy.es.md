@@ -1,17 +1,17 @@
 ---
 title: Política de privacidad
-updated: "[FECHA DE PUBLICACIÓN]"
+updated: "2026-12-17"
 ---
 
 # Política de privacidad de techlatam
 
-**Última actualización:** [FECHA DE PUBLICACIÓN]
+**Última actualización:** 2026-12-17
 
 techlatam (`techlatam.dev`) es un servicio gratuito que muestra ofertas de trabajo en tecnología a personas de Latinoamérica y las ordena según su perfil. Esta política explica qué datos tratamos, para qué, con quién los compartimos, cuánto tiempo los guardamos y cómo ejercer tus derechos.
 
 ## 1. Responsable
 
-**[NOMBRE COMPLETO]**, persona natural, [CIUDAD], Chile.
+**techlatam, operado por Jorge Boscan**, persona natural, Chile.
 Contacto de privacidad: **privacy@techlatam.dev**
 
 Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el estándar de la Ley N° 21.719 (vigente desde el 15 de octubre de 2027).
@@ -76,6 +76,7 @@ Para generar CV adaptados, tu navegador guarda tus datos de contacto (nombre, co
 - Mientras tu cuenta esté activa.
 - Tu archivo de CV y su texto completo: solo mientras se lee, segundos.
 - Si eliminas tu cuenta o retiras un consentimiento, borramos los datos relacionados de inmediato de la base principal; las copias de respaldo (el historial de restauración de la base de datos) se eliminan solas en un máximo de **6 horas**.
+- Recibo de consentimiento: si eliminas tu cuenta (o un administrador la restablece), guardamos un recibo de cada consentimiento que diste o retiraste, para poder probarlo si se presenta un reclamo. Solo contiene un identificador de un solo sentido de tu cuenta de Google, la finalidad, la versión del texto del consentimiento, si se dio o se retiró y su fecha; no contiene correo, nombre, identificador de usuario, CV ni datos de perfil. Base legal: nuestra obligación e interés de poder demostrar el consentimiento y defender reclamaciones legales (RGPD artículos 7(1) y 17(3)(e); LGPD artículo 8 §2). Lo guardamos **3 años** y luego lo eliminamos automáticamente.
 - Registros técnicos: hasta **30 días**.
 - Los registros de acceso del sitio público (usados para contar visitas): se eliminan a los **3 días**.
 - La clave de sujeto (un identificador de un solo sentido de tu cuenta, guardado con los registros de uso de la IA para prevenir abusos): hasta el final del mes y luego se elimina.
@@ -94,7 +95,7 @@ Puedes **acceder, rectificar, suprimir, oponerte, bloquear** y **obtener una cop
 - activar o desactivar la ejecución con IA, la adaptación de CV y las estadísticas de CV (al desactivar una, se borran los datos guardados solo para ella);
 - **Pausar mi cuenta**;
 - **Olvidar en este dispositivo**;
-- **Eliminar mi cuenta**;
+- **Eliminar mi cuenta** (solo guardamos los registros descritos en la sección 7);
 - ver tu historial de consentimientos.
 
 Si no puedes iniciar sesión, escribe a **privacy@techlatam.dev**; respondemos dentro de los plazos legales. Si no quedas conforme, puedes reclamar ante la autoridad de protección de datos de Chile o la de tu país.

@@ -1,7 +1,7 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -344,5 +344,52 @@ describe("AdminSourcesTab, failure dialog (FR-006)", () => {
     const ashby = await rowOf("Ashby");
     expect(within(ashby).getByText("OK")).toBeTruthy();
     expect(within(ashby).queryByRole("button", { name: /OK/ })).toBeNull();
+  });
+});
+
+describe("AdminSourcesTab, focus (FR-011)", () => {
+  it("moves focus to the card heading when a poll replaces the row that held it", async () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AdminSourcesTab locale="en" />
+      </QueryClientProvider>,
+    );
+    const rerun = within(await table()).getByRole("button", { name: "Re-run Lever" });
+    rerun.focus();
+    expect(document.activeElement).toBe(rerun);
+
+    const data = client.getQueryData<AdminSources>(["admin", "sources"]);
+    if (!data) throw new Error("the list was not loaded");
+    // The same list under another key for that one source: React drops its row and builds a new one.
+    act(() => {
+      client.setQueryData(["admin", "sources"], {
+        ...data,
+        sources: data.sources.map((s) => (s.source === "lever" ? { ...s, source: "lever-eu" } : s)),
+      });
+    });
+
+    await waitFor(() => {
+      expect(rerun.isConnected).toBe(false);
+    });
+    const heading = screen.getByRole("heading", { name: "Last ingestion run" });
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it("leaves focus alone when the focused row is still there after a poll", async () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AdminSourcesTab locale="en" />
+      </QueryClientProvider>,
+    );
+    const rerun = within(await table()).getByRole("button", { name: "Re-run Lever" });
+    rerun.focus();
+    const data = client.getQueryData<AdminSources>(["admin", "sources"]);
+    if (!data) throw new Error("the list was not loaded");
+    act(() => {
+      client.setQueryData(["admin", "sources"], { ...data, generated_at: new Date().toISOString() });
+    });
+    expect(document.activeElement).toBe(rerun);
   });
 });

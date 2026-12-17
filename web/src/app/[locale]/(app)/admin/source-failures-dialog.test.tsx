@@ -177,6 +177,14 @@ describe("SourceFailuresDialog", () => {
     expect(within(dialog).queryByRole("table")).toBeNull();
   });
 
+  it("the lost-work lines use the dialog's muted text, like its other secondary lines (FR-012)", async () => {
+    answer(failures({ unsaved: 7 }));
+    renderHarness();
+    const dialog = await openDialog();
+    const list = (await within(dialog).findByText("Jobs that could not be saved: 7")).closest("ul");
+    expect(list?.classList.contains("text-muted")).toBe(true);
+  });
+
   it("a Partial run with no failed target names what it lost, never 'no failed board'", async () => {
     answer(failures({ unsaved: 7, not_started: 3, crashed: 2 }));
     renderHarness();

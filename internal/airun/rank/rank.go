@@ -5,11 +5,8 @@ package rank
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
 	"errors"
 	"log/slog"
-	"regexp"
 	"sync"
 	"time"
 
@@ -27,6 +24,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/subjectkey"
 )
 
 const (
@@ -40,8 +38,6 @@ const (
 	codeInvalidOutput = "invalid_output"
 	codeTimeout       = "timeout"
 	codeInternal      = "internal"
-
-	subjectPrefix = "google:"
 )
 
 // Refusal reasons the ranking part gives (api/openapi.yaml AIRunRefused).
@@ -61,8 +57,6 @@ const (
 // ErrNoSubject means the person's provider id is unknown, so the monthly allowance cannot be counted: the run is
 // refused rather than counted loosely (a deleted and recreated account would get a new run).
 var ErrNoSubject = errors.New("rank: no provider id for the subject key")
-
-var googleUserName = regexp.MustCompile(`^Google_(.+)$`)
 
 var _ airun.RankPart = (*Service)(nil)
 
@@ -168,11 +162,13 @@ func (s *Service) ModelEntry() airun.ModelEntry {
 	}
 }
 
-// subjectKey is HMAC-SHA256(secret, "google:" + the person's Google id): what counts a person's monthly runs across
-// account deletion. The provider id comes from the verified sign-in token (Claims.ExternalID), with the `Google_<id>`
-// user name as the fallback; the raw id is never stored or logged.
+// subjectKey is internal/subjectkey's key of the person: what counts a person's monthly runs across account deletion.
+// The provider id comes from the verified sign-in token (Claims.ExternalID), with the `Google_<id>` user name as the
+// fallback; the raw id is never stored or logged.
 func (s *Service) subjectKey(ctx context.Context, user airun.User) ([]byte, error) {
-	id := externalID(ctx, user)
+	identity, _ := auth.FromContext(ctx)
+
+	id := subjectkey.GoogleID(identity, user.Username)
 	if id == "" {
 		return nil, ErrNoSubject
 	}
@@ -186,27 +182,7 @@ func (s *Service) subjectKey(ctx context.Context, user airun.User) ([]byte, erro
 		return nil, ErrNoSubject
 	}
 
-	return SubjectKey(secret, id), nil
-}
-
-// SubjectKey makes the subject key from the secret and a provider id.
-func SubjectKey(secret, externalID string) []byte {
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(subjectPrefix + externalID))
-
-	return mac.Sum(nil)
-}
-
-func externalID(ctx context.Context, user airun.User) string {
-	if id, ok := auth.FromContext(ctx); ok && id.Method == auth.MethodSession && id.ExternalID != "" {
-		return id.ExternalID
-	}
-
-	if m := googleUserName.FindStringSubmatch(user.Username); m != nil {
-		return m[1]
-	}
-
-	return ""
+	return subjectkey.Key(secret, id), nil
 }
 
 func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

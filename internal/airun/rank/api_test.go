@@ -15,6 +15,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/subjectkey"
 )
 
 func (e *env) result(u user, id uuid.UUID) httpapi.AIRunResult {
@@ -366,7 +367,7 @@ func TestLedger_RowsKeepTheSubjectKeyAndNeverTheGoogleID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := rank.SubjectKey("fake-subject-secret", fakeGoogleID)
+	want := subjectkey.Key("fake-subject-secret", fakeGoogleID)
 	if string(key) != string(want) || len(key) != 32 {
 		t.Errorf("subject key = %x, want HMAC-SHA256 of google:<id> = %x", key, want)
 	}
@@ -380,7 +381,7 @@ func TestLedger_RowsKeepTheSubjectKeyAndNeverTheGoogleID(t *testing.T) {
 		t.Errorf("the Google id appears in the ledger: %d (%v)", leaked, err)
 	}
 
-	if string(rank.SubjectKey("another-secret", fakeGoogleID)) == string(key) {
+	if string(subjectkey.Key("another-secret", fakeGoogleID)) == string(key) {
 		t.Error("the key does not depend on the secret")
 	}
 }
@@ -409,7 +410,7 @@ func TestLedger_ACallWithNoRankingTakesTheKeyFromTheSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if string(key) != string(rank.SubjectKey("fake-subject-secret", fakeGoogleID)) || purpose != "cv_read" {
+	if string(key) != string(subjectkey.Key("fake-subject-secret", fakeGoogleID)) || purpose != "cv_read" {
 		t.Errorf("row = %x %s", key, purpose)
 	}
 
@@ -423,7 +424,7 @@ func TestLedger_ACallWithNoRankingTakesTheKeyFromTheSession(t *testing.T) {
 func TestPurge_ClearsTheKeyFromPastMonthsOnly(t *testing.T) {
 	e := newEnv(t)
 	u := e.readyUser(fakeGoogleID, false)
-	key := rank.SubjectKey("fake-subject-secret", fakeGoogleID)
+	key := subjectkey.Key("fake-subject-secret", fakeGoogleID)
 
 	if _, err := e.pool.Exec(context.Background(),
 		"INSERT INTO ai_usage (id, purpose, model, subject_key, created_at, succeeded) "+

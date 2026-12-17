@@ -10,6 +10,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/subjectkey"
 )
 
 // actionReset is the admin_audit action of a reset.
@@ -39,6 +40,13 @@ func (s *AdminUsers) Reset(ctx context.Context, actor auth.Identity, targetID uu
 
 	if err != nil {
 		return ResetResult{}, fmt.Errorf("reset: lock user: %w", err)
+	}
+
+	// The receipts come first: ResetUserData deletes the consents they are made from. The target's Google id is in
+	// the sign-in name stored at their own sign-in (the actor here is the admin, not the target).
+	if err = keepConsentReceipts(ctx, q, s.cfg.Log, s.cfg.SubjectSecret, locked.ID,
+		subjectkey.GoogleID(auth.Identity{}, locked.CognitoUsername.String)); err != nil {
+		return ResetResult{}, fmt.Errorf("reset: %w", err)
 	}
 
 	// added_jobs (F18) may only be named in 21_added_jobs.sql, so it is its own statement in the same transaction.

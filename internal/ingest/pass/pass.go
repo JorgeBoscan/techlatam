@@ -34,6 +34,12 @@ type Options struct {
 	// Only, when set, is the one source to collect: it must be an enabled configured source, and no other source's
 	// run record is touched. Empty is the daily pass over every enabled source.
 	Only string
+	// ReceiptRetentionDays is how long a consent receipt is kept (CONSENT_RECEIPT_RETENTION_DAYS); the pass purges the
+	// older ones at its end. Zero purges nothing: a caller that did not read the configuration must not purge all.
+	ReceiptRetentionDays int
+	// Now is the pass's clock, read once at the start; nil is time.Now. Only a test sets it, to fix the moment the
+	// receipt retention is measured from.
+	Now func() time.Time
 }
 
 // Event is what the ingest Lambda is invoked with. The daily EventBridge rule has no `input`, so it sends the default
@@ -69,6 +75,10 @@ func Run(ctx context.Context, pool *pgxpool.Pool, stdout io.Writer, opts Options
 	if err != nil {
 		return &StartupError{err}
 	}
+	if opts.Now != nil {
+		now := opts.Now().UTC()
+		deps.Now = func() time.Time { return now }
+	}
 	if err = checkOnly(opts.Only, deps.Limits); err != nil {
 		return &StartupError{err}
 	}
@@ -91,6 +101,8 @@ func Run(ctx context.Context, pool *pgxpool.Pool, stdout io.Writer, opts Options
 	) (ingest.ClosureStats, error) {
 		return ingest.CloseMissed(ctx, q, targets, now)
 	})
+
+	purgeReceipts(ctx, q, stdout, now, opts.ReceiptRetentionDays)
 
 	return errors.Join(runErr, closeErr)
 }

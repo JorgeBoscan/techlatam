@@ -44,6 +44,9 @@ const (
 // parameter store named by DATABASE_URL_PARAMETER (exactly one of the two).
 var requiredSettings = []string{config.DatabaseSource, "LOG_LEVEL"}
 
+// passRun is pass.Run; a test swaps it to see what run hands the pass.
+var passRun = pass.Run
+
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
 type parameterReader func(ctx context.Context, name string) (string, error)
 
@@ -119,7 +122,9 @@ func run(ctx context.Context, readParameter parameterReader, opts pass.Options) 
 	}
 	defer closePool()
 
-	return pass.Run(ctx, pool, os.Stdout, opts)
+	opts.ReceiptRetentionDays = cfg.ConsentReceiptRetentionDays
+
+	return passRun(ctx, pool, os.Stdout, opts)
 }
 
 // openPool opens the database. The error says only that the step failed and the error type (stepFailed): the text

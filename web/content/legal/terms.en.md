@@ -1,17 +1,17 @@
 ---
 title: Terms of use
-updated: "[PUBLICATION DATE]"
+updated: "2026-12-17"
 ---
 
 # techlatam terms of use
 
-**Last updated:** [PUBLICATION DATE]
+**Last updated:** 2026-12-17
 
 By creating an account or using techlatam (`techlatam.dev`, its API and its MCP server) you accept these terms. If you don't agree, don't use the service.
 
 ## 1. Who provides the service
 
-techlatam is a free personal project by **[FULL NAME]**, [CITY], Chile. Contact: **hola@techlatam.dev**.
+techlatam is a free personal project operated by **Jorge Boscan**, natural person, Chile. Contact: **hola@techlatam.dev**.
 
 ## 2. What it is and what it isn't
 
@@ -71,7 +71,7 @@ We may update these terms. If a change is meaningful, we'll tell you by email or
 
 ## 11. Governing law
 
-These terms are governed by the laws of Chile. Any dispute goes to the competent courts of [CITY], Chile, without affecting the rights the law gives you as a consumer.
+These terms are governed by the laws of Chile. Any dispute goes to the competent courts of Chile, without affecting the rights the law gives you as a consumer.
 
 ## 12. Contact
 

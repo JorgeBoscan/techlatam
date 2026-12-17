@@ -138,7 +138,7 @@ function LostWork({
   const shown = lines.filter(([, count]) => count > 0);
   if (shown.length === 0) return null;
   return (
-    <ul className="m-0 list-none p-0 text-[14px] leading-[1.6]">
+    <ul className="m-0 list-none p-0 text-[14px] leading-[1.6] text-muted">
       {shown.map(([key, count]) => (
         <li key={key}>{t(locale, "admin", key, { count })}</li>
       ))}

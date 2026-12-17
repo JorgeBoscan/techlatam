@@ -55,6 +55,8 @@ var expectedTables = []string{
 	"user_active_days", "ai_grants",
 	// M29 -- usage metrics: the channel of each active day (mission v1-24).
 	"user_channel_days",
+	// M31 -- pseudonymous consent receipts kept after account deletion or reset (mission v1-26).
+	"consent_receipts",
 }
 
 // columnInfo is one (table, column) pair from information_schema.

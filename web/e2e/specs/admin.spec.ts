@@ -57,6 +57,18 @@ test("the overview warns of a sign-up burst, with a link to today's new accounts
   await expectNoHorizontalPageScroll(page);
 });
 
+test("the overview's Disabled note keeps a readable width at 390 px, never a word per line", async ({ page }) => {
+  await openOverview(page, "disabled");
+  const note = page.getByText("Paused while the tenants' terms are reviewed.");
+  await expect(note).toBeVisible();
+  const box = await note.boundingBox();
+  if (!box) throw new Error("the note is not on the page");
+  // 10rem (160 px): at 390 the table scrolls inside its card instead of squeezing the note.
+  expect(box.width).toBeGreaterThanOrEqual(159);
+  expect(box.height).toBeLessThan(60);
+  await expectNoHorizontalPageScroll(page);
+});
+
 test("the overview shows no warning below the threshold", async ({ page }) => {
   await openOverview(page);
   await expect(page.getByTestId("signup-burst")).toHaveCount(0);

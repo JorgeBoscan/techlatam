@@ -46,10 +46,11 @@ func newBanRig(t *testing.T) *banRig {
 	r := newRig(t)
 	b := &banRig{rig: r, signer: &fakeSigner{}}
 	b.svc = NewAdminUsers(AdminUsersConfig{
-		Pool:   r.pool,
-		Admins: auth.NewEmailAdmins(adminEmail),
-		Signer: b.signer,
-		Log:    slog.New(slog.NewJSONHandler(r.logs, nil)),
+		Pool:          r.pool,
+		Admins:        auth.NewEmailAdmins(adminEmail),
+		Signer:        b.signer,
+		SubjectSecret: func(context.Context) (string, error) { return receiptSecret, nil },
+		Log:           slog.New(slog.NewJSONHandler(r.logs, nil)),
 	})
 
 	id := uuid.New()

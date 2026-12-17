@@ -10,7 +10,7 @@ import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import type { AIRunState } from "@/lib/queries/ai-run";
 
-import { focusClear } from "./ai-run-focus";
+import { FOCUS_MARGIN, focusClear } from "./ai-run-focus";
 import { dayOf, joinNames } from "./ai-run-format";
 
 const H2 = "m-0 font-display text-lg font-bold leading-[1.2] tracking-[-0.01em] text-text";
@@ -250,7 +250,12 @@ export function UploadCard({
         <FilePicker locale={locale} file={file} onPick={onFile} />
         <p className="m-0 text-[13px] leading-[1.6] text-muted">{t(locale, "ai-run", `upload.help${required}`)}</p>
         {error && (
-          <p ref={problem} tabIndex={-1} role="alert" className="m-0 text-sm text-danger outline-none">
+          <p
+            ref={problem}
+            tabIndex={-1}
+            role="alert"
+            className={`${FOCUS_MARGIN} m-0 text-sm text-danger outline-none`}
+          >
             {t(locale, "ai-run", error === "other" ? "upload.error" : `upload.${error}`)}
           </p>
         )}

@@ -110,6 +110,10 @@ export default defineConfig({
       // representative phone size so every other WP's spec runs against
       // a stable, documented viewport instead of each picking its own.
       name: "phone",
+      // A test that turns JavaScript off builds its own context and runs once, on the project of its width (v1-26
+      // FR-015): tagged `@js-off-phone` (the <noscript> nav row, phones only) it runs here, tagged `@js-off-desktop` on
+      // the desktop project.
+      grepInvert: /@js-off-desktop/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 390, height: 844 },
@@ -119,6 +123,7 @@ export default defineConfig({
     },
     {
       name: "desktop",
+      grepInvert: /@js-off-phone/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },

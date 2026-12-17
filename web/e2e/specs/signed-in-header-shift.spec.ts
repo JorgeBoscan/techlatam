@@ -2,7 +2,9 @@
 // resolves a session for a stored refresh token), Today, Settings and one public page are loaded with scripts arriving
 // late, so the server-rendered page is painted first and hydrates after; any layout shift whose moved nodes sit inside
 // the header is a header shift. Same measuring as public-shell.spec.ts's NFR-005 check, on the signed-in header.
-import { expect, test } from "@playwright/test";
+// v1-26 FR-014: a node React replaces at hydration produces no layout-shift entry, so the second test per page
+// measures the header's controls by box in the markup (before the scripts arrive) and after hydration.
+import { expect, type Page, test } from "@playwright/test";
 
 const PAGES = ["/en/today", "/en/settings", "/en/sources"];
 
@@ -58,3 +60,81 @@ for (const path of PAGES) {
     expect(shift.header, shift.headerSources.join("\n")).toBe(0);
   });
 }
+
+/** Every link and button of the header with a box, by its name, as `x, y, width, height`. */
+async function headerBoxes(page: Page): Promise<Map<string, number[]>> {
+  const found = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("header a, header button")).flatMap((control) => {
+      const box = control.getBoundingClientRect();
+      const name = control.getAttribute("aria-label") ?? control.textContent.trim();
+      return box.width === 0 || name === "" ? [] : [[name, [box.x, box.y, box.width, box.height]] as const];
+    }),
+  );
+  return new Map(found.map(([name, box]) => [name, [...box]]));
+}
+
+/** The controls (all, or the `only` names) the header has both in the markup and after hydration whose box moved by more than 1 px. */
+function moved(before: Map<string, number[]>, after: Map<string, number[]>, only?: readonly string[]): string[] {
+  return [...before].flatMap(([name, box]) => {
+    const now = after.get(name);
+    if (!now || (only && !only.includes(name))) return [];
+    return box.some((value, i) => Math.abs(value - (now.at(i) ?? 0)) > 1)
+      ? [`${name}: ${box.join(",")} -> ${now.join(",")}`]
+      : [];
+  });
+}
+
+/** Loads `path` signed in with scripts arriving late; the header's boxes in the markup, then after hydration. */
+async function loadBoxes(
+  page: Page,
+  path: string,
+): Promise<{ before: Map<string, number[]>; after: Map<string, number[]> }> {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("techlatam.refresh_token", "e2e-refresh-token");
+  });
+  await page.route("**/*.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  const before = await headerBoxes(page);
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator('header button[aria-label$="Account menu"]')).toHaveCount(1);
+  return { before, after: await headerBoxes(page) };
+}
+
+// The signed-in app pages (/en/today, /en/settings) have no header in the markup (it is built after sign-in is known),
+// so there is nothing to compare there: a full-set test on them would pass with zero boxes. Only a page whose markup
+// has a header (the public shell, signed out) is measured, and it must have controls to compare.
+// The public page's header is replaced by the signed-in one: its Language and theme controls move (32 px on desktop,
+// 84 px on the phone), which the layout-shift entries above cannot see. Known and accepted for now: aligning the two
+// headers is its own later piece of work (v1-27), so the full set is an expected failure here (it turns red when that
+// is fixed) and the test below holds the controls that must not move.
+const PAGES_WITH_MARKUP_HEADER = ["/en/sources"];
+
+for (const path of PAGES_WITH_MARKUP_HEADER) {
+  test(`signed in, ${path}: the header's controls keep their place from the markup to the hydrated page`, async ({
+    page,
+  }) => {
+    test.fail(
+      true,
+      "known: the signed-out markup header differs from the signed-in one (a later header-alignment fix)",
+    );
+    const { before, after } = await loadBoxes(page, path);
+    expect(before.has("techlatam home"), "the logo is in the markup").toBe(true);
+    expect(before.size, "controls compared").toBeGreaterThan(1);
+    expect(moved(before, after), "header controls that moved").toEqual([]);
+  });
+}
+
+test("signed in, /en/sources: the logo (and on a phone the menu button) keep their place from the markup to the hydrated page", async ({
+  page,
+}, testInfo) => {
+  const must = testInfo.project.name === "phone" ? ["techlatam home", "Open menu"] : ["techlatam home"];
+  const { before, after } = await loadBoxes(page, "/en/sources");
+  for (const name of must) {
+    expect(before.has(name), `${name} is in the markup`).toBe(true);
+    expect(after.has(name), `${name} is in the hydrated header`).toBe(true);
+  }
+  expect(moved(before, after, must), "controls that moved").toEqual([]);
+});

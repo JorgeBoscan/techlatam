@@ -1,7 +1,7 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useRef } from "react";
 
 import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { t } from "@/i18n/dictionaries";
@@ -18,6 +18,7 @@ import { sourceName, TD, TH } from "../admin-table";
 import { SourceFailuresDialog, useFailuresDialog } from "../source-failures-dialog";
 import { RerunDialog } from "./rerun-dialog";
 import { timeLeft } from "./time-left";
+import { useFocusFallback } from "./use-focus-fallback";
 import { type RerunFlow, useRerunFlow } from "./use-rerun-flow";
 
 /** What a row's last cell shows: nothing (a disabled source), a disabled button saying why, or Re-run. */
@@ -146,11 +147,19 @@ function SourcesList({ locale, data, flow, onFailures }: RowProps): ReactElement
     data.cooldown_hours > 0
       ? t(locale, "admin", "sources.cooldownNote", { hours: data.cooldown_hours })
       : t(locale, "admin", "sources.noCooldown");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focus = useFocusFallback(heading);
   return (
     <>
-      <div className={CARD}>
+      <div className={CARD} {...focus}>
         <div className="flex flex-col gap-2.5">
-          <h2 className={H2}>{t(locale, "admin", "ingestion.heading")}</h2>
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className={`${H2} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text`}
+          >
+            {t(locale, "admin", "ingestion.heading")}
+          </h2>
           <SourcesTable locale={locale} data={data} flow={flow} onFailures={onFailures} />
         </div>
       </div>

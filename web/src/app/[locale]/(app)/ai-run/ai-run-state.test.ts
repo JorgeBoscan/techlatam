@@ -103,6 +103,29 @@ describe("pageCards: the server's state decides the card", () => {
       false,
     ],
     ["eligible: the no-matches card with the upload (unchanged)", {}, "noMatches", true],
+    [
+      // PRD F12: the upload is offered only to an eligible account; the CV cooldown then closes it (no card change).
+      "eligible, in a CV cooldown: the no-matches card, no upload",
+      { cv: { next_upload_on: "2026-12-22" } },
+      "noMatches",
+      false,
+    ],
+    [
+      // PRD F12: whatever the missing condition (here not the profile or onboarding), not-yet and no upload.
+      "not eligible for the account age only: the not-yet card, no upload",
+      { eligibility: { eligible: false, missing: [{ condition: "account_age", have: 3, need: 7 }] } },
+      "notYet",
+      false,
+    ],
+    [
+      "not eligible, in a CV cooldown: the not-yet card, no upload",
+      {
+        eligibility: { eligible: false, missing: [{ condition: "active_days", have: 1, need: 2 }] },
+        cv: { next_upload_on: "2026-12-22" },
+      },
+      "notYet",
+      false,
+    ],
   ])("no_matches, %s", (_name, patch, card, upload) => {
     const cards = pageCards({ state: state({ state: "no_matches", ...patch }), now: NOW });
     expect(cards).toMatchObject({ cards: [card], showUpload: upload, fileRequired: upload, showConsent: upload });

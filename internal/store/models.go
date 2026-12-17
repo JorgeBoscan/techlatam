@@ -144,6 +144,22 @@ type Consent struct {
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
+// Proof of consent kept after an account is deleted or reset: one row per consents row, with the keyed hash of the Google id instead of the user. Kept for legal claims (GDPR 7(1), LGPD art. 8 par. 2, GDPR 17(3)(e)) for 3 years from kept_at, then purged by the ingest run. Holds no personal field and references no other table; a test pins its columns. Never returned by the API, never exported.
+type ConsentReceipt struct {
+	// HMAC-SHA256 of the Google id (internal/subjectkey); not reversible.
+	SubjectKey []byte `db:"subject_key" json:"subject_key"`
+	// Which secret made subject_key (16 hex characters); not the secret.
+	KeyFingerprint string `db:"key_fingerprint" json:"key_fingerprint"`
+	Purpose        string `db:"purpose" json:"purpose"`
+	TextVersion    string `db:"text_version" json:"text_version"`
+	// false = the consent was withdrawn.
+	Granted bool `db:"granted" json:"granted"`
+	// consents.created_at of the record this receipt keeps.
+	ConsentedAt pgtype.Timestamptz `db:"consented_at" json:"consented_at"`
+	// When the receipt was written (deletion or reset); the 3-year clock starts here.
+	KeptAt pgtype.Timestamptz `db:"kept_at" json:"kept_at"`
+}
+
 // Aggregates only, and PUBLIC (F19 country pages, ARCHITECTURE §12.2). This table has NO column capable of holding a job title, URL or summary — that absence is how "no job text on public pages" becomes a structural guarantee rather than a rendering convention. Do not add a column here that could hold job-shaped text.
 type CountryStat struct {
 	Date      pgtype.Date `db:"date" json:"date"`

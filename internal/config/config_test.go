@@ -1130,6 +1130,41 @@ func TestLoad_IDTokenTTL(t *testing.T) {
 	}
 }
 
+// The 3 years a consent receipt is kept is configuration (v1-26 FR-006): 1095 days unless set.
+func TestLoad_ConsentReceiptRetentionDays(t *testing.T) {
+	cases := []struct {
+		name, value string
+		want        int
+		wantErr     bool
+	}{
+		{"unset gives 3 years", "", 1095, false},
+		{"explicit", "730", 730, false},
+		{"one day", "1", 1, false},
+		{"zero", "0", 0, true},
+		{"negative", "-5", 0, true},
+		{"not a number", "forever", 0, true},
+		{"above ten years", "3651", 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validEnv()
+			if tc.value != "" {
+				m["CONSENT_RECEIPT_RETENTION_DAYS"] = tc.value
+			}
+			cfg, err := load(getenvFrom(m), alwaysExists)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "CONSENT_RECEIPT_RETENTION_DAYS") {
+					t.Fatalf("load() = %v, want an error naming CONSENT_RECEIPT_RETENTION_DAYS", err)
+				}
+				return
+			}
+			if err != nil || cfg.ConsentReceiptRetentionDays != tc.want {
+				t.Fatalf("load() = %v, %v; want %d days", cfg, err, tc.want)
+			}
+		})
+	}
+}
+
 // --- admin email suggestions (v0-25) ---
 
 func TestLoad_AdminSuggestLimitsDefaultAndAreBounded(t *testing.T) {

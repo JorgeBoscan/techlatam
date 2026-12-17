@@ -41,7 +41,8 @@ func newUsersAPI(t *testing.T, perMinute int) *usersAPI {
 	signer := &recordingSigner{}
 	svc := account.NewAdminUsers(account.AdminUsersConfig{
 		Pool: pool, Admins: auth.NewEmailAdmins(auth.DevAdminEmail), Signer: signer,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		SubjectSecret: func(context.Context) (string, error) { return receiptSecret, nil },
+		Log:           slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	srv := NewServer(
 		queries(pool),

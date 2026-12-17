@@ -70,7 +70,9 @@ type AdminUsersConfig struct {
 	// Admins is the same source the sign-in middleware uses, so "who is an admin" is decided in one place.
 	Admins auth.AdminSource
 	Signer IdentitySigner
-	Log    *slog.Logger
+	// SubjectSecret is Config.SubjectSecret: the reset keeps consent receipts with it.
+	SubjectSecret func(ctx context.Context) (string, error)
+	Log           *slog.Logger
 }
 
 // AdminUsers is what admins do with accounts: list, search by email, ban and unban. It returns emails, statuses,
