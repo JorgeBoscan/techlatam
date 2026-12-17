@@ -169,3 +169,28 @@ html.rv-ready [data-reveal="fade"]:not(.rv-in) {
 html:not([data-js]) .tl-needs-js {
   visibility: hidden;
 }
+
+/* v1-27: both public header variants are in the page as built, and theme-init.js marks <html data-session> before the
+   first paint when this browser holds a stored session: the signed-in header (and the phone tab bar) then show from the
+   first frame, the signed-out one otherwise, and with scripts off nothing is marked, so the signed-out one shows.
+   display: none keeps the other variant out of the accessibility tree too. usePublicSession removes the mark when the
+   session turns out expired (the one swap). */
+html[data-session] .tl-when-out {
+  display: none;
+}
+
+html:not([data-session]) .tl-when-in {
+  display: none;
+}
+
+/* The neutral avatar's profile icon (AccountMenu) gives way to the letter: from the first paint when theme-init.js set
+   data-initial, and in the markup once React renders the initial. */
+html[data-initial] .tl-avatar-icon {
+  display: none;
+}
+
+/* The avatar's letter before React knows it: theme-init.js puts the display hint's initial in --tl-initial, and an
+   empty avatar draws it. Without a hint the avatar shows the profile icon in the same circle (the same box). */
+.tl-avatar-initial:empty::before {
+  content: var(--tl-initial, "");
+}

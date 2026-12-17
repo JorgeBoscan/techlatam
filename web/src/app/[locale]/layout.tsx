@@ -56,7 +56,7 @@ export default async function LocaleLayout({
 }>): Promise<React.ReactElement> {
   const locale = requireLocale((await params).locale);
   return (
-    <html lang={localeToBcp47(locale)} className={fontVariableClasses}>
+    <html lang={localeToBcp47(locale)} className={fontVariableClasses} suppressHydrationWarning>
       <head>
         {/*
          * Plain synchronous <script src>, not `next/script`'s

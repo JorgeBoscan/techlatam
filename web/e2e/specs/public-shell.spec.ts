@@ -150,9 +150,13 @@ for (const path of ["/en", "/en/sources"]) {
           await page.goto(path);
           const parts = {
             logo: page.locator("header").getByRole("link", { name: "techlatam home" }),
-            theme: page.getByRole("button", { name: "Switch light or dark theme", includeHidden: true }),
+            // v1-27: the signed-in header is in the page too (hidden), so the includeHidden queries are scoped to the
+            // public header, the one a visitor with no session (or with JavaScript off) sees.
+            theme: page
+              .locator("header.tl-when-out")
+              .getByRole("button", { name: "Switch light or dark theme", includeHidden: true }),
             signIn: page.getByRole("link", { name: "Sign in" }),
-            menu: page.getByRole("button", { name: "Open menu", includeHidden: true }),
+            menu: page.locator("header.tl-when-out").getByRole("button", { name: "Open menu", includeHidden: true }),
           };
           // `includeHidden`: a hidden control is still in the page with a box, which is what is compared.
           const boxOf = async (part: typeof parts.logo) => part.boundingBox();

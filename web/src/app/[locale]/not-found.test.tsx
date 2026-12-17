@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type * as ApiClientModuleNs from "@/lib/api-client";
@@ -45,6 +45,12 @@ import NotFound from "./not-found";
  * value produces a genuinely different rendered locale, not the same
  * English text relabelled.
  */
+function pick(container: HTMLElement, selector: string): HTMLElement {
+  const found = container.querySelector<HTMLElement>(selector);
+  if (found === null) throw new Error(`nothing matches ${selector}`);
+  return found;
+}
+
 describe("NotFound", () => {
   it("renders the English 404 content for an /en path", () => {
     usePathname.mockReturnValue("/en/bogus");
@@ -98,24 +104,30 @@ describe("NotFound", () => {
     afterEach(() => {
       window.sessionStorage.clear();
       window.localStorage.clear();
+      document.documentElement.removeAttribute("data-session");
     });
 
-    it("signed in: the app header and tab bar, not the public Sign in link", async () => {
+    // v1-27: both headers are in the markup and CSS (keyed on <html data-session>) shows one; jsdom has no CSS.
+    it("signed in: the app header and tab bar are there, marked for the signed-in variant", async () => {
       window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stored");
       usePathname.mockReturnValue("/en/bogus");
-      render(<NotFound />);
-      const tabs = await screen.findByRole("navigation", { name: "Primary" });
+      const { container } = render(<NotFound />);
+      const app = pick(container, "header.tl-when-in");
+      const tabs = pick(container, ".tl-when-in nav[aria-label='Primary']");
       expect(within(tabs).getByRole("link", { name: "Today" }).getAttribute("href")).toBe("/en/today");
-      expect(screen.getByRole("button", { name: /^A/ }).textContent).toBe("A");
-      expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+      await waitFor(() => {
+        expect(within(app).getByRole("button", { name: /Account menu/ }).textContent).toBe("A");
+      });
+      expect(document.documentElement.hasAttribute("data-session")).toBe(true);
       screen.getByRole("heading", { name: "This page does not exist" });
     });
 
-    it("signed out: the public header with Sign in, no tab bar", () => {
+    it("signed out: the public header with Sign in is the visible one, and the page is not marked", () => {
       usePathname.mockReturnValue("/en/bogus");
-      render(<NotFound />);
-      expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/en/sign-in");
-      expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+      const { container } = render(<NotFound />);
+      const header = pick(container, "header.tl-when-out");
+      expect(within(header).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/en/sign-in");
+      expect(document.documentElement.hasAttribute("data-session")).toBe(false);
     });
   });
 });

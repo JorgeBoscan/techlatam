@@ -3,14 +3,14 @@
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-import { useAppSession } from "@/components/providers/session-provider";
+import { useAppSession } from "@/components/providers/session-context";
 import { LanguageSelect } from "@/components/shell/language-select";
 import { DRAWER_LINK_CLASS, ShellDrawer } from "@/components/shell/shell-drawer";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 
-import { initialOf } from "./account-menu";
+import { AvatarGlyph, sessionInitial } from "./account-menu";
 import { drawerMenuLinks } from "./nav-items";
 
 /**
@@ -44,7 +44,7 @@ export function MobileMenuPanel({
     >
       <div className="flex items-center gap-3 px-1 pt-1 pb-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft font-bold text-accent-text">
-          {initialOf(email)}
+          <AvatarGlyph initial={sessionInitial(session)} />
         </span>
         <span className="min-w-0 text-[13px] break-all text-muted">{email}</span>
       </div>

@@ -6,6 +6,9 @@
 // measures the header's controls by box in the markup (before the scripts arrive) and after hydration.
 import { expect, type Page, test } from "@playwright/test";
 
+// /en/today and /en/settings build their header after sign-in is known, so its arrival is no shift; the test still
+// fails when the header's controls move once it is on screen (v1-27: a 30 px shift of the logo or the account group
+// injected after the header appears failed both pages at both widths).
 const PAGES = ["/en/today", "/en/settings", "/en/sources"];
 
 interface HeaderShift {
@@ -39,9 +42,9 @@ for (const path of PAGES) {
           new PerformanceObserver((list) => {
             for (const entry of list.getEntries() as unknown as LayoutShiftEntry[]) {
               if (entry.hadRecentInput) continue;
-              const inHeader = entry.sources.filter(
-                (source) => source.node && document.querySelector("header")?.contains(source.node),
-              );
+              // The visible header: a public page carries both variants (v1-27), one of them display:none.
+              const header = Array.from(document.querySelectorAll("header")).find((h) => h.checkVisibility());
+              const inHeader = entry.sources.filter((source) => source.node && header?.contains(source.node));
               if (inHeader.length === 0) continue;
               (found as { header: number }).header += entry.value;
               for (const source of inHeader) {
@@ -106,23 +109,18 @@ async function loadBoxes(
 // The signed-in app pages (/en/today, /en/settings) have no header in the markup (it is built after sign-in is known),
 // so there is nothing to compare there: a full-set test on them would pass with zero boxes. Only a page whose markup
 // has a header (the public shell, signed out) is measured, and it must have controls to compare.
-// The public page's header is replaced by the signed-in one: its Language and theme controls move (32 px on desktop,
-// 84 px on the phone), which the layout-shift entries above cannot see. Known and accepted for now: aligning the two
-// headers is its own later piece of work (v1-27), so the full set is an expected failure here (it turns red when that
-// is fixed) and the test below holds the controls that must not move.
+// v1-27: a public page's markup carries both headers and shows the signed-in one from first paint, so the full set of
+// controls keeps its place (before v1-27 Language and theme moved 32 px on desktop, 84 px on the phone).
 const PAGES_WITH_MARKUP_HEADER = ["/en/sources"];
 
 for (const path of PAGES_WITH_MARKUP_HEADER) {
   test(`signed in, ${path}: the header's controls keep their place from the markup to the hydrated page`, async ({
     page,
   }) => {
-    test.fail(
-      true,
-      "known: the signed-out markup header differs from the signed-in one (a later header-alignment fix)",
-    );
     const { before, after } = await loadBoxes(page, path);
     expect(before.has("techlatam home"), "the logo is in the markup").toBe(true);
-    expect(before.size, "controls compared").toBeGreaterThan(1);
+    expect(before.size, "controls in the markup").toBeGreaterThan(1);
+    expect(after.size, "controls after hydration").toBeGreaterThan(1);
     expect(moved(before, after), "header controls that moved").toEqual([]);
   });
 }

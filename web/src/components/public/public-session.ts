@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { clearSessionHint, readSessionHint, type SessionHint, writeSessionHint } from "@/lib/auth/session-hint";
 import { hasStoredSession } from "@/lib/auth/stored-session";
@@ -25,6 +25,17 @@ export type PublicSessionState =
   | { readonly status: "checking" }
   | { readonly status: "in"; readonly session: HeaderSession };
 
+/**
+ * `<html data-session>`: set before first paint by theme-init.js (and by the layout effect below) for a browser that
+ * holds a stored session. While it is there CSS shows the signed-in header and hides the public one (`.tl-when-in` /
+ * `.tl-when-out`, globals.css); removing it, once the visitor is known to be signed out, swaps them.
+ */
+const SESSION_MARK = "data-session";
+
+function releaseSessionMark(): void {
+  document.documentElement.removeAttribute(SESSION_MARK);
+}
+
 function fromHint(hint: SessionHint): HeaderSession {
   return { id: "", email: "", role: hint.role, initial: hint.initial };
 }
@@ -35,22 +46,41 @@ function fromHint(hint: SessionHint): HeaderSession {
  * provider refuses, a 401, any other error, or a waitlisted account leaves the visitor signed out on this page; the
  * app pages handle those as they always do. The sign-in and API code loads only for such a tab.
  *
- * Header delay fix (2026-12-06): a display hint (session-hint.ts) shows the signed-in header at once, the header's
- * code starts downloading alongside the verify, and a failed verify removes the hint and shows the visitor signed out.
+ * Header delay fix (2026-12-06): a display hint (session-hint.ts) gives the signed-in header its avatar letter before
+ * the verify, and a failed verify removes the hint and shows the visitor signed out. v1-27: the signed-in header itself
+ * is in the page as built and CSS shows it from the first paint while `<html data-session>` is set (theme-init.js, from
+ * the stored token); this hook only feeds it the session, and removes the mark when the visitor is signed out.
  */
 export function usePublicSession(): PublicSessionState {
   const [state, setState] = useState<PublicSessionState>({ status: "out" });
+  // A language switch loads the other locale's <html>, which theme-init.js never marked (as with `data-js`, see
+  // ThemeKeeper): put the mark back before the page paints, so its first frame is the signed-in header. A stored
+  // session is the only mark; a display hint alone does not count. The effect below releases it again when the visitor
+  // turns out to be signed out.
+  useLayoutEffect(() => {
+    if (hasStoredSession()) document.documentElement.setAttribute(SESSION_MARK, "");
+  }, []);
   useEffect(() => {
-    if (!hasStoredSession()) return;
+    if (!hasStoredSession()) {
+      releaseSessionMark();
+      return;
+    }
     let live = true;
-    void import("./signed-in-chrome"); // the same chunk the lazy header uses, fetched in parallel with the verify
     const hint = readSessionHint();
     setState(hint === undefined ? { status: "checking" } : { status: "in", session: fromHint(hint) });
-    void readSession().then((session) => {
-      if (session === undefined) clearSessionHint();
-      else writeSessionHint(session);
+    const settle = (session: Session | undefined): void => {
+      if (session === undefined) {
+        clearSessionHint();
+        releaseSessionMark();
+      } else writeSessionHint(session);
       if (live) setState(session === undefined ? { status: "out" } : { status: "in", session });
-    });
+    };
+    // A read or a settle that throws leaves the visitor signed out, never stuck on the signed-in bar.
+    void readSession()
+      .then(settle)
+      .catch(() => {
+        settle(undefined);
+      });
     return () => {
       live = false;
     };

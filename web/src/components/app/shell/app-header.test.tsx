@@ -101,6 +101,43 @@ describe("AppHeader", () => {
   });
 });
 
+// v1-27: on a public page the header is in the markup for everyone and CSS shows it from the first paint, with the
+// avatar's letter drawn from `--tl-initial` while the avatar is empty (globals.css, `.tl-avatar-initial:empty`).
+describe("AppHeader on a public page", () => {
+  it("adds its className to the <header> and keeps the avatar's letter in an element CSS can draw into", () => {
+    render(
+      <SessionContext.Provider value={{ session: undefined, isLoading: true, error: undefined, signOut }}>
+        <AppHeader locale="en" menuOpen={false} onToggleMenu={vi.fn()} className="tl-when-in" />
+      </SessionContext.Provider>,
+    );
+    expect(screen.getByRole("banner").classList.contains("tl-when-in")).toBe(true);
+    const slot = screen.getByRole("button", { name: "Account menu" }).querySelector(".tl-avatar-initial");
+    expect(slot?.textContent).toBe(""); // empty: no text node, so :empty::before draws the hint's initial
+    // The neutral avatar: the profile icon in the same circle, until there is an initial (CSS hides it on a hint).
+    expect(screen.getByRole("button", { name: "Account menu" }).querySelectorAll(".tl-avatar-icon svg")).toHaveLength(
+      1,
+    );
+  });
+
+  it("with an initial, the slot holds it as text", () => {
+    render(
+      <SessionContext.Provider
+        value={{
+          session: { identity: { id: "", email: "", initial: "Z" }, role: "user" },
+          isLoading: false,
+          error: undefined,
+          signOut,
+        }}
+      >
+        <AppHeader locale="en" menuOpen={false} onToggleMenu={vi.fn()} />
+      </SessionContext.Provider>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Z — Account menu" }).querySelector(".tl-avatar-initial")?.textContent,
+    ).toBe("Z");
+  });
+});
+
 describe("MobileMenuPanel (the signed-in drawer)", () => {
   function renderPanel(onOpenChange = vi.fn()): void {
     render(

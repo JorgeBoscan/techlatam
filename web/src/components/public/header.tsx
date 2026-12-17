@@ -24,11 +24,11 @@ import { activeNavKey, DesktopNav, isLandingPath, navItems } from "./header-nav"
  */
 export function PublicHeader({
   locale,
-  pending = false,
+  className,
 }: {
   readonly locale: Locale;
-  /** While a stored session is read (SiteChrome): the logo stays, the links and buttons keep their room unseen. */
-  readonly pending?: boolean;
+  /** Added to the `<header>` (SiteChrome's `tl-when-out`, v1-27: the variant a session-less browser shows). */
+  readonly className?: string;
 }): React.ReactElement {
   const pathname = usePathname();
   const landing = isLandingPath(pathname, locale);
@@ -40,7 +40,7 @@ export function PublicHeader({
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-bg">
+    <header className={cn("sticky top-0 z-50 border-b border-border bg-bg", className)}>
       <ThemeKeeper />
       {/* Keyboard skip link (T032 edge case): the design has no skip link
           of its own, so this header adds one rather than leaving every
@@ -62,16 +62,10 @@ export function PublicHeader({
         )}
       >
         <Wordmark href={localePath(locale)} label={t(locale, "nav", "home")} />
-        <DesktopNav
-          locale={locale}
-          items={items}
-          activeKey={activeNavKey(pathname, locale)}
-          className={cn(bar.nav, pending && "invisible")}
-        />
+        <DesktopNav locale={locale} items={items} activeKey={activeNavKey(pathname, locale)} className={bar.nav} />
         <HeaderActions
           locale={locale}
           landing={landing}
-          pending={pending}
           menuOpen={menuOpen}
           onOpenMenu={() => {
             setMenuOpen((open) => !open);

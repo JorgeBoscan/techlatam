@@ -19,7 +19,7 @@ export const metadata: Metadata = {
  * `src/app/[locale]/layout.tsx` — Next supports multiple root layouts
  * via route groups precisely for this case (two trees that each need
  * their own `<html>`); the `(root)` group keeps the URL at `/` while
- * giving this tree its own `<html lang="en" className={fontVariableClasses}>`. A single shared
+ * giving this tree its own `<html lang="en" className={fontVariableClasses} suppressHydrationWarning>`. A single shared
  * `app/layout.tsx` above both trees was tried first and produces two
  * nested `<html>` tags in the exported HTML — invalid, and the browser
  * silently keeps only one — which is why this split exists.
@@ -30,7 +30,7 @@ export default function RootGroupLayout({
   children: React.ReactNode;
 }>): React.ReactElement {
   return (
-    <html lang="en" className={fontVariableClasses}>
+    <html lang="en" className={fontVariableClasses} suppressHydrationWarning>
       <head>
         {/* See src/app/[locale]/layout.tsx's comment: a plain tag, not next/script's beforeInteractive, keeps this script's CSP story to "script-src 'self'" with nothing inline. */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts -- deliberately synchronous/blocking: must finish before first paint. See [locale]/layout.tsx. */}

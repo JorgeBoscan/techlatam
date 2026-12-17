@@ -25,6 +25,7 @@ export function AppHeader({
   menuOpen,
   onToggleMenu,
   barClassName,
+  className,
 }: {
   readonly locale: Locale;
   readonly menuOpen: boolean;
@@ -35,12 +36,14 @@ export function AppHeader({
    * replaces the public one.
    */
   readonly barClassName?: string;
+  /** Added to the `<header>` (a public page's `tl-when-in`, v1-27: shown only when the browser holds a session). */
+  readonly className?: string;
 }): React.ReactElement {
   const pathname = usePathname();
   const items = navItems(locale);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-bg">
+    <header className={cn("sticky top-0 z-50 border-b border-border bg-bg", className)}>
       <ThemeKeeper />
       <div
         className={cn(

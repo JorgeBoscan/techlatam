@@ -87,20 +87,17 @@ export function HeaderActions({
   landing,
   menuOpen,
   onOpenMenu,
-  pending = false,
 }: {
   readonly locale: Locale;
   readonly landing: boolean;
   readonly menuOpen: boolean;
   readonly onOpenMenu: () => void;
-  /** Hidden but keeping their room while a stored session is read (SiteChrome). */
-  readonly pending?: boolean;
 }): React.ReactElement {
   const bar = landing ? BAR.landing : BAR.page;
   return (
     // gap-1.5 up to 360 px: Spanish "Iniciar sesión" makes the right-hand group 0.9 px too wide for a 360 px phone
     // (scrollWidth 361); 4 px less gap fits it. 361 px and wider, the design's 8 px gap.
-    <div className={cn("flex items-center gap-1.5 min-[361px]:gap-2", pending && "invisible")} aria-hidden={pending}>
+    <div className="flex items-center gap-1.5 min-[361px]:gap-2">
       {/* The button prerenders as it hydrates (LocaleMenu reads the query only on a click), so the bar is laid out once.
           With JavaScript off the button is hidden (visibility keeps its box, so the bar is the same) and the header's
           <noscript> carries the plain links (NFR-010). On a phone the language

@@ -215,8 +215,12 @@ test.describe("public drawer (phone)", () => {
     expect((await box(button)).width).toBe(44);
     await button.click();
     // Radix hides everything behind a modal from the accessibility tree, so
-    // the opener is found by its attribute, not by role.
-    await expect(page.locator('header button[aria-haspopup="dialog"]')).toHaveAttribute("aria-expanded", "true");
+    // the opener is found by its attribute, not by role; v1-27: in the public header, as the signed-in one (hidden)
+    // carries a menu button too.
+    await expect(page.locator('header.tl-when-out button[aria-haspopup="dialog"]')).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     const dialog = page.getByRole("dialog", { name: "Menu" });
     await expect(dialog).toBeVisible();
     const size = await box(dialog);

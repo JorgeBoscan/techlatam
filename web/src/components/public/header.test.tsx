@@ -296,6 +296,21 @@ describe("PublicHeader language control", () => {
   });
 });
 
+// v1-27: SiteChrome marks its public header `tl-when-out`, the variant CSS hides for a browser holding a session; the
+// waitlist, suspended and account-deleted pages render PublicHeader without a class and always show.
+describe("PublicHeader className", () => {
+  it("is added to the <header> and nowhere else", () => {
+    const { container } = render(<PublicHeader locale="en" className="tl-when-out" />);
+    expect(screen.getByRole("banner").classList.contains("tl-when-out")).toBe(true);
+    expect(container.querySelectorAll(".tl-when-out")).toHaveLength(1);
+  });
+
+  it("without it nothing is hidden by the session mark", () => {
+    const { container } = render(<PublicHeader locale="en" />);
+    expect(container.querySelector(".tl-when-out")).toBeNull();
+  });
+});
+
 // The no-JS control itself. With JavaScript off, `LocaleMenu` never
 // hydrates and the header's <noscript> links ARE the language control, so
 // they are tested directly: React renders nothing inside <noscript> in jsdom.

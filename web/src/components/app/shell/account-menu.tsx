@@ -1,7 +1,8 @@
 "use client";
 
-import { useAppSession } from "@/components/providers/session-provider";
+import { type AppSession, useAppSession } from "@/components/providers/session-context";
 import { nameWithVisibleText } from "@/components/shell/accessible-name";
+import { ProfileTabIcon } from "@/components/shell/icons";
 import { PopoverMenu } from "@/components/shell/popover-menu";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
@@ -20,6 +21,29 @@ export function initialOf(email: string | undefined): string {
   return (email ?? "").trim().charAt(0).toUpperCase();
 }
 
+/** The letter the avatars draw: the display hint's initial, else the email's first letter. */
+export function sessionInitial(session: AppSession | undefined): string {
+  return session?.identity.initial ?? initialOf(session?.identity.email);
+}
+
+/**
+ * What an avatar circle holds, in the bar and in the phone drawer: the letter, or the neutral avatar (the tab bar's
+ * profile icon) until there is one. CSS draws the hint's letter from the first paint (`html[data-initial]`) and hides
+ * the icon; React drops the icon once it renders the initial.
+ */
+export function AvatarGlyph({ initial }: { readonly initial: string }): React.ReactElement {
+  return (
+    <>
+      <span className="tl-avatar-initial">{initial}</span>
+      {initial === "" && (
+        <span className="tl-avatar-icon flex">
+          <ProfileTabIcon />
+        </span>
+      )}
+    </>
+  );
+}
+
 /**
  * The account menu (docs/design/pages/Today.dc.html): a 44 px round avatar
  * (`accentSoft` fill, `accentText` initial, 14/700) that opens a 260 px menu:
@@ -29,7 +53,7 @@ export function initialOf(email: string | undefined): string {
  */
 export function AccountMenu({ locale }: { readonly locale: Locale }): React.ReactElement {
   const { session, signOut } = useAppSession();
-  const initial = session?.identity.initial ?? initialOf(session?.identity.email);
+  const initial = sessionInitial(session);
   const label = nameWithVisibleText(initial, t(locale, "nav", "account.menuLabel"));
   return (
     <PopoverMenu
@@ -38,7 +62,7 @@ export function AccountMenu({ locale }: { readonly locale: Locale }): React.Reac
       panelLabel={t(locale, "nav", "account.accountLabel")}
       triggerClassName="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-text"
       panelClassName="absolute top-[54px] right-0 z-[60] w-[260px] rounded-[14px] border border-border bg-surface p-1.5 shadow-menu"
-      triggerContent={initial}
+      triggerContent={<AvatarGlyph initial={initial} />}
     >
       {() => (
         <>

@@ -40,7 +40,7 @@ import NotFound from "./[locale]/not-found";
 
 export default function GlobalNotFound(): React.ReactElement {
   return (
-    <html lang={localeToBcp47(DEFAULT_LOCALE)}>
+    <html lang={localeToBcp47(DEFAULT_LOCALE)} suppressHydrationWarning>
       <head>
         {/* See (root)/layout.tsx and [locale]/layout.tsx's comments: a plain tag, not next/script's beforeInteractive, keeps this script's CSP story to "script-src 'self'" with nothing inline. */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts -- deliberately synchronous/blocking: must finish before first paint. See (root)/layout.tsx. */}
