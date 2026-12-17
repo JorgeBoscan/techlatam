@@ -1,7 +1,10 @@
 import type { ReactElement, ReactNode } from "react";
 
+import { LoadingBody } from "@/components/app/shell/page-loading";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
+
+import { H1 } from "./admin-card";
 
 type AdminPage = "overview" | "users" | "sources" | "reports" | "reviews";
 
@@ -62,5 +65,26 @@ export function AdminFrame({
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">{children}</div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The admin shell while the session (or the second factor) is still being read (v1-28): the menu with the current page
+ * marked, its title and the loading line in the content column, so the first paint is the settled layout. No admin
+ * data, no admin page: those mount only once the server has said who this is.
+ */
+export function AdminLoading({
+  locale,
+  pathname,
+}: {
+  readonly locale: Locale;
+  readonly pathname: string;
+}): ReactElement {
+  const here = pathname.replace(/\/$/, "");
+  const found = PAGES.find(({ path }) => here === `${localePath(locale)}${path}`);
+  return (
+    <AdminFrame locale={locale} {...(found ? { current: found.page } : {})}>
+      <LoadingBody locale={locale} title={found ? t(locale, "admin", found.label) : undefined} titleClassName={H1} />
+    </AdminFrame>
   );
 }

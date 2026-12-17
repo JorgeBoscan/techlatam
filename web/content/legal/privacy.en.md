@@ -110,4 +110,4 @@ The service is for people 18 and over.
 
 ## 12. Changes
 
-If we change this policy in a meaningful way, we'll tell you by email or on the website before the change applies, and ask for your consent again where needed.
+If we change this policy in a meaningful way, we'll tell you on the website before the change applies, and ask for your consent again where needed.

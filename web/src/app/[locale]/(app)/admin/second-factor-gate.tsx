@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { usePathname } from "next/navigation";
 import {
   type ReactElement,
   type ReactNode,
@@ -24,7 +25,7 @@ import { useSession } from "@/lib/queries/me";
 import type { components } from "@/types/api";
 
 import { CARD, H1 } from "./admin-card";
-import { AdminFrame } from "./admin-frame";
+import { AdminFrame, AdminLoading } from "./admin-frame";
 import { QrCode } from "./qr-code";
 
 type Factor = components["schemas"]["AdminSecondFactor"];
@@ -328,8 +329,9 @@ export function SecondFactorArea({
 }: {
   readonly locale: Locale;
   readonly children: ReactNode;
-}): ReactElement | null {
+}): ReactElement {
   const session = useSession();
+  const pathname = usePathname();
   const client = useQueryClient();
   const refresh = useCallback(() => client.invalidateQueries({ queryKey: keys.me.session() }), [client]);
 
@@ -347,7 +349,8 @@ export function SecondFactorArea({
     };
   }, [client, refresh]);
 
-  if (session.isPending) return null;
+  // The frame and a loading line, never the page: nothing admin mounts until the server has said who this is.
+  if (session.isPending) return <AdminLoading locale={locale} pathname={pathname} />;
   const me = session.data;
   if (me && me.role !== "admin") return <>{children}</>;
   const factor = me?.admin_second_factor;

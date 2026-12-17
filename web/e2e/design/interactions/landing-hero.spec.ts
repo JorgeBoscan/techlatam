@@ -56,6 +56,35 @@ const globeIsAlive = (page: Page): Promise<boolean> =>
       return gl !== null && !gl.isContextLost();
     });
 
+/**
+ * A box once it has stopped moving: the same box on three reads, with the page clock run 100 ms before each. The stage
+ * fades and scales in (the reveal, landing-reveal) once the page's frames run, and the page clock is paused, so a box
+ * read straight after the page shows is the hidden state (the stage 2% smaller) or the final one, depending on how
+ * far the reveal has got under load (v1-28).
+ */
+async function settledBox(
+  page: Page,
+  locator: Locator,
+): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  let last = "";
+  let same = 0;
+  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(100);
+        box = await locator.boundingBox();
+        const key = JSON.stringify(box);
+        same = key === last ? same + 1 : 0;
+        last = key;
+        return same;
+      },
+      { timeout: 15_000, intervals: [50] },
+    )
+    .toBeGreaterThanOrEqual(3);
+  return box;
+}
+
 async function open(page: Page): Promise<void> {
   // The clock is paused before the page loads, so every scene starts at its first second.
   // A paused clock also freezes requestAnimationFrame, so the hero's stage may sit at opacity 0 until the clock runs.
@@ -264,8 +293,8 @@ test("the layout follows the source: h1 size and tracking, order, grid, 44 px co
   expect(style.size).toBeCloseTo(width <= 640 ? Math.max(38, Math.min(46, width * 0.09)) : 60, 0);
   expect(style.spacing).toBeCloseTo(-0.03 * style.size, 1);
   expect(style.line).toBeCloseTo(1.02 * style.size, 0);
-  const stageBox = await stage(page).boundingBox();
-  const h1Box = await h1.boundingBox();
+  const stageBox = await settledBox(page, stage(page));
+  const h1Box = await settledBox(page, h1);
   if (stageBox === null || h1Box === null) {
     throw new Error("hero not laid out");
   }

@@ -90,6 +90,7 @@
     "running": {
       "label": "En curso",
       "title": "Leyendo tu CV y ordenando tus coincidencias…",
+      "titleNoCv": "Ordenando tus coincidencias…",
       "body": "Tarda hasta un minuto. Puedes salir de esta página."
     },
     "unavailable": {

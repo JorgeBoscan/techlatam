@@ -67,7 +67,7 @@ Como tratamos os seus dados está explicado na [Política de privacidade](/pt/pr
 
 ## 10. Alterações
 
-Podemos atualizar estes termos. Se uma mudança for relevante, avisaremos você por e-mail ou no site antes que ela se aplique. Se você continuar usando o serviço depois disso, estará aceitando os novos termos.
+Podemos atualizar estes termos. Se uma mudança for relevante, avisaremos você no site antes que ela se aplique. Se você continuar usando o serviço depois disso, estará aceitando os novos termos.
 
 ## 11. Lei aplicável
 

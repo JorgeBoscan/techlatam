@@ -90,6 +90,7 @@
     "running": {
       "label": "Running",
       "title": "Reading your CV and ranking your matches…",
+      "titleNoCv": "Ranking your matches…",
       "body": "This takes up to a minute. You can leave this page."
     },
     "unavailable": {

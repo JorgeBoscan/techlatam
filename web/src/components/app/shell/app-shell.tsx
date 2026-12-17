@@ -4,10 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { AdminLoading } from "@/app/[locale]/(app)/admin/admin-frame";
 import { signInLanding, stepPath, todayPath } from "@/components/app/forms/onboarding-steps";
 import { useAppSession } from "@/components/providers/session-provider";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { PublicFooter } from "@/components/public/footer";
+import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
@@ -18,6 +20,8 @@ import { AppHeader } from "./app-header";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { DevRoleSwitch } from "./dev-role-switch";
 import { MobileMenuPanel } from "./mobile-menu-panel";
+import { routeTitle } from "./nav-items";
+import { ConnectLoading, PageLoading, TodayLoading } from "./page-loading";
 
 /**
  * The signed-in route guard (T062). **This is a user-experience
@@ -67,13 +71,37 @@ function useMaintenanceRedirect(locale: Locale): void {
   }, [client, locale]);
 }
 
+/** The routes under `/admin` paint the admin menu around their loading line, as the settled page has it. */
+function isAdminRoute(pathname: string, locale: Locale): boolean {
+  const admin = `${localePath(locale)}/admin`;
+  return pathname === admin || pathname.startsWith(`${admin}/`);
+}
+
+/** The content area while the session loads: never an empty area, never anything from the session (v1-28). */
+function Waiting({ locale, pathname }: { readonly locale: Locale; readonly pathname: string }): React.ReactElement {
+  if (isAdminRoute(pathname, locale)) return <AdminLoading locale={locale} pathname={pathname} />;
+  const title = routeTitle(locale, pathname);
+  const root = localePath(locale);
+  const here = pathname.replace(/\/$/, "");
+  // Today and Connect have a side column: their loading frames keep it, so the title does not move when the page shows.
+  if (title !== undefined && here === `${root}/today`) return <TodayLoading locale={locale} title={title} />;
+  if (title !== undefined && here === `${root}/connect`) return <ConnectLoading locale={locale} title={title} />;
+  return <PageLoading locale={locale} title={title} />;
+}
+
+/**
+ * v1-28: the frame (header, footer, tab bar) is painted from the first frame, in the markup as built, and only the
+ * content area waits for `GET /v1/me`: a route's page mounts, and fetches, only once the session is confirmed. On a 401
+ * the frame stays up while the redirect is in flight, with no page and nothing from the session; a browser with no
+ * stored session (`data-session`, theme-init.js) shows nothing until the session answers, as before (`tl-when-in`).
+ */
 function SignedInGate({
   locale,
   children,
 }: {
   readonly locale: Locale;
   readonly children: React.ReactNode;
-}): React.ReactElement | null {
+}): React.ReactElement {
   const { session, isLoading, error } = useAppSession();
   const pathname = usePathname();
   useMaintenanceRedirect(locale);
@@ -86,15 +114,7 @@ function SignedInGate({
     }
   }, [isLoading, error, locale, pathname]);
 
-  if (isLoading || error?.status === 401) {
-    // Renders nothing user-specific while the session resolves, and
-    // nothing at all while the redirect above is in flight (T059/T062
-    // edge case: no flash of a signed-out layout, no page-wide spinner
-    // either — an empty shell for a moment is less disruptive).
-    return null;
-  }
-
-  if (error) {
+  if (error && error.status !== 401) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-bg p-8 text-center text-text">
         <h1 className="font-display text-xl font-bold">{t(locale, "account", "sessionError.heading")}</h1>
@@ -103,11 +123,19 @@ function SignedInGate({
     );
   }
 
-  if (!session) {
-    return null;
-  }
-
-  return <SignInLanding locale={locale}>{children}</SignInLanding>;
+  const waiting = <Waiting locale={locale} pathname={pathname} />;
+  const settled = !isLoading && !error && session !== undefined;
+  return (
+    <Frame locale={locale} settled={settled}>
+      {settled ? (
+        <SignInLanding locale={locale} waiting={waiting}>
+          {children}
+        </SignInLanding>
+      ) : (
+        waiting
+      )}
+    </Frame>
+  );
 }
 
 /**
@@ -118,17 +146,19 @@ function SignedInGate({
  */
 function SignInLanding({
   locale,
+  waiting,
   children,
 }: {
   readonly locale: Locale;
+  readonly waiting: React.ReactNode;
   readonly children: React.ReactNode;
-}): React.ReactElement | null {
+}): React.ReactElement {
   const onboarding = useSession().data?.onboarding;
   const profile = useProfile();
   // Which step is first incomplete needs the stored profile, but only for an account that is not complete yet.
   const waitingForProfile = onboarding?.profile_complete === false && profile.isLoading;
   const pathname = usePathname();
-  // While a fresh sign-in's mark is pending, show nothing, so Today never flashes before the redirect.
+  // While a fresh sign-in's mark is pending, show the loading line, so Today never flashes before the redirect.
   const [deciding, setDeciding] = useState(hasSignedInMark);
 
   useEffect(() => {
@@ -141,7 +171,7 @@ function SignInLanding({
     setDeciding(false);
   }, [onboarding, waitingForProfile, profile.data, pathname, locale]);
 
-  return deciding ? null : <>{children}</>;
+  return <>{deciding ? waiting : children}</>;
 }
 
 // The design shows the footer under the page on a phone everywhere except Today
@@ -159,6 +189,42 @@ function hasPhoneFooter(pathname: string, locale: Locale): boolean {
  * slot (FR-041) immediately under the header. Nested pages render their own
  * trail into `Breadcrumbs`; an empty trail renders nothing.
  */
+function Frame({
+  locale,
+  settled,
+  children,
+}: {
+  readonly locale: Locale;
+  /** The session is confirmed: until then a browser with no stored session (no `data-session`) is shown nothing. */
+  readonly settled: boolean;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <div className={cn("flex min-h-screen flex-col bg-bg text-text", !settled && "tl-when-in")}>
+      <AppHeader
+        locale={locale}
+        menuOpen={menuOpen}
+        onToggleMenu={() => {
+          setMenuOpen((open) => !open);
+        }}
+      />
+      <Breadcrumbs locale={locale} trail={[]} />
+      <main id="main-content" className="flex-1">
+        {children}
+      </main>
+      <div className={hasPhoneFooter(pathname, locale) ? "mt-auto" : "mt-auto hidden min-[641px]:block"}>
+        <PublicFooter locale={locale} />
+      </div>
+      <BottomTabBar locale={locale} />
+      <MobileMenuPanel locale={locale} open={menuOpen} onOpenChange={setMenuOpen} />
+      <DevRoleSwitch locale={locale} />
+    </div>
+  );
+}
+
 export function AppShell({
   locale,
   children,
@@ -166,30 +232,5 @@ export function AppShell({
   readonly locale: Locale;
   readonly children: React.ReactNode;
 }): React.ReactElement {
-  const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  return (
-    <SignedInGate locale={locale}>
-      <div className="flex min-h-screen flex-col bg-bg text-text">
-        <AppHeader
-          locale={locale}
-          menuOpen={menuOpen}
-          onToggleMenu={() => {
-            setMenuOpen((open) => !open);
-          }}
-        />
-        <Breadcrumbs locale={locale} trail={[]} />
-        <main id="main-content" className="flex-1">
-          {children}
-        </main>
-        <div className={hasPhoneFooter(pathname, locale) ? "mt-auto" : "mt-auto hidden min-[641px]:block"}>
-          <PublicFooter locale={locale} />
-        </div>
-        <BottomTabBar locale={locale} />
-        <MobileMenuPanel locale={locale} open={menuOpen} onOpenChange={setMenuOpen} />
-        <DevRoleSwitch locale={locale} />
-      </div>
-    </SignedInGate>
-  );
+  return <SignedInGate locale={locale}>{children}</SignedInGate>;
 }

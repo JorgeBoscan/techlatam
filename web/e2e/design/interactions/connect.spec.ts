@@ -14,6 +14,8 @@ const SECTIONS = [
 
 test.beforeEach(async ({ page }) => {
   await page.goto(CONNECT_ROUTE);
+  // The page while the session loads has its own heading (v1-28): read the page once it has settled.
+  await expect(page.getByTestId("token-create-trigger")).toBeVisible();
 });
 
 test("the docs nav lists the five sections and each link jumps to its own", async ({ page }) => {

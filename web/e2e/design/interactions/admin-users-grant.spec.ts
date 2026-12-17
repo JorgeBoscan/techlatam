@@ -7,15 +7,31 @@ import { expect, type Page, test } from "@playwright/test";
 // rows leave to the visitor. So the full count is read after scrolling to the end, not when the table first shows.
 const ALL_ROWS = 13;
 
-async function showAllRows(page: Page): Promise<void> {
+/**
+ * Waits until the table has exactly `expected` rows and has kept that count on three reads in a row, 150 ms apart. A
+ * filter or the next page reloads the list, and under load the old rows, a gap and the new rows each last a while, so
+ * the first read that matches says nothing about where the list ends up (v1-28).
+ */
+async function expectSettledRows(page: Page, expected: number, scrollToEnd = false): Promise<void> {
+  let same = 0;
   await expect
-    .poll(async () => {
-      await page.evaluate(() => {
-        window.scrollTo(0, document.documentElement.scrollHeight);
-      });
-      return page.getByRole("row").count();
-    })
-    .toBe(ALL_ROWS);
+    .poll(
+      async () => {
+        if (scrollToEnd) {
+          await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+          });
+        }
+        same = (await page.getByRole("row").count()) === expected ? same + 1 : 0;
+        return same;
+      },
+      { message: `${String(expected)} rows, kept`, timeout: 20_000, intervals: [150] },
+    )
+    .toBeGreaterThanOrEqual(3);
+}
+
+async function showAllRows(page: Page): Promise<void> {
+  await expectSettledRows(page, ALL_ROWS, true);
 }
 
 async function open(page: Page): Promise<void> {
@@ -31,7 +47,7 @@ test.describe("admin users grant", () => {
     await open(page);
     await showAllRows(page);
     await page.getByRole("button", { name: "Created today" }).click();
-    await expect(page.getByRole("row")).toHaveCount(3);
+    await expectSettledRows(page, 3); // the header row and two accounts
     await page.getByRole("button", { name: "Created today" }).click();
     await showAllRows(page);
   });

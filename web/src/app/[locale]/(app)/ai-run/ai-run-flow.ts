@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { aiRunKeys, useReadCv, useStartRun } from "@/lib/queries/ai-run";
@@ -22,6 +22,15 @@ function outcomeOf(error: unknown): Outcome {
   return refusal.kind === "file" ? { file: refusal.error } : { other: true };
 }
 
+/** What a failed run leaves: a refusal for the gate or the cap carries no numbers, so the state is read again for them. */
+function refused(error: unknown, queryClient: QueryClient): Outcome {
+  const next = outcomeOf(error);
+  if (next.card === "notYet" || next.card === "tryTomorrow") {
+    void queryClient.invalidateQueries({ queryKey: aiRunKeys.state() });
+  }
+  return next;
+}
+
 /**
  * Running the month's ranking: read the CV if one was chosen, then start the run. The server decides every refusal; this
  * only keeps what it said (`outcome`) until the person tries again. The contact details in the CV's answer never get
@@ -33,6 +42,8 @@ export function useRunFlow(): {
   busy: boolean;
   /** Which of this visit's requests is in flight: the CV read, then the start (the progress tracker's steps). */
   phase: RunPhase | undefined;
+  /** This page read a file for the run it follows (v1-28): only then does the tracker have a "Reading CV" step. Nothing is stored. */
+  readFile: boolean;
   /** The CV the person chose: kept here, above the upload card (which unmounts while the CV is read), until it is read. */
   file: File | undefined;
   setFile: (file: File | undefined) => void;
@@ -42,12 +53,14 @@ export function useRunFlow(): {
   const [outcome, setOutcome] = useState<Outcome>({});
   const [phase, setPhase] = useState<RunPhase | undefined>(undefined);
   const [file, setFile] = useState<File | undefined>(undefined);
+  const [readFile, setReadFile] = useState(false);
   const queryClient = useQueryClient();
   const readCv = useReadCv();
   const start = useStartRun();
 
   async function run(chosen: File | undefined): Promise<void> {
     setOutcome({});
+    setReadFile(chosen !== undefined);
     try {
       if (chosen) {
         setPhase("reading");
@@ -57,12 +70,7 @@ export function useRunFlow(): {
       setPhase("starting");
       await start.mutateAsync();
     } catch (error) {
-      const next = outcomeOf(error);
-      setOutcome(next);
-      // A refusal for the gate or the cap carries no numbers: read the state again for what is missing and until when.
-      if (next.card === "notYet" || next.card === "tryTomorrow") {
-        void queryClient.invalidateQueries({ queryKey: aiRunKeys.state() });
-      }
+      setOutcome(refused(error, queryClient));
     } finally {
       setPhase(undefined);
     }
@@ -75,6 +83,7 @@ export function useRunFlow(): {
     },
     busy: readCv.isPending || start.isPending,
     phase,
+    readFile,
     file,
     setFile,
     rankingId: start.data,

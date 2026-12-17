@@ -331,16 +331,37 @@ describe("pageCards: the run in flight and the Finished hold", () => {
 
 describe("progressSteps: the tracker follows real signals only", () => {
   it.each<[string, Parameters<typeof progressSteps>[0], ReturnType<typeof progressSteps>]>([
-    ["the CV read in flight", { phase: "reading", stateRunning: false }, { reading: "active", ranking: "pending" }],
     [
-      "a run without a file (start pending)",
-      { phase: "starting", stateRunning: false },
+      "the CV read in flight",
+      { phase: "reading", stateRunning: false, readCv: true },
+      { reading: "active", ranking: "pending" },
+    ],
+    [
+      "a file was read, the start pending",
+      { phase: "starting", stateRunning: false, readCv: true },
       { reading: "done", ranking: "active" },
     ],
-    ["the ranking running", { rankingStatus: "running", stateRunning: true }, { reading: "done", ranking: "active" }],
-    ["a reload mid-run (state running, nothing local)", { stateRunning: true }, { reading: "done", ranking: "active" }],
-    ["the ranking done", { rankingStatus: "done", stateRunning: true }, { reading: "done", ranking: "done" }],
-    ["nothing happening", { stateRunning: false }, { reading: "pending", ranking: "pending" }],
+    [
+      "a file was read, the ranking running",
+      { rankingStatus: "running", stateRunning: true, readCv: true },
+      { reading: "done", ranking: "active" },
+    ],
+    [
+      "a file was read, the ranking done",
+      { rankingStatus: "done", stateRunning: true, readCv: true },
+      { reading: "done", ranking: "done" },
+    ],
+    [
+      "a file was chosen, nothing yet",
+      { stateRunning: false, readCv: true },
+      { reading: "pending", ranking: "pending" },
+    ],
+    // v1-28: no file read on this page means no "Reading CV" step at all.
+    ["a run without a file (start pending)", { phase: "starting", stateRunning: false }, { ranking: "active" }],
+    ["the ranking running, no file", { rankingStatus: "running", stateRunning: true }, { ranking: "active" }],
+    ["a reload mid-run (state running, nothing local)", { stateRunning: true }, { ranking: "active" }],
+    ["the ranking done, no file", { rankingStatus: "done", stateRunning: true }, { ranking: "done" }],
+    ["nothing happening", { stateRunning: false }, { ranking: "pending" }],
   ])("%s", (_name, input, expected) => {
     expect(progressSteps(input)).toEqual(expected);
   });

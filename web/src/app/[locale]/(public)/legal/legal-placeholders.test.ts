@@ -36,4 +36,20 @@ describe("legal content", () => {
     expect("[Privacy policy](/en/privacy) [x] [ok]".match(placeholder)).toBeNull();
     expect("[DATA DE PUBLICAÇÃO]".match(placeholder)).not.toBeNull();
   });
+
+  // v1-28 FR-004: the "Changes" section (privacy 12, terms 10) promises a notice on the website only: we send no email.
+  it.each([
+    ["privacy.en.md", /email/i],
+    ["privacy.es.md", /correo/i],
+    ["privacy.pt.md", /e-?mail/i],
+    ["terms.en.md", /email/i],
+    ["terms.es.md", /correo/i],
+    ["terms.pt.md", /e-?mail/i],
+  ])("%s: the Changes section does not promise an email", (file, email) => {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the fixed content directory, not input
+    const text = readFileSync(path.join(dir, file), "utf8");
+    const section = /^## \d+\. (?:Changes|Cambios|Alterações)\n([\s\S]*?)(?=\n## |(?![\s\S]))/m.exec(text)?.[1] ?? "";
+    expect(section.trim(), `${file} has a Changes section`).not.toBe("");
+    expect(section).not.toMatch(email);
+  });
 });

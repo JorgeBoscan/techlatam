@@ -81,6 +81,7 @@ describe("the tracker follows the real requests", () => {
 
     await screen.findByTestId("ai-run-progress");
     expect([step("Reading CV"), step("Ranking matches")]).toEqual(["active", "pending"]);
+    expect(runningCard()?.textContent).toContain("Reading your CV and ranking your matches…");
     expect(screen.queryByTestId("ai-run-upload")).toBeNull();
 
     await advance(4100); // the CV is read, the run starts
@@ -107,18 +108,25 @@ describe("the tracker follows the real requests", () => {
     expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
   });
 
-  it("a run without a file starts at Ranking matches, with Reading CV already done", async () => {
+  // v1-28 FR-003: with no CV read on this page the tracker has the ranking step alone, and the title does not name a CV.
+  it("a run without a file shows only Ranking matches, with a title that names no CV", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
     renderPage("available");
     await user.click(await screen.findByRole("button", { name: "Run this month's AI ranking" }));
-    await screen.findByTestId("ai-run-progress");
-    expect([step("Reading CV"), step("Ranking matches")]).toEqual(["done", "active"]);
+    const tracker = await screen.findByTestId("ai-run-progress");
+    expect(step("Ranking matches")).toBe("active");
+    expect(within(tracker).queryByText("Reading CV")).toBeNull();
+    expect(within(tracker).getAllByRole("listitem")).toHaveLength(1);
+    expect(runningCard()?.textContent).toContain("Ranking your matches…");
+    expect(runningCard()?.textContent).not.toMatch(/CV/);
+    expect(within(tracker).getByRole("status").textContent).toBe("Ranking your matches…");
   });
 
-  it("a reload mid-run shows Ranking matches active and Reading CV done, never an empty tracker, then finishes", async () => {
+  it("a reload mid-run shows Ranking matches alone, never an empty tracker, then finishes", async () => {
     renderPage("runningEnds");
-    await screen.findByTestId("ai-run-progress");
-    expect([step("Reading CV"), step("Ranking matches")]).toEqual(["done", "active"]);
+    const tracker = await screen.findByTestId("ai-run-progress");
+    expect(step("Ranking matches")).toBe("active");
+    expect(within(tracker).queryByText("Reading CV")).toBeNull();
 
     await untilFinished(); // the first poll said running, the second one (3 s later) says done
     await advance(FINISHED_HOLD_MS + FADE_MS + 100);

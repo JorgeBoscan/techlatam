@@ -168,7 +168,7 @@ describe("every state the server reports shows its card", () => {
     ["paused", "Monthly AI budget spent", "AI features are paused until next month"],
     ["cooldown", "CV upload not available yet", "You can upload a new CV on "],
     ["correction", "Correction window open", "Check what we read from your CV"],
-    ["running", "Running", "Reading your CV and ranking your matches…"],
+    ["running", "Running", "Ranking your matches…"],
     ["unavailable", "Unavailable", "AI is unavailable right now, try again later"],
     ["noMatches", "No matches yet", "No matches to rank yet"],
     ["failed", "Something went wrong", "We couldn't finish your ranking"],
@@ -188,10 +188,27 @@ describe("every state the server reports shows its card", () => {
     expect((await screen.findByRole("link", { name })).getAttribute("href")).toBe(href);
   });
 
-  it("the running card has the progress tracker (a reload mid-run: Ranking matches active) and no upload card", async () => {
+  // v1-28 FR-003: a running card with no CV read on this page is titled without the CV, in each language.
+  it.each([
+    ["en", "Ranking your matches…", "Reading CV"],
+    ["es", "Ordenando tus coincidencias…", "Leyendo el CV"],
+    ["pt", "Ordenando suas correspondências…", "Lendo o currículo"],
+  ] as const)("the running card, %s: a title with no CV and no reading step", async (locale, title, reading) => {
+    setMockAiRunScenario("running");
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AiRunView locale={locale} />
+      </QueryClientProvider>,
+    );
+    const tracker = await screen.findByTestId("ai-run-progress");
+    expect(screen.getByTestId("ai-run-card-running").textContent).toContain(title);
+    expect(within(tracker).queryByText(reading)).toBeNull();
+  });
+
+  it("the running card has the progress tracker (a reload mid-run: Ranking matches alone, active) and no upload card", async () => {
     renderPage("running");
     const tracker = await screen.findByTestId("ai-run-progress");
-    expect(within(tracker).getByText("Reading CV").closest("li")?.getAttribute("data-state")).toBe("done");
+    expect(within(tracker).queryByText("Reading CV")).toBeNull();
     expect(within(tracker).getByText("Ranking matches").closest("li")?.getAttribute("data-state")).toBe("active");
     expect(screen.queryByTestId("ai-run-upload")).toBeNull();
   });

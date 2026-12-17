@@ -43,6 +43,18 @@ export function isNavActive(pathname: string, locale: Locale, item: { key: strin
 }
 
 /**
+ * The page's title where the route is known (its nav item, or the AI run), for the loading line a signed-in page shows
+ * while the session loads (v1-28); `undefined` elsewhere, where the loading line stands alone.
+ */
+export function routeTitle(locale: Locale, pathname: string): string | undefined {
+  const here = pathname.replace(/\/$/, "");
+  // The route's own title only: the job page and the onboarding steps are under Today and Profile in the nav, not titled so.
+  const item = navItems(locale).find((candidate) => here === candidate.href || here.startsWith(`${candidate.href}/`));
+  if (item) return item.label;
+  return here === `${localePath(locale)}/ai-run` ? t(locale, "ai-run", "title") : undefined;
+}
+
+/**
  * The phone tab-bar items, in order (T061): the four nav items. Menu is not one: the header's Menu button opens the same
  * panel (maintainer design decision, 2026-12-10; Today.dc.html still draws a fifth Menu tab). F9 names a shorter
  * label set for the tab bar than the desktop header uses for the same

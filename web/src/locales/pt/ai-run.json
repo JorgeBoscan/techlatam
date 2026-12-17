@@ -90,6 +90,7 @@
     "running": {
       "label": "Em andamento",
       "title": "Lendo seu currículo e ordenando suas correspondências…",
+      "titleNoCv": "Ordenando suas correspondências…",
       "body": "Leva até um minuto. Você pode sair desta página."
     },
     "unavailable": {

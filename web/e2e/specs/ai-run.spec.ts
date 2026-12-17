@@ -21,7 +21,7 @@ const STATES: readonly { scenario: string; title: string }[] = [
   { scenario: "paused", title: "AI features are paused until next month" },
   { scenario: "cooldown", title: "You can upload a new CV on" },
   { scenario: "correction", title: "Check what we read from your CV" },
-  { scenario: "running", title: "Reading your CV and ranking your matches…" },
+  { scenario: "running", title: "Ranking your matches…" },
   { scenario: "unavailable", title: "AI is unavailable right now, try again later" },
   { scenario: "noMatches", title: "No matches to rank yet" },
   { scenario: "failed", title: "We couldn't finish your ranking" },
@@ -220,10 +220,13 @@ test("a failed CV read after scrolling to the bottom brings the error just below
   expect(box.y + box.height).toBeLessThanOrEqual(viewport);
 });
 
-test("a reload mid-run shows Ranking matches active with Reading CV done", async ({ page }) => {
+test("a reload mid-run shows Ranking matches active, with no Reading CV step and no CV in the title", async ({
+  page,
+}) => {
   await scenario(page, "runningEnds");
   await page.goto("/en/ai-run");
-  await expect(stepState(page, "reading")).toHaveAttribute("data-state", "done");
+  await expect(stepState(page, "reading")).toHaveCount(0);
+  await expect(page.getByText("Ranking your matches…").first()).toBeVisible();
   await expect(stepState(page, "ranking")).toHaveAttribute("data-state", "active");
 });
 
@@ -264,10 +267,14 @@ for (const { name, colorScheme, storedTheme } of CONTRAST_CASES) {
       }, storedTheme);
     }
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
-    await scenario(page, "runningEnds");
+    // A run with a CV: the tracker has a Reading CV step to be done (a reload mid-run has the ranking step alone, v1-28).
+    await scenario(page, "slowCv");
     await page.goto("/en/ai-run");
     if (storedTheme) await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
+    await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
     const progress = page.getByTestId("ai-run-progress");
+    await expect(progress.locator("[data-step=reading][data-state=done]")).toBeVisible();
     const active = progress.locator("[data-step=ranking] .ai-run-progress-bar");
     const done = progress.locator("[data-step=reading] div.bg-accent");
     await expect(active).toBeVisible();

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 
-import { accountMenuLinks, drawerMenuLinks, isNavActive, navItems, tabBarItems } from "./nav-items";
+import { accountMenuLinks, drawerMenuLinks, isNavActive, navItems, routeTitle, tabBarItems } from "./nav-items";
 
 /**
  * The role-dependence of the nav is exactly one item: "Admin (admins only)" in the account menu and the phone drawer
@@ -107,5 +107,16 @@ describe("isNavActive (JobDetail.dc.html: Today is current on the job page)", ()
     expect(href("/en/applications/")).toBe("/en/add-job?from=applications");
     expect(href("/en/today")).toBe("/en/add-job?from=today");
     expect(href("/en/settings")).toBe("/en/add-job?from=today");
+  });
+});
+
+describe("routeTitle (the loading line's title, v1-28)", () => {
+  it("names a route's own page, with or without a trailing slash, and nothing under it that has its own title", () => {
+    expect(routeTitle("en", "/en/today")).toBe("Today");
+    expect(routeTitle("en", "/en/applications/")).toBe("My applications");
+    expect(routeTitle("en", "/en/ai-run")).toBe("Monthly AI run");
+    expect(routeTitle("en", "/en/jobs")).toBeUndefined();
+    expect(routeTitle("en", "/en/onboarding")).toBeUndefined();
+    expect(routeTitle("en", "/en/settings")).toBeUndefined();
   });
 });

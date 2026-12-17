@@ -96,8 +96,31 @@ export interface SourceStatusProps {
   readonly run: { readonly status: string; readonly finished_at?: string | null | undefined } | null | undefined;
   /** The Sources tab only: a re-run waiting to start, or one the queue dropped. */
   readonly rerun?: { readonly state: "starting" | "running" | "dropped" } | undefined;
+  /**
+   * The Overview's note keeps 160 px, two lines at 390 (the table scrolls inside its card); the Sources tab, whose
+   * Actions column leaves less room, keeps 112 px so Status is whole in the card's first view (v1-28).
+   */
+  readonly wideNote?: boolean | undefined;
   /** Opens the failure dialog; without it Partial and Failed are plain chips. */
   readonly onFailures?: ((source: string, trigger: HTMLElement) => void) | undefined;
+}
+
+/** "Disabled" and the data's note under it. */
+function DisabledStatus({
+  locale,
+  note,
+  wideNote,
+}: Pick<SourceStatusProps, "locale" | "note" | "wideNote">): ReactElement {
+  return (
+    <div>
+      <span className={`${CHIP} bg-chip font-medium text-muted`}>{t(locale, "admin", "sources.disabled")}</span>
+      {note ? (
+        <span className={`mt-1 block ${wideNote ? "min-w-40" : "min-w-28"} text-[12px] break-words text-muted`}>
+          {note}
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -107,15 +130,8 @@ export interface SourceStatusProps {
  * these states: they are built from the chip, text-12 and token classes of the table (DECISIONS 2026-12-16).
  */
 export function SourceStatus(props: SourceStatusProps): ReactElement | null {
-  const { locale, source, enabled, note, run, rerun, onFailures } = props;
-  if (!enabled) {
-    return (
-      <div>
-        <span className={`${CHIP} bg-chip font-medium text-muted`}>{t(locale, "admin", "sources.disabled")}</span>
-        {note ? <span className="mt-1 block min-w-40 text-[12px] break-words text-muted">{note}</span> : null}
-      </div>
-    );
-  }
+  const { locale, source, enabled, note, run, rerun, onFailures, wideNote } = props;
+  if (!enabled) return <DisabledStatus locale={locale} note={note} wideNote={wideNote} />;
   if (rerun?.state === "starting") {
     return (
       <span className={`${CHIP} bg-accent-soft font-semibold text-accent-text`}>
@@ -191,7 +207,7 @@ export function SourcesCard({ locale, data }: { readonly locale: Locale; readonl
                 {data.sources.map((run) => (
                   <tr key={run.source}>
                     <td className={TD}>{sourceName(run.source)}</td>
-                    <td className={`${TD} whitespace-nowrap`}>
+                    <td className={TD}>
                       {run.last_run_at === null || run.last_run_at === undefined
                         ? t(locale, "admin", "ingestion.never")
                         : lastRun(locale, run.last_run_at, data.generated_at)}
@@ -206,6 +222,7 @@ export function SourcesCard({ locale, data }: { readonly locale: Locale; readonl
                         enabled={run.enabled}
                         note={run.note}
                         run={run}
+                        wideNote
                         onFailures={dialog.open}
                       />
                     </td>

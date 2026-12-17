@@ -173,21 +173,31 @@ function showsConsent(state: AIRunState, primary: StateCard | undefined, emptyPr
 
 export type StepState = "pending" | "active" | "done";
 
+/** The tracker's steps; `reading` is absent when this page read no file for the run (v1-28, DECISIONS 2026-12-17). */
+export interface ProgressSteps {
+  readonly reading?: StepState | undefined;
+  readonly ranking: StepState;
+}
+
 /**
- * The tracker's two steps, from real signals only (no timer): "Reading CV" is active while the CV read request is in
- * flight; "Ranking matches" while the start is pending, the followed ranking runs or the server says `running` (a
- * reload mid-run: Reading CV is already done, never an empty tracker). A run without a new file starts at the second.
+ * The tracker's steps, from real signals only (no timer): "Reading CV" exists only when this page read a file for the
+ * run (`readCv`), and is active while that request is in flight; "Ranking matches" is active while the start is pending,
+ * the followed ranking runs or the server says `running`. A run with no file, and a reload mid-run (the page cannot know
+ * whether a CV was read before), show the ranking step alone.
  */
 export function progressSteps(input: {
   readonly phase?: RunPhase | undefined;
   readonly rankingStatus?: AIRunResult["status"] | undefined;
   readonly stateRunning: boolean;
-}): { readonly reading: StepState; readonly ranking: StepState } {
-  const { phase, rankingStatus, stateRunning } = input;
-  if (rankingStatus === "done") return { reading: "done", ranking: "done" };
-  if (phase === "reading") return { reading: "active", ranking: "pending" };
-  if (phase === "starting" || rankingStatus === "running" || stateRunning) {
-    return { reading: "done", ranking: "active" };
+  readonly readCv?: boolean | undefined;
+}): ProgressSteps {
+  const { phase, rankingStatus, stateRunning, readCv = false } = input;
+  let ranking: StepState = "pending";
+  if (rankingStatus === "done") ranking = "done";
+  else if (phase !== "reading" && (phase === "starting" || rankingStatus === "running" || stateRunning)) {
+    ranking = "active";
   }
-  return { reading: "pending", ranking: "pending" };
+  if (!readCv) return { ranking };
+  if (phase === "reading") return { reading: "active", ranking };
+  return { reading: ranking === "pending" ? "pending" : "done", ranking };
 }

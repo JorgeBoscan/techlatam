@@ -115,7 +115,7 @@ function SourcesTable({ locale, data, flow, onFailures }: RowProps): ReactElemen
           {data.sources.map((s) => (
             <tr key={s.source}>
               <td className={TD}>{sourceName(s.source)}</td>
-              <td className={`${TD} whitespace-nowrap`}>
+              <td className={TD}>
                 <LastRun locale={locale} s={s} now={data.generated_at} />
               </td>
               <td className={TD}>

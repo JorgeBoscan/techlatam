@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { AiRunProgress } from "./ai-run-progress";
 import type { StepState } from "./ai-run-state";
 
-function draw(reading: StepState, ranking: StepState, finished = false, locale: "en" | "es" | "pt" = "en") {
+function draw(reading: StepState | undefined, ranking: StepState, finished = false, locale: "en" | "es" | "pt" = "en") {
   render(<AiRunProgress locale={locale} steps={{ reading, ranking }} finished={finished} />);
   const state = (label: string) => screen.getByText(label).closest("li")?.getAttribute("data-state");
   return { state, live: () => within(screen.getByTestId("ai-run-progress")).getByRole("status").textContent };
@@ -57,5 +57,20 @@ describe("AiRunProgress", () => {
     draw("done", "active", false, locale);
     expect(screen.getByText(reading)).toBeTruthy();
     expect(screen.getByText(ranking)).toBeTruthy();
+  });
+});
+
+// v1-28 FR-003: no "Reading CV" step, and nothing in the live region about a CV, when no file was read on this page.
+describe("AiRunProgress without a CV", () => {
+  it.each([
+    ["en", "Ranking matches", "Ranking your matches…"],
+    ["es", "Ordenando coincidencias", "Ordenando tus coincidencias…"],
+    ["pt", "Ordenando correspondências", "Ordenando suas correspondências…"],
+  ] as const)("%s: the ranking step alone, and a live region that names no CV", (locale, ranking, said) => {
+    const view = draw(undefined, "active", false, locale);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText(ranking).closest("li")?.getAttribute("data-step")).toBe("ranking");
+    expect(view.live()).toBe(said);
+    expect(screen.getByTestId("ai-run-progress").textContent).not.toMatch(/CV|currículo/);
   });
 });

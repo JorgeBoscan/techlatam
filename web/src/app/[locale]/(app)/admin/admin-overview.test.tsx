@@ -105,8 +105,9 @@ describe("AdminOverview, loaded", () => {
     expect(remoteok?.queryByText("Running")).toBeNull();
     expect(remoteok?.queryByText("OK")).toBeNull();
     expect(jobicy?.queryByText("OK")).toBeNull();
-    // "Last run" never wraps at 390 px
-    expect(greenhouse?.getAllByRole("cell")[1]?.className).toContain("whitespace-nowrap");
+    // v1-28: "Last run" may wrap between a date and its time at 390 px (the render's cell has no `nowrap`), so Status
+    // fits the card; admin-tables-390.spec.ts measures it. The time itself is not split (no breaking space in it).
+    expect(greenhouse?.getAllByRole("cell")[1]?.className).not.toContain("whitespace-nowrap");
   });
 
   it("makes Partial a button that opens the failures of that source, and leaves OK and Running as plain chips (FR-006)", async () => {

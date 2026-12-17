@@ -110,4 +110,4 @@ O serviço é para pessoas a partir de 18 anos.
 
 ## 12. Alterações
 
-Se mudarmos esta política de forma relevante, avisaremos você por e-mail ou no site antes que a mudança se aplique e pediremos o seu consentimento de novo quando necessário.
+Se mudarmos esta política de forma relevante, avisaremos você no site antes que a mudança se aplique e pediremos o seu consentimento de novo quando necessário.

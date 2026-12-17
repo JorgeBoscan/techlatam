@@ -67,7 +67,7 @@ El tratamiento de tus datos se explica en la [Política de privacidad](/es/priva
 
 ## 10. Cambios
 
-Podemos actualizar estos términos. Si el cambio es importante, te avisaremos por correo o en el sitio antes de que se aplique. Si sigues usando el servicio después, los aceptas.
+Podemos actualizar estos términos. Si el cambio es importante, te avisaremos en el sitio antes de que se aplique. Si sigues usando el servicio después, los aceptas.
 
 ## 11. Ley aplicable
 

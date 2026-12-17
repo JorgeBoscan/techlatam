@@ -80,7 +80,7 @@ const row: ScreenRow = {
         await expect(page.getByText("We couldn't read your CV")).toBeVisible();
       },
     },
-    state("running", "running", "Reading your CV and ranking your matches…"),
+    state("running", "running", "Ranking your matches…"),
     // The progress tracker (v1-25, no render: the AI-run card's frame and the tokens). A run with a file: the CV read.
     {
       name: "reading-cv",
@@ -106,7 +106,7 @@ const row: ScreenRow = {
         await expect(page.getByTestId("ai-run-file-name")).toHaveText("cv.pdf");
       },
     },
-    // The same run a moment later, and a reload mid-run: Reading CV done, Ranking matches active.
+    // The same run a moment later, and a reload mid-run (no CV read on this page): Ranking matches active, no Reading CV step.
     state("reload-mid-run", "runningEnds", "Ranking matches"),
     {
       name: "finished",

@@ -8,7 +8,7 @@ import { CheckIcon } from "@/components/shell/icons";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
-import type { StepState } from "./ai-run-state";
+import type { ProgressSteps, StepState } from "./ai-run-state";
 
 type StepName = "reading" | "ranking";
 
@@ -58,7 +58,7 @@ export function AiRunProgress({
   finished,
 }: Readonly<{
   locale: Locale;
-  steps: { readonly reading: StepState; readonly ranking: StepState };
+  steps: ProgressSteps;
   finished: boolean;
 }>): ReactElement {
   let announce = "";
@@ -79,7 +79,7 @@ export function AiRunProgress({
         aria-label={t(locale, "ai-run", "progress.label")}
         className="m-0 flex list-none flex-col gap-3 p-0 min-[641px]:flex-row min-[641px]:gap-4"
       >
-        <Step locale={locale} name="reading" step={steps.reading} />
+        {steps.reading !== undefined && <Step locale={locale} name="reading" step={steps.reading} />}
         <Step locale={locale} name="ranking" step={steps.ranking} />
       </ol>
       {finished && (

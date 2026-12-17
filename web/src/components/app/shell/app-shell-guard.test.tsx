@@ -1,7 +1,7 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionContextValue } from "@/components/providers/session-provider";
@@ -10,8 +10,10 @@ import { ApiError } from "@/lib/api-client";
 
 import { AppShell } from "./app-shell";
 
+const route = vi.hoisted(() => ({ pathname: "/en/applications" }));
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/en/applications",
+  usePathname: () => route.pathname,
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -37,6 +39,7 @@ function setSearch(search: string): void {
 }
 
 beforeEach(() => {
+  route.pathname = "/en/applications";
   replaceSpy.mockClear();
   // A bare stand-in object, not a spread of the real `Location` (spreading
   // a class instance loses its prototype) — the guard only ever calls
@@ -88,10 +91,43 @@ describe("AppShell's signed-in guard (T062)", () => {
     });
   });
 
-  it("renders nothing user-specific while the session is loading — no flash of a signed-out layout", () => {
+  it("paints the frame (header, page title, loading line) while the session loads, and never the page (v1-28)", () => {
     renderWithSession({ session: undefined, isLoading: true, error: undefined, signOut: vi.fn() });
     expect(screen.queryByText("page content")).toBeNull();
+    expect(screen.getByRole("banner")).not.toBeNull();
+    expect(screen.getByRole("navigation", { name: "Main" })).not.toBeNull();
+    // The route knows its title (My applications); the loading line is never an empty area.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("My applications");
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Loading…");
+    expect(status.closest("[aria-busy='true']")).not.toBeNull();
+    // Nothing from the session: no email, no avatar letter drawn by React.
+    expect(screen.queryByText("ana.sample@example.test")).toBeNull();
     expect(replaceSpy).not.toHaveBeenCalled();
+  });
+
+  it("paints the same frame while a 401 redirects, with no page content and no session data (FR-001a)", async () => {
+    renderWithSession({
+      session: undefined,
+      isLoading: false,
+      error: new ApiError(401, "no_session", "no session"),
+      signOut: vi.fn(),
+    });
+    await waitFor(() => {
+      expect(replaceSpy).toHaveBeenCalled();
+    });
+    expect(screen.queryByText("page content")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Admin (admins only)" })).toBeNull();
+  });
+
+  it("paints the admin menu and the page title while an admin route's session loads (v1-28)", () => {
+    route.pathname = "/en/admin/sources";
+    renderWithSession({ session: undefined, isLoading: true, error: undefined, signOut: vi.fn() });
+    const menu = screen.getByRole("navigation", { name: "Admin" });
+    expect(within(menu).getByRole("link", { name: "Sources" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sources");
+    expect(screen.getByRole("status").textContent).toBe("Loading…");
+    expect(screen.queryByText("page content")).toBeNull();
   });
 
   it("explains a real service error in place rather than redirecting (e.g. the kill switch's 503)", () => {

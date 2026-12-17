@@ -67,7 +67,7 @@ How we process your data is explained in the [Privacy policy](/en/privacy).
 
 ## 10. Changes
 
-We may update these terms. If a change is meaningful, we'll tell you by email or on the website before it applies. If you keep using the service afterward, you accept them.
+We may update these terms. If a change is meaningful, we'll tell you on the website before it applies. If you keep using the service afterward, you accept them.
 
 ## 11. Governing law
 

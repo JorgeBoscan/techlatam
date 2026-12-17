@@ -122,7 +122,12 @@ function useRunPage(
   const stage = useFinishHold(running && rankingStatus !== "done", rankingStatus === "done");
   const finishing = stage === "finished" || stage === "fading";
   const page = pageCards({ state, now: new Date(), rankingStatus, refusal: flow.outcome.card, phase, finishing });
-  const steps = progressSteps({ phase, rankingStatus, stateRunning: state.state === "running" });
+  const steps = progressSteps({
+    phase,
+    rankingStatus,
+    stateRunning: state.state === "running",
+    readCv: flow.readFile,
+  });
   return {
     page,
     progress: { steps, stage: finishing ? stage : "waiting" },

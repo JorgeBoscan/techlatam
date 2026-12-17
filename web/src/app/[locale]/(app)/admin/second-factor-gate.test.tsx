@@ -16,6 +16,8 @@ import {
 
 import { SecondFactorArea, SecondFactorGate } from "./second-factor-gate";
 
+vi.mock("next/navigation", () => ({ usePathname: () => "/en/admin/users" }));
+
 const ADMIN_PAGE = "the admin page";
 
 function renderArea(locale: "en" | "es" = "en", child: React.ReactNode = <p>{ADMIN_PAGE}</p>) {
@@ -100,6 +102,31 @@ describe("the gate in front of the admin area", () => {
     await screen.findByRole("heading", { name: "Enter your code" });
     expect(spy.mock.calls.some(([path]) => path === "/v1/admin/metrics")).toBe(false);
     spy.mockRestore();
+  });
+
+  // v1-28 FR-001, FR-001b: while `GET /v1/me` is pending the admin shell shows (menu, title, loading line), never the page.
+  it("paints the admin menu and a loading line while the session loads, and never the admin page", async () => {
+    setMockLatencyMs(60);
+    const spy = vi.spyOn(apiClient, "request");
+    renderArea("en", <MetricsProbe />);
+    expect(screen.getByRole("navigation", { name: "Admin" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Users and waitlist");
+    expect(screen.getByRole("status").closest("[aria-busy='true']")).not.toBeNull();
+    expect(screen.queryByText(ADMIN_PAGE)).toBeNull();
+    expect(spy.mock.calls.some(([path]) => path === "/v1/admin/metrics")).toBe(false);
+    await screen.findByText(ADMIN_PAGE);
+    spy.mockRestore();
+  });
+
+  it("an admin with a pending second factor never sees the page, only the frame and then the prompt", async () => {
+    setMockLatencyMs(60);
+    setMockSecondFactor("required");
+    renderArea("en", <MetricsProbe />);
+    expect(screen.queryByText(ADMIN_PAGE)).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Loading…");
+    expect(await screen.findByRole("heading", { name: "Enter your code" })).toBeTruthy();
+    expect(screen.queryByText(ADMIN_PAGE)).toBeNull();
+    expect(screen.queryByText("waiting")).toBeNull();
   });
 
   it("lets a verified admin through", async () => {

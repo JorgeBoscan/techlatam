@@ -108,7 +108,10 @@ test.describe("admin sources", () => {
     await expect(chips.first()).toBeVisible();
     await expectTouchTargets(page);
     for (const chip of await chips.all()) {
-      await chip.scrollIntoViewIfNeeded();
+      // Centred, not just "in view": the phone's fixed tab bar covers the last row's chip at the page's end.
+      await chip.evaluate((el) => {
+        el.scrollIntoView({ block: "center" });
+      });
       const box = await chip.boundingBox();
       if (!box) throw new Error("chip has no box");
       // The chip's ::after is the hit area: the page must hand a tap 21.9 px from the centre to the chip itself.

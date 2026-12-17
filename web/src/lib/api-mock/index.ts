@@ -21,7 +21,7 @@ import {
 } from "@/lib/api-mock/admin";
 import { aiRunRoutes, resetMockAiRun } from "@/lib/api-mock/ai-run";
 import { logMockRequest } from "@/lib/api-mock/ai-run-request-log";
-import { isE2eFlag } from "@/lib/api-mock/e2e-flags";
+import { isE2eFlag, sessionDelayMs } from "@/lib/api-mock/e2e-flags";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { isHangingOauthRequest, oauthRedirect, oauthRequest } from "@/lib/api-mock/fixtures/oauth";
@@ -514,7 +514,7 @@ async function mockRequest(path: string, method: string, init: DispatchInit | un
   }
   logMockRequest(path, method, init);
   const outcome = runMockRoute(path, method, init);
-  await delay(getMockLatencyMs());
+  await delay(getMockLatencyMs() + sessionDelayMs(path, method));
   if (!outcome.ok) throw outcome.error;
   return outcome.value;
 }

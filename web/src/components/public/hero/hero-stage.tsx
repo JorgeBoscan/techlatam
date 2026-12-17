@@ -93,7 +93,7 @@ function Controls({
         onClick={onToggle}
         aria-label={copy.toggle}
         aria-pressed={playing}
-        className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-text"
+        className="tl-needs-js flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-text"
       >
         <PlayIcon playing={playing} />
       </button>
@@ -110,7 +110,7 @@ function Controls({
               .replace("{n}", String(i + 1))
               .replace("{title}", title)}
             aria-current={i === scene ? "step" : "false"}
-            className={`flex min-h-11 min-w-11 flex-1 basis-0 cursor-pointer flex-col justify-center gap-1.5 border-0 bg-transparent p-0 text-left text-[11px] font-semibold ${i === scene ? "text-accent-text" : "text-muted"}`}
+            className={`tl-needs-js flex min-h-11 min-w-11 flex-1 basis-0 cursor-pointer flex-col justify-center gap-1.5 border-0 bg-transparent p-0 text-left text-[11px] font-semibold ${i === scene ? "text-accent-text" : "text-muted"}`}
           >
             <span className="overflow-hidden text-ellipsis whitespace-nowrap">{label}</span>
             <span className="block h-1 overflow-hidden rounded-[2px] bg-chip">

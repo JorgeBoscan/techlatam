@@ -13,7 +13,7 @@ import { FOCUS_MARGIN, focusClear } from "./ai-run-focus";
 import { dateTime, dayOf, longDate } from "./ai-run-format";
 import type { HoldStage } from "./ai-run-hold";
 import { AiRunProgress } from "./ai-run-progress";
-import type { StateCard, StepState } from "./ai-run-state";
+import type { ProgressSteps, StateCard } from "./ai-run-state";
 
 /** What a card's button does; the page decides, the card only draws. */
 export interface CardActions {
@@ -132,7 +132,7 @@ function ActionControl({ action, label }: { readonly action: Action; readonly la
 
 /** What the running card's tracker shows: its two steps, and where the Finished hold is (FR-009, FR-010). */
 export interface ProgressView {
-  readonly steps: { readonly reading: StepState; readonly ranking: StepState };
+  readonly steps: ProgressSteps;
   readonly stage: HoldStage;
 }
 
@@ -188,6 +188,11 @@ export function StateCardView({
     if (focusTitle) focusClear(title.current);
   }, [focusTitle]);
   const copy = textFor(locale, card, state);
+  // A run with no CV read on this page (a run without a file, or a reload mid-run) is titled without the CV (v1-28).
+  const titleText =
+    progress !== undefined && card === "running" && progress.steps.reading === undefined
+      ? t(locale, "ai-run", "states.running.titleNoCv")
+      : copy.title;
   const lines = card === "notYet" ? missingLines(locale, state) : [];
   const action = cardAction(locale, card, state, actions);
   const label = t(locale, "ai-run", `states.${card}.label` as Key);
@@ -203,7 +208,7 @@ export function StateCardView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-1">
             <strong ref={title} tabIndex={-1} className={`${FOCUS_MARGIN} text-text outline-none`}>
-              {copy.title}
+              {titleText}
             </strong>
             <p className="m-0 text-sm leading-[1.6] text-muted">{copy.body}</p>
             {lines.length > 0 && (
