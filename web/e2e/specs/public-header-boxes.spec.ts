@@ -109,13 +109,15 @@ function installSampler({ ms, expect: expected }: SamplerOptions): void {
       if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       const inHeader = el.closest("header") !== null;
       if (inHeader && rect.top > 100) continue;
-      const key = inHeader
-        ? (el.getAttribute("aria-label") ?? el.textContent.trim())
-        : `tab:${el.getAttribute("href") ?? ""}`;
+      // The account button is named by its content (v1-32), which differs before and after hydration: key it by role.
+      const headerKey = el.getAttribute("aria-haspopup") === "menu" ? "Account menu" : el.textContent.trim();
+      const key = inHeader ? (el.getAttribute("aria-label") ?? headerKey) : `tab:${el.getAttribute("href") ?? ""}`;
       keys.push(key);
       if (key.endsWith("Account menu")) {
         const drawn = getComputedStyle(el.querySelector(".tl-avatar-initial") ?? el, "::before").content;
-        avatar = el.textContent.trim() || (drawn === "none" || drawn === "normal" ? "" : drawn.replace(/^"|"$/g, ""));
+        avatar =
+          (el.querySelector(".tl-avatar-initial")?.textContent ?? "").trim() ||
+          (drawn === "none" || drawn === "normal" ? "" : drawn.replace(/^"|"$/g, ""));
         avatarBox = { w: Math.round(rect.width), h: Math.round(rect.height) };
         const icon = el.querySelector(".tl-avatar-icon");
         avatarIcon =

@@ -201,3 +201,10 @@ html[data-initial] .tl-avatar-icon {
 .tl-avatar-initial:empty::before {
   content: var(--tl-initial, "");
 }
+
+/* The separator of the account button's name (AccountMenu): empty in the markup, so the name is " — <purpose>" only
+   while a letter is shown. Before React knows the initial the hint's letter is drawn by CSS (data-initial), and so is
+   the separator; after it, React writes the separator itself. */
+html[data-initial] .tl-avatar-sep:empty::before {
+  content: " — ";
+}

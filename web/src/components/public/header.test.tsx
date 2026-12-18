@@ -318,8 +318,8 @@ describe("PublicHeader with JavaScript off", () => {
     const html = renderToStaticMarkup(<PublicHeader locale={locale} />);
     expect(html).not.toContain(`aria-label="${localeLabel(locale)}"`);
     // Only the no-JavaScript fallback: the bar itself may mark a current link.
-    const noscript = /<noscript>(.*?)<\/noscript>/s.exec(html)?.[1];
-    expect(noscript, "the header has a <noscript> part").toBeDefined();
-    expect(noscript).not.toContain('aria-current="true"');
+    const blocks = [...html.matchAll(/<noscript>(.*?)<\/noscript>/gs)].map((match) => match[1] ?? "");
+    expect(blocks.length, "the header has a <noscript> part").toBeGreaterThan(0);
+    for (const block of blocks) expect(block).not.toContain('aria-current="true"');
   });
 });

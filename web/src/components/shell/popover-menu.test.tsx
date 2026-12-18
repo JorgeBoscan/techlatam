@@ -107,4 +107,20 @@ describe("PopoverMenu", () => {
     await user.click(trigger);
     expect(screen.queryByRole("menu")).toBeNull();
   });
+
+  it("without a triggerLabel the button has no aria-label and is named by its content", () => {
+    render(
+      <PopoverMenu
+        role="menu"
+        panelLabel="Account"
+        triggerClassName="trigger"
+        panelClassName="panel"
+        triggerContent="Named by content"
+      >
+        {() => null}
+      </PopoverMenu>,
+    );
+    const trigger = screen.getByRole("button", { name: "Named by content" });
+    expect(trigger.hasAttribute("aria-label")).toBe(false);
+  });
 });

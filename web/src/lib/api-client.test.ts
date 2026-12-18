@@ -8,7 +8,7 @@ import http from "node:http";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ApiError, createRealTransport } from "@/lib/api-client";
+import { apiClient, ApiError, createRealTransport, sentWithCurrentToken, setSessionToken } from "@/lib/api-client";
 
 interface RecordedRequest {
   method: string | undefined;
@@ -261,5 +261,41 @@ describe("one automatic GET retry on 503 (v0-33 FR-002, NFR-002)", () => {
     controller.abort();
     await settled;
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+// v1-32 FR-005: a refusal says something about the session only when it was sent with the token still in use.
+describe("sentWithCurrentToken", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** A 401 from the real client, which records the token generation it was sent with. */
+  async function refused(): Promise<ApiError> {
+    vi.stubEnv("NEXT_PUBLIC_API_MOCK", "0");
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", baseUrl);
+    nextResponse = { status: 401, body: JSON.stringify({ error: { code: "unauthorized", message: "no" } }) };
+    const error = await apiClient.request("/v1/me", "get").then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    if (!(error instanceof ApiError)) throw new Error("expected the request to be refused");
+    return error;
+  }
+
+  it("is true for an error with no record of its request", () => {
+    expect(sentWithCurrentToken(new ApiError(401, "unauthorized", "no"))).toBe(true);
+  });
+
+  it("is true when the token has not changed since the request was sent", async () => {
+    setSessionToken("token-one");
+    expect(sentWithCurrentToken(await refused())).toBe(true);
+  });
+
+  it("is false once the token has changed since the request was sent (an older generation)", async () => {
+    setSessionToken("token-two");
+    const error = await refused();
+    setSessionToken("token-three");
+    expect(sentWithCurrentToken(error)).toBe(false);
   });
 });

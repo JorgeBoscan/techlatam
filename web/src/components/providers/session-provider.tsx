@@ -116,7 +116,9 @@ function useRestoredSession(locale: Locale): boolean {
       if (event.type === "updated" && event.action.type === "error") {
         const { query } = event;
         const error: unknown = event.action.error;
-        // Only a read is asked again; a cached query of any other method is never sent twice.
+        // Only a read is asked again; a cached query of any other method is never sent twice. So a late stale-token 401
+        // on such a query (one sent with the old token, answered after the hand-over) leaves it in error until its next
+        // refetch (a focus, a remount or an invalidation); session-provider.test.tsx pins it (`query?.isError`).
         const replay =
           error instanceof ApiError && error.sent?.method === "GET"
             ? () => {

@@ -73,7 +73,7 @@ describe("AppHeader", () => {
     renderHeader();
     expect(screen.getByRole("button", { name: "English — Language" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Switch light or dark theme" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "A — Account menu" })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^A\s*—\s*Account menu$/ })).toBeDefined();
     const menu = screen.getByRole("button", { name: "Open menu" });
     expect(menu.getAttribute("aria-haspopup")).toBe("dialog");
     expect(menu.className).toContain("min-[641px]:hidden");
@@ -133,7 +133,7 @@ describe("AppHeader on a public page", () => {
       </SessionContext.Provider>,
     );
     expect(
-      screen.getByRole("button", { name: "Z — Account menu" }).querySelector(".tl-avatar-initial")?.textContent,
+      screen.getByRole("button", { name: /^Z\s*—\s*Account menu$/ }).querySelector(".tl-avatar-initial")?.textContent,
     ).toBe("Z");
   });
 });

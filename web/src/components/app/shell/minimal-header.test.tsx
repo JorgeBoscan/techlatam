@@ -37,8 +37,8 @@ describe("MinimalHeader", () => {
   it("the avatar is a 44 px round button showing the initial and opens the account menu", async () => {
     const user = userEvent.setup();
     renderHeader();
-    const avatar = screen.getByRole("button", { name: "A — Account menu" });
-    expect(avatar.textContent).toBe("A");
+    const avatar = screen.getByRole("button", { name: /^A\s*—\s*Account menu$/ });
+    expect(avatar.querySelector(".tl-avatar-initial")?.textContent).toBe("A");
     for (const token of ["h-11", "w-11", "rounded-full", "bg-accent-soft", "text-accent-text", "font-bold"]) {
       expect(avatar.className).toContain(token);
     }

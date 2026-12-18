@@ -62,5 +62,7 @@ async function redirectToNegotiatedLocale(): Promise<void> {
   if (storedLocale === undefined) {
     storeLocale(locale);
   }
-  window.location.replace(localePath(locale));
+  // The fragment travels with the redirect (`/#countries` -> `/en#countries`); a bare "#" is nothing.
+  const { hash } = window.location;
+  window.location.replace(localePath(locale) + (hash.length > 1 ? hash : ""));
 }

@@ -52,7 +52,7 @@ async function visibleNavigation() {
   // under both roles, not just the two navs (T063 step 2: "extend it to
   // page content ... no additional controls").
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "A — Account menu" }));
+  await user.click(screen.getByRole("button", { name: /^A\s*—\s*Account menu$/ }));
   const accountMenuItems = screen.getAllByRole("menuitem").map((el) => el.textContent);
 
   return { headerLinks, tabItems, tabBarButtons, accountMenuItems };

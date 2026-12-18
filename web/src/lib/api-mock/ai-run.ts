@@ -23,6 +23,7 @@ export type AiRunScenario =
   | "unavailable" // OpenRouter has no zero-retention endpoint
   | "noMatches" // nothing to rank
   | "noMatchesNotYet" // nothing to rank, and the profile is not finished (so not eligible: no upload)
+  | "noMatchesCooldown" // nothing to rank, eligible, but the CV part was replaced recently (no upload)
   | "failed" // the last ranking failed
   | "notYetAge" // the account is too young, otherwise ready
   | "notYetOnboarding" // the profile is not finished, otherwise ready
@@ -98,6 +99,7 @@ const STATE_OF = new Map<AiRunScenario, State["state"]>([
   ["unavailable", "unavailable"],
   ["noMatches", "no_matches"],
   ["noMatchesNotYet", "no_matches"],
+  ["noMatchesCooldown", "no_matches"],
 ]);
 
 function seed(scenario: AiRunScenario): MockAiRun {
@@ -111,7 +113,7 @@ function seed(scenario: AiRunScenario): MockAiRun {
     ranking: status ? { status, polls: 0, createdAt: new Date(now - 2 * DAY_MS).toISOString() } : undefined,
     vote: undefined,
     correctionUntil: scenario === "correction" ? new Date(now + 2 * HOUR_MS).toISOString() : undefined,
-    nextUploadOn: scenario === "cooldown" ? isoDate(now + 12 * DAY_MS) : undefined,
+    nextUploadOn: scenario === "cooldown" || scenario === "noMatchesCooldown" ? isoDate(now + 12 * DAY_MS) : undefined,
   };
 }
 

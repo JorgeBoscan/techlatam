@@ -89,16 +89,23 @@ async function settledBox(
  * Waits until the stage's own reveal (`data-reveal="fade"`: 98% to 100% size and opacity after a 250 ms delay, a 0.6 s
  * transition) is over, so a box read afterwards is the final one. Two steps, because the two halves run on different
  * clocks: the paused page clock freezes requestAnimationFrame, so the reveal class `rv-in` lands only while the clock
- * runs (100 ms at a time, a few hundred ms of fake time in all, far below the 2 s at which the globe starts); the
+ * runs (100 ms at a time, a few hundred ms of fake time in all; never more than REVEAL_CLOCK_CAP_MS, far below the 2 s
+ * at which the globe starts, so a reveal that never lands fails the poll instead of running the clock on); the
  * transition itself then runs in real time, so it is waited for with the clock stopped. Reading the box before this
  * caught the stage mid-reveal when the machine was busy (v1-31).
  */
+const REVEAL_CLOCK_CAP_MS = 1500;
+
 async function revealDone(page: Page): Promise<void> {
   const revealed = (): Promise<boolean> => stage(page).evaluate((el) => el.classList.contains("rv-in"));
+  let advanced = 0;
   await expect
     .poll(
       async () => {
-        if (!(await revealed())) await page.clock.runFor(100);
+        if (!(await revealed()) && advanced < REVEAL_CLOCK_CAP_MS) {
+          await page.clock.runFor(100);
+          advanced += 100;
+        }
         return revealed();
       },
       { timeout: 10_000, intervals: [50] },

@@ -105,7 +105,6 @@ describe("SiteChrome", () => {
     restore.mockReturnValue(new Promise(() => undefined)); // the verify never finishes
     const { container } = render(page());
     expect(document.documentElement.hasAttribute("data-session")).toBe(true);
-    expect(avatar(container).textContent).toBe("");
     expect(avatar(container).querySelector(".tl-avatar-initial")?.textContent).toBe("");
     expect(avatar(container).querySelectorAll(".tl-avatar-icon svg")).toHaveLength(1);
   });
@@ -114,7 +113,7 @@ describe("SiteChrome", () => {
     window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stored");
     const { container } = render(page());
     await waitFor(() => {
-      expect(avatar(container).textContent).toBe("A");
+      expect(avatar(container).querySelector(".tl-avatar-initial")?.textContent).toBe("A");
     });
     expect(document.documentElement.hasAttribute("data-session")).toBe(true);
     expect(within(out(container)).getByRole("link", { name: "Sign in" })).toBeTruthy(); // in the markup, hidden by CSS
@@ -124,7 +123,7 @@ describe("SiteChrome", () => {
     window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stored");
     const { container } = render(page());
     await waitFor(() => {
-      expect(avatar(container).textContent).toBe("A");
+      expect(avatar(container).querySelector(".tl-avatar-initial")?.textContent).toBe("A");
     });
     expect(providerLoaded).not.toHaveBeenCalled();
     await userEvent.click(avatar(container));
@@ -180,7 +179,7 @@ describe("SiteChrome display hint", () => {
     restore.mockReturnValue(new Promise(() => undefined)); // the verify never finishes
     const { container } = render(page());
     await waitFor(() => {
-      expect(avatar(container).textContent).toBe("A");
+      expect(avatar(container).querySelector(".tl-avatar-initial")?.textContent).toBe("A");
     });
   });
 

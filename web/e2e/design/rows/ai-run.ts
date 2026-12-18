@@ -129,6 +129,7 @@ const row: ScreenRow = {
     // No render: built from the same card (FR-021).
     state("unavailable", "unavailable", "AI is unavailable right now, try again later"),
     state("noMatches", "noMatches", "No matches to rank yet"),
+    state("no-matches-cooldown", "noMatchesCooldown", "No matches to rank yet"),
     state("failed", "failed", "We couldn't finish your ranking"),
   ],
 };

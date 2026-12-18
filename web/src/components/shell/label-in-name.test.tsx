@@ -66,8 +66,11 @@ function audit(): { checked: string[]; offenders: string[] } {
   return { checked, offenders };
 }
 
-function accountName(locale: Locale): string {
-  return nameWithVisibleText("A", t(locale, "nav", "account.menuLabel"));
+/** The account button's name comes from its content (the letter, then a visually hidden "— purpose"); jsdom joins the
+ * pieces without the spaces a browser keeps, so the match is on the words and the dash. */
+function accountName(locale: Locale): RegExp {
+  // eslint-disable-next-line security/detect-non-literal-regexp -- the label is one of our own locale strings, no input
+  return new RegExp(`^A\\s*—\\s*${t(locale, "nav", "account.menuLabel")}$`);
 }
 
 function withSession(children: React.ReactNode): React.ReactElement {

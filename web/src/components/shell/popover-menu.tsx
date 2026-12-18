@@ -7,7 +7,8 @@ const ITEM_SELECTOR = '[role="option"],[role="menuitem"]';
 export interface PopoverMenuProps {
   /** The design's markup: `listbox` for the language list, `menu` for the account menu. */
   readonly role: "listbox" | "menu";
-  readonly triggerLabel: string;
+  /** The button's `aria-label`; leave it out when the name comes from the button's own content. */
+  readonly triggerLabel?: string;
   readonly panelLabel: string;
   readonly triggerClassName: string;
   readonly panelClassName: string;

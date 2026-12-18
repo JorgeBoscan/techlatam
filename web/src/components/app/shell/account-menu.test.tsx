@@ -31,9 +31,12 @@ describe("AccountMenu", () => {
   it("the avatar announces a menu; the menu is 260 px wide with the menu shadow", async () => {
     const user = userEvent.setup();
     renderMenu();
-    const avatar = screen.getByRole("button", { name: "A — Account menu" });
+    const avatar = screen.getByRole("button", { name: /^A\s*—\s*Account menu$/ });
     expect(avatar.getAttribute("aria-haspopup")).toBe("menu");
     expect(avatar.getAttribute("aria-expanded")).toBe("false");
+    // The name comes from content (FR-001), so it is whole before hydration: no aria-label, a hidden separator + purpose.
+    expect(avatar.hasAttribute("aria-label")).toBe(false);
+    expect(avatar.querySelector(".sr-only .tl-avatar-sep")?.textContent).toBe(" — ");
     await user.click(avatar);
     expect(avatar.getAttribute("aria-expanded")).toBe("true");
     const menu = screen.getByRole("menu", { name: "Account" });
@@ -45,7 +48,7 @@ describe("AccountMenu", () => {
   it("lists the email, then the links in the design's order, then Sign out in danger", async () => {
     const user = userEvent.setup();
     renderMenu();
-    await user.click(screen.getByRole("button", { name: "A — Account menu" }));
+    await user.click(screen.getByRole("button", { name: /^A\s*—\s*Account menu$/ }));
     const menu = screen.getByRole("menu", { name: "Account" });
     expect(within(menu).getByText("ana@example.test")).toBeDefined();
     const items = within(menu).getAllByRole("menuitem");
@@ -60,7 +63,7 @@ describe("AccountMenu", () => {
   it("Sign out calls the session's signOut", async () => {
     const user = userEvent.setup();
     renderMenu();
-    await user.click(screen.getByRole("button", { name: "A — Account menu" }));
+    await user.click(screen.getByRole("button", { name: /^A\s*—\s*Account menu$/ }));
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     expect(signOut).toHaveBeenCalledTimes(1);
   });
@@ -68,7 +71,7 @@ describe("AccountMenu", () => {
   it("Escape closes it and returns focus to the avatar", async () => {
     const user = userEvent.setup();
     renderMenu();
-    const avatar = screen.getByRole("button", { name: "A — Account menu" });
+    const avatar = screen.getByRole("button", { name: /^A\s*—\s*Account menu$/ });
     await user.click(avatar);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();

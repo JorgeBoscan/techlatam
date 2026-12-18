@@ -1,7 +1,6 @@
 "use client";
 
 import { type AppSession, useAppSession } from "@/components/providers/session-context";
-import { nameWithVisibleText } from "@/components/shell/accessible-name";
 import { ProfileTabIcon } from "@/components/shell/icons";
 import { PopoverMenu } from "@/components/shell/popover-menu";
 import { t } from "@/i18n/dictionaries";
@@ -45,6 +44,27 @@ export function AvatarGlyph({ initial }: { readonly initial: string }): React.Re
 }
 
 /**
+ * The button's name, from its content (WCAG 2.5.3, `nameWithVisibleText`): the avatar letter, then " — " and the
+ * purpose. An `aria-label` cannot read the letter theme-init.js hands to CSS, so before hydration (when React does not
+ * know the initial yet) the name would lack it; content can: the letter's `::before` is part of the name, and CSS draws
+ * the separator only when a letter is shown (globals.css `.tl-avatar-sep`). After hydration React writes it.
+ */
+function AccountMenuName({
+  initial,
+  locale,
+}: {
+  readonly initial: string;
+  readonly locale: Locale;
+}): React.ReactElement {
+  return (
+    <span className="sr-only">
+      <span className="tl-avatar-sep">{initial === "" ? "" : " — "}</span>
+      {t(locale, "nav", "account.menuLabel")}
+    </span>
+  );
+}
+
+/**
  * The account menu (docs/design/pages/Today.dc.html): a 44 px round avatar
  * (`accentSoft` fill, `accentText` initial, 14/700) that opens a 260 px menu:
  * who is signed in, a separator, Settings / Privacy center / FAQ, a separator
@@ -54,15 +74,18 @@ export function AvatarGlyph({ initial }: { readonly initial: string }): React.Re
 export function AccountMenu({ locale }: { readonly locale: Locale }): React.ReactElement {
   const { session, signOut } = useAppSession();
   const initial = sessionInitial(session);
-  const label = nameWithVisibleText(initial, t(locale, "nav", "account.menuLabel"));
   return (
     <PopoverMenu
       role="menu"
-      triggerLabel={label}
       panelLabel={t(locale, "nav", "account.accountLabel")}
       triggerClassName="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-text"
       panelClassName="absolute top-[54px] right-0 z-[60] w-[260px] rounded-[14px] border border-border bg-surface p-1.5 shadow-menu"
-      triggerContent={<AvatarGlyph initial={initial} />}
+      triggerContent={
+        <>
+          <AvatarGlyph initial={initial} />
+          <AccountMenuName initial={initial} locale={locale} />
+        </>
+      }
     >
       {() => (
         <>

@@ -116,7 +116,11 @@ describe("NotFound", () => {
       const tabs = pick(container, ".tl-when-in nav[aria-label='Primary']");
       expect(within(tabs).getByRole("link", { name: "Today" }).getAttribute("href")).toBe("/en/today");
       await waitFor(() => {
-        expect(within(app).getByRole("button", { name: /Account menu/ }).textContent).toBe("A");
+        expect(
+          within(app)
+            .getByRole("button", { name: /Account menu/ })
+            .querySelector(".tl-avatar-initial")?.textContent,
+        ).toBe("A");
       });
       expect(document.documentElement.hasAttribute("data-session")).toBe(true);
       screen.getByRole("heading", { name: "This page does not exist" });
