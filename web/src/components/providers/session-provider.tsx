@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { clearProfileDraft, dropLegacyDraft } from "@/app/[locale]/(app)/profile/profile-form-state";
 import type { Locale } from "@/i18n/locales";
 import { localePath } from "@/i18n/locales";
-import { ApiError, isMockMode } from "@/lib/api-client";
+import { ApiError, isMockMode, sentWithCurrentToken } from "@/lib/api-client";
 import { endHostedSession } from "@/lib/auth/after-logout";
 import { logoutUrl, readAuthConfig } from "@/lib/auth/config";
 import { clearPending } from "@/lib/auth/pending";
@@ -89,10 +89,14 @@ function useRestoredSession(locale: Locale): boolean {
     // was cached: read the status again, and the notice replaces the app.
     // The same for `account_suspended`, except when the session read itself is what was refused: that error is already
     // the answer, and reading again would ask for it forever.
-    // A 401 signs out only if the stored token is the one this tab used; a newer one another tab stored is adopted and
-    // a query (GET) is asked once more (`retry`), never signed out (FR-012). Its own 401 then signs out as usual.
+    // A 401 signs out only if the request carried the token in use and the stored one is the one this tab used; a newer
+    // one another tab stored is adopted and a query (GET) is asked once more (`retry`), never signed out (FR-012). Its
+    // own 401 then signs out as usual. A 401 to a request sent with an older token (this tab has taken up a newer one
+    // since) says nothing about the token in use: only the read is asked again, and that 401 decides.
     const react = (error: unknown, fromSession: boolean, retry?: () => void): void => {
-      if (isUnauthorized(error)) {
+      if (isUnauthorized(error) && !sentWithCurrentToken(error as ApiError)) {
+        retry?.();
+      } else if (isUnauthorized(error)) {
         void recoverFromUnauthorized().then((adopted) => {
           if (adopted) retry?.();
         });
@@ -111,9 +115,15 @@ function useRestoredSession(locale: Locale): boolean {
     const stopQueries = queryClient.getQueryCache().subscribe((event) => {
       if (event.type === "updated" && event.action.type === "error") {
         const { query } = event;
-        react(event.action.error, hashKey(query.queryKey as QueryKey) === hashKey(keys.me.session()), () => {
-          void query.fetch().catch(() => undefined);
-        });
+        const error: unknown = event.action.error;
+        // Only a read is asked again; a cached query of any other method is never sent twice.
+        const replay =
+          error instanceof ApiError && error.sent?.method === "GET"
+            ? () => {
+                void query.fetch().catch(() => undefined);
+              }
+            : undefined;
+        react(error, hashKey(query.queryKey as QueryKey) === hashKey(keys.me.session()), replay);
       }
     });
     const stopMutations = queryClient.getMutationCache().subscribe((event) => {

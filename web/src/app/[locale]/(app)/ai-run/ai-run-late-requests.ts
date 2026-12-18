@@ -8,7 +8,9 @@ const WATCH_MS = 25;
  * Catches a request that starts after its test ended (v1-30). A run flow reads the CV and then starts the run; a test
  * that stops at the CV request leaves the start to fire later, inside the next test, where it changes the shared stand-in
  * API's state (the ranking it starts uses up the next test's monthly run), so a later test fails only sometimes. Call
- * `note` from the spied `apiClient.request` and `check` from `afterEach`, before the spy is restored.
+ * `note` from the spied `apiClient.request` and `check` from `afterEach`, before the spy is restored. It only catches a
+ * late request under CPU load: at rest the trailing request starts before the test ends, so it is seen as in time; under
+ * load it starts after, and lands here (or in the next test). A pass at rest proves nothing about it.
  */
 export function watchLateRequests(): {
   note: (path: string, method: string) => void;

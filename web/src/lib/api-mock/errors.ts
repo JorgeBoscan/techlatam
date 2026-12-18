@@ -12,6 +12,11 @@ export class ApiError extends Error {
   readonly code: string;
   /** The parsed error body when the server sent one: the add-a-job 400 names its field there, its 429 the limit. */
   readonly body: unknown;
+  /**
+   * Set by the real API client: the request's method and which hand-over of the session token it was sent with (a counter,
+   * never the token itself). Absent for a stand-in error or one built elsewhere.
+   */
+  sent?: { readonly method: string; readonly tokenGeneration: number };
 
   constructor(status: number, code: string, message: string, body?: unknown) {
     super(message);

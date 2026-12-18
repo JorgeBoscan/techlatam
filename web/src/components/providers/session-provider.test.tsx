@@ -1,6 +1,6 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
-import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -221,6 +221,7 @@ describe("SessionProvider in real mode", () => {
     fetchMock.mockReset();
     replace.mockReset();
     sessionStorage.clear();
+    localStorage.clear();
     setLocation();
   });
 
@@ -232,7 +233,7 @@ describe("SessionProvider in real mode", () => {
   });
 
   it("turns a stored refresh token into an ID token before the first GET /v1/me, and sends that token", async () => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
     fetchMock.mockImplementation((url) =>
       Promise.resolve(
         requestUrl(url).endsWith("/oauth2/token") ? json({ id_token: "id-fresh", expires_in: 3600 }) : json(me),
@@ -286,7 +287,7 @@ describe("SessionProvider in real mode", () => {
   });
 
   it("clears the stored refresh token and goes to sign-in on a 401 from the API", async () => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
     fetchMock.mockImplementation((url) => {
       // A runaway retry loop must fail an assertion below, not hang the run.
       if (calls("/v1/me").length >= 5) return Promise.reject(new TypeError("runaway retry loop"));
@@ -302,7 +303,7 @@ describe("SessionProvider in real mode", () => {
     await waitFor(() => {
       expect(hrefs).toStrictEqual([logoutTo("sign-in")]);
     });
-    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
     expect(sessionStorage.getItem(RETURN_KEY)).toBe("/en/applications");
   });
 
@@ -388,7 +389,11 @@ describe("SessionProvider in real mode", () => {
       await waitFor(() => {
         expect(calls("/oauth2/token")).toHaveLength(2); // restore with X, then the adoption of Y
       });
-      await new Promise((resolve) => setTimeout(resolve, 50)); // time for a (wrong) replay to arrive
+      // The hand-over has finished once a plain read carries the adopted token; a (wrong) replay would be sent by then.
+      await waitFor(async () => {
+        await apiClient.request("/v1/me", "get");
+        expect(authorization(calls("/v1/me").at(-1)?.[1])).toBe("Bearer id-for-refresh-Y");
+      });
       expect(deletes).toHaveLength(1);
       expect(result.current.remove.isError).toBe(true);
       expect((result.current.remove.error as ApiError).status).toBe(401);
@@ -400,6 +405,128 @@ describe("SessionProvider in real mode", () => {
         expect(result.current.remove.isSuccess).toBe(true);
       });
       expect(deletes).toStrictEqual(["Bearer id-for-refresh-X", "Bearer id-for-refresh-Y"]);
+    });
+
+    /** The token endpoint names each ID token after its refresh token; every other call goes to `answer`. */
+    function serveWith(answer: (url: string, init: RequestInit | undefined) => Promise<Response> | Response): void {
+      fetchMock.mockImplementation((url, init) => {
+        if (requestUrl(url).endsWith("/oauth2/token")) {
+          const sent = new URLSearchParams(init?.body as URLSearchParams).get("refresh_token") ?? "";
+          return Promise.resolve(json({ id_token: `id-for-${sent}`, expires_in: 3600 }));
+        }
+        return Promise.resolve(answer(requestUrl(url), init));
+      });
+    }
+
+    const refused = (): Response => json({ error: { code: "invalid_token", message: "no" } }, 401);
+
+    /** Renders the provider around `useProbes`, which gets the live session and may start queries as `on` turns true. */
+    function renderWithQueries(useProbes: (signedIn: boolean, on: boolean) => void) {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      return renderHook(
+        ({ on }: { on: boolean }) => {
+          useProbes(useAppSession().session !== undefined, on);
+        },
+        {
+          initialProps: { on: false },
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={client}>
+              <SessionProvider locale="en">{children}</SessionProvider>
+            </QueryClientProvider>
+          ),
+        },
+      );
+    }
+
+    it("does not sign out, and asks again with the newer token, when a request sent with an older token is refused late", async () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-X");
+      const hrefs = recordHrefs();
+      let refuseA: () => void = () => undefined;
+      serveWith((url, init) => {
+        if (url.endsWith("/v1/me")) return json(me);
+        const withX = authorization(init) === "Bearer id-for-refresh-X";
+        if (url.endsWith("/v1/me/tokens")) {
+          // Request A: held open when it carries X's ID token, answered for the newer one.
+          return withX
+            ? new Promise<Response>((resolve) => {
+                refuseA = () => {
+                  resolve(refused());
+                };
+              })
+            : json([]);
+        }
+        if (!withX) return json({});
+        // Request B, also made with X's ID token: another tab has signed in meanwhile, and B is refused.
+        localStorage.setItem(REFRESH_KEY, "refresh-Y");
+        return refused();
+      });
+      let a: { isSuccess: boolean } | undefined;
+      let b: { isSuccess: boolean } | undefined;
+      const { rerender } = renderWithQueries((signedIn, on) => {
+        a = useQuery({
+          queryKey: ["a"],
+          enabled: signedIn,
+          queryFn: () => apiClient.request("/v1/me/tokens", "get"),
+        });
+        b = useQuery({ queryKey: ["b"], enabled: on, queryFn: () => apiClient.request("/v1/me/profile", "get") });
+      });
+      await waitFor(() => {
+        expect(calls("/v1/me/tokens")).toHaveLength(1); // A is in flight with X's ID token
+      });
+      rerender({ on: true });
+      await waitFor(() => {
+        expect(b?.isSuccess).toBe(true); // B's refusal made the tab adopt Y, and B was asked again with it
+      });
+
+      refuseA(); // A's refusal arrives late: it belongs to X, which this tab no longer uses
+      await waitFor(() => {
+        expect(a?.isSuccess).toBe(true);
+      });
+      expect(hrefs).toHaveLength(0);
+      expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-Y");
+      expect(calls("/v1/me/tokens").map(([, init]) => authorization(init))).toStrictEqual([
+        "Bearer id-for-refresh-X",
+        "Bearer id-for-refresh-Y",
+      ]);
+    });
+
+    it("never asks again for a cached query that is not a GET: the newer token is adopted, the request is sent once", async () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-X");
+      const hrefs = recordHrefs();
+      const posts: (string | undefined)[] = [];
+      serveWith((url, init) => {
+        if (!url.endsWith("/v1/me/pause")) return json(me);
+        posts.push(authorization(init));
+        if (posts.length > 1) return new Response(null, { status: 204 });
+        // Another tab signs in while the first call, made with X's ID token, is in flight.
+        localStorage.setItem(REFRESH_KEY, "refresh-Y");
+        return refused();
+      });
+      let query: { isError: boolean } | undefined;
+      const { rerender } = renderWithQueries((_signedIn, on) => {
+        query = useQuery({
+          queryKey: ["pause"],
+          enabled: on,
+          queryFn: () => apiClient.request("/v1/me/pause", "post"),
+        });
+      });
+      await waitFor(() => {
+        expect(calls("/oauth2/token")).toHaveLength(1);
+      });
+      rerender({ on: true });
+
+      await waitFor(() => {
+        expect(calls("/oauth2/token")).toHaveLength(2); // restore with X, then the adoption of Y
+      });
+      // The hand-over has finished once a plain read carries the adopted token; a (wrong) replay would be sent by then.
+      await waitFor(async () => {
+        await apiClient.request("/v1/me", "get");
+        expect(authorization(calls("/v1/me").at(-1)?.[1])).toBe("Bearer id-for-refresh-Y");
+      });
+      expect(posts).toStrictEqual(["Bearer id-for-refresh-X"]);
+      expect(query?.isError).toBe(true);
+      expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-Y");
+      expect(hrefs).toHaveLength(0);
     });
 
     it("removes the token and goes to sign-in when the stored token is the one this tab used", async () => {
@@ -436,7 +563,7 @@ describe("SessionProvider in real mode", () => {
   });
 
   it("goes to sign-in when the refresh token is rejected", async () => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
     fetchMock.mockImplementation((url) =>
       Promise.resolve(requestUrl(url).endsWith("/oauth2/token") ? json({ error: "invalid_grant" }, 400) : json(me)),
     );
@@ -446,7 +573,7 @@ describe("SessionProvider in real mode", () => {
     await waitFor(() => {
       expect(hrefs).toStrictEqual([logoutTo("sign-in")]);
     });
-    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
     expect(sessionStorage.getItem(RETURN_KEY)).toBe("/en/applications");
   });
 
@@ -463,7 +590,7 @@ describe("SessionProvider in real mode", () => {
   });
 
   it("signs out: clears the cache, the refresh token and the API token, then goes to the hosted logout", async () => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
     fetchMock.mockImplementation((url) =>
       Promise.resolve(
         requestUrl(url).endsWith("/oauth2/token") ? json({ id_token: "id-fresh", expires_in: 3600 }) : json(me),
@@ -481,7 +608,7 @@ describe("SessionProvider in real mode", () => {
     result.current.signOut();
 
     expect(client.getQueryCache().getAll()).toHaveLength(0);
-    expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
     expect(hrefs).toStrictEqual([
       "https://auth.example.test/logout?client_id=exampleclientid&logout_uri=https%3A%2F%2Fe2e.test%2F",
     ]);
@@ -547,7 +674,7 @@ describe("SessionProvider in real mode", () => {
   });
 
   it("shows the suspended notice, and nothing of the app, when the session answers 403 account_suspended", async () => {
-    sessionStorage.setItem(REFRESH_KEY, "refresh-1");
+    localStorage.setItem(REFRESH_KEY, "refresh-1");
     // After a few reads the stand-in stops answering, so a loop of re-reads fails the count below instead of exhausting memory.
     fetchMock.mockImplementation((url) => {
       if (requestUrl(url).endsWith("/oauth2/token"))
@@ -562,7 +689,7 @@ describe("SessionProvider in real mode", () => {
     expect(calls("/v1/me")).toHaveLength(1); // the refusal is the answer; it is not read again
     // Signed out in this browser: no refresh token is kept, and no sign-in redirect hides the notice.
     await waitFor(() => {
-      expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
+      expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
     });
     // The only navigation is the hosted sign-out back to the suspended page, never a sign-in redirect hiding the notice.
     expect(replace.mock.calls).toStrictEqual([[logoutTo("account-suspended")]]);

@@ -321,10 +321,22 @@ function getRealTransport(): Transport {
 }
 
 let sessionToken: string | undefined;
+/** Counts the times the session token changed. A request notes it when it starts; the token itself is never kept. */
+let tokenGeneration = 0;
 
 /** Sets the bearer token the real transport attaches to every request. */
 export function setSessionToken(token: string | undefined): void {
+  // eslint-disable-next-line security/detect-possible-timing-attacks -- change detection on the tab's own in-memory value, no secret is checked against input
+  if (token !== sessionToken) tokenGeneration += 1;
   sessionToken = token;
+}
+
+/**
+ * False when the token has changed since the request that failed with `error` was sent: a refusal then says nothing about
+ * the token in use. True for an error with no record of its request (the stand-in, or one built elsewhere).
+ */
+export function sentWithCurrentToken(error: ApiError): boolean {
+  return error.sent === undefined || error.sent.tokenGeneration === tokenGeneration;
 }
 
 /**
@@ -351,6 +363,14 @@ export const apiClient: Transport = {
     if (process.env.NEXT_PUBLIC_API_MOCK === "1") {
       return import("@/lib/api-mock").then(({ mockTransport }) => mockTransport.request(path, method, init));
     }
-    return getRealTransport().request(path, method, init);
+    // The transport reads the token synchronously, before its first await, so the generation read here is the one the
+    // request carries.
+    const generation = tokenGeneration;
+    return getRealTransport()
+      .request(path, method, init)
+      .catch((error: unknown) => {
+        if (error instanceof ApiError) error.sent = { method: method.toUpperCase(), tokenGeneration: generation };
+        throw error;
+      });
   },
 };

@@ -85,6 +85,33 @@ async function settledBox(
   return box;
 }
 
+/**
+ * Waits until the stage's own reveal (`data-reveal="fade"`: 98% to 100% size and opacity after a 250 ms delay, a 0.6 s
+ * transition) is over, so a box read afterwards is the final one. Two steps, because the two halves run on different
+ * clocks: the paused page clock freezes requestAnimationFrame, so the reveal class `rv-in` lands only while the clock
+ * runs (100 ms at a time, a few hundred ms of fake time in all, far below the 2 s at which the globe starts); the
+ * transition itself then runs in real time, so it is waited for with the clock stopped. Reading the box before this
+ * caught the stage mid-reveal when the machine was busy (v1-31).
+ */
+async function revealDone(page: Page): Promise<void> {
+  const revealed = (): Promise<boolean> => stage(page).evaluate((el) => el.classList.contains("rv-in"));
+  await expect
+    .poll(
+      async () => {
+        if (!(await revealed())) await page.clock.runFor(100);
+        return revealed();
+      },
+      { timeout: 10_000, intervals: [50] },
+    )
+    .toBe(true);
+  await expect
+    .poll(() => stage(page).evaluate((el) => el.getAnimations().filter((a) => a instanceof CSSTransition).length), {
+      timeout: 10_000,
+      intervals: [50],
+    })
+    .toBe(0);
+}
+
 async function open(page: Page): Promise<void> {
   // The clock is paused before the page loads, so every scene starts at its first second.
   // A paused clock also freezes requestAnimationFrame, so the hero's stage may sit at opacity 0 until the clock runs.
@@ -249,6 +276,8 @@ test("until the browser is idle the static globe fills the stage, and the globe 
   await open(page);
   // Time stands still, so the idle moment has not come: the picture is there and no WebGL context exists yet.
   await expect(staticGlobe(page)).toHaveCount(1);
+  await revealDone(page);
+  await expect(staticGlobe(page)).toHaveCount(1); // the reveal took a few hundred ms of fake time, not the idle start
   const before = await stage(page).boundingBox();
   const staticBox = await staticGlobe(page).evaluate((el): { width: number; height: number } => {
     const { width, height } = (el.closest("svg") ?? el).getBoundingClientRect();
