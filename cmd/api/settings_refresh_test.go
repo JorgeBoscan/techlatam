@@ -32,8 +32,14 @@ func TestAPIHandler_ServesTheSettingsRefreshToAdminsOnly(t *testing.T) {
 		{"user", session(false), http.StatusForbidden},
 		{"nobody", nil, http.StatusUnauthorized},
 	} {
-		h := apiHandler(nil, identityMiddleware(tc.id), nil, httpapi.WithSettingsRefresh(okRefresher{}),
-			httpapi.WithSecondFactor(verifiedFactor{}))
+		h := apiHandler(
+			nil,
+			identityMiddleware(tc.id),
+			nil,
+			httpapi.NoLimits,
+			httpapi.WithSettingsRefresh(okRefresher{}),
+			httpapi.WithSecondFactor(verifiedFactor{}),
+		)
 		if got := serveOnce(h, http.MethodPost, "/v1/admin/settings/refresh").Code; got != tc.want {
 			t.Errorf("%s: status %d, want %d", tc.name, got, tc.want)
 		}

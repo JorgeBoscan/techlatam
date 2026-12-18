@@ -1742,7 +1742,11 @@ components:
     TooManyRequests:
       description: >-
         The daily limit was reached (`error.code` `rate_limited`). Try again
-        tomorrow.
+        tomorrow. The per-minute API limit also answers `rate_limited`, with `Retry-After`.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying; present when the per-minute API limit refused the call.
+          schema: { type: integer }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1805,6 +1809,7 @@ paths:
         '503': { $ref: '#/components/responses/AuthUnavailable' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/AccountConflict' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     delete:
       tags: [account]
       operationId: deleteMe
@@ -1834,6 +1839,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/me/settings:
     get:
@@ -1849,6 +1855,7 @@ paths:
               schema: { $ref: '#/components/schemas/Session' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     patch:
       tags: [account]
       operationId: patchMySettings
@@ -1881,6 +1888,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/me/export:
     get:
@@ -1899,6 +1907,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/me/consents:
     get:
@@ -1925,6 +1934,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/me/pause:
     post:
@@ -1938,6 +1948,7 @@ paths:
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/me/tokens:
     get:
@@ -1961,6 +1972,7 @@ paths:
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     post:
       tags: [account]
       operationId: createMyToken
@@ -1987,6 +1999,7 @@ paths:
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/me/tokens/{id}:
     delete:
@@ -2004,6 +2017,7 @@ paths:
         '501': { $ref: '#/components/responses/NotImplemented' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   # ─── OAuth 2.1 for MCP clients (v0-23) ───────────────────────────────────
   /.well-known/oauth-authorization-server:
@@ -2140,6 +2154,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/oauth/requests/{id}/approve:
     post:
@@ -2159,6 +2174,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/oauth/requests/{id}/deny:
     post:
@@ -2178,6 +2194,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   # ─── 3. profile (F2) ──────────────────────────────────────────────────────
   /v1/me/profile:
@@ -2195,6 +2212,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     put:
       tags: [profile]
       operationId: putMyProfile
@@ -2253,6 +2271,7 @@ paths:
         '409': { $ref: '#/components/responses/CVChangeBlocked' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   # NOTE (2026-11-30): WP03 correctly omitted `GET /v1/me/preferences` here
   # (see docs/DECISIONS.md). The maintainer has since approved adding it
@@ -2273,6 +2292,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     put:
       tags: [profile]
       operationId: putMyPreferences
@@ -2302,6 +2322,7 @@ paths:
         '409': { $ref: '#/components/responses/CVChangeBlocked' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   # ─── 3b. added jobs (F18) ────────────────────────────────────────────────
   /v1/me/added-jobs:
@@ -2343,7 +2364,12 @@ paths:
           description: >-
             The daily or total limit is reached (`error.code` `daily_limit_reached`
             or `total_limit_reached`). `error.next_allowed_at` is the next UTC
-            midnight for the daily limit and absent for the total. Admins have none.
+            midnight for the daily limit and absent for the total. Admins have none. The per-minute API limit also
+            answers 429 here: `error.code` `rate_limited` with `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying; present only for `rate_limited`.
+              schema: { type: integer }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2363,6 +2389,7 @@ paths:
               schema: { $ref: '#/components/schemas/AddedJobsUsage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   # ─── 4. jobs (F7, F9) ─────────────────────────────────────────────────────
   /v1/jobs:
@@ -2502,6 +2529,7 @@ paths:
         '409': { $ref: '#/components/responses/ProfileRequired' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/RankingUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/jobs/{id}:
     get:
@@ -2525,6 +2553,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/RankingUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/jobs/{id}/status:
     patch:
@@ -2571,6 +2600,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/jobs/{id}/apply-kit:
     get:
@@ -2597,6 +2627,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/RankingUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/jobs/{id}/reports:
     post:
@@ -2658,6 +2689,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AIRunRefused' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     post:
       tags: [ai]
       operationId: startAIRun
@@ -2680,6 +2712,7 @@ paths:
         '403': { $ref: '#/components/responses/AIRunRefused' }
         '409': { $ref: '#/components/responses/AIRunRefused' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/ai-run/consent:
     post:
@@ -2695,6 +2728,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AIRunRefused' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     delete:
       tags: [ai]
       operationId: withdrawAIRunConsent
@@ -2705,6 +2739,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AIRunRefused' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/ai-run/cv:
     post:
@@ -2748,6 +2783,7 @@ paths:
         '413': { $ref: '#/components/responses/AIRunRefused' }
         '415': { $ref: '#/components/responses/AIRunRefused' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   # ─── 4c. CV tailoring (F22, website session only) ────────────────────────
   /v1/tailor:
@@ -2767,6 +2803,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AIRunRefused' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/tailor/consent:
     post:
@@ -2783,6 +2820,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AIRunRefused' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     delete:
       tags: [ai]
       operationId: withdrawTailoringConsent
@@ -2793,6 +2831,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AIRunRefused' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/tailor/{job_id}:
     post:
@@ -2832,6 +2871,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/ai-run/{id}:
     get:
@@ -2858,6 +2898,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/ai-run/{id}/vote:
     put:
@@ -2890,6 +2931,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/ai-run/{id}/review:
     get:
@@ -2913,6 +2955,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     put:
       tags: [ai]
       operationId: putAIRunReview
@@ -2952,6 +2995,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/ai-run/{id}/review/dismiss:
     post:
@@ -2971,6 +3015,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   # ─── 5. admin (F11) ───────────────────────────────────────────────────────
   /v1/admin/second-factor/enrol:
@@ -2997,6 +3042,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/second-factor/confirm:
     post:
@@ -3030,10 +3076,10 @@ paths:
         '429':
           description: >-
             Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry
-            after `Retry-After`.
+            after `Retry-After`. The per-minute API limit also answers 429 here: `error.code` `rate_limited`.
           headers:
             Retry-After:
-              description: Seconds until the lock lifts.
+              description: Seconds until the lock lifts, or until the rate-limit window ends.
               schema: { type: integer }
           content:
             application/json:
@@ -3072,10 +3118,10 @@ paths:
         '429':
           description: >-
             Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry
-            after `Retry-After`.
+            after `Retry-After`. The per-minute API limit also answers 429 here: `error.code` `rate_limited`.
           headers:
             Retry-After:
-              description: Seconds until the lock lifts.
+              description: Seconds until the lock lifts, or until the rate-limit window ends.
               schema: { type: integer }
           content:
             application/json:
@@ -3114,6 +3160,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/users/suggest:
     get:
@@ -3172,6 +3219,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/users/{id}/unban:
     post:
@@ -3200,6 +3248,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/users/{id}/let-in:
     post:
@@ -3229,6 +3278,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/users/{id}/reset:
     post:
@@ -3254,6 +3304,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/users/{id}/ai-grant:
     put:
@@ -3276,6 +3327,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     delete:
       tags: [admin]
       operationId: adminRevokeAIRun
@@ -3296,6 +3348,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/reviews:
     get:
@@ -3314,6 +3367,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/metrics:
     get:
@@ -3335,6 +3389,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/usage/screen:
     post:
@@ -3360,6 +3415,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/usage/operations:
     get:
@@ -3383,6 +3439,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/usage/traffic:
     get:
@@ -3405,6 +3462,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/usage/product:
     get:
@@ -3428,6 +3486,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/sources:
     get:
@@ -3447,6 +3506,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/sources/{source}/rerun:
     post:
@@ -3477,6 +3537,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AdminSourceRerunConflict' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }   # also: the run could not be started (`unavailable`)
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/sources/{source}/failures:
     get:
@@ -3499,6 +3560,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/settings/refresh:
     post:
@@ -3548,6 +3610,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/reports:
     get:
@@ -3571,6 +3634,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/reports/{job_id}/resolve:
     post:
@@ -3597,3 +3661,4 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }

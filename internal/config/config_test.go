@@ -1306,6 +1306,77 @@ func TestLoad_AddedJobsLimits(t *testing.T) {
 	}
 }
 
+// --- Rate limits (v1-38) ---
+
+func TestLoad_RateLimits(t *testing.T) {
+	cases := []struct {
+		key, value string
+		want       [3]int // API calls a minute, MCP calls an hour, MCP jobs a day
+		wantErr    bool
+	}{
+		{"", "", [3]int{120, 60, 500}, false},
+		{"API_CALLS_PER_MINUTE", "5", [3]int{5, 60, 500}, false},
+		{"MCP_CALLS_PER_HOUR", "1000", [3]int{120, 1000, 500}, false},
+		{"MCP_JOBS_PER_DAY", "1", [3]int{120, 60, 1}, false},
+		{"API_CALLS_PER_MINUTE", "0", [3]int{}, true},
+		{"MCP_CALLS_PER_HOUR", "-1", [3]int{}, true},
+		{"MCP_JOBS_PER_DAY", "0", [3]int{}, true},
+		{"MCP_JOBS_PER_DAY", "many", [3]int{}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			m := validEnv()
+			if tc.key != "" {
+				m[tc.key] = tc.value
+			}
+			cfg, err := load(getenvFrom(m), alwaysExists)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), tc.key) {
+					t.Fatalf("load() = %v, want an error naming %s", err, tc.key)
+				}
+				return
+			}
+			got := [3]int{cfg.APICallsPerMinute, cfg.MCPCallsPerHour, cfg.MCPJobsPerDay}
+			if err != nil || got != tc.want {
+				t.Fatalf("load() = %v, %v; want %v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// The per-user MCP caps default to the per-token values (the configured ones, not the built-in 60 and 500).
+func TestLoad_PerUserMCPLimitsDefaultToThePerTokenValues(t *testing.T) {
+	cases := []struct {
+		env  map[string]string
+		want [2]int // calls an hour and jobs a day, per user
+		err  string
+	}{
+		{nil, [2]int{60, 500}, ""},
+		{map[string]string{"MCP_CALLS_PER_HOUR": "10", "MCP_JOBS_PER_DAY": "20"}, [2]int{10, 20}, ""},
+		{map[string]string{"MCP_CALLS_PER_HOUR_PER_USER": "7", "MCP_JOBS_PER_DAY_PER_USER": "9"}, [2]int{7, 9}, ""},
+		{map[string]string{"MCP_CALLS_PER_HOUR": "10", "MCP_JOBS_PER_DAY_PER_USER": "9"}, [2]int{10, 9}, ""},
+		{map[string]string{"MCP_CALLS_PER_HOUR_PER_USER": "0"}, [2]int{}, "MCP_CALLS_PER_HOUR_PER_USER"},
+		{map[string]string{"MCP_JOBS_PER_DAY_PER_USER": "many"}, [2]int{}, "MCP_JOBS_PER_DAY_PER_USER"},
+	}
+	for _, tc := range cases {
+		m := validEnv()
+		for k, v := range tc.env {
+			m[k] = v
+		}
+		cfg, err := load(getenvFrom(m), alwaysExists)
+		if tc.err != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Fatalf("load() = %v, want an error naming %s", err, tc.err)
+			}
+			continue
+		}
+		got := [2]int{cfg.MCPCallsPerHourPerUser, cfg.MCPJobsPerDayPerUser}
+		if err != nil || got != tc.want {
+			t.Fatalf("env %v: load() = %v, %v; want %v", tc.env, got, err, tc.want)
+		}
+	}
+}
+
 // --- The monthly AI run (v0-42) ---
 
 func TestLoad_AISecretsComeFromOnePlaceAndNeedTheSubjectKey(t *testing.T) {

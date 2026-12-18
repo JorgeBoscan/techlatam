@@ -135,7 +135,7 @@ func registerAdminTools(server *mcp.Server, svc *Services, isAdmin AdminCheck) {
 		panic("mcpserver: embedded input schema is unusable: list_unknown_terms")
 	}
 
-	t := &tools{svc: *svc, now: time.Now}
+	t := &tools{svc: *svc, now: time.Now, isAdmin: isAdmin}
 
 	server.AddTool(&mcp.Tool{
 		Name: ToolListUnknownTerms, InputSchema: raw, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},

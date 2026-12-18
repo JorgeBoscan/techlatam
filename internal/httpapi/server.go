@@ -176,14 +176,23 @@ func validUTF8(values url.Values) bool {
 	return true
 }
 
-// MiddlewaresWithPause lists the middlewares in NewHandler's order, so the request runs
-// authn -> AdminGuard -> limits -> kill switch -> handler. authn is auth.Middleware(...) in production. While paused
-// reports true, every route outside the allowlist answers 503 (KillSwitch). A nil paused is never paused: only tests
-// pass nil, production always wires the pause. states is the admin second factor the guard asks (AdminGuard).
+// MiddlewaresWithPause is MiddlewaresWithLimits with no rate limit (NoLimits): for the tests that are not about the
+// limit. Production wires Limits through MiddlewaresWithLimits.
 func MiddlewaresWithPause(
 	authn MiddlewareFunc, paused func(context.Context) bool, states auth.FactorStates,
 ) []MiddlewareFunc {
-	return []MiddlewareFunc{KillSwitch(paused), LimitsMiddleware, AdminGuard(states), authn}
+	return MiddlewaresWithLimits(authn, paused, states, NoLimits)
+}
+
+// MiddlewaresWithLimits lists the middlewares in NewHandler's order, so the request runs
+// authn -> AdminGuard -> limits -> kill switch -> handler. authn is auth.Middleware(...) in production, limit is
+// Limits(...) there (a nil limit fails when the handler is built, never lets requests through unlimited). While paused
+// reports true, every route outside the allowlist answers 503 (KillSwitch). A nil paused is never paused: only tests
+// pass nil, production always wires the pause. states is the admin second factor the guard asks (AdminGuard).
+func MiddlewaresWithLimits(
+	authn MiddlewareFunc, paused func(context.Context) bool, states auth.FactorStates, limit MiddlewareFunc,
+) []MiddlewareFunc {
+	return []MiddlewareFunc{KillSwitch(paused), limit, AdminGuard(states), authn}
 }
 
 // AdminGuard puts auth.NewAdminGuard in front of every /v1/admin/* route and nothing else. It is the only place the
@@ -220,10 +229,9 @@ func PublicRoutes() map[string]bool {
 	}
 }
 
-// LimitsMiddleware is a seam: the per-user and per-token rate-limit mission
-// wires real behaviour here (ARCHITECTURE §16 "Admin exemptions" / limits
-// policy). Pass-through only — no rate limiting (C-002).
-func LimitsMiddleware(next http.Handler) http.Handler { return next }
+// NoLimits is the middleware that limits nothing, for tests that are not about the rate limit. Production never uses
+// it: cmd/api passes Limits.
+func NoLimits(next http.Handler) http.Handler { return next }
 
 // FactorStates is the second factor the guard asks, or nil when none is configured (the guard then refuses every
 // admin route: a server without a second factor serves no admin feature).

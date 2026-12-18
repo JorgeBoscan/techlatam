@@ -2361,9 +2361,11 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description The daily limit was reached (`error.code` `rate_limited`). Try again tomorrow. */
+        /** @description The daily limit was reached (`error.code` `rate_limited`). Try again tomorrow. The per-minute API limit also answers `rate_limited`, with `Retry-After`. */
         TooManyRequests: {
             headers: {
+                /** @description Seconds to wait before retrying; present when the per-minute API limit refused the call. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -2443,6 +2445,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["AccountConflict"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -2473,6 +2476,7 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             /** @description Sign-in is unavailable (`auth_unavailable`), or the data was deleted but the sign-in identity was not yet removed (`error.code` `deletion_incomplete`; retry after the `Retry-After` delay, the retry finishes the job). */
             503: {
                 headers: {
@@ -2505,6 +2509,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -2546,6 +2551,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -2569,6 +2575,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -2594,6 +2601,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -2607,6 +2615,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuthUnavailable"];
         };
@@ -2632,6 +2641,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
@@ -2662,6 +2672,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
@@ -2685,6 +2696,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             501: components["responses"]["NotImplemented"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
@@ -2853,6 +2865,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -2879,6 +2892,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -2905,6 +2919,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -2928,6 +2943,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -2959,6 +2975,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["CVChangeBlocked"];
             422: components["responses"]["InvalidProfile"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -2982,6 +2999,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3010,6 +3028,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["CVChangeBlocked"];
             422: components["responses"]["InvalidProfile"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3045,9 +3064,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description The daily or total limit is reached (`error.code` `daily_limit_reached` or `total_limit_reached`). `error.next_allowed_at` is the next UTC midnight for the daily limit and absent for the total. Admins have none. */
+            /** @description The daily or total limit is reached (`error.code` `daily_limit_reached` or `total_limit_reached`). `error.next_allowed_at` is the next UTC midnight for the daily limit and absent for the total. Admins have none. The per-minute API limit also answers 429 here: `error.code` `rate_limited` with `Retry-After`. */
             429: {
                 headers: {
+                    /** @description Seconds to wait before retrying; present only for `rate_limited`. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3076,6 +3097,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3138,6 +3160,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["ProfileRequired"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["RankingUnavailableOrPaused"];
         };
     };
@@ -3167,6 +3190,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ProfileRequired"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["RankingUnavailableOrPaused"];
         };
     };
@@ -3206,6 +3230,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3235,6 +3260,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ProfileRequired"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["RankingUnavailableOrPaused"];
         };
     };
@@ -3298,6 +3324,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3322,6 +3349,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
             409: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3343,6 +3371,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3364,6 +3393,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3417,6 +3447,7 @@ export interface operations {
             };
             413: components["responses"]["AIRunRefused"];
             415: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3440,6 +3471,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3461,6 +3493,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3482,6 +3515,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3517,6 +3551,7 @@ export interface operations {
                 };
             };
             409: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3551,6 +3586,7 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3596,6 +3632,7 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3630,6 +3667,7 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3686,6 +3724,7 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3718,6 +3757,7 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -3750,6 +3790,7 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -3793,10 +3834,10 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
-            /** @description Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry after `Retry-After`. */
+            /** @description Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry after `Retry-After`. The per-minute API limit also answers 429 here: `error.code` `rate_limited`. */
             429: {
                 headers: {
-                    /** @description Seconds until the lock lifts. */
+                    /** @description Seconds until the lock lifts, or until the rate-limit window ends. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
@@ -3847,10 +3888,10 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
-            /** @description Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry after `Retry-After`. */
+            /** @description Locked after five wrong codes (`error.code` `second_factor_locked`); the code was not checked. Retry after `Retry-After`. The per-minute API limit also answers 429 here: `error.code` `rate_limited`. */
             429: {
                 headers: {
-                    /** @description Seconds until the lock lifts. */
+                    /** @description Seconds until the lock lifts, or until the rate-limit window ends. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
@@ -3890,6 +3931,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -3950,6 +3992,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -3982,6 +4025,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -4014,6 +4058,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -4040,6 +4085,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -4069,6 +4115,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -4098,6 +4145,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -4121,6 +4169,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -4144,6 +4193,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -4178,6 +4228,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
@@ -4206,6 +4257,7 @@ export interface operations {
             400: components["responses"]["InvalidRange"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["AuthUnavailable"];
         };
@@ -4234,6 +4286,7 @@ export interface operations {
             400: components["responses"]["InvalidRange"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["AuthUnavailable"];
         };
@@ -4262,6 +4315,7 @@ export interface operations {
             400: components["responses"]["InvalidRange"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["AuthUnavailable"];
         };
@@ -4286,6 +4340,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -4321,6 +4376,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminSourceRerunConflict"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -4347,6 +4403,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -4379,6 +4436,7 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             /** @description Any other failure. The old set stays active; no detail is given. */
             500: {
                 headers: {
@@ -4432,6 +4490,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
@@ -4461,6 +4520,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };

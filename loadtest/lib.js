@@ -54,7 +54,7 @@ export function mcpCall(token, name, args) {
     // stays null: not ok
   }
   const ok = res.status === 200 && msg !== null && !msg.error && !!msg.result && msg.result.isError !== true;
-  return { res, ok };
+  return { res, ok, msg };
 }
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -107,6 +107,20 @@ export const shaped429 = {
   },
   // POST /v1/oauth/register: an OAuth error body, no Retry-After by design.
   oauthRegister: (res) => res.status === 429 && (json(res) || {}).error === 'temporarily_unavailable',
-  // The per-token and per-user limits, not built yet: any 429 with Retry-After >= 1.
-  pending: (res) => res.status === 429 && retryAfterOK(res),
+  // The per-user API limit (API_CALLS_PER_MINUTE): error.code rate_limited and an integer Retry-After >= 1.
+  apiRateLimited: (res) => res.status === 429 && (json(res) || {}).error?.code === 'rate_limited' && retryAfterOK(res),
+  // The per-token MCP limits: no HTTP 429 here, the call is a 200 whose tool result is the rate_limited tool error
+  // (text "rate_limited: ..." and the error.v1 object as structured content).
+  mcpRateLimited: (call) => {
+    const r = call.msg && call.msg.result;
+    const text = r && r.content && r.content[0] && r.content[0].text;
+    return (
+      call.res.status === 200 &&
+      !!r &&
+      r.isError === true &&
+      typeof text === 'string' &&
+      text.startsWith('rate_limited: ') &&
+      (r.structuredContent || {}).error?.code === 'rate_limited'
+    );
+  },
 };

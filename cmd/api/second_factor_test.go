@@ -43,12 +43,16 @@ func (verifiedFactor) Verify(context.Context, auth.Identity, string) error {
 func TestApiHandler_NoSecondFactorMeansNoAdminRoutes(t *testing.T) {
 	admin := auth.Identity{Subject: "a", Method: auth.MethodSession, Admin: true, Status: auth.StatusActive}
 
-	if got := serveOnce(apiHandler(nil, identityMiddleware(&admin), nil), http.MethodGet, adminPath).Code; got !=
+	if got := serveOnce(
+		apiHandler(nil, identityMiddleware(&admin), nil, httpapi.NoLimits),
+		http.MethodGet,
+		adminPath,
+	).Code; got !=
 		http.StatusServiceUnavailable {
 		t.Errorf("an admin route on a server with no second factor = %d, want 503", got)
 	}
 
-	h := apiHandler(nil, identityMiddleware(&admin), nil, httpapi.WithSecondFactor(verifiedFactor{}))
+	h := apiHandler(nil, identityMiddleware(&admin), nil, httpapi.NoLimits, httpapi.WithSecondFactor(verifiedFactor{}))
 	if got := serveOnce(h, http.MethodGet, adminPath).Code; got != http.StatusNotImplemented {
 		t.Errorf("a verified admin on an admin route = %d, want it served (501: no service here)", got)
 	}

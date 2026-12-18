@@ -108,8 +108,8 @@ func newServer(cfg Config, admin bool) *mcp.Server {
 		Version: cfg.Version,
 	}, nil)
 
-	RegisterTools(server, cfg.Services)
-	RegisterPrompts(server, cfg.Services)
+	registerTools(server, cfg.Services, cfg.IsAdmin)
+	RegisterPrompts(server, cfg.Services, cfg.IsAdmin)
 
 	if admin {
 		registerAdminTools(server, cfg.Services, cfg.IsAdmin)
@@ -167,7 +167,7 @@ func countToolCalls(count func(context.Context)) mcp.Middleware {
 // request, with or without an identity, gets the user server.
 func wrap(user, admin *mcp.Server, isAdmin AdminCheck) http.Handler {
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		if id, ok := auth.FromContext(r.Context()); ok && isAdmin != nil && isAdmin(r.Context(), id) {
+		if adminOnRequest(r.Context()) {
 			return admin
 		}
 
@@ -178,7 +178,13 @@ func wrap(user, admin *mcp.Server, isAdmin AdminCheck) http.Handler {
 		JSONResponse:        true,
 	})
 
-	return handler
+	// The one admin read of a request: its answer picks the server and is what the rate limits read (isAdminNow).
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := auth.FromContext(r.Context())
+		isAdminNow := ok && isAdmin != nil && isAdmin(r.Context(), id)
+
+		handler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), adminKey{}, isAdminNow)))
+	})
 }
 
 // Authenticate is the sign-in gate. Every request must carry `Authorization: Bearer <token>` with a

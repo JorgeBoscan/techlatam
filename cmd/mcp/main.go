@@ -36,6 +36,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/ratelimit"
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
@@ -322,16 +323,18 @@ func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, e
 	)
 
 	jobsSvc := jobs.NewService(store.New(pool), profiles, ranker)
-	added := addedjobs.New(
-		pool, jobsSvc, limits.NewPolicy(cfg.AddedJobsDailyLimit, cfg.AddedJobsTotalLimit),
-		addedjobs.SettingsParsing(pool, validator), validator,
-	)
+	// The one limits policy of this server: the added-jobs caps and the rate limits, from the configuration.
+	policy := limits.NewPolicy(cfg.AddedJobsDailyLimit, cfg.AddedJobsTotalLimit).
+		WithRateLimits(cfg.APICallsPerMinute, cfg.MCPCallsPerHour, cfg.MCPJobsPerDay).
+		WithUserMCPLimits(cfg.MCPCallsPerHourPerUser, cfg.MCPJobsPerDayPerUser)
+	added := addedjobs.New(pool, jobsSvc, policy, addedjobs.SettingsParsing(pool, validator), validator)
 	global := settings.NewAuthSource(settings.NewStore(pool, validator)) // the active set's checklist and report cap
 
 	return &mcpserver.Services{
 		Profiles: profiles, Jobs: jobsSvc, AddedJobs: added, Schemas: validator,
 		Kit: applykit.NewService(jobsSvc, global), Reports: reports.NewService(pool, jobsSvc, global),
 		UserLocale: userLocale(store.New(pool)), AdminTerms: mcpserver.NewTermsReader(pool),
+		Limiter: ratelimit.New(store.New(pool), time.Now), Limits: policy,
 	}, nil
 }
 

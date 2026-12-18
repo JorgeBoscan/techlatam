@@ -106,6 +106,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, stdout io.Writer, opts Options
 	})
 
 	purgeReceipts(ctx, q, stdout, now, opts.ReceiptRetentionDays)
+	purgeRateCounters(ctx, q, stdout, now)
 
 	return errors.Join(runErr, closeErr)
 }

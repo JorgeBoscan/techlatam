@@ -75,7 +75,7 @@ func sweepHandlers(pool *pgxpool.Pool, withGuard bool) (session, token http.Hand
 			return MiddlewaresWithPause(authn, nil, verifiedStates{})
 		}
 
-		return []MiddlewareFunc{KillSwitch(nil), LimitsMiddleware, authn}
+		return []MiddlewareFunc{KillSwitch(nil), NoLimits, authn}
 	}
 
 	session, routes = NewHandler(NewServer(queries(pool)), chain(realAuth(pool, auth.Uncapped{}))...)

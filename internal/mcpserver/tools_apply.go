@@ -64,11 +64,7 @@ func (t *tools) searchJobs(ctx context.Context, userID uuid.UUID, args json.RawM
 		return result{}, jobsError(err)
 	}
 
-	out := struct {
-		Jobs       []jobOut `json:"jobs"`
-		Total      int      `json:"total"`
-		NextCursor string   `json:"next_cursor,omitempty"`
-	}{Jobs: make([]jobOut, 0, len(page.Items)), Total: page.Total, NextCursor: page.NextCursor}
+	out := jobsPage{Jobs: make([]jobOut, 0, len(page.Items)), Total: page.Total, NextCursor: page.NextCursor}
 
 	for _, item := range page.Items {
 		if job, ok := toJobOut(item); ok {

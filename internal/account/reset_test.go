@@ -24,10 +24,14 @@ var (
 	// the account and lead back to nobody), so the scan below cannot see it. A reset writes its receipts before it
 	// clears consents (receipts_test.go), and the deletion and the export, which walk the foreign keys, never touch it.
 	//
+	// rate_counters is kept: it is limit state, not data about the person's use (ids, a window and a count, no
+	// content), expires on its own (the daily purge deletes windows older than 48 hours) and is deleted with the
+	// account by its cascade. Clearing it would let a reset hand a limited token's owner a fresh window.
+	//
 	// admin_second_factors is kept: it is the admin's security setting, not data about their use, and its only reset
 	// is the maintainer's command line (admin-totp D1), never an admin action on the web.
 	keptTables = []string{"admin_audit", "ai_usage", "user_active_days", "user_channel_days", "ai_grants",
-		"admin_second_factors"}
+		"admin_second_factors", "rate_counters"}
 )
 
 // userRow is the whole users row of one account as JSON, without the two columns a reset rewrites.

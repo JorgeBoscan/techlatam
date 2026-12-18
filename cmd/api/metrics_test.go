@@ -62,7 +62,13 @@ func TestMetricsOptions_BuildsAndRefusesAZeroAIBudget(t *testing.T) {
 func TestApiHandler_PauseAnswers503ExceptHealthAndTheWayBack(t *testing.T) {
 	admin := auth.Identity{Subject: "a", Method: auth.MethodSession, Admin: true, Status: auth.StatusActive}
 	paused := func(context.Context) bool { return true }
-	h := apiHandler(nil, identityMiddleware(&admin), paused, httpapi.WithSecondFactor(verifiedFactor{}))
+	h := apiHandler(
+		nil,
+		identityMiddleware(&admin),
+		paused,
+		httpapi.NoLimits,
+		httpapi.WithSecondFactor(verifiedFactor{}),
+	)
 	for _, tc := range []struct {
 		method, path string
 		want         int

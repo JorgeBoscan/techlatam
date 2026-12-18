@@ -155,7 +155,7 @@ load: ## Load-test the local stack with k6 in Docker (run-api and run-mcp up; se
 	docker run --rm -i --add-host=host.docker.internal:host-gateway -v "$(CURDIR)/loadtest:/scripts:ro" \
 		-e API_URL=$(LOAD_API_URL) -e MCP_URL=$(LOAD_MCP_URL) \
 		-e ADMIN_SUGGEST_PER_MINUTE -e ADDED_JOBS_DAILY_LIMIT -e OAUTH_REGISTRATIONS_PER_HOUR \
-		-e ENABLE_PENDING_LIMITS -e USER_BEARER -e ADMIN_BEARER \
+		-e MCP_CALLS_PER_HOUR -e MCP_JOBS_PER_DAY -e USER_BEARER -e ADMIN_BEARER \
 		$(K6_IMAGE) run /scripts/main.js
 
 e2e: ## Run Playwright (phone 390x844, desktop 1440x900) against a built static export

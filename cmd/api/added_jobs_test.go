@@ -77,7 +77,12 @@ func newAddedJobsWorld(t *testing.T) *addedJobsWorld {
 			next.ServeHTTP(rw, r.WithContext(auth.WithIdentity(r.Context(), w.who)))
 		})
 	}
-	w.handler = apiHandler(store.New(pool), authn, nil, append(opts, httpapi.WithSecondFactor(verifiedFactor{}))...)
+	w.handler = apiHandler(
+		store.New(pool),
+		authn,
+		nil,
+		httpapi.NoLimits,
+		append(opts, httpapi.WithSecondFactor(verifiedFactor{}))...)
 
 	profiles := profile.NewService(pool, v, 30*24*time.Hour, 24*time.Hour)
 

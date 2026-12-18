@@ -31,6 +31,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
+	"github.com/JorgeBoscan/techlatam/internal/ratelimit"
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
@@ -117,7 +118,7 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		return fmt.Errorf("api: %w", err)
 	}
 
-	handler := tracing.Middleware(tracer, apiHandler(store.New(pool), authn, src.Paused, opts...))
+	handler := tracing.Middleware(tracer, apiHandler(store.New(pool), authn, src.Paused, rateLimit(cfg, pool), opts...))
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.APIPort),
@@ -176,19 +177,27 @@ func allOptions(
 	return append(opts, refreshOpts...), nil
 }
 
-// apiHandler is the one place the middleware order is chosen: httpapi.MiddlewaresWithPause puts authn outside
-// AdminGuard, so the guard always sees the identity authn set. paused is the manual pause (nil: never paused).
+// rateLimit is the API's rate limit as production wires it: the configured limits through the one limits policy, over
+// the shared Postgres counters.
+func rateLimit(cfg *config.Config, pool *pgxpool.Pool) httpapi.MiddlewareFunc {
+	return httpapi.Limits(limitsPolicy(cfg), ratelimit.New(store.New(pool), time.Now))
+}
+
+// apiHandler is the one place the middleware order is chosen: httpapi.MiddlewaresWithLimits puts authn outside
+// AdminGuard, so the guard always sees the identity authn set. paused is the manual pause (nil: never paused). limit
+// is the rate limit (httpapi.Limits in production; the tests that are not about it pass httpapi.NoLimits).
 func apiHandler(
 	me httpapi.MeStore,
 	authn httpapi.MiddlewareFunc,
 	paused func(context.Context) bool,
+	limit httpapi.MiddlewareFunc,
 	opts ...httpapi.ServerOption,
 ) http.Handler {
 	srv := httpapi.NewServer(me, opts...)
 	// The admin guard asks the server's own second factor, so no admin route can be mounted without one.
 	handler, _ := httpapi.NewHandler(
 		srv,
-		srv.Counted(httpapi.MiddlewaresWithPause(authn, paused, srv.FactorStates()))...)
+		srv.Counted(httpapi.MiddlewaresWithLimits(authn, paused, srv.FactorStates(), limit))...)
 	return answerPreflight(handler)
 }
 

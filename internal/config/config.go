@@ -90,6 +90,18 @@ const (
 	defaultAddedJobsDailyLimit = 10
 	defaultAddedJobsTotalLimit = 200
 
+	keyAPICallsPerMinute = "API_CALLS_PER_MINUTE"
+	keyMCPCallsPerHour   = "MCP_CALLS_PER_HOUR"
+	keyMCPJobsPerDay     = "MCP_JOBS_PER_DAY"
+
+	keyMCPCallsPerHourPerUser = "MCP_CALLS_PER_HOUR_PER_USER"
+	keyMCPJobsPerDayPerUser   = "MCP_JOBS_PER_DAY_PER_USER"
+	maxRateLimit              = 1000000
+
+	defaultAPICallsPerMinute = 120
+	defaultMCPCallsPerHour   = 60
+	defaultMCPJobsPerDay     = 500
+
 	keyIDTokenTTLMinutes    = "ID_TOKEN_TTL_MINUTES" //nolint:gosec // an environment variable name, not a credential
 	keyCostCeilingUSD       = "COST_CEILING_USD"
 	keyCostAlertUSD         = "COST_ALERT_USD"
@@ -407,6 +419,42 @@ var settings = []setting{
 			c.AddedJobsTotalLimit = v.intRangeDefault(k, 1, maxAddedJobsTotal, defaultAddedJobsTotalLimit)
 		},
 	},
+	// Rate limits (v1-38); admins have none (internal/limits).
+	{
+		keyAPICallsPerMinute,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.APICallsPerMinute = v.intRangeDefault(k, 1, maxRateLimit, defaultAPICallsPerMinute)
+		},
+	},
+	{
+		keyMCPCallsPerHour,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.MCPCallsPerHour = v.intRangeDefault(k, 1, maxRateLimit, defaultMCPCallsPerHour)
+		},
+	},
+	{
+		keyMCPJobsPerDay,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.MCPJobsPerDay = v.intRangeDefault(k, 1, maxRateLimit, defaultMCPJobsPerDay)
+		},
+	},
+	{ // after the two per-token limits: unset, a user's cap is the per-token value
+		keyMCPCallsPerHourPerUser,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.MCPCallsPerHourPerUser = v.intRangeDefault(k, 1, maxRateLimit, c.MCPCallsPerHour)
+		},
+	},
+	{
+		keyMCPJobsPerDayPerUser,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.MCPJobsPerDayPerUser = v.intRangeDefault(k, 1, maxRateLimit, c.MCPJobsPerDay)
+		},
+	},
 }
 
 // Config holds every setting the application reads from the environment.
@@ -450,6 +498,15 @@ type Config struct {
 	// AddedJobsDailyLimit and AddedJobsTotalLimit cap how many jobs one user adds (ADDED_JOBS_DAILY_LIMIT, default
 	// 10; ADDED_JOBS_TOTAL_LIMIT, default 200). Admins are exempt through internal/limits.
 	AddedJobsDailyLimit, AddedJobsTotalLimit int
+	// APICallsPerMinute is how many website API calls one signed-in user may make in a clock minute
+	// (API_CALLS_PER_MINUTE, default 120). MCPCallsPerHour is how many tool calls one MCP token may make in a clock
+	// hour (MCP_CALLS_PER_HOUR, default 60). MCPJobsPerDay is how many jobs one MCP token's answers may return in a
+	// UTC day (MCP_JOBS_PER_DAY, default 500). All UTC, all at least 1; admins are exempt through internal/limits.
+	APICallsPerMinute, MCPCallsPerHour, MCPJobsPerDay int
+	// MCPCallsPerHourPerUser and MCPJobsPerDayPerUser are the same two limits for one user, summed over all of that
+	// user's tokens and OAuth connections (MCP_CALLS_PER_HOUR_PER_USER, MCP_JOBS_PER_DAY_PER_USER); each defaults to
+	// its per-token value. A call must pass both its token's limit and its user's.
+	MCPCallsPerHourPerUser, MCPJobsPerDayPerUser int
 	// CostCeilingUSD and CostAlertUSD are the AWS spend limits (COST_CEILING_USD, COST_ALERT_USD); zero when the
 	// program did not require them. AWSBudgetName and AWSAccountID name the one budget this month's spend is read
 	// from; both are set or both are empty (Load enforces it).

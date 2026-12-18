@@ -16,9 +16,11 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
+	"github.com/JorgeBoscan/techlatam/internal/limits"
 	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/ratelimit"
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/schemas"
@@ -121,12 +123,19 @@ type Services struct {
 	UserLocale func(ctx context.Context, userID uuid.UUID) (string, error)
 	// Tracer makes one span per tool call. Nil is no tracing.
 	Tracer tracing.Tracer
+	// Limiter counts the tool calls and the jobs each token's answers return (v1-38), against the limits Limits gives.
+	// Production always sets it. Nil counts nothing: only the tests that are not about the limits leave it out.
+	Limiter *ratelimit.Limiter
+	// Limits is the one limits policy: the rate limits of an ordinary caller, none for an admin. A personal token is
+	// never admin (see Config.IsAdmin).
+	Limits limits.Policy
 }
 
-// tools holds the services for the handlers.
+// tools holds the services for the handlers. isAdmin is Config.IsAdmin: whether the caller is an admin right now.
 type tools struct {
-	svc Services
-	now func() time.Time
+	svc     Services
+	now     func() time.Time
+	isAdmin AdminCheck
 }
 
 // toolDef is one tool: its name, input schema, description, handler and whether it only reads.
@@ -211,15 +220,18 @@ func ToolNames() []string {
 	}
 }
 
-// RegisterTools registers the ten tools on server. They are thin wrappers over the profile and jobs
-// services, so they give the same answers as the HTTP API for the same user; no tool calls a language
-// model. With no services it registers nothing.
-func RegisterTools(server *mcp.Server, svc *Services) {
+// RegisterTools registers the ten tools on server, for a server where nobody is an admin. They are thin wrappers over
+// the profile and jobs services, so they give the same answers as the HTTP API for the same user; no tool calls a
+// language model. With no services it registers nothing.
+func RegisterTools(server *mcp.Server, svc *Services) { registerTools(server, svc, nil) }
+
+// registerTools is RegisterTools with the per-request admin check the rate limits read (nil: nobody is an admin).
+func registerTools(server *mcp.Server, svc *Services, isAdmin AdminCheck) {
 	if svc == nil {
 		return
 	}
 
-	t := &tools{svc: *svc, now: time.Now}
+	t := &tools{svc: *svc, now: time.Now, isAdmin: isAdmin}
 
 	for _, def := range t.defs() {
 		raw, err := advertisedSchema(def.input)
@@ -353,6 +365,12 @@ func (t *tools) call(
 		return failure("Sign in with a personal access token."), outcomeToolError
 	}
 
+	// The one place the role is read for the rate limits: the policy decides, and a personal token is never admin.
+	lim := t.svc.Limits.For(t.isAdminNow(ctx, id))
+	if refused, outcome := t.takeCall(ctx, id, lim); refused != nil {
+		return refused, outcome
+	}
+
 	args := req.Params.Arguments
 	if len(args) == 0 {
 		args = json.RawMessage("{}")
@@ -374,6 +392,11 @@ func (t *tools) call(
 		slog.ErrorContext(ctx, "mcp tool failed", "tool", name, "err", err)
 
 		return failure(genericMessage), outcomeError
+	}
+
+	out, refused, outcome := t.takeJobs(ctx, id, lim, name, out)
+	if refused != nil {
+		return refused, outcome
 	}
 
 	return success(out), outcomeOK

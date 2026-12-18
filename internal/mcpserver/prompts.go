@@ -77,12 +77,12 @@ func profilePromptFor(locale string) string {
 // RegisterPrompts registers the two prompts. Their instruction text is fixed here; the job's own fields travel in a
 // separate message, as JSON between markers (JSON encoding escapes the angle brackets, so the job text cannot close
 // the marker). No prompt calls a language model on the server: the user's own assistant does the writing.
-func RegisterPrompts(server *mcp.Server, svc *Services) {
+func RegisterPrompts(server *mcp.Server, svc *Services, isAdmin AdminCheck) {
 	if svc == nil {
 		return
 	}
 
-	t := &tools{svc: *svc}
+	t := &tools{svc: *svc, isAdmin: isAdmin}
 
 	server.AddPrompt(&mcp.Prompt{
 		Name:        PromptProfileFromCV,
@@ -123,6 +123,41 @@ func (t *tools) locale(ctx context.Context, userID uuid.UUID) string {
 	return loc
 }
 
+// countedKit is get_apply_kit as a prompt uses it, counted like the tool call: one call before the work, the one job
+// after it, with the same refusals. A refusal is the error the prompt answers with.
+func (t *tools) countedKit(ctx context.Context, id auth.Identity, args json.RawMessage) (result, error) {
+	lim := t.svc.Limits.For(t.isAdminNow(ctx, id))
+	if refused, _ := t.takeCall(ctx, id, lim); refused != nil {
+		return result{}, refusal(refused)
+	}
+
+	res, err := t.getApplyKit(ctx, id.UserID, args)
+	if err != nil {
+		var te *toolError
+		if errors.As(err, &te) {
+			return result{}, errors.New(te.msg)
+		}
+
+		return result{}, errPrompt
+	}
+
+	res, refused, _ := t.takeJobs(ctx, id, lim, ToolGetApplyKit, res)
+	if refused != nil {
+		return result{}, refusal(refused)
+	}
+
+	return res, nil
+}
+
+// refusal is a refused tool result as the error a prompt answers with: the same words, the rate_limited code first.
+func refusal(res *mcp.CallToolResult) error {
+	if tc, ok := res.Content[0].(*mcp.TextContent); ok {
+		return errors.New(tc.Text)
+	}
+
+	return errPrompt
+}
+
 func text(s string) *mcp.PromptMessage {
 	return &mcp.PromptMessage{Role: "user", Content: &mcp.TextContent{Text: s}}
 }
@@ -141,14 +176,9 @@ func (t *tools) draftApplication(ctx context.Context, req *mcp.GetPromptRequest)
 
 	args, _ := json.Marshal(map[string]string{"job_id": jobID.String()}) // a map of strings always encodes
 
-	res, err := t.getApplyKit(ctx, id.UserID, args)
+	res, err := t.countedKit(ctx, id, args)
 	if err != nil {
-		var te *toolError
-		if errors.As(err, &te) {
-			return nil, errors.New(te.msg)
-		}
-
-		return nil, errPrompt
+		return nil, err
 	}
 
 	data, err := json.Marshal(res.data)

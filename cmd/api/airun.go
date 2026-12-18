@@ -156,6 +156,8 @@ func limitsPolicy(cfg *config.Config) limits.Policy {
 	return limits.NewPolicy(cfg.AddedJobsDailyLimit, cfg.AddedJobsTotalLimit).
 		WithAIRunsPerMonth(cfg.AIRunsPerMonth).
 		WithTailoringsPerMonth(cfg.TailoringsPerMonth).
+		WithRateLimits(cfg.APICallsPerMinute, cfg.MCPCallsPerHour, cfg.MCPJobsPerDay).
+		WithUserMCPLimits(cfg.MCPCallsPerHourPerUser, cfg.MCPJobsPerDayPerUser).
 		WithCVCooldown(
 			time.Duration(cfg.ProfileCVCooldownDays)*24*time.Hour,
 			time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,

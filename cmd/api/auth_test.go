@@ -103,7 +103,13 @@ func TestAPIHandler_AuthenticationRunsBeforeTheAdminGuard(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := serveOnce(
-				apiHandler(nil, identityMiddleware(tc.id), nil, httpapi.WithSecondFactor(verifiedFactor{})),
+				apiHandler(
+					nil,
+					identityMiddleware(tc.id),
+					nil,
+					httpapi.NoLimits,
+					httpapi.WithSecondFactor(verifiedFactor{}),
+				),
 				http.MethodGet,
 				adminPath,
 			).Code; got != tc.want {

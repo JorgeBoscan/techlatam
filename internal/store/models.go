@@ -324,6 +324,16 @@ type ProfileHistory struct {
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
+// Fixed-window counters of the rate limits (v1-38). Holds ids, a window start and a count; no request content. Deleted with the account (cascade) and purged 48 h after the window by the daily ingest run.
+type RateCounter struct {
+	Kind string `db:"kind" json:"kind"`
+	// The api_tokens id for mcp_calls and mcp_jobs; the user id for api_calls, mcp_user_calls and mcp_user_jobs.
+	Subject     pgtype.UUID        `db:"subject" json:"subject"`
+	UserID      pgtype.UUID        `db:"user_id" json:"user_id"`
+	WindowStart pgtype.Timestamptz `db:"window_start" json:"window_start"`
+	Count       int32              `db:"count" json:"count"`
+}
+
 type Region struct {
 	Name      string   `db:"name" json:"name"`
 	Countries []string `db:"countries" json:"countries"`

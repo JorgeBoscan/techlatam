@@ -73,3 +73,41 @@ func TestPolicy_TailoringsPerMonth(t *testing.T) {
 		t.Errorf("the original policy changed: %d", got)
 	}
 }
+
+// v1-38: an ordinary caller gets the three rate limits, an admin none (the only place the role skips them), and the
+// setter keeps the original policy.
+func TestPolicy_RateLimits(t *testing.T) {
+	base := NewPolicy(10, 200)
+	p := base.WithRateLimits(120, 60, 500)
+
+	got := p.For(false)
+	if got.APICallsPerMinute != 120 || got.MCPCallsPerHour != 60 || got.MCPJobsPerDay != 500 {
+		t.Errorf("For(false) = %+v, want 120 API calls a minute, 60 MCP calls an hour, 500 MCP jobs a day", got)
+	}
+
+	if got := p.For(true); got.APICallsPerMinute != 0 || got.MCPCallsPerHour != 0 || got.MCPJobsPerDay != 0 {
+		t.Errorf("For(true) = %+v, want no rate limit for an admin", got)
+	}
+
+	if got := base.For(false); got.APICallsPerMinute != 0 || got.MCPCallsPerHour != 0 || got.MCPJobsPerDay != 0 {
+		t.Errorf("the original policy changed: %+v", got)
+	}
+}
+
+// v1-38: the per-user MCP caps come with the ordinary caller's limits and an admin gets none, through For only.
+func TestPolicy_UserMCPLimits(t *testing.T) {
+	base := NewPolicy(10, 200).WithRateLimits(120, 60, 500)
+	p := base.WithUserMCPLimits(90, 700)
+
+	if got := p.For(false); got.MCPCallsPerHourPerUser != 90 || got.MCPJobsPerDayPerUser != 700 {
+		t.Errorf("For(false) = %+v, want 90 calls an hour and 700 jobs a day per user", got)
+	}
+
+	if got := p.For(true); got.MCPCallsPerHourPerUser != 0 || got.MCPJobsPerDayPerUser != 0 {
+		t.Errorf("For(true) = %+v, want no per-user limit for an admin", got)
+	}
+
+	if got := base.For(false); got.MCPCallsPerHourPerUser != 0 || got.MCPJobsPerDayPerUser != 0 {
+		t.Errorf("the original policy changed: %+v", got)
+	}
+}

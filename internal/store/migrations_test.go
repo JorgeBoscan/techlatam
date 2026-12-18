@@ -57,6 +57,8 @@ var expectedTables = []string{
 	"user_channel_days",
 	// M31 -- pseudonymous consent receipts kept after account deletion or reset (mission v1-26).
 	"consent_receipts",
+	// M33 -- the fixed-window counters of the rate limits (mission v1-38).
+	"rate_counters",
 }
 
 // columnInfo is one (table, column) pair from information_schema.

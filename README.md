@@ -17,7 +17,7 @@ techlatam collects open jobs at tech companies (all roles: engineering, product,
 How well the rules read a fixed set of invented jobs, release by release. The same numbers are on the website at [/en/quality](https://techlatam.dev/en/quality). `make eval` writes this section and `evals/<version>.json`; `make eval-gate` fails a PR when a number gets worse than on `main` (tolerances in `evals/tolerances.yaml`).
 
 <!-- quality:start -->
-Release 1.13.0, change in points since 1.12.0. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
+Release 1.14.0, change in points since 1.13.0. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
 
 | Parser field | Accuracy | Unknown share |
 |---|---|---|
@@ -128,7 +128,7 @@ The settings (sources, companies, parsing rules, places, taxonomy, scoring) are 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Design system and screens](docs/design/README.md)
 - [Decisions](docs/DECISIONS.md)
-- [Load test](docs/LOAD.md): `make load` results, the 429s, and the limits not built yet
+- [Load test](docs/LOAD.md): `make load` results and the 429s of every limit
 - [Which doc answers what](docs/INDEX.md)
 - [Rules for coding agents](AGENTS.md)
 
