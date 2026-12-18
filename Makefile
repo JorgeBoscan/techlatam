@@ -14,7 +14,7 @@ endif
 # Go test binaries `make test` runs at once (go test -p). Why this number: DECISIONS, v0-32.
 GO_TEST_PARALLEL ?= 8
 
-.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse eval eval-gate eval-live ingest spec-kitty-patch
+.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp load e2e lighthouse eval eval-gate eval-live ingest spec-kitty-patch
 
 help: ## List every target with its one-line description
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -143,6 +143,20 @@ run-api: ## Run the HTTP API locally
 
 run-mcp: ## Run the MCP server locally
 	go run ./cmd/mcp
+
+# k6 image, pinned by digest (k6 v2.4.0). Docker only; nothing is installed on the host.
+K6_IMAGE ?= grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e
+# .env defines API_URL and MCP_URL for the host, so the container's default is built from the ports; only a value
+# given on the command line (`make load API_URL=...`) replaces it.
+LOAD_API_URL = $(if $(filter command line,$(origin API_URL)),$(API_URL),http://host.docker.internal:$(API_PORT))
+LOAD_MCP_URL = $(if $(filter command line,$(origin MCP_URL)),$(MCP_URL),http://host.docker.internal:$(MCP_PORT)/mcp)
+
+load: ## Load-test the local stack with k6 in Docker (run-api and run-mcp up; see docs/LOAD.md); not part of make test
+	docker run --rm -i --add-host=host.docker.internal:host-gateway -v "$(CURDIR)/loadtest:/scripts:ro" \
+		-e API_URL=$(LOAD_API_URL) -e MCP_URL=$(LOAD_MCP_URL) \
+		-e ADMIN_SUGGEST_PER_MINUTE -e ADDED_JOBS_DAILY_LIMIT -e OAUTH_REGISTRATIONS_PER_HOUR \
+		-e ENABLE_PENDING_LIMITS -e USER_BEARER -e ADMIN_BEARER \
+		$(K6_IMAGE) run /scripts/main.js
 
 e2e: ## Run Playwright (phone 390x844, desktop 1440x900) against a built static export
 	node --test web/e2e/checks/scan-build-output.test.ts

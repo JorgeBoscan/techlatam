@@ -128,6 +128,7 @@ The settings (sources, companies, parsing rules, places, taxonomy, scoring) are 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Design system and screens](docs/design/README.md)
 - [Decisions](docs/DECISIONS.md)
+- [Load test](docs/LOAD.md): `make load` results, the 429s, and the limits not built yet
 - [Which doc answers what](docs/INDEX.md)
 - [Rules for coding agents](AGENTS.md)
 

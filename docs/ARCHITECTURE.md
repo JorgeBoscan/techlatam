@@ -452,6 +452,7 @@ The service sends no email (since 1.4.1) and has no mail component: no mailer, n
 - **Statistics (F15):** computed only over users whose latest `cv_statistics` consent is granted; any group under 20 users is suppressed.
 - **Secrets:** SSM Parameter Store (SecureString).
 - **AC:** a single-client load test gets 429s; with `paused: true` in the active settings, a `dev` API answers 503 to every route outside the allowlist for a user and an admin alike, and a settings refresh with `paused: false` brings it back; no unauthenticated route reaches the database or the AI provider.
+  - Load test today (`docs/LOAD.md`, `make load`): proves the 429s that exist, namely admin user search, the daily added-jobs limit and OAuth registration. The per-token and per-user limits are not built (`LimitsMiddleware` is a pass-through, the MCP server has no limiter), so their scenarios are skipped until the limits mission.
 
 ## 17. Reliability and observability
 

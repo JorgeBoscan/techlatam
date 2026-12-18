@@ -11,6 +11,7 @@ Read this first, then open only the document that answers your question.
 | [SLO.md](SLO.md) | The three service level objectives: how each is measured, its error budget, its alarm, and how targets get set |
 | [runbooks/failure-rehearsal.md](runbooks/failure-rehearsal.md) | The dev failure rehearsal (a broken source, the paused flag) and the times to record |
 | [postmortems/](postmortems/TEMPLATE.md) | The blameless postmortem template and the postmortems written from it |
+| [LOAD.md](LOAD.md) | The local load test (`make load`): throughput and p50/p95 per scenario, the 429 of each limit, how to reproduce, and the limits not built yet |
 | [DECISIONS.md](DECISIONS.md) | Why a non-obvious decision was made, and when |
 | [adr/](adr/) | The few decisions worth a page: context, options considered, decision, consequences |
 | [../AGENTS.md](../AGENTS.md) | Rules for coding agents: commands, guardrails, CI checks, conventions |
