@@ -2,10 +2,11 @@
 
 import { usePathname } from "next/navigation";
 
+import { mapPathForLocale } from "@/components/shell/locale-menu";
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { localePath } from "@/i18n/locales";
+import { localeNativeName, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
 
 import { GitHubMark } from "./github-mark";
 import { isLandingPath } from "./header-nav";
@@ -35,6 +36,38 @@ const FOOTER_BAR = {
     links: "min-[821px]:justify-start",
   },
 } as const;
+
+/**
+ * The language control with JavaScript off (maintainer decision 2026-12-17: the footer, so the header stays the render's
+ * one row at 72 px): plain links to the same page in each locale, in the footer's own link style. With JavaScript on
+ * `LocaleMenu` is the control and these are not rendered at all (they sit in a `<noscript>`). `usePathname` resolves at
+ * build time for a static export page, so `mapPathForLocale` produces real per-locale URLs.
+ */
+function LocaleFallbackLinks({
+  locale,
+  linkClass,
+  className,
+}: {
+  readonly locale: Locale;
+  readonly linkClass: string;
+  readonly className?: string;
+}): React.ReactElement {
+  const pathname = usePathname();
+  return (
+    <nav aria-label={t(locale, "common", "localeMenu.label")} className={className}>
+      {SUPPORTED_LOCALES.map((candidate) => (
+        <a
+          key={candidate}
+          href={mapPathForLocale(pathname, candidate)}
+          aria-current={candidate === locale ? "true" : undefined}
+          className={linkClass}
+        >
+          {localeNativeName(candidate)}
+        </a>
+      ))}
+    </nav>
+  );
+}
 
 /**
  * Footer (F9, docs/design: `<footer>` in every page): a `line` top border,
@@ -95,6 +128,16 @@ export function PublicFooter({ locale }: { readonly locale: Locale }): React.Rea
           </a>
         </nav>
       </div>
+      <noscript>
+        <LocaleFallbackLinks
+          locale={locale}
+          linkClass={cn(linkClass, "aria-[current=true]:font-semibold aria-[current=true]:text-text")}
+          className={cn(
+            "mx-auto box-content flex max-w-[1200px] flex-wrap justify-center gap-x-5 gap-y-4 px-6 pb-7 text-sm leading-[normal] text-muted",
+            bar.links,
+          )}
+        />
+      </noscript>
     </footer>
   );
 }

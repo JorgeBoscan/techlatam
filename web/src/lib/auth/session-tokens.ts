@@ -38,6 +38,9 @@ export interface TokenSet {
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let restoring: Promise<void> | undefined;
 let onSessionLost: (() => void) | undefined;
+/** The refresh token this tab's ID token came from: what "the token this tab used" means when the store changed. */
+let usedRefreshToken: string | undefined;
+let adopting: Promise<boolean> | undefined;
 
 /** Called when a refresh fails after the tokens were cleared: the provider sends the person to sign-in. */
 export function setOnSessionLost(handler: (() => void) | undefined): void {
@@ -97,6 +100,7 @@ export function adopt(tokens: TokenSet): void {
   setSessionToken(tokens.id_token);
   if (tokens.refresh_token !== undefined) {
     localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token);
+    usedRefreshToken = tokens.refresh_token;
   }
   scheduleRefresh(tokens.expires_in);
 }
@@ -116,6 +120,7 @@ export function clear(): void {
 function forget(): void {
   clearTimeout(refreshTimer);
   refreshTimer = undefined;
+  usedRefreshToken = undefined;
   setSessionToken(undefined);
 }
 
@@ -153,11 +158,43 @@ async function refresh(): Promise<void> {
   const config = readAuthConfig();
   if (refreshToken === null || config === undefined) return;
   try {
-    adopt(await requestRefresh(config, refreshToken));
+    const tokens = await requestRefresh(config, refreshToken);
+    adopt(tokens);
+    usedRefreshToken = tokens.refresh_token ?? refreshToken;
   } catch {
-    clear();
-    onSessionLost?.();
+    // Compare, then delete: the token that failed may already be gone from storage because another tab signed in again
+    // and stored a newer one. That one is not ours to remove; carry on with it (a failure of its own comes back here,
+    // finds it stored, and clears it). Nothing stored, or the same token, is the session lost.
+    const stored = readRefreshToken();
+    if (stored !== null && stored !== refreshToken) return refresh();
+    sessionLost();
   }
+}
+
+function sessionLost(): void {
+  clear();
+  onSessionLost?.();
+}
+
+/**
+ * The API refused this tab's ID token (a 401). The same rule as a failed refresh: only the refresh token this tab used
+ * may be removed. If another tab stored a newer one meanwhile, this tab carries on with it and resolves `true` (the
+ * caller retries its request, once: a second 401 finds the stored token is now the one used, and signs out). Otherwise
+ * the session is lost, as on any 401, and it resolves `false`. Calls made together share one answer.
+ */
+export function recoverFromUnauthorized(): Promise<boolean> {
+  adopting ??= (async () => {
+    const stored = readRefreshToken();
+    if (stored === null || stored === usedRefreshToken) {
+      sessionLost();
+      return false;
+    }
+    await refresh();
+    return usedRefreshToken !== undefined;
+  })().finally(() => {
+    adopting = undefined;
+  });
+  return adopting;
 }
 
 /** App start: with a refresh token stored, gets a fresh ID token before the first API call. Safe to call twice. */

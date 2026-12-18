@@ -52,4 +52,14 @@ describe("legal content", () => {
     expect(section.trim(), `${file} has a Changes section`).not.toBe("");
     expect(section).not.toMatch(email);
   });
+
+  // v1-30 FR-006: the privacy policy says we do not collect the person's name (sign-in maps email, email_verified and
+  // sub only), so section 3, "Data we process", never mentions one.
+  it.each(["privacy.en.md", "privacy.es.md", "privacy.pt.md"])("%s: section 3 does not mention a name", (file) => {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the fixed content directory, not input
+    const text = readFileSync(path.join(dir, file), "utf8");
+    const section = /^## 3\. .*\n([\s\S]*?)(?=\n## |(?![\s\S]))/m.exec(text)?.[1] ?? "";
+    expect(section.trim(), `${file} has a section 3`).not.toBe("");
+    expect(section).not.toMatch(/\b(name|nombre|nome)\b/i);
+  });
 });

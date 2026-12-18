@@ -19,6 +19,7 @@ import es from "@/locales/es/ai-run.json";
 import pt from "@/locales/pt/ai-run.json";
 
 import { dayOf } from "./ai-run-format";
+import { watchLateRequests } from "./ai-run-late-requests";
 import { AiRunView } from "./ai-run-view";
 
 interface Call {
@@ -34,6 +35,7 @@ let failVotes: boolean;
 let stored: Map<string, unknown>;
 let pinnedState: unknown;
 let client: QueryClient;
+let late: ReturnType<typeof watchLateRequests>;
 
 function renderPage(scenario: AiRunScenario) {
   setMockAiRunScenario(scenario);
@@ -49,6 +51,7 @@ beforeEach(() => {
   resetMockState();
   setMockLatencyMs(0);
   calls = [];
+  late = watchLateRequests();
   failVotes = false;
   pinnedState = undefined;
   stored = new Map();
@@ -56,6 +59,7 @@ beforeEach(() => {
   const real = apiClient.request.bind(apiClient) as (...args: unknown[]) => Promise<unknown>;
   vi.spyOn(apiClient, "request").mockImplementation((path: string, method: string, init?: { body?: unknown }) => {
     calls.push({ path, method, body: init?.body, init });
+    late.note(path, method);
     if (failVotes && path === "/v1/ai-run/{id}/vote") return Promise.reject(new Error("offline"));
     if (pinnedState && path === "/v1/ai-run" && method === "get") return Promise.resolve(pinnedState);
     return real(path, method, init);
@@ -72,7 +76,8 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await late.check();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -342,8 +347,10 @@ describe("running a ranking", () => {
     expect(screen.getByTestId("ai-run-file-name").textContent).toBe("cv.pdf");
     await user.click(screen.getByRole("button", { name: "Run this month's AI ranking" }));
     await screen.findByTestId("ai-run-card-running");
-    const writes = requests().filter((entry) => entry.startsWith("POST"));
-    expect(writes).toEqual(["POST /v1/ai-run/cv", "POST /v1/ai-run"]);
+    // The card shows while the CV is still being read: wait for the start, or it fires after the test, in the next one.
+    await waitFor(() => {
+      expect(requests().filter((entry) => entry.startsWith("POST"))).toEqual(["POST /v1/ai-run/cv", "POST /v1/ai-run"]);
+    });
     const cv = calls.find((call) => call.path === "/v1/ai-run/cv");
     expect(cv?.body).toBeInstanceOf(FormData);
   });
@@ -367,8 +374,9 @@ describe("running a ranking", () => {
     expect(screen.queryByText("Choose your CV: there are no matches to rank without one.")).toBeNull();
     await user.click(run);
     await waitFor(() => {
-      expect(requests()).toContain("POST /v1/ai-run/cv");
+      expect(requests()).toContain("POST /v1/ai-run");
     });
+    expect(requests()).toContain("POST /v1/ai-run/cv");
   });
 
   it("with no matches and an unfinished profile the not-yet card shows its conditions and there is no upload", async () => {
@@ -588,6 +596,10 @@ describe("contact details stay on the device", () => {
     await user.upload(await screen.findByLabelText(/Choose a file/), file);
     await user.click(screen.getByRole("button", { name: "Run this month's AI ranking" }));
     await screen.findByTestId("ai-run-card-running");
+    // The card shows while the CV is still being read: the start request is part of the run, so it is awaited here.
+    await waitFor(() => {
+      expect(requests()).toContain("POST /v1/ai-run");
+    });
   }
 
   it("goes into the encrypted store, and the stored record holds none of it in plain text", async () => {

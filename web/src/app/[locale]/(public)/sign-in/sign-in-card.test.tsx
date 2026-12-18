@@ -3,6 +3,7 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { t } from "@/i18n/dictionaries";
 import { SUPPORTED_LOCALES } from "@/i18n/locales";
 import { resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
 import { takeSignedInMark } from "@/lib/auth/landing";
@@ -30,8 +31,8 @@ describe("SignInCard (T058, FR-027)", () => {
     "the subtitle says we use the Google email only, never the name, for %s",
     async (locale) => {
       render(<SignInCard locale={locale} />);
-      await screen.findByRole("heading", { level: 1 });
-      const text = document.body.textContent;
+      // The subtitle element only (v1-30): a name elsewhere on the card is not what this test is about.
+      const text = (await screen.findByText(t(locale, "account", "signIn.subtitle"))).textContent;
       expect(text).toMatch(/Google/);
       expect(text).not.toMatch(/\b(name|nombre|nome)\b/i);
     },

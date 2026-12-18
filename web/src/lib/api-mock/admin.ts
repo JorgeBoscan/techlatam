@@ -19,6 +19,10 @@ function disabledSources(): AdminMetrics["sources"] {
   });
 }
 
+function earlierDaySources(): AdminMetrics["sources"] {
+  return loadedMetrics.sources.map((row, i) => (i === 0 ? { ...row, last_run_at: "2026-12-05T10:05:00Z" } : row));
+}
+
 const VARIANTS = new Map<string, AdminMetrics>([
   ["empty", emptyMetrics as AdminMetrics],
   ["no-aws", noAwsMetrics as AdminMetrics],
@@ -27,6 +31,9 @@ const VARIANTS = new Map<string, AdminMetrics>([
   ["burst", { ...loadedMetrics, signups_today: loadedMetrics.signup_burst_threshold + 6 } as AdminMetrics],
   // Two sources switched off in the data: one with its note, one without, each with an old failed run under it.
   ["disabled", { ...loadedMetrics, sources: disabledSources() } as AdminMetrics],
+  // The first source last ran on an earlier day than the metrics were made (28 h before): its "Last run" is the longer
+  // date-and-time form on a wide screen, the one that used to wrap on a phone (v1-29, pinned by v1-30).
+  ["earlier-day", { ...loadedMetrics, sources: earlierDaySources() } as AdminMetrics],
 ]);
 
 /** The e2e and design runs pick a variant (or `error`) through this sessionStorage key, written before the first load. */

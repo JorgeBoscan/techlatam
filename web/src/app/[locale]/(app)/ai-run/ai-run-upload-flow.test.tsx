@@ -11,6 +11,7 @@ import { type AiRunScenario, setMockAiRunScenario } from "@/lib/api-mock/ai-run"
 import { ApiError } from "@/lib/api-mock/errors";
 import { indexedDbStore } from "@/lib/contact-store";
 
+import { watchLateRequests } from "./ai-run-late-requests";
 import { AiRunView } from "./ai-run-view";
 
 // The upload card across a CV read that fails, a consent that is still being recorded, and the gate's refusals on the
@@ -19,12 +20,14 @@ import { AiRunView } from "./ai-run-view";
 const RUN = "Run this month's AI ranking";
 let cvReads: File[];
 let stateReads = 0;
+let starts = 0;
 let cvFailure: Error | undefined;
 let consentGate: Promise<void> | undefined;
 /** A state read held in flight: it answers with this (an older, "not granted" answer) only when released. */
 let heldRead: { answer: unknown; release: () => void; started: boolean } | undefined;
 
 let client: QueryClient;
+let late: ReturnType<typeof watchLateRequests>;
 
 function renderPage(scenario: AiRunScenario) {
   setMockAiRunScenario(scenario);
@@ -42,17 +45,21 @@ beforeEach(() => {
   resetMockState();
   setMockLatencyMs(0);
   cvReads = [];
+  late = watchLateRequests();
   stateReads = 0;
+  starts = 0;
   cvFailure = undefined;
   consentGate = undefined;
   heldRead = undefined;
   const real = apiClient.request.bind(apiClient) as (...args: unknown[]) => Promise<unknown>;
   vi.spyOn(apiClient, "request").mockImplementation(async (path: string, method: string, init?: { body?: unknown }) => {
+    late.note(path, method);
     if (path === "/v1/ai-run/cv" && init?.body instanceof FormData) {
       cvReads.push(init.body.get("file") as File);
       if (cvFailure) throw cvFailure;
     }
     if (path === "/v1/ai-run" && method === "get") stateReads += 1;
+    if (path === "/v1/ai-run" && method === "post") starts += 1;
     if (path === "/v1/ai-run/consent" && method === "post") await consentGate;
     if (heldRead && !heldRead.started && path === "/v1/ai-run" && method === "get") {
       heldRead.started = true;
@@ -72,7 +79,8 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await late.check();
   vi.restoreAllMocks();
 });
 
@@ -105,6 +113,10 @@ describe("a CV read that fails keeps the chosen file and puts focus on the error
         expect(cvReads).toHaveLength(2);
       });
       expect(cvReads[1]?.name).toBe("cv.pdf");
+      // The read now works, so the run goes on to start: wait for it, or it fires inside the next test.
+      await waitFor(() => {
+        expect(starts).toBe(1);
+      });
     },
   );
 

@@ -10,7 +10,7 @@ import { ApiError, isMockMode } from "@/lib/api-client";
 import { endHostedSession } from "@/lib/auth/after-logout";
 import { logoutUrl, readAuthConfig } from "@/lib/auth/config";
 import { clearPending } from "@/lib/auth/pending";
-import { clear, followOtherTabs, restore, setOnSessionLost } from "@/lib/auth/session-tokens";
+import { clear, followOtherTabs, recoverFromUnauthorized, restore, setOnSessionLost } from "@/lib/auth/session-tokens";
 import { keys } from "@/lib/queries/keys";
 import { useSession as useSessionQuery } from "@/lib/queries/me";
 
@@ -89,10 +89,13 @@ function useRestoredSession(locale: Locale): boolean {
     // was cached: read the status again, and the notice replaces the app.
     // The same for `account_suspended`, except when the session read itself is what was refused: that error is already
     // the answer, and reading again would ask for it forever.
-    const react = (error: unknown, fromSession = false): void => {
+    // A 401 signs out only if the stored token is the one this tab used; a newer one another tab stored is adopted and
+    // a query (GET) is asked once more (`retry`), never signed out (FR-012). Its own 401 then signs out as usual.
+    const react = (error: unknown, fromSession: boolean, retry?: () => void): void => {
       if (isUnauthorized(error)) {
-        clear();
-        redirectToSignIn(locale);
+        void recoverFromUnauthorized().then((adopted) => {
+          if (adopted) retry?.();
+        });
       } else if (
         (isSuspended(error) && !fromSession) ||
         (error instanceof ApiError && error.status === 403 && error.code === "waitlisted")
@@ -107,11 +110,16 @@ function useRestoredSession(locale: Locale): boolean {
     const stopFollowing = followOtherTabs();
     const stopQueries = queryClient.getQueryCache().subscribe((event) => {
       if (event.type === "updated" && event.action.type === "error") {
-        react(event.action.error, hashKey(event.query.queryKey as QueryKey) === hashKey(keys.me.session()));
+        const { query } = event;
+        react(event.action.error, hashKey(query.queryKey as QueryKey) === hashKey(keys.me.session()), () => {
+          void query.fetch().catch(() => undefined);
+        });
       }
     });
     const stopMutations = queryClient.getMutationCache().subscribe((event) => {
-      if (event.type === "updated" && event.action.type === "error") react(event.action.error);
+      // Adopted, never replayed: its error has reached the screen, and a replay that then succeeded in the background
+      // would apply the action twice once the person tries again. It fails as it does today; the next call is signed in.
+      if (event.type === "updated" && event.action.type === "error") react(event.action.error, false);
     });
     void restore().then(() => {
       setReady(true);

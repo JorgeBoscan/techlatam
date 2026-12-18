@@ -1,48 +1,17 @@
-import { usePathname } from "next/navigation";
-
 import { MenuIcon } from "@/components/shell/icons";
-import { LocaleMenu, mapPathForLocale } from "@/components/shell/locale-menu";
+import { LocaleMenu } from "@/components/shell/locale-menu";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { cn } from "@/components/ui/cn";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { localeNativeName, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
+import { localePath } from "@/i18n/locales";
 
 import type { NavItem } from "./header-nav";
 
 /**
- * The language control with JavaScript off (the header puts it in a `<noscript>`, at every width): plain links to the
- * same page in each locale. With JavaScript on, `LocaleMenu` is the control and these links are not rendered at all, so
- * nothing about the bar's layout depends on them. `usePathname` resolves at build time for a static export page, so
- * `mapPathForLocale` (exported from `locale-menu.tsx` for exactly this) produces real per-locale URLs.
- */
-export function LocaleFallbackLinks({ locale }: { readonly locale: Locale }): React.ReactElement {
-  const pathname = usePathname();
-  return (
-    <nav
-      aria-label={t(locale, "common", "localeMenu.label")}
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text"
-    >
-      {SUPPORTED_LOCALES.map((candidate) => (
-        // `min-h-11` is NFR-003's 44 px touch target; the row wraps rather
-        // than widening the header past 360 px now that it renders on phones.
-        <a
-          key={candidate}
-          href={mapPathForLocale(pathname, candidate)}
-          aria-current={candidate === locale ? "true" : undefined}
-          className="inline-flex min-h-11 items-center"
-        >
-          {localeNativeName(candidate)}
-        </a>
-      ))}
-    </nav>
-  );
-}
-
-/**
  * The header's nav with JavaScript off, phone widths only: the menu button that holds these links does nothing without
- * JavaScript, so the same links (the menu's own items and hrefs) sit in the `<noscript>` row. Styled like the language
- * links above; at the bar's wide widths the bar itself has them.
+ * JavaScript, so the same links (the menu's own items and hrefs) sit in the `<noscript>` row. Styled like the footer's
+ * links; at the bar's wide widths the bar itself has them.
  */
 export function NavFallbackLinks({
   locale,
@@ -100,7 +69,7 @@ export function HeaderActions({
     <div className="flex items-center gap-1.5 min-[361px]:gap-2">
       {/* The button prerenders as it hydrates (LocaleMenu reads the query only on a click), so the bar is laid out once.
           With JavaScript off the button takes no space (`tl-needs-js-collapse`, v1-29: Sign in sits flush at the bar's end; with
-          scripts on the box is there as before) and the header's <noscript> carries the plain links (NFR-010). On a phone the language
+          scripts on the box is there as before) and the footer's <noscript> carries the plain language links (v1-30, NFR-010). On a phone the language
           control lives in the menu, as in the design. */}
       <div className={cn(bar.wide, "tl-needs-js tl-needs-js-collapse")}>
         <LocaleMenu locale={locale} />

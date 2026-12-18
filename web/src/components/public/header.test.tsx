@@ -1,11 +1,11 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type Locale, localeNativeName, SUPPORTED_LOCALES } from "@/i18n/locales";
 
 import { PublicHeader } from "./header";
-import { LocaleFallbackLinks } from "./header-actions";
 
 // LocaleMenu (composed into the header) calls Next's app-router hooks; the
 // same mock locale-menu.test.tsx uses, since this test renders no router.
@@ -311,30 +311,12 @@ describe("PublicHeader className", () => {
   });
 });
 
-// The no-JS control itself. With JavaScript off, `LocaleMenu` never
-// hydrates and the header's <noscript> links ARE the language control, so
-// they are tested directly: React renders nothing inside <noscript> in jsdom.
-describe("LocaleFallbackLinks (the control that works with JavaScript off)", () => {
-  beforeEach(() => {
-    usePathname.mockReturnValue("/en");
-  });
-
-  it.each(SUPPORTED_LOCALES)("is a labelled nav of plain anchors to all three locales (%s)", (locale) => {
-    render(<LocaleFallbackLinks locale={locale} />);
-    const nav = screen.getByRole("navigation", { name: localeLabel(locale) });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/en", "/es", "/pt"]);
-    // Real navigation, not a JS handler: every item is an <a href>.
-    for (const link of links) {
-      expect(link.tagName).toBe("A");
-      // NFR-003: 44 px touch target (min-h-11 = 2.75rem).
-      expect(link.className).toContain("min-h-11");
-    }
-  });
-
-  it("marks the active locale with aria-current", () => {
-    render(<LocaleFallbackLinks locale="es" />);
-    const current = screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "true");
-    expect(current.map((link) => link.getAttribute("href"))).toEqual(["/es"]);
+// v1-30: the language links with JavaScript off are in the footer, so the header's <noscript> holds none and the bar
+// stays the render's one row. React renders nothing inside <noscript> in jsdom, so the server markup is checked.
+describe("PublicHeader with JavaScript off", () => {
+  it.each(SUPPORTED_LOCALES)("has no language link in its markup (%s)", (locale) => {
+    const html = renderToStaticMarkup(<PublicHeader locale={locale} />);
+    expect(html).not.toContain(`aria-label="${localeLabel(locale)}"`);
+    expect(html).not.toContain('aria-current="true"');
   });
 });

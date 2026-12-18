@@ -1,5 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { SUPPORTED_LOCALES } from "@/i18n/locales";
 
 import { PublicFooter } from "./footer";
 
@@ -121,5 +124,34 @@ describe("PublicFooter", () => {
     const { className } = screen.getByRole("contentinfo").querySelector("div") as HTMLElement;
     expect(className).toContain("min-[821px]:flex-row");
     expect(className).not.toContain("min-[641px]:flex-row");
+  });
+});
+
+// v1-30: with JavaScript off the language control is plain links in the footer's <noscript> (maintainer, 2026-12-17).
+// React renders nothing inside <noscript> in jsdom, so the footer's server markup is parsed for it.
+function noscriptLanguageNav(locale: "en" | "es" | "pt"): HTMLElement {
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(<PublicFooter locale={locale} />);
+  const noscript = host.querySelector("footer > noscript");
+  if (!noscript) throw new Error("no <noscript> directly in the footer");
+  const inner = document.createElement("div");
+  inner.innerHTML = noscript.textContent;
+  return within(inner).getByRole("navigation", { name: locale === "en" ? "Language" : "Idioma" });
+}
+
+describe("PublicFooter language links with JavaScript off", () => {
+  it.each(SUPPORTED_LOCALES)("are a labelled nav of three plain links, the current one aria-current (%s)", (locale) => {
+    usePathname.mockReturnValue(`/${locale}/sources`);
+    const links = within(noscriptLanguageNav(locale)).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/en/sources", "/es/sources", "/pt/sources"]);
+    expect(
+      links.filter((link) => link.getAttribute("aria-current") === "true").map((l) => l.getAttribute("href")),
+    ).toEqual([`/${locale}/sources`]);
+    for (const link of links) expect(link.className).toContain("min-h-11"); // 44 px target
+  });
+
+  it("are not in the page when scripts run", () => {
+    render(<PublicFooter locale="en" />);
+    expect(screen.queryByRole("navigation", { name: "Language" })).toBeNull();
   });
 });

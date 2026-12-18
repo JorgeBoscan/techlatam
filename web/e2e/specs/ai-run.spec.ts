@@ -252,14 +252,17 @@ function luminance(rgb: string): number {
 
 // The still active bar has its own dark rule per way of being dark: the system setting (`prefers-color-scheme`, no
 // stored choice) and the stored Dark theme (`tl.theme`, which `theme-init.js` turns into the `.dark` class) over a
-// light system. Each must keep the bar 3:1 from the done bar.
+// light system, and both together. Each must keep the bar 3:1 from the done bar and keep it off `--color-accent-soft`,
+// which is what the bar is in the light theme (v1-30: the dark still bar once rendered soft, too close to a done step).
 const CONTRAST_CASES = [
-  { name: "light", colorScheme: "light", storedTheme: undefined },
-  { name: "dark (system)", colorScheme: "dark", storedTheme: undefined },
-  { name: "dark (stored theme, light system)", colorScheme: "light", storedTheme: "dark" },
+  { name: "light", colorScheme: "light", storedTheme: undefined, dark: false },
+  { name: "light (stored theme, dark system)", colorScheme: "dark", storedTheme: "light", dark: false },
+  { name: "dark (system)", colorScheme: "dark", storedTheme: undefined, dark: true },
+  { name: "dark (stored theme, light system)", colorScheme: "light", storedTheme: "dark", dark: true },
+  { name: "dark (stored theme and system)", colorScheme: "dark", storedTheme: "dark", dark: true },
 ] as const;
 
-for (const { name, colorScheme, storedTheme } of CONTRAST_CASES) {
+for (const { name, colorScheme, storedTheme, dark } of CONTRAST_CASES) {
   test(`reduced motion, ${name}: the still active bar is at least 3:1 from the done bar`, async ({ page }) => {
     if (storedTheme) {
       await page.addInitScript((value: string) => {
@@ -270,7 +273,7 @@ for (const { name, colorScheme, storedTheme } of CONTRAST_CASES) {
     // A run with a CV: the tracker has a Reading CV step to be done (a reload mid-run has the ranking step alone, v1-28).
     await scenario(page, "slowCv");
     await page.goto("/en/ai-run");
-    if (storedTheme) await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    if (storedTheme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await page.getByLabel("Choose a file or drop it here").setInputFiles(CV);
     await page.getByRole("button", { name: "Run this month's AI ranking" }).click();
     const progress = page.getByTestId("ai-run-progress");
@@ -278,10 +281,22 @@ for (const { name, colorScheme, storedTheme } of CONTRAST_CASES) {
     const active = progress.locator("[data-step=ranking] .ai-run-progress-bar");
     const done = progress.locator("[data-step=reading] div.bg-accent");
     await expect(active).toBeVisible();
-    const [a, d] = await Promise.all([
+    const [a, d, soft] = await Promise.all([
       active.evaluate((el) => getComputedStyle(el).backgroundColor),
       done.first().evaluate((el) => getComputedStyle(el).backgroundColor),
+      // What `--color-accent-soft` is in this theme: a probe painted with the variable.
+      page.evaluate(() => {
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = "var(--color-accent-soft)";
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+      }),
     ]);
+    // Dark: the bar is not the soft accent; light is unchanged, it is.
+    if (dark) expect(a, "the dark still bar is not --color-accent-soft").not.toBe(soft);
+    else expect(a, "the light still bar is --color-accent-soft").toBe(soft);
     const [hi, lo] = [luminance(a), luminance(d)].sort((x, y) => y - x) as [number, number];
     expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(3);
   });

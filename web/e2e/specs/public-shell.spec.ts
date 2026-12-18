@@ -120,9 +120,9 @@ test(
     await page.goto("/en");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-    // With JS off the header's <noscript> links ARE the language control. Prove they are there and usable, and that
-    // the hydrated button (kept in the bar only so its box is the same with and without JS) is hidden from everyone.
-    const language = page.getByRole("navigation", { name: "Language" });
+    // With JS off the footer's <noscript> links ARE the language control (v1-30). Prove they are there and usable, and
+    // that the hydrated button (kept in the bar only so its box is the same with and without JS) is hidden from everyone.
+    const language = page.getByRole("contentinfo").getByRole("navigation", { name: "Language" });
     await expect(language).toBeVisible();
     await expect(language.getByRole("link")).toHaveText(["English", "Español", "Português"]);
     await expect(page.getByRole("button", { name: /Language/ })).toHaveCount(0);
@@ -209,6 +209,53 @@ for (const path of ["/en", "/en/sources"]) {
   }
 }
 
+// v1-30 FR-001, FR-002: with JavaScript off no language link is in the header (so the bar stays the render's one row),
+// and the same three links are in the footer, each a 44 px target, the current language marked, no sideways scroll.
+for (const path of ["/en", "/en/sources"]) {
+  for (const viewport of JS_OFF_VIEWPORTS) {
+    test(
+      `with JavaScript off, ${path} at ${String(viewport.width)} px has the language links in the footer, not the header`,
+      { tag: viewport.width <= 640 ? "@js-off-phone" : "@js-off-desktop" },
+      async ({ browser }) => {
+        const context = await browser.newContext({ javaScriptEnabled: false, viewport });
+        const page = await context.newPage();
+        await page.goto(path);
+        // CSS locators: no role query can prove an element is absent from a subtree the visitor never sees.
+        await expect(page.locator('header nav[aria-label="Language"]')).toHaveCount(0);
+        await expect(page.locator("header").getByText("Português")).toHaveCount(0);
+        const language = page.locator("footer").getByRole("navigation", { name: "Language" });
+        await expect(language.getByRole("link")).toHaveText(["English", "Español", "Português"]);
+        expect(await language.getByRole("link").evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual(
+          path === "/en" ? ["/en", "/es", "/pt"] : ["/en/sources", "/es/sources", "/pt/sources"],
+        );
+        await expect(language.locator('a[aria-current="true"]')).toHaveText(["English"]);
+        for (const link of await language.getByRole("link").all()) {
+          expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+        const header = page.locator("header.tl-when-out");
+        const height = (await header.boundingBox())?.height ?? 0;
+        if (viewport.width > 640) {
+          // The render's bar: 72 px of content plus the 1 px line.
+          expect(height, "header height with JS off").toBeGreaterThanOrEqual(72);
+          expect(height, "header height with JS off").toBeLessThanOrEqual(73);
+        } else {
+          // Maintainer, 2026-12-17: a phone keeps the nav fallback row (the menu button is out of reach without
+          // scripts), so its header is two rows: the bar, then that row (its 8 px padding, and the 1 px line).
+          const bar = (await header.locator("> div").first().boundingBox())?.height ?? 0;
+          const row = (await header.getByRole("navigation", { name: "Menu" }).boundingBox())?.height ?? 0;
+          expect(row, "the nav fallback row is there").toBeGreaterThanOrEqual(44);
+          expect(
+            Math.abs(height - (bar + row + 8 + 1)),
+            `header ${String(height)} = bar ${String(bar)} + row ${String(row)}`,
+          ).toBeLessThanOrEqual(2);
+        }
+        await context.close();
+      },
+    );
+  }
+}
+
 // v1-23 FR-002: on a phone the header nav lives behind the menu button, so with JavaScript off the same four links
 // are plain links in the header's <noscript> row (landing: 820 px breakpoint, other pages: 640 px).
 const NOSCRIPT_NAV: Record<string, readonly string[]> = {
@@ -233,8 +280,10 @@ for (const [path, hrefs] of Object.entries(NOSCRIPT_NAV)) {
         await expect(link).toBeVisible();
         expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
-      // The language links stay, at every width.
-      await expect(page.getByRole("navigation", { name: "Language" }).getByRole("link")).toHaveCount(3);
+      // The language links stay, at every width, in the footer (v1-30).
+      await expect(
+        page.getByRole("contentinfo").getByRole("navigation", { name: "Language" }).getByRole("link"),
+      ).toHaveCount(3);
       await page.setViewportSize({ width: 360, height: 800 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
       await phone.close();

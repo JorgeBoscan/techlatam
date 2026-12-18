@@ -1,9 +1,11 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ApiError } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 import { resetHostedSessionEnd } from "@/lib/auth/after-logout";
@@ -285,13 +287,15 @@ describe("SessionProvider in real mode", () => {
 
   it("clears the stored refresh token and goes to sign-in on a 401 from the API", async () => {
     sessionStorage.setItem(REFRESH_KEY, "refresh-1");
-    fetchMock.mockImplementation((url) =>
-      Promise.resolve(
+    fetchMock.mockImplementation((url) => {
+      // A runaway retry loop must fail an assertion below, not hang the run.
+      if (calls("/v1/me").length >= 5) return Promise.reject(new TypeError("runaway retry loop"));
+      return Promise.resolve(
         requestUrl(url).endsWith("/oauth2/token")
           ? json({ id_token: "id-fresh", expires_in: 3600 })
           : json({ error: { code: "invalid_token", message: "no" } }, 401),
-      ),
-    );
+      );
+    });
     const hrefs = recordHrefs();
     renderSession(new QueryClient());
 
@@ -300,6 +304,135 @@ describe("SessionProvider in real mode", () => {
     });
     expect(sessionStorage.getItem(REFRESH_KEY)).toBeNull();
     expect(sessionStorage.getItem(RETURN_KEY)).toBe("/en/applications");
+  });
+
+  describe("a 401 never deletes a newer sign-in from another tab (FR-012, SC-005)", () => {
+    /** A runaway retry loop must fail an assertion, not hang the run: past this many API calls the fetch rejects. */
+    const MAX_API_CALLS = 5;
+
+    /** The token endpoint names each ID token after its refresh token; /v1/me accepts the ones in `accepted`. */
+    function serve(accepted: string[], onApiCall?: () => void): void {
+      fetchMock.mockImplementation((url, init) => {
+        if (calls("/v1/me").length >= MAX_API_CALLS) return Promise.reject(new TypeError("runaway retry loop"));
+        if (requestUrl(url).endsWith("/oauth2/token")) {
+          const sent = new URLSearchParams(init?.body as URLSearchParams).get("refresh_token") ?? "";
+          return Promise.resolve(json({ id_token: `id-for-${sent}`, expires_in: 3600 }));
+        }
+        onApiCall?.();
+        const ok = accepted.some((token) => authorization(init) === `Bearer id-for-${token}`);
+        return Promise.resolve(ok ? json(me) : json({ error: { code: "invalid_token", message: "no" } }, 401));
+      });
+    }
+
+    it("keeps a newer token another tab stored, adopts it and asks once more, with no redirect", async () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-X");
+      const hrefs = recordHrefs();
+      // Another tab signs in while this tab's first request, made with X's ID token, is in flight.
+      serve(["refresh-Y"], () => {
+        if (calls("/v1/me").length === 1) localStorage.setItem(REFRESH_KEY, "refresh-Y");
+      });
+      const { result } = renderSession(new QueryClient());
+
+      await waitFor(() => {
+        expect(result.current.session?.identity.email).toBe("marker@example.test");
+      });
+      expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-Y");
+      expect(hrefs).toHaveLength(0);
+      expect(calls("/v1/me").map(([, init]) => authorization(init))).toStrictEqual([
+        "Bearer id-for-refresh-X",
+        "Bearer id-for-refresh-Y",
+      ]);
+    });
+
+    it("adopts the newer token for a mutation but never replays it: sent once, its error surfaces, the next call is signed in", async () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-X");
+      const hrefs = recordHrefs();
+      const deletes: (string | undefined)[] = [];
+      const client = new QueryClient();
+      fetchMock.mockImplementation((url, init) => {
+        if (deletes.length >= MAX_API_CALLS) return Promise.reject(new TypeError("runaway replay loop"));
+        if (requestUrl(url).endsWith("/oauth2/token")) {
+          const sent = new URLSearchParams(init?.body as URLSearchParams).get("refresh_token") ?? "";
+          return Promise.resolve(json({ id_token: `id-for-${sent}`, expires_in: 3600 }));
+        }
+        if (init?.method !== "DELETE") return Promise.resolve(json(me));
+        deletes.push(authorization(init));
+        // Another tab signs in while the first call, made with X's ID token, is in flight.
+        if (deletes.length === 1) localStorage.setItem(REFRESH_KEY, "refresh-Y");
+        return Promise.resolve(
+          authorization(init) === "Bearer id-for-refresh-Y"
+            ? new Response(null, { status: 204 })
+            : json({ error: { code: "invalid_token", message: "no" } }, 401),
+        );
+      });
+      const { result } = renderHook(
+        () => ({
+          session: useAppSession(),
+          remove: useMutation({
+            mutationFn: () => apiClient.request("/v1/me/tokens/{id}", "delete", { params: { path: { id: "t-1" } } }),
+          }),
+        }),
+        {
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={client}>
+              <SessionProvider locale="en">{children}</SessionProvider>
+            </QueryClientProvider>
+          ),
+        },
+      );
+      await waitFor(() => {
+        expect(result.current.session.session).toBeDefined();
+      });
+      result.current.remove.mutate();
+
+      await waitFor(() => {
+        expect(calls("/oauth2/token")).toHaveLength(2); // restore with X, then the adoption of Y
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50)); // time for a (wrong) replay to arrive
+      expect(deletes).toHaveLength(1);
+      expect(result.current.remove.isError).toBe(true);
+      expect((result.current.remove.error as ApiError).status).toBe(401);
+      expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-Y");
+      expect(hrefs).toHaveLength(0);
+
+      result.current.remove.mutate(); // the person tries again, knowingly
+      await waitFor(() => {
+        expect(result.current.remove.isSuccess).toBe(true);
+      });
+      expect(deletes).toStrictEqual(["Bearer id-for-refresh-X", "Bearer id-for-refresh-Y"]);
+    });
+
+    it("removes the token and goes to sign-in when the stored token is the one this tab used", async () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-X");
+      const hrefs = recordHrefs();
+      serve([]);
+      renderSession(new QueryClient());
+
+      await waitFor(() => {
+        expect(hrefs).toStrictEqual([logoutTo("sign-in")]);
+      });
+      expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+      expect(calls("/v1/me")).toHaveLength(1);
+    });
+
+    it("signs out on a second 401, after adopting the newer token (one retry, no loop)", async () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-X");
+      const hrefs = recordHrefs();
+      serve([], () => {
+        if (calls("/v1/me").length === 1) localStorage.setItem(REFRESH_KEY, "refresh-Y");
+      });
+      renderSession(new QueryClient());
+
+      await waitFor(() => {
+        expect(hrefs).toStrictEqual([logoutTo("sign-in")]);
+      });
+      expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+      expect(calls("/v1/me")).toHaveLength(2);
+      expect(calls("/v1/me").map(([, init]) => authorization(init))).toStrictEqual([
+        "Bearer id-for-refresh-X",
+        "Bearer id-for-refresh-Y",
+      ]);
+    });
   });
 
   it("goes to sign-in when the refresh token is rejected", async () => {

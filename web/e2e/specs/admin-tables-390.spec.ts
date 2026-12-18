@@ -7,13 +7,13 @@ import { skipWhen } from "../design/lib/skip";
 import { expectNoHorizontalPageScroll } from "../helpers";
 
 /** Two sources switched off in the data, one with its note (the stand-in's `disabled` scenarios). */
-async function openAdmin(page: Page, path: string): Promise<void> {
-  await page.addInitScript(() => {
+async function openAdmin(page: Page, path: string, metrics = "disabled"): Promise<void> {
+  await page.addInitScript((variant) => {
     window.localStorage.setItem("techlatam.refresh_token", "e2e-refresh-token");
     window.localStorage.setItem("tl.e2eRole", "admin");
     window.sessionStorage.setItem("tl.mockAdminSources", "disabled");
-    window.sessionStorage.setItem("tl.mockAdminMetrics", "disabled");
-  });
+    window.sessionStorage.setItem("tl.mockAdminMetrics", variant);
+  }, metrics);
   await page.goto(path);
   await expect(page.locator("main table").first()).toBeVisible();
 }
@@ -91,11 +91,16 @@ for (const { path, wholeColumn, maxLines } of [
   });
 }
 
-// v1-29 FR-001: "Last run" is a short date-time on one line at 390 px (the full date wrapped word by word in the narrow column).
-for (const path of ["/en/admin/sources", "/en/admin"]) {
+// v1-29 FR-001: "Last run" is a short date-time on one line at 390 px (the full date wrapped word by word in the narrow
+// column). v1-30: the Overview's data holds a run from an earlier day than its own `generated_at` (the form that used to
+// wrap, so removing the short form fails here), and "one line" is measured against the cell's own line height.
+for (const [path, metrics] of [
+  ["/en/admin/sources", "disabled"],
+  ["/en/admin", "earlier-day"],
+] as const) {
   test(`${path} at 390: the Last run date is on one line`, async ({ page }, testInfo) => {
     skipWhen(testInfo.project.name !== "phone", "this is the 390 px check");
-    await openAdmin(page, path);
+    await openAdmin(page, path, metrics);
     const cells = await page.evaluate(() =>
       [...document.querySelectorAll("table tbody td:nth-child(2) > span:first-child")]
         .filter((span) => span.checkVisibility())
@@ -103,13 +108,17 @@ for (const path of ["/en/admin/sources", "/en/admin"]) {
           const range = document.createRange();
           range.selectNodeContents(span);
           const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-          return { text: span.textContent.trim(), lines, height: span.getBoundingClientRect().height };
+          const style = getComputedStyle(span);
+          // `normal` is not a length: the font's own line, about 1.2 times its size.
+          const lineHeight =
+            style.lineHeight === "normal" ? parseFloat(style.fontSize) * 1.2 : parseFloat(style.lineHeight);
+          return { text: span.textContent.trim(), lines, height: span.getBoundingClientRect().height, lineHeight };
         }),
     );
     expect(cells.length, "a last-run time was measured").toBeGreaterThan(0);
     for (const cell of cells) {
       expect(cell.lines, `${cell.text}: lines`).toBe(1);
-      expect(cell.height, `${cell.text}: height`).toBeLessThanOrEqual(24); // one 14 px line, plus its leading
+      expect(cell.height, `${cell.text}: height`).toBeLessThanOrEqual(cell.lineHeight * 1.5); // one line, not two
       expect(cell.text, "the short form has no year").not.toMatch(/20\d\d/);
     }
   });

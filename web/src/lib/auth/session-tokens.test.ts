@@ -183,6 +183,114 @@ describe("restore", () => {
   });
 });
 
+describe("a failed refresh never deletes a newer sign-in from another tab (FR-012, SC-005)", () => {
+  /** Answers by the refresh token sent: the ones in `ok` get an ID token named after them, the rest a 400. */
+  function answerBy(ok: string[], beforeAnswer?: () => void): void {
+    fetchMock.mockImplementation((_url, init) => {
+      beforeAnswer?.();
+      const sent = new URLSearchParams(init?.body as URLSearchParams).get("refresh_token") ?? "";
+      return Promise.resolve(
+        ok.includes(sent) ? tokenResponse({ id_token: `id-for-${sent}`, expires_in: 3600 }) : tokenResponse({}, 400),
+      );
+    });
+  }
+
+  it("keeps the newer token, reports nothing lost and carries on with it when the old one is refused", async () => {
+    localStorage.setItem(REFRESH_KEY, "refresh-X");
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    // Another tab signs in while this tab's refresh with X is in flight.
+    answerBy(["refresh-Y"], () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-Y");
+    });
+    await restore();
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-Y");
+    expect(lost).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(lastBody().get("refresh_token")).toBe("refresh-Y");
+    expect(setSessionToken).toHaveBeenLastCalledWith("id-for-refresh-Y");
+    expect(setSessionToken).not.toHaveBeenCalledWith(undefined);
+  });
+
+  it("does the same for a scheduled refresh", async () => {
+    adopt({ id_token: "id-1", refresh_token: "refresh-X", expires_in: 3600 });
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    answerBy(["refresh-Y"], () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-Y");
+    });
+    await vi.advanceTimersByTimeAsync(3540_000);
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-Y");
+    expect(lost).not.toHaveBeenCalled();
+    expect(setSessionToken).toHaveBeenLastCalledWith("id-for-refresh-Y");
+  });
+
+  it("does the same when the failure is a network error and the retry finds a newer token", async () => {
+    localStorage.setItem(REFRESH_KEY, "refresh-X");
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    fetchMock.mockImplementation((_url, init) => {
+      localStorage.setItem(REFRESH_KEY, "refresh-Y");
+      const sent = new URLSearchParams(init?.body as URLSearchParams).get("refresh_token");
+      return Promise.resolve(
+        sent === "refresh-Y" ? tokenResponse({ id_token: "id-Y", expires_in: 3600 }) : tokenResponse({}, 400),
+      );
+    });
+    const done = restore();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+    expect(localStorage.getItem(REFRESH_KEY)).toBe("refresh-Y");
+    expect(lost).not.toHaveBeenCalled();
+    expect(setSessionToken).toHaveBeenLastCalledWith("id-Y");
+  });
+
+  it("removes the token and reports the session lost when the stored token is the one that failed", async () => {
+    localStorage.setItem(REFRESH_KEY, "refresh-X");
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    answerBy([]);
+    await restore();
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(setSessionToken).toHaveBeenLastCalledWith(undefined);
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the newer token too, once, when it is refused as well", async () => {
+    localStorage.setItem(REFRESH_KEY, "refresh-X");
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    answerBy([], () => {
+      localStorage.setItem(REFRESH_KEY, "refresh-Y");
+    });
+    await restore();
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the session lost when another tab signed out meanwhile (nothing stored)", async () => {
+    localStorage.setItem(REFRESH_KEY, "refresh-X");
+    const lost = vi.fn();
+    setOnSessionLost(lost);
+    answerBy([], () => {
+      localStorage.removeItem(REFRESH_KEY);
+    });
+    await restore();
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(setSessionToken).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("a deliberate sign-out still clears whatever is stored, unconditionally", () => {
+    adopt({ id_token: "id-1", refresh_token: "refresh-X", expires_in: 3600 });
+    localStorage.setItem(REFRESH_KEY, "refresh-Y");
+    clear();
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+    expect(setSessionToken).toHaveBeenLastCalledWith(undefined);
+  });
+});
+
 describe("refresh after a network error (FR-014, SC-007)", () => {
   const fresh = (): Response => tokenResponse({ id_token: "id-9", expires_in: 3600 });
 
