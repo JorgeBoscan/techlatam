@@ -11,6 +11,9 @@ import (
 	"time"
 )
 
+// tailorJobID is a job id sent in a tailoring request's path; no span may carry it.
+const tailorJobID = "0a0b0c0d-1111-4222-8333-444455556666"
+
 // xrayDaemon is a UDP listener standing in for the X-Ray daemon: it keeps every byte the API sends it.
 type xrayDaemon struct {
 	mu   sync.Mutex
@@ -113,12 +116,24 @@ func TestTracing_CVAndAIRoutesLeakNothingToTheDaemon(t *testing.T) {
 		"BODYMARK456\r\n--BNDMARK--\r\n"
 	cv := post(t, base+"/v1/ai-run/cv?marker=QSMARK123", "multipart/form-data; boundary=BNDMARK", upload)
 	run := post(t, base+"/v1/ai-run?marker=QSMARK123", "application/json", `{"note":"BODYMARK456"}`)
+	// F22: the tailoring routes. The job id in the path is the person's own choice of job: it stays out of the spans
+	// too (the span names the route pattern, never the path).
+	tailor := post(t, base+"/v1/tailor/"+tailorJobID+"?marker=QSMARK123", "application/json", `{"note":"BODYMARK456"}`)
+	consent := post(t, base+"/v1/tailor/consent?marker=QSMARK123", "application/json", `{"note":"BODYMARK456"}`)
 
-	t.Logf("POST /v1/ai-run/cv answered %d, POST /v1/ai-run answered %d", cv, run)
+	t.Logf(
+		"POST /v1/ai-run/cv answered %d, POST /v1/ai-run %d, POST /v1/tailor/{job_id} %d, POST /v1/tailor/consent %d",
+		cv,
+		run,
+		tailor,
+		consent,
+	)
 
 	// Positive control: both requests are traced, with the matched route and the status.
 	daemon.waitFor(t, `"method":"POST"`, `"route":"POST /v1/ai-run/cv"`, `"status":"`)
 	daemon.waitFor(t, `"method":"POST"`, `"route":"POST /v1/ai-run"`, `"status":"`)
+	daemon.waitFor(t, `"method":"POST"`, `"route":"POST /v1/tailor/{job_id}"`, `"status":"`)
+	daemon.waitFor(t, `"method":"POST"`, `"route":"POST /v1/tailor/consent"`, `"status":"`)
 
 	if err := stop(); err != nil {
 		t.Fatalf("run() = %v after a clean stop", err)
@@ -127,7 +142,7 @@ func TestTracing_CVAndAIRoutesLeakNothingToTheDaemon(t *testing.T) {
 	for _, doc := range daemon.all() {
 		for _, secret := range []string{
 			"QSMARK123", "BODYMARK456", "HEADERMARK789", "BNDMARK", "marker=", "multipart", "Bearer",
-			"ai-run/cv?", "127.0.0.1:" + fmt.Sprint(port),
+			"ai-run/cv?", "127.0.0.1:" + fmt.Sprint(port), tailorJobID, "tailor/consent?",
 		} {
 			if strings.Contains(doc, secret) {
 				t.Errorf("a span sent to the daemon carries %q: %s", secret, doc)

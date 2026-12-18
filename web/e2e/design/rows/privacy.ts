@@ -9,8 +9,10 @@ import { skipWhen } from "../lib/skip";
 //   empty          an account that never consented: all three history rows read "Not granted", with two dashes
 //   historyError   tl.e2eConsentsFail = 1: `GET /v1/me/consents` answers 500 (the stand-in, src/lib/api-mock/consents.ts)
 //   deleteConfirm  the typed-DELETE dialog (no render draws it)
-// The default is the stand-in's account with the AI run consent given. Not built, as the checklist records: the CV
-// tailoring and CV statistics switches, the contact-detail fields, and the Pause card (WP03).
+//   contactFilled the contact-detail card with every field typed and saved on this device (v1-37)
+//   tailoringOn   the CV tailoring switch turned on: its history row says "Granted" (v1-37; the default has it off)
+// The default is the stand-in's account with the AI run consent given and CV tailoring off. Not built, as the
+// checklist records: the CV statistics switch and the Pause card (WP03).
 const AI_RUN_SWITCH = { name: "Monthly AI run" };
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
 
@@ -22,6 +24,32 @@ const row: ScreenRow = {
   route: "/en/privacy-center",
   states: [
     { name: "default" },
+    {
+      name: "contactFilled",
+      prepare: async (page: Page): Promise<void> => {
+        const fields = {
+          Name: "Ana Sample Quispe",
+          Email: "ana.quispe@example.com",
+          Phone: "+51 999 888 777",
+          City: "Arequipa",
+          "Profile links": "https://github.com/anaquispe https://example.com/in/anaquispe",
+        };
+        for (const [label, value] of Object.entries(fields))
+          await page.getByRole("textbox", { name: label }).fill(value);
+        await page.getByRole("button", { name: "Save on this device" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "saved on this device" })).toBeVisible();
+      },
+    },
+    {
+      name: "tailoringOn",
+      prepare: async (page: Page): Promise<void> => {
+        await page.getByRole("switch", { name: "CV tailoring" }).click();
+        await expect(page.getByRole("switch", { name: "CV tailoring" })).toBeChecked();
+        await expect(
+          page.getByRole("row", { name: /^CV tailoring/ }).getByRole("cell", { name: "Granted" }),
+        ).toBeVisible();
+      },
+    },
     {
       name: "withdrawn",
       prepare: async (page: Page): Promise<void> => {

@@ -331,8 +331,10 @@ func (m metricsRig) seedReviews(t *testing.T, u1, u2 uuid.UUID) {
 	m.exec(t, `INSERT INTO ai_usage (id, user_id, purpose, model, cost_usd, created_at) VALUES
 		(gen_random_uuid(), $1, 'ai_rank', 'm', 100,
 		 date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - interval '1 second')`, u1)
-	m.exec(t, `INSERT INTO tailorings (id, user_id, content_hash)
-		VALUES (gen_random_uuid(), $1, 'h'), (gen_random_uuid(), $1, 'h')`, u1)
+	added := uuid.New() // a tailoring is for a job or an added job (00032)
+	m.exec(t, "INSERT INTO added_jobs (id, user_id, url) VALUES ($1, $2, 'https://example.test/tailored')", added, u1)
+	m.exec(t, `INSERT INTO tailorings (id, user_id, added_job_id, content_hash)
+		VALUES (gen_random_uuid(), $1, $2, 'h'), (gen_random_uuid(), $1, $2, 'h')`, u1, added)
 
 	for range 5 {
 		m.exec(t, `INSERT INTO metrics_daily (date, metric, value)

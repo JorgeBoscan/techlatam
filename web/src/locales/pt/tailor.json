@@ -1,0 +1,97 @@
+{
+  "entry": {
+    "link": "Adaptar meu currículo a esta vaga"
+  },
+  "title": "Adapte seu currículo",
+  "back": "← Voltar à vaga",
+  "subtitle": {
+    "job": "Para {title} em {company}",
+    "left": "restam {left} de {limit} adaptações este mês"
+  },
+  "actions": {
+    "regenerate": "Gerar de novo",
+    "downloadDocx": "Baixar DOCX",
+    "downloadPdf": "Baixar PDF",
+    "downloadError": "Não conseguimos criar o arquivo neste dispositivo. Tente de novo."
+  },
+  "cards": {
+    "original": "Conteúdo original do currículo",
+    "tailored": "Adaptado para: {title}, {company}",
+    "madeByAi": "Feito com IA",
+    "changedItem": "Alterado:"
+  },
+  "file": {
+    "summary": "Resumo",
+    "experience": "Experiência",
+    "education": "Formação",
+    "certifications": "Certificações"
+  },
+  "changes": {
+    "heading": "O que mudou"
+  },
+  "uncovered": {
+    "heading": "O que seu currículo ainda não cobre"
+  },
+  "contact": {
+    "note": "Seu nome e seus dados de contato são adicionados neste dispositivo ao baixar. Eles nunca chegam aos nossos servidores.",
+    "link": "Editar os dados de contato deste dispositivo"
+  },
+  "stateLoading": "Carregando sua adaptação…",
+  "stateError": "Não conseguimos carregar sua adaptação. Tente de novo.",
+  "retry": "Tentar de novo",
+  "states": {
+    "loading": {
+      "label": "Adaptando",
+      "title": "Adaptando seu currículo a esta vaga…",
+      "body": "Pode levar até 30 segundos. Fique nesta página: o currículo adaptado não é guardado em nossos servidores."
+    },
+    "noCv": {
+      "label": "Leia seu currículo primeiro",
+      "title": "Para adaptar é preciso o conteúdo do seu currículo",
+      "body": "Leia seu currículo primeiro na execução mensal com IA. A adaptação usa só o que encontra lá.",
+      "action": "Ir para a execução com IA"
+    },
+    "used": {
+      "label": "Limite mensal atingido",
+      "title": "Você já usou as adaptações deste mês",
+      "body": "Elas voltam em {date}.",
+      "action": "Voltar à vaga"
+    },
+    "budget": {
+      "label": "Orçamento mensal de IA esgotado",
+      "title": "Os recursos de IA estão em pausa até o próximo mês",
+      "body": "O orçamento gratuito de IA para todos foi usado. Suas correspondências e seu perfil continuam funcionando.",
+      "action": "Voltar à vaga"
+    },
+    "paused": {
+      "label": "Em pausa",
+      "title": "Os recursos de IA estão em pausa",
+      "body": "Os recursos de IA estão em pausa por enquanto. Suas correspondências e seu perfil continuam funcionando.",
+      "action": "Voltar à vaga"
+    },
+    "unavailable": {
+      "label": "Indisponível",
+      "title": "A adaptação do currículo está indisponível agora, tente mais tarde",
+      "body": "Esta adaptação não foi usada.",
+      "action": "Tentar de novo"
+    },
+    "error": {
+      "label": "Algo deu errado",
+      "title": "Não conseguimos adaptar seu currículo",
+      "body": "Algo falhou ao adaptar. Esta adaptação não foi usada.",
+      "action": "Tentar de novo"
+    },
+    "running": {
+      "label": "Em andamento",
+      "title": "Já há uma adaptação em andamento",
+      "body": "Outra adaptação do seu currículo ainda está em andamento, talvez em outra aba. Espere ela terminar e tente de novo. Nada foi usado.",
+      "action": "Tentar de novo"
+    },
+    "notFound": {
+      "label": "Vaga não encontrada",
+      "title": "Não encontramos essa vaga",
+      "body": "Ela pode ter sido removida, ou o link está incompleto.",
+      "action": "Voltar para Hoje"
+    }
+  }
+}

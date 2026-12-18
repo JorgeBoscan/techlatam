@@ -20,8 +20,7 @@ type Job = components["schemas"]["Job"];
  * The desktop layout of `docs/design/pages/JobDetail.dc.html` (`tl-only-d`): the back link, the header row, two cards
  * ("From the posting", "Our analysis") and the Apply kit.
  *
- * The render's "Tailor my CV for this job" link is not built (R-06b). The Apply kit's lists come from
- * `GET /v1/jobs/{id}/apply-kit`, and the "Something wrong?" row sits under the card, as in the render.
+ * The Apply kit's lists, and its "Tailor my CV for this job" link, come from `GET /v1/jobs/{id}/apply-kit`, and the "Something wrong?" row sits under the card, as in the render.
  */
 export function JobDetailDesktop({ job, locale }: { readonly job: Job; readonly locale: Locale }): ReactElement {
   return (

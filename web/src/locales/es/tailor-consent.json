@@ -1,0 +1,14 @@
+{
+  "switch": {
+    "label": "Adaptación del CV",
+    "description": "Permite que un proveedor de IA adapte el contenido de tu CV a un empleo."
+  },
+  "heading": "Tu consentimiento",
+  "body": "El contenido guardado de tu CV (sin datos de contacto) y los requisitos del empleo se envían a un proveedor de IA para reescribir tu CV para ese empleo, usando solo hechos que ya están en él. Lo procesa OpenRouter, una empresa de EE. UU., a través de {hosts}, que pueden procesarlo fuera de tu país y no lo conservan (cero retención de datos). techlatam no guarda copia del CV adaptado y nunca envía tus datos de contacto: el archivo se genera en este dispositivo.",
+  "hostsFallback": "sus proveedores de alojamiento",
+  "checkbox": "Acepto que el contenido de mi CV se procese de esta forma",
+  "policy": "Leer la política de privacidad",
+  "given": "Diste tu consentimiento a la adaptación del CV el {date}.",
+  "givenNoDate": "Diste tu consentimiento a la adaptación del CV.",
+  "error": "No pudimos guardar tu consentimiento. Inténtalo de nuevo."
+}

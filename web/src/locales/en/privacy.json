@@ -28,6 +28,17 @@
       "loading": "Loading your consent history…",
       "error": "We couldn’t load your consent history.",
       "retry": "Try again"
+    },
+    "device": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "city": "City",
+      "links": "Profile links",
+      "save": "Save on this device",
+      "saved": "Your contact details were saved on this device.",
+      "error": "We couldn’t update the contact details on this device. Try again.",
+      "linksInvalid": "Profile links must be web addresses (up to {max}, each up to {length} characters), separated by spaces or commas."
     }
   }
 }

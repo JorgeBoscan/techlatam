@@ -521,6 +521,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tailor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's tailoring consent, monthly allowance and whether a CV is stored (F22).
+         * @description Website session only: a personal token is refused with 403.
+         */
+        get: operations["getTailoringState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tailor/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the caller's consent to CV tailoring (one consent per purpose).
+         * @description Website session only. Records consent to the current tailoring text version; never pre-ticked by the website. A 503 `unavailable` means no tailoring text version is configured.
+         */
+        post: operations["grantTailoringConsent"];
+        /** Withdraw the tailoring consent and delete the caller's tailoring records. */
+        delete: operations["withdrawTailoringConsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tailor/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tailor the caller's stored CV content for one job, using only facts already in it (F22).
+         * @description Website session only. No request body: the server reads the caller's stored CV content and the job's parsed features (a shared open job or the caller's own added job). Checks the pause, the global budget, the tailoring consent and the monthly allowance before any AI call; a refusal is an `Error` whose `error.code` is the reason (`paused`, `budget`, `no_consent`, `used`, `unavailable`, `no_cv_content`). One person's tailorings run one at a time: a second one while another is in progress is refused at once with 409 `running` (no model call, nothing spent). Every item of the answer names an original item it comes from. The request and response bodies are kept out of logs and traces, and the tailored content is never stored.
+         */
+        post: operations["tailorCV"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai-run/{id}": {
         parameters: {
             query?: never;
@@ -1508,6 +1569,38 @@ export interface components {
             };
             contact: components["schemas"]["contact.v1"];
         };
+        CVContent: components["schemas"]["cv_content.v1"];
+        TailoringAllowance: {
+            /** @description Successful tailorings this month. */
+            used: number;
+            /** @description Tailorings allowed per month. Absent means no per-user limit (an admin), and is never 0. */
+            limit?: number;
+            /**
+             * Format: date-time
+             * @description The first instant of next month (UTC).
+             */
+            resets_at: string;
+        };
+        TailoringState: {
+            consent: components["schemas"]["AIRunConsent"];
+            allowance: components["schemas"]["TailoringAllowance"];
+            /** @description Whether a CV has been read */
+            has_cv_content: boolean;
+        };
+        TailoringChange: {
+            /** @description Path of the original CV item this change comes from, e.g. `roles[1].bullets[0]` or `summary`. */
+            origin: string;
+            /** @enum {string} */
+            kind: "summary" | "rewritten" | "reordered" | "removed" | "confirm";
+            description: string;
+        };
+        Tailoring: {
+            content: components["schemas"]["cv_content.v1"];
+            original: components["schemas"]["cv_content.v1"];
+            changes: components["schemas"]["TailoringChange"][];
+            uncovered_requirements: string[];
+            allowance: components["schemas"]["TailoringAllowance"];
+        };
         AIRunStarted: {
             /** Format: uuid */
             ranking_id: string;
@@ -2057,6 +2150,34 @@ export interface components {
             city?: string;
             links?: string[];
         };
+        /**
+         * cv_content.v1
+         * @description CV content with every personal field removed (ARCHITECTURE §5.1; charter: 'never store CV files, raw CV text or contact details'). Produced by the monthly AI run (§14.1) after the deterministic scrubber runs, and used by CV tailoring (F22) and, with consent, statistics (F15). This is the only CV-derived shape the database may store (cv_contents.content_json, data-model.md §3); contact.v1 holds everything personal and is deliberately never persisted. additionalProperties is false at EVERY nesting level — the root, and every roles[]/education[]/certifications[] item — so a personal field smuggled into a nested object fails validation instead of silently being stored; a root-only setting would not catch that. There is intentionally no field for name, email, phone, address, ID number, date of birth, age, gender, nationality, marital status, photo or profile link anywhere in this schema, and no free-text field beyond the length-capped ones below — an uncapped or catch-all field is exactly where raw CV text would arrive.
+         */
+        "cv_content.v1": {
+            /** @constant */
+            schema: "cv_content.v1";
+            /** @description Short free-text summary, length-capped so it cannot carry an entire CV verbatim. */
+            summary?: string;
+            roles?: {
+                title?: string;
+                company?: string;
+                industry?: string;
+                company_size?: string;
+                start_year?: number;
+                duration_months?: number;
+                bullets?: string[];
+            }[];
+            education?: {
+                degree?: string;
+                field?: string;
+                year?: number;
+            }[];
+            certifications?: {
+                name?: string;
+                year?: number;
+            }[];
+        };
     };
     responses: {
         /** @description An RFC 6749 error body (`OAuthError`, not the project's `Error`): the OAuth clients parse that shape. */
@@ -2077,7 +2198,7 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description The AI run refused the request. `error.code` is the reason: `used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`, `not_eligible` or `new_account_cap` (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible` and `new_account_cap`; 409 for `running` and `no_matches`, on `POST /v1/ai-run` only; 413 a file over 5 MB and 415 a file that is not a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or `forbidden` (403) for a personal token: these routes accept the website session only. A 503 is the shared `AuthUnavailableOrPaused` answer; besides `service_paused` and `auth_unavailable` its `error.code` can be the AI run reasons `paused`, `budget` and `unavailable`. */
+        /** @description The AI run refused the request. `error.code` is the reason: `used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`, `not_eligible`, `new_account_cap` or `no_cv_content` (tailoring only: no CV has been read yet) (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible`, `new_account_cap` and `no_cv_content`; 409 for `running` and `no_matches`, on `POST /v1/ai-run` only, and for `running` on `POST /v1/tailor/{job_id}` (a tailoring of the same person is already in progress); 413 a file over 5 MB and 415 a file that is not a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or `forbidden` (403) for a personal token: these routes accept the website session only. A 503 is the shared `AuthUnavailableOrPaused` answer; besides `service_paused` and `auth_unavailable` its `error.code` can be the AI run reasons `paused`, `budget` and `unavailable`. */
         AIRunRefused: {
             headers: {
                 [name: string]: unknown;
@@ -3296,6 +3417,106 @@ export interface operations {
             };
             413: components["responses"]["AIRunRefused"];
             415: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    getTailoringState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's tailoring state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailoringState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    grantTailoringConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consent recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    withdrawTailoringConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consent withdrawn and its data deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    tailorCV: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tailored CV content, what changed and what the job asks that the CV does not cover. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tailoring"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            /** @description The job does not exist, is not open, or is another user's added job. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            409: components["responses"]["AIRunRefused"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };

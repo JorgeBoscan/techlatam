@@ -13,10 +13,12 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 )
 
-// The two purposes of this mission. Tailoring (F22) adds its own later.
+// The purposes of an AI call: reading a CV and ranking (F12), and tailoring a CV to a job (F22).
 const (
 	PurposeCVRead Purpose = "cv_read"
 	PurposeAIRank Purpose = "ai_rank"
+	// PurposeTailoring is CV tailoring (F22): its own consent, text version and monthly allowance.
+	PurposeTailoring Purpose = "tailoring"
 )
 
 var _ httpapi.AIRunService = Service{}
@@ -102,6 +104,8 @@ type ModelEntry struct {
 	InputUSDPerMTok    float64
 	OutputUSDPerMTok   float64
 	ConsentTextVersion string
+	// TailoringConsentTextVersion is the CV tailoring (F22) consent text version; empty means tailoring is unavailable.
+	TailoringConsentTextVersion string
 	// CVReadReasoningEffort is settings ai.cv_read_reasoning_effort; empty leaves the model's default.
 	CVReadReasoningEffort string
 }

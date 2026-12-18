@@ -78,21 +78,25 @@ ai:
       hosts: [{slug: google-vertex, name: Google Cloud}, {slug: amazon-bedrock, name: Amazon Web Services}]
       price_per_m: {input: 0.10, output: 0.50}
       consent_text_version: "2026-12-ai-1"
+      tailoring_consent_text_version: "2026-12-tailor-1"
     - id: openai/gpt-6-luna
       maker: OpenAI
       display: GPT Luna
       hosts: [{slug: openai, name: OpenAI}, {slug: azure, name: Microsoft Azure}]
       price_per_m: {input: 0.10, output: 0.50}
       consent_text_version: "2026-12-ai-2"
+      tailoring_consent_text_version: "2026-12-tailor-1"
     - id: openai/gpt-5-nano
       maker: OpenAI
       display: GPT Nano
       hosts: [{slug: openai, name: OpenAI}, {slug: azure, name: Microsoft Azure}]
       price_per_m: {input: 0.05, output: 0.40}
       consent_text_version: "2026-12-ai-1"
+      tailoring_consent_text_version: "2026-12-tailor-1"
     - id: meta/muse-ember
       maker: Meta
       display: Muse Ember
       hosts: [{slug: google-vertex, name: Google Cloud}]
       price_per_m: {input: 0.10, output: 0.50}
       consent_text_version: "2026-12-ai-1"
+      tailoring_consent_text_version: "2026-12-tailor-1"

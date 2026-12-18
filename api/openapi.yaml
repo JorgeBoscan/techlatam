@@ -831,6 +831,53 @@ components:
           additionalProperties: true
           description: The CV half of profile.v1 that was saved; validated server-side against profile.v1.
         contact: { $ref: '#/components/schemas/Contact' }
+    CVContent:
+      $ref: '../schemas/cv_content.v1.json'
+    TailoringAllowance:
+      type: object
+      additionalProperties: false
+      required: [used, resets_at]
+      properties:
+        used: { type: integer, minimum: 0, description: Successful tailorings this month. }
+        limit:
+          type: integer
+          minimum: 1
+          description: Tailorings allowed per month. Absent means no per-user limit (an admin), and is never 0.
+        resets_at: { type: string, format: date-time, description: The first instant of next month (UTC). }
+    TailoringState:
+      type: object
+      additionalProperties: false
+      required: [consent, allowance, has_cv_content]
+      properties:
+        consent: { $ref: '#/components/schemas/AIRunConsent' }
+        allowance: { $ref: '#/components/schemas/TailoringAllowance' }
+        has_cv_content: { type: boolean, description: Whether a CV has been read, so there is content to tailor. }
+    TailoringChange:
+      type: object
+      additionalProperties: false
+      required: [origin, kind, description]
+      properties:
+        origin: { type: string, maxLength: 60, description: 'Path of the original CV item this change comes from, e.g. `roles[1].bullets[0]` or `summary`.' }
+        kind: { type: string, enum: [summary, rewritten, reordered, removed, confirm] }
+        description: { type: string, maxLength: 300 }
+    Tailoring:
+      type: object
+      additionalProperties: false
+      required: [content, original, changes, uncovered_requirements, allowance]
+      properties:
+        content: { $ref: '#/components/schemas/CVContent' }
+        # The stored CV content this tailoring was made from, as read for the request: returned to its owner only for
+        # the side-by-side view, never stored, never logged.
+        original: { $ref: '#/components/schemas/CVContent' }
+        changes:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/TailoringChange' }
+        uncovered_requirements:
+          type: array
+          maxItems: 30
+          items: { type: string, maxLength: 100 }
+        allowance: { $ref: '#/components/schemas/TailoringAllowance' }
     AIRunStarted:
       type: object
       additionalProperties: false
@@ -1519,10 +1566,12 @@ components:
       description: >-
         The AI run refused the request. `error.code` is the reason: `used`,
         `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`,
-        `unavailable`, `no_matches`, `running`, `not_eligible` or `new_account_cap`
-        (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible` and
-        `new_account_cap`; 409 for `running` and `no_matches`, on
-        `POST /v1/ai-run` only; 413 a file over 5 MB and 415 a file that is not
+        `unavailable`, `no_matches`, `running`, `not_eligible`, `new_account_cap`
+        or `no_cv_content` (tailoring only: no CV has been read yet)
+        (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible`,
+        `new_account_cap` and `no_cv_content`; 409 for `running` and `no_matches`, on
+        `POST /v1/ai-run` only, and for `running` on `POST /v1/tailor/{job_id}`
+        (a tailoring of the same person is already in progress); 413 a file over 5 MB and 415 a file that is not
         a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or
         `forbidden` (403) for a personal token: these routes accept the website
         session only. A 503 is the shared `AuthUnavailableOrPaused` answer;
@@ -2698,6 +2747,90 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '413': { $ref: '#/components/responses/AIRunRefused' }
         '415': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  # ─── 4c. CV tailoring (F22, website session only) ────────────────────────
+  /v1/tailor:
+    get:
+      tags: [ai]
+      operationId: getTailoringState
+      summary: The caller's tailoring consent, monthly allowance and whether a CV is stored (F22).
+      description: >-
+        Website session only: a personal token is refused with 403.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '200':
+          description: The caller's tailoring state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TailoringState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/tailor/consent:
+    post:
+      tags: [ai]
+      operationId: grantTailoringConsent
+      summary: Record the caller's consent to CV tailoring (one consent per purpose).
+      description: >-
+        Website session only. Records consent to the current tailoring text
+        version; never pre-ticked by the website. A 503 `unavailable` means no
+        tailoring text version is configured.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '204': { description: Consent recorded. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+    delete:
+      tags: [ai]
+      operationId: withdrawTailoringConsent
+      summary: Withdraw the tailoring consent and delete the caller's tailoring records.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '204': { description: Consent withdrawn and its data deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+
+  /v1/tailor/{job_id}:
+    post:
+      tags: [ai]
+      operationId: tailorCV
+      summary: Tailor the caller's stored CV content for one job, using only facts already in it (F22).
+      description: >-
+        Website session only. No request body: the server reads the caller's
+        stored CV content and the job's parsed features (a shared open job or
+        the caller's own added job). Checks the pause, the global budget,
+        the tailoring consent and the monthly allowance before any AI call;
+        a refusal is an `Error` whose `error.code` is the reason (`paused`,
+        `budget`, `no_consent`, `used`, `unavailable`, `no_cv_content`). One
+        person's tailorings run one at a time: a second one while another is in
+        progress is refused at once with 409 `running` (no model call, nothing
+        spent). Every item of the answer names an original item it comes from. The
+        request and response bodies are kept out of logs and traces, and the
+        tailored content is never stored.
+      security: [{ cognitoSession: [] }]
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The tailored CV content, what changed and what the job asks that the CV does not cover.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tailoring' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '409': { $ref: '#/components/responses/AIRunRefused' }
+        '404':
+          description: The job does not exist, is not open, or is another user's added job.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
 
   /v1/ai-run/{id}:

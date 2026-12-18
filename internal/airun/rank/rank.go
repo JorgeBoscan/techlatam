@@ -158,7 +158,8 @@ func (s *Service) ModelEntry() airun.ModelEntry {
 	return airun.ModelEntry{
 		ID: m.ID, Maker: m.Maker, Hosts: slugs, RetentionCopy: m.RetentionCopy,
 		InputUSDPerMTok: m.PricePerM.Input, OutputUSDPerMTok: m.PricePerM.Output,
-		ConsentTextVersion: m.ConsentTextVersion, CVReadReasoningEffort: g.AI.CVReadReasoningEffort,
+		ConsentTextVersion: m.ConsentTextVersion, TailoringConsentTextVersion: m.TailoringConsentTextVersion,
+		CVReadReasoningEffort: g.AI.CVReadReasoningEffort,
 	}
 }
 

@@ -1,0 +1,36 @@
+{
+  "schema": "cv_content.v1",
+  "summary": "Backend engineer with eight years building payment APIs in Go and PostgreSQL.",
+  "roles": [
+    {
+      "title": "Senior Backend Engineer",
+      "company": "Zorblax Payments",
+      "industry": "Fintech",
+      "company_size": "201-500",
+      "start_year": 2020,
+      "duration_months": 48,
+      "bullets": [
+        "Built a ledger service in Go handling 2M daily transactions.",
+        "Cut p95 latency of the settlement API from 900 ms to 180 ms.",
+        "Mentored three junior engineers."
+      ]
+    },
+    {
+      "title": "Backend Developer",
+      "company": "Quillfeather Labs",
+      "industry": "E-commerce",
+      "start_year": 2016,
+      "duration_months": 48,
+      "bullets": [
+        "Maintained a PHP monolith and moved the checkout flow to Go.",
+        "Wrote the PostgreSQL migration plan for the orders database."
+      ]
+    }
+  ],
+  "education": [
+    {"degree": "BSc Computer Science", "field": "Computing", "year": 2015}
+  ],
+  "certifications": [
+    {"name": "Certified Kubernetes Application Developer", "year": 2022}
+  ]
+}

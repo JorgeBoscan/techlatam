@@ -10,10 +10,42 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/aibudget"
 	"github.com/JorgeBoscan/techlatam/internal/airun"
+	"github.com/JorgeBoscan/techlatam/internal/limits"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 var _ airun.Guards = Guards{}
+
+// aiRunRules are the CV read's and the ranking's: the ai_run consent and the monthly run allowance, with the gate.
+var aiRunRules = purposeRules{
+	textVersion: func(m settings.AIModel) string { return m.ConsentTextVersion },
+	consent: func(ctx context.Context, q *store.Queries, user pgtype.UUID) (bool, string, error) {
+		c, err := q.LatestAIRunConsent(ctx, user)
+
+		return c.Granted, c.TextVersion, err //nolint:wrapcheck // consented wraps it
+	},
+	allowance: func(l limits.Limits) int { return l.AIRunsPerMonth },
+	count: func(ctx context.Context, q *store.Queries, key []byte) (int32, error) {
+		return q.CountAIRunsThisMonth(ctx, key) //nolint:wrapcheck // usedThisMonth wraps it
+	},
+	abuse: true,
+}
+
+// tailoringRules are CV tailoring's (F22): the tailoring consent and the monthly tailoring allowance, counted from the
+// spend ledger, with no eligibility gate.
+var tailoringRules = purposeRules{
+	textVersion: func(m settings.AIModel) string { return m.TailoringConsentTextVersion },
+	consent: func(ctx context.Context, q *store.Queries, user pgtype.UUID) (bool, string, error) {
+		c, err := q.LatestTailoringConsent(ctx, user)
+
+		return c.Granted, c.TextVersion, err //nolint:wrapcheck // consented wraps it
+	},
+	allowance: func(l limits.Limits) int { return l.TailoringsPerMonth },
+	count: func(ctx context.Context, q *store.Queries, key []byte) (int32, error) {
+		return q.CountTailoringsThisMonth(ctx, key) //nolint:wrapcheck // usedThisMonth wraps it
+	},
+}
 
 // Guards is airun.Guards: the checks that must pass before any CV read or model call (AGENTS.md "Product guardrails").
 // The order is fixed: the service pause, the global budget, that the AI is configured, the abuse settings, the user's
@@ -21,30 +53,62 @@ var _ airun.Guards = Guards{}
 // Pause, budget, consent and the allowance apply to everyone, an admin and an account with a grant included (the
 // allowance only because limits.Policy gives an admin none); only the gate and the cap are skipped, through
 // limits.Policy's SkipAIGate or a grant (never a role check here).
+//
+// The purpose picks what differs inside that one order (rulesFor): which consent and text version, which allowance, and
+// whether the F12 abuse gate applies. CV tailoring (F22) has its own consent, text version and allowance and no gate.
 type Guards struct{ s *Service }
+
+// purposeRules is what differs between the purposes behind the one guard order.
+type purposeRules struct {
+	// textVersion is the consent text version of the active model; empty means the purpose is not configured.
+	textVersion func(settings.AIModel) string
+	// consent reads the user's latest consent of this purpose.
+	consent func(ctx context.Context, q *store.Queries, user pgtype.UUID) (granted bool, version string, err error)
+	// allowance is the monthly allowance in the policy; zero is no cap.
+	allowance func(limits.Limits) int
+	// count is the successful uses of the allowance this month, by subject key.
+	count func(ctx context.Context, q *store.Queries, key []byte) (int32, error)
+	// abuse is true when the F12 eligibility gate and new-account cap apply.
+	abuse bool
+}
+
+// rulesFor is the rules of a purpose: tailoring has its own, every other purpose is the AI run's.
+func rulesFor(p airun.Purpose) purposeRules {
+	if p == airun.PurposeTailoring {
+		return tailoringRules
+	}
+
+	return aiRunRules
+}
 
 // Check implements airun.Guards. It returns an *airun.Refusal when the answer is no, and any other error when it could
 // not decide: the caller refuses then too (fail closed).
-func (g Guards) Check(ctx context.Context, user airun.User, _ airun.Purpose) error {
+func (g Guards) Check(ctx context.Context, user airun.User, purpose airun.Purpose) error {
+	rules := rulesFor(purpose)
+
 	model, err := g.s.checkGlobal(ctx)
 	if err != nil {
 		return err
 	}
 
 	// The abuse settings come before consent so that a set without them refuses as `unavailable` for everyone.
-	if _, _, err = g.s.abuseSettings(ctx); err != nil {
+	if rules.abuse {
+		if _, _, err = g.s.abuseSettings(ctx); err != nil {
+			return err
+		}
+	}
+
+	if err = g.s.checkConsent(ctx, user, model, rules); err != nil {
 		return err
 	}
 
-	if err = g.s.checkConsent(ctx, user, model); err != nil {
-		return err
+	if rules.abuse {
+		if err = g.s.checkAbuse(ctx, user); err != nil {
+			return err
+		}
 	}
 
-	if err = g.s.checkAbuse(ctx, user); err != nil {
-		return err
-	}
-
-	return g.s.checkAllowance(ctx, user)
+	return g.s.checkAllowance(ctx, user, rules)
 }
 
 // checkGlobal is the part of the guards that needs no user: the pause, the budget and that a model and a key exist.
@@ -82,7 +146,17 @@ func (s *Service) checkGlobal(ctx context.Context) (settings.AIModel, error) {
 // consented reports whether the user's latest ai_run consent is a grant at the current text version. An older version
 // counts as no consent, so the page asks again.
 func (s *Service) consented(ctx context.Context, userID pgtype.UUID, version string) (bool, error) {
-	c, err := s.Queries.LatestAIRunConsent(ctx, userID)
+	return s.consentedTo(ctx, aiRunRules, userID, version)
+}
+
+// consentedTo is consented for one purpose's consent.
+func (s *Service) consentedTo(
+	ctx context.Context,
+	rules purposeRules,
+	userID pgtype.UUID,
+	version string,
+) (bool, error) {
+	granted, have, err := rules.consent(ctx, s.Queries, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -91,11 +165,18 @@ func (s *Service) consented(ctx context.Context, userID pgtype.UUID, version str
 		return false, fmt.Errorf("rank: reading the consent: %w", err)
 	}
 
-	return c.Granted && c.TextVersion == version, nil
+	return granted && have == version, nil
 }
 
-func (s *Service) checkConsent(ctx context.Context, user airun.User, model settings.AIModel) error {
-	ok, err := s.consented(ctx, pgUUID(user.ID), model.ConsentTextVersion)
+// checkConsent refuses as `unavailable` when the purpose has no text version in the active model (not configured),
+// and as `no_consent` when the user's consent is not a grant at that version.
+func (s *Service) checkConsent(ctx context.Context, user airun.User, model settings.AIModel, rules purposeRules) error {
+	version := rules.textVersion(model)
+	if version == "" {
+		return &airun.Refusal{Reason: ReasonUnavailable}
+	}
+
+	ok, err := s.consentedTo(ctx, rules, pgUUID(user.ID), version)
 	if err != nil {
 		return err
 	}
@@ -107,15 +188,15 @@ func (s *Service) checkConsent(ctx context.Context, user airun.User, model setti
 	return nil
 }
 
-// checkAllowance counts the person's successful rankings this month by subject key and compares them with the limits
-// policy. No allowance in the policy (an admin) is no check, and the person's key is not even derived.
-func (s *Service) checkAllowance(ctx context.Context, user airun.User) error {
-	allowed := s.Policy.For(user.Admin).AIRunsPerMonth
+// checkAllowance counts the person's successful uses of the purpose this month by subject key and compares them with
+// the limits policy. No allowance in the policy (an admin) is no check, and the person's key is not even derived.
+func (s *Service) checkAllowance(ctx context.Context, user airun.User, rules purposeRules) error {
+	allowed := rules.allowance(s.Policy.For(user.Admin))
 	if allowed == 0 {
 		return nil
 	}
 
-	used, err := s.usedThisMonth(ctx, user)
+	used, err := s.usedFor(ctx, user, rules)
 	if err != nil {
 		return err
 	}
@@ -127,8 +208,26 @@ func (s *Service) checkAllowance(ctx context.Context, user airun.User) error {
 	return nil
 }
 
-// usedThisMonth is how many successful rankings the person has this month, across account deletions.
+// Used is how many successful uses of purpose's allowance the person has this month (tailorings for
+// airun.PurposeTailoring, rankings otherwise), across account deletions and consent withdrawals: it counts the spend
+// ledger, as the guards do. A person whose provider id is unknown has none counted (and the guards refuse them), so a
+// state page can still be drawn.
+func (s *Service) Used(ctx context.Context, user airun.User, purpose airun.Purpose) (int, error) {
+	n, err := s.usedFor(ctx, user, rulesFor(purpose))
+	if errors.Is(err, ErrNoSubject) {
+		return 0, nil
+	}
+
+	return n, err
+}
+
+// usedThisMonth is how many successful rankings the person has this month.
 func (s *Service) usedThisMonth(ctx context.Context, user airun.User) (int, error) {
+	return s.usedFor(ctx, user, aiRunRules)
+}
+
+// usedFor is how many successful uses of one purpose's allowance the person has this month.
+func (s *Service) usedFor(ctx context.Context, user airun.User, rules purposeRules) (int, error) {
 	key, err := s.subjectKey(ctx, user)
 	if err != nil {
 		return 0, err
@@ -136,9 +235,9 @@ func (s *Service) usedThisMonth(ctx context.Context, user airun.User) (int, erro
 
 	s.purgeEarlierMonths(ctx)
 
-	n, err := s.Queries.CountAIRunsThisMonth(ctx, key)
+	n, err := rules.count(ctx, s.Queries, key)
 	if err != nil {
-		return 0, fmt.Errorf("rank: counting this month's runs: %w", err)
+		return 0, fmt.Errorf("rank: counting this month's uses: %w", err)
 	}
 
 	return int(n), nil

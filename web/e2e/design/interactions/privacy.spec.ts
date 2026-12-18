@@ -4,11 +4,10 @@ import { lowContrast } from "../lib/contrast";
 import { skipWhen } from "../lib/skip";
 
 // Interactions and measurements of docs/design/pages/Privacy.dc.html on the built page (`/en/privacy-center`), at 390
-// and 1440. The design's own controls: the three consent switches (only the AI run's is built), the contact-detail
-// box, Download, Pause (WP03), the consent-history table, Delete my account and the privacy address. The delete
-// confirmation is not in the design: it is built from the dialog primitive. Not built, and so not tested: the tailoring
-// and statistics switches, the contact fields and "Save on this device", and Pause (see
-// docs/design/checklists/Privacy.md).
+// and 1440. The design's own controls: the three consent switches (the AI run's and CV tailoring's are built), the
+// contact-detail fields and buttons, Download, Pause (WP03), the consent-history table, Delete my account and the
+// privacy address. The delete confirmation is not in the design: it is built from the dialog primitive. Not built, and
+// so not tested: the statistics switch and Pause (see docs/design/checklists/Privacy.md).
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
 
 async function openPrivacy(page: Page): Promise<void> {
@@ -233,6 +232,105 @@ test.describe("Consents and Consent history", () => {
   });
 });
 
+test.describe("CV tailoring consent", () => {
+  test("the switch starts off, and turning it on and off updates its history row without a reload", async ({
+    page,
+  }) => {
+    await openPrivacy(page);
+    const toggle = page.getByRole("switch", { name: "CV tailoring" });
+    const row = page.getByRole("row", { name: /^CV tailoring/ });
+    await expect(toggle).not.toBeChecked();
+    await expect(row.getByRole("cell").nth(1)).toHaveText("Not granted");
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(row.getByRole("cell").nth(1)).toHaveText("Granted");
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(row.getByRole("cell").nth(1)).toHaveText("Withdrawn");
+  });
+});
+
+test.describe("Contact details on this device", () => {
+  const typed = {
+    Name: "Ana Sample Quispe",
+    Email: "ana.quispe@example.com",
+    Phone: "+51 999 888 777",
+    City: "Arequipa",
+    "Profile links": "https://github.com/anaquispe, https://example.com/in/anaquispe",
+  };
+
+  async function fill(page: Page): Promise<void> {
+    for (const [label, value] of Object.entries(typed)) await page.getByRole("textbox", { name: label }).fill(value);
+  }
+
+  test("typed values are saved on this device, survive a reload and are forgotten on request", async ({ page }) => {
+    await openPrivacy(page);
+    await fill(page);
+    await page.getByRole("button", { name: "Save on this device" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "saved on this device" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(typed.Name);
+    await expect(page.getByRole("textbox", { name: "Email" })).toHaveValue(typed.Email);
+    await expect(page.getByRole("textbox", { name: "Phone" })).toHaveValue(typed.Phone);
+    await expect(page.getByRole("textbox", { name: "Profile links" })).toHaveValue(
+      "https://github.com/anaquispe https://example.com/in/anaquispe",
+    );
+    await page.getByRole("button", { name: "Forget on this device" }).click();
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("");
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Save on this device" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("");
+    await expect(page.getByRole("textbox", { name: "Profile links" })).toHaveValue("");
+  });
+
+  test("no request carries a typed value: not in a URL, a header or a body", async ({ page }) => {
+    const seen: string[] = [];
+    page.on("request", (request) => {
+      seen.push(
+        `${request.method()} ${request.url()}\n${JSON.stringify(request.headers())}\n${request.postData() ?? ""}`,
+      );
+    });
+    await openPrivacy(page);
+    await fill(page);
+    await page.getByRole("button", { name: "Save on this device" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "saved on this device" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(typed.Name);
+    await page.getByRole("button", { name: "Forget on this device" }).click();
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("");
+    const everything = seen.join("\n");
+    for (const value of ["Ana", "Quispe", "ana.quispe", "999", "Arequipa", "anaquispe"]) {
+      expect(everything).not.toContain(value);
+    }
+    const mock = await page.evaluate(() => JSON.stringify(window.__tlMockRequests ?? []));
+    expect(mock).not.toContain("Quispe");
+    expect(mock).not.toContain("anaquispe");
+  });
+
+  test("the fields sit in a two-column grid on the desktop and one column on a phone, the links field full width", async ({
+    page,
+  }) => {
+    await openPrivacy(page);
+    const [name, email, phone, links] = await Promise.all(
+      ["Name", "Email", "Phone", "Profile links"].map((label) =>
+        page.getByRole("textbox", { name: label }).boundingBox(),
+      ),
+    );
+    if (!name || !email || !phone || !links) throw new Error("a contact field is not on the page");
+    if (isPhone(page)) {
+      expect(email.x).toBe(name.x);
+      expect(email.y).toBeGreaterThan(name.y);
+    } else {
+      expect(email.y).toBe(name.y);
+      expect(email.x).toBeGreaterThan(name.x);
+    }
+    // Profile links fills the card's width: as wide as the grid (Name's left to the last column's right).
+    expect(links.x).toBe(name.x);
+    expect(links.width).toBeGreaterThanOrEqual(isPhone(page) ? name.width : name.width + email.width);
+    expect(phone.height).toBeGreaterThanOrEqual(46);
+  });
+});
+
 test.describe("Download my data", () => {
   test("the button downloads a JSON file and is the page button: 44 px high, radius 8, 14 px / 600", async ({
     page,
@@ -407,7 +505,7 @@ test.describe("Layout and type", () => {
   test("no horizontal page scroll, and the controls are at least 44 px high", async ({ page }) => {
     await openPrivacy(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    for (const name of ["Forget on this device", "Download"]) {
+    for (const name of ["Save on this device", "Forget on this device", "Download"]) {
       const box = await page.getByRole("button", { name, exact: true }).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
     }
@@ -417,7 +515,7 @@ test.describe("Layout and type", () => {
 
 test.describe("Roles and privacy", () => {
   for (const role of ["user", "admin"] as const) {
-    test(`the ${role} role gets the same page: no admin control, the AI run switch is the only switch`, async ({
+    test(`the ${role} role gets the same page: no admin control, the AI run and CV tailoring switches are the only ones`, async ({
       page,
     }) => {
       await page.addInitScript((r) => {
@@ -425,7 +523,7 @@ test.describe("Roles and privacy", () => {
       }, role);
       await openPrivacy(page);
       const main = page.locator("main");
-      await expect(main.getByRole("switch")).toHaveCount(1);
+      await expect(main.getByRole("switch")).toHaveCount(2);
       await expect(main.locator('a[href*="/admin"]')).toHaveCount(0);
       await expect(main.getByText(/pause my account/i)).toHaveCount(0);
     });

@@ -21,7 +21,7 @@ async function openKit(page: Page): Promise<void> {
   if (await summary.isVisible()) await summary.click();
 }
 
-test("the job detail shows the kit's lists, numbered questions and no tailor button", async ({ page }) => {
+test("the job detail shows the kit's lists, numbered questions and the tailor link", async ({ page }) => {
   await page.goto(`/en/jobs?id=${WITH_QUESTIONS}`);
   await openKit(page);
   await expect(page.getByText("You meet", { exact: true })).toBeVisible();
@@ -30,7 +30,10 @@ test("the job detail shows the kit's lists, numbered questions and no tailor but
   await expect(page.getByText("1. Why are you interested in this role?")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open official posting" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark as applied" })).toBeVisible();
-  await expect(page.getByText("Tailor my CV for this job")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Tailor my CV for this job" })).toHaveAttribute(
+    "href",
+    `/en/tailor?id=${WITH_QUESTIONS}`,
+  );
   await expectNoHorizontalPageScroll(page);
   await expectNoAccessibilityViolations(page);
   await expectPhoneTouchTargets(page);

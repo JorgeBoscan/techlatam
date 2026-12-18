@@ -183,6 +183,45 @@ func TestAI_TheLoadRefusesWhatBreaksTheRules(t *testing.T) {
 	}
 }
 
+// F22: tailoring_consent_text_version is optional; absent loads (tailoring is then unavailable), present is read, and
+// an empty or over-long one is refused.
+func TestAI_TailoringConsentTextVersion(t *testing.T) {
+	head := "ai:\n  price_ceiling_per_m: {input: 0.10, output: 0.50}\n" + abuseKeys + "  model: x/y\n  models:\n"
+	entry := func(extra string) string {
+		return head + "    - {id: x/y, maker: M, display: D, hosts: [{slug: a, name: A}], " +
+			"price_per_m: {input: 0.1, output: 0.5}, consent_text_version: v1" + extra + "}\n"
+	}
+
+	absent := mustLoad(t, withAIBlock(t, entry("")))
+	if m, _ := absent.Global.AI.ActiveModel(); m.TailoringConsentTextVersion != "" {
+		t.Errorf("absent field read as %q", m.TailoringConsentTextVersion)
+	}
+
+	set := mustLoad(t, withAIBlock(t, entry(", tailoring_consent_text_version: t1")))
+	if m, _ := set.Global.AI.ActiveModel(); m.TailoringConsentTextVersion != "t1" {
+		t.Errorf("tailoring text version = %q, want t1", m.TailoringConsentTextVersion)
+	}
+
+	for name, extra := range map[string]string{
+		"empty":    ", tailoring_consent_text_version: \"\"",
+		"too long": ", tailoring_consent_text_version: " + strings.Repeat("x", 51),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := load(t, withAIBlock(t, entry(extra))); err == nil {
+				t.Fatal("an invalid tailoring_consent_text_version loaded, want it refused")
+			}
+		})
+	}
+}
+
+// The sample's active model carries the tailoring text version, so local runs can switch tailoring on.
+func TestAI_SampleActiveModelHasATailoringTextVersion(t *testing.T) {
+	m, _ := mustLoad(t, os.DirFS(sampleDir)).Global.AI.ActiveModel()
+	if m.TailoringConsentTextVersion == "" {
+		t.Error("the sample's active model has no tailoring_consent_text_version")
+	}
+}
+
 // The start values come from the sample file, never from code (C-006).
 func TestAbuseControls_SampleCarriesTheStartValues(t *testing.T) {
 	g := mustLoad(t, os.DirFS(sampleDir)).Global

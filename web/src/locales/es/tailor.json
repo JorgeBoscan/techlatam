@@ -1,0 +1,97 @@
+{
+  "entry": {
+    "link": "Adaptar mi CV a este empleo"
+  },
+  "title": "Adapta tu CV",
+  "back": "← Volver al empleo",
+  "subtitle": {
+    "job": "Para {title} en {company}",
+    "left": "te quedan {left} de {limit} adaptaciones este mes"
+  },
+  "actions": {
+    "regenerate": "Regenerar",
+    "downloadDocx": "Descargar DOCX",
+    "downloadPdf": "Descargar PDF",
+    "downloadError": "No pudimos crear el archivo en este dispositivo. Inténtalo de nuevo."
+  },
+  "cards": {
+    "original": "Contenido original del CV",
+    "tailored": "Adaptado para: {title}, {company}",
+    "madeByAi": "Hecho con IA",
+    "changedItem": "Cambiado:"
+  },
+  "file": {
+    "summary": "Resumen",
+    "experience": "Experiencia",
+    "education": "Educación",
+    "certifications": "Certificaciones"
+  },
+  "changes": {
+    "heading": "Qué cambió"
+  },
+  "uncovered": {
+    "heading": "Lo que tu CV aún no cubre"
+  },
+  "contact": {
+    "note": "Tu nombre y tus datos de contacto se añaden en este dispositivo al descargar. Nunca llegan a nuestros servidores.",
+    "link": "Editar los datos de contacto de este dispositivo"
+  },
+  "stateLoading": "Cargando tu adaptación…",
+  "stateError": "No pudimos cargar tu adaptación. Inténtalo de nuevo.",
+  "retry": "Reintentar",
+  "states": {
+    "loading": {
+      "label": "Adaptando",
+      "title": "Adaptando tu CV a este empleo…",
+      "body": "Puede tardar hasta 30 segundos. Quédate en esta página: el CV adaptado no se guarda en nuestros servidores."
+    },
+    "noCv": {
+      "label": "Lee tu CV primero",
+      "title": "Para adaptar hace falta el contenido de tu CV",
+      "body": "Lee tu CV primero en la ejecución mensual con IA. La adaptación solo usa lo que encuentra ahí.",
+      "action": "Ir a la ejecución con IA"
+    },
+    "used": {
+      "label": "Límite mensual alcanzado",
+      "title": "Ya usaste las adaptaciones de este mes",
+      "body": "Vuelven el {date}.",
+      "action": "Volver al empleo"
+    },
+    "budget": {
+      "label": "Presupuesto mensual de IA agotado",
+      "title": "Las funciones de IA están en pausa hasta el próximo mes",
+      "body": "Se usó el presupuesto gratuito de IA para todos. Tus coincidencias y tu perfil siguen funcionando.",
+      "action": "Volver al empleo"
+    },
+    "paused": {
+      "label": "En pausa",
+      "title": "Las funciones de IA están en pausa",
+      "body": "Las funciones de IA están en pausa por ahora. Tus coincidencias y tu perfil siguen funcionando.",
+      "action": "Volver al empleo"
+    },
+    "unavailable": {
+      "label": "No disponible",
+      "title": "La adaptación del CV no está disponible ahora, inténtalo más tarde",
+      "body": "No se usó esta adaptación.",
+      "action": "Reintentar"
+    },
+    "error": {
+      "label": "Algo salió mal",
+      "title": "No pudimos adaptar tu CV",
+      "body": "Algo falló al adaptar. No se usó esta adaptación.",
+      "action": "Reintentar"
+    },
+    "running": {
+      "label": "En curso",
+      "title": "Ya hay una adaptación en curso",
+      "body": "Otra adaptación de tu CV sigue en marcha, quizá en otra pestaña. Espera a que termine y vuelve a intentarlo. No se usó nada.",
+      "action": "Volver a intentar"
+    },
+    "notFound": {
+      "label": "Empleo no encontrado",
+      "title": "No encontramos ese empleo",
+      "body": "Puede que se haya eliminado, o que el enlace esté incompleto.",
+      "action": "Volver a Hoy"
+    }
+  }
+}

@@ -4,11 +4,11 @@ import type { ReactElement, ReactNode } from "react";
 import { useId } from "react";
 
 import { t } from "@/i18n/dictionaries";
-import type { Locale } from "@/i18n/locales";
+import { type Locale, localePath } from "@/i18n/locales";
 import { type ApplyKit, useApplyKit } from "@/lib/queries/reports";
 import type { components } from "@/types/api";
 
-import { OpenPostingLink, SetStatusButton } from "./job-detail-parts";
+import { buttonClass, OpenPostingLink, SetStatusButton } from "./job-detail-parts";
 import { kitLabel } from "./kit-label";
 
 type Job = components["schemas"]["Job"];
@@ -121,6 +121,12 @@ export function ApplyKitBody({ job, locale }: { readonly job: Job; readonly loca
       )}
       <div className="flex flex-wrap gap-3">
         <OpenPostingLink job={job} label={t(locale, "job", "detail.openOfficialPosting")} size="large" />
+        <a
+          href={`${localePath(locale)}/tailor?id=${encodeURIComponent(job.id)}`}
+          className={buttonClass("large", "secondary")}
+        >
+          {t(locale, "tailor", "entry.link")}
+        </a>
         <SetStatusButton
           job={job}
           target="applied"

@@ -28,6 +28,17 @@
       "loading": "Carregando seu histórico de consentimentos…",
       "error": "Não foi possível carregar seu histórico de consentimentos.",
       "retry": "Tentar de novo"
+    },
+    "device": {
+      "name": "Nome",
+      "email": "E-mail",
+      "phone": "Telefone",
+      "city": "Cidade",
+      "links": "Links de perfil",
+      "save": "Salvar neste dispositivo",
+      "saved": "Seus dados de contato foram salvos neste dispositivo.",
+      "error": "Não conseguimos atualizar os dados de contato neste dispositivo. Tente novamente.",
+      "linksInvalid": "Os links de perfil devem ser endereços web (até {max}, de até {length} caracteres cada), separados por espaços ou vírgulas."
     }
   }
 }

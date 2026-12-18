@@ -18,6 +18,8 @@ import enPause from "@/locales/en/pause.json";
 import enPrivacy from "@/locales/en/privacy.json";
 import enQuality from "@/locales/en/quality.json";
 import enSettings from "@/locales/en/settings.json";
+import enTailor from "@/locales/en/tailor.json";
+import enTailorConsent from "@/locales/en/tailor-consent.json";
 import enToday from "@/locales/en/today.json";
 import enUi from "@/locales/en/ui.json";
 import esAccount from "@/locales/es/account.json";
@@ -40,6 +42,8 @@ import esPause from "@/locales/es/pause.json";
 import esPrivacy from "@/locales/es/privacy.json";
 import esQuality from "@/locales/es/quality.json";
 import esSettings from "@/locales/es/settings.json";
+import esTailor from "@/locales/es/tailor.json";
+import esTailorConsent from "@/locales/es/tailor-consent.json";
 import esToday from "@/locales/es/today.json";
 import esUi from "@/locales/es/ui.json";
 import ptAccount from "@/locales/pt/account.json";
@@ -62,6 +66,8 @@ import ptPause from "@/locales/pt/pause.json";
 import ptPrivacy from "@/locales/pt/privacy.json";
 import ptQuality from "@/locales/pt/quality.json";
 import ptSettings from "@/locales/pt/settings.json";
+import ptTailor from "@/locales/pt/tailor.json";
+import ptTailorConsent from "@/locales/pt/tailor-consent.json";
 import ptToday from "@/locales/pt/today.json";
 import ptUi from "@/locales/pt/ui.json";
 
@@ -105,6 +111,8 @@ const dictionaries = {
     privacy: enPrivacy,
     quality: enQuality,
     settings: enSettings,
+    tailor: enTailor,
+    "tailor-consent": enTailorConsent,
     today: enToday,
     ui: enUi,
   },
@@ -129,6 +137,8 @@ const dictionaries = {
     privacy: esPrivacy,
     quality: esQuality,
     settings: esSettings,
+    tailor: esTailor,
+    "tailor-consent": esTailorConsent,
     today: esToday,
     ui: esUi,
   },
@@ -153,6 +163,8 @@ const dictionaries = {
     privacy: ptPrivacy,
     quality: ptQuality,
     settings: ptSettings,
+    tailor: ptTailor,
+    "tailor-consent": ptTailorConsent,
     today: ptToday,
     ui: ptUi,
   },

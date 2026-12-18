@@ -1,105 +1,128 @@
 "use client";
 
 import type { ReactElement, ReactNode } from "react";
-import { useEffect, useState } from "react";
 
 import { DeleteAccount } from "@/components/app/account/delete-account";
 import { ExportMyData } from "@/components/app/account/export";
-import { CheckboxRow } from "@/components/app/list/filters/checkbox-group";
-import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { SwitchRow } from "@/components/ui/switch-row";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { contactStore } from "@/lib/contact-store";
 import { consentIsCurrent, useAIRunState, useGrantConsent, useWithdrawConsent } from "@/lib/queries/ai-run";
+import {
+  tailoringConsentIsCurrent,
+  useGrantTailoringConsent,
+  useTailoringState,
+  useWithdrawTailoringConsent,
+} from "@/lib/queries/tailor";
 
 import { CARD, H1, H2, Page } from "../settings/settings-cards";
 import { ConsentHistoryCard } from "./consent-history-card";
+import { DeviceContactCard } from "./device-contact-card";
 import { PauseSlot } from "./pause-slot";
 
-/**
- * Consents (Privacy.dc.html:45): the monthly AI run, off until the person turns it on from the AI run page or here.
- * Turning it off deletes the stored CV content (`DELETE /v1/ai-run/consent`). The row is left out when the state can't
- * be read, so a switch never shows a consent it doesn't know. CV tailoring and CV statistics have no switch yet: those
- * features aren't built, so there is nothing to consent to (they show in the Consent history as "Not granted").
- */
-function ConsentsCard({ locale }: { readonly locale: Locale }): ReactElement | null {
+interface ConsentRowProps {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+  readonly checked: boolean;
+  readonly pending: boolean;
+  readonly onChange: (on: boolean) => void;
+}
+
+/** One drawn consent row (Privacy.dc.html:45): a `line` rule under it, the last one too. */
+function ConsentRow({ id, label, description, checked, pending, onChange }: ConsentRowProps): ReactElement {
+  return (
+    <div className="border-b border-border">
+      <SwitchRow
+        id={id}
+        label={label}
+        description={description}
+        checked={checked}
+        aria-disabled={pending || undefined}
+        onCheckedChange={(on) => {
+          if (!pending) onChange(on);
+        }}
+      />
+    </div>
+  );
+}
+
+const TAILOR_NS = "tailor-consent";
+const ROW_ERROR = "m-0 text-sm text-danger";
+
+/** The monthly AI run row; left out when its state can't be read. */
+function AiRunRow({ locale }: { readonly locale: Locale }): ReactElement | null {
   const state = useAIRunState();
   const grant = useGrantConsent();
   const withdraw = useWithdrawConsent();
   if (!state.data) return null;
-  const pending = grant.isPending || withdraw.isPending;
   return (
-    <section className={CARD} data-testid="settings-consents">
-      <div className="flex flex-col">
-        <h2 className={`${H2} text-[20px]`}>{t(locale, "ai-run", "settings.consentsHeading")}</h2>
-        {/* Privacy.dc.html draws a `line` rule under every consent row, the last one too. */}
-        <div className="border-b border-border">
-          <SwitchRow
-            id="consent-ai-run"
-            label={t(locale, "ai-run", "settings.aiRunLabel")}
-            description={t(locale, "ai-run", "settings.aiRunBody")}
-            checked={consentIsCurrent(state.data)}
-            aria-disabled={pending || undefined}
-            onCheckedChange={(on) => {
-              if (pending) return;
-              if (on) grant.mutate();
-              else withdraw.mutate();
-            }}
-          />
-        </div>
-        {(grant.isError || withdraw.isError) && (
-          <p role="alert" className="m-0 text-sm text-danger">
-            {t(locale, "ai-run", "settings.aiRunError")}
-          </p>
-        )}
-      </div>
-    </section>
+    <>
+      <ConsentRow
+        id="consent-ai-run"
+        label={t(locale, "ai-run", "settings.aiRunLabel")}
+        description={t(locale, "ai-run", "settings.aiRunBody")}
+        checked={consentIsCurrent(state.data)}
+        pending={grant.isPending || withdraw.isPending}
+        onChange={(on) => {
+          if (on) grant.mutate();
+          else withdraw.mutate();
+        }}
+      />
+      {(grant.isError || withdraw.isError) && (
+        <p role="alert" className={ROW_ERROR}>
+          {t(locale, "ai-run", "settings.aiRunError")}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The CV tailoring row (v1-37): on only while the consent is granted at the current text version. */
+function TailoringRow({ locale }: { readonly locale: Locale }): ReactElement | null {
+  const state = useTailoringState();
+  const grant = useGrantTailoringConsent();
+  const withdraw = useWithdrawTailoringConsent();
+  if (!state.data) return null;
+  return (
+    <>
+      <ConsentRow
+        id="consent-tailoring"
+        label={t(locale, TAILOR_NS, "switch.label")}
+        description={t(locale, TAILOR_NS, "switch.description")}
+        checked={tailoringConsentIsCurrent(state.data)}
+        pending={grant.isPending || withdraw.isPending}
+        onChange={(on) => {
+          if (on) grant.mutate();
+          else withdraw.mutate();
+        }}
+      />
+      {(grant.isError || withdraw.isError) && (
+        <p role="alert" className={ROW_ERROR}>
+          {t(locale, TAILOR_NS, "error")}
+        </p>
+      )}
+    </>
   );
 }
 
 /**
- * Contact details on this device (Privacy.dc.html:46): where the contact details from a CV live (IndexedDB, encrypted)
- * and the two things a person can do about it: keep them only for this session, or forget them now.
+ * Consents (Privacy.dc.html:45): the monthly AI run and CV tailoring, each off until the person turns it on (here, or
+ * from the AI run and Tailoring pages). Turning the AI run off deletes the stored CV content (`DELETE
+ * /v1/ai-run/consent`); turning tailoring off withdraws that consent. A row is left out when its state can't be read,
+ * so a switch never shows a consent it doesn't know. CV statistics has no switch yet (it shows in the Consent history
+ * as "Not granted").
  */
-function DeviceContactCard({ locale }: { readonly locale: Locale }): ReactElement {
-  const [sessionOnly, setSessionOnly] = useState(false);
-  const [forgotten, setForgotten] = useState(false);
-  useEffect(() => {
-    setSessionOnly(contactStore().getSessionOnly());
-  }, []);
+function ConsentsCard({ locale }: { readonly locale: Locale }): ReactElement | null {
+  const aiRun = useAIRunState();
+  const tailoring = useTailoringState();
+  if (!aiRun.data && !tailoring.data) return null;
   return (
-    <section className={CARD}>
-      <div className="flex flex-col gap-3">
-        <h2 className={`${H2} text-[20px]`}>{t(locale, "ai-run", "settings.deviceHeading")}</h2>
-        <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "ai-run", "settings.deviceBody")}</p>
-        <CheckboxRow
-          compact={false}
-          label={t(locale, "ai-run", "settings.sessionOnly")}
-          checked={sessionOnly}
-          onChange={(on) => {
-            contactStore().setSessionOnly(on);
-            setSessionOnly(on);
-          }}
-        />
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            className={PAGE_SECONDARY_BUTTON}
-            onClick={() => {
-              void contactStore()
-                .forget()
-                .then(() => {
-                  setForgotten(true);
-                });
-            }}
-          >
-            {t(locale, "ai-run", "settings.forget")}
-          </button>
-          <p role="status" className="m-0 text-sm text-muted">
-            {forgotten ? t(locale, "ai-run", "settings.forgotten") : ""}
-          </p>
-        </div>
+    <section className={CARD} data-testid="settings-consents">
+      <div className="flex flex-col">
+        <h2 className={`${H2} text-[20px]`}>{t(locale, "ai-run", "settings.consentsHeading")}</h2>
+        <AiRunRow locale={locale} />
+        <TailoringRow locale={locale} />
       </div>
     </section>
   );

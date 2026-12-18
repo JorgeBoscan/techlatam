@@ -1,6 +1,7 @@
 import { handleListMyConsents } from "@/lib/api-mock/consents";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
+import { mockTailorConsentRecords, resetMockTailor, tailorRoutes } from "@/lib/api-mock/tailor";
 import type { components, operations } from "@/types/api";
 
 // The stand-in for the AI run routes (v0-42, `/v1/ai-run*`). One fixture per server state, picked by a scenario: a unit
@@ -138,6 +139,7 @@ export function setMockAiRunScenario(scenario: AiRunScenario): void {
 export function resetMockAiRun(): void {
   forced = undefined;
   current = undefined;
+  resetMockTailor(); // the tailoring routes share this world's reset and consent history
 }
 
 function resetsOn(): string {
@@ -344,8 +346,8 @@ interface Init {
 /** The routes this module backs, merged into the stand-in's route table by `index.ts`. */
 export const aiRunRoutes: Record<string, (init: Init | undefined) => unknown> = {
   "GET /v1/ai-run": () => handleGetState(),
-  // The AI run is the one consent with a switch, so its records are the whole history (`consents.ts`).
-  "GET /v1/me/consents": () => handleListMyConsents(world().consents),
+  // The history holds every purpose's records: the AI run's and the tailoring's (`consents.ts` sorts them, newest first).
+  "GET /v1/me/consents": () => handleListMyConsents([...world().consents, ...mockTailorConsentRecords()]),
   "POST /v1/ai-run": () => handleStart(),
   "POST /v1/ai-run/consent": () => {
     handleGrantConsent();
@@ -358,4 +360,5 @@ export const aiRunRoutes: Record<string, (init: Init | undefined) => unknown> = 
   "PUT /v1/ai-run/{id}/vote": (init) => {
     handleVote(init?.body);
   },
+  ...tailorRoutes,
 };

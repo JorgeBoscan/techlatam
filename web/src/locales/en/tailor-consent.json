@@ -1,0 +1,14 @@
+{
+  "switch": {
+    "label": "CV tailoring",
+    "description": "Lets an AI provider tailor your CV content to a job."
+  },
+  "heading": "Your consent",
+  "body": "Your stored CV content (no contact details) and the job's requirements are sent to an AI provider to rewrite your CV for that job, using only facts already in it. Processed by OpenRouter, a US company, through {hosts}, which may process it outside your country and do not keep it (zero data retention). techlatam keeps no copy of the tailored CV and never sends your contact details: the file is built on this device.",
+  "hostsFallback": "its hosting providers",
+  "checkbox": "I agree to my CV content being processed this way",
+  "policy": "Read the privacy policy",
+  "given": "You consented to CV tailoring on {date}.",
+  "givenNoDate": "You consented to CV tailoring.",
+  "error": "We couldn't save your consent. Try again."
+}

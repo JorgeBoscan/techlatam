@@ -77,6 +77,13 @@ describe("JobDetailContent on desktop (JobDetail.dc.html, tl-only-d)", () => {
     }
   });
 
+  it("links to the tailoring page for this job from the Apply kit, between the posting and Mark as applied", () => {
+    renderDetail(ATS, false);
+    const link = screen.getByRole("link", { name: "Tailor my CV for this job" });
+    expect(link.getAttribute("href")).toBe(`/en/tailor?id=${encodeURIComponent(ATS.id)}`);
+    expect(link.getAttribute("target")).toBeNull();
+  });
+
   it("says techlatam never submits applications, and offers no way to apply on the user's behalf", () => {
     renderDetail(ATS, false);
     expect(screen.getByText(/techlatam never submits applications/)).toBeTruthy();

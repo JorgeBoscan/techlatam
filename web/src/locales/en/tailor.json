@@ -1,0 +1,97 @@
+{
+  "entry": {
+    "link": "Tailor my CV for this job"
+  },
+  "title": "Tailor your CV",
+  "back": "← Back to the job",
+  "subtitle": {
+    "job": "For {title} at {company}",
+    "left": "{left} of {limit} tailorings left this month"
+  },
+  "actions": {
+    "regenerate": "Regenerate",
+    "downloadDocx": "Download DOCX",
+    "downloadPdf": "Download PDF",
+    "downloadError": "We couldn't build the file on this device. Try again."
+  },
+  "cards": {
+    "original": "Original CV content",
+    "tailored": "Tailored for: {title}, {company}",
+    "madeByAi": "Made by AI",
+    "changedItem": "Changed:"
+  },
+  "file": {
+    "summary": "Summary",
+    "experience": "Experience",
+    "education": "Education",
+    "certifications": "Certifications"
+  },
+  "changes": {
+    "heading": "What changed"
+  },
+  "uncovered": {
+    "heading": "Still not covered by your CV"
+  },
+  "contact": {
+    "note": "Your name and contact details are added on this device when you download. They never reach our servers.",
+    "link": "Edit contact details on this device"
+  },
+  "stateLoading": "Loading your tailoring…",
+  "stateError": "We couldn't load your tailoring. Try again.",
+  "retry": "Try again",
+  "states": {
+    "loading": {
+      "label": "Tailoring",
+      "title": "Tailoring your CV for this job…",
+      "body": "This can take up to 30 seconds. Stay on this page: the tailored CV is not saved on our servers."
+    },
+    "noCv": {
+      "label": "Read your CV first",
+      "title": "Tailoring needs your CV content",
+      "body": "Read your CV in the monthly AI run first. Tailoring uses only what it finds there.",
+      "action": "Go to the AI run"
+    },
+    "used": {
+      "label": "Monthly limit reached",
+      "title": "You've used this month's tailorings",
+      "body": "They come back on {date}.",
+      "action": "Back to the job"
+    },
+    "budget": {
+      "label": "Monthly AI budget spent",
+      "title": "AI features are paused until next month",
+      "body": "The free AI budget for everyone has been used. Your matches and your profile still work.",
+      "action": "Back to the job"
+    },
+    "paused": {
+      "label": "Paused",
+      "title": "AI features are paused",
+      "body": "AI features are paused for now. Your matches and your profile still work.",
+      "action": "Back to the job"
+    },
+    "unavailable": {
+      "label": "Unavailable",
+      "title": "CV tailoring is unavailable right now, try again later",
+      "body": "This tailoring was not used.",
+      "action": "Try again"
+    },
+    "error": {
+      "label": "Something went wrong",
+      "title": "We couldn't tailor your CV",
+      "body": "Something failed while tailoring. This tailoring was not used.",
+      "action": "Try again"
+    },
+    "running": {
+      "label": "In progress",
+      "title": "A tailoring is already in progress",
+      "body": "Another tailoring of your CV is still running, maybe in another tab. Wait for it to finish, then try again. Nothing was used.",
+      "action": "Try again"
+    },
+    "notFound": {
+      "label": "Job not found",
+      "title": "We couldn't find that job",
+      "body": "It may have been removed, or the link is incomplete.",
+      "action": "Back to Today"
+    }
+  }
+}

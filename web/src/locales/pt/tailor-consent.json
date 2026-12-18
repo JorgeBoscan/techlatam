@@ -1,0 +1,14 @@
+{
+  "switch": {
+    "label": "Adaptação do currículo",
+    "description": "Permite que um provedor de IA adapte o conteúdo do seu currículo a uma vaga."
+  },
+  "heading": "Seu consentimento",
+  "body": "O conteúdo guardado do seu currículo (sem dados de contato) e os requisitos da vaga são enviados a um provedor de IA para reescrever seu currículo para essa vaga, usando apenas fatos que já estão nele. Processado pela OpenRouter, uma empresa dos EUA, por meio de {hosts}, que podem processá-lo fora do seu país e não o guardam (retenção zero de dados). A techlatam não guarda cópia do currículo adaptado e nunca envia seus dados de contato: o arquivo é gerado neste dispositivo.",
+  "hostsFallback": "seus provedores de hospedagem",
+  "checkbox": "Concordo que o conteúdo do meu currículo seja processado dessa forma",
+  "policy": "Ler a política de privacidade",
+  "given": "Você consentiu com a adaptação do currículo em {date}.",
+  "givenNoDate": "Você consentiu com a adaptação do currículo.",
+  "error": "Não foi possível salvar seu consentimento. Tente novamente."
+}

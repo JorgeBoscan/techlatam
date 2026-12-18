@@ -54,3 +54,22 @@ func TestPolicy_WithCVCooldownKeepsTheOriginal(t *testing.T) {
 		t.Errorf("the original policy changed: %v", got)
 	}
 }
+
+// F22: an ordinary user gets the configured tailorings per month, an admin none (no cap), and the setter keeps the
+// original policy.
+func TestPolicy_TailoringsPerMonth(t *testing.T) {
+	base := NewPolicy(10, 200)
+	p := base.WithTailoringsPerMonth(3)
+
+	if got := p.For(false).TailoringsPerMonth; got != 3 {
+		t.Errorf("user TailoringsPerMonth = %d, want 3", got)
+	}
+
+	if got := p.For(true).TailoringsPerMonth; got != 0 {
+		t.Errorf("admin TailoringsPerMonth = %d, want 0 (no cap)", got)
+	}
+
+	if got := base.For(false).TailoringsPerMonth; got != 0 {
+		t.Errorf("the original policy changed: %d", got)
+	}
+}

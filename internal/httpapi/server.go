@@ -32,7 +32,8 @@ type Server struct {
 	kit       KitService
 	reports   ReportsService
 	aiRun     ServerInterface // the /v1/ai-run* routes behind WithAIRun; nil answers 501
-	cvWrite   time.Duration   // the CV route's write deadline (WithAPITimeout); zero keeps the server's
+	tailor    ServerInterface // the /v1/tailor* routes behind WithTailor; nil answers 501
+	cvWrite   time.Duration   // the CV and tailoring routes' write deadline (WithAPITimeout); zero keeps the server's
 	rulesURL  string
 	metrics   AdminMetricsService
 	usage     AdminUsageService

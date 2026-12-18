@@ -72,12 +72,15 @@ const (
 	keyAIRankTimeout      = "AI_RANK_TIMEOUT_SECONDS"
 	keyAIRunsPerMonth     = "AI_RUNS_PER_MONTH"
 	keyAIRankFunction     = "AIRANK_FUNCTION_NAME"
+	keyTailoringsPerMonth = "TAILORINGS_PER_MONTH"
 	keyIngestFunction     = "INGEST_FUNCTION_NAME"
 	defaultAICallTimeout  = 12
 	defaultAIRankTimeout  = 45
 	maxAITimeoutSeconds   = 100
 	defaultAIRunsPerMonth = 1
 	maxAIRunsPerMonth     = 100
+	defaultTailorings     = 3
+	maxTailoringsPerMonth = 100
 
 	keyAddedJobsDailyLimit = "ADDED_JOBS_DAILY_LIMIT"
 	keyAddedJobsTotalLimit = "ADDED_JOBS_TOTAL_LIMIT"
@@ -253,6 +256,13 @@ var settings = []setting{
 		false,
 		func(v *validator, c *Config, k string) {
 			c.AIRunsPerMonth = v.intRangeDefault(k, 1, maxAIRunsPerMonth, defaultAIRunsPerMonth)
+		},
+	},
+	{
+		keyTailoringsPerMonth,
+		false,
+		func(v *validator, c *Config, k string) {
+			c.TailoringsPerMonth = v.intRangeDefault(k, 1, maxTailoringsPerMonth, defaultTailorings)
 		},
 	},
 	{
@@ -460,7 +470,9 @@ type Config struct {
 	AIProviderAPIKeyParameter, AISubjectKeySecret, AISubjectKeySecretParameter string
 	AICallTimeout, AIRankTimeout                                               time.Duration
 	AIRunsPerMonth                                                             int
-	AIRankFunctionName                                                         string
+	// TailoringsPerMonth is an ordinary user's CV tailoring allowance (F22; admins have none).
+	TailoringsPerMonth int
+	AIRankFunctionName string
 	// The admin second factor's key (admin-totp): AdminTOTPKey is the base64 text for local runs, AdminTOTPKeyParameter
 	// the SSM parameter that holds it in AWS. Exactly one when the program named AdminTOTPKeySource. Never printed.
 	AdminTOTPKey, AdminTOTPKeyParameter string

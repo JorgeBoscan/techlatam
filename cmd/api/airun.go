@@ -39,6 +39,8 @@ var (
 	newRankPart func(Base) (airun.RankPart, airun.Shared, error)
 	newCVPart   func(Base, airun.Shared) (airun.CVPart, error)
 	runAIRank   func(ctx context.Context, base Base, rankingID string) error
+	// newTailorPart builds CV tailoring (F22), which shares the rank part's guards, ledger and allowance count.
+	newTailorPart func(Base, airun.Shared, airun.RankPart) (httpapi.TailorService, error)
 )
 
 // Base is what the AI run parts are built from.
@@ -85,10 +87,21 @@ func wireAIRun(base Base) ([]httpapi.ServerOption, error) {
 		}
 	}
 
-	return []httpapi.ServerOption{
+	opts := []httpapi.ServerOption{
 		httpapi.WithAIRun(service), httpapi.WithAdminReviews(review.Admin{Q: base.Queries}),
 		httpapi.WithAPITimeout(base.Config.APITimeout),
-	}, nil
+	}
+
+	if newTailorPart != nil {
+		tailoring, err := newTailorPart(base, shared, rank)
+		if err != nil {
+			return nil, fmt.Errorf("ai run: %w", err)
+		}
+
+		opts = append(opts, httpapi.WithTailor(tailoring))
+	}
+
+	return opts, nil
 }
 
 // serveAIRank runs the Lambda handler that ranks one run; the API never serves in this mode.
@@ -142,6 +155,7 @@ func newBase(cfg *config.Config, pool *pgxpool.Pool) (Base, error) {
 func limitsPolicy(cfg *config.Config) limits.Policy {
 	return limits.NewPolicy(cfg.AddedJobsDailyLimit, cfg.AddedJobsTotalLimit).
 		WithAIRunsPerMonth(cfg.AIRunsPerMonth).
+		WithTailoringsPerMonth(cfg.TailoringsPerMonth).
 		WithCVCooldown(
 			time.Duration(cfg.ProfileCVCooldownDays)*24*time.Hour,
 			time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,

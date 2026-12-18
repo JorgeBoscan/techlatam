@@ -31,6 +31,8 @@ export const NAMESPACES = [
   "privacy",
   "quality",
   "settings",
+  "tailor",
+  "tailor-consent",
   "today",
   "ui",
 ] as const;

@@ -173,7 +173,7 @@ describe("ApplyKitSections, localized lines (v0-40)", () => {
 });
 
 describe("ApplyKitBody", () => {
-  it("fetches the kit and shows the three sections above the two actions, with no tailor button", async () => {
+  it("fetches the kit and shows the three sections above the three actions", async () => {
     renderBody(WITH_QUESTIONS);
     expect(await screen.findByText("Application questions (from the source)")).toBeTruthy();
     expect(
@@ -182,7 +182,7 @@ describe("ApplyKitBody", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByRole("link", { name: "Open official posting" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mark as applied" })).toBeTruthy();
-    expect(screen.queryByText(/Tailor/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Tailor my CV for this job" })).toBeTruthy();
   });
 
   it("hides the questions section for a job without questions", async () => {

@@ -905,6 +905,33 @@ func (e SourceType) Valid() bool {
 	}
 }
 
+// Defines values for TailoringChangeKind.
+const (
+	Confirm   TailoringChangeKind = "confirm"
+	Removed   TailoringChangeKind = "removed"
+	Reordered TailoringChangeKind = "reordered"
+	Rewritten TailoringChangeKind = "rewritten"
+	Summary   TailoringChangeKind = "summary"
+)
+
+// Valid indicates whether the value is a known member of the TailoringChangeKind enum.
+func (e TailoringChangeKind) Valid() bool {
+	switch e {
+	case Confirm:
+		return true
+	case Removed:
+		return true
+	case Reordered:
+		return true
+	case Rewritten:
+		return true
+	case Summary:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UsageOperationsDays.
 const (
 	UsageOperationsDaysN30 UsageOperationsDays = 30
@@ -1833,6 +1860,32 @@ type ApplyKit struct {
 	ToConfirm   []KitItem     `json:"to_confirm"`
 }
 
+// CVContent CV content with every personal field removed (ARCHITECTURE §5.1; charter: 'never store CV files, raw CV text or contact details'). Produced by the monthly AI run (§14.1) after the deterministic scrubber runs, and used by CV tailoring (F22) and, with consent, statistics (F15). This is the only CV-derived shape the database may store (cv_contents.content_json, data-model.md §3); contact.v1 holds everything personal and is deliberately never persisted. additionalProperties is false at EVERY nesting level — the root, and every roles[]/education[]/certifications[] item — so a personal field smuggled into a nested object fails validation instead of silently being stored; a root-only setting would not catch that. There is intentionally no field for name, email, phone, address, ID number, date of birth, age, gender, nationality, marital status, photo or profile link anywhere in this schema, and no free-text field beyond the length-capped ones below — an uncapped or catch-all field is exactly where raw CV text would arrive.
+type CVContent struct {
+	Certifications *[]struct {
+		Name *string `json:"name,omitempty"`
+		Year *int    `json:"year,omitempty"`
+	} `json:"certifications,omitempty"`
+	Education *[]struct {
+		Degree *string `json:"degree,omitempty"`
+		Field  *string `json:"field,omitempty"`
+		Year   *int    `json:"year,omitempty"`
+	} `json:"education,omitempty"`
+	Roles *[]struct {
+		Bullets        *[]string `json:"bullets,omitempty"`
+		Company        *string   `json:"company,omitempty"`
+		CompanySize    *string   `json:"company_size,omitempty"`
+		DurationMonths *int      `json:"duration_months,omitempty"`
+		Industry       *string   `json:"industry,omitempty"`
+		StartYear      *int      `json:"start_year,omitempty"`
+		Title          *string   `json:"title,omitempty"`
+	} `json:"roles,omitempty"`
+	Schema any `json:"schema"`
+
+	// Summary Short free-text summary, length-capped so it cannot carry an entire CV verbatim.
+	Summary *string `json:"summary,omitempty"`
+}
+
 // ConsentRecord defines model for ConsentRecord.
 type ConsentRecord struct {
 	CreatedAt   time.Time            `json:"created_at"`
@@ -2258,6 +2311,52 @@ type Source struct {
 
 // SourceType Closed at exactly these three values on purpose: a fourth source kind is a product decision, not a schema convenience.
 type SourceType string
+
+// Tailoring defines model for Tailoring.
+type Tailoring struct {
+	Allowance TailoringAllowance `json:"allowance"`
+	Changes   []TailoringChange  `json:"changes"`
+
+	// Content CV content with every personal field removed (ARCHITECTURE §5.1; charter: 'never store CV files, raw CV text or contact details'). Produced by the monthly AI run (§14.1) after the deterministic scrubber runs, and used by CV tailoring (F22) and, with consent, statistics (F15). This is the only CV-derived shape the database may store (cv_contents.content_json, data-model.md §3); contact.v1 holds everything personal and is deliberately never persisted. additionalProperties is false at EVERY nesting level — the root, and every roles[]/education[]/certifications[] item — so a personal field smuggled into a nested object fails validation instead of silently being stored; a root-only setting would not catch that. There is intentionally no field for name, email, phone, address, ID number, date of birth, age, gender, nationality, marital status, photo or profile link anywhere in this schema, and no free-text field beyond the length-capped ones below — an uncapped or catch-all field is exactly where raw CV text would arrive.
+	Content CVContent `json:"content"`
+
+	// Original CV content with every personal field removed (ARCHITECTURE §5.1; charter: 'never store CV files, raw CV text or contact details'). Produced by the monthly AI run (§14.1) after the deterministic scrubber runs, and used by CV tailoring (F22) and, with consent, statistics (F15). This is the only CV-derived shape the database may store (cv_contents.content_json, data-model.md §3); contact.v1 holds everything personal and is deliberately never persisted. additionalProperties is false at EVERY nesting level — the root, and every roles[]/education[]/certifications[] item — so a personal field smuggled into a nested object fails validation instead of silently being stored; a root-only setting would not catch that. There is intentionally no field for name, email, phone, address, ID number, date of birth, age, gender, nationality, marital status, photo or profile link anywhere in this schema, and no free-text field beyond the length-capped ones below — an uncapped or catch-all field is exactly where raw CV text would arrive.
+	Original              CVContent `json:"original"`
+	UncoveredRequirements []string  `json:"uncovered_requirements"`
+}
+
+// TailoringAllowance defines model for TailoringAllowance.
+type TailoringAllowance struct {
+	// Limit Tailorings allowed per month. Absent means no per-user limit (an admin), and is never 0.
+	Limit *int `json:"limit,omitempty"`
+
+	// ResetsAt The first instant of next month (UTC).
+	ResetsAt time.Time `json:"resets_at"`
+
+	// Used Successful tailorings this month.
+	Used int `json:"used"`
+}
+
+// TailoringChange defines model for TailoringChange.
+type TailoringChange struct {
+	Description string              `json:"description"`
+	Kind        TailoringChangeKind `json:"kind"`
+
+	// Origin Path of the original CV item this change comes from, e.g. `roles[1].bullets[0]` or `summary`.
+	Origin string `json:"origin"`
+}
+
+// TailoringChangeKind defines model for TailoringChange.Kind.
+type TailoringChangeKind string
+
+// TailoringState defines model for TailoringState.
+type TailoringState struct {
+	Allowance TailoringAllowance `json:"allowance"`
+	Consent   AIRunConsent       `json:"consent"`
+
+	// HasCvContent Whether a CV has been read
+	HasCvContent bool `json:"has_cv_content"`
+}
 
 // UsageCohortCell A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
 type UsageCohortCell struct {
@@ -3053,6 +3152,18 @@ type ServerInterface interface {
 	// OauthToken Exchange a code or a refresh token for tokens.
 	// (POST /v1/oauth/token)
 	OauthToken(w http.ResponseWriter, r *http.Request)
+	// GetTailoringState The caller's tailoring consent, monthly allowance and whether a CV is stored (F22).
+	// (GET /v1/tailor)
+	GetTailoringState(w http.ResponseWriter, r *http.Request)
+	// WithdrawTailoringConsent Withdraw the tailoring consent and delete the caller's tailoring records.
+	// (DELETE /v1/tailor/consent)
+	WithdrawTailoringConsent(w http.ResponseWriter, r *http.Request)
+	// GrantTailoringConsent Record the caller's consent to CV tailoring (one consent per purpose).
+	// (POST /v1/tailor/consent)
+	GrantTailoringConsent(w http.ResponseWriter, r *http.Request)
+	// TailorCV Tailor the caller's stored CV content for one job, using only facts already in it (F22).
+	// (POST /v1/tailor/{job_id})
+	TailorCV(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
 	// ReportUsageScreen Count one view of a signed-in screen (F15). Website session only; the count carries no account and sets no cookie. An account listed as admin or test is answered 204 and not counted.
 	// (POST /v1/usage/screen)
 	ReportUsageScreen(w http.ResponseWriter, r *http.Request)
@@ -4688,6 +4799,74 @@ func (siw *ServerInterfaceWrapper) OauthToken(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetTailoringState operation middleware
+func (siw *ServerInterfaceWrapper) GetTailoringState(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTailoringState(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawTailoringConsent operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawTailoringConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawTailoringConsent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrantTailoringConsent operation middleware
+func (siw *ServerInterfaceWrapper) GrantTailoringConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GrantTailoringConsent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TailorCV operation middleware
+func (siw *ServerInterfaceWrapper) TailorCV(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "job_id" -------------
+	var jobId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "job_id", r.PathValue("job_id"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "job_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TailorCV(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReportUsageScreen operation middleware
 func (siw *ServerInterfaceWrapper) ReportUsageScreen(w http.ResponseWriter, r *http.Request) {
 
@@ -4857,6 +5036,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/ai-run/consent", wrapper.WithdrawAIRunConsent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ai-run/consent", wrapper.GrantAIRunConsent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/ai-run/cv", wrapper.ReadAIRunCV)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/tailor", wrapper.GetTailoringState)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/tailor/consent", wrapper.WithdrawTailoringConsent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/tailor/consent", wrapper.GrantTailoringConsent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/tailor/{job_id}", wrapper.TailorCV)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai-run/{id}", wrapper.GetAIRunResult)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ai-run/{id}/vote", wrapper.VoteAIRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai-run/{id}/review", wrapper.GetAIRunReview)
@@ -10389,6 +10572,319 @@ func (response OauthToken503JSONResponse) VisitOauthTokenResponse(w http.Respons
 	return err
 }
 
+type GetTailoringStateRequestObject struct {
+}
+
+type GetTailoringStateResponseObject interface {
+	VisitGetTailoringStateResponse(w http.ResponseWriter) error
+}
+
+type GetTailoringState200JSONResponse TailoringState
+
+func (response GetTailoringState200JSONResponse) VisitGetTailoringStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTailoringState401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetTailoringState401JSONResponse) VisitGetTailoringStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTailoringState403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response GetTailoringState403JSONResponse) VisitGetTailoringStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTailoringState503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetTailoringState503JSONResponse) VisitGetTailoringStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTailoringConsentRequestObject struct {
+}
+
+type WithdrawTailoringConsentResponseObject interface {
+	VisitWithdrawTailoringConsentResponse(w http.ResponseWriter) error
+}
+
+type WithdrawTailoringConsent204Response struct {
+}
+
+func (response WithdrawTailoringConsent204Response) VisitWithdrawTailoringConsentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WithdrawTailoringConsent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response WithdrawTailoringConsent401JSONResponse) VisitWithdrawTailoringConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTailoringConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response WithdrawTailoringConsent403JSONResponse) VisitWithdrawTailoringConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTailoringConsent503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response WithdrawTailoringConsent503JSONResponse) VisitWithdrawTailoringConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantTailoringConsentRequestObject struct {
+}
+
+type GrantTailoringConsentResponseObject interface {
+	VisitGrantTailoringConsentResponse(w http.ResponseWriter) error
+}
+
+type GrantTailoringConsent204Response struct {
+}
+
+func (response GrantTailoringConsent204Response) VisitGrantTailoringConsentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GrantTailoringConsent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GrantTailoringConsent401JSONResponse) VisitGrantTailoringConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantTailoringConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response GrantTailoringConsent403JSONResponse) VisitGrantTailoringConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantTailoringConsent503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GrantTailoringConsent503JSONResponse) VisitGrantTailoringConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TailorCVRequestObject struct {
+	JobId openapi_types.UUID `json:"job_id"`
+}
+
+type TailorCVResponseObject interface {
+	VisitTailorCVResponse(w http.ResponseWriter) error
+}
+
+type TailorCV200JSONResponse Tailoring
+
+func (response TailorCV200JSONResponse) VisitTailorCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TailorCV401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response TailorCV401JSONResponse) VisitTailorCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TailorCV403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response TailorCV403JSONResponse) VisitTailorCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TailorCV404JSONResponse Error
+
+func (response TailorCV404JSONResponse) VisitTailorCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TailorCV409JSONResponse Error
+
+func (response TailorCV409JSONResponse) VisitTailorCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TailorCV503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response TailorCV503JSONResponse) VisitTailorCVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReportUsageScreenRequestObject struct {
 	Body *ReportUsageScreenJSONRequestBody
 }
@@ -10674,6 +11170,18 @@ type StrictServerInterface interface {
 	// OauthToken Exchange a code or a refresh token for tokens.
 	// (POST /v1/oauth/token)
 	OauthToken(ctx context.Context, request OauthTokenRequestObject) (OauthTokenResponseObject, error)
+	// GetTailoringState The caller's tailoring consent, monthly allowance and whether a CV is stored (F22).
+	// (GET /v1/tailor)
+	GetTailoringState(ctx context.Context, request GetTailoringStateRequestObject) (GetTailoringStateResponseObject, error)
+	// WithdrawTailoringConsent Withdraw the tailoring consent and delete the caller's tailoring records.
+	// (DELETE /v1/tailor/consent)
+	WithdrawTailoringConsent(ctx context.Context, request WithdrawTailoringConsentRequestObject) (WithdrawTailoringConsentResponseObject, error)
+	// GrantTailoringConsent Record the caller's consent to CV tailoring (one consent per purpose).
+	// (POST /v1/tailor/consent)
+	GrantTailoringConsent(ctx context.Context, request GrantTailoringConsentRequestObject) (GrantTailoringConsentResponseObject, error)
+	// TailorCV Tailor the caller's stored CV content for one job, using only facts already in it (F22).
+	// (POST /v1/tailor/{job_id})
+	TailorCV(ctx context.Context, request TailorCVRequestObject) (TailorCVResponseObject, error)
 	// ReportUsageScreen Count one view of a signed-in screen (F15). Website session only; the count carries no account and sets no cookie. An account listed as admin or test is answered 204 and not counted.
 	// (POST /v1/usage/screen)
 	ReportUsageScreen(ctx context.Context, request ReportUsageScreenRequestObject) (ReportUsageScreenResponseObject, error)
@@ -12430,6 +12938,104 @@ func (sh *strictHandler) OauthToken(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(OauthTokenResponseObject); ok {
 		if err := validResponse.VisitOauthTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTailoringState operation middleware
+func (sh *strictHandler) GetTailoringState(w http.ResponseWriter, r *http.Request) {
+	var request GetTailoringStateRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTailoringState(ctx, request.(GetTailoringStateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTailoringState")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTailoringStateResponseObject); ok {
+		if err := validResponse.VisitGetTailoringStateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawTailoringConsent operation middleware
+func (sh *strictHandler) WithdrawTailoringConsent(w http.ResponseWriter, r *http.Request) {
+	var request WithdrawTailoringConsentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WithdrawTailoringConsent(ctx, request.(WithdrawTailoringConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawTailoringConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawTailoringConsentResponseObject); ok {
+		if err := validResponse.VisitWithdrawTailoringConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GrantTailoringConsent operation middleware
+func (sh *strictHandler) GrantTailoringConsent(w http.ResponseWriter, r *http.Request) {
+	var request GrantTailoringConsentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GrantTailoringConsent(ctx, request.(GrantTailoringConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GrantTailoringConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GrantTailoringConsentResponseObject); ok {
+		if err := validResponse.VisitGrantTailoringConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TailorCV operation middleware
+func (sh *strictHandler) TailorCV(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	var request TailorCVRequestObject
+
+	request.JobId = jobId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TailorCV(ctx, request.(TailorCVRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TailorCV")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TailorCVResponseObject); ok {
+		if err := validResponse.VisitTailorCVResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

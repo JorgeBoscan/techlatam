@@ -409,7 +409,8 @@
               },
               "price_per_m": { "$ref": "#/$defs/ai_price" },
               "retention_copy": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$", "description": "Key of the retention sentence the website translates; absent means zdr (zero data retention)." },
-              "consent_text_version": { "type": "string", "minLength": 1, "maxLength": 50, "description": "A new value asks every user for consent again." }
+              "consent_text_version": { "type": "string", "minLength": 1, "maxLength": 50, "description": "A new value asks every user for consent again." },
+              "tailoring_consent_text_version": { "type": "string", "minLength": 1, "maxLength": 50, "description": "Optional. The CV tailoring (F22) consent text version; a new value asks every user again. Absent means tailoring is unavailable." }
             },
             "required": ["id", "maker", "display", "hosts", "price_per_m", "consent_text_version"],
             "additionalProperties": false

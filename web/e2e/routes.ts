@@ -79,6 +79,8 @@ export const ROUTES: Route[] = [
   { path: "/profile", access: "app" },
   // The monthly AI run (v0-42, F12): the stand-in's default scenario shows consent given and the upload card.
   { path: "/ai-run", access: "app" },
+  // CV tailoring (v1-37, F22): the stand-in's default scenario has no consent yet, so the sweeps see the consent card.
+  { path: "/tailor?id=00000000-0000-4000-8000-000000000005", access: "app" },
   { path: "/settings", access: "app" },
   // The Privacy center (v1-33, F21): consents, download, consent history, delete.
   { path: "/privacy-center", access: "app" },

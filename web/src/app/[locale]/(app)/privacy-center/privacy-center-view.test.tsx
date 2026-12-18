@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockTransport, resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
 import { setMockAiRunScenario } from "@/lib/api-mock/ai-run";
+import { setMockTailorScenario } from "@/lib/api-mock/tailor";
 import { indexedDbStore } from "@/lib/contact-store";
 
 import { PrivacyCenterView } from "./privacy-center-view";
@@ -104,9 +105,16 @@ describe("PrivacyCenterView (v1-33)", () => {
   // Every control on the page, by role and name, so a stray button, link or switch cannot slip in unnoticed.
   const CONTROLS = [
     "switch:Monthly AI run",
+    "switch:CV tailoring",
+    "textbox:Name",
+    "textbox:Email",
+    "textbox:Phone",
+    "textbox:City",
+    "textbox:Profile links",
     "checkbox:Keep only for this session",
+    "button:Save on this device",
     "button:Forget on this device",
-    "status:", // the live region that says it was forgotten
+    "status:", // the live region that says it was saved or forgotten
     "button:Download",
   ];
 
@@ -130,16 +138,20 @@ describe("PrivacyCenterView (v1-33)", () => {
     setMockRole(role);
     const { container } = renderPage();
     await screen.findByRole("switch", { name: "Monthly AI run" });
+    await screen.findByRole("switch", { name: "CV tailoring" });
     await screen.findByText("Granted");
     expect(controls(container)).toEqual([...CONTROLS, "button:Delete my account", "link:privacy@techlatam.dev"]);
   });
 
-  it("leaves the Pause card out until it is built, and builds no tailoring or statistics switch", async () => {
+  it("leaves the Pause card out until it is built, and builds no statistics switch", async () => {
     renderPage();
-    await screen.findByRole("switch", { name: "Monthly AI run" });
+    await screen.findByRole("switch", { name: "CV tailoring" });
     expect(screen.queryByText(/pause my account/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /^pause$/i })).toBeNull();
-    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    expect(screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label"))).toEqual([
+      "Monthly AI run",
+      "CV tailoring",
+    ]);
   });
 
   it("explains download and delete in a sentence before each control", async () => {
@@ -170,6 +182,44 @@ describe("PrivacyCenterView (v1-33)", () => {
     await user.click(toggle);
     await within(row).findByText("Withdrawn");
     expect(within(row).queryByText("Granted")).toBeNull();
+  });
+
+  it("shows CV tailoring off, never pre-ticked, between Monthly AI run and the history, with the drawn sentence", async () => {
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV tailoring" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("Lets an AI provider tailor your CV content to a job.")).toBeTruthy();
+    const names = screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label"));
+    expect(names).toEqual(["Monthly AI run", "CV tailoring"]);
+  });
+
+  it("turning CV tailoring on grants it and off withdraws it, and its history row follows without a reload", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(mockTransport, "request");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV tailoring" });
+    const row = (await screen.findByRole("cell", { name: "CV tailoring" })).closest("tr");
+    if (!row) throw new Error("no history row");
+    expect(within(row).getByText("Not granted")).toBeTruthy();
+
+    await user.click(toggle);
+    await within(row).findByText("Granted");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await user.click(toggle);
+    await within(row).findByText("Withdrawn");
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    const calls = spy.mock.calls.map(([path, method]) => `${method.toUpperCase()} ${path}`);
+    expect(calls).toContain("POST /v1/tailor/consent");
+    expect(calls).toContain("DELETE /v1/tailor/consent");
+  });
+
+  it("is on only when the consent is granted", async () => {
+    setMockTailorScenario("ok");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV tailoring" });
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("true");
+    });
   });
 
   it("renders and keeps download and delete usable while every non-allowlisted route fails (T097 smoke test; the full proof is settings-data-rights.spec.ts)", async () => {

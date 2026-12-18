@@ -143,6 +143,9 @@ type AIModel struct {
 	PricePerM          AIPrice  `yaml:"price_per_m"`
 	RetentionCopy      string   `yaml:"retention_copy"`
 	ConsentTextVersion string   `yaml:"consent_text_version"`
+	// TailoringConsentTextVersion is the CV tailoring (F22) consent text version; empty (the field is optional) means
+	// tailoring is unavailable.
+	TailoringConsentTextVersion string `yaml:"tailoring_consent_text_version"`
 }
 
 // AIEligibility is who may start an AI run: an account at least MinAccountDays old, with onboarding done, active on at

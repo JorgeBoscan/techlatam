@@ -72,7 +72,9 @@ const openAPIPath = "../../api/openapi.yaml"
 //     (PRD F11), approved with that mission's spec (maintainer, 2026-12-16); website session only.
 //   - 63 — GET /v1/me/consents, the caller's consent history, mission v1-33 (PRD F21), approved with that mission's
 //     spec; website session only.
-const approvedV0Operations = 63
+//   - 67 — GET /v1/tailor, POST and DELETE /v1/tailor/consent and POST /v1/tailor/{job_id}, CV tailoring of mission
+//     v1-37 (PRD F22), approved with that mission's spec; website session only.
+const approvedV0Operations = 67
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

@@ -9,7 +9,9 @@ import "time"
 // The two exemptions are explicit and false by default, so a zero Limits is never read as an admin's (fail closed).
 type Limits struct {
 	AddedJobsPerDay, AddedJobsTotal, AIRunsPerMonth int
-	CVCooldown, CVCorrectionWindow                  time.Duration
+	// TailoringsPerMonth is the monthly CV tailoring allowance (F22); zero (an admin) is no cap.
+	TailoringsPerMonth             int
+	CVCooldown, CVCorrectionWindow time.Duration
 	// SkipAIGate skips the AI run's eligibility gate and new-account cap. The monthly allowance, the budget and the
 	// kill switch are not part of it.
 	SkipAIGate bool
@@ -19,8 +21,8 @@ type Limits struct {
 
 // Policy holds the configured caps for ordinary users.
 type Policy struct {
-	addedPerDay, addedTotal, aiRuns int
-	cvCooldown, cvWindow            time.Duration
+	addedPerDay, addedTotal, aiRuns, tailorings int
+	cvCooldown, cvWindow                        time.Duration
 }
 
 // NewPolicy builds the policy from the configured per-day and total caps of added jobs.
@@ -29,6 +31,13 @@ func NewPolicy(perDay, total int) Policy { return Policy{addedPerDay: perDay, ad
 // WithAIRunsPerMonth returns the policy with an ordinary user's monthly AI run allowance set.
 func (p Policy) WithAIRunsPerMonth(n int) Policy {
 	p.aiRuns = n
+
+	return p
+}
+
+// WithTailoringsPerMonth returns the policy with an ordinary user's monthly CV tailoring allowance set.
+func (p Policy) WithTailoringsPerMonth(n int) Policy {
+	p.tailorings = n
 
 	return p
 }
@@ -49,6 +58,7 @@ func (p Policy) For(admin bool) Limits {
 
 	return Limits{
 		AddedJobsPerDay: p.addedPerDay, AddedJobsTotal: p.addedTotal, AIRunsPerMonth: p.aiRuns,
-		CVCooldown: p.cvCooldown, CVCorrectionWindow: p.cvWindow,
+		TailoringsPerMonth: p.tailorings,
+		CVCooldown:         p.cvCooldown, CVCorrectionWindow: p.cvWindow,
 	}
 }

@@ -11,5 +11,5 @@ type ListConsentsResponse = operations["listMyConsents"]["responses"][200]["cont
  */
 export function handleListMyConsents(records: readonly components["schemas"]["ConsentRecord"][]): ListConsentsResponse {
   if (isE2eFlag("tl.e2eConsentsFail")) throw new ApiError(500, "internal", "The consent history could not be read.");
-  return { consents: [...records] };
+  return { consents: [...records].sort((a, b) => b.created_at.localeCompare(a.created_at)) };
 }

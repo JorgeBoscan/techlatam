@@ -1392,6 +1392,33 @@ func TestLoad_AIRunDefaultsAndBounds(t *testing.T) {
 	}
 }
 
+// TAILORINGS_PER_MONTH (F22) defaults to 3 and must be 1..100.
+func TestLoad_TailoringsPerMonth(t *testing.T) {
+	cfg, err := load(getenvFrom(validEnv()), alwaysExists)
+	if err != nil || cfg.TailoringsPerMonth != 3 {
+		t.Fatalf("default = %d, %v; want 3", cfg.TailoringsPerMonth, err)
+	}
+
+	m := validEnv()
+	m["TAILORINGS_PER_MONTH"] = "5"
+
+	if cfg, err = load(getenvFrom(m), alwaysExists); err != nil || cfg.TailoringsPerMonth != 5 {
+		t.Fatalf("set = %d, %v; want 5", cfg.TailoringsPerMonth, err)
+	}
+
+	for _, bad := range []string{"0", "101", "x"} {
+		m["TAILORINGS_PER_MONTH"] = bad
+
+		if _, err = load(
+			getenvFrom(m),
+			alwaysExists,
+		); err == nil ||
+			!strings.Contains(err.Error(), "TAILORINGS_PER_MONTH") {
+			t.Errorf("TAILORINGS_PER_MONTH=%q: load() = %v, want an error naming the key", bad, err)
+		}
+	}
+}
+
 // INGEST_FUNCTION_NAME is optional (empty runs a re-run in the API process) and must look like a function name.
 func TestLoad_IngestFunctionName(t *testing.T) {
 	cfg, err := load(getenvFrom(validEnv()), alwaysExists)

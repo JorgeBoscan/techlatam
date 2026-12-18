@@ -396,6 +396,7 @@ type Tailoring struct {
 	// Only a hash of the tailored CV is stored; the tailored text itself is never persisted (ARCHITECTURE §14.3).
 	ContentHash string             `db:"content_hash" json:"content_hash"`
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	AddedJobID  pgtype.UUID        `db:"added_job_id" json:"added_job_id"`
 }
 
 type TaxonomyAlias struct {

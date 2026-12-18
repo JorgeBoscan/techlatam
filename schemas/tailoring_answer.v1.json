@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/tailoring_answer.v1.json",
+  "title": "tailoring_answer.v1",
+  "description": "What the model returns for a CV tailoring (F22), before the deterministic trace-back check. Every item names the original CV content item it comes from (an index path such as roles[1].bullets[0]); the check drops any item whose origin does not exist, and copies a role's, an education item's and a certification's facts from the origin, so only the summary text and the bullet texts are ever taken from the answer. The shape is the provider's strict form: every property is required and none is open, and text limits are enforced by the check, not here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "roles", "education", "certifications", "changes", "uncovered_requirements"],
+  "properties": {
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "origin", "unsupported"],
+      "properties": {
+        "text": { "type": "string" },
+        "origin": { "type": "string" },
+        "unsupported": { "type": "boolean" }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["origin", "bullets"],
+        "properties": {
+          "origin": { "type": "string" },
+          "bullets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text", "origin", "unsupported"],
+              "properties": {
+                "text": { "type": "string" },
+                "origin": { "type": "string" },
+                "unsupported": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "education": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["origin"],
+        "properties": { "origin": { "type": "string" } }
+      }
+    },
+    "certifications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["origin"],
+        "properties": { "origin": { "type": "string" } }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["origin", "kind", "description"],
+        "properties": {
+          "origin": { "type": "string" },
+          "kind": { "type": "string", "enum": ["summary", "rewritten", "reordered", "removed"] },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "uncovered_requirements": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}
