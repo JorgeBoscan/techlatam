@@ -34,6 +34,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/metrics"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
+	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
@@ -113,7 +114,9 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		return fmt.Errorf("mcp: %w", err)
 	}
 	// db.New opens the pool lazily, so a database that is down does not stop the server from starting.
-	pool, closePool, err := db.New(ctx, cfg)
+	// Noop unless TRACING_ENABLED and the X-Ray daemon address are set; one tracer for pool, tools and handler.
+	tracer := tracing.FromConfig(cfg.TracingEnabled)
+	pool, closePool, err := db.NewWithTracer(ctx, cfg, tracer)
 	if err != nil {
 		return fmt.Errorf("mcp: %w", err)
 	}
@@ -124,18 +127,29 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		return fmt.Errorf("mcp: %w", err)
 	}
 
+	services.Tracer = tracer
 	logger := newLogger(logOut)
+	slog.SetDefault(logger) // the tools log through the package-level slog (the SLO lines): same JSON, same sink
 	paused, err := newPauseSource(pool)
 	if err != nil {
 		return fmt.Errorf("mcp: %w", err)
 	}
 	srv := newHTTPServer(cfg, mcpURL, services, pool, paused, logger)
+	// Outermost, so the MCP handler and the tools run inside the request span.
+	srv.Handler = tracing.Middleware(tracer, srv.Handler)
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(listenHost, strconv.Itoa(cfg.MCPPort)))
 	if err != nil {
 		return fmt.Errorf("mcp: %w", err)
 	}
 
+	logListening(logger, cfg, listener)
+
+	return serve(ctx, logger, srv, listener)
+}
+
+// logListening says where and how the server listens.
+func logListening(logger *slog.Logger, cfg *config.Config, listener net.Listener) {
 	logger.Info("mcp: listening",
 		"transport", "streamable-http",
 		"addr", listener.Addr().String(),
@@ -145,8 +159,6 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		"server_version", serverVersion,
 		"registered_tools", len(mcpserver.ToolNames()),
 	)
-
-	return serve(ctx, logger, srv, listener)
 }
 
 // newPauseSource is the manual pause flag of the active settings set (ARCHITECTURE §16), read the way the API reads it.

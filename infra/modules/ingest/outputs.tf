@@ -33,11 +33,16 @@ output "schedule_state" {
 }
 
 output "environment_variables" {
-  description = "The function's environment variables (never secrets, C-006); exposed so the environment root's tests can assert the parameter name it reads."
-  value       = var.environment_variables
+  description = "The function's final environment variables, with the module's own TRACING_ENABLED (never secrets, C-006); exposed so the environment root's tests can assert the parameter name it reads."
+  value       = aws_lambda_function.ingest.environment[0].variables
 }
 
 output "errors_alarm_name" {
   description = "Name of the CloudWatch alarm that fires when the ingest function reports an error."
   value       = aws_cloudwatch_metric_alarm.errors.alarm_name
+}
+
+output "log_group_name" {
+  description = "Name of the ingest function's log group, where the SLO metric filters read the run summary line."
+  value       = aws_cloudwatch_log_group.ingest.name
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/identity"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
+	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
@@ -91,7 +92,9 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	}
 	// db.New opens the pool lazily, so a database that is down does not stop
 	// the API from starting or from answering /healthz.
-	pool, closePool, err := db.New(ctx, cfg)
+	// Noop unless TRACING_ENABLED and the X-Ray daemon address are set; one tracer for the pool and the handler.
+	tracer := tracing.FromConfig(cfg.TracingEnabled)
+	pool, closePool, err := db.NewWithTracer(ctx, cfg, tracer)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
@@ -114,7 +117,7 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		return fmt.Errorf("api: %w", err)
 	}
 
-	handler := apiHandler(store.New(pool), authn, src.Paused, opts...)
+	handler := tracing.Middleware(tracer, apiHandler(store.New(pool), authn, src.Paused, opts...))
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.APIPort),

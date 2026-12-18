@@ -148,3 +148,8 @@ output "api_invoke_airank_policy" {
   description = "The api role's invoke-airank policy as JSON text. Read by tests; contains one ARN."
   value       = aws_iam_role_policy.api_invoke_airank.policy
 }
+
+output "mcp_log_group_name" {
+  description = "Name of the mcp function's log group, where the SLO metric filter reads the tool-call line."
+  value       = aws_cloudwatch_log_group.mcp.name
+}

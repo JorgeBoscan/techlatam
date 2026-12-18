@@ -16,6 +16,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/ingest"
+	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
@@ -40,6 +41,8 @@ type Options struct {
 	// Now is the pass's clock, read once at the start; nil is time.Now. Only a test sets it, to fix the moment the
 	// receipt retention is measured from.
 	Now func() time.Time
+	// Tracer makes the run's spans (cmd/ingest sets it from TRACING_ENABLED); nil is no tracing.
+	Tracer tracing.Tracer
 }
 
 // Event is what the ingest Lambda is invoked with. The daily EventBridge rule has no `input`, so it sends the default
@@ -82,7 +85,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, stdout io.Writer, opts Options
 	if err = checkOnly(opts.Only, deps.Limits); err != nil {
 		return &StartupError{err}
 	}
-	deps.Only = opts.Only
+	deps.Only, deps.Tracer = opts.Only, opts.Tracer
 	tasks, err := loadTasks(ctx, q, set, deps.Limits)
 	if err != nil {
 		return &StartupError{err}

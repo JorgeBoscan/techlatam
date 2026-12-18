@@ -37,6 +37,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/JorgeBoscan/techlatam/internal/geo"
+	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/source"
@@ -83,6 +84,9 @@ const maxErrorChars = 500
 // every source's outcome and closing what disappeared once the tasks stop:
 // a few database round trips, well under a minute.
 const recordMargin = 60 * time.Second
+
+// outcomeFailed is a source or task that had a failure and no success.
+const outcomeFailed = "failed"
 
 // errUnsaved is the failure of a task with a job that could not be stored. The
 // count is in the source's error text; nothing about the job is. Its type is
@@ -156,6 +160,9 @@ type Deps struct {
 	// re-run, v1-21). The source runs even if its record says it finished ok today. The caller has checked it is an
 	// enabled configured source; empty is the daily run over every enabled source.
 	Only string
+
+	// Tracer makes the run's spans: one for the run and one per source task. Nil is no tracing.
+	Tracer tracing.Tracer
 }
 
 // SourceOutcome is one enabled source's part of a run's RunResult: what
@@ -298,6 +305,14 @@ func (d Deps) parsing() Parsing {
 	return Parsing{Parser: d.Parser, Gazetteer: d.Gazetteer, Evaluator: d.Evaluator, Vocabulary: d.Vocabulary}
 }
 
+// tracer is Deps.Tracer, or the no-op one.
+func (d Deps) tracer() tracing.Tracer {
+	if d.Tracer == nil {
+		return tracing.Noop{}
+	}
+	return d.Tracer
+}
+
 // buildAdapters wires deps.Client into one adapter per enabled source in
 // deps.Limits. The source keys are fixed (C-001; also
 // enforced by schemas/data/settings/site.json's key enum), so this
@@ -335,6 +350,33 @@ func buildAdapters(deps Deps) (adapterSet, error) {
 // source -- when at least one source did not finish cleanly, so a
 // caller's exit status reflects it without reading the record (FR-017).
 func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, error) {
+	start := time.Now()
+	ctx, span := deps.tracer().Start(ctx, "ingest run")
+	result, err := runIngestion(ctx, tasks, deps)
+	span.End(err)
+	logRunFinished(start, result)
+	return result, err
+}
+
+// logRunFinished writes the run's one summary line, the measurement of the on-time and failing-sources objectives:
+// its duration in seconds, the sources it ran, how many failed (a failure and no success) and that share in percent.
+func logRunFinished(start time.Time, result RunResult) {
+	failed := 0
+	for _, s := range result.Sources {
+		if s.Outcome == outcomeFailed {
+			failed++
+		}
+	}
+	pct := 0.0
+	if total := len(result.Sources); total > 0 {
+		pct = float64(failed) * 100 / float64(total)
+	}
+	slog.Info("ingest run finished", "duration_s", time.Since(start).Seconds(),
+		"sources_total", len(result.Sources), "sources_failed", failed, "sources_failed_pct", pct)
+}
+
+// runIngestion is RunIngestion without its span and summary line.
+func runIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, error) {
 	if err := deps.parsing().check(); err != nil {
 		return RunResult{}, err
 	}
@@ -565,31 +607,58 @@ func runOneTask(ctx context.Context, task Task, deps Deps, adapters adapterSet, 
 	taskCtx, cancel := context.WithTimeout(ctx, taskTimeout(ctx, task, deps.Limits.Run.TaskTimeout))
 	defer cancel()
 
+	// One span per task, ended with the outcome the accumulator records (never the error's text).
+	taskCtx, span := deps.tracer().
+		Start(taskCtx, "ingest task", tracing.Attr{Key: tracing.KeySource, Value: task.Source})
+	outcome, err := collectTask(taskCtx, task, deps, adapters, acc)
+	span.SetAttr(tracing.Attr{Key: tracing.KeyOutcome, Value: outcome})
+	span.End(err)
+}
+
+// collectTask is the body of runOneTask. It returns the task's outcome for its span: ok, partial, failed, or skipped
+// (a request robots.txt refused, which is no failure), and the error behind a failed or partial one.
+func collectTask(
+	taskCtx context.Context, task Task, deps Deps, adapters adapterSet, acc *accumulator,
+) (outcome string, err error) {
 	jobs, rejections, fetchErr := fetchTarget(taskCtx, task, adapters)
 	if fetchErr != nil && len(jobs) == 0 && len(rejections) == 0 {
 		acc.fail(task, fetchErr)
-		return
+		return failedOutcome(fetchErr), fetchErr
 	}
 
 	q := store.New(deps.DB)
 	stored, storeErr := storeJobs(taskCtx, deps, q, task, jobs, rejections, acc)
-	err := stored.failure(storeErr, fetchErr)
+	err = stored.failure(storeErr, fetchErr)
 	if err == nil {
 		err = promoteCurated(taskCtx, q, task, deps.Now())
 	}
 	switch {
 	case err == nil:
 		acc.succeed(task, stored.urls)
+		outcome = "ok"
 	case stored.partial(storeErr == nil && fetchErr != nil):
 		// Whatever was saved stays saved, but the task says nothing about what
 		// the target no longer publishes: untrusted, so nothing closes.
 		acc.partialFail(task, err)
+		outcome = "partial"
 	default:
 		acc.fail(task, err)
+		outcome = failedOutcome(err)
 	}
 	// Last, and only on the time left: the jobs and the task's outcome are already recorded.
 	qf, _ := adapters.list[task.Source].(source.QuestionFetcher)
 	storeQuestions(taskCtx, q, qf, task, stored.fresh, deps.Limits.Run.RequestTimeout)
+	return outcome, err
+}
+
+// failedOutcome is "skipped" for an error robots.txt caused (recordFailure counts it as a skip, never a failure),
+// else "failed".
+func failedOutcome(err error) string {
+	var refused *source.DisallowedError
+	if errors.As(err, &refused) {
+		return "skipped"
+	}
+	return outcomeFailed
 }
 
 // promoteCurated marks a curated company as having answered; any other target
@@ -813,7 +882,7 @@ func classify(t sourceTally) (outcome, errText string) {
 	}
 	text := truncateError(failureText(t, damaged))
 	if !t.anySuccess && t.undispatched == 0 {
-		return "failed", text
+		return outcomeFailed, text
 	}
 	return "partial", text
 }

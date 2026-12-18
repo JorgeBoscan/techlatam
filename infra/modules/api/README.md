@@ -259,12 +259,24 @@ both or neither. The mcp role and function get none of it. `DescribeBudget` is f
 `api.tftest.hcl` asserts the statement, the resource, the env vars and their absence
 without a budget.
 
+## Tracing switch (v1-34)
+
+`tracing_enabled` (default false, pending the maintainer's approval, see
+`infra/COSTS.md`) sets the **api and mcp** functions' tracing mode to `Active`,
+sets the module-owned env var `TRACING_ENABLED` on each, and adds an
+`xray:PutTraceSegments` / `xray:PutTelemetryRecords` statement (resource `*`) to
+their two roles. Off, the mode is `PassThrough` and the statements do not
+exist. The airank function is not traced in this mission: it gets neither the
+mode, the env var nor the statement. The `mcp_log_group_name` output feeds
+`infra/modules/slo`. `CKV_AWS_50` (X-Ray) stays skipped because checkov cannot
+resolve the switch.
+
 ## Suppressed checkov findings
 
 `functions.tf` and `main.tf` carry `checkov:skip` comments, each with an
 inline reason and a review date, for findings that are either structural
 (no VPC, no DLQ — both forbidden by spec) or out of this mission's scope
-and budget (X-Ray tracing, a customer-managed KMS key for log/environment
+and budget (a customer-managed KMS key for log/environment
 encryption, Lambda code signing, a native API Gateway authorizer). None of
 these are silently accepted: `checkov -d infra/modules/api --compact`
 reports zero `FAILED` checks, and every skip is listed in its `SKIPPED`

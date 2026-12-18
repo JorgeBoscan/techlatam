@@ -25,6 +25,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/lambdarun"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
+	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 )
 
 // Exit codes (T063 step 2). exitStartupFailed names a problem that
@@ -116,13 +117,21 @@ func run(ctx context.Context, readParameter parameterReader, opts pass.Options) 
 		return &pass.StartupError{Err: fmt.Errorf("ingest: %w", err)}
 	}
 
-	pool, closePool, err := openPool(ctx, cfg, db.New)
+	// One tracer for the pool (a span per query) and the run (a span per run and per source task); Noop when off.
+	tracer := tracing.FromConfig(cfg.TracingEnabled)
+	pool, closePool, err := openPool(
+		ctx,
+		cfg,
+		func(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, func(), error) {
+			return db.NewWithTracer(ctx, cfg, tracer)
+		},
+	)
 	if err != nil {
 		return err
 	}
 	defer closePool()
 
-	opts.ReceiptRetentionDays = cfg.ConsentReceiptRetentionDays
+	opts.ReceiptRetentionDays, opts.Tracer = cfg.ConsentReceiptRetentionDays, tracer
 
 	return passRun(ctx, pool, os.Stdout, opts)
 }

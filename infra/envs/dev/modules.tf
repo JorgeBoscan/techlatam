@@ -1,9 +1,9 @@
-# modules.tf — five of the seven modules, wired with dev's values
+# modules.tf — six of the eight modules, wired with dev's values
 # (T037); "site" and "deploy-identity" live in modules_site.tf, split
 # out once this file reached NFR-008's 200-line ceiling.
 #
 # Fixed order, mirrored exactly in envs/prod (parity-check.sh enforces
-# it): data, auth, cost, api, ingest, site, deploy-identity. Every
+# it): data, auth, cost, api, ingest, slo, site, deploy-identity. Every
 # inter-module value below is a reference to another module's output —
 # never a literal duplicated in two places.
 
@@ -145,6 +145,9 @@ module "api" {
   ingest_function_arn  = module.ingest.function_arn
   ingest_function_name = module.ingest.function_name
 
+  # X-Ray active tracing on api and mcp (v1-34); off by default.
+  tracing_enabled = var.tracing_enabled
+
   access_log_retention_in_days = var.log_retention_in_days
   cors_allowed_origins         = ["https://${var.public_hostname}"]
 
@@ -194,12 +197,30 @@ module "ingest" {
   }
   # The cost module's alerts topic is reused: a failed run emails the maintainer.
   alarm_topic_arn = module.cost.topic_arn
+  tracing_enabled = var.tracing_enabled
+}
+
+# SLO filters, alarms and dashboard (v1-34): every resource is off by default.
+module "slo" {
+  source = "../../modules/slo"
+
+  name_prefix           = local.name_prefix
+  tags                  = local.tags
+  region                = var.aws_region
+  alarms_enabled        = var.slo_alarms_enabled
+  dashboard_enabled     = var.slo_dashboard_enabled
+  alarm_topic_arn       = module.cost.topic_arn
+  mcp_log_group_name    = module.api.mcp_log_group_name
+  ingest_log_group_name = module.ingest.log_group_name
+  ingest_max_duration_s = var.slo_ingest_max_duration_s
+  list_new_jobs_p95_ms  = var.slo_list_new_jobs_p95_ms
+  sources_failed_pct    = var.slo_sources_failed_pct
 }
 
 # "site" and "deploy-identity" are wired in modules_site.tf — split out
 # once this file reached NFR-008's 200-line ceiling (infra/modules/
 # README.md's Size section sanctions this move). Still the same fixed
-# order (data, auth, cost, api, ingest, site, deploy-identity): Terraform
+# order (data, auth, cost, api, ingest, slo, site, deploy-identity): Terraform
 # does not care which file a module call lives in, and
 # infra/envs/parity-check.sh concatenates both roots' *.tf files in the
 # same (alphabetical) order before comparing, so the split is identical

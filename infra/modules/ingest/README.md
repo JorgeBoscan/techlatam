@@ -168,13 +168,24 @@ deploy role and WP10's deploy workflow; `schedule_rule_name` /
 reference the schedule itself. No output carries a secret, a connection
 string, a host, or an `insecure_value` (C-006).
 
+## Tracing switch (v1-34)
+
+`tracing_enabled` (default false, pending the maintainer's approval, see
+`infra/COSTS.md`) sets the function's tracing mode to `Active`, sets the
+module-owned env var `TRACING_ENABLED` (so the Go tracer and the Lambda mode
+cannot desync) and adds an `xray:PutTraceSegments` / `xray:PutTelemetryRecords`
+statement to the role (resource `*`: X-Ray has no resource-level permission
+for them). Off, the mode is `PassThrough` and the statement does not exist.
+The `log_group_name` output feeds `infra/modules/slo`.
+
 ## Suppressed checkov findings
 
 `main.tf` carries `checkov:skip` comments, each with an inline reason and
 a review date, for findings that are either structural (no VPC, no DLQ —
-both forbidden by spec) or out of this mission's scope and budget (X-Ray
-tracing, a customer-managed KMS key for log/environment encryption,
-Lambda code signing). None of these are silently accepted: `checkov -d
+both forbidden by spec) or out of this mission's scope and budget (a
+customer-managed KMS key for log/environment encryption,
+Lambda code signing). `CKV_AWS_50` (X-Ray) is skipped because checkov cannot
+resolve the `tracing_enabled` switch. None of these are silently accepted: `checkov -d
 infra/modules/ingest --compact` reports zero `FAILED` checks, and every
 skip is listed in its `SKIPPED` output with the same reason.
 

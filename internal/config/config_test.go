@@ -1202,6 +1202,29 @@ func TestLoad_AdminSuggestLimitsDefaultAndAreBounded(t *testing.T) {
 	}
 }
 
+// --- Tracing switch (v1-34) ---
+
+func TestLoad_TracingEnabled(t *testing.T) {
+	for raw, want := range map[string]bool{"": false, "false": false, "true": true} {
+		m := validEnv()
+		if raw != "" {
+			m["TRACING_ENABLED"] = raw
+		}
+
+		cfg, err := load(getenvFrom(m), alwaysExists)
+		if err != nil || cfg.TracingEnabled != want {
+			t.Errorf("TRACING_ENABLED=%q: got %+v, %v; want %v", raw, cfg, err, want)
+		}
+	}
+
+	m := validEnv()
+	m["TRACING_ENABLED"] = "yes"
+
+	if _, err := load(getenvFrom(m), alwaysExists); err == nil || !strings.Contains(err.Error(), "TRACING_ENABLED") {
+		t.Errorf("TRACING_ENABLED=yes: load() = %v, want an error naming the key", err)
+	}
+}
+
 // --- OAuth for MCP clients (v0-23) ---
 
 func TestLoad_OAuthDefaultsAndValidation(t *testing.T) {

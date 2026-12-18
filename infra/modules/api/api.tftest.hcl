@@ -1615,3 +1615,51 @@ run "ingest_function_arn_refuses_a_wildcard" {
 
   expect_failures = [var.ingest_function_arn]
 }
+
+# --- Tracing switch (v1-34): off by default, on only by the one variable ----
+
+run "tracing_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_lambda_function.api.tracing_config[0].mode == "PassThrough" && aws_lambda_function.mcp.tracing_config[0].mode == "PassThrough"
+    error_message = "tracing must be PassThrough on api and mcp with the defaults."
+  }
+  assert {
+    condition     = aws_lambda_function.api.environment[0].variables["TRACING_ENABLED"] == "false" && aws_lambda_function.mcp.environment[0].variables["TRACING_ENABLED"] == "false"
+    error_message = "TRACING_ENABLED must be false on api and mcp with the defaults."
+  }
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.api.policy, "xray:") && !strcontains(aws_iam_role_policy.mcp.policy, "xray:")
+    error_message = "no X-Ray statement may exist with tracing off."
+  }
+  assert {
+    condition     = aws_lambda_function.airank.tracing_config == null || length(aws_lambda_function.airank.tracing_config) == 0
+    error_message = "airank is never traced in this mission."
+  }
+}
+
+run "tracing_on" {
+  command = plan
+
+  variables {
+    tracing_enabled = true
+  }
+
+  assert {
+    condition     = aws_lambda_function.api.tracing_config[0].mode == "Active" && aws_lambda_function.mcp.tracing_config[0].mode == "Active"
+    error_message = "tracing must be Active on api and mcp when switched on."
+  }
+  assert {
+    condition     = aws_lambda_function.api.environment[0].variables["TRACING_ENABLED"] == "true" && aws_lambda_function.mcp.environment[0].variables["TRACING_ENABLED"] == "true"
+    error_message = "TRACING_ENABLED must be true on api and mcp when switched on."
+  }
+  assert {
+    condition     = strcontains(aws_iam_role_policy.api.policy, "xray:PutTraceSegments") && strcontains(aws_iam_role_policy.mcp.policy, "xray:PutTelemetryRecords")
+    error_message = "both roles must be allowed to write traces when tracing is on."
+  }
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.airank.policy, "xray:") && !contains(keys(aws_lambda_function.airank.environment[0].variables), "TRACING_ENABLED")
+    error_message = "airank must get neither the X-Ray statement nor TRACING_ENABLED."
+  }
+}

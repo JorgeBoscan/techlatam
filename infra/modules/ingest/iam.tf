@@ -52,6 +52,13 @@ resource "aws_iam_role_policy" "ingest" {
         Action   = ["kms:Decrypt"]
         Resource = var.kms_key_arn
       }] : [],
+      # X-Ray needs "*" as the resource: it has no resource-level permissions for these two actions. Off means no statement.
+      var.tracing_enabled ? [{
+        Sid      = "WriteXRayTraces"
+        Effect   = "Allow"
+        Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+        Resource = "*"
+      }] : [],
     )
   })
 }

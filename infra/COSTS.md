@@ -1,7 +1,7 @@
 # infra/COSTS.md — expected recurring cost against the US$10 ceiling
 
 Built from the **merged** code: every resource type declared by the
-seven modules under `infra/modules/` and the two environment roots
+eight modules under `infra/modules/` and the two environment roots
 under `infra/envs/`, reconciled against `docs/ARCHITECTURE.md` §20.7's
 cost table. This doubles as the inventory `infra/RUNBOOK.md`'s
 plan-reading step points at ("nothing appears that is not in
@@ -23,7 +23,13 @@ The real hard stop lives entirely outside this repository — see
 | CloudWatch Logs (6 log groups per environment: `api`, `mcp`, `airank`, gateway access log, `ingest`, `sitestats`) | ~$0–0.50/month | Retention set explicitly everywhere (14 days dev, 30 days prod) — see "Cost cliffs" below for why this is not a rounding detail. |
 | API Gateway (HTTP API, one per environment) | ~$0.05–0.20/month | HTTP API, not REST (research R3): ~US$1.00/million requests against ~US$3.50 for REST, at v0 traffic this stays in the lower part of the range. |
 | EventBridge (two scheduled rules, `ingest`'s and `sitestats`' triggers) | $0 (always-free tier) | |
-| CloudWatch alarms (two per environment: ingest and sitestats `Errors`) | $0 expected (first 10 standard alarms are free) | Notifies the cost module's existing SNS topic; no new topic. |
+| CloudWatch alarms (two per environment: ingest and sitestats `Errors`; three more per environment behind `slo_alarms_enabled`, see the v1-34 rows above) | $0 expected (first 10 standard alarms are free) | Notifies the cost module's existing SNS topic; no new topic. |
+| X-Ray traces (v1-34; `tracing_enabled`, **switched off by default, pending the maintainer's approval**) | $0 expected | 100,000 traces recorded a month are free, then US$5 per million; a traced MCP call or ingest run is one trace each, far under 100,000 at today's volume. Lambda active tracing itself has no other charge. |
+| CloudWatch log metric filters (v1-34; `slo_alarms_enabled`, **off by default, pending the maintainer's approval**) | $0 | Filters are free. Three per environment. |
+| CloudWatch custom metrics from those filters (v1-34; same switch, **pending the maintainer's approval**) | $0 expected | 3 per environment, 6 if dev and prod share an account. The first 10 custom metrics in an account are free, then US$0.30 each a month (worst case US$1.80 if the free ones are already used). |
+| CloudWatch alarms for the three SLOs (v1-34; same switch, **pending the maintainer's approval**) | $0 expected | 3 per environment on top of the account's 2 (ingest and sitestats `Errors`), so each environment reaches exactly 5 and both together exactly 10, the free count. Each alarm past 10 is US$0.10 a month (worst case US$0.60 for 6 if the 10 are already used). They notify the existing alerts topic; no new topic. |
+| CloudWatch dashboards (v1-34; `slo_dashboard_enabled`, its own switch, **off by default, pending the maintainer's approval**) | $0 expected | 1 per environment. The first 3 dashboards in an account are free, then US$3 a month each (worst case US$6 for 2). |
+| Extra log ingestion (v1-34) | ~$0 | One line per MCP call and one per ingest run: negligible inside the 5 GB free ingestion a month. |
 | S3 (one site bucket per environment) | ~$0–0.20/month | Storage and requests for a small static export; versioning on, SSE-S3 on (both near-free at this size). |
 | S3 site-log bucket (one per environment, v1-24) | ~$0.01/month at 10k requests a day, under $1/month at 1M a day | Raw CloudFront logs (standard logging v2, delivery itself is free), SSE-S3, every object expired after 3 days. S3 storage $0.023/GB-month, PUT $0.005 per 1,000, GET $0.0004 per 1,000; lifecycle expiry is free. Approved by the maintainer 2026-12-16 (gate 1). |
 | Lambda `sitestats` + EventBridge rule + `Errors` alarm (one each per environment, v1-24) | $0 (inside the always-free tier) | One daily run on arm64, 256 MB, 120 s, reading the day's log files from the log bucket. Its log group follows the same retention as the other functions. Approved with gate 1, 2026-12-16. |
@@ -59,6 +65,12 @@ This matches `docs/ARCHITECTURE.md` §20.7's own ~US$2–6/month estimate. The s
 The service sends no email (since 1.4.1), so the Terraform declares no SES
 resource and none is planned.
 
+## Tracing and SLO resources (v1-34): pending the maintainer's approval
+
+Everything in this section is **switched off by default** (`tracing_enabled`, `slo_alarms_enabled`, `slo_dashboard_enabled` in each environment root) and is **pending the maintainer's approval**; with every switch off the new cost is US$0. With every switch on at today's volume the expected cost is US$0 (free tiers). If the free tiers are already used by other things in the account, the worst case is about **US$1.80** (6 custom metrics) **+ US$0.60** (6 alarms) **+ US$6** (2 dashboards) = **about US$8.40 a month**, almost all of it dashboards. Dropping the dev dashboard (`slo_dashboard_enabled` false in dev) leaves about **US$5.40**. Alarms and dashboards have separate switches so the dashboards can stay off while the alarms run.
+
+The Lambda functions send trace segments to the X-Ray daemon that Lambda runs beside them, over UDP on the function's own loopback address (`AWS_XRAY_DAEMON_ADDRESS`). This is a new kind of outbound traffic, not to a host a request or a token can name. It is **pending the maintainer's approval** as a possible ninth outbound exception in `AGENTS.md`, which this mission does not edit.
+
 ## What was deliberately not added, and the cost each exclusion avoided
 
 | Excluded | Avoided cost | Where decided |
@@ -69,7 +81,7 @@ resource and none is planned.
 | A DynamoDB lock table | a small but nonzero per-request cost | Terraform's native S3 lock file (`use_lockfile = true`, research R8) replaces it entirely — no lock table exists anywhere in this mission |
 | A container registry (ECR) | storage + data transfer | Lambda packaging uses a zip artifact via the custom `provided.al2023` runtime, not a container image (research R4) |
 | Customer-managed KMS keys (SNS topic encryption, Lambda environment/log encryption) | a per-key monthly charge | The alerts SNS topic is not encrypted (alert text only; `alias/aws/sns` would block Budgets/CloudWatch publishing — maintainer, 2026-12-05); `infra/modules/api/README.md` and `infra/modules/ingest/README.md` both suppress the customer-managed-KMS checkov findings with a dated reason |
-| X-Ray tracing | a per-trace charge past the free tier | Suppressed with a dated `checkov:skip` reason in `infra/modules/api` and `infra/modules/ingest` |
+| X-Ray tracing on by default | a per-trace charge past the free tier (US$5 per million after 100,000 a month) | v1-34 adds it behind `tracing_enabled`, off by default and pending the maintainer's approval; the `checkov:skip` in `infra/modules/api` and `infra/modules/ingest` says so |
 | Lambda code signing | needs a Code Signing Config and a signing profile, neither free to operate at scale | Same suppression pattern, same two modules |
 
 ## Cost cliffs that are not a monthly rate

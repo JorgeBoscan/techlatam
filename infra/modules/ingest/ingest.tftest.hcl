@@ -345,3 +345,43 @@ run "no_retries_and_errors_alarm" {
     error_message = "the alarm must notify exactly the topic it is given"
   }
 }
+
+# --- Tracing switch (v1-34): off by default, on only by the one variable ----
+
+run "tracing_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_lambda_function.ingest.tracing_config[0].mode == "PassThrough"
+    error_message = "tracing must be PassThrough with the default."
+  }
+  assert {
+    condition     = aws_lambda_function.ingest.environment[0].variables["TRACING_ENABLED"] == "false"
+    error_message = "TRACING_ENABLED must be false with the default."
+  }
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.ingest.policy, "xray:")
+    error_message = "no X-Ray statement may exist with tracing off."
+  }
+}
+
+run "tracing_on" {
+  command = plan
+
+  variables {
+    tracing_enabled = true
+  }
+
+  assert {
+    condition     = aws_lambda_function.ingest.tracing_config[0].mode == "Active"
+    error_message = "tracing must be Active when switched on."
+  }
+  assert {
+    condition     = aws_lambda_function.ingest.environment[0].variables["TRACING_ENABLED"] == "true"
+    error_message = "TRACING_ENABLED must be true when switched on."
+  }
+  assert {
+    condition     = strcontains(aws_iam_role_policy.ingest.policy, "xray:PutTraceSegments") && strcontains(aws_iam_role_policy.ingest.policy, "xray:PutTelemetryRecords")
+    error_message = "the role must be allowed to write traces when tracing is on."
+  }
+}

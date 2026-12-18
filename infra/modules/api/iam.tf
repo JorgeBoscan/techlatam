@@ -17,6 +17,13 @@ locals {
   # Identical in every AWS account for every Lambda execution role; this
   # is boilerplate, not a permission, so sharing it between the two roles
   # below is not the same as sharing a role.
+  xray_statement = {
+    Sid      = "WriteXRayTraces"
+    Effect   = "Allow"
+    Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+    Resource = "*"
+  }
+
   lambda_assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -89,6 +96,8 @@ resource "aws_iam_role_policy" "api" {
         Action   = ["kms:Decrypt"]
         Resource = var.api_kms_key_arn
       }] : [],
+      # X-Ray needs "*" as the resource: it has no resource-level permissions for these two actions. Off means no statement.
+      var.tracing_enabled ? [local.xray_statement] : [],
     )
   })
 }
@@ -133,6 +142,8 @@ resource "aws_iam_role_policy" "mcp" {
         Action   = ["kms:Decrypt"]
         Resource = var.mcp_kms_key_arn
       }] : [],
+      # X-Ray needs "*" as the resource: it has no resource-level permissions for these two actions. Off means no statement.
+      var.tracing_enabled ? [local.xray_statement] : [],
     )
   })
 }

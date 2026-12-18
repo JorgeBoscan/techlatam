@@ -311,6 +311,10 @@ var settings = []setting{
 	}},
 	{"BLOBSTORE_DIR", true, func(v *validator, c *Config, k string) { c.BlobstoreDir = v.value(k) }},
 	{"LOG_LEVEL", true, func(v *validator, c *Config, k string) { c.LogLevel = v.enum(k, validLogLevels) }},
+	// Tracing (v1-34): off unless "true"; the exporter also needs the Lambda's X-Ray daemon address.
+	{"TRACING_ENABLED", false, func(v *validator, c *Config, k string) {
+		c.TracingEnabled = v.enum(k, []string{"true", "false"}) == "true"
+	}},
 	// Profile limits (ARCHITECTURE §5). Not required by default: only the API names them.
 	{
 		keyProfileCVCooldownDays,
@@ -415,6 +419,7 @@ type Config struct {
 	AIMonthlyBudgetUSD   float64
 	BlobstoreDir         string
 	LogLevel             string
+	TracingEnabled       bool
 
 	// ProfileCVCooldownDays is how long a CV-part change blocks the next one; ProfileCorrectionWindowHours is the
 	// time after a change in which it can still be corrected. Zero when the program did not require them.

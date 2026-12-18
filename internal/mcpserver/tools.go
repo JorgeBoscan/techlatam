@@ -17,6 +17,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
 	"github.com/JorgeBoscan/techlatam/internal/match"
+	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/reports"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
@@ -56,6 +57,16 @@ const (
 	maxSummaryRunes  = 500
 	maxLocationRunes = 200
 )
+
+// The outcomes of a tool call, in the span and in the "mcp tool call" line the SLO reads.
+const (
+	outcomeOK        = "ok"
+	outcomeToolError = "tool_error" // a failure result: sign-in, arguments or a message the model is told
+	outcomeError     = "error"      // an unexpected error from the tool's own logic
+)
+
+// errToolFailed marks a tool span as failed; the error's own text is never read.
+var errToolFailed = errors.New("tool failed")
 
 // addJobFieldMessage is the static text of each add_job field refusal; the field is named after it.
 var addJobFieldMessage = map[string]string{
@@ -108,6 +119,8 @@ type Services struct {
 	Schemas    *schema.Validator
 	// UserLocale reads an account's stored language (en, es or pt) for the profile_from_cv prompt. Nil means English.
 	UserLocale func(ctx context.Context, userID uuid.UUID) (string, error)
+	// Tracer makes one span per tool call. Nil is no tracing.
+	Tracer tracing.Tracer
 }
 
 // tools holds the services for the handlers.
@@ -302,41 +315,68 @@ func advertisedSchema(name string) (json.RawMessage, error) {
 	return json.Marshal(merged)
 }
 
-// wrap turns a handler into a tool handler: it identifies the caller, checks the arguments against the
-// tool's input schema, and turns the answer, or a failure, into a tool result. A failure is a tool error, not
-// a protocol error, and its message is static: nothing the caller or a job contains goes into it.
+// wrap turns a handler into a tool handler: one span and one "mcp tool call" log line (tool, outcome, duration in
+// milliseconds: the measurement of the list_new_jobs latency objective) around call.
 func (t *tools) wrap(name string, run handler) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		id, ok := auth.FromContext(ctx)
-		if !ok || id.Status != auth.StatusActive {
-			return failure("Sign in with a personal access token."), nil
+		var tracer tracing.Tracer = tracing.Noop{}
+		if t.svc.Tracer != nil {
+			tracer = t.svc.Tracer
 		}
 
-		args := req.Params.Arguments
-		if len(args) == 0 {
-			args = json.RawMessage("{}")
+		start := time.Now()
+		ctx, span := tracer.Start(ctx, name, tracing.Attr{Key: tracing.KeyTool, Value: name})
+		res, outcome := t.call(ctx, req, name, run)
+
+		var spanErr error
+		if outcome == outcomeError {
+			spanErr = errToolFailed
 		}
 
-		if name != ToolSetProfile { // the profile service validates a profile itself and names the fields
-			if msg := t.checkArgs(name, args); msg != "" {
-				return failure(msg), nil
-			}
-		}
+		span.SetAttr(tracing.Attr{Key: tracing.KeyOutcome, Value: outcome})
+		span.End(spanErr)
+		slog.InfoContext(ctx, "mcp tool call", "tool", name, "outcome", outcome,
+			"duration_ms", time.Since(start).Milliseconds())
 
-		out, err := run(ctx, id.UserID, args)
-		if err != nil {
-			var te *toolError
-			if errors.As(err, &te) {
-				return failure(te.msg), nil
-			}
-
-			slog.ErrorContext(ctx, "mcp tool failed", "tool", name, "err", err)
-
-			return failure(genericMessage), nil
-		}
-
-		return success(out), nil
+		return res, nil
 	}
+}
+
+// call identifies the caller, checks the arguments against the tool's input schema, and turns the answer, or a
+// failure, into a tool result and its outcome. A failure is a tool error, not a protocol error, and its message is
+// static: nothing the caller or a job contains goes into it.
+func (t *tools) call(
+	ctx context.Context, req *mcp.CallToolRequest, name string, run handler,
+) (*mcp.CallToolResult, string) {
+	id, ok := auth.FromContext(ctx)
+	if !ok || id.Status != auth.StatusActive {
+		return failure("Sign in with a personal access token."), outcomeToolError
+	}
+
+	args := req.Params.Arguments
+	if len(args) == 0 {
+		args = json.RawMessage("{}")
+	}
+
+	if name != ToolSetProfile { // the profile service validates a profile itself and names the fields
+		if msg := t.checkArgs(name, args); msg != "" {
+			return failure(msg), outcomeToolError
+		}
+	}
+
+	out, err := run(ctx, id.UserID, args)
+	if err != nil {
+		var te *toolError
+		if errors.As(err, &te) {
+			return failure(te.msg), outcomeToolError
+		}
+
+		slog.ErrorContext(ctx, "mcp tool failed", "tool", name, "err", err)
+
+		return failure(genericMessage), outcomeError
+	}
+
+	return success(out), outcomeOK
 }
 
 // checkArgs validates args against the tool's input schema and returns a message naming the failing fields

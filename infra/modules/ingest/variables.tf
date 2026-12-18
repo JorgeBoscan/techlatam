@@ -88,3 +88,9 @@ variable "alarm_topic_arn" {
   type        = string
   description = "SNS topic ARN the Errors alarm notifies when an ingest invocation fails (the cost module's alerts topic, reused: no new topic). The topic must let cloudwatch.amazonaws.com publish."
 }
+
+variable "tracing_enabled" {
+  type        = bool
+  description = "Switches X-Ray active tracing on the ingest function: Lambda tracing mode Active, TRACING_ENABLED=true, and the xray:Put* statement on its role. Default false: traces beyond 100,000 a month are US$5 per million, expected US$0, pending the maintainer's approval (infra/COSTS.md)."
+  default     = false
+}

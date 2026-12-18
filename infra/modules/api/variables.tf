@@ -191,3 +191,9 @@ variable "ingest_function_name" {
     error_message = "ingest_function_name must be a Lambda function name."
   }
 }
+
+variable "tracing_enabled" {
+  type        = bool
+  description = "Switches X-Ray active tracing on the api and mcp functions (not airank): Lambda tracing mode Active, TRACING_ENABLED=true, and the xray:Put* statement on the two roles. Default false: traces beyond 100,000 a month are US$5 per million, expected US$0, pending the maintainer's approval (infra/COSTS.md)."
+  default     = false
+}

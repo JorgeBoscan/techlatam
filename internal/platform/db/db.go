@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 )
 
 // Explicit defaults, deliberately not inherited from the driver, so a
@@ -29,6 +30,11 @@ const (
 // they do not wrap the driver's own error, because that text can echo the
 // address back (C-010). The cost is a less detailed message.
 func New(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, func(), error) {
+	return NewWithTracer(ctx, cfg, tracing.Noop{})
+}
+
+// NewWithTracer is New with one span per query on t (tracer.go). A nil or Noop tracer hooks nothing into the driver.
+func NewWithTracer(ctx context.Context, cfg *config.Config, t tracing.Tracer) (*pgxpool.Pool, func(), error) {
 	if config.AmbiguousDatabaseAddress(cfg.DatabaseURL) {
 		return nil, nil, errors.New("db: the database address is ambiguous")
 	}
@@ -39,6 +45,10 @@ func New(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, func(), error)
 	poolCfg.MaxConns = defaultMaxConns
 	poolCfg.MaxConnLifetime = defaultMaxConnLifetime
 	poolCfg.ConnConfig.ConnectTimeout = defaultConnectTimeout
+
+	if _, off := t.(tracing.Noop); t != nil && !off {
+		poolCfg.ConnConfig.Tracer = queryTracer{t: t}
+	}
 
 	connectCtx, cancel := context.WithTimeout(ctx, defaultConnectTimeout)
 	defer cancel()
