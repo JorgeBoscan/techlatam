@@ -1,0 +1,12 @@
+# How far a metric may fall below the newest evals/*.json on main before `make eval-gate` fails.
+# Families match the last segment of the metric's path; `default` covers any other. unknown_share is the one metric
+# where higher is worse. Every value is 0 because the eval is deterministic: any move in a number is a change in the
+# rules. To accept a deliberate drop, raise the tolerance here in the same PR and say why in docs/DECISIONS.md.
+default: 0
+families:
+  accuracy: 0
+  unknown_share: 0
+  precision: 0
+  recall: 0
+  p_at_10: 0
+  ndcg_at_10: 0

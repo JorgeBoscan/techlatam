@@ -1,0 +1,81 @@
+{
+  "title": "Quality: how well our rules read jobs",
+  "description": "The committed quality numbers of every techlatam release: parser, eligibility and ranking, with the change since the previous release. Invented test jobs, regressions only.",
+  "breadcrumb": "Quality",
+  "heading": "Quality numbers",
+  "intro": "How well our rules read jobs, release by release: what the parser extracts, who can apply, and how the ranking orders results.",
+  "note": "Every test job is invented; these numbers show regressions between releases, not real-world accuracy.",
+  "groups": {
+    "parser": {
+      "heading": "Parser",
+      "note": "Per field: accuracy, and the share left unknown (lower is better)."
+    },
+    "eligibility": {
+      "heading": "Eligibility",
+      "note": "Country accuracy, and precision and recall per region."
+    },
+    "ranking": {
+      "heading": "Ranking",
+      "note": "Per test profile: precision at 10 and NDCG at 10."
+    }
+  },
+  "columns": {
+    "name": "Metric",
+    "current": "Current",
+    "change": "Change",
+    "history": "History"
+  },
+  "metrics": {
+    "accuracy": "accuracy",
+    "unknown_share": "unknown share",
+    "precision": "precision",
+    "recall": "recall",
+    "p_at_10": "precision at 10",
+    "ndcg_at_10": "NDCG at 10"
+  },
+  "fields": {
+    "work_mode": "Work mode",
+    "seniority": "Seniority",
+    "salary": "Salary",
+    "red_flags": "Red flags",
+    "skills": "Required skills",
+    "skills_nice_to_have": "Nice-to-have skills",
+    "skill_years": "Years per skill",
+    "languages": "Languages",
+    "hiring_model": "Hiring model",
+    "employment_type": "Employment type",
+    "tz_window": "Time-zone window",
+    "authorization_required": "Work authorization",
+    "country": "Country eligibility"
+  },
+  "regions": {
+    "Centroamérica": "Central America",
+    "LATAM": "LATAM",
+    "Sudamérica": "South America",
+    "caribbean": "Caribbean",
+    "worldwide": "Worldwide"
+  },
+  "personas": {
+    "data_engineer_co": "Data engineer, Colombia",
+    "designer_br": "Designer, Brazil",
+    "engineer_cl": "Engineer, Chile",
+    "sales_mx": "Sales, Mexico"
+  },
+  "change": {
+    "better": "Better",
+    "worse": "Worse",
+    "same": "No change",
+    "none": "No earlier release",
+    "points": "{value} pts"
+  },
+  "history": {
+    "label": "{name}, {metric}: {points}, through {version}"
+  },
+  "measured": "Measured from the committed sample data in release {version}. Reproduce with {command}.",
+  "releases": {
+    "heading": "Releases",
+    "label": "Releases measured, oldest first"
+  },
+  "method": "How the numbers are measured (README on GitHub)",
+  "coverageLink": "How accurately we read these jobs: the quality numbers"
+}

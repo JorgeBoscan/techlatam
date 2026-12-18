@@ -16,6 +16,7 @@ import enOauth from "@/locales/en/oauth.json";
 import enOnboarding from "@/locales/en/onboarding.json";
 import enPause from "@/locales/en/pause.json";
 import enPrivacy from "@/locales/en/privacy.json";
+import enQuality from "@/locales/en/quality.json";
 import enSettings from "@/locales/en/settings.json";
 import enToday from "@/locales/en/today.json";
 import enUi from "@/locales/en/ui.json";
@@ -37,6 +38,7 @@ import esOauth from "@/locales/es/oauth.json";
 import esOnboarding from "@/locales/es/onboarding.json";
 import esPause from "@/locales/es/pause.json";
 import esPrivacy from "@/locales/es/privacy.json";
+import esQuality from "@/locales/es/quality.json";
 import esSettings from "@/locales/es/settings.json";
 import esToday from "@/locales/es/today.json";
 import esUi from "@/locales/es/ui.json";
@@ -58,6 +60,7 @@ import ptOauth from "@/locales/pt/oauth.json";
 import ptOnboarding from "@/locales/pt/onboarding.json";
 import ptPause from "@/locales/pt/pause.json";
 import ptPrivacy from "@/locales/pt/privacy.json";
+import ptQuality from "@/locales/pt/quality.json";
 import ptSettings from "@/locales/pt/settings.json";
 import ptToday from "@/locales/pt/today.json";
 import ptUi from "@/locales/pt/ui.json";
@@ -100,6 +103,7 @@ const dictionaries = {
     onboarding: enOnboarding,
     pause: enPause,
     privacy: enPrivacy,
+    quality: enQuality,
     settings: enSettings,
     today: enToday,
     ui: enUi,
@@ -123,6 +127,7 @@ const dictionaries = {
     onboarding: esOnboarding,
     pause: esPause,
     privacy: esPrivacy,
+    quality: esQuality,
     settings: esSettings,
     today: esToday,
     ui: esUi,
@@ -146,6 +151,7 @@ const dictionaries = {
     onboarding: ptOnboarding,
     pause: ptPause,
     privacy: ptPrivacy,
+    quality: ptQuality,
     settings: ptSettings,
     today: ptToday,
     ui: ptUi,

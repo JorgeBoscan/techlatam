@@ -21,8 +21,10 @@ Instructions for coding agents working on **techlatam**: an MCP-first job feed f
 | `make fmt` | Applies the formatters |
 | `make generate` | Regenerates code from `/api/openapi.yaml` and `/schemas` (oapi-codegen, openapi-typescript, sqlc) |
 | `make e2e` | Playwright end-to-end tests |
+| `make eval` | Writes `evals/<VERSION>.json` and the README quality section; run it when parsing, eligibility or ranking numbers change, and commit the result |
+| `make eval-gate` | Fails when a quality number is worse than in the newest `evals/*.json` on `BASE_REF` (default `main`) or the committed file or README section is stale; accept a deliberate drop by raising the tolerance in `evals/tolerances.yaml` in the same PR |
 
-Run `make fmt`, `make lint` and `make test` before every commit.
+Run `make fmt`, `make lint` and `make test` before every commit, and `make eval-gate` when you change a parsing, eligibility or ranking rule or its sample data.
 
 - A fresh clone needs `npm ci` in `web/` before `make lint` or `make test`.
 - The Makefile includes and exports `.env`, so a `TEST_DATABASE_URL` set there overrides one exported in your shell; put the per-worktree value in the worktree's `.env`.

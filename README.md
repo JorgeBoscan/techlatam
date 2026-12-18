@@ -13,6 +13,45 @@ techlatam collects open jobs at tech companies (all roles: engineering, product,
 - **Private by design:** no CV files or contact details stored; no trackers, no third-party scripts.
 - **Never auto-applies:** techlatam helps you apply; you send every application yourself.
 
+## Quality numbers
+How well the rules read a fixed set of invented jobs, release by release. The same numbers are on the website at [/en/quality](https://techlatam.dev/en/quality). `make eval` writes this section and `evals/<version>.json`; `make eval-gate` fails a PR when a number gets worse than on `main` (tolerances in `evals/tolerances.yaml`).
+
+<!-- quality:start -->
+Release 1.12.0, change in points since 1.11.0. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
+
+| Parser field | Accuracy | Unknown share |
+|---|---|---|
+| employment_type | 100.0% (=) | 88.9% (+0.7) |
+| hiring_model | 100.0% (=) | 85.2% (+0.9) |
+| languages | 100.0% (=) | 90.7% (+0.5) |
+| red_flags | 100.0% (=) | n/a |
+| salary | 100.0% (=) | 96.3% (+0.2) |
+| seniority | 96.3% (+0.2) | 75.9% (+1.4) |
+| skill_years | 100.0% (=) | 0.0% (=) |
+| skills | 100.0% (=) | 77.8% (+1.3) |
+| skills_nice_to_have | 100.0% (=) | 88.9% (+0.7) |
+| work_mode | 100.0% (=) | 55.6% (−3.3) |
+| authorization_required | 100.0% (=) | 94.4% (+0.3) |
+| tz_window | 100.0% (=) | 92.6% (+0.4) |
+
+| Region | Precision | Recall |
+|---|---|---|
+| Centroamérica | 100.0% (=) | 100.0% (=) |
+| LATAM | 100.0% (=) | 100.0% (=) |
+| Sudamérica | 100.0% (=) | 100.0% (=) |
+| caribbean | 100.0% | 100.0% |
+| worldwide | 100.0% (=) | 100.0% (=) |
+
+| Persona | P@10 | NDCG@10 |
+|---|---|---|
+| data_engineer_co | 70.0% (=) | 79.7% (=) |
+| designer_br | 70.0% (=) | 74.7% (=) |
+| engineer_cl | 70.0% (=) | 76.2% (=) |
+| sales_mx | 70.0% (=) | 83.9% (=) |
+
+Country accuracy: 100.0% (=)
+<!-- quality:end -->
+
 ## Connect your AI (hosted)
 1. Sign in at [techlatam.dev](https://techlatam.dev) and fill in your profile.
 2. Open **Connect your AI** and create a personal access token. It is shown once; copy it.

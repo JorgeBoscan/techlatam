@@ -26,7 +26,7 @@ type Report struct {
 	Restricted      Restricted    `json:"restricted"`
 	Regions         []RegionStats `json:"regions"`
 	Speed           *Speed        `json:"speed,omitempty"`
-	// Ranking is P@10 and NDCG@10 per persona against the frozen labels. Reported, never enforced.
+	// Ranking is P@10 and NDCG@10 per persona against the frozen labels. Gated against main by internal/eval/gate.
 	Ranking map[string]PersonaRanking `json:"ranking,omitempty"`
 }
 

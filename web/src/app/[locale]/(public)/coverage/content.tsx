@@ -31,6 +31,12 @@ function Header({
       <h1 className={pageTitleClass(40)}>{t(locale, "coverage", "heading")}</h1>
       <p className="m-0 text-[17px] leading-[1.6] text-muted">{t(locale, "coverage", "intro")}</p>
       <p className="m-0 text-[13px] leading-[1.6] text-muted">{updated}</p>
+      <a
+        href={`${localePath(locale)}/quality`}
+        className="inline-flex min-h-11 items-center self-start text-[14px] text-accent-text underline"
+      >
+        {t(locale, "quality", "coverageLink")}
+      </a>
     </header>
   );
 }

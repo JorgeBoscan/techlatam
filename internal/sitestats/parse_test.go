@@ -63,7 +63,7 @@ func TestPageGroup(t *testing.T) {
 		"/": "landing", "/en": "landing", "/en/": "landing", "/es/index.html": "landing", "/index.html": "landing",
 		"/en/countries": "country", "/es/country/co": "country", "/es/empleos-tecnologia/colombia": "country",
 		"/en/tech-jobs/brazil/": "country", "/pt/vagas-tecnologia/brasil": "country",
-		"/en/sources/": "sources", "/pt/coverage": "coverage", "/es/faq.html": "faq",
+		"/en/sources/": "sources", "/pt/coverage": "coverage", "/es/quality": "quality", "/es/faq.html": "faq",
 		"/en/privacy": "legal", "/en/terms": "legal", "/en/legal/notice": "legal",
 		"/en/how-it-works": "how_it_works", "/es/sign-in": "sign_in",
 		"/en/jobs": "other", "/en/admin/users": "other", "/zz/faq": "other", "/EN/FAQ": "faq",

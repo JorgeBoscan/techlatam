@@ -2,7 +2,8 @@
 // share, per-region precision and recall, country accuracy and the time to read one job. It writes JSON that holds
 // no job text. The numbers show regressions between rule versions, not real-world accuracy (spec FR-018).
 //
-// Usage: go run ./internal/eval -data ./data-sample [-out .eval/latest.json] (-out defaults to that path;
+// Usage: go run ./internal/eval -data ./data-sample [-out .eval/latest.json] [-release evals/<version>.json]
+// [-readme README.md -evals evals] (-out defaults to that path;
 // the data folder is read as an fs.FS; the same code reads a settings set's files in memory)
 package main
 
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/JorgeBoscan/techlatam/internal/eval/quality"
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 )
@@ -38,6 +40,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	data := flags.String("data", "", "folder with the data files (required)")
 	out := flags.String("out", defaultOut, "file for the JSON report")
+	release := flags.String("release", "", "also write the release file here (no speed; empty means off)")
+	readme := flags.String("readme", "", "README to regenerate the quality section in, from the files in -evals")
+	evals := flags.String("evals", "evals", "folder with the release files, for -readme")
 	if err := flags.Parse(args); err != nil {
 		return exitBadStart
 	}
@@ -50,7 +55,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "eval:", err)
 		return exitBadStart
 	}
-	if err := writeReport(*out, rep); err != nil {
+	if err := writeOutputs(rep, *out, *release, *readme, *evals); err != nil {
 		_, _ = fmt.Fprintln(stderr, "eval:", err)
 		return exitBadStart
 	}
@@ -89,15 +94,57 @@ func measure(data fs.FS) (Report, error) {
 	return rep, nil
 }
 
+// writeOutputs writes the full report, then the release file and the README section when they were asked for. The
+// README is built from the release files, so the new one is written first.
+func writeOutputs(rep Report, out, release, readme, evals string) error {
+	if err := writeReport(out, rep); err != nil {
+		return err
+	}
+	if release != "" {
+		if err := writeRelease(release, rep); err != nil {
+			return err
+		}
+	}
+	if readme != "" {
+		return quality.Write(readme, evals)
+	}
+	return nil
+}
+
 func writeReport(path string, rep Report) error {
+	body, err := encodeReport(rep)
+	if err != nil {
+		return err
+	}
+	return writeFile(path, body)
+}
+
+// encodeReport is the one encoding of a report, for the full report and the release file alike: two-space indent,
+// a trailing newline, map keys sorted by encoding/json.
+func encodeReport(rep Report) ([]byte, error) {
 	body, err := json.MarshalIndent(rep, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode report: %w", err)
+		return nil, fmt.Errorf("encode report: %w", err)
 	}
+	return append(body, '\n'), nil
+}
+
+// writeRelease writes the committed evals/<version>.json: the same report without the speed, which is wall-clock
+// time and would change on every run.
+func writeRelease(path string, rep Report) error {
+	rep.Speed = nil
+	body, err := encodeReport(rep)
+	if err != nil {
+		return err
+	}
+	return writeFile(path, body)
+}
+
+func writeFile(path string, body []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return fmt.Errorf("write report: %w", err)
 	}
-	if err := os.WriteFile(path, append(body, '\n'), 0o600); err != nil {
+	if err := os.WriteFile(path, body, 0o600); err != nil {
 		return fmt.Errorf("write report: %w", err)
 	}
 	return nil

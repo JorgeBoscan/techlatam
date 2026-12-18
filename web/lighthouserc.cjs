@@ -9,7 +9,12 @@ module.exports = {
     collect: {
       startServerCommand: `node e2e/checks/static-server.ts out ${port}`,
       startServerReadyPattern: "serving",
-      url: [`${base}/en.html`, `${base}/en/countries.html`, `${base}/en/tech-jobs/mexico.html`],
+      url: [
+        `${base}/en.html`,
+        `${base}/en/countries.html`,
+        `${base}/en/quality.html`,
+        `${base}/en/tech-jobs/mexico.html`,
+      ],
       numberOfRuns: 3,
     },
     assert: {

@@ -14,7 +14,7 @@ endif
 # Go test binaries `make test` runs at once (go test -p). Why this number: DECISIONS, v0-32.
 GO_TEST_PARALLEL ?= 8
 
-.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse eval-live ingest spec-kitty-patch
+.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp e2e lighthouse eval eval-gate eval-live ingest spec-kitty-patch
 
 help: ## List every target with its one-line description
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -88,11 +88,26 @@ test: ## Reset the test databases, then run Go (-race), integration and website 
 
 # The eval reads the committed sample folder explicitly (-data ./data-sample, read through os.DirFS), not a data
 # folder setting: no program has one any more, and the sample is the invented data.
-eval: ## Run the parser, eligibility and ranking evals; write results as JSON
+eval: ## Run the parser, eligibility and ranking evals; write results as JSON, evals/<VERSION>.json and the README section
 	@mkdir -p .eval
 	@if go list ./internal/eval/... >/dev/null 2>&1; then \
-		go run ./internal/eval -data ./data-sample -out .eval/latest.json; \
+		go run ./internal/eval -data ./data-sample -out .eval/latest.json -release evals/$(shell cat VERSION).json \
+			-readme README.md -evals evals; \
 	else echo "skip: no evals yet (fixtures arrive with the parser and ranking work)"; fi
+
+# Fails when a metric is worse than in the newest evals/*.json on BASE_REF by more than evals/tolerances.yaml allows,
+# or when evals/<VERSION>.json or the README quality section is not what a fresh `make eval` writes. It writes nothing
+# under evals/ or README.md. A deliberate drop is accepted by raising the tolerance in the same PR.
+BASE_REF ?= main
+eval-gate: ## Compare a fresh eval with the newest release file on BASE_REF (default main); exit 1 on a regression or a stale file
+	@git rev-parse --verify --quiet "$(BASE_REF)^{commit}" >/dev/null || { echo "eval-gate: BASE_REF '$(BASE_REF)' is not a commit (fetch it, or pass BASE_REF=<ref>)" >&2; exit 2; }
+	@mkdir -p .eval
+	@go run ./internal/eval -data ./data-sample -out .eval/gate-full.json -release .eval/gate-head.json
+	@file=$$(git ls-tree --name-only $(BASE_REF) evals/ | grep -E '^evals/[0-9]+\.[0-9]+\.[0-9]+\.json$$' | sort -V | tail -n 1); \
+	base=""; \
+	if [ -n "$$file" ]; then git show "$(BASE_REF):$$file" > .eval/gate-base.json && base="-base .eval/gate-base.json"; fi; \
+	go run ./internal/eval/gate -head .eval/gate-head.json $$base -ref $(BASE_REF) -tolerances evals/tolerances.yaml \
+		-release evals/$(shell cat VERSION).json -readme README.md -evals evals
 
 # Calls the paid provider (never in CI): needs AI_PROVIDER_API_KEY in the environment and stops before BUDGET_USD.
 # The model answers are always recorded to .eval/recorded-<date>/ (git-ignored; answers only, no key or headers) so a run

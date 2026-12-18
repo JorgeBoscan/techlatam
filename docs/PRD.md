@@ -421,10 +421,10 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
   - items 6, 7 and 8;
   - company management (the F11 Sources page is built).
 8. **Published quality numbers and a regression gate.** Every release publishes how well the parser, eligibility and ranking actually work, measured from `/data-sample` so anyone can reproduce them, and a pull request that makes any of them worse is blocked.
-   - **AC:** `make eval` writes one JSON file per release with parser accuracy and `unknown` share per field, eligibility precision and recall per region, and ranking precision@10 and NDCG@10 per persona (ARCHITECTURE §18.2).
-   - **AC:** a quality page on the website and a section in the README show the current numbers and their trend; both are generated from those JSON files, never hand-edited.
-   - **AC:** a CI job fails a pull request when any metric drops by more than its configured tolerance against `main`; deliberately breaking one parsing rule makes CI fail.
-   - **AC:** once F12 exists, the same eval runs against the AI re-ranking, and the page shows the difference and the cost per ranking in US$.
+   - **AC (delivered in 1.12.0):** `make eval` writes one JSON file per release with parser accuracy and `unknown` share per field, eligibility precision and recall per region, and ranking precision@10 and NDCG@10 per persona (ARCHITECTURE §18.2).
+   - **AC (delivered in 1.12.0):** a quality page on the website and a section in the README show the current numbers and their trend; both are generated from those JSON files, never hand-edited.
+   - **AC (delivered in 1.12.0):** a CI job fails a pull request when any metric drops by more than its configured tolerance against `main`; deliberately breaking one parsing rule makes CI fail.
+   - **AC (open):** once F12 exists, the same eval runs against the AI re-ranking, and the page shows the difference and the cost per ranking in US$. It waits for recorded AI answers to score; 1.12.0 makes no AI call.
 9. Public code repository and launch package (F17).
 10. Reference agent in its own repository (F20), starting once the v0 MCP tools are live.
 11. **Tracing, service level objectives and a rehearsed failure.** The service can be watched in production, has stated targets, and those targets have been tested against a real failure rather than assumed.

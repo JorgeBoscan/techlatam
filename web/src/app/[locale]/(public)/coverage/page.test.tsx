@@ -164,3 +164,16 @@ describe("CoveragePageContent when there is nothing to show", () => {
     expect(screen.getByText("We're still gathering coverage. Check back after the next daily update.")).toBeTruthy();
   });
 });
+
+// v1-35 FR-008: the Quality page is reached from here (the footer stays as it is), in both states, in every language.
+describe("CoveragePageContent links to the Quality page", () => {
+  it.each(SUPPORTED_LOCALES)("%s: one link to this language's quality page, 44 px high", (locale) => {
+    for (const file of [data, empty]) {
+      const { container, unmount } = render(<CoveragePageContent locale={locale} data={file} />);
+      const link = within(container).getByRole("link", { name: t(locale, "quality", "coverageLink") });
+      expect(link.getAttribute("href")).toBe(`/${locale}/quality`);
+      expect(link.className).toContain("min-h-11");
+      unmount();
+    }
+  });
+});

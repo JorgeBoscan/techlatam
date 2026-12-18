@@ -36,6 +36,7 @@ const STATIC_PATH_SUFFIXES = [
   "/terms",
   "/sources",
   "/coverage",
+  "/quality",
   "/countries",
   "/sign-in",
 ];

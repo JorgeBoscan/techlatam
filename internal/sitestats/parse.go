@@ -59,6 +59,7 @@ var PageGroups = map[string]string{
 	"vagas-tecnologia":   groupCountry,
 	"sources":            "sources",
 	"coverage":           "coverage",
+	"quality":            "quality",
 	"faq":                "faq",
 	"privacy":            groupLegal,
 	"terms":              groupLegal,

@@ -1,0 +1,188 @@
+{
+  "country_accuracy": 1,
+  "evaluator": {
+    "name": "geo.Current()",
+    "version": "rules/7"
+  },
+  "features": {
+    "employment_type": {
+      "accuracy": 1,
+      "unknown_share": 0.875
+    },
+    "hiring_model": {
+      "accuracy": 1,
+      "unknown_share": 0.8333333333333334
+    },
+    "languages": {
+      "accuracy": 1,
+      "unknown_share": 0.8958333333333334
+    },
+    "red_flags": {
+      "accuracy": 1,
+      "unknown_share": null
+    },
+    "salary": {
+      "accuracy": 1,
+      "unknown_share": 0.9583333333333334
+    },
+    "seniority": {
+      "accuracy": 0.9583333333333334,
+      "unknown_share": 0.7291666666666666
+    },
+    "skill_years": {
+      "accuracy": 1,
+      "unknown_share": 0
+    },
+    "skills": {
+      "accuracy": 1,
+      "unknown_share": 0.7916666666666666
+    },
+    "skills_nice_to_have": {
+      "accuracy": 1,
+      "unknown_share": 0.875
+    },
+    "work_mode": {
+      "accuracy": 1,
+      "unknown_share": 0.5625
+    }
+  },
+  "jobs": 48,
+  "jobs_are_invented": true,
+  "languages": {
+    "en": 26,
+    "es": 12,
+    "pt": 10
+  },
+  "note": "Every job in this test set is invented. These numbers show regressions between rule versions, not real-world accuracy.",
+  "ranking": {
+    "data_engineer_co": {
+      "ndcg_at_10": 0.7974382456155166,
+      "p_at_10": 0.7,
+      "relevant": 9,
+      "top10": [
+        "j073",
+        "j090",
+        "j087",
+        "j079",
+        "j085",
+        "j092",
+        "j080",
+        "j074",
+        "j083",
+        "j077"
+      ]
+    },
+    "designer_br": {
+      "ndcg_at_10": 0.7471589728148226,
+      "p_at_10": 0.7,
+      "relevant": 10,
+      "top10": [
+        "j032",
+        "j052",
+        "j034",
+        "j030",
+        "j031",
+        "j040",
+        "j041",
+        "j043",
+        "j044",
+        "j045"
+      ]
+    },
+    "engineer_cl": {
+      "ndcg_at_10": 0.7624164915943119,
+      "p_at_10": 0.7,
+      "relevant": 12,
+      "top10": [
+        "j025",
+        "j024",
+        "j001",
+        "j019",
+        "j018",
+        "j021",
+        "j015",
+        "j010",
+        "j002",
+        "j007"
+      ]
+    },
+    "sales_mx": {
+      "ndcg_at_10": 0.8393141109129421,
+      "p_at_10": 0.7,
+      "relevant": 9,
+      "top10": [
+        "j059",
+        "j072",
+        "j053",
+        "j054",
+        "j055",
+        "j067",
+        "j069",
+        "j064",
+        "j062",
+        "j070"
+      ]
+    }
+  },
+  "regions": [
+    {
+      "correct": 1,
+      "in_data": true,
+      "labelled": 1,
+      "name": "Centroamérica",
+      "precision": 1,
+      "predicted": 1,
+      "recall": 1
+    },
+    {
+      "correct": 7,
+      "in_data": true,
+      "labelled": 7,
+      "name": "LATAM",
+      "precision": 1,
+      "predicted": 7,
+      "recall": 1
+    },
+    {
+      "correct": 7,
+      "in_data": true,
+      "labelled": 7,
+      "name": "Sudamérica",
+      "precision": 1,
+      "predicted": 7,
+      "recall": 1
+    },
+    {
+      "correct": 0,
+      "in_data": true,
+      "labelled": 0,
+      "name": "caribbean",
+      "precision": null,
+      "predicted": 0,
+      "recall": null
+    },
+    {
+      "correct": 2,
+      "in_data": true,
+      "labelled": 2,
+      "name": "worldwide",
+      "precision": 1,
+      "predicted": 2,
+      "recall": 1
+    }
+  ],
+  "requirements": {
+    "authorization_required": {
+      "accuracy": 1,
+      "unknown_share": 0.9375
+    },
+    "tz_window": {
+      "accuracy": 1,
+      "unknown_share": 0.9166666666666666
+    }
+  },
+  "restricted": {
+    "jobs": 4,
+    "with_countries": 0
+  }
+}

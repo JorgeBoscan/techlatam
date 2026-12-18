@@ -1,0 +1,81 @@
+{
+  "title": "Calidad: qué tan bien leen los empleos nuestras reglas",
+  "description": "Los números de calidad de cada versión de techlatam: lectura de ofertas, elegibilidad y ranking, con el cambio respecto a la versión anterior. Empleos de prueba inventados, solo regresiones.",
+  "breadcrumb": "Calidad",
+  "heading": "Números de calidad",
+  "intro": "Qué tan bien leen los empleos nuestras reglas, versión por versión: lo que extrae el lector de ofertas, quién puede postular y cómo ordena el ranking.",
+  "note": "Todos los empleos de prueba son inventados; estos números muestran regresiones entre versiones, no la precisión en el mundo real.",
+  "groups": {
+    "parser": {
+      "heading": "Lector de ofertas",
+      "note": "Por campo: exactitud y la parte que queda sin dato (menos es mejor)."
+    },
+    "eligibility": {
+      "heading": "Elegibilidad",
+      "note": "Exactitud por país, y precisión y exhaustividad por región."
+    },
+    "ranking": {
+      "heading": "Ranking",
+      "note": "Por perfil de prueba: precisión en el top 10 y NDCG en el top 10."
+    }
+  },
+  "columns": {
+    "name": "Métrica",
+    "current": "Actual",
+    "change": "Cambio",
+    "history": "Historial"
+  },
+  "metrics": {
+    "accuracy": "exactitud",
+    "unknown_share": "parte sin dato",
+    "precision": "precisión",
+    "recall": "exhaustividad",
+    "p_at_10": "precisión en el top 10",
+    "ndcg_at_10": "NDCG en el top 10"
+  },
+  "fields": {
+    "work_mode": "Modalidad de trabajo",
+    "seniority": "Seniority",
+    "salary": "Salario",
+    "red_flags": "Señales de alerta",
+    "skills": "Habilidades requeridas",
+    "skills_nice_to_have": "Habilidades deseables",
+    "skill_years": "Años por habilidad",
+    "languages": "Idiomas",
+    "hiring_model": "Modelo de contratación",
+    "employment_type": "Tipo de empleo",
+    "tz_window": "Franja horaria",
+    "authorization_required": "Autorización de trabajo",
+    "country": "Elegibilidad por país"
+  },
+  "regions": {
+    "Centroamérica": "Centroamérica",
+    "LATAM": "LATAM",
+    "Sudamérica": "Sudamérica",
+    "caribbean": "Caribe",
+    "worldwide": "Todo el mundo"
+  },
+  "personas": {
+    "data_engineer_co": "Ingeniería de datos, Colombia",
+    "designer_br": "Diseño, Brasil",
+    "engineer_cl": "Ingeniería, Chile",
+    "sales_mx": "Ventas, México"
+  },
+  "change": {
+    "better": "Mejor",
+    "worse": "Peor",
+    "same": "Sin cambio",
+    "none": "Sin versión anterior",
+    "points": "{value} pts"
+  },
+  "history": {
+    "label": "{name}, {metric}: {points}, hasta {version}"
+  },
+  "measured": "Medido con los datos de muestra guardados en la versión {version}. Se reproduce con {command}.",
+  "releases": {
+    "heading": "Versiones",
+    "label": "Versiones medidas, de la más antigua a la más reciente"
+  },
+  "method": "Cómo se miden los números (README en GitHub)",
+  "coverageLink": "Qué tan bien leemos estos empleos: los números de calidad"
+}

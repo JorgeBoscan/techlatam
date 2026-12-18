@@ -269,6 +269,23 @@
     seniority: unknown
     countries: [CL]
 
+- lang: es
+  title: Desarrollador Backend
+  text: Construimos herramientas de facturación para comercios pequeños. Trabajo totalmente remoto.
+  locations: ["Remoto - El Caribe"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    regions: [caribbean]
+- lang: es
+  title: Analista de Soporte
+  text: Atiende a clientes de tiendas pequeñas. Trabajo totalmente remoto.
+  locations: ["Remoto, República Dominicana"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    countries: [DO]
+
 # --- Português ----------------------------------------------------------------
 - lang: pt
   title: Engenheiro de Software Pleno
@@ -318,6 +335,14 @@
     work_mode: onsite
     seniority: unknown
     countries: [BR]
+- lang: pt
+  title: Engenheira de Dados
+  text: Monte pipelines para pequenas lojas. Trabalho totalmente remoto.
+  locations: ["Remoto - Caribe"]
+  expect:
+    work_mode: remote
+    seniority: unknown
+    regions: [caribbean]
 
 # --- Skills, languages, hiring, employment type and requirements --------------
 - lang: en
