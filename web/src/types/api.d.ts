@@ -77,6 +77,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My consent records (F21 consent history), newest first, at most 500.
+         * @description The caller's own `consents` rows, session only, never cached. It works while the service is paused (one of the account's own data rights). Always an array, empty when the caller never answered a consent.
+         */
+        get: operations["listMyConsents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/pause": {
         parameters: {
             query?: never;
@@ -1615,6 +1635,14 @@ export interface components {
             eor: boolean;
             pay_currency: string;
         };
+        ConsentRecord: {
+            /** @enum {string} */
+            purpose: "ai_run" | "tailoring" | "cv_statistics";
+            granted: boolean;
+            text_version: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         /** @description The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values. */
         Session: {
             /** Format: uuid */
@@ -2416,6 +2444,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    listMyConsents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's consent records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        consents: components["schemas"]["ConsentRecord"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

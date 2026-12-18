@@ -1,8 +1,9 @@
-// Data rights never pause (T097, decision 34, ARCHITECTURE §16). This is
+// Data rights never pause (T097, decision 34, ARCHITECTURE §16). Since v1-33 they live on the Privacy center
+// (`/privacy-center`), not on Settings; the file keeps its name. This is
 // the only place in the whole mission where the kill-switch state is
 // exercised end to end — do not delete this as "redundant" with another
 // spec; nothing else in the mission's test suite induces a 503 on a
-// non-allowlisted route and checks that Settings still works.
+// non-allowlisted route and checks that the Privacy center still works.
 //
 // Self-contained by design, like WP07's `public-shell.spec.ts` and
 // WP12's `signin-shell.spec.ts`: no import from `web/e2e/routes.ts` or
@@ -52,7 +53,13 @@ import { expect, test } from "@playwright/test";
 const LOCALES = ["en", "es", "pt"] as const;
 
 /** ARCHITECTURE §16's allowlist, restricted to the routes that exist in the current contract (there is no `GET /v1/me/settings` — session locale/theme come back on `GET /v1/me`). */
-const ALLOWLIST = new Set(["GET /v1/me", "PATCH /v1/me/settings", "GET /v1/me/export", "DELETE /v1/me"]);
+const ALLOWLIST = new Set([
+  "GET /v1/me",
+  "PATCH /v1/me/settings",
+  "GET /v1/me/export",
+  "GET /v1/me/consents",
+  "DELETE /v1/me",
+]);
 
 const SESSION = {
   id: "00000000-0000-4000-8000-000000000101",
@@ -107,6 +114,10 @@ async function installKillSwitch(page: Page): Promise<KillSwitch> {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SESSION) });
       return;
     }
+    if (key === "GET /v1/me/consents") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ consents: [] }) });
+      return;
+    }
     if (key === "GET /v1/me/export") {
       await route.fulfill({
         status: 200,
@@ -136,29 +147,24 @@ async function installKillSwitch(page: Page): Promise<KillSwitch> {
  * (`export.tsx`, `delete-account.tsx`) is locale-independent and stable
  * across copy changes.
  */
-async function expectExactlyTwoDataRightsControls(page: Page): Promise<void> {
-  const dataRights = page.locator("#data-rights");
-  await expect(dataRights.getByTestId("export-download-button")).toBeVisible();
-  await expect(dataRights.getByTestId("delete-account-trigger")).toBeVisible();
-  // "Exactly two" must be counted, not just asserted present (cycle-1
-  // review finding 4) — a third control added later would not red this
-  // without the count.
-  await expect(dataRights.getByRole("button")).toHaveCount(2);
-  await expect(dataRights.getByRole("switch")).toHaveCount(0);
-  await expect(dataRights.getByRole("checkbox")).toHaveCount(0);
-  await expect(dataRights.getByText(/pause my account/i)).toHaveCount(0);
-  await expect(dataRights.getByText(/forget this device/i)).toHaveCount(0);
-  await expect(dataRights.getByText(/consent history/i)).toHaveCount(0);
+async function expectDataRightsControls(page: Page): Promise<void> {
+  const main = page.locator("main");
+  await expect(main.getByTestId("export-download-button")).toBeVisible();
+  await expect(main.getByTestId("delete-account-trigger")).toBeVisible();
+  // The consent history is read from an allowlisted route, so it shows. (Under a real pause the Consents switch is left
+  // out, because `GET /v1/ai-run` is not allowlisted; this build's stand-in API cannot refuse it, see the header.)
+  await expect(main.getByRole("table")).toBeVisible();
+  await expect(main.getByText(/pause my account/i)).toHaveCount(0);
 }
 
-test.describe("Settings while the service is paused (T097)", () => {
+test.describe("The Privacy center while the service is paused (T097)", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: Settings renders with no blocking spinner or error banner`, async ({ page }) => {
+    test(`${locale}: the Privacy center renders with no blocking spinner or error banner`, async ({ page }) => {
       await installKillSwitch(page);
-      await page.goto(`/${locale}/settings`, { waitUntil: "networkidle" });
+      await page.goto(`/${locale}/privacy-center`, { waitUntil: "networkidle" });
 
       await expect(page.locator("h1").first()).toBeVisible();
-      await expectExactlyTwoDataRightsControls(page);
+      await expectDataRightsControls(page);
 
       // The negative half of T097's edge case: a paused service must not
       // leave a spinner or an app-level error banner blocking the rights
@@ -169,7 +175,7 @@ test.describe("Settings while the service is paused (T097)", () => {
     });
   }
 
-  test("both rights complete end to end, and Settings issues only allowlisted requests", async ({ page }) => {
+  test("both rights complete end to end, and the Privacy center issues only allowlisted requests", async ({ page }) => {
     // WP23 run 5, ITEM 3: `web/package.json`'s `build:e2e` hardcodes
     // `NEXT_PUBLIC_API_MOCK=1`, and this spec's own `webServer` (playwright.config.ts,
     // WP02's owned_files) always builds with `build:e2e` — so the real transport
@@ -184,9 +190,9 @@ test.describe("Settings while the service is paused (T097)", () => {
       "the e2e harness hardcodes the API mock, whose in-memory transport never calls fetch, so page.route() cannot observe requests — the kill-switch allowlist guardrail is therefore UNENFORCED end to end.",
     );
     const killSwitch = await installKillSwitch(page);
-    await page.goto("/en/settings", { waitUntil: "networkidle" });
+    await page.goto("/en/privacy-center", { waitUntil: "networkidle" });
 
-    await expectExactlyTwoDataRightsControls(page);
+    await expectDataRightsControls(page);
 
     // Download my data: a real file download, triggered by the user's
     // click, while every non-allowlisted route is failing.
@@ -239,14 +245,14 @@ test.describe("Settings while the service is paused (T097)", () => {
 /*
  * Interaction with WP08's maintenance page (T097's last edge case): a
  * paused service shows WP08's maintenance page for most routes, while
- * this spec proves Settings stays reachable and functional for exactly
- * the two rights this release ships. The two stories agree because they
+ * this spec proves the Privacy center stays reachable and functional for
+ * download, delete and the consent history. The two stories agree because they
  * operate at different layers — WP08's maintenance page is what a
  * *route outside the allowlist* resolves to when the whole page's own
  * data depends on a failing call (e.g. Today, which needs `GET
- * /v1/jobs`); Settings's own direct dependencies (`GET /v1/me`, `PATCH
- * /v1/me/settings`, `GET /v1/me/export`, `DELETE /v1/me`) are all
- * allowlisted, so Settings never falls into that path. Neither page
+ * /v1/jobs`); the Privacy center's own direct dependencies (`GET /v1/me`,
+ * `GET /v1/me/consents`, `GET /v1/me/export`, `DELETE /v1/me`) are all
+ * allowlisted, so it never falls into that path. Neither page
  * decides the other's behaviour; the allowlist is the single source
  * both read from.
  */

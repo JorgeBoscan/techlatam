@@ -1,0 +1,79 @@
+import { expect, type Page } from "@playwright/test";
+
+import type { ScreenRow } from "../lib/rows";
+import { skipWhen } from "../lib/skip";
+
+// docs/design/pages/Privacy.dc.html. The design's own states are the header's account menu (`acctOpen`, desktop) and
+// the phone menu (the shell's); the content has no <sc-if> state. Built on top of it, from the same tokens and styles:
+//   withdrawn      the AI run consent turned off in the page: its history row says "Withdrawn" (no render draws it)
+//   empty          an account that never consented: all three history rows read "Not granted", with two dashes
+//   historyError   tl.e2eConsentsFail = 1: `GET /v1/me/consents` answers 500 (the stand-in, src/lib/api-mock/consents.ts)
+//   deleteConfirm  the typed-DELETE dialog (no render draws it)
+// The default is the stand-in's account with the AI run consent given. Not built, as the checklist records: the CV
+// tailoring and CV statistics switches, the contact-detail fields, and the Pause card (WP03).
+const AI_RUN_SWITCH = { name: "Monthly AI run" };
+const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
+
+const row: ScreenRow = {
+  screen: "privacy",
+  design: "Privacy.dc.html",
+  checklist: "Privacy.md",
+  reference: "Privacy.png",
+  route: "/en/privacy-center",
+  states: [
+    { name: "default" },
+    {
+      name: "withdrawn",
+      prepare: async (page: Page): Promise<void> => {
+        await page.getByRole("switch", AI_RUN_SWITCH).click();
+        await expect(page.getByRole("switch", AI_RUN_SWITCH)).not.toBeChecked();
+        await expect(page.getByRole("cell", { name: "Withdrawn" })).toBeVisible();
+      },
+    },
+    {
+      name: "empty",
+      prepare: async (page: Page): Promise<void> => {
+        await page.evaluate(() => {
+          window.localStorage.setItem("tl.e2eAiRun", "fresh");
+        });
+        await page.reload();
+        await expect(page.getByRole("switch", AI_RUN_SWITCH)).not.toBeChecked();
+        await expect(page.getByRole("cell", { name: "Not granted" })).toHaveCount(3);
+      },
+    },
+    {
+      name: "historyError",
+      prepare: async (page: Page): Promise<void> => {
+        await page.evaluate(() => {
+          window.localStorage.setItem("tl.e2eConsentsFail", "1");
+        });
+        await page.reload();
+        // The query client retries a failed read three times (1, 2, 4 s) before the card gives up.
+        await expect(page.locator("main").getByRole("alert")).toContainText("We couldn’t load your consent history.", {
+          timeout: 15_000,
+        });
+      },
+    },
+    {
+      name: "deleteConfirm",
+      prepare: async (page: Page): Promise<void> => {
+        await page.getByRole("button", { name: "Delete my account" }).click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        // Clicking the button scrolled it into view; the capture shows the dialog from the top of the page.
+        await page.evaluate(() => {
+          window.scrollTo(0, 0);
+        });
+      },
+    },
+    {
+      name: "acctOpen",
+      prepare: async (page: Page): Promise<void> => {
+        skipWhen(isPhone(page), "the account menu is the desktop header's; the phone has the menu drawer");
+        await page.getByRole("button", { name: /Account menu$/ }).click();
+        await expect(page.getByRole("menu")).toBeVisible();
+      },
+    },
+  ],
+};
+
+export default row;

@@ -1,0 +1,194 @@
+process.env.NEXT_PUBLIC_API_MOCK = "1";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { mockTransport, resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
+import { setMockAiRunScenario } from "@/lib/api-mock/ai-run";
+import { indexedDbStore } from "@/lib/contact-store";
+
+import { PrivacyCenterView } from "./privacy-center-view";
+
+function renderPage(client: QueryClient = new QueryClient()) {
+  return render(
+    <QueryClientProvider client={client}>
+      <PrivacyCenterView locale="en" />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  resetMockState();
+  setMockLatencyMs(0);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("AI run consent and contact details on this device (v0-42)", () => {
+  it("shows the monthly AI run consent as on once given, and turning it off withdraws it (deleting the CV content)", async () => {
+    const user = userEvent.setup();
+    setMockAiRunScenario("available");
+    const spy = vi.spyOn(mockTransport, "request");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "Monthly AI run" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText(/Turning it off deletes your stored CV content/)).toBeTruthy();
+
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+    });
+    expect(spy.mock.calls.map(([path, method]) => `${method.toUpperCase()} ${path}`)).toContain(
+      "DELETE /v1/ai-run/consent",
+    );
+  });
+
+  it("is off, never pre-ticked, before consent, and turning it on records it", async () => {
+    const user = userEvent.setup();
+    setMockAiRunScenario("fresh");
+    const spy = vi.spyOn(mockTransport, "request");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "Monthly AI run" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("true");
+    });
+    expect(spy.mock.calls.map(([path, method]) => `${method.toUpperCase()} ${path}`)).toContain(
+      "POST /v1/ai-run/consent",
+    );
+  });
+
+  it("Forget on this device clears the encrypted store, and says so", async () => {
+    const user = userEvent.setup();
+    const clear = vi.spyOn(indexedDbStore, "clear").mockResolvedValue(undefined);
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Forget on this device" }));
+    await screen.findByText("Your contact details were removed from this device.");
+    expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it("'Keep only for this session' is off by default and remembers the choice", async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem("tl.contactSessionOnly");
+    renderPage();
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Keep only for this session" });
+    expect(box.checked).toBe(false);
+    await user.click(box);
+    expect(window.localStorage.getItem("tl.contactSessionOnly")).toBe("1");
+    expect(box.checked).toBe(true);
+    await user.click(box);
+    expect(window.localStorage.getItem("tl.contactSessionOnly")).toBe("0");
+  });
+});
+
+describe("PrivacyCenterView (v1-33)", () => {
+  it("lists the cards in the design's order, with the page title and intro", async () => {
+    renderPage();
+    await screen.findByRole("heading", { name: "Consents" });
+    expect(screen.getByRole("heading", { level: 1, name: "Privacy center" })).toBeTruthy();
+    expect(screen.getByText("Everything you can do with your data, without writing to anyone.")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Consents",
+      "Contact details on this device",
+      "Download my data",
+      "Consent history",
+      "Delete my account",
+    ]);
+  });
+
+  // Every control on the page, by role and name, so a stray button, link or switch cannot slip in unnoticed.
+  const CONTROLS = [
+    "switch:Monthly AI run",
+    "checkbox:Keep only for this session",
+    "button:Forget on this device",
+    "status:", // the live region that says it was forgotten
+    "button:Download",
+  ];
+
+  function controls(root: HTMLElement): string[] {
+    const selector = "a[href], button, input, select, textarea, summary, [role], [tabindex]";
+    return [...root.querySelectorAll<HTMLElement>(selector)]
+      .filter((el) => !el.closest("[hidden], [aria-hidden='true']"))
+      .filter((el) => !["table", "row", "cell", "columnheader"].includes(el.getAttribute("role") ?? ""))
+      .map((el) => {
+        const role =
+          el.getAttribute("role") ??
+          ({ A: "link", BUTTON: "button", SELECT: "combobox" } as Record<string, string | undefined>)[el.tagName] ??
+          (el.getAttribute("type") === "checkbox" ? "checkbox" : "textbox");
+        const labelled =
+          el.getAttribute("aria-label") ?? (el as HTMLInputElement).labels?.[0]?.textContent ?? el.textContent;
+        return `${role}:${labelled.replace(/\s+/g, " ").trim().replace(/ ?\*$/, "")}`;
+      });
+  }
+
+  it.each(["user", "admin"] as const)("holds exactly these controls for the %s role, and no other", async (role) => {
+    setMockRole(role);
+    const { container } = renderPage();
+    await screen.findByRole("switch", { name: "Monthly AI run" });
+    await screen.findByText("Granted");
+    expect(controls(container)).toEqual([...CONTROLS, "button:Delete my account", "link:privacy@techlatam.dev"]);
+  });
+
+  it("leaves the Pause card out until it is built, and builds no tailoring or statistics switch", async () => {
+    renderPage();
+    await screen.findByRole("switch", { name: "Monthly AI run" });
+    expect(screen.queryByText(/pause my account/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^pause$/i })).toBeNull();
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+  });
+
+  it("explains download and delete in a sentence before each control", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: /download/i });
+    expect(screen.getByText(/as a json file/i)).toBeTruthy();
+    expect(screen.getByText(/this can’t be undone/i)).toBeTruthy();
+  });
+
+  it("ends with the privacy address as a mailto link", async () => {
+    renderPage();
+    const link = await screen.findByRole("link", { name: "privacy@techlatam.dev" });
+    expect(link.getAttribute("href")).toBe("mailto:privacy@techlatam.dev");
+    expect(link.parentElement?.textContent).toBe("Questions or can’t sign in? Write to privacy@techlatam.dev.");
+  });
+
+  it("turning the AI run consent on and off updates its history row without a reload", async () => {
+    const user = userEvent.setup();
+    setMockAiRunScenario("fresh");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "Monthly AI run" });
+    const row = (await screen.findByRole("cell", { name: "Monthly AI run (CV reading)" })).closest("tr");
+    if (!row) throw new Error("no history row");
+    expect(within(row).getByText("Not granted")).toBeTruthy();
+
+    await user.click(toggle);
+    await within(row).findByText("Granted");
+    await user.click(toggle);
+    await within(row).findByText("Withdrawn");
+    expect(within(row).queryByText("Granted")).toBeNull();
+  });
+
+  it("renders and keeps download and delete usable while every non-allowlisted route fails (T097 smoke test; the full proof is settings-data-rights.spec.ts)", async () => {
+    for (const route of [
+      "GET /v1/me/profile",
+      "PUT /v1/me/profile",
+      "GET /v1/me/preferences",
+      "PUT /v1/me/preferences",
+      "GET /v1/me/tokens",
+      "GET /v1/jobs",
+    ]) {
+      setMockRouteFailure(route, { status: 503, code: "paused", message: "Paused for maintenance." });
+    }
+
+    renderPage();
+
+    await screen.findByRole("button", { name: /download/i });
+    expect(screen.getByRole("button", { name: /delete my account/i })).toBeTruthy();
+    await screen.findByText("Granted");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

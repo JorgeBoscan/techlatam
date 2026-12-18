@@ -4,7 +4,7 @@ import type { UseMutationResult } from "@tanstack/react-query";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 
-import { DIALOG_SECONDARY_BUTTON } from "@/components/ui/button-classes";
+import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { apiClient } from "@/lib/api-client";
@@ -61,8 +61,8 @@ function triggerDownload(blob: Blob, filename: string): void {
 }
 
 /**
- * The download button and its progress and error notes. It renders into the data-rights row's flex-wrap box (the
- * heading and sentence are the row's, in `settings-view.tsx`), so the notes take a whole line (`basis-full`).
+ * The download button and its progress and error notes. It renders into the Download card's flex-wrap box (the
+ * heading and sentence are the card's, in `privacy-center-view.tsx`), so the notes take a whole line (`basis-full`).
  * While the request runs the button is `aria-disabled`, not `disabled`, so it keeps keyboard focus; a second
  * click is ignored.
  */
@@ -88,7 +88,7 @@ export function ExportMyData({ locale }: { readonly locale: Locale }): ReactElem
           mutation.reset();
           mutation.mutate();
         }}
-        className={DIALOG_SECONDARY_BUTTON}
+        className={PAGE_SECONDARY_BUTTON}
       >
         {mutation.isPending
           ? t(locale, "settings", "settings.export.loading")

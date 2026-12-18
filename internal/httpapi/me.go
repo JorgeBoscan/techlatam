@@ -21,6 +21,7 @@ type MeStore interface {
 	GetUserByID(ctx context.Context, id pgtype.UUID) (store.User, error)
 	GetProfile(ctx context.Context, userID pgtype.UUID) (store.GetProfileRow, error)
 	WaitlistPosition(ctx context.Context, arg store.WaitlistPositionParams) (int32, error)
+	ListMyConsents(ctx context.Context, userID pgtype.UUID) ([]store.ListMyConsentsRow, error)
 }
 
 // GetMe returns the caller's own session: the one place their email goes back

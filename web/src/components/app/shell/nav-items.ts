@@ -83,10 +83,8 @@ export interface AccountMenuItem {
  * The account menu's links, in the design's order (Today.dc.html): Settings,
  * Privacy center, FAQ, and for an admin "Admin (admins only)" (Admin.dc.html).
  * Sign out is an action, not a link (account-menu.tsx).
- * Privacy center has no page of its own in this mission (only download and
- * delete ship, inside Settings): rather than omit the item or link a page that
- * doesn't exist, it points at Settings' data-rights section (documented
- * divergence). The Admin
+ * Privacy center is its own page, `/privacy-center` (Privacy.dc.html, v1-33); older links to
+ * `/settings#data-rights` still land on Settings' Privacy card, which links on to it. The Admin
  * item is a convenience, never the guard: the API refuses a user on every
  * `/v1/admin/*` call. It goes to the overview; the other admin pages built are reached from the admin side nav.
  */
@@ -94,7 +92,7 @@ export function accountMenuLinks(locale: Locale, role: "user" | "admin"): Accoun
   const root = localePath(locale);
   const links = [
     { key: "settings", href: `${root}/settings`, label: t(locale, "account", "accountMenu.settings") },
-    { key: "privacyCenter", href: `${root}/settings#data-rights`, label: t(locale, "nav", "account.privacyCenter") },
+    { key: "privacyCenter", href: `${root}/privacy-center`, label: t(locale, "nav", "account.privacyCenter") },
     { key: "faq", href: `${root}#faq`, label: t(locale, "nav", "header.faq") },
   ];
   if (role === "admin") links.push({ key: "admin", href: `${root}/admin`, label: t(locale, "nav", "account.admin") });

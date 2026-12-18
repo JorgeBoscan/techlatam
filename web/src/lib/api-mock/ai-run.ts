@@ -1,3 +1,4 @@
+import { handleListMyConsents } from "@/lib/api-mock/consents";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import type { components, operations } from "@/types/api";
@@ -35,6 +36,7 @@ type State = components["schemas"]["AIRunState"];
 type Result = components["schemas"]["AIRunResult"];
 type Vote = components["schemas"]["AIRunVoteRequest"]["vote"];
 type Latest = components["schemas"]["AIRunLatest"];
+type ConsentRecord = components["schemas"]["ConsentRecord"];
 
 /** When the consented scenarios consented: fixed, so the screenshots do not move. */
 export const MOCK_AI_RUN_CONSENT_AT = "2026-11-20T15:30:00Z";
@@ -60,6 +62,8 @@ interface MockAiRun {
   scenario: AiRunScenario;
   /** When the consent was given; undefined while none is. */
   consentAt: string | undefined;
+  /** The AI run consent records, newest first (`GET /v1/me/consents`): one per grant and per withdrawal. */
+  consents: ConsentRecord[];
   used: number;
   ranking: { status: Latest["status"]; polls: number; createdAt: string } | undefined;
   vote: Vote | undefined;
@@ -109,6 +113,9 @@ function seed(scenario: AiRunScenario): MockAiRun {
   return {
     scenario,
     consentAt,
+    consents: consentAt
+      ? [{ purpose: "ai_run", granted: true, text_version: CONSENT_VERSION, created_at: consentAt }]
+      : [],
     used: USED.get(scenario) ?? 0,
     ranking: status ? { status, polls: 0, createdAt: new Date(now - 2 * DAY_MS).toISOString() } : undefined,
     vote: undefined,
@@ -232,14 +239,21 @@ function handleStart(): operations["startAIRun"]["responses"][202]["content"]["a
   return { ranking_id: RANKING_ID };
 }
 
+function recordConsent(w: MockAiRun, granted: boolean, at: string): void {
+  w.consents.unshift({ purpose: "ai_run", granted, text_version: CONSENT_VERSION, created_at: at });
+}
+
 function handleGrantConsent(): undefined {
-  world().consentAt = new Date().toISOString();
+  const w = world();
+  w.consentAt = new Date().toISOString();
+  recordConsent(w, true, w.consentAt);
   return undefined;
 }
 
 function handleWithdrawConsent(): undefined {
   const w = world();
   w.consentAt = undefined;
+  recordConsent(w, false, new Date().toISOString());
   w.correctionUntil = undefined;
   w.nextUploadOn = undefined;
   return undefined;
@@ -330,6 +344,8 @@ interface Init {
 /** The routes this module backs, merged into the stand-in's route table by `index.ts`. */
 export const aiRunRoutes: Record<string, (init: Init | undefined) => unknown> = {
   "GET /v1/ai-run": () => handleGetState(),
+  // The AI run is the one consent with a switch, so its records are the whole history (`consents.ts`).
+  "GET /v1/me/consents": () => handleListMyConsents(world().consents),
   "POST /v1/ai-run": () => handleStart(),
   "POST /v1/ai-run/consent": () => {
     handleGrantConsent();

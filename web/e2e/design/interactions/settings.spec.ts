@@ -4,8 +4,8 @@ import { skipWhen } from "../lib/skip";
 
 // Interactions and measurements of docs/design/pages/Settings.dc.html on the built page, at 390 and 1440. The design's
 // own controls here are the two selects (`#set-lang`, `#set-theme`), the Privacy and Tokens links and the disabled
-// email field. The header's menus are the shell's (WP02). The delete confirmation is not in the design: it is built from
-// the dialog primitive and the design system's buttons. Not built, and so not tested: the digest switch and the
+// email field. The header's menus are the shell's (WP02). The data rights (consents, download, delete and its dialog)
+// moved to the Privacy center in v1-33: see privacy.spec.ts. Not built, and so not tested: the digest switch and the
 // minimum-score field (no API field; see docs/design/checklists/Settings.md).
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
 
@@ -20,22 +20,6 @@ async function css(target: Locator, ...props: string[]): Promise<Record<string, 
     const style = getComputedStyle(el);
     return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)]));
   }, props);
-}
-
-/**
- * The box height with the line height the design draws (`normal`; the site's base 1.5 moves to it in WP15). A button is
- * 13 + 13 padding + 2 border + its line, under a 48 px minimum, so it is 48 either way; this keeps the check true
- * before and after that change.
- */
-async function heightAtNormalLeading(target: Locator): Promise<number> {
-  return target.evaluate((el) => {
-    const node = el as HTMLElement;
-    const before = node.style.lineHeight;
-    node.style.lineHeight = "normal";
-    const height = node.getBoundingClientRect().height;
-    node.style.lineHeight = before;
-    return height;
-  });
 }
 
 /**
@@ -197,11 +181,23 @@ test.describe("Account", () => {
 });
 
 test.describe("Link cards", () => {
-  test("Open the Privacy center goes to the data rights on this page", async ({ page }) => {
+  test("Open the Privacy center goes to the Privacy center page", async ({ page }) => {
     await openSettings(page);
     await page.getByRole("link", { name: "Open the Privacy center" }).click();
-    await expect(page).toHaveURL(/\/en\/settings#data-rights$/);
-    await expect(page.locator("#data-rights")).toBeInViewport();
+    await expect(page).toHaveURL(/\/en\/privacy-center$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy center" })).toBeVisible();
+  });
+
+  test("an old /settings#data-rights link lands on the Privacy card, which offers the Privacy center", async ({
+    page,
+  }) => {
+    await page.goto("/en/settings#data-rights");
+    const card = page.locator("#data-rights");
+    await expect(card.getByRole("heading", { level: 2, name: "Privacy" })).toBeInViewport();
+    await expect(card.getByRole("link", { name: "Open the Privacy center" })).toHaveAttribute(
+      "href",
+      "/en/privacy-center",
+    );
   });
 
   test("Manage tokens goes to Connect your AI", async ({ page }) => {
@@ -265,128 +261,6 @@ test.describe("Link cards", () => {
   });
 });
 
-test.describe("Delete my account", () => {
-  async function openDialog(page: Page): Promise<{ trigger: Locator; dialog: Locator }> {
-    await openSettings(page);
-    const trigger = page.getByRole("button", { name: "Delete my account" });
-    await trigger.click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    return { trigger, dialog };
-  }
-
-  test("opens a confirmation with the typing field focused; the red button is not armed", async ({ page }) => {
-    const { dialog } = await openDialog(page);
-    await expect(dialog.getByRole("heading", { name: "Delete your account?" })).toBeVisible();
-    await expect(dialog.getByLabel("Type DELETE to confirm")).toBeFocused();
-    await expect(page.getByTestId("delete-account-confirm")).toHaveAttribute("aria-disabled", "true");
-  });
-
-  test("Cancel keeps the account and returns focus to the button that opened it", async ({ page }) => {
-    const { trigger, dialog } = await openDialog(page);
-    await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).toBeHidden();
-    await expect(trigger).toBeFocused();
-    await expect(page).toHaveURL(/\/en\/settings$/);
-    await expect(page.getByLabel("Email", { exact: true })).toHaveValue("ana.sample@example.test");
-    // Opened again, the typed word is gone.
-    await trigger.click();
-    await expect(page.getByLabel("Type DELETE to confirm")).toHaveValue("");
-  });
-
-  test("Escape and the close button also keep the account and return focus", async ({ page }) => {
-    const { trigger, dialog } = await openDialog(page);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(trigger).toBeFocused();
-    await trigger.click();
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await expect(dialog).toBeHidden();
-    await expect(trigger).toBeFocused();
-    await expect(page).toHaveURL(/\/en\/settings$/);
-  });
-
-  test("a click on the scrim cancels too (desktop; the phone dialog fills the screen)", async ({ page }) => {
-    skipWhen(isPhone(page), "on a phone the dialog fills the screen: there is no scrim to click");
-    const { trigger, dialog } = await openDialog(page);
-    // Radix arms its outside-click listener a tick after the dialog mounts; keep clicking until it is.
-    await expect(async () => {
-      await page.mouse.click(8, 400);
-      await expect(dialog).toBeHidden({ timeout: 500 });
-    }).toPass();
-    await expect(trigger).toBeFocused();
-  });
-
-  test("Tab never leaves the dialog", async ({ page }) => {
-    const { dialog } = await openDialog(page);
-    for (let i = 0; i < 8; i++) {
-      await page.keyboard.press("Tab");
-      expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
-    }
-  });
-
-  test("typing the exact word arms the button; clicking it signs out and lands on the farewell page", async ({
-    page,
-  }) => {
-    const { dialog } = await openDialog(page);
-    const confirm = page.getByTestId("delete-account-confirm");
-    await dialog.getByLabel("Type DELETE to confirm").fill("delete");
-    await expect(confirm).toHaveAttribute("aria-disabled", "true");
-    await confirm.focus();
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/en\/settings$/);
-    await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
-    await expect(confirm).toHaveAttribute("aria-disabled", "false");
-    await confirm.click();
-    await expect(page).toHaveURL(/\/en\/account-deleted$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Your account is being deleted" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Back to techlatam" })).toHaveAttribute("href", "/en");
-  });
-
-  test("the dialog is the design's: 480 px panel at 72 px, or the full-screen phone surface; buttons 48 px, radius 12", async ({
-    page,
-  }) => {
-    const { dialog } = await openDialog(page);
-    const box = await dialog.boundingBox();
-    if (isPhone(page)) {
-      expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
-      expect(await css(dialog, "border-top-left-radius", "padding-top")).toEqual({
-        "border-top-left-radius": "0px",
-        "padding-top": "16px",
-      });
-    } else {
-      expect(box?.y).toBe(72);
-      expect(box?.width).toBe(480);
-      expect(await css(dialog, "border-top-left-radius", "padding-top")).toEqual({
-        "border-top-left-radius": "18px",
-        "padding-top": "28px",
-      });
-    }
-    for (const name of ["Cancel", "Delete my account"]) {
-      const button = dialog.getByRole("button", { name });
-      expect(await heightAtNormalLeading(button)).toBe(48);
-      expect(await css(button, "border-top-left-radius", "font-size", "font-weight")).toEqual({
-        "border-top-left-radius": "12px",
-        "font-size": "15px",
-        "font-weight": "600",
-      });
-    }
-    expect((await dialog.getByRole("button", { name: "Close" }).boundingBox())?.height).toBe(44);
-  });
-});
-
-test.describe("Download my data", () => {
-  test("the button downloads a JSON file and is 48 px high, radius 12", async ({ page }) => {
-    await openSettings(page);
-    const button = page.getByTestId("export-download-button");
-    expect(await heightAtNormalLeading(button)).toBe(48);
-    expect((await css(button, "border-top-left-radius"))["border-top-left-radius"]).toBe("12px");
-    const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
-    expect(download.suggestedFilename()).toMatch(/^techlatam-my-data-\d{4}-\d{2}-\d{2}\.json$/);
-  });
-});
-
 test.describe("Layout and type", () => {
   test("the page column: h1, section cards, headings, labels and gaps", async ({ page }) => {
     await openSettings(page);
@@ -399,8 +273,8 @@ test.describe("Layout and type", () => {
     });
     const cards = page.locator("main section");
     const count = await cards.count();
-    // Account, Language and theme, the two link cards, Consents, Contact details on this device, Your data (v0-42).
-    expect(count).toBe(7);
+    // Account, Language and theme, and the two link cards (the data rights are on the Privacy center since v1-33).
+    expect(count).toBe(4);
     for (let i = 0; i < count; i++) {
       const card = cards.nth(i);
       expect(await css(card, "border-top-left-radius", "padding-top", "padding-left", "border-top-width")).toEqual({
@@ -410,13 +284,8 @@ test.describe("Layout and type", () => {
         "border-top-width": "1px",
       });
     }
-    // 20 px between the stacked cards (Account, Language and theme, the link row, Your data).
-    const boxes = [
-      await cards.nth(0).boundingBox(),
-      await cards.nth(1).boundingBox(),
-      await cards.nth(2).boundingBox(),
-      await cards.nth(4).boundingBox(),
-    ];
+    // 20 px between the stacked cards (Account, Language and theme).
+    const boxes = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
     expect((boxes[1]?.y ?? 0) - ((boxes[0]?.y ?? 0) + (boxes[0]?.height ?? 0))).toBe(20);
     // The two link cards: side by side with a 16 px gap on desktop, stacked on a phone.
     const privacy = await cards.nth(2).boundingBox();
@@ -494,12 +363,6 @@ test.describe("Privacy and roles", () => {
     '- combobox "Theme"',
     '- link "Open the Privacy center"',
     '- link "Manage tokens"',
-    // v0-42 (Privacy.dc.html:45-46): the AI run consent, off until given, and the device's contact details.
-    '- switch "Monthly AI run"',
-    '- checkbox "Keep only for this session"',
-    '- button "Forget on this device"',
-    '- button "Download"',
-    '- button "Delete my account"',
   ];
   const CONTROL_ROLES = new Set([
     ...["button", "link", "textbox", "combobox", "switch", "checkbox", "radio", "tab", "menuitem", "spinbutton"],
@@ -508,13 +371,11 @@ test.describe("Privacy and roles", () => {
   const isControl = (line: string): boolean => CONTROL_ROLES.has(line.trim().split(" ")[1] ?? "");
 
   for (const role of ["user", "admin"] as const) {
-    test(`the ${role} role gets exactly these controls on Settings: no admin control, and the one consent switch and the session box start off`, async ({
+    test(`the ${role} role gets exactly these controls on Settings: no admin control, and no data-rights control (they are on the Privacy center)`, async ({
       page,
     }) => {
       await page.addInitScript((r) => {
         window.localStorage.setItem("tl.e2eRole", r);
-        // The stand-in's account that has not consented to the AI run yet: its switch is off, never pre-ticked.
-        window.localStorage.setItem("tl.e2eAiRun", "fresh");
       }, role);
       await openSettings(page);
       const main = page.locator("main");
@@ -522,7 +383,7 @@ test.describe("Privacy and roles", () => {
       expect(controls.map((line) => (line.trim().split(": ")[0] ?? "").replace(/:$/, ""))).toEqual(CONTROLS);
       await expect(main.locator('a[href*="/admin"]')).toHaveCount(0);
       // Paired presence: the page is really there.
-      await expect(main.getByRole("button", { name: "Delete my account" })).toBeVisible();
+      await expect(main.getByRole("link", { name: "Open the Privacy center" })).toBeVisible();
     });
   }
 });
@@ -591,15 +452,10 @@ test.describe("Farewell page type scale", () => {
 
 test.describe("Contrast in both themes", () => {
   for (const scheme of ["light", "dark"] as const) {
-    test(`every text on Settings and its dialog meets AA in the ${scheme} theme`, async ({ page }) => {
+    test(`every text on Settings meets AA in the ${scheme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await openSettings(page);
       expect(await lowContrast(page, "main")).toEqual([]);
-      await page.getByRole("button", { name: "Delete my account" }).click();
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
-      await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
-      expect(await lowContrast(page, '[role="dialog"]')).toEqual([]);
     });
 
     test(`every text on the farewell page meets AA in the ${scheme} theme`, async ({ page }) => {

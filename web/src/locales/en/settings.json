@@ -11,14 +11,21 @@
       "languageLabel": "Language",
       "themeLabel": "Theme",
       "hint": "Saved to your account, so it follows you on every device.",
-      "languageOptions": { "en": "English", "es": "Español", "pt": "Português" },
-      "themeOptions": { "system": "System", "light": "Light", "dark": "Dark" },
+      "languageOptions": {
+        "en": "English",
+        "es": "Español",
+        "pt": "Português"
+      },
+      "themeOptions": {
+        "system": "System",
+        "light": "Light",
+        "dark": "Dark"
+      },
       "savedNotice": "Saved.",
       "errorNotice": "We couldn’t save that. Nothing changed — try again."
     },
     "privacy": {
       "heading": "Privacy",
-      "body": "Download your data or delete your account.",
       "link": "Open the Privacy center"
     },
     "tokens": {
@@ -26,13 +33,9 @@
       "body": "Create and revoke tokens for MCP.",
       "link": "Manage tokens"
     },
-    "dataRights": {
-      "heading": "Your data",
-      "intro": "What this release ships: a copy of what we hold, or everything, gone."
-    },
     "export": {
       "heading": "Download my data",
-      "body": "Your profile, preferences, tokens and application statuses, as a JSON file. The website hands you the file without reading it.",
+      "body": "Profile, CV content, statuses, added jobs, reviews and consents, as a JSON file.",
       "button": "Download",
       "loading": "Preparing your download…",
       "errorHeading": "The download failed.",
@@ -75,8 +78,13 @@
     "emptyHint": "Nothing saved yet. Fill in what you can — you can always come back and add more later.",
     "cvNote": "There is no CV upload in this release, so there is no cooldown here either — a correction window will show in this spot once the CV part of the profile ships.",
     "sections": {
-      "profile": { "heading": "Profile" },
-      "preferences": { "heading": "Preferences", "hint": "Change these any time." }
+      "profile": {
+        "heading": "Profile"
+      },
+      "preferences": {
+        "heading": "Preferences",
+        "hint": "Change these any time."
+      }
     },
     "fields": {
       "targetTitles": {
@@ -121,7 +129,15 @@
         "codeLabel": "Language code",
         "codeHint": "ISO 639-1, e.g. en, es, pt.",
         "levelLabel": "Level",
-        "levels": { "A1": "A1", "A2": "A2", "B1": "B1", "B2": "B2", "C1": "C1", "C2": "C2", "native": "Native" },
+        "levels": {
+          "A1": "A1",
+          "A2": "A2",
+          "B1": "B1",
+          "B2": "B2",
+          "C1": "C1",
+          "C2": "C2",
+          "native": "Native"
+        },
         "add": "Add language",
         "remove": "Remove language {value}"
       },
@@ -140,9 +156,18 @@
       },
       "country": {
         "label": "Country",
-        "options": { "CL": "Chile", "MX": "Mexico", "BR": "Brazil", "CO": "Colombia", "AR": "Argentina", "PE": "Peru" }
+        "options": {
+          "CL": "Chile",
+          "MX": "Mexico",
+          "BR": "Brazil",
+          "CO": "Colombia",
+          "AR": "Argentina",
+          "PE": "Peru"
+        }
       },
-      "city": { "label": "City (for hybrid and on-site)" },
+      "city": {
+        "label": "City (for hybrid and on-site)"
+      },
       "workModes": {
         "heading": "Work modes",
         "remote": "Remote",
@@ -161,8 +186,15 @@
         "currencyLabel": "Currency",
         "periodLabel": "Period",
         "basisLabel": "Basis",
-        "periods": { "month": "Month", "year": "Year", "hour": "Hour" },
-        "bases": { "gross": "Gross", "net": "Net" }
+        "periods": {
+          "month": "Month",
+          "year": "Year",
+          "hour": "Hour"
+        },
+        "bases": {
+          "gross": "Gross",
+          "net": "Net"
+        }
       },
       "excludeKeywords": {
         "label": "Exclude jobs mentioning",

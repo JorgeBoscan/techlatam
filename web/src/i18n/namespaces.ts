@@ -27,6 +27,8 @@ export const NAMESPACES = [
   "job",
   "oauth",
   "onboarding",
+  "pause",
+  "privacy",
   "settings",
   "today",
   "ui",

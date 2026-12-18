@@ -79,11 +79,11 @@
       },
       "delete": {
         "question": "Como excluo minha conta?",
-        "answer": "Nas suas configurações, com uma única ação e sem falar com ninguém. Seus dados são removidos do banco de dados na hora; antes, você também pode baixar uma cópia por lá."
+        "answer": "Na central de privacidade, com uma única ação e sem falar com ninguém. Seus dados são removidos do banco de dados na hora; antes, você também pode baixar uma cópia por lá."
       }
     },
     "links": {
-      "settings": "Abrir suas configurações"
+      "privacyCenter": "Abrir a central de privacidade"
     }
   },
   "sources": {

@@ -11,14 +11,21 @@
       "languageLabel": "Idioma",
       "themeLabel": "Tema",
       "hint": "Se guarda en tu cuenta, así te sigue en cada dispositivo.",
-      "languageOptions": { "en": "English", "es": "Español", "pt": "Português" },
-      "themeOptions": { "system": "Sistema", "light": "Claro", "dark": "Oscuro" },
+      "languageOptions": {
+        "en": "English",
+        "es": "Español",
+        "pt": "Português"
+      },
+      "themeOptions": {
+        "system": "Sistema",
+        "light": "Claro",
+        "dark": "Oscuro"
+      },
       "savedNotice": "Guardado.",
       "errorNotice": "No pudimos guardar eso. Nada cambió — inténtalo de nuevo."
     },
     "privacy": {
       "heading": "Privacidad",
-      "body": "Descarga tus datos o elimina tu cuenta.",
       "link": "Abrir el centro de privacidad"
     },
     "tokens": {
@@ -26,13 +33,9 @@
       "body": "Crea y revoca tokens para MCP.",
       "link": "Administrar tokens"
     },
-    "dataRights": {
-      "heading": "Tus datos",
-      "intro": "Lo que esta versión incluye: una copia de lo que guardamos, o todo, eliminado."
-    },
     "export": {
       "heading": "Descargar mis datos",
-      "body": "Tu perfil, preferencias, tokens y estados de postulación, como un archivo JSON. El sitio te entrega el archivo sin leerlo.",
+      "body": "Perfil, contenido del CV, estados, empleos agregados, reseñas y consentimientos, como un archivo JSON.",
       "button": "Descargar",
       "loading": "Preparando tu descarga…",
       "errorHeading": "La descarga falló.",
@@ -75,8 +78,13 @@
     "emptyHint": "Todavía no hay nada guardado. Completa lo que puedas — siempre puedes volver y agregar más después.",
     "cvNote": "No hay carga de CV en esta versión, así que tampoco hay un período de espera aquí — un aviso de corrección aparecerá en este lugar cuando la parte de CV del perfil esté disponible.",
     "sections": {
-      "profile": { "heading": "Perfil" },
-      "preferences": { "heading": "Preferencias", "hint": "Cámbialas cuando quieras." }
+      "profile": {
+        "heading": "Perfil"
+      },
+      "preferences": {
+        "heading": "Preferencias",
+        "hint": "Cámbialas cuando quieras."
+      }
     },
     "fields": {
       "targetTitles": {
@@ -121,7 +129,15 @@
         "codeLabel": "Código de idioma",
         "codeHint": "ISO 639-1, por ejemplo en, es, pt.",
         "levelLabel": "Nivel",
-        "levels": { "A1": "A1", "A2": "A2", "B1": "B1", "B2": "B2", "C1": "C1", "C2": "C2", "native": "Nativo" },
+        "levels": {
+          "A1": "A1",
+          "A2": "A2",
+          "B1": "B1",
+          "B2": "B2",
+          "C1": "C1",
+          "C2": "C2",
+          "native": "Nativo"
+        },
         "add": "Agregar idioma",
         "remove": "Quitar idioma {value}"
       },
@@ -140,9 +156,18 @@
       },
       "country": {
         "label": "País",
-        "options": { "CL": "Chile", "MX": "México", "BR": "Brasil", "CO": "Colombia", "AR": "Argentina", "PE": "Perú" }
+        "options": {
+          "CL": "Chile",
+          "MX": "México",
+          "BR": "Brasil",
+          "CO": "Colombia",
+          "AR": "Argentina",
+          "PE": "Perú"
+        }
       },
-      "city": { "label": "Ciudad (para híbrido y presencial)" },
+      "city": {
+        "label": "Ciudad (para híbrido y presencial)"
+      },
       "workModes": {
         "heading": "Modalidades de trabajo",
         "remote": "Remoto",
@@ -161,8 +186,15 @@
         "currencyLabel": "Moneda",
         "periodLabel": "Período",
         "basisLabel": "Base",
-        "periods": { "month": "Mes", "year": "Año", "hour": "Hora" },
-        "bases": { "gross": "Bruto", "net": "Neto" }
+        "periods": {
+          "month": "Mes",
+          "year": "Año",
+          "hour": "Hora"
+        },
+        "bases": {
+          "gross": "Bruto",
+          "net": "Neto"
+        }
       },
       "excludeKeywords": {
         "label": "Excluir empleos que mencionen",

@@ -25,7 +25,7 @@ import { pageTitleClass } from "../(public)/content-page";
  * make two headers agree. Checked before moving it (not assumed): no
  * other file resolves this route by its folder/route-group location —
  * `sitemap.ts`, `robots` exclusions, `routes.ts` and the kill-switch
- * allowlist in `settings-data-rights.spec.ts` all key off the path
+ * allowlist in `settings-data-rights.spec.ts` (now the Privacy center's) all key off the path
  * string `/maintenance`, never the group it lives in.
  *
  * Deliberately NOT `PublicHeader`/`PublicFooter` (now the only header on
@@ -41,10 +41,10 @@ import { pageTitleClass } from "../(public)/content-page";
  * maintenance page must not depend on the API at all"). The two links
  * below work for a visitor and a signed-in user alike, which is also
  * what PRD's "Sign in for visitors" resolves to for a visitor and
- * "Settings" for someone signed in (PRD §16/F21, the v0 Settings page,
- * ARCHITECTURE §16's allowlist: settings, data export and account
- * deletion are the same page in v0 — "the full Privacy center" is out
- * of v0's scope).
+ * "Settings and your data" for someone signed in (PRD §16/F21, ARCHITECTURE §16's allowlist). Since v1-33 that link
+ * goes to the Privacy center (`/privacy-center`): the page is static, and the routes it needs (`GET /v1/me`,
+ * `GET /v1/me/consents`, export, delete) are the allowlisted data-rights routes, so it works while the service is
+ * paused; only its Consents switch is left out then, because `GET /v1/ai-run` is not allowlisted.
  *
  * open: MinimalHeader lands at consolidate (WP02). Maintenance.dc.html's header is the logo and the account-menu
  * avatar only; WP02 builds that `MinimalHeader` in its own lane. At consolidate this inline header is replaced by
@@ -93,7 +93,7 @@ export default async function MaintenancePage({
               {t(locale, "nav", "header.signIn")}
             </a>
             <a
-              href={`${root}/settings`}
+              href={`${root}/privacy-center`}
               className="inline-flex min-h-11 min-w-11 items-center text-muted hover:text-text"
             >
               {t(locale, "content", "maintenance.settings")}

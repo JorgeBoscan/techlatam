@@ -20,6 +20,7 @@ var pauseAllowlist = map[string]bool{
 	"GET /v1/me/settings":             true,
 	"PATCH /v1/me/settings":           true,
 	"GET /v1/me/export":               true,
+	"GET /v1/me/consents":             true,
 	"POST /v1/me/pause":               true,
 	"POST /v1/admin/settings/refresh": true,
 	"GET /v1/admin/metrics":           true,

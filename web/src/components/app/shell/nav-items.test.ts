@@ -32,6 +32,13 @@ describe("nav-items (FR-053, v0-21 admin entry)", () => {
     }
   });
 
+  it("the account menu's Privacy center goes to its own page in every language", () => {
+    for (const locale of ["en", "es", "pt"] as const) {
+      const item = accountMenuLinks(locale, "user").find((link) => link.key === "privacyCenter");
+      expect(item?.href).toBe(`/${locale}/privacy-center`);
+    }
+  });
+
   it("the sets for a user and an admin differ by exactly the Admin item, which points at /admin", () => {
     for (const locale of ["en", "es", "pt"] as const) {
       const user = accountMenuLinks(locale, "user");

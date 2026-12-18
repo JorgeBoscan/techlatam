@@ -1,0 +1,33 @@
+{
+  "privacy": {
+    "title": "Privacy center",
+    "intro": "Everything you can do with your data, without writing to anyone.",
+    "footer": {
+      "before": "Questions or can’t sign in? Write to ",
+      "email": "privacy@techlatam.dev",
+      "after": "."
+    },
+    "history": {
+      "heading": "Consent history",
+      "columns": {
+        "purpose": "Purpose",
+        "status": "Status",
+        "date": "Date",
+        "version": "Text version"
+      },
+      "purposes": {
+        "ai_run": "Monthly AI run (CV reading)",
+        "tailoring": "CV tailoring",
+        "cv_statistics": "CV statistics"
+      },
+      "status": {
+        "granted": "Granted",
+        "withdrawn": "Withdrawn",
+        "notGranted": "Not granted"
+      },
+      "loading": "Loading your consent history…",
+      "error": "We couldn’t load your consent history.",
+      "retry": "Try again"
+    }
+  }
+}

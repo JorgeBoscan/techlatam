@@ -79,11 +79,11 @@
       },
       "delete": {
         "question": "¿Cómo elimino mi cuenta?",
-        "answer": "En tu configuración, con una sola acción y sin escribir a nadie. Tus datos se eliminan de la base de datos de inmediato; antes también puedes descargar una copia desde ahí."
+        "answer": "En el centro de privacidad, con una sola acción y sin escribir a nadie. Tus datos se eliminan de la base de datos de inmediato; antes también puedes descargar una copia desde ahí."
       }
     },
     "links": {
-      "settings": "Abrir tu configuración"
+      "privacyCenter": "Abrir el centro de privacidad"
     }
   },
   "sources": {

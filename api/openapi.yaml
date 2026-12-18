@@ -1017,6 +1017,16 @@ components:
         eor: { type: boolean, description: Hired through an employer of record. }
         pay_currency: { type: string, pattern: '^([A-Z]{3}|unknown)$' }
 
+    ConsentRecord:
+      type: object
+      additionalProperties: false
+      required: [purpose, granted, text_version, created_at]
+      properties:
+        purpose: { type: string, enum: [ai_run, tailoring, cv_statistics] }
+        granted: { type: boolean }
+        text_version: { type: string, maxLength: 50 }
+        created_at: { type: string, format: date-time }
+
     Session:
       type: object
       additionalProperties: false
@@ -1837,6 +1847,32 @@ paths:
           content:
             application/json:
               schema: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+
+  /v1/me/consents:
+    get:
+      tags: [account]
+      operationId: listMyConsents
+      summary: My consent records (F21 consent history), newest first, at most 500.
+      description: >-
+        The caller's own `consents` rows, session only, never cached. It works while the service is paused (one of
+        the account's own data rights). Always an array, empty when the caller never answered a consent.
+      responses:
+        '200':
+          description: The caller's consent records.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [consents]
+                properties:
+                  consents:
+                    type: array
+                    maxItems: 500
+                    items: { $ref: '#/components/schemas/ConsentRecord' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }

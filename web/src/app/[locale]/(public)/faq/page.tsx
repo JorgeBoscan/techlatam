@@ -32,10 +32,8 @@ import { PageMain, PageTitleBlock } from "../content-page";
  *   - apply: F13 (assisted only; never automatic).
  *   - assistant: the MCP-first design (ARCHITECTURE §1) — the website
  *     works standalone; MCP is optional.
- *   - delete: F21, "Delete my account" is in v0 and self-service from
- *     Settings (PRD §21/line 340: the full Privacy center is out of
- *     v0's scope, but "Download my data" and "Delete my account" are
- *     in it, from the one v0 Settings page).
+ *   - delete: F21, "Delete my account" and "Download my data" are
+ *     self-service from the Privacy center (`/privacy-center`, v1-33).
  */
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = assertSupportedLocale((await params).locale);
@@ -92,8 +90,8 @@ function FaqItem({ locale, itemKey }: { readonly locale: Locale; readonly itemKe
         {itemKey === "delete" && (
           <>
             {" "}
-            <a href={`${localePath(locale)}/settings`} className="font-semibold text-accent-text hover:underline">
-              {t(locale, "content", "faq.links.settings")}
+            <a href={`${localePath(locale)}/privacy-center`} className="font-semibold text-accent-text hover:underline">
+              {t(locale, "content", "faq.links.privacyCenter")}
             </a>
           </>
         )}

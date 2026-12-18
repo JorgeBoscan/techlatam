@@ -143,7 +143,7 @@
     "aiRunBody": "Permite que un proveedor de IA lea tu CV una vez al mes para armar tu perfil y ordenar tus mejores coincidencias. Al desactivarlo se borra el contenido de CV guardado.",
     "aiRunError": "No pudimos cambiar tu consentimiento. Inténtalo de nuevo.",
     "deviceHeading": "Datos de contacto en este dispositivo",
-    "deviceBody": "Los datos de contacto que se encuentran en tu CV se quedan en este navegador, cifrados. Nunca se envían a techlatam.",
+    "deviceBody": "Se usa solo para poner tu nombre y tus datos de contacto en los CV que descargas. Se guarda en este navegador, cifrado. Nunca se envía a techlatam.",
     "sessionOnly": "Conservar solo durante esta sesión",
     "forget": "Olvidar en este dispositivo",
     "forgotten": "Se quitaron tus datos de contacto de este dispositivo."

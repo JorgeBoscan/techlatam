@@ -143,7 +143,7 @@
     "aiRunBody": "Lets an AI provider read your CV once a month to build your profile and rank your top matches. Turning it off deletes your stored CV content.",
     "aiRunError": "We couldn't change your consent. Try again.",
     "deviceHeading": "Contact details on this device",
-    "deviceBody": "The contact details found in your CV stay in this browser, encrypted. They are never sent to techlatam.",
+    "deviceBody": "Used only to put your name and contact details on CVs you download. Stored in this browser, encrypted. Never sent to techlatam.",
     "sessionOnly": "Keep only for this session",
     "forget": "Forget on this device",
     "forgotten": "Your contact details were removed from this device."

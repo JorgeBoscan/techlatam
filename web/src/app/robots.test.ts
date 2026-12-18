@@ -33,6 +33,7 @@ describe("robots() (T055, extended for applications per WP23)", () => {
       "onboarding",
       "profile",
       "settings",
+      "privacy-center",
       "connect",
       "account-deleted",
       "account-suspended",

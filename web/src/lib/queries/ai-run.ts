@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient, ApiError } from "@/lib/api-client";
 import { contactStore } from "@/lib/contact-store";
+import { consentKeys } from "@/lib/queries/consents";
 import type { components } from "@/types/api";
 
 export type AIRunState = components["schemas"]["AIRunState"];
@@ -71,6 +72,12 @@ function useInvalidateState(): () => void {
   };
 }
 
+/** A consent granted or withdrawn adds a record to the history (F21), so the Privacy center's table reads it again. */
+function useInvalidateConsentHistory(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: consentKeys.history() });
+}
+
 /**
  * `POST /v1/ai-run/consent`. Once it is recorded the cached state says so at once (the current text version, now), so
  * the box stays ticked while the state is read again; that read also cancels any read still in flight from before the
@@ -79,6 +86,7 @@ function useInvalidateState(): () => void {
  */
 export function useGrantConsent(): UseMutationResult<undefined, Error, void> {
   const queryClient = useQueryClient();
+  const invalidateHistory = useInvalidateConsentHistory();
   return useMutation({
     mutationFn: () => apiClient.request("/v1/ai-run/consent", "post"),
     onSuccess: async () => {
@@ -97,15 +105,20 @@ export function useGrantConsent(): UseMutationResult<undefined, Error, void> {
       );
       // A read that starts now is fresh: it replaces the date set above with the server's own.
       await queryClient.invalidateQueries({ queryKey: aiRunKeys.state() });
+      await invalidateHistory();
     },
   });
 }
 
 export function useWithdrawConsent(): UseMutationResult<undefined, Error, void> {
   const invalidate = useInvalidateState();
+  const invalidateHistory = useInvalidateConsentHistory();
   return useMutation({
     mutationFn: () => apiClient.request("/v1/ai-run/consent", "delete"),
-    onSuccess: invalidate,
+    onSuccess: async () => {
+      invalidate();
+      await invalidateHistory();
+    },
   });
 }
 

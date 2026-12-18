@@ -1,24 +1,34 @@
 "use client";
 
 import type { ReactElement, ReactNode } from "react";
-import { useEffect, useState } from "react";
 
-import { CheckboxRow } from "@/components/app/list/filters/checkbox-group";
-import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
-import { SwitchRow } from "@/components/ui/switch-row";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
 import { applyTheme, type ThemePreference } from "@/i18n/theme";
-import { contactStore } from "@/lib/contact-store";
-import { consentIsCurrent, useAIRunState, useGrantConsent, useWithdrawConsent } from "@/lib/queries/ai-run";
 import { useUpdateSettings } from "@/lib/queries/me";
 import type { components } from "@/types/api";
 
 type Session = components["schemas"]["Session"];
 
 const THEME_OPTIONS: readonly ThemePreference[] = ["system", "light", "dark"];
+
+/** Settings.dc.html `h1.tl-h1`: Space Grotesk 700, 34 px (30 on a phone), line height 1.1, -0.02em. */
+export const H1 =
+  "m-0 font-display text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-text min-[641px]:text-[34px]";
+
+/**
+ * The page column (Settings.dc.html `main.tl-main` and its 20 px column; Privacy.dc.html draws the same one): 1200 px
+ * wide, padding 32 / 24 (24 / 16 on a phone). The app shell's `<main>` has no container of its own.
+ */
+export function Page({ children }: { readonly children: ReactNode }): ReactElement {
+  return (
+    <div className="mx-auto box-border w-full max-w-[1200px] px-4 py-6 min-[641px]:px-6 min-[641px]:py-8">
+      <div className="flex flex-col gap-5">{children}</div>
+    </div>
+  );
+}
 
 /** Settings.dc.html `.tl-card`: radius 18, `line` border, `surface` fill, padding 24 (16 on a phone). */
 export const CARD = "box-border rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-6";
@@ -197,14 +207,16 @@ export function LinkCard({
   body,
   href,
   link,
+  id,
 }: {
+  readonly id?: string;
   readonly heading: string;
   readonly body: string;
   readonly href: string;
   readonly link: string;
 }): ReactElement {
   return (
-    <section className={`${CARD} min-w-0 flex-[1_1_260px]`}>
+    <section id={id} className={`${CARD} min-w-0 flex-[1_1_260px] scroll-mt-[84px]`}>
       <div className="flex flex-col gap-2">
         <h2 className={`${H2} text-[18px]`}>{heading}</h2>
         <p className="m-0 text-sm leading-[1.6] text-muted">{body}</p>
@@ -213,86 +225,5 @@ export function LinkCard({
         </a>
       </div>
     </section>
-  );
-}
-
-/**
- * Consents (Privacy.dc.html:45): the monthly AI run, off until the person turns it on from the AI run page or here.
- * Turning it off deletes the stored CV content (`DELETE /v1/ai-run/consent`). The row is left out when the state can't
- * be read, so a switch never shows a consent it doesn't know.
- */
-export function ConsentsCard({ locale }: { readonly locale: Locale }): ReactElement | null {
-  const state = useAIRunState();
-  const grant = useGrantConsent();
-  const withdraw = useWithdrawConsent();
-  if (!state.data) return null;
-  const pending = grant.isPending || withdraw.isPending;
-  return (
-    <section className={CARD} data-testid="settings-consents">
-      <div className="flex flex-col">
-        <h2 className={`${H2} text-[20px]`}>{t(locale, "ai-run", "settings.consentsHeading")}</h2>
-        <SwitchRow
-          id="consent-ai-run"
-          label={t(locale, "ai-run", "settings.aiRunLabel")}
-          description={t(locale, "ai-run", "settings.aiRunBody")}
-          checked={consentIsCurrent(state.data)}
-          aria-disabled={pending || undefined}
-          onCheckedChange={(on) => {
-            if (pending) return;
-            if (on) grant.mutate();
-            else withdraw.mutate();
-          }}
-        />
-        {(grant.isError || withdraw.isError) && (
-          <p role="alert" className="m-0 text-sm text-danger">
-            {t(locale, "ai-run", "settings.aiRunError")}
-          </p>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/**
- * Contact details on this device (Privacy.dc.html:46): where the contact details from a CV live (IndexedDB, encrypted)
- * and the two things a person can do about it: keep them only for this session, or forget them now.
- */
-export function DeviceContactCard({ locale }: { readonly locale: Locale }): ReactElement {
-  const [sessionOnly, setSessionOnly] = useState(false);
-  const [forgotten, setForgotten] = useState(false);
-  useEffect(() => {
-    setSessionOnly(contactStore().getSessionOnly());
-  }, []);
-  return (
-    <SettingsCard heading={t(locale, "ai-run", "settings.deviceHeading")}>
-      <p className="m-0 text-sm leading-[1.6] text-muted">{t(locale, "ai-run", "settings.deviceBody")}</p>
-      <CheckboxRow
-        compact={false}
-        label={t(locale, "ai-run", "settings.sessionOnly")}
-        checked={sessionOnly}
-        onChange={(on) => {
-          contactStore().setSessionOnly(on);
-          setSessionOnly(on);
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={PAGE_SECONDARY_BUTTON}
-          onClick={() => {
-            void contactStore()
-              .forget()
-              .then(() => {
-                setForgotten(true);
-              });
-          }}
-        >
-          {t(locale, "ai-run", "settings.forget")}
-        </button>
-        <p role="status" className="m-0 text-sm text-muted">
-          {forgotten ? t(locale, "ai-run", "settings.forgotten") : ""}
-        </p>
-      </div>
-    </SettingsCard>
   );
 }

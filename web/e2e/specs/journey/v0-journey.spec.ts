@@ -150,8 +150,8 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByText(tokenName)).toBeVisible();
     await expect(page.getByText(tokenValue)).toHaveCount(0);
 
-    // 8. Settings: download the export, confirm the file arrives.
-    await page.goto(`/es/settings`);
+    // 8. Privacy center: download the export, confirm the file arrives.
+    await page.goto(`/es/privacy-center`);
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByTestId("export-download-button").click(),

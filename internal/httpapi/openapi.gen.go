@@ -395,6 +395,27 @@ func (e ApplicationStatus) Valid() bool {
 	}
 }
 
+// Defines values for ConsentRecordPurpose.
+const (
+	ConsentRecordPurposeAiRun        ConsentRecordPurpose = "ai_run"
+	ConsentRecordPurposeCvStatistics ConsentRecordPurpose = "cv_statistics"
+	ConsentRecordPurposeTailoring    ConsentRecordPurpose = "tailoring"
+)
+
+// Valid indicates whether the value is a known member of the ConsentRecordPurpose enum.
+func (e ConsentRecordPurpose) Valid() bool {
+	switch e {
+	case ConsentRecordPurposeAiRun:
+		return true
+	case ConsentRecordPurposeCvStatistics:
+		return true
+	case ConsentRecordPurposeTailoring:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiscardReason.
 const (
 	DiscardReasonAppliedElsewhere DiscardReason = "applied_elsewhere"
@@ -1812,6 +1833,17 @@ type ApplyKit struct {
 	ToConfirm   []KitItem     `json:"to_confirm"`
 }
 
+// ConsentRecord defines model for ConsentRecord.
+type ConsentRecord struct {
+	CreatedAt   time.Time            `json:"created_at"`
+	Granted     bool                 `json:"granted"`
+	Purpose     ConsentRecordPurpose `json:"purpose"`
+	TextVersion string               `json:"text_version"`
+}
+
+// ConsentRecordPurpose defines model for ConsentRecord.Purpose.
+type ConsentRecordPurpose string
+
 // Contact Contact details extracted from a CV. Returned in the HTTP response of the CV-reading endpoint ONLY and never persisted server-side (ARCHITECTURE §5.1, §14.1, §14.4; charter: 'never store ... contact details ... contact details are only returned to the browser'). There is deliberately no database table for this shape — data-model.md's schema table (§3) lists it with 'nothing' in the Persisted column, so its absence from the data model reads as a design decision, not an oversight. The browser is the only place this data is kept after the response (encrypted in IndexedDB, ARCHITECTURE §14.4); it is never sent back to the API except inside that one response.
 type Contact struct {
 	City  *string              `json:"city,omitempty"`
@@ -2964,6 +2996,9 @@ type ServerInterface interface {
 	// GetAddedJobsUsage How many jobs the caller added today and in total, and the limits.
 	// (GET /v1/me/added-jobs/usage)
 	GetAddedJobsUsage(w http.ResponseWriter, r *http.Request)
+	// ListMyConsents My consent records (F21 consent history), newest first, at most 500.
+	// (GET /v1/me/consents)
+	ListMyConsents(w http.ResponseWriter, r *http.Request)
 	// GetMyExport Download my data (F21 — in v0).
 	// (GET /v1/me/export)
 	GetMyExport(w http.ResponseWriter, r *http.Request)
@@ -4210,6 +4245,20 @@ func (siw *ServerInterfaceWrapper) GetAddedJobsUsage(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyConsents operation middleware
+func (siw *ServerInterfaceWrapper) ListMyConsents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyConsents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyExport operation middleware
 func (siw *ServerInterfaceWrapper) GetMyExport(w http.ResponseWriter, r *http.Request) {
 
@@ -4779,6 +4828,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/settings", wrapper.GetMySettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/me/settings", wrapper.PatchMySettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/export", wrapper.GetMyExport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/consents", wrapper.ListMyConsents)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/pause", wrapper.PauseMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/tokens", wrapper.ListMyTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/tokens", wrapper.CreateMyToken)
@@ -8902,6 +8952,80 @@ func (response GetAddedJobsUsage503JSONResponse) VisitGetAddedJobsUsageResponse(
 	return err
 }
 
+type ListMyConsentsRequestObject struct {
+}
+
+type ListMyConsentsResponseObject interface {
+	VisitListMyConsentsResponse(w http.ResponseWriter) error
+}
+
+type ListMyConsents200JSONResponse struct {
+	Consents []ConsentRecord `json:"consents"`
+}
+
+func (response ListMyConsents200JSONResponse) VisitListMyConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyConsents401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMyConsents401JSONResponse) VisitListMyConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyConsents403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListMyConsents403JSONResponse) VisitListMyConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyConsents503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response ListMyConsents503JSONResponse) VisitListMyConsentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyExportRequestObject struct {
 }
 
@@ -10493,6 +10617,9 @@ type StrictServerInterface interface {
 	// GetAddedJobsUsage How many jobs the caller added today and in total, and the limits.
 	// (GET /v1/me/added-jobs/usage)
 	GetAddedJobsUsage(ctx context.Context, request GetAddedJobsUsageRequestObject) (GetAddedJobsUsageResponseObject, error)
+	// ListMyConsents My consent records (F21 consent history), newest first, at most 500.
+	// (GET /v1/me/consents)
+	ListMyConsents(ctx context.Context, request ListMyConsentsRequestObject) (ListMyConsentsResponseObject, error)
 	// GetMyExport Download my data (F21 — in v0).
 	// (GET /v1/me/export)
 	GetMyExport(ctx context.Context, request GetMyExportRequestObject) (GetMyExportResponseObject, error)
@@ -11778,6 +11905,30 @@ func (sh *strictHandler) GetAddedJobsUsage(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAddedJobsUsageResponseObject); ok {
 		if err := validResponse.VisitGetAddedJobsUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyConsents operation middleware
+func (sh *strictHandler) ListMyConsents(w http.ResponseWriter, r *http.Request) {
+	var request ListMyConsentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyConsents(ctx, request.(ListMyConsentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyConsents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyConsentsResponseObject); ok {
+		if err := validResponse.VisitListMyConsentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

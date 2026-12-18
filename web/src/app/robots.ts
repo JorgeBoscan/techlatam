@@ -37,6 +37,7 @@ const SIGNED_IN_PATH_SEGMENTS = [
   "onboarding",
   "profile",
   "settings",
+  "privacy-center",
   "connect",
   "account-deleted",
   "account-suspended",

@@ -411,10 +411,10 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 7. Digest, metrics, data lifecycle (F10, F15, F16); automatic pause at the cost ceiling (today the pause is manual, a configuration flag; ARCHITECTURE §16).
 
 **Status (2026-12-11, release 1.3.2):**
-- **Shipped:** items 1, 3, 4's Coverage page, and from item 5 the monthly AI run with reviews and its abuse controls (F12), the website admin area (F11) and, from F21, download, correct, consents, forget on this device and delete.
+- **Shipped:** items 1, 3, 4's Coverage page, and from item 5 the monthly AI run with reviews and its abuse controls (F12), the website admin area (F11) and, from F21, download, correct, consents, consent history, forget on this device and delete.
 - **Partly shipped:**
   - item 2: the remaining sources are in. Employers seen on job boards are recorded as discovered but never fetched, and exchange rates are not built.
-  - F21: "Pause my account" exists in the API, but the website doesn't offer it yet, and Consent history is not built.
+  - F21: "Pause my account" is not built: the API returns 501 and the website doesn't offer it. It is planned for its own mission.
 - **Not built:**
   - ~~the admin second factor (item 5, the TOTP ACs above)~~ shipped in 1.4.0;
   - country × role pages (item 4);

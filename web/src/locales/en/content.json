@@ -79,11 +79,11 @@
       },
       "delete": {
         "question": "How do I delete my account?",
-        "answer": "In your settings, with one action and no one to contact. Your data is removed from the database straight away; you can also download a copy of it there first."
+        "answer": "In the Privacy center, with one action and no one to contact. Your data is removed from the database straight away; you can also download a copy of it there first."
       }
     },
     "links": {
-      "settings": "Open your settings"
+      "privacyCenter": "Open the Privacy center"
     }
   },
   "sources": {

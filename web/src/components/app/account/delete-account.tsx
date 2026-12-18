@@ -3,11 +3,7 @@
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import {
-  DIALOG_DANGER_BUTTON,
-  DIALOG_DANGER_OUTLINE_BUTTON,
-  DIALOG_SECONDARY_BUTTON,
-} from "@/components/ui/button-classes";
+import { DIALOG_DANGER_BUTTON, DIALOG_SECONDARY_BUTTON, PAGE_DANGER_BUTTON } from "@/components/ui/button-classes";
 import {
   DialogClose,
   DialogCloseButton,
@@ -177,7 +173,7 @@ export function DeleteAccount({ locale }: { readonly locale: Locale }): ReactEle
 
   return (
     <DialogRoot open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger data-testid="delete-account-trigger" className={DIALOG_DANGER_OUTLINE_BUTTON}>
+      <DialogTrigger data-testid="delete-account-trigger" className={PAGE_DANGER_BUTTON}>
         {t(locale, "settings", "settings.delete.button")}
       </DialogTrigger>
       <DialogContent

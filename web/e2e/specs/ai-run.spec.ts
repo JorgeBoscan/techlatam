@@ -1,5 +1,5 @@
 // The monthly AI run (v0-42, WP04): every state the server reports, the run flow, the contact details staying on the
-// device, and the entry points (Today, Profile, Settings). Runs on both projects (phone 390x844, desktop 1440x900)
+// device, and the entry points (Today, Profile, Privacy center). Runs on both projects (phone 390x844, desktop 1440x900)
 // against the in-memory stand-in; `localStorage.tl.e2eAiRun` picks the stand-in's scenario (api-mock/ai-run.ts).
 import { expect, type Page, test } from "@playwright/test";
 
@@ -366,7 +366,7 @@ test("the contact details land encrypted in IndexedDB under a non-extractable ke
   expect(stored.keyExtractable).toBe(false);
   expect(stored.plainTextFound).toBe(false);
 
-  await page.goto("/en/settings");
+  await page.goto("/en/privacy-center");
   await page.getByRole("button", { name: "Forget on this device" }).click();
   await expect(page.getByText("Your contact details were removed from this device.")).toBeVisible();
   expect((await contactDb(page)).records).toEqual([]);
@@ -406,11 +406,11 @@ test("Profile: Upload CV is a live choice that links to the AI run page", async 
   await expect(page.getByRole("heading", { level: 1, name: "Monthly AI run" })).toBeVisible();
 });
 
-test("Settings: the AI run consent switch is on once given, and turning it off says the CV content is deleted", async ({
+test("Privacy center: the AI run consent switch is on once given, and turning it off says the CV content is deleted", async ({
   page,
 }) => {
   await scenario(page, "available");
-  await page.goto("/en/settings");
+  await page.goto("/en/privacy-center");
   const toggle = page.getByRole("switch", { name: "Monthly AI run" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText(/Turning it off deletes your stored CV content/)).toBeVisible();

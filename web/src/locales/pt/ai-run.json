@@ -143,7 +143,7 @@
     "aiRunBody": "Permite que um provedor de IA leia seu currículo uma vez por mês para montar seu perfil e ordenar suas melhores correspondências. Ao desativar, o conteúdo de currículo guardado é apagado.",
     "aiRunError": "Não conseguimos alterar seu consentimento. Tente de novo.",
     "deviceHeading": "Dados de contato neste dispositivo",
-    "deviceBody": "Os dados de contato encontrados no seu currículo ficam neste navegador, criptografados. Nunca são enviados ao techlatam.",
+    "deviceBody": "Usado apenas para colocar seu nome e seus dados de contato nos currículos que você baixa. Fica guardado neste navegador, criptografado. Nunca é enviado ao techlatam.",
     "sessionOnly": "Manter só durante esta sessão",
     "forget": "Esquecer neste dispositivo",
     "forgotten": "Seus dados de contato foram removidos deste dispositivo."

@@ -70,7 +70,9 @@ const openAPIPath = "../../api/openapi.yaml"
 //     (PRD F15), approved with that mission's spec (maintainer, 2026-12-16); website session only.
 //   - 62 — GET /v1/admin/sources/{source}/failures, the failed targets of a source's latest run, mission v1-25
 //     (PRD F11), approved with that mission's spec (maintainer, 2026-12-16); website session only.
-const approvedV0Operations = 62
+//   - 63 — GET /v1/me/consents, the caller's consent history, mission v1-33 (PRD F21), approved with that mission's
+//     spec; website session only.
+const approvedV0Operations = 63
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).
@@ -168,16 +170,31 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 
 	// These routes are built (me, profile, jobs, tokens and account tests), so they no longer answer 501.
 	built := map[string]bool{
-		"GET /healthz": true, "GET /v1/me": true,
-		"GET /v1/me/profile": true, "PUT /v1/me/profile": true,
-		"GET /v1/me/preferences": true, "PUT /v1/me/preferences": true,
-		"GET /v1/jobs": true, "GET /v1/jobs/{id}": true, "PATCH /v1/jobs/{id}/status": true,
-		"GET /v1/me/tokens": true, "POST /v1/me/tokens": true, "DELETE /v1/me/tokens/{id}": true,
-		"DELETE /v1/me": true, "GET /v1/me/export": true, "GET /v1/me/settings": true, "PATCH /v1/me/settings": true,
-		"GET /.well-known/oauth-authorization-server": true, "POST /v1/oauth/register": true,
-		"GET /v1/oauth/authorize": true, "POST /v1/oauth/token": true, "POST /v1/oauth/revoke": true,
-		"GET /v1/oauth/requests/{id}": true, "POST /v1/oauth/requests/{id}/approve": true,
-		"POST /v1/oauth/requests/{id}/deny": true,
+		"GET /healthz":                                true,
+		"GET /v1/me":                                  true,
+		"GET /v1/me/profile":                          true,
+		"PUT /v1/me/profile":                          true,
+		"GET /v1/me/preferences":                      true,
+		"PUT /v1/me/preferences":                      true,
+		"GET /v1/jobs":                                true,
+		"GET /v1/jobs/{id}":                           true,
+		"PATCH /v1/jobs/{id}/status":                  true,
+		"GET /v1/me/tokens":                           true,
+		"POST /v1/me/tokens":                          true,
+		"DELETE /v1/me/tokens/{id}":                   true,
+		"DELETE /v1/me":                               true,
+		"GET /v1/me/export":                           true,
+		"GET /v1/me/consents":                         true,
+		"GET /v1/me/settings":                         true,
+		"PATCH /v1/me/settings":                       true,
+		"GET /.well-known/oauth-authorization-server": true,
+		"POST /v1/oauth/register":                     true,
+		"GET /v1/oauth/authorize":                     true,
+		"POST /v1/oauth/token":                        true,
+		"POST /v1/oauth/revoke":                       true,
+		"GET /v1/oauth/requests/{id}":                 true,
+		"POST /v1/oauth/requests/{id}/approve":        true,
+		"POST /v1/oauth/requests/{id}/deny":           true,
 	}
 	tested := 0
 	for _, route := range routes {

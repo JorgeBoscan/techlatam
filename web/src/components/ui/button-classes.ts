@@ -40,5 +40,9 @@ export const DIALOG_SECONDARY_BUTTON = `${DIALOG} ${SECONDARY}`;
 
 export const DIALOG_DANGER_BUTTON = `${DIALOG} border-danger bg-danger text-bg`;
 
-/** The outlined danger button that opens a destructive dialog (Settings "Delete my account"). */
-export const DIALOG_DANGER_OUTLINE_BUTTON = `${DIALOG} border-danger bg-surface text-danger`;
+/**
+ * The filled danger button that opens a destructive dialog (Privacy.dc.html "Delete my account": `danger` fill, `bg` text,
+ * radius 8, padding 8 / 14, 13 px / 600). The drawn height is 36 px; it is 44 here (the touch-target rule), everything
+ * else as drawn. `text-bg` on `bg-danger` is 6.30:1 light, 6.79:1 dark.
+ */
+export const PAGE_DANGER_BUTTON = `${COMMON} ${PENDING} min-h-11 rounded-lg border border-danger bg-danger px-3.5 py-2 text-[13px] text-bg`;

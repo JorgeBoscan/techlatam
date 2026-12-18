@@ -1,0 +1,33 @@
+{
+  "privacy": {
+    "title": "Central de privacidade",
+    "intro": "Tudo o que você pode fazer com seus dados, sem escrever para ninguém.",
+    "footer": {
+      "before": "Dúvidas ou não consegue entrar? Escreva para ",
+      "email": "privacy@techlatam.dev",
+      "after": "."
+    },
+    "history": {
+      "heading": "Histórico de consentimentos",
+      "columns": {
+        "purpose": "Finalidade",
+        "status": "Status",
+        "date": "Data",
+        "version": "Versão do texto"
+      },
+      "purposes": {
+        "ai_run": "Execução mensal com IA (leitura do CV)",
+        "tailoring": "Adaptação do CV",
+        "cv_statistics": "Estatísticas de CV"
+      },
+      "status": {
+        "granted": "Concedido",
+        "withdrawn": "Retirado",
+        "notGranted": "Não concedido"
+      },
+      "loading": "Carregando seu histórico de consentimentos…",
+      "error": "Não foi possível carregar seu histórico de consentimentos.",
+      "retry": "Tentar de novo"
+    }
+  }
+}

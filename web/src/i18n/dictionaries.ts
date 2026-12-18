@@ -14,6 +14,8 @@ import enLanding from "@/locales/en/landing.json";
 import enNav from "@/locales/en/nav.json";
 import enOauth from "@/locales/en/oauth.json";
 import enOnboarding from "@/locales/en/onboarding.json";
+import enPause from "@/locales/en/pause.json";
+import enPrivacy from "@/locales/en/privacy.json";
 import enSettings from "@/locales/en/settings.json";
 import enToday from "@/locales/en/today.json";
 import enUi from "@/locales/en/ui.json";
@@ -33,6 +35,8 @@ import esLanding from "@/locales/es/landing.json";
 import esNav from "@/locales/es/nav.json";
 import esOauth from "@/locales/es/oauth.json";
 import esOnboarding from "@/locales/es/onboarding.json";
+import esPause from "@/locales/es/pause.json";
+import esPrivacy from "@/locales/es/privacy.json";
 import esSettings from "@/locales/es/settings.json";
 import esToday from "@/locales/es/today.json";
 import esUi from "@/locales/es/ui.json";
@@ -52,6 +56,8 @@ import ptLanding from "@/locales/pt/landing.json";
 import ptNav from "@/locales/pt/nav.json";
 import ptOauth from "@/locales/pt/oauth.json";
 import ptOnboarding from "@/locales/pt/onboarding.json";
+import ptPause from "@/locales/pt/pause.json";
+import ptPrivacy from "@/locales/pt/privacy.json";
 import ptSettings from "@/locales/pt/settings.json";
 import ptToday from "@/locales/pt/today.json";
 import ptUi from "@/locales/pt/ui.json";
@@ -92,6 +98,8 @@ const dictionaries = {
     job: enJob,
     oauth: enOauth,
     onboarding: enOnboarding,
+    pause: enPause,
+    privacy: enPrivacy,
     settings: enSettings,
     today: enToday,
     ui: enUi,
@@ -113,6 +121,8 @@ const dictionaries = {
     job: esJob,
     oauth: esOauth,
     onboarding: esOnboarding,
+    pause: esPause,
+    privacy: esPrivacy,
     settings: esSettings,
     today: esToday,
     ui: esUi,
@@ -134,6 +144,8 @@ const dictionaries = {
     job: ptJob,
     oauth: ptOauth,
     onboarding: ptOnboarding,
+    pause: ptPause,
+    privacy: ptPrivacy,
     settings: ptSettings,
     today: ptToday,
     ui: ptUi,

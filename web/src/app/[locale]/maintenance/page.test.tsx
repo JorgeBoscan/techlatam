@@ -23,12 +23,12 @@ describe("MaintenancePage", () => {
     }
   });
 
-  it("the settings link points at the one v0 settings page (settings, export and delete account live there)", async () => {
+  it('the "Settings and your data" link points at the Privacy center (consents, export and delete account live there)', async () => {
     const page = await MaintenancePage({ params: Promise.resolve({ locale: "en" }) });
     render(page);
     const links = screen.getAllByRole("link");
     const hrefs = links.map((link) => link.getAttribute("href"));
-    expect(hrefs).toContain("/en/settings");
+    expect(hrefs).toContain("/en/privacy-center");
     expect(hrefs).toContain("/en/sign-in");
   });
 });
