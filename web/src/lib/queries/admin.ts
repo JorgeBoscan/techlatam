@@ -21,6 +21,18 @@ export function useAdminMetrics(enabled: boolean): UseQueryResult<AdminMetrics> 
   });
 }
 
+/**
+ * `POST /v1/admin/service/resume`: ends an open cost-ceiling pause (audited server side). The overview is read again
+ * afterwards, because the metrics, not this answer, say whether the service now runs.
+ */
+export function useResumeService(): UseMutationResult<{ resumed: boolean }, Error, void> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.request("/v1/admin/service/resume", "post"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "metrics"] }),
+  });
+}
+
 export type AdminUserList = operations["adminListUsers"]["responses"][200]["content"]["application/json"];
 export type AdminUserRow = AdminUserList["items"][number];
 export type AdminUserSuggestions =

@@ -384,5 +384,12 @@
       "network": "Não conseguimos falar com o servidor. Seu código continua aí: tente de novo.",
       "retry": "Tentar de novo"
     }
+  },
+  "pause": {
+    "ceiling": "Pausado pelo teto de gastos: US${spend} de US${ceiling}, {date}",
+    "manual": "Pausado por configuração",
+    "resume": "Retomar o serviço",
+    "error": "Não foi possível retomar o serviço. Tente novamente.",
+    "also": "Também pausado por configuração: retomar apenas o teto não reinicia o serviço."
   }
 }

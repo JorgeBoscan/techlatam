@@ -219,6 +219,72 @@ describe("AdminOverview, other states", () => {
     expect(await screen.findByText("Service status: paused · kill switch at US$10")).toBeTruthy();
   });
 
+  describe("the pause cause and Resume service (F21)", () => {
+    beforeEach(() => {
+      vi.stubEnv("NEXT_PUBLIC_E2E_MOCK_BUILD", "1");
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      window.localStorage.clear();
+    });
+
+    it("a ceiling trip says where it tripped and offers Resume service, which ends it", async () => {
+      window.localStorage.setItem("tl.e2eCeilingTrip", "1");
+      const user = userEvent.setup();
+      const spy = vi.spyOn(apiClient, "request");
+      renderOverview();
+      const cause = await screen.findByTestId("pause-cause");
+      expect(cause.textContent).toContain("Paused at the cost ceiling: US$10.40 of US$10, Dec 6, 2026, 09:30 UTC");
+      await user.click(within(cause).getByRole("button", { name: "Resume service" }));
+      await waitFor(() => {
+        expect(screen.queryByTestId("pause-cause")).toBeNull();
+      });
+      expect(screen.getByText("Service status: running · kill switch at US$10")).toBeTruthy();
+      expect(spy.mock.calls.filter(([path]) => path === "/v1/admin/service/resume")).toHaveLength(1);
+    });
+
+    it("both causes: the ceiling line with Resume service, and a line saying it is also paused by configuration", async () => {
+      window.localStorage.setItem("tl.e2eCeilingTrip", "both");
+      const user = userEvent.setup();
+      renderOverview();
+      const cause = await screen.findByTestId("pause-cause");
+      expect(cause.textContent).toContain("Paused at the cost ceiling: US$10.40 of US$10, Dec 6, 2026, 09:30 UTC");
+      expect(cause.textContent).toContain(
+        "Also paused by configuration: resuming the trip alone will not restart the service.",
+      );
+      await user.click(within(cause).getByRole("button", { name: "Resume service" }));
+      // The trip ends, the manual pause stays: the service is still paused, by configuration, with no button.
+      await waitFor(() => {
+        expect(screen.getByTestId("pause-cause").textContent).toBe("Paused by configuration");
+      });
+      expect(screen.queryByRole("button", { name: "Resume service" })).toBeNull();
+      expect(screen.getByText("Service status: paused · kill switch at US$10")).toBeTruthy();
+    });
+
+    it("a manual pause says so and has no button", async () => {
+      window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "paused");
+      renderOverview();
+      expect((await screen.findByTestId("pause-cause")).textContent).toBe("Paused by configuration");
+      expect(screen.queryByRole("button", { name: "Resume service" })).toBeNull();
+    });
+
+    it("a running service shows neither", async () => {
+      renderOverview();
+      await loaded();
+      expect(screen.queryByTestId("pause-cause")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Resume service" })).toBeNull();
+    });
+
+    it("a refused resume (403) says so inline and keeps the button", async () => {
+      window.localStorage.setItem("tl.e2eCeilingTrip", "1");
+      setMockRouteFailure("POST /v1/admin/service/resume", { status: 403, code: "forbidden", message: "no" });
+      renderOverview();
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Resume service" }));
+      expect((await screen.findByRole("alert")).textContent).toBe("We couldn’t resume the service. Try again.");
+      expect(screen.getByRole("button", { name: "Resume service" })).toBeTruthy();
+    });
+  });
+
   it("error: says so and a retry loads the page", async () => {
     window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "error");
     renderOverview();

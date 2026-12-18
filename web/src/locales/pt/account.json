@@ -63,5 +63,15 @@
     "countries": "Vagas por país",
     "sources": "Fontes",
     "signOut": "Sair"
+  },
+  "paused": {
+    "badge": "Pausada",
+    "banner": "Sua conta está pausada.",
+    "bannerBody": "Retome para ver suas vagas e voltar a usar sua IA.",
+    "resume": "Retomar",
+    "heading": "Sua conta está pausada",
+    "rights": "Seus direitos sobre seus dados continuam valendo.",
+    "rightsLink": "Abrir a central de privacidade",
+    "error": "Não foi possível retomar sua conta. Tente novamente."
   }
 }

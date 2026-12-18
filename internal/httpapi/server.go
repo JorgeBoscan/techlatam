@@ -45,6 +45,7 @@ type Server struct {
 	reviews   AdminReviewsService
 	grants    AIGrantService
 	factor    SecondFactorService
+	resumer   ServiceResumer
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -102,8 +103,6 @@ func (s *Server) GetHealth(w http.ResponseWriter, _ *http.Request) {
 	_ = json.NewEncoder(w).
 		Encode(GetHealth200JSONResponse{Status: Ok, Version: techlatam.Version, Commit: techlatam.Commit})
 }
-
-func (s *Server) PauseMe(w http.ResponseWriter, _ *http.Request) { notImplemented(w) }
 
 func (m *routeRecordingMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
 	m.routes = append(m.routes, parseMuxPattern(pattern))

@@ -69,6 +69,13 @@ var requiredSettings = []string{
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
 type parameterReader func(ctx context.Context, name string) (string, error)
 
+// apiParts is what apiHandler is built from: sign-in, the service pause and every service option.
+type apiParts struct {
+	authn  httpapi.MiddlewareFunc
+	paused func(context.Context) bool
+	opts   []httpapi.ServerOption
+}
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	err := run(ctx, os.Stdout, secrets.ReadParameter)
@@ -105,20 +112,14 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 		return serveAIRank(cfg, pool, logger)
 	}
 
-	src, err := newSettingsSource(pool)
-	if err != nil {
-		return fmt.Errorf("api: %w", err)
-	}
-	authn, err := newAuthn(cfg, pool, src, logger)
-	if err != nil {
-		return fmt.Errorf("api: %w", err)
-	}
-	opts, err := allOptions(ctx, cfg, pool, readParameter, src, logger)
+	parts, err := buildAPI(ctx, cfg, pool, readParameter, logger)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
 
-	handler := tracing.Middleware(tracer, apiHandler(store.New(pool), authn, src.Paused, rateLimit(cfg, pool), opts...))
+	handler := tracing.Middleware(
+		tracer, apiHandler(store.New(pool), parts.authn, parts.paused, rateLimit(cfg, pool), parts.opts...),
+	)
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.APIPort),
@@ -132,14 +133,44 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	return serve(ctx, httpServer, logger)
 }
 
-// allOptions is every service the API turns on: profiles, jobs, tokens, the account service and, when
-// SETTINGS_REPO is set, the settings refresh.
+// buildAPI builds the sign-in, the pause (the manual flag and the cost-ceiling trip, read by the kill switch, the
+// overview and the AI guards alike) and the services. It fails at startup, never on a request.
+func buildAPI(
+	ctx context.Context,
+	cfg *config.Config,
+	pool *pgxpool.Pool,
+	readParameter parameterReader,
+	logger *slog.Logger,
+) (apiParts, error) {
+	src, err := newSettingsSource(pool)
+	if err != nil {
+		return apiParts{}, err
+	}
+	authn, err := newAuthn(cfg, pool, src, logger)
+	if err != nil {
+		return apiParts{}, err
+	}
+	pause, err := newPauseWiring(ctx, cfg, pool, src, logger)
+	if err != nil {
+		return apiParts{}, err
+	}
+	opts, err := allOptions(ctx, cfg, pool, readParameter, src, pause, logger)
+	if err != nil {
+		return apiParts{}, err
+	}
+
+	return apiParts{authn: authn, paused: pause.Paused, opts: opts}, nil
+}
+
+// allOptions is every service the API turns on: profiles, jobs, tokens, the account service, the admin resume of the
+// automatic pause and, when SETTINGS_REPO is set, the settings refresh.
 func allOptions(
 	ctx context.Context,
 	cfg *config.Config,
 	pool *pgxpool.Pool,
 	readParameter parameterReader,
 	src *settings.AuthSource,
+	pause *pauseWiring,
 	logger *slog.Logger,
 ) ([]httpapi.ServerOption, error) {
 	opts, err := serviceOptions(cfg, pool)
@@ -154,7 +185,7 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
-	metricsOpt, err := metricsOptions(ctx, cfg, pool, src, logger)
+	metricsOpt, err := metricsOptions(cfg, pool, src, pause, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -166,11 +197,11 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
-	usageOpts, err := usageOptions(ctx, cfg, pool, src, logger)
+	usageOpts, err := usageOptions(cfg, pool, src, pause, logger)
 	if err != nil {
 		return nil, err
 	}
-	opts = append(opts, metricsOpt, sourcesOpt, factorOpt)
+	opts = append(opts, metricsOpt, sourcesOpt, factorOpt, httpapi.WithServiceResume(pause.ceil))
 	opts = append(opts, usageOpts...)
 	opts = append(opts, accountOpts...)
 
@@ -184,8 +215,9 @@ func rateLimit(cfg *config.Config, pool *pgxpool.Pool) httpapi.MiddlewareFunc {
 }
 
 // apiHandler is the one place the middleware order is chosen: httpapi.MiddlewaresWithLimits puts authn outside
-// AdminGuard, so the guard always sees the identity authn set. paused is the manual pause (nil: never paused). limit
-// is the rate limit (httpapi.Limits in production; the tests that are not about it pass httpapi.NoLimits).
+// AdminGuard, so the guard always sees the identity authn set. paused is the service pause, the manual flag or the
+// cost-ceiling trip (nil: never paused). limit is the rate limit (httpapi.Limits in production; the tests that are
+// not about it pass httpapi.NoLimits).
 func apiHandler(
 	me httpapi.MeStore,
 	authn httpapi.MiddlewareFunc,

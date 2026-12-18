@@ -28,10 +28,13 @@ var (
 	// content), expires on its own (the daily purge deletes windows older than 48 hours) and is deleted with the
 	// account by its cascade. Clearing it would let a reset hand a limited token's owner a fresh window.
 	//
+	// cost_ceiling_trips is kept: it is the service's own state (a month's trip and who resumed it), not data about a
+	// person's use, and it keeps the trip when the admin who resumed it is deleted (resumed_by is ON DELETE SET NULL).
+	//
 	// admin_second_factors is kept: it is the admin's security setting, not data about their use, and its only reset
 	// is the maintainer's command line (admin-totp D1), never an admin action on the web.
 	keptTables = []string{"admin_audit", "ai_usage", "user_active_days", "user_channel_days", "ai_grants",
-		"admin_second_factors", "rate_counters"}
+		"admin_second_factors", "rate_counters", "cost_ceiling_trips"}
 )
 
 // userRow is the whole users row of one account as JSON, without the two columns a reset rewrites.

@@ -63,5 +63,15 @@
     "countries": "Empleos por país",
     "sources": "Fuentes",
     "signOut": "Cerrar sesión"
+  },
+  "paused": {
+    "badge": "En pausa",
+    "banner": "Tu cuenta está en pausa.",
+    "bannerBody": "Reanúdala para ver tus empleos y volver a usar tu IA.",
+    "resume": "Reanudar",
+    "heading": "Tu cuenta está en pausa",
+    "rights": "Tus derechos sobre tus datos siguen funcionando.",
+    "rightsLink": "Abrir el centro de privacidad",
+    "error": "No pudimos reanudar tu cuenta. Inténtalo de nuevo."
   }
 }

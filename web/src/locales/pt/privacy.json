@@ -39,6 +39,13 @@
       "saved": "Seus dados de contato foram salvos neste dispositivo.",
       "error": "Não conseguimos atualizar os dados de contato neste dispositivo. Tente novamente.",
       "linksInvalid": "Os links de perfil devem ser endereços web (até {max}, de até {length} caracteres cada), separados por espaços ou vírgulas."
+    },
+    "pause": {
+      "heading": "Pausar minha conta",
+      "body": "Sem ranking, e-mails nem processamento até você voltar.",
+      "button": "Pausar",
+      "pausedBody": "Sua conta está pausada. Nada é processado até você retomar.",
+      "error": "Não foi possível atualizar sua conta. Tente novamente."
     }
   }
 }

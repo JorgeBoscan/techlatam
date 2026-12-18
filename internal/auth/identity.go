@@ -19,6 +19,7 @@ const (
 const (
 	StatusActive   Status = "active"
 	StatusWaitlist Status = "waitlist"
+	StatusPaused   Status = "paused"
 	StatusBanned   Status = "banned"
 )
 

@@ -11,8 +11,10 @@ import { skipWhen } from "../lib/skip";
 //   deleteConfirm  the typed-DELETE dialog (no render draws it)
 //   contactFilled the contact-detail card with every field typed and saved on this device (v1-37)
 //   tailoringOn   the CV tailoring switch turned on: its history row says "Granted" (v1-37; the default has it off)
-// The default is the stand-in's account with the AI run consent given and CV tailoring off. Not built, as the
-// checklist records: the CV statistics switch and the Pause card (WP03).
+//   paused        Pause pressed (v1-39): the paused banner above the page and the card in its paused state, with Resume
+//                 (no render draws either: built from the design system)
+// The default is the stand-in's account with the AI run consent given and CV tailoring off, the Pause card drawn
+// (Privacy.dc.html:49). Not built, as the checklist records: the CV statistics switch.
 const AI_RUN_SWITCH = { name: "Monthly AI run" };
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
 
@@ -56,6 +58,18 @@ const row: ScreenRow = {
         await page.getByRole("switch", AI_RUN_SWITCH).click();
         await expect(page.getByRole("switch", AI_RUN_SWITCH)).not.toBeChecked();
         await expect(page.getByRole("cell", { name: "Withdrawn" })).toBeVisible();
+      },
+    },
+    {
+      name: "paused",
+      prepare: async (page: Page): Promise<void> => {
+        await page.getByRole("button", { name: "Pause", exact: true }).click();
+        await expect(page.getByTestId("paused-banner")).toBeVisible();
+        await expect(page.getByText("Your account is paused. Nothing is processed until you resume.")).toBeVisible();
+        // The click scrolled to the card; the full-page capture starts from the top.
+        await page.evaluate(() => {
+          window.scrollTo(0, 0);
+        });
       },
     },
     {

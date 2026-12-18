@@ -6,7 +6,8 @@ import { skipWhen } from "../lib/skip";
 
 // docs/design/pages/Admin.dc.html: the page (loaded) and the shell's two menu states (`acctOpen` on desktop, `menuOpen`
 // on a phone), which show the admin-only "Admin (admins only)" item. Built on top of it, from the same tiles and text
-// styles (no render draws them): empty (a fresh database), AWS spend not available, paused, and the load error.
+// styles (no render draws them): empty (a fresh database), AWS spend not available, paused (by configuration: the cause
+// line, no button), the cost-ceiling trip (the cause line and "Resume service", v1-39), and the load error.
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
 
 const variant = (name: string, which: AdminVariant): ScreenState => ({
@@ -48,6 +49,25 @@ const disabled: ScreenState = {
   },
 };
 
+// v1-39: an open cost-ceiling trip (`tl.e2eCeilingTrip`, the stand-in): the cause line with "Resume service". No render
+// draws either; both are built from the burst notice's warning tokens and the page secondary button.
+const tripped = (name: string, flag: "1" | "both", expectText: string): ScreenState => ({
+  name,
+  prepare: async (page: Page): Promise<void> => {
+    await openAdmin(page); // the admin role, stored for the reload below
+    await page.evaluate((value) => {
+      window.localStorage.setItem("tl.e2eCeilingTrip", value);
+    }, flag);
+    await page.reload();
+    await expect(page.getByTestId("pause-cause")).toContainText(expectText);
+    await page.evaluate(() => document.fonts.ready);
+  },
+});
+
+const ceilingTrip = tripped("ceilingTrip", "1", "Paused at the cost ceiling");
+// Both causes at once: the ceiling line with its button, and the line saying the manual pause stays.
+const bothCauses = tripped("bothCauses", "both", "Also paused by configuration");
+
 const failuresDialog: ScreenState = {
   name: "failuresDialog",
   prepare: async (page: Page): Promise<void> => {
@@ -73,9 +93,17 @@ const row: ScreenRow = {
     },
     variant("empty", "empty"),
     variant("noAws", "no-aws"),
-    variant("paused", "paused"),
+    {
+      name: "paused",
+      prepare: async (page: Page): Promise<void> => {
+        await openAdmin(page, "paused");
+        await expect(page.getByTestId("pause-cause")).toHaveText("Paused by configuration");
+      },
+    },
     variant("error", "error"),
     burst,
+    ceilingTrip,
+    bothCauses,
     disabled,
     failuresDialog,
     {

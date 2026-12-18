@@ -20,16 +20,16 @@ import (
 // spendTTL is how long this month's AWS total is reused: Budgets itself refreshes only a few times a day.
 const spendTTL = time.Hour
 
-// metricsOptions turns on GET /v1/admin/metrics: the admin overview with the AI budget, the pause flag and the user
-// cap from the active settings, and the AWS month total when a budget is configured.
+// metricsOptions turns on GET /v1/admin/metrics: the admin overview with the AI budget, the pause (manual flag and
+// cost-ceiling trip) and the user cap from the active settings, and the AWS month total when a budget is configured.
 func metricsOptions(
-	ctx context.Context,
 	cfg *config.Config,
 	pool *pgxpool.Pool,
 	src *settings.AuthSource,
+	pause *pauseWiring,
 	logger *slog.Logger,
 ) (httpapi.ServerOption, error) {
-	svc, err := newMetricsService(ctx, cfg, pool, src, logger)
+	svc, err := newMetricsService(cfg, pool, src, pause, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -39,10 +39,10 @@ func metricsOptions(
 
 // newMetricsService is the overview's read model; the usage dashboard reuses its figures through Snapshot.
 func newMetricsService(
-	ctx context.Context,
 	cfg *config.Config,
 	pool *pgxpool.Pool,
 	src *settings.AuthSource,
+	pause *pauseWiring,
 	logger *slog.Logger,
 ) (*metrics.Service, error) {
 	q := store.New(pool)
@@ -50,17 +50,15 @@ func newMetricsService(
 	if err != nil {
 		return nil, fmt.Errorf("AI_MONTHLY_BUDGET_USD: %w", err)
 	}
-	spend, err := spendSource(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
 
 	return metrics.New(metrics.Config{
 		Store:         q,
 		AIBudget:      guard,
 		Log:           logger,
-		Paused:        src.Paused,
-		Spend:         spend,
+		Paused:        pause.Paused,
+		Manual:        pause.Manual,
+		Trip:          pause.ceil.Trip,
+		Spend:         pause.spend,
 		CeilingUSD:    cfg.CostCeilingUSD,
 		AlertUSD:      cfg.CostAlertUSD,
 		Cap:           capFrom(src),

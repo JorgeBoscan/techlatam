@@ -154,7 +154,8 @@ async function expectDataRightsControls(page: Page): Promise<void> {
   // The consent history is read from an allowlisted route, so it shows. (Under a real pause the Consents switch is left
   // out, because `GET /v1/ai-run` is not allowlisted; this build's stand-in API cannot refuse it, see the header.)
   await expect(main.getByRole("table")).toBeVisible();
-  await expect(main.getByText(/pause my account/i)).toHaveCount(0);
+  // The Pause my account card (v1-39) is there too: `POST /v1/me/pause` and `/resume` stay open under a service pause.
+  await expect(main.getByTestId("pause-card")).toBeVisible();
 }
 
 test.describe("The Privacy center while the service is paused (T097)", () => {

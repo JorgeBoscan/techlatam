@@ -411,14 +411,44 @@ components:
               open: { type: integer, minimum: 0 }
               saved: { $ref: '#/components/schemas/UsageCohortCell' }
               applied: { $ref: '#/components/schemas/UsageCohortCell' }
+    AccountStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [active, paused] }
+    CostCeilingTrip:
+      type: object
+      additionalProperties: false
+      required: [tripped_at, spend_usd, ceiling_usd]
+      description: A trip of the automatic pause at the cost ceiling that no admin has resumed yet.
+      properties:
+        tripped_at: { type: string, format: date-time }
+        spend_usd: { type: number, format: double, minimum: 0, description: The month's spend (AWS plus AI) when it tripped. }
+        ceiling_usd: { type: number, format: double, minimum: 0, description: The configured ceiling when it tripped. }
     AdminMetrics:
       type: object
       additionalProperties: false
-      required: [generated_at, status, jobs, users, weekly_active, ai_budget, aws_spend, service_rating,
+      required: [generated_at, status, pause, jobs, users, weekly_active, ai_budget, aws_spend, service_rating,
                  job_reports, parse_unknown_pct, review_queue, sources, cost_by_day, usage_by_day, signups_today,
                  signup_burst_threshold]
       properties:
         generated_at: { type: string, format: date-time }
+        pause:
+          type: object
+          additionalProperties: false
+          required: [manual, ceiling]
+          description: >-
+            Why the service is paused, when it is (`status` is `paused` when either cause is on). The two causes are
+            independent: ending the cost-ceiling pause leaves the manual flag as it is.
+          properties:
+            manual: { type: boolean, description: The manual pause, the settings flag. }
+            ceiling:
+              nullable: true
+              x-omitempty: false
+              description: The open cost-ceiling trip, or null when there is none.
+              x-go-type: '*CostCeilingTrip'   # generated objects are never pointers, and null must stay null
+              allOf: [{ $ref: '#/components/schemas/CostCeilingTrip' }]
         signups_today: { type: integer, minimum: 0, description: Accounts created today (UTC), deleted ones left out. }
         signup_burst_threshold:
           type: integer
@@ -1089,8 +1119,10 @@ components:
         role: { type: string, enum: [user, admin] }
         status:
           type: string
-          enum: [active, waitlist]
-          description: Waitlisted accounts can read GET /v1/me and nothing else.
+          enum: [active, waitlist, paused]
+          description: >-
+            Waitlisted accounts can read GET /v1/me and nothing else. A paused account (F21) can read it and use its
+            own data rights, and `POST /v1/me/resume` brings it back.
         locale: { type: string, enum: [en, es, pt] }
         theme: { type: string, enum: [system, light, dark] }
         waitlist_position:
@@ -1598,7 +1630,11 @@ components:
         `account_suspended` (a banned account, on every route; on
         `POST /v1/admin/users/{id}/ban` the code `cannot_ban_admin` means the
         target is the caller or an admin) or
-        `account_inactive` (a paused or deleted account).
+        `account_inactive` (a paused account outside its allowlist (GET and
+        DELETE /v1/me, GET and PATCH /v1/me/settings, GET /v1/me/export,
+        GET /v1/me/consents, GET /v1/ai-run, GET /v1/tailor, POST and DELETE
+        /v1/ai-run/consent, POST and DELETE /v1/tailor/consent, POST
+        /v1/me/pause, POST /v1/me/resume), or a deleted account).
         On every /v1/admin/* route except the three `/v1/admin/second-factor/*`
         ones, an admin session is also refused until its second factor is
         proved (decided by the server on every call): `second_factor_enrolment_required`
@@ -1940,13 +1976,41 @@ paths:
     post:
       tags: [account]
       operationId: pauseMe
-      summary: >-
-        Pause my account. Declared in v0 only so the kill-switch allowlist
-        (ARCHITECTURE §16) names a real route; the Privacy center lane
-        implements it.
+      summary: Pause my account (F21).
+      description: >-
+        Website session only (a personal access token is refused: 403 `forbidden`). Sets the caller's active account to
+        paused; a paused account answers 403 `account_inactive` everywhere except its own data rights and the way back
+        (`POST /v1/me/resume`). Idempotent: pausing a paused account changes nothing and answers 200. A waitlisted or
+        banned account is refused as on every other route and its status never changes.
+      security: [{ cognitoSession: [] }]
       responses:
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '200':
+          description: The account's status, now `paused`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountStatus' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/me/resume:
+    post:
+      tags: [account]
+      operationId: resumeMe
+      summary: Resume my paused account (F21).
+      description: >-
+        Website session only. Makes the caller's paused account active again; signing in alone never does. Idempotent:
+        resuming an active account changes nothing and answers 200. Allowed for a paused account.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '200':
+          description: The account's status, now `active`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
@@ -3610,6 +3674,34 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/service/resume:
+    post:
+      tags: [admin]
+      operationId: resumeService
+      summary: End the automatic pause at the cost ceiling.
+      description: >-
+        Admin website session with a verified second factor (the admin guard), like every `/v1/admin/*` route; a user
+        session or a personal access token is refused (403 `forbidden`). Ends the open cost-ceiling trip, if there is
+        one, and writes `admin_audit` (`service.resume`) in the same transaction. After a resume no new trip is recorded
+        for the rest of the UTC month in which the admin resumed. With no open trip nothing changes and `resumed` is false. It stays open while
+        the service is paused: it is the way back. It does not clear the manual pause.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '200':
+          description: Whether an open trip was ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [resumed]
+                properties:
+                  resumed: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/reports:

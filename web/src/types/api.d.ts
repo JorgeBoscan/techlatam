@@ -106,8 +106,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Pause my account. Declared in v0 only so the kill-switch allowlist (ARCHITECTURE §16) names a real route; the Privacy center lane implements it. */
+        /**
+         * Pause my account (F21).
+         * @description Website session only (a personal access token is refused: 403 `forbidden`). Sets the caller's active account to paused; a paused account answers 403 `account_inactive` everywhere except its own data rights and the way back (`POST /v1/me/resume`). Idempotent: pausing a paused account changes nothing and answers 200. A waitlisted or banned account is refused as on every other route and its status never changes.
+         */
         post: operations["pauseMe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume my paused account (F21).
+         * @description Website session only. Makes the caller's paused account active again; signing in alone never does. Idempotent: resuming an active account changes nothing and answers 200. Allowed for a paused account.
+         */
+        post: operations["resumeMe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -995,6 +1018,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/service/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the automatic pause at the cost ceiling.
+         * @description Admin website session with a verified second factor (the admin guard), like every `/v1/admin/*` route; a user session or a personal access token is refused (403 `forbidden`). Ends the open cost-ceiling trip, if there is one, and writes `admin_audit` (`service.resume`) in the same transaction. After a resume no new trip is recorded for the rest of the UTC month in which the admin resumed. With no open trip nothing changes and `resumed` is false. It stays open while the service is paused: it is the way back. It does not clear the manual pause.
+         */
+        post: operations["resumeService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -1269,9 +1312,35 @@ export interface components {
                 applied: components["schemas"]["UsageCohortCell"];
             }[];
         };
+        AccountStatus: {
+            /** @enum {string} */
+            status: "active" | "paused";
+        };
+        /** @description A trip of the automatic pause at the cost ceiling that no admin has resumed yet. */
+        CostCeilingTrip: {
+            /** Format: date-time */
+            tripped_at: string;
+            /**
+             * Format: double
+             * @description The month's spend (AWS plus AI) when it tripped.
+             */
+            spend_usd: number;
+            /**
+             * Format: double
+             * @description The configured ceiling when it tripped.
+             */
+            ceiling_usd: number;
+        };
         AdminMetrics: {
             /** Format: date-time */
             generated_at: string;
+            /** @description Why the service is paused, when it is (`status` is `paused` when either cause is on). The two causes are independent: ending the cost-ceiling pause leaves the manual flag as it is. */
+            pause: {
+                /** @description The manual pause */
+                manual: boolean;
+                /** @description The open cost-ceiling trip, or null when there is none. */
+                ceiling: components["schemas"]["CostCeilingTrip"] | null;
+            };
             /** @description Accounts created today (UTC) */
             signups_today: number;
             /** @description The `admin.signup_burst_per_day` setting; the overview warns when signups_today is above it. 0 means no warning. */
@@ -1745,10 +1814,10 @@ export interface components {
             /** @enum {string} */
             role: "user" | "admin";
             /**
-             * @description Waitlisted accounts can read GET /v1/me and nothing else.
+             * @description Waitlisted accounts can read GET /v1/me and nothing else. A paused account (F21) can read it and use its own data rights, and `POST /v1/me/resume` brings it back.
              * @enum {string}
              */
-            status: "active" | "waitlist";
+            status: "active" | "waitlist" | "paused";
             /** @enum {string} */
             locale: "en" | "es" | "pt";
             /** @enum {string} */
@@ -2216,7 +2285,7 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route, or a personal access token on DELETE /v1/me, GET /v1/me/export or PATCH /v1/me/settings), `waitlisted` (a waitlisted account on any route except GET /v1/me and DELETE /v1/me), `account_suspended` (a banned account, on every route; on `POST /v1/admin/users/{id}/ban` the code `cannot_ban_admin` means the target is the caller or an admin) or `account_inactive` (a paused or deleted account). On every /v1/admin/* route except the three `/v1/admin/second-factor/*` ones, an admin session is also refused until its second factor is proved (decided by the server on every call): `second_factor_enrolment_required` (no confirmed factor yet: enrol first) or `second_factor_required` (enrolled, but this sign-in session has not presented a current code, or is locked after wrong codes). */
+        /** @description Authenticated but not permitted. `error.code` says why: `forbidden` (a user session or any personal access token on an /v1/admin/* route, or a personal access token on DELETE /v1/me, GET /v1/me/export or PATCH /v1/me/settings), `waitlisted` (a waitlisted account on any route except GET /v1/me and DELETE /v1/me), `account_suspended` (a banned account, on every route; on `POST /v1/admin/users/{id}/ban` the code `cannot_ban_admin` means the target is the caller or an admin) or `account_inactive` (a paused account outside its allowlist (GET and DELETE /v1/me, GET and PATCH /v1/me/settings, GET /v1/me/export, GET /v1/me/consents, GET /v1/ai-run, GET /v1/tailor, POST and DELETE /v1/ai-run/consent, POST and DELETE /v1/tailor/consent, POST /v1/me/pause, POST /v1/me/resume), or a deleted account). On every /v1/admin/* route except the three `/v1/admin/second-factor/*` ones, an admin session is also refused until its second factor is proved (decided by the server on every call): `second_factor_enrolment_required` (no confirmed factor yet: enrol first) or `second_factor_required` (enrolled, but this sign-in session has not presented a current code, or is locked after wrong codes). */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -2614,9 +2683,42 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The account's status, now `paused`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountStatus"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
-            501: components["responses"]["NotImplemented"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    resumeMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account's status, now `active`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };
     };
@@ -4465,6 +4567,32 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
+        };
+    };
+    resumeService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether an open trip was ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        resumed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     adminListReports: {

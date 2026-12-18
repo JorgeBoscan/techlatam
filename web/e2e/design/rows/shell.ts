@@ -21,6 +21,18 @@ async function openApp(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle");
 }
 
+// v1-39: a paused account (the stand-in starts paused through `tl.e2eAccountPaused`, written before each load). No
+// render draws the banner or the notice: both are built from the design system (docs/design/checklists/Shell.md).
+async function openPaused(page: Page, path: string): Promise<void> {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("tl.e2eAccountPaused", "1");
+  });
+  await page.goto(path);
+  await expect(page.getByTestId("paused-banner")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+}
+
 const row: ScreenRow = {
   screen: "shell",
   design: "NotFound.dc.html",
@@ -82,6 +94,20 @@ const row: ScreenRow = {
         await openApp(page);
         await page.getByRole("button", { name: "Language" }).click();
         await expect(page.getByRole("listbox", { name: "Language" })).toBeVisible();
+      },
+    },
+    {
+      name: "pausedBannerSettings",
+      prepare: async (page: Page): Promise<void> => {
+        await openPaused(page, "/en/settings");
+        await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+      },
+    },
+    {
+      name: "pausedNoticeToday",
+      prepare: async (page: Page): Promise<void> => {
+        await openPaused(page, "/en/today");
+        await expect(page.getByTestId("paused-notice")).toBeVisible();
       },
     },
     {

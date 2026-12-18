@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 
@@ -19,9 +18,9 @@ import (
 // and test accounts are left out of every figure and every count (the active settings' lists). The Overview's own
 // figures come from a metrics service built the same way as GET /v1/admin/metrics.
 func usageOptions(
-	ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, src *settings.AuthSource, logger *slog.Logger,
+	cfg *config.Config, pool *pgxpool.Pool, src *settings.AuthSource, pause *pauseWiring, logger *slog.Logger,
 ) ([]httpapi.ServerOption, error) {
-	overview, err := newMetricsService(ctx, cfg, pool, src, logger)
+	overview, err := newMetricsService(cfg, pool, src, pause, logger)
 	if err != nil {
 		return nil, err
 	}

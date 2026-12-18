@@ -37,6 +37,10 @@ var ErrTokenNotFound = errors.New("auth: token not found")
 // ErrInvalidTokenName means the name is empty or longer than the contract allows.
 var ErrInvalidTokenName = errors.New("auth: invalid token name")
 
+// tokenStatus are the owner statuses whose token is still a valid credential: the caller applies its own rule to
+// each. A deleted owner's token is unauthenticated (the rows are gone with the account).
+var tokenStatus = map[Status]bool{StatusActive: true, StatusWaitlist: true, StatusPaused: true, StatusBanned: true}
+
 // Tokens creates, lists, revokes and verifies personal access tokens. Only a SHA-256 hash is ever stored.
 type Tokens struct {
 	q   *store.Queries
@@ -154,10 +158,11 @@ func (t *Tokens) refusedOAuth(row store.GetTokenByHashRow) bool {
 }
 
 // Verify turns a presented token into the owner's identity, or ErrUnauthenticated for a malformed, unknown or
-// revoked or expired token, an OAuth connection for another resource, or an owner who is paused or deleted. The
-// identity is never an admin. A waitlisted or banned owner is returned with StatusWaitlist or StatusBanned, so the
-// caller applies its own rule (a ban revokes the tokens, so a live token of a banned owner is a race; it is refused
-// as suspended, not as unauthenticated).
+// revoked or expired token, an OAuth connection for another resource, or an owner who is deleted. The identity is
+// never an admin. A waitlisted, paused or banned owner is returned with StatusWaitlist, StatusPaused or StatusBanned,
+// so the caller applies its own rule: a paused owner is refused 403 as inactive (F21), not 401 as unauthenticated,
+// so the person can tell their account is paused; a ban revokes the tokens, so a live token of a banned owner is a
+// race, refused as suspended.
 func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	if !strings.HasPrefix(bearer, TokenPrefix) {
 		return Identity{}, ErrUnauthenticated
@@ -173,8 +178,7 @@ func (t *Tokens) Verify(ctx context.Context, bearer string) (Identity, error) {
 	}
 
 	status := Status(row.UserStatus)
-	if row.RevokedAt.Valid || (status != StatusActive && status != StatusWaitlist && status != StatusBanned) ||
-		t.refusedOAuth(row) {
+	if row.RevokedAt.Valid || !tokenStatus[status] || t.refusedOAuth(row) {
 		return Identity{}, ErrUnauthenticated
 	}
 

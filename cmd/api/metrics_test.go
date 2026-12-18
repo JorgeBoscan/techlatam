@@ -51,10 +51,14 @@ func TestMetricsOptions_BuildsAndRefusesAZeroAIBudget(t *testing.T) {
 	src := settings.NewAuthSource(settings.NewStore(pool, v))
 	logger := newLogger(&syncBuffer{}, "info")
 	good := &config.Config{AIMonthlyBudgetUSD: 3, CostCeilingUSD: 10, CostAlertUSD: 5}
-	if opt, err := metricsOptions(context.Background(), good, pool, src, logger); err != nil || opt == nil {
+	pause, err := newPauseWiring(context.Background(), good, pool, src, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opt, err := metricsOptions(good, pool, src, pause, logger); err != nil || opt == nil {
 		t.Errorf("metricsOptions = %v, %v; want an option", opt, err)
 	}
-	if _, err := metricsOptions(context.Background(), &config.Config{}, pool, src, logger); err == nil {
+	if _, err := metricsOptions(&config.Config{}, pool, src, pause, logger); err == nil {
 		t.Error("a zero AI budget must stop the start-up, not run with no guard")
 	}
 }

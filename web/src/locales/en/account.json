@@ -63,5 +63,15 @@
     "countries": "Jobs by country",
     "sources": "Sources",
     "signOut": "Sign out"
+  },
+  "paused": {
+    "badge": "Paused",
+    "banner": "Your account is paused.",
+    "bannerBody": "Resume to see your jobs and use your AI again.",
+    "resume": "Resume",
+    "heading": "Your account is paused",
+    "rights": "Your data rights still work.",
+    "rightsLink": "Open the Privacy center",
+    "error": "We couldn’t resume your account. Try again."
   }
 }

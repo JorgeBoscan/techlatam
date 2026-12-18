@@ -273,3 +273,73 @@ test.describe("admin: states and the menu entry", () => {
     await expect(page.getByText(/jobs open/)).toHaveCount(0);
   });
 });
+
+// v1-39: the pause cause and "Resume service" (no render draws them; built from the burst notice's warning tokens and
+// the page secondary button, docs/design/checklists/Admin.md).
+test.describe("Pause cause and Resume service", () => {
+  async function openTripped(page: Page): Promise<void> {
+    await openAdmin(page); // the admin role, stored for the reload below
+    await page.evaluate(() => {
+      window.localStorage.setItem("tl.e2eCeilingTrip", "1");
+    });
+    await page.reload();
+    await expect(page.getByTestId("pause-cause")).toBeVisible();
+  }
+
+  test("a cost-ceiling trip says where it tripped and Resume service brings the service back", async ({ page }) => {
+    await openTripped(page);
+    const cause = page.getByTestId("pause-cause");
+    await expect(cause).toContainText("Paused at the cost ceiling: US$10.40 of US$10, Dec 6, 2026, 09:30 UTC");
+    await expect(page.getByText("Service status: paused")).toBeVisible();
+    await expectNoHorizontalPageScroll(page);
+    const button = cause.getByRole("button", { name: "Resume service" });
+    expect(await css(button, "border-top-left-radius", "font-size", "font-weight")).toEqual({
+      "border-top-left-radius": "8px",
+      "font-size": "14px",
+      "font-weight": "600",
+    });
+    expect((await box(button)).height).toBeGreaterThanOrEqual(44);
+    await button.click();
+    await expect(page.getByTestId("pause-cause")).toHaveCount(0);
+    await expect(page.getByText("Service status: running")).toBeVisible();
+  });
+
+  test("both causes: the ceiling line with Resume service, and the line saying the service is also paused by configuration", async ({
+    page,
+  }) => {
+    await openAdmin(page);
+    await page.evaluate(() => {
+      window.localStorage.setItem("tl.e2eCeilingTrip", "both");
+    });
+    await page.reload();
+    const cause = page.getByTestId("pause-cause");
+    await expect(cause).toContainText("Paused at the cost ceiling: US$10.40 of US$10, Dec 6, 2026, 09:30 UTC");
+    await expect(cause).toContainText(
+      "Also paused by configuration: resuming the trip alone will not restart the service.",
+    );
+    await expectNoHorizontalPageScroll(page);
+    await cause.getByRole("button", { name: "Resume service" }).click();
+    await expect(page.getByTestId("pause-cause")).toHaveText("Paused by configuration");
+    await expect(page.getByText("Service status: paused")).toBeVisible();
+  });
+
+  test("a manual pause says so and has no button", async ({ page }) => {
+    await openAdmin(page, "paused");
+    await expect(page.getByTestId("pause-cause")).toHaveText("Paused by configuration");
+    await expect(page.getByRole("button", { name: "Resume service" })).toHaveCount(0);
+  });
+
+  test("a running service shows no cause and no button", async ({ page }) => {
+    await openAdmin(page);
+    await expect(page.getByTestId("pause-cause")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Resume service" })).toHaveCount(0);
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the cause line meets AA in the ${scheme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await openTripped(page);
+      expect(await lowContrast(page, '[data-testid="pause-cause"]')).toEqual([]);
+    });
+  }
+});

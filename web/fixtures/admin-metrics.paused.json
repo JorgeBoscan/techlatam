@@ -1,6 +1,7 @@
 {
   "generated_at": "2026-12-06T14:05:00Z",
   "status": "paused",
+  "pause": { "manual": true, "ceiling": null },
   "jobs": {
     "open": 18420,
     "closed_today": 312

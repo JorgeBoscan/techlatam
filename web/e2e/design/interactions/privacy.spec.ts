@@ -5,9 +5,10 @@ import { skipWhen } from "../lib/skip";
 
 // Interactions and measurements of docs/design/pages/Privacy.dc.html on the built page (`/en/privacy-center`), at 390
 // and 1440. The design's own controls: the three consent switches (the AI run's and CV tailoring's are built), the
-// contact-detail fields and buttons, Download, Pause (WP03), the consent-history table, Delete my account and the
-// privacy address. The delete confirmation is not in the design: it is built from the dialog primitive. Not built, and
-// so not tested: the statistics switch and Pause (see docs/design/checklists/Privacy.md).
+// contact-detail fields and buttons, Download, Pause (v1-39), the consent-history table, Delete my account and the
+// privacy address. The delete confirmation is not in the design: it is built from the dialog primitive. The card's
+// paused state, the paused banner and Resume are built from the design system (no render draws them). Not built, and
+// so not tested: the statistics switch (see docs/design/checklists/Privacy.md).
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
 
 async function openPrivacy(page: Page): Promise<void> {
@@ -346,13 +347,108 @@ test.describe("Download my data", () => {
     const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
     expect(download.suggestedFilename()).toMatch(/^techlatam-my-data-\d{4}-\d{2}-\d{2}\.json$/);
   });
+});
 
-  test("with the Pause card not built, the Download card fills the row", async ({ page }) => {
+test.describe("Pause my account", () => {
+  const card = (page: Page): Locator => section(page, "Pause my account");
+
+  test("is the drawn card beside Download: 18 px heading, 14 px sentence, a secondary page button", async ({
+    page,
+  }) => {
+    await openPrivacy(page);
+    const pause = card(page);
+    await expect(pause.getByText("No ranking, emails or processing until you come back.")).toBeVisible();
+    expect(await css(pause, "border-top-left-radius", "padding-top", "border-top-width")).toEqual({
+      "border-top-left-radius": "18px",
+      "padding-top": isPhone(page) ? "16px" : "24px",
+      "border-top-width": "1px",
+    });
+    expect(await css(pause.getByRole("heading"), "font-size", "font-weight")).toEqual({
+      "font-size": "18px",
+      "font-weight": "700",
+    });
+    expect((await css(pause.locator("p"), "font-size"))["font-size"]).toBe("14px");
+    const button = pause.getByRole("button", { name: "Pause", exact: true });
+    expect(await css(button, "border-top-left-radius", "font-size", "font-weight", "padding-left")).toEqual({
+      "border-top-left-radius": "8px",
+      "font-size": "14px",
+      "font-weight": "600",
+      "padding-left": "14px",
+    });
+    expect(await heightAtNormalLeading(button)).toBe(44);
+    const [fill, surface, border, line] = await button.evaluate((el) => {
+      const read = (token: string): string => {
+        const probe = document.createElement("span");
+        probe.style.color = `var(${token})`;
+        document.body.appendChild(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      };
+      const style = getComputedStyle(el);
+      return [style.backgroundColor, read("--color-surface"), style.borderTopColor, read("--color-border")];
+    });
+    expect(fill).toBe(surface);
+    expect(border).toBe(line);
+  });
+
+  test("sits beside Download on a wide screen, each card flex 1 1 260px, and stacks on a phone", async ({ page }) => {
     await openPrivacy(page);
     const download = await section(page, "Download my data").boundingBox();
-    const consents = await section(page, "Consents").boundingBox();
-    expect(download?.width).toBe(consents?.width);
-    expect(download?.x).toBe(consents?.x);
+    const pause = await card(page).boundingBox();
+    if (isPhone(page)) {
+      expect(pause?.x).toBe(download?.x);
+      expect((pause?.y ?? 0) - ((download?.y ?? 0) + (download?.height ?? 0))).toBe(16);
+    } else {
+      expect(pause?.y).toBe(download?.y);
+      expect(pause?.width).toBe(download?.width);
+      expect((pause?.x ?? 0) - ((download?.x ?? 0) + (download?.width ?? 0))).toBe(16);
+    }
+  });
+
+  test("Pause pauses at once with no dialog: the banner shows, the card says paused and offers Resume", async ({
+    page,
+  }) => {
+    await openPrivacy(page);
+    let nativeDialogs = 0;
+    page.on("dialog", (dialog) => {
+      nativeDialogs += 1;
+      void dialog.dismiss();
+    });
+    await card(page).getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("paused-banner")).toBeVisible();
+    await expect(card(page).getByText("Your account is paused. Nothing is processed until you resume.")).toBeVisible();
+    await expect(card(page).getByRole("button", { name: "Resume" })).toBeVisible();
+    await expect(card(page).getByRole("button", { name: "Pause", exact: true })).toHaveCount(0);
+    expect(nativeDialogs).toBe(0);
+    // The data rights still work while paused: the page keeps its other cards.
+    await expect(page.getByRole("button", { name: "Delete my account" })).toBeVisible();
+    await expect(page.getByTestId("export-download-button")).toBeVisible();
+  });
+
+  test("Resume in the card takes the account back: the banner goes and the card is drawn again", async ({ page }) => {
+    await openPrivacy(page);
+    await card(page).getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(page.getByTestId("paused-banner")).toBeVisible();
+    await card(page).getByRole("button", { name: "Resume" }).click();
+    await expect(page.getByTestId("paused-banner")).toHaveCount(0);
+    await expect(card(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  });
+
+  test("Resume in the banner takes the account back too", async ({ page }) => {
+    await openPrivacy(page);
+    await card(page).getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByTestId("paused-banner").getByRole("button", { name: "Resume" }).click();
+    await expect(page.getByTestId("paused-banner")).toHaveCount(0);
+    await expect(card(page).getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  });
+
+  test("has no horizontal page scroll while paused", async ({ page }) => {
+    await openPrivacy(page);
+    await card(page).getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(page.getByTestId("paused-banner")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });
 
@@ -405,9 +501,9 @@ test.describe("Layout and type", () => {
     });
     expect((await css(page.getByText("Everything you can do with your data"), "font-size"))["font-size"]).toBe("15px");
     const cards = page.locator("main section");
-    // Consents, Contact details on this device, Download my data, Consent history, Delete my account.
-    await expect(cards).toHaveCount(5);
-    for (let i = 0; i < 4; i++) {
+    // Consents, Contact details on this device, Download my data, Pause my account, Consent history, Delete my account.
+    await expect(cards).toHaveCount(6);
+    for (let i = 0; i < 5; i++) {
       expect(
         await css(cards.nth(i), "border-top-left-radius", "padding-top", "padding-left", "border-top-width"),
       ).toEqual({
@@ -418,24 +514,31 @@ test.describe("Layout and type", () => {
       });
     }
     expect(
-      await css(cards.nth(4), "border-top-left-radius", "padding-top", "padding-left", "border-top-width"),
+      await css(cards.nth(5), "border-top-left-radius", "padding-top", "padding-left", "border-top-width"),
     ).toEqual({
       "border-top-left-radius": "18px",
       "padding-top": "20px",
       "padding-left": "20px",
       "border-top-width": "1px",
     });
-    const gaps: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      const a = await cards.nth(i).boundingBox();
-      const b = await cards.nth(i + 1).boundingBox();
-      gaps.push((b?.y ?? 0) - ((a?.y ?? 0) + (a?.height ?? 0)));
-    }
-    expect(gaps).toEqual([20, 20, 20, 20]);
+    // The Download row (Download and Pause, side by side or stacked) counts as one block in the 20 px column.
+    const box = async (i: number): Promise<{ top: number; bottom: number }> => {
+      const b = await cards.nth(i).boundingBox();
+      return { top: b?.y ?? 0, bottom: (b?.y ?? 0) + (b?.height ?? 0) };
+    };
+    const [consents, contact, download, pause, history, remove] = await Promise.all([0, 1, 2, 3, 4, 5].map(box));
+    const rowBottom = Math.max(download?.bottom ?? 0, pause?.bottom ?? 0);
+    expect([
+      (contact?.top ?? 0) - (consents?.bottom ?? 0),
+      (download?.top ?? 0) - (contact?.bottom ?? 0),
+      (history?.top ?? 0) - rowBottom,
+      (remove?.top ?? 0) - (history?.bottom ?? 0),
+    ]).toEqual([20, 20, 20, 20]);
     for (const [name, size] of [
       ["Consents", "20px"],
       ["Contact details on this device", "20px"],
       ["Download my data", "18px"],
+      ["Pause my account", "18px"],
       ["Consent history", "18px"],
       ["Delete my account", "18px"],
     ] as const) {
@@ -505,7 +608,7 @@ test.describe("Layout and type", () => {
   test("no horizontal page scroll, and the controls are at least 44 px high", async ({ page }) => {
     await openPrivacy(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    for (const name of ["Save on this device", "Forget on this device", "Download"]) {
+    for (const name of ["Save on this device", "Forget on this device", "Download", "Pause"]) {
       const box = await page.getByRole("button", { name, exact: true }).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
     }
@@ -525,7 +628,7 @@ test.describe("Roles and privacy", () => {
       const main = page.locator("main");
       await expect(main.getByRole("switch")).toHaveCount(2);
       await expect(main.locator('a[href*="/admin"]')).toHaveCount(0);
-      await expect(main.getByText(/pause my account/i)).toHaveCount(0);
+      await expect(main.getByText(/pause my account/i)).toHaveCount(1);
     });
   }
 
@@ -552,6 +655,15 @@ test.describe("Contrast in both themes", () => {
       await expect(dialog).toBeVisible();
       await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
       expect(await lowContrast(page, '[role="dialog"]')).toEqual([]);
+    });
+
+    test(`the paused banner and the paused Pause card meet AA in the ${scheme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await openPrivacy(page);
+      await page.getByRole("button", { name: "Pause", exact: true }).click();
+      await expect(page.getByTestId("paused-banner")).toBeVisible();
+      expect(await lowContrast(page, '[data-testid="paused-banner"]')).toEqual([]);
+      expect(await lowContrast(page, "main")).toEqual([]);
     });
   }
 });

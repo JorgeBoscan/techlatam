@@ -160,6 +160,17 @@ type ConsentReceipt struct {
 	KeptAt pgtype.Timestamptz `db:"kept_at" json:"kept_at"`
 }
 
+// One row per UTC month whose spend reached the cost ceiling. resumed_at NULL = open trip = the service is paused.
+type CostCeilingTrip struct {
+	// First day of the UTC month of the trip.
+	Month      pgtype.Date        `db:"month" json:"month"`
+	TrippedAt  pgtype.Timestamptz `db:"tripped_at" json:"tripped_at"`
+	SpendUsd   pgtype.Numeric     `db:"spend_usd" json:"spend_usd"`
+	CeilingUsd pgtype.Numeric     `db:"ceiling_usd" json:"ceiling_usd"`
+	ResumedAt  pgtype.Timestamptz `db:"resumed_at" json:"resumed_at"`
+	ResumedBy  pgtype.UUID        `db:"resumed_by" json:"resumed_by"`
+}
+
 // Aggregates only, and PUBLIC (F19 country pages, ARCHITECTURE §12.2). This table has NO column capable of holding a job title, URL or summary — that absence is how "no job text on public pages" becomes a structural guarantee rather than a rendering convention. Do not add a column here that could hold job-shaped text.
 type CountryStat struct {
 	Date      pgtype.Date `db:"date" json:"date"`

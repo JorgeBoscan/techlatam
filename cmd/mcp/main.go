@@ -26,6 +26,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/addedjobs"
 	"github.com/JorgeBoscan/techlatam/internal/applykit"
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/ceiling"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
@@ -75,6 +76,9 @@ const (
 	listenHost = "127.0.0.1"
 	mcpPath    = "/mcp"
 )
+
+// pauseStateTTL is how long this server reuses the trip state before reading the database again (NFR-002).
+const pauseStateTTL = time.Minute
 
 // requiredSettings is everything the MCP server reads: its port, its public
 // address (its hostname, and the resource named in the OAuth metadata), the API address (the OAuth issuer), the
@@ -131,7 +135,7 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	services.Tracer = tracer
 	logger := newLogger(logOut)
 	slog.SetDefault(logger) // the tools log through the package-level slog (the SLO lines): same JSON, same sink
-	paused, err := newPauseSource(pool)
+	paused, err := newPauseSource(pool, logger)
 	if err != nil {
 		return fmt.Errorf("mcp: %w", err)
 	}
@@ -162,14 +166,23 @@ func logListening(logger *slog.Logger, cfg *config.Config, listener net.Listener
 	)
 }
 
-// newPauseSource is the manual pause flag of the active settings set (ARCHITECTURE §16), read the way the API reads it.
-func newPauseSource(pool *pgxpool.Pool) (func(context.Context) bool, error) {
+// newPauseSource is the service pause as the MCP server reads it (ARCHITECTURE §16): the manual flag of the active
+// settings set, read the way the API reads it, or an open cost-ceiling trip. The trip is read from its stored state
+// only: this server has no spend source, so it makes no Budgets call and never writes a trip (the API decides).
+func newPauseSource(pool *pgxpool.Pool, logger *slog.Logger) (func(context.Context) bool, error) {
 	v, err := schema.New()
 	if err != nil {
 		return nil, errors.New("the settings schemas cannot be loaded")
 	}
 
-	return settings.NewAuthSource(settings.NewStore(pool, v)).Paused, nil
+	ceil, err := ceiling.New(ceiling.Config{Pool: pool, StateTTL: pauseStateTTL, Log: logger})
+	if err != nil {
+		return nil, err
+	}
+
+	manual := settings.NewAuthSource(settings.NewStore(pool, v)).Paused
+
+	return func(ctx context.Context) bool { return manual(ctx) || ceil.Paused(ctx) }, nil
 }
 
 // newHTTPServer builds the listener's server: the pause switch outermost (while paused every request gets 503, with

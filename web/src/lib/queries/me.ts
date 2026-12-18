@@ -1,7 +1,7 @@
 "use client";
 
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { emptyProfile } from "@/app/[locale]/(app)/profile/profile-form-state";
 import { apiClient, ApiError } from "@/lib/api-client";
@@ -167,6 +167,35 @@ export function useRevokeToken(): UseMutationResult<undefined, Error, string> {
       void queryClient.invalidateQueries({ queryKey: keys.me.tokens() });
     },
   });
+}
+
+type AccountStatus = components["schemas"]["AccountStatus"];
+
+/**
+ * `POST /v1/me/pause` and `/v1/me/resume` (F21): the answer is the account's new status, written straight into the
+ * session so the banner and the notice follow at once. Both are idempotent, so a repeat is harmless.
+ */
+function useAccountStatusChange(path: "/v1/me/pause" | "/v1/me/resume"): UseMutationResult<AccountStatus, Error, void> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.request(path, "post"),
+    onSuccess: ({ status }) => {
+      queryClient.setQueryData<Session>(keys.me.session(), (session) => (session ? { ...session, status } : session));
+      // Resuming: every page the pause refused reads again; the session itself was just set.
+      if (status === "active") {
+        const keep = hashKey(keys.me.session());
+        void queryClient.invalidateQueries({ predicate: (query) => hashKey(query.queryKey) !== keep });
+      }
+    },
+  });
+}
+
+export function usePauseAccount(): UseMutationResult<AccountStatus, Error, void> {
+  return useAccountStatusChange("/v1/me/pause");
+}
+
+export function useResumeAccount(): UseMutationResult<AccountStatus, Error, void> {
+  return useAccountStatusChange("/v1/me/resume");
 }
 
 /** Clears the entire cache and leaves a signed-out state (T030). */

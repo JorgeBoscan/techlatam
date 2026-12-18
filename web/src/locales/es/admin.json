@@ -384,5 +384,12 @@
       "network": "No pudimos conectar con el servidor. Tu código sigue aquí: inténtalo otra vez.",
       "retry": "Reintentar"
     }
+  },
+  "pause": {
+    "ceiling": "En pausa por el tope de gasto: US${spend} de US${ceiling}, {date}",
+    "manual": "En pausa por configuración",
+    "resume": "Reanudar el servicio",
+    "error": "No pudimos reanudar el servicio. Inténtalo de nuevo.",
+    "also": "También en pausa por configuración: reanudar solo el tope no reinicia el servicio."
   }
 }

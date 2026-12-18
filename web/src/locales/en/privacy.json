@@ -39,6 +39,13 @@
       "saved": "Your contact details were saved on this device.",
       "error": "We couldn’t update the contact details on this device. Try again.",
       "linksInvalid": "Profile links must be web addresses (up to {max}, each up to {length} characters), separated by spaces or commas."
+    },
+    "pause": {
+      "heading": "Pause my account",
+      "body": "No ranking, emails or processing until you come back.",
+      "button": "Pause",
+      "pausedBody": "Your account is paused. Nothing is processed until you resume.",
+      "error": "We couldn’t update your account. Try again."
     }
   }
 }

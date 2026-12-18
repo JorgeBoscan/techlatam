@@ -384,5 +384,12 @@
       "network": "We couldn't reach the server. Your code is still here: try again.",
       "retry": "Try again"
     }
+  },
+  "pause": {
+    "ceiling": "Paused at the cost ceiling: US${spend} of US${ceiling}, {date}",
+    "manual": "Paused by configuration",
+    "resume": "Resume service",
+    "error": "We couldn’t resume the service. Try again.",
+    "also": "Also paused by configuration: resuming the trip alone will not restart the service."
   }
 }

@@ -59,6 +59,11 @@ func adminMetricsBody(o metrics.Overview) AdminMetrics {
 		b.Status = AdminMetricsStatusPaused
 	}
 
+	b.Pause.Manual = o.Pause.Manual
+	if t := o.Pause.Ceiling; t != nil {
+		b.Pause.Ceiling = &CostCeilingTrip{TrippedAt: t.TrippedAt, SpendUsd: t.SpendUSD, CeilingUsd: t.CeilingUSD}
+	}
+
 	b.Jobs.Open, b.Jobs.ClosedToday = o.JobsOpen, o.JobsClosedToday
 	b.Users.Active, b.Users.Cap, b.Users.Waitlist = o.UsersActive, o.UserCap, o.UsersWaitlist
 	b.WeeklyActive.Total, b.WeeklyActive.Web, b.WeeklyActive.Mcp = o.WeeklyTotal, o.WeeklyWeb, o.WeeklyMCP

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoHorizontalPageScroll, expectTouchTargets } from "../../helpers";
+import { lowContrast } from "../lib/contrast";
 import { skipWhen } from "../lib/skip";
 
 // Interactions of the shell every page shares (docs/design/checklists/Shell.md):
@@ -817,4 +818,88 @@ test("with JavaScript off a phone still has the language links", async ({ browse
     );
   }
   await context.close();
+});
+
+// A paused account (v1-39): the stand-in starts paused through `tl.e2eAccountPaused`. The banner and the notice are not
+// drawn in any render; both are built from the design system (docs/design/checklists/Shell.md, section 9).
+test.describe("Paused account", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("tl.e2eAccountPaused", "1");
+    });
+  });
+
+  test("the banner sits above Settings, which keeps its content, and Resume takes it away", async ({ page }) => {
+    await page.goto("/en/settings");
+    const banner = page.getByTestId("paused-banner");
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveAttribute("role", "status");
+    await expect(banner).toContainText("Your account is paused.");
+    await expect(banner).toContainText("Resume to see your jobs and use your AI again.");
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+    await expect(page.getByTestId("paused-notice")).toHaveCount(0);
+    // The strip is the warning-soft surface with warning text, above the header.
+    const [fill, text, warningSoft, warning] = await banner.evaluate((el) => {
+      const read = (token: string): string => {
+        const probe = document.createElement("span");
+        probe.style.color = `var(${token})`;
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      };
+      const style = getComputedStyle(el);
+      return [style.backgroundColor, style.color, read("--color-warning-soft"), read("--color-warning")];
+    });
+    expect(fill).toBe(warningSoft);
+    expect(text).toBe(warning);
+    expect((await banner.boundingBox())?.width).toBe(page.viewportSize()?.width);
+    await expectNoHorizontalPageScroll(page);
+    await banner.getByRole("button", { name: "Resume" }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  });
+
+  test("Today shows the notice in place of its content, inside the shell, with Resume and the Privacy center", async ({
+    page,
+  }) => {
+    await page.goto(APP);
+    const notice = page.getByTestId("paused-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole("heading", { level: 1, name: "Your account is paused" })).toBeVisible();
+    await expect(notice).toContainText("Resume to see your jobs and use your AI again.");
+    await expect(notice).toContainText("Your data rights still work.");
+    await expect(page.getByRole("navigation", { name: /^(Main|Primary)$/ }).first()).toBeAttached();
+    await expectNoHorizontalPageScroll(page);
+    await expectTouchTargets(page, '[data-testid="paused-banner"] button, [data-testid="paused-notice"] button');
+    // The notice is the card's width (520) centred, on the surface with the line border and radius 18.
+    const card = notice.locator("> div");
+    const style = await card.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { radius: s.borderTopLeftRadius, width: el.getBoundingClientRect().width };
+    });
+    expect(style.radius).toBe("18px");
+    expect(style.width).toBeLessThanOrEqual(520);
+    await notice.getByRole("link", { name: "Open the Privacy center" }).click();
+    await expect(page).toHaveURL(/\/en\/privacy-center$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy center" })).toBeVisible();
+  });
+
+  test("Resume in the notice brings Today back", async ({ page }) => {
+    await page.goto(APP);
+    await page.getByTestId("paused-notice").getByRole("button", { name: "Resume" }).click();
+    await expect(page.getByTestId("paused-notice")).toHaveCount(0);
+    await expect(page.getByTestId("paused-banner")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 }).first()).not.toHaveText("Your account is paused");
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the banner and the notice meet AA in the ${scheme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(APP);
+      await expect(page.getByTestId("paused-notice")).toBeVisible();
+      expect(await lowContrast(page, '[data-testid="paused-banner"]')).toEqual([]);
+      expect(await lowContrast(page, '[data-testid="paused-notice"]')).toEqual([]);
+    });
+  }
 });

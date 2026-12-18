@@ -59,6 +59,8 @@ var expectedTables = []string{
 	"consent_receipts",
 	// M33 -- the fixed-window counters of the rate limits (mission v1-38).
 	"rate_counters",
+	// M35 -- the automatic cost pause: one trip per UTC month (mission v1-39).
+	"cost_ceiling_trips",
 }
 
 // columnInfo is one (table, column) pair from information_schema.

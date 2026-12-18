@@ -5,25 +5,30 @@ import (
 	"net/http"
 )
 
-// pauseRetryAfter is how long a paused client is told to wait; an operator clears the flag by hand.
+// pauseRetryAfter is how long a paused client is told to wait; an operator clears the pause by hand.
 const pauseRetryAfter = "3600"
 
 // pauseAllowlist is what still works while the service is paused (ARCHITECTURE §16 "Spend ceiling"): health, the
-// user's own data rights (see, change, export, delete, pause their account) and the two admin routes that are the way
-// back (the settings refresh clears the flag; the overview and the sources list show it) and the admin Users routes
+// user's own data rights (see, change, export, delete, pause their account) and the three admin routes that are the way
+// back (the settings refresh clears the manual flag, the service resume ends the automatic pause at the cost ceiling;
+// the overview and the sources list show both) and the admin Users routes
 // (find, ban, unban and let in an account), and the admin second-factor routes that let an admin through to those.
 // Keys are mux patterns, "METHOD /path".
 var pauseAllowlist = map[string]bool{
-	"GET /healthz":                    true,
-	"GET /v1/me":                      true,
-	"DELETE /v1/me":                   true,
-	"GET /v1/me/settings":             true,
-	"PATCH /v1/me/settings":           true,
-	"GET /v1/me/export":               true,
-	"GET /v1/me/consents":             true,
-	"POST /v1/me/pause":               true,
+	"GET /healthz":          true,
+	"GET /v1/me":            true,
+	"DELETE /v1/me":         true,
+	"GET /v1/me/settings":   true,
+	"PATCH /v1/me/settings": true,
+	"GET /v1/me/export":     true,
+	"GET /v1/me/consents":   true,
+	"POST /v1/me/pause":     true,
+	// The account's own way back is a data right: the service pause never stops a paused person resuming.
+	"POST /v1/me/resume":              true,
 	"POST /v1/admin/settings/refresh": true,
-	"GET /v1/admin/metrics":           true,
+	// The way back from the automatic pause at the cost ceiling (v1-39): an admin resumes it while it is on.
+	"POST /v1/admin/service/resume": true,
+	"GET /v1/admin/metrics":         true,
 	// The usage dashboard's tabs are read-only twins of the metrics view.
 	"GET /v1/admin/usage/operations": true,
 	"GET /v1/admin/usage/traffic":    true,

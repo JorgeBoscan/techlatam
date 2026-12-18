@@ -27,6 +27,28 @@ var waitlistAllowed = map[string]bool{"GET /v1/me": true, deleteMePattern: true}
 // one line here, e.g. "GET /v1/me": true, deleteMePattern: true.
 var bannedAllowed = map[string]bool{}
 
+// pausedAllowed are the only routes a paused account may call (F21, the maintainer's decision (c) of 2026-12-18): its
+// own data rights and the way back. That is the account and its settings, the data export, deletion, the consents the
+// Privacy center shows (the list, the AI run and tailoring states, and granting and withdrawing each), pause (a no-op)
+// and resume. Everything else, the admin routes included, and every MCP request answers 403 account_inactive. Adding
+// a route here is a product decision: the route-walk test in internal/httpapi lists the expected set again.
+var pausedAllowed = map[string]bool{
+	"GET /v1/me":                true,
+	deleteMePattern:             true,
+	"GET /v1/me/settings":       true,
+	"PATCH /v1/me/settings":     true,
+	"GET /v1/me/export":         true,
+	"GET /v1/me/consents":       true,
+	"GET /v1/ai-run":            true,
+	"GET /v1/tailor":            true,
+	"POST /v1/ai-run/consent":   true,
+	"DELETE /v1/ai-run/consent": true,
+	"POST /v1/tailor/consent":   true,
+	"DELETE /v1/tailor/consent": true,
+	"POST /v1/me/pause":         true,
+	"POST /v1/me/resume":        true,
+}
+
 // ErrIncompleteConfig means Middleware was built without a part it needs.
 var ErrIncompleteConfig = errors.New("auth middleware: verifier, admins, accounts and log are all required")
 
@@ -220,13 +242,19 @@ func statusAllows(w http.ResponseWriter, s Status, pattern string) bool {
 		}
 
 		writeError(w, http.StatusForbidden, "waitlisted", "Your account is on the waitlist.")
+	case StatusPaused:
+		if pausedAllowed[pattern] {
+			return true
+		}
+
+		writeError(w, http.StatusForbidden, "account_inactive", "This account is paused.")
 	case StatusBanned:
 		if bannedAllowed[pattern] {
 			return true
 		}
 
 		writeError(w, http.StatusForbidden, "account_suspended", suspendedMessage)
-	default: // paused, deleted, or anything unknown: closed
+	default: // deleted, or anything unknown: closed
 		writeError(w, http.StatusForbidden, "account_inactive", "This account is not active.")
 	}
 

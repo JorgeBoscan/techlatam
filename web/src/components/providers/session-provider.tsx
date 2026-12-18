@@ -14,6 +14,7 @@ import { clear, followOtherTabs, recoverFromUnauthorized, restore, setOnSessionL
 import { keys } from "@/lib/queries/keys";
 import { useSession as useSessionQuery } from "@/lib/queries/me";
 
+import { PausedBanner } from "./paused-notice";
 import { type AppSession, SessionContext, type SessionContextValue } from "./session-context";
 import { SuspendedNotice } from "./suspended-notice";
 import { WaitlistNotice } from "./waitlist-notice";
@@ -61,6 +62,16 @@ function isSuspended(error: unknown): boolean {
 }
 
 /**
+ * 403 `waitlisted` or `account_inactive` from a route other than the session read: the account's status changed after
+ * the session was cached (waitlisted, or paused in another tab or on another device), so the session is read again. On
+ * the session read itself `account_inactive` is the answer already, and reading again would ask for it forever.
+ */
+function isStatusRefusal(error: unknown, fromSession: boolean): boolean {
+  if (!(error instanceof ApiError) || error.status !== 403) return false;
+  return error.code === "waitlisted" || (error.code === "account_inactive" && !fromSession);
+}
+
+/**
  * A banned account: forget this browser's sign-in (tokens, the profile draft, and every cached answer but the session
  * itself, which is what shows the notice), then end the hosted session too and land on the suspended page. The notice
  * stays on screen for the instant before the browser leaves.
@@ -76,7 +87,7 @@ function forgetSuspendedAccount(queryClient: QueryClient, locale: Locale): void 
 /**
  * Real mode only. Before the first `GET /v1/me`, a stored refresh token is turned into an ID token (`restore`), so
  * that call carries it; the returned flag says that has finished. Any 401 afterwards, from a query or a mutation,
- * means the token is no longer accepted: forget it and go to sign-in; a 403 `waitlisted` or `account_suspended` re-reads
+ * means the token is no longer accepted: forget it and go to sign-in; a 403 `waitlisted`, `account_inactive` or `account_suspended` re-reads
  * the session. A refresh that fails does the same.
  */
 function useRestoredSession(locale: Locale): boolean {
@@ -100,10 +111,7 @@ function useRestoredSession(locale: Locale): boolean {
         void recoverFromUnauthorized().then((adopted) => {
           if (adopted) retry?.();
         });
-      } else if (
-        (isSuspended(error) && !fromSession) ||
-        (error instanceof ApiError && error.status === 403 && error.code === "waitlisted")
-      ) {
+      } else if ((isSuspended(error) && !fromSession) || isStatusRefusal(error, fromSession)) {
         void queryClient.invalidateQueries({ queryKey: keys.me.session() });
       }
     };
@@ -197,7 +205,16 @@ function ResolvedSessionProvider({ locale, insideMain = false, children }: Provi
     if (suspended) forgetSuspendedAccount(queryClient, locale);
   }, [suspended, queryClient, locale]);
 
-  let body: ReactNode = children;
+  // A paused account keeps the app, under a banner with Resume; the pages the server refuses it show their own notice
+  // (`PausedGate`, inside the shell). The sign-in page has no banner: signing in never resumes. The children keep their
+  // place in the tree either way, so pausing or resuming never remounts the page.
+  const paused = query.data?.status === "paused" && !insideMain;
+  let body: ReactNode = (
+    <>
+      {paused ? <PausedBanner locale={locale} /> : null}
+      {children}
+    </>
+  );
   if (query.data?.status === "waitlist") {
     body = (
       <WaitlistNotice

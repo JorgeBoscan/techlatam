@@ -54,12 +54,21 @@ func buildRank(base Base) *rank.Service {
 		slog.Error("ai run: the monthly AI budget is not usable; AI is off", "error", err)
 	}
 
+	// The AI guards refuse under either cause of the pause. The trip is read from its stored state only: the API
+	// instances decide it, and this process (the ranking function too) never calls Budgets.
+	trip, err := tripSource(base.Pool, slog.Default())
+	if err != nil {
+		slog.Error("ai run: the pause state is not usable; AI is off", "error", err)
+
+		trip = func(context.Context) bool { return true } // fail closed, as a spent budget does
+	}
+
 	deps := rank.Deps{
 		Pool:        base.Pool,
 		Queries:     base.Queries,
 		LLM:         openrouter.New(sec.AIProviderAPIKey),
 		Secrets:     sec,
-		Settings:    settings.NewAuthSource(base.Settings),
+		Settings:    pausedSettings{Settings: settings.NewAuthSource(base.Settings), trip: trip},
 		Budget:      budgetOrSpent(budget),
 		Matches:     base.Jobs,
 		Profiles:    base.Profiles,

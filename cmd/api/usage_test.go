@@ -25,11 +25,16 @@ func TestUsageOptions_BuildsAndRefusesAZeroAIBudget(t *testing.T) {
 	logger := newLogger(&syncBuffer{}, "info")
 	good := &config.Config{AIMonthlyBudgetUSD: 3, CostCeilingUSD: 10, CostAlertUSD: 5}
 
-	if opts, err := usageOptions(context.Background(), good, pool, src, logger); err != nil || len(opts) != 3 {
+	pause, err := newPauseWiring(context.Background(), good, pool, src, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if opts, err := usageOptions(good, pool, src, pause, logger); err != nil || len(opts) != 3 {
 		t.Errorf("usageOptions = %d options, %v; want the three tabs, the beacon and the counter", len(opts), err)
 	}
 
-	if _, err := usageOptions(context.Background(), &config.Config{}, pool, src, logger); err == nil {
+	if _, err := usageOptions(&config.Config{}, pool, src, pause, logger); err == nil {
 		t.Error("a zero AI budget must stop the start-up")
 	}
 }

@@ -3,11 +3,12 @@
 import { notFound } from "next/navigation";
 import type { ReactElement, ReactNode } from "react";
 
+import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { t } from "@/i18n/dictionaries";
-import { formatNumber } from "@/i18n/format";
+import { formatDate, formatNumber } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
-import { type AdminMetrics, useAdminMetrics } from "@/lib/queries/admin";
+import { type AdminMetrics, useAdminMetrics, useResumeService } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/me";
 
 import { CARD, H1 } from "./admin-card";
@@ -15,6 +16,18 @@ import { CostChart, UsageChart } from "./admin-charts";
 import { AdminFrame } from "./admin-frame";
 import { SourcesCard } from "./admin-sources";
 import { BottomTiles, TopTiles } from "./admin-tiles";
+
+/** The trip's time, in UTC and 24 h, e.g. "Dec 6, 2026, 14:05 UTC", in the locale's own order. */
+const UTC_DATE_TIME: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+  timeZoneName: "short",
+};
 
 const PILL = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold";
 
@@ -68,6 +81,55 @@ function BurstNotice({ locale, data }: { readonly locale: Locale; readonly data:
   );
 }
 
+/**
+ * Why the service is paused, when it is, in the overview's warning look (the burst notice's). The cost-ceiling trip
+ * (F21) comes with "Resume service", which ends it (with the manual flag on too, a second line says the service stays paused) (audited; the server refuses a user session with 403, shown as the
+ * inline error). The manual pause has no button: refreshing the configuration clears that one. No render draws either,
+ * so both are built from the design system (button: the page secondary button).
+ */
+function PauseCause({ locale, data }: { readonly locale: Locale; readonly data: AdminMetrics }): ReactElement | null {
+  const resume = useResumeService();
+  const { manual, ceiling } = data.pause;
+  if (!manual && !ceiling) return null;
+  return (
+    <>
+      <div
+        role="status"
+        data-testid="pause-cause"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-warning-soft px-4 py-3 text-[14px] leading-[1.6] text-warning"
+      >
+        <span className="font-semibold">
+          {ceiling
+            ? t(locale, "admin", "pause.ceiling", {
+                spend: formatNumber(locale, ceiling.spend_usd, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                ceiling: formatNumber(locale, ceiling.ceiling_usd),
+                date: formatDate(locale, new Date(ceiling.tripped_at), UTC_DATE_TIME),
+              })
+            : t(locale, "admin", "pause.manual")}
+        </span>
+        {ceiling && (
+          <button
+            type="button"
+            className={PAGE_SECONDARY_BUTTON}
+            aria-disabled={resume.isPending || undefined}
+            onClick={() => {
+              if (!resume.isPending) resume.mutate();
+            }}
+          >
+            {t(locale, "admin", "pause.resume")}
+          </button>
+        )}
+        {ceiling && manual && <span className="basis-full">{t(locale, "admin", "pause.also")}</span>}
+      </div>
+      {resume.isError && (
+        <p role="alert" className="m-0 text-[14px] text-danger">
+          {t(locale, "admin", "pause.error")}
+        </p>
+      )}
+    </>
+  );
+}
+
 function LoadError({ locale, retry }: { readonly locale: Locale; readonly retry: () => void }): ReactElement {
   return (
     <div role="alert" className={`${CARD} flex flex-col items-start gap-3`}>
@@ -105,6 +167,7 @@ export function AdminOverview({ locale }: { readonly locale: Locale }): ReactEle
     body = (
       <>
         <Heading locale={locale} data={metrics.data} />
+        <PauseCause locale={locale} data={metrics.data} />
         {signupBurst(metrics.data) && <BurstNotice locale={locale} data={metrics.data} />}
         <TopTiles locale={locale} data={metrics.data} />
         <div className="flex flex-wrap gap-4">

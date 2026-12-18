@@ -158,6 +158,24 @@ func (e AIRunVoteRequestVote) Valid() bool {
 	}
 }
 
+// Defines values for AccountStatusStatus.
+const (
+	AccountStatusStatusActive AccountStatusStatus = "active"
+	AccountStatusStatusPaused AccountStatusStatus = "paused"
+)
+
+// Valid indicates whether the value is a known member of the AccountStatusStatus enum.
+func (e AccountStatusStatus) Valid() bool {
+	switch e {
+	case AccountStatusStatusActive:
+		return true
+	case AccountStatusStatusPaused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminMetricsStatus.
 const (
 	AdminMetricsStatusPaused  AdminMetricsStatus = "paused"
@@ -830,6 +848,7 @@ func (e SessionRole) Valid() bool {
 // Defines values for SessionStatus.
 const (
 	SessionStatusActive   SessionStatus = "active"
+	SessionStatusPaused   SessionStatus = "paused"
 	SessionStatusWaitlist SessionStatus = "waitlist"
 )
 
@@ -837,6 +856,8 @@ const (
 func (e SessionStatus) Valid() bool {
 	switch e {
 	case SessionStatusActive:
+		return true
+	case SessionStatusPaused:
 		return true
 	case SessionStatusWaitlist:
 		return true
@@ -1449,6 +1470,14 @@ type AIRunVoteRequest struct {
 // AIRunVoteRequestVote defines model for AIRunVoteRequest.Vote.
 type AIRunVoteRequestVote string
 
+// AccountStatus defines model for AccountStatus.
+type AccountStatus struct {
+	Status AccountStatusStatus `json:"status"`
+}
+
+// AccountStatusStatus defines model for AccountStatus.Status.
+type AccountStatusStatus string
+
 // AddJobRequest defines model for AddJobRequest.
 type AddJobRequest struct {
 	Company  string  `json:"company"`
@@ -1524,6 +1553,15 @@ type AdminMetrics struct {
 		Open        int `json:"open"`
 	} `json:"jobs"`
 	ParseUnknownPct float64 `json:"parse_unknown_pct"`
+
+	// Pause Why the service is paused, when it is (`status` is `paused` when either cause is on). The two causes are independent: ending the cost-ceiling pause leaves the manual flag as it is.
+	Pause struct {
+		// Ceiling The open cost-ceiling trip, or null when there is none.
+		Ceiling *CostCeilingTrip `json:"ceiling"`
+
+		// Manual The manual pause
+		Manual bool `json:"manual"`
+	} `json:"pause"`
 
 	// ReviewQueue Place names the parser could not resolve (unknown terms of kind location only; skill terms are not counted).
 	ReviewQueue   int `json:"review_queue"`
@@ -1906,6 +1944,16 @@ type Contact struct {
 	Phone *string              `json:"phone,omitempty"`
 }
 
+// CostCeilingTrip A trip of the automatic pause at the cost ceiling that no admin has resumed yet.
+type CostCeilingTrip struct {
+	// CeilingUsd The configured ceiling when it tripped.
+	CeilingUsd float64 `json:"ceiling_usd"`
+
+	// SpendUsd The month's spend (AWS plus AI) when it tripped.
+	SpendUsd  float64   `json:"spend_usd"`
+	TrippedAt time.Time `json:"tripped_at"`
+}
+
 // DiscardReason Why the user discards a job (DECISIONS 2026-12-09). Required when the status is `discarded`, otherwise 400; ignored for any other status. The response `discard_reason` stays a free string so older stored text keeps reading.
 type DiscardReason string
 
@@ -2254,7 +2302,7 @@ type Session struct {
 	} `json:"onboarding"`
 	Role SessionRole `json:"role"`
 
-	// Status Waitlisted accounts can read GET /v1/me and nothing else.
+	// Status Waitlisted accounts can read GET /v1/me and nothing else. A paused account (F21) can read it and use its own data rights, and `POST /v1/me/resume` brings it back.
 	Status SessionStatus `json:"status"`
 	Theme  SessionTheme  `json:"theme"`
 
@@ -2268,7 +2316,7 @@ type SessionLocale string
 // SessionRole defines model for Session.Role.
 type SessionRole string
 
-// SessionStatus Waitlisted accounts can read GET /v1/me and nothing else.
+// SessionStatus Waitlisted accounts can read GET /v1/me and nothing else. A paused account (F21) can read it and use its own data rights, and `POST /v1/me/resume` brings it back.
 type SessionStatus string
 
 // SessionTheme defines model for Session.Theme.
@@ -2993,6 +3041,9 @@ type ServerInterface interface {
 	// AdminSecondFactorVerify Present a current code for this sign-in session: admin features then answer for it, for at most 12 hours. Admin session only; allowed before the factor check. Writes admin_audit on a wrong code and on a lockout.
 	// (POST /v1/admin/second-factor/verify)
 	AdminSecondFactorVerify(w http.ResponseWriter, r *http.Request)
+	// ResumeService End the automatic pause at the cost ceiling.
+	// (POST /v1/admin/service/resume)
+	ResumeService(w http.ResponseWriter, r *http.Request)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(w http.ResponseWriter, r *http.Request)
@@ -3101,7 +3152,7 @@ type ServerInterface interface {
 	// GetMyExport Download my data (F21 — in v0).
 	// (GET /v1/me/export)
 	GetMyExport(w http.ResponseWriter, r *http.Request)
-	// PauseMe Pause my account. Declared in v0 only so the kill-switch allowlist (ARCHITECTURE §16) names a real route; the Privacy center lane implements it.
+	// PauseMe Pause my account (F21).
 	// (POST /v1/me/pause)
 	PauseMe(w http.ResponseWriter, r *http.Request)
 	// GetMyPreferences Preferences. Never rate-limited by the CV cooldown (F2).
@@ -3116,6 +3167,9 @@ type ServerInterface interface {
 	// PutMyProfile Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details.
 	// (PUT /v1/me/profile)
 	PutMyProfile(w http.ResponseWriter, r *http.Request, params PutMyProfileParams)
+	// ResumeMe Resume my paused account (F21).
+	// (POST /v1/me/resume)
+	ResumeMe(w http.ResponseWriter, r *http.Request)
 	// GetMySettings Locale and theme (ARCHITECTURE §12), for WP13's and WP18's forms.
 	// (GET /v1/me/settings)
 	GetMySettings(w http.ResponseWriter, r *http.Request)
@@ -3326,6 +3380,20 @@ func (siw *ServerInterfaceWrapper) AdminSecondFactorVerify(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminSecondFactorVerify(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeService operation middleware
+func (siw *ServerInterfaceWrapper) ResumeService(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeService(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4473,6 +4541,20 @@ func (siw *ServerInterfaceWrapper) PutMyProfile(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ResumeMe operation middleware
+func (siw *ServerInterfaceWrapper) ResumeMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMySettings operation middleware
 func (siw *ServerInterfaceWrapper) GetMySettings(w http.ResponseWriter, r *http.Request) {
 
@@ -5009,6 +5091,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/export", wrapper.GetMyExport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/consents", wrapper.ListMyConsents)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/pause", wrapper.PauseMe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/resume", wrapper.ResumeMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/tokens", wrapper.ListMyTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/tokens", wrapper.CreateMyToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me/tokens/{id}", wrapper.RevokeMyToken)
@@ -5066,6 +5149,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/sources/{source}/rerun", wrapper.RerunAdminSource)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/sources/{source}/failures", wrapper.GetAdminSourceFailures)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/service/resume", wrapper.ResumeService)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reports", wrapper.AdminListReports)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/reports/{job_id}/resolve", wrapper.AdminResolveReports)
 
@@ -5993,6 +6077,105 @@ func (response AdminSecondFactorVerify429JSONResponse) VisitAdminSecondFactorVer
 type AdminSecondFactorVerify503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response AdminSecondFactorVerify503JSONResponse) VisitAdminSecondFactorVerifyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeServiceRequestObject struct {
+}
+
+type ResumeServiceResponseObject interface {
+	VisitResumeServiceResponse(w http.ResponseWriter) error
+}
+
+type ResumeService200JSONResponse struct {
+	Resumed bool `json:"resumed"`
+}
+
+func (response ResumeService200JSONResponse) VisitResumeServiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeService401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ResumeService401JSONResponse) VisitResumeServiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeService403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ResumeService403JSONResponse) VisitResumeServiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeService429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response ResumeService429JSONResponse) VisitResumeServiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeService503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response ResumeService503JSONResponse) VisitResumeServiceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -10272,6 +10455,20 @@ type PauseMeResponseObject interface {
 	VisitPauseMeResponse(w http.ResponseWriter) error
 }
 
+type PauseMe200JSONResponse AccountStatus
+
+func (response PauseMe200JSONResponse) VisitPauseMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PauseMe401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response PauseMe401JSONResponse) VisitPauseMeResponse(w http.ResponseWriter) error {
@@ -10282,6 +10479,20 @@ func (response PauseMe401JSONResponse) VisitPauseMeResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PauseMe403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PauseMe403JSONResponse) VisitPauseMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10307,20 +10518,6 @@ func (response PauseMe429JSONResponse) VisitPauseMeResponse(w http.ResponseWrite
 		}
 	}
 	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type PauseMe501JSONResponse struct{ NotImplementedJSONResponse }
-
-func (response PauseMe501JSONResponse) VisitPauseMeResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(501)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10755,6 +10952,103 @@ type PutMyProfile503JSONResponse struct {
 }
 
 func (response PutMyProfile503JSONResponse) VisitPutMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeMeRequestObject struct {
+}
+
+type ResumeMeResponseObject interface {
+	VisitResumeMeResponse(w http.ResponseWriter) error
+}
+
+type ResumeMe200JSONResponse AccountStatus
+
+func (response ResumeMe200JSONResponse) VisitResumeMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeMe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ResumeMe401JSONResponse) VisitResumeMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeMe403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ResumeMe403JSONResponse) VisitResumeMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeMe429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response ResumeMe429JSONResponse) VisitResumeMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeMe503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response ResumeMe503JSONResponse) VisitResumeMeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -12443,6 +12737,9 @@ type StrictServerInterface interface {
 	// AdminSecondFactorVerify Present a current code for this sign-in session: admin features then answer for it, for at most 12 hours. Admin session only; allowed before the factor check. Writes admin_audit on a wrong code and on a lockout.
 	// (POST /v1/admin/second-factor/verify)
 	AdminSecondFactorVerify(ctx context.Context, request AdminSecondFactorVerifyRequestObject) (AdminSecondFactorVerifyResponseObject, error)
+	// ResumeService End the automatic pause at the cost ceiling.
+	// (POST /v1/admin/service/resume)
+	ResumeService(ctx context.Context, request ResumeServiceRequestObject) (ResumeServiceResponseObject, error)
 	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
@@ -12551,7 +12848,7 @@ type StrictServerInterface interface {
 	// GetMyExport Download my data (F21 — in v0).
 	// (GET /v1/me/export)
 	GetMyExport(ctx context.Context, request GetMyExportRequestObject) (GetMyExportResponseObject, error)
-	// PauseMe Pause my account. Declared in v0 only so the kill-switch allowlist (ARCHITECTURE §16) names a real route; the Privacy center lane implements it.
+	// PauseMe Pause my account (F21).
 	// (POST /v1/me/pause)
 	PauseMe(ctx context.Context, request PauseMeRequestObject) (PauseMeResponseObject, error)
 	// GetMyPreferences Preferences. Never rate-limited by the CV cooldown (F2).
@@ -12566,6 +12863,9 @@ type StrictServerInterface interface {
 	// PutMyProfile Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details.
 	// (PUT /v1/me/profile)
 	PutMyProfile(ctx context.Context, request PutMyProfileRequestObject) (PutMyProfileResponseObject, error)
+	// ResumeMe Resume my paused account (F21).
+	// (POST /v1/me/resume)
+	ResumeMe(ctx context.Context, request ResumeMeRequestObject) (ResumeMeResponseObject, error)
 	// GetMySettings Locale and theme (ARCHITECTURE §12), for WP13's and WP18's forms.
 	// (GET /v1/me/settings)
 	GetMySettings(ctx context.Context, request GetMySettingsRequestObject) (GetMySettingsResponseObject, error)
@@ -12895,6 +13195,30 @@ func (sh *strictHandler) AdminSecondFactorVerify(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminSecondFactorVerifyResponseObject); ok {
 		if err := validResponse.VisitAdminSecondFactorVerifyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResumeService operation middleware
+func (sh *strictHandler) ResumeService(w http.ResponseWriter, r *http.Request) {
+	var request ResumeServiceRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResumeService(ctx, request.(ResumeServiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResumeService")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResumeServiceResponseObject); ok {
+		if err := validResponse.VisitResumeServiceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -14029,6 +14353,30 @@ func (sh *strictHandler) PutMyProfile(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutMyProfileResponseObject); ok {
 		if err := validResponse.VisitPutMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResumeMe operation middleware
+func (sh *strictHandler) ResumeMe(w http.ResponseWriter, r *http.Request) {
+	var request ResumeMeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResumeMe(ctx, request.(ResumeMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResumeMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResumeMeResponseObject); ok {
+		if err := validResponse.VisitResumeMeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

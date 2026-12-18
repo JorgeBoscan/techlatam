@@ -25,6 +25,13 @@ import { isE2eFlag, sessionDelayMs } from "@/lib/api-mock/e2e-flags";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { isHangingOauthRequest, oauthRedirect, oauthRequest } from "@/lib/api-mock/fixtures/oauth";
+import {
+  guardPausedAccount,
+  handleDeleteMe,
+  handleGetMyExport,
+  pauseRoutes,
+  resetMockPause,
+} from "@/lib/api-mock/index-pause";
 import { isProfileComplete, savePreferences, saveProfile, simulateSetProfile } from "@/lib/api-mock/profile-rules";
 import {
   handleCreateReport,
@@ -70,6 +77,7 @@ export function resetMockState(): void {
   resetMockAdminSources();
   resetMockAiRun();
   resetMockReviews();
+  resetMockPause();
 }
 
 const JOBS_PAGE_SIZE = 20;
@@ -279,11 +287,6 @@ function sessionResponse(): operations["getMe"]["responses"][200]["content"]["ap
   };
 }
 
-function handleDeleteMe(): undefined {
-  currentUserState().deleted = true;
-  return undefined;
-}
-
 type PatchSettingsBody = operations["patchMySettings"]["requestBody"]["content"]["application/json"];
 
 function handlePatchMySettings(
@@ -293,17 +296,6 @@ function handlePatchMySettings(
   if (body.locale) state.session.locale = body.locale;
   if (body.theme) state.session.theme = body.theme;
   return sessionResponse();
-}
-
-function handleGetMyExport(): operations["getMyExport"]["responses"][200]["content"]["application/json"] {
-  const state = currentUserState();
-  return {
-    exported_at: new Date().toISOString(),
-    profile: state.profile,
-    preferences: state.preferences,
-    tokens: state.tokens,
-    applications: Array.from(state.statuses.entries()).map(([jobId, status]) => ({ job_id: jobId, status })),
-  };
 }
 
 function handleListMyTokens(): operations["listMyTokens"]["responses"][200]["content"]["application/json"] {
@@ -447,6 +439,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "POST /v1/jobs/{id}/reports": (init) => handleCreateReport(requirePathId(init), init?.body as CreateReportBody),
   "GET /v1/admin/reports": (init) => handleListAdminReports(init?.params?.query),
   ...aiRunRoutes,
+  ...pauseRoutes,
   ...reviewRoutes,
   ...secondFactorRoutes,
 
@@ -462,6 +455,7 @@ function dispatch(path: string, method: string, init: DispatchInit | undefined):
   if (!handler) {
     throw new ApiError(404, "not_found", `No mock handler for ${key}.`);
   }
+  guardPausedAccount(method, path);
   guardAdminCall(path);
   return handler(init);
 }

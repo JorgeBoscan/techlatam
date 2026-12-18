@@ -721,6 +721,28 @@ describe("SessionProvider in real mode", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("reads the session again, and shows the paused banner, when another route refuses with 403 account_inactive", async () => {
+    let meCalls = 0;
+    fetchMock.mockImplementation((url) => {
+      if (requestUrl(url).endsWith("/v1/me")) {
+        meCalls += 1;
+        // After a few reads the stand-in stops answering, so a loop of re-reads fails the count below, not the memory.
+        if (meCalls > 3) return new Promise<Response>(() => undefined);
+        return Promise.resolve(json({ ...me, status: meCalls === 1 ? "active" : "paused" }));
+      }
+      return Promise.resolve(json({ error: { code: "account_inactive", message: "paused" } }, 403));
+    });
+    function Probe(): React.ReactElement {
+      useProfile();
+      return <p>the app</p>;
+    }
+    renderApp(new QueryClient({ defaultOptions: { queries: { retry: false } } }), <Probe />);
+    expect(await screen.findByTestId("paused-banner")).not.toBeNull();
+    expect(screen.getByText("the app")).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(meCalls).toBe(2); // the first read, then the one re-read after the refusal
+  });
+
   it("reads the session again, and shows the notice, when another route refuses with 403 account_suspended", async () => {
     let meCalls = 0;
     fetchMock.mockImplementation((url) => {

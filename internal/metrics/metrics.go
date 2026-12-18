@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/aibudget"
+	"github.com/JorgeBoscan/techlatam/internal/ceiling"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -64,8 +65,12 @@ type Config struct {
 	Store    Store
 	AIBudget *aibudget.Guard
 	Log      *slog.Logger
-	// Paused reports the manual pause; nil means never paused.
+	// Paused reports whether the service is paused for any cause (the manual flag or an open cost-ceiling trip); nil
+	// means never paused. Manual is the manual flag alone and Trip the open cost-ceiling trip (nil: none), which the
+	// overview shows apart; nil for either leaves that cause out.
 	Paused func(ctx context.Context) bool
+	Manual func(ctx context.Context) bool
+	Trip   func(ctx context.Context) (*ceiling.Trip, error)
 	// Spend is the AWS month total; nil means unavailable (month_usd null).
 	Spend SpendSource
 	// CeilingUSD and AlertUSD are the AWS spend limits shown beside the month total.
@@ -113,10 +118,18 @@ type Day struct {
 	MCPCalls   int
 }
 
+// Pause is why the service is paused: the manual flag and the open cost-ceiling trip are independent causes.
+type Pause struct {
+	Manual  bool
+	Ceiling *ceiling.Trip
+}
+
 // Overview is every figure of the admin overview.
 type Overview struct {
-	GeneratedAt       time.Time
+	GeneratedAt time.Time
+	// Paused is true for any cause; Pause says which (manual flag, open cost-ceiling trip, or both).
 	Paused            bool
+	Pause             Pause
 	JobsOpen          int
 	JobsClosedToday   int
 	UsersActive       int
@@ -187,6 +200,8 @@ func (s *Service) Snapshot(ctx context.Context) (Overview, error) {
 		GeneratedAt: s.cfg.Now().UTC(), CeilingUSD: s.cfg.CeilingUSD, AlertUSD: s.cfg.AlertUSD,
 		Paused: s.cfg.Paused != nil && s.cfg.Paused(ctx),
 	}
+	o.Pause = s.pause(ctx)
+
 	if s.cfg.Cap != nil {
 		o.UserCap = s.cfg.Cap(ctx)
 	}
@@ -206,6 +221,29 @@ func (s *Service) Snapshot(ctx context.Context) (Overview, error) {
 	o.AWSMonthUSD = s.awsSpend(ctx)
 
 	return o, nil
+}
+
+// pause reads the two causes. A trip that cannot be read leaves Ceiling out with a warning (no database text): the
+// overview still opens, and its status line, from Paused, still says the service is paused.
+func (s *Service) pause(ctx context.Context) Pause {
+	var p Pause
+
+	if s.cfg.Manual != nil {
+		p.Manual = s.cfg.Manual(ctx)
+	}
+
+	if s.cfg.Trip != nil {
+		trip, err := s.cfg.Trip(ctx)
+		if err != nil {
+			s.cfg.Log.WarnContext(ctx, "metrics: the cost-ceiling trip could not be read")
+
+			return p
+		}
+
+		p.Ceiling = trip
+	}
+
+	return p
 }
 
 func (s *Service) audit(ctx context.Context, admin uuid.UUID) error {

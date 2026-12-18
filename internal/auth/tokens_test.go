@@ -185,21 +185,44 @@ func TestVerify_RefusesARevokedToken(t *testing.T) {
 	}
 }
 
-func TestVerify_RefusesAPausedOrDeletedOwner(t *testing.T) {
+func TestVerify_RefusesADeletedOwner(t *testing.T) {
 	pool := accountsPool(t)
 	tokens := newTokens(pool)
+	user := tokenUser(t, pool, "deleted")
 
-	for _, status := range []string{"paused", "deleted"} {
-		user := tokenUser(t, pool, status)
+	created, err := tokens.Create(context.Background(), user, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
 
-		created, err := tokens.Create(context.Background(), user, "a")
-		if err != nil {
-			t.Fatal(err)
-		}
+	if _, err := tokens.Verify(context.Background(), created.Token); !errors.Is(err, ErrUnauthenticated) {
+		t.Errorf("Verify for a deleted owner = %v, want ErrUnauthenticated", err)
+	}
+}
 
-		if _, err := tokens.Verify(context.Background(), created.Token); !errors.Is(err, ErrUnauthenticated) {
-			t.Errorf("Verify for a %s owner = %v, want ErrUnauthenticated", status, err)
-		}
+// F21 (FULL, auth): a paused owner's token is a valid credential the caller refuses by status, so MCP answers 403 and
+// not 401: the person can tell their account is paused. Covers a personal access token and an OAuth access token.
+func TestVerify_ReportsAPausedOwnerSoTheCallerCanRefuseItAs403(t *testing.T) {
+	pool := accountsPool(t)
+	tokens := newTokens(pool)
+	user := tokenUser(t, pool, "paused")
+
+	created, err := tokens.Create(context.Background(), user, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	id, err := tokens.Verify(context.Background(), created.Token)
+	if err != nil || id.Status != StatusPaused || id.Admin {
+		t.Fatalf("Verify for a paused owner = %+v, %v; want StatusPaused, no admin, no error", id, err)
+	}
+
+	// An OAuth access token is the same api_tokens row with a client and the MCP scope.
+	oauthTok := oauthConnection(t, pool, user, OAuthScope, time.Now().Add(time.Hour))
+
+	id, err = tokens.Verify(context.Background(), oauthTok)
+	if err != nil || id.Status != StatusPaused || !id.OAuth {
+		t.Fatalf("Verify for a paused owner's OAuth token = %+v, %v; want StatusPaused over OAuth", id, err)
 	}
 }
 

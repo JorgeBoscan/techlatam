@@ -517,15 +517,16 @@ func TestAuthenticate_BannedOwner(t *testing.T) {
 	}
 }
 
-// A paused owner keeps getting 401 and a waitlisted one 403 account_not_active: banning widened nothing else.
-func TestAuthenticate_OtherStatusesAreUnchanged(t *testing.T) {
+// A paused owner (F21, v1-39) and a waitlisted one both get 403 account_not_active: the account is not active, and the
+// person can tell it is not a broken token (a paused owner used to get 401).
+func TestAuthenticate_PausedAndWaitlistedOwnersGet403(t *testing.T) {
 	r := newRig(t, time.Hour)
 
 	paused, pausedToken := r.user()
 	r.exec("UPDATE users SET status = 'paused' WHERE id = $1", paused)
 
-	if status, _, _ := post(t, r.url, pausedToken); status != http.StatusUnauthorized {
-		t.Fatalf("paused owner: status %d, want 401", status)
+	if status, code, _ := post(t, r.url, pausedToken); status != http.StatusForbidden || code != "account_not_active" {
+		t.Fatalf("paused owner: status %d code %q, want 403 account_not_active", status, code)
 	}
 
 	waiting, waitingToken := r.user()

@@ -74,7 +74,9 @@ const openAPIPath = "../../api/openapi.yaml"
 //     spec; website session only.
 //   - 67 — GET /v1/tailor, POST and DELETE /v1/tailor/consent and POST /v1/tailor/{job_id}, CV tailoring of mission
 //     v1-37 (PRD F22), approved with that mission's spec; website session only.
-const approvedV0Operations = 67
+//   - 69 — POST /v1/me/resume and POST /v1/admin/service/resume, the automatic pause at the cost ceiling and Pause my
+//     account, mission v1-39 (PRD §11 and F21), approved with that mission's spec; website session only.
+const approvedV0Operations = 69
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).
@@ -187,6 +189,9 @@ func TestRouteTable_EveryOtherOperationReturns501(t *testing.T) {
 		"DELETE /v1/me":                               true,
 		"GET /v1/me/export":                           true,
 		"GET /v1/me/consents":                         true,
+		"POST /v1/me/pause":                           true,
+		"POST /v1/me/resume":                          true,
+		"POST /v1/admin/service/resume":               true,
 		"GET /v1/me/settings":                         true,
 		"PATCH /v1/me/settings":                       true,
 		"GET /.well-known/oauth-authorization-server": true,

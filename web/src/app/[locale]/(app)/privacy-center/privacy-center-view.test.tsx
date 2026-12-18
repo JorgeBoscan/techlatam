@@ -97,6 +97,7 @@ describe("PrivacyCenterView (v1-33)", () => {
       "Consents",
       "Contact details on this device",
       "Download my data",
+      "Pause my account",
       "Consent history",
       "Delete my account",
     ]);
@@ -116,6 +117,7 @@ describe("PrivacyCenterView (v1-33)", () => {
     "button:Forget on this device",
     "status:", // the live region that says it was saved or forgotten
     "button:Download",
+    "button:Pause",
   ];
 
   function controls(root: HTMLElement): string[] {
@@ -143,11 +145,11 @@ describe("PrivacyCenterView (v1-33)", () => {
     expect(controls(container)).toEqual([...CONTROLS, "button:Delete my account", "link:privacy@techlatam.dev"]);
   });
 
-  it("leaves the Pause card out until it is built, and builds no statistics switch", async () => {
+  it("shows the Pause card beside Download, and builds no statistics switch", async () => {
     renderPage();
     await screen.findByRole("switch", { name: "CV tailoring" });
-    expect(screen.queryByText(/pause my account/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: /^pause$/i })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Pause my account" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
     expect(screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label"))).toEqual([
       "Monthly AI run",
       "CV tailoring",

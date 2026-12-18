@@ -378,7 +378,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 
 - Everything that costs money requires sign-in.
 - Rate limits and usage caps keep costs bounded no matter how many users or bots arrive, and make bulk extraction of the job data impractical.
-- A monthly cost ceiling of US$10: if reached, the service pauses automatically and shows a maintenance page until the maintainer re-enables it. While paused, ingestion, ranking, MCP, AI and emails stop, but signed-in users can still open their settings and the Privacy center: change settings, download their data and delete their account (data rights never pause). The maintenance page shows the header with only what still works (the account menu with Settings, Privacy center and Sign out; Sign in for visitors).
+- A monthly cost ceiling of US$10: if reached, the service pauses automatically and shows a maintenance page until an admin resumes it. While paused, ingestion, ranking, MCP, AI and emails stop, but signed-in users can still open their settings and the Privacy center: change settings, download their data and delete their account (data rights never pause). The maintenance page shows the header with only what still works (the account menu with Settings, Privacy center and Sign out; Sign in for visitors).
 - AI spend limited to F12, with per-user and global caps and a provider spend limit.
 
 ## 12. Release plan
@@ -393,7 +393,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 | Ranking | Filters + score with breakdown and "why" | Confidence, related skills, personalization |
 | MCP | Token connection for Claude Desktop, Claude Code, OpenAI Codex (also used by the ChatGPT desktop app), Cursor and other clients that send a header; set profile, get profile, list new jobs, get job, update status; sources on every job | URL-only connection (sign-in) for ChatGPT on the web and Claude's web connectors; search, apply kit, reports, preferences |
 | Website | English, Spanish and Portuguese: landing, Google sign-in, three-step onboarding, Today (New / Saved / All matches, endless scrolling) with source badges, My applications (list and board), "Connect your AI" for every client, Sources page, settings, privacy, terms; country pages (F19); search basics (F9) | Coverage page, country × role pages, report button, AI ranking, "Add a job from anywhere" (F18) |
-| Protections | Sign-in on paid paths, rate limits, user cap, budget alerts; user and admin roles (F1) | Automatic pause at the ceiling, waitlist, per-token limits, website admin area (F11) |
+| Protections | Sign-in on paid paths, rate limits, user cap, budget alerts; user and admin roles (F1) | Waitlist, per-token limits, website admin area (F11) |
 
 **Not in v0:** monthly AI run and CV upload (F12), apply kit (F13), reports (F14), digest (F10), metrics and CV statistics (F15), data lifecycle (F16), CV tailoring (F22), and the full Privacy center (F21). **In v0 from F21:** "Download my data" and "Delete my account".
 
@@ -408,13 +408,13 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
    - **AC:** an admin enrols a TOTP authenticator once; every admin session requires a current code, and an admin without an enrolled factor cannot reach `/v1/admin/*` at all.
    - **AC:** the code is never sent by email — an emailed code lands in the inbox of the same Google account that just signed in, which is the same factor twice. Until this ships, the requirement is 2-Step Verification on the admin's Google account (ARCHITECTURE §16).
 6. CV tailoring on the website (F22); CV statistics (F15).
-7. Digest, metrics, data lifecycle (F10, F15, F16); automatic pause at the cost ceiling (today the pause is manual, a configuration flag; ARCHITECTURE §16).
+7. Digest, metrics, data lifecycle (F10, F15, F16); automatic pause at the cost ceiling (shipped in 1.15.0, with Pause my account; ARCHITECTURE §16).
 
 **Status (2026-12-11, release 1.3.2):**
 - **Shipped:** items 1, 3, 4's Coverage page, and from item 5 the monthly AI run with reviews and its abuse controls (F12), the website admin area (F11) and, from F21, download, correct, consents, consent history, forget on this device and delete.
 - **Partly shipped:**
   - item 2: the remaining sources are in. Employers seen on job boards are recorded as discovered but never fetched, and exchange rates are not built.
-  - F21: "Pause my account" is not built: the API returns 501 and the website doesn't offer it. It is planned for its own mission.
+  - ~~F21: "Pause my account" is not built~~ shipped in 1.15.0: the Privacy center card pauses and resumes the account, and a paused account keeps only its data rights (ARCHITECTURE §16).
 - **Not built:**
   - ~~the admin second factor (item 5, the TOTP ACs above)~~ shipped in 1.4.0;
   - country × role pages (item 4);

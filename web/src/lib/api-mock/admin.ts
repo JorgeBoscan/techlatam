@@ -1,5 +1,6 @@
 import { isE2eFlag } from "@/lib/api-mock/e2e-flags";
 import { ApiError } from "@/lib/api-mock/errors";
+import { servicePauseMetrics } from "@/lib/api-mock/index-pause";
 import { getMockRole } from "@/lib/api-mock/role";
 import type { components, operations } from "@/types/api";
 
@@ -53,7 +54,7 @@ export function handleGetAdminMetrics(): AdminMetrics {
   if (getMockRole() !== "admin") throw new ApiError(403, "forbidden", "Admins only.");
   const name = variantName();
   if (name === "error") throw new ApiError(500, "internal", "Induced mock failure.");
-  return VARIANTS.get(name ?? "") ?? (loadedMetrics as AdminMetrics);
+  return servicePauseMetrics(VARIANTS.get(name ?? "") ?? (loadedMetrics as AdminMetrics));
 }
 
 // ---- Users (`/v1/admin/users*`) ----------------------------------------------------------------------------------

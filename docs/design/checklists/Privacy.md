@@ -8,7 +8,9 @@ Shorthand in the evidence columns: `d` = `default` (AI run consent given), `w` =
 
 Built in v1-37 (WP03): the CV tailoring switch and the contact-detail fields with "Save on this device" (new shorthand: `cf` = `contactFilled`, `to` = `tailoringOn`).
 
-Three things differ from the render by decision (section 9): the CV statistics switch, the Pause card (WP03) and the delete button's look. The "Withdrawn" status is built in the drawn cell style (the render shows no such state).
+Built in v1-39 (WP02): the Pause my account card (Privacy.dc.html:49) and its paused state (`p` = `paused`; undrawn, design system).
+
+Three things differ from the render by decision (section 9): the CV statistics switch, the delete button's look and the paused state of the Pause card. The "Withdrawn" status is built in the drawn cell style (the render shows no such state).
 
 ## 1. Shell
 
@@ -27,7 +29,7 @@ Three things differ from the render by decision (section 9): the CV statistics s
 | 2.2 | Column of blocks with a 20 px gap: title block, Consents, Contact details, the Download row, Consent history, Delete, closing line | the `display: flex; flex-direction: column; gap: 20px` wrapper | d-390 | d-1440 | n/a | pass (spec: 20 px between the five cards; images) |
 | 2.3 | Section card: radius 18, 1 px `line` border, `surface` fill, padding 24 (16 on a phone, `.tl-card`) | `.tl-card` | d-390 | d-1440 | d-1440-dark | pass (spec: radius 18, padding 24 / 16, border 1 px on the first four cards) |
 | 2.4 | Title block: h1 and intro in a 6 px column | first `div` | d-390 | d-1440 | n/a | pass (images) |
-| 2.5 | The Download row is a wrapping flex row, gap 16, each card `flex: 1 1 260px`; Download sits beside Pause | `div` with `flex-wrap: wrap` | d-390 | d-1440 | n/a | open (WP03): Pause is not built yet, so Download fills the row (spec: same x and width as the Consents card); the wrapper and the Pause slot are in place |
+| 2.5 | The Download row is a wrapping flex row, gap 16, each card `flex: 1 1 260px`; Download sits beside Pause | `div` with `flex-wrap: wrap` | d-390 | d-1440 | n/a | pass (spec: at 1440 Pause is beside Download, same y and width, 16 px apart; at 390 it stacks under it, 16 px below, same x; the row is one block in the 20 px column) |
 | 2.6 | Consent history table inside an `overflow-x: auto` wrapper, 100% wide; at 390 the table keeps its columns and wraps text, as drawn | `div` + `table` | d-390 | d-1440 | n/a | pass (images; spec: `overflow-x: auto`; no horizontal page scroll) |
 | 2.7 | No horizontal page scroll | standing rule | spec | spec | n/a | pass (spec: `scrollWidth <= innerWidth` at 390 and 1440) |
 | 2.8 | Closing line sits 20 px under the Delete section | `p` at the end of the column | d-390 | d-1440 | n/a | pass (images) |
@@ -52,7 +54,7 @@ Three things differ from the render by decision (section 9): the CV statistics s
 | 4.1 | Consents card: h2, then one row per consent (label and sentence left, switch right, 16 px above and below, a `line` rule under it, the last one too) | `div` rows with `padding: 16px 0; border-bottom` | d-390 | d-1440 | d-1440-dark | pass for the Monthly AI run and CV tailoring rows, in that order (images d, to). CV statistics row: not built, see 9.1 |
 | 4.2 | Contact details card: h2, the drawn 14 px sentence ("Used only to put your name and contact details on CVs you download. Stored in this browser, encrypted. Never sent to techlatam."; "techlatam" lowercase by the brand rule, es and pt translated), "Keep only for this session" checkbox row, "Forget on this device" button | the card's column (gap 12) | d-390 | d-1440 | d-1440-dark | pass (images d, cf; the card's column gap is 12; spec: the form is the card's column) |
 | 4.3 | Download my data card: h2 18, sentence 14, a "Download" button (radius 8, 14 px / 600, padding 9 / 14) | the card with `flex: 1 1 260px`, column gap 10 | d-390 | d-1440 | d-1440-dark | pass (spec: radius 8, 14 px / 600, 44 px high at `line-height: normal`: drawn 40, built 44 per the touch-target rule). Sentence is the drawn one, see 9.4 |
-| 4.4 | Pause my account card with a "Pause" button | `flex: 1 1 260px` card | n/a | n/a | n/a | open (WP03): left out entirely; the slot is `pause-slot.tsx` |
+| 4.4 | Pause my account card: `tl-card` (1 px `line` border, radius 18, padding 24, `surface`, `flex: 1 1 260px`), column gap 10; h2 "Pause my account" (Space Grotesk 700, 18 px, 1.2, -0.01em); "No ranking, emails or processing until you come back." (14 px, 1.6, `muted`); a secondary "Pause" button (`surface` fill, `ink` text, 1 px `line` border, radius 8, padding 9 / 14, 14 px / 600, min height 40) | `Privacy.dc.html:49` | d-390 | d-1440 | d-1440-dark, d-390-dark | pass (spec: radius 18, padding 24 / 16, border 1 px, h2 18 px / 700, sentence 14 px, button radius 8, padding-left 14, 14 px / 600, fill = `--color-surface`, border = `--color-border`; button 44 px high per 9.11, drawn 40) |
 | 4.5 | Consent history card: h2 18, an `overflow-x: auto` wrapper, a 100%-wide `border-collapse` table | the card, column gap 10 | d-390 | d-1440 | d-1440-dark | pass (images; spec) |
 | 4.6 | Table header cells: padding 8 / 12, 1 px `line` rule under, left-aligned; body cells padding 10 / 12, 1 px rule under; the version cell `muted` | `th`, `td` | d-390 | d-1440 | d-1440-dark | pass (spec: `padding: 8px 12px` and `10px 12px`, 1 px bottom borders, `text-align: left`) |
 | 4.7 | One row per purpose, in the order Monthly AI run (CV reading), CV tailoring, CV statistics; all three always show | `tbody` | d-390 | d-1440 | d-1440-dark | pass (unit tests and spec) |
@@ -92,6 +94,7 @@ The source has one state (the header's `acctOpen` and the phone `menuOpen`); the
 | 6.10 | `tailoringOn` (built from the render's checked `t2`): the CV tailoring switch on; its history row says Granted with the date and the text version | `input#t2` | to-390 | to-1440 | to-1440-dark | pass (images; unit and spec) |
 | 6.11 | `contactFilled`: every contact field typed and saved; the status line says it was saved on this device | the contact card | cf-390 | cf-1440 | cf-1440-dark | pass (images; spec) |
 | 6.12 | Contact save failure (built, no render, e.g. no IndexedDB in private mode): the fields start empty; Save shows the site's inline `danger` error line | no source; the consent switch error's style | n/a | n/a | n/a | pass by unit test only (`device-contact-card.test.tsx`); not photographed |
+| 6.13 | `paused` (undrawn, design system): after Pause the card keeps its title and layout, the sentence reads "Your account is paused. Nothing is processed until you resume." and the button is the primary "Resume" (accent fill, `on-accent` text, same size as the secondary one); the paused banner shows above the page (Shell.md); Consents, Contact details, Download, History and Delete stay | no source; the page primary button (ConnectAI.dc.html "Create a token") | p-390 | p-1440 | p-390-dark, p-1440-dark | pass (images p; spec; unit tests) |
 
 ## 7. Interactions
 
@@ -104,7 +107,7 @@ The source has one state (the header's `acctOpen` and the phone `menuOpen`); the
 | 7.14 | Typed contact values are saved on this device (encrypted), come back after a reload, and "Forget on this device" empties the fields and the store | `button` "Save on this device", `button` "Forget on this device" | spec | spec | n/a | pass (spec; unit tests) |
 | 7.15 | Saving or forgetting makes no request: no typed value in any request URL, header or body | rule (Contact details stay in the browser) | spec | spec | n/a | pass (spec network check; unit test with a `fetch` spy, mutation-proved) |
 | 7.5 | Download returns a JSON file | the "Download" button | spec | spec | n/a | pass (spec: the file name `techlatam-my-data-<date>.json`) |
-| 7.6 | Pause | the "Pause" button | n/a | n/a | n/a | open (WP03) |
+| 7.6 | Pause: pressing it pauses the account at once, with no confirmation dialog (maintainer decision (b), 2026-12-18) | the "Pause" button | spec | spec | n/a | pass (spec: no dialog, no native dialog, the banner shows; unit test: one `POST /v1/me/pause`, the button `aria-disabled` and its label unchanged while pending, a second press sends nothing) |
 | 7.7 | Delete opens a confirmation; Cancel, the close button and Escape keep the account; typing the exact word arms the red button and confirming lands on the farewell page | the Delete button (the dialog is built) | spec | spec | n/a | pass (spec, moved from Settings; the typing field has focus on open, the trigger has it again after Cancel, close and Escape; Tab never leaves the dialog) |
 | 7.8 | The privacy address is a `mailto:` link | closing line | spec | spec | n/a | pass (spec: `mailto:privacy@techlatam.dev`) |
 | 7.9 | The account menu's and the drawer's "Privacy center" land on this page | `a href="Privacy.dc.html"` | spec | spec | n/a | pass (spec) |
@@ -112,6 +115,7 @@ The source has one state (the header's `acctOpen` and the phone `menuOpen`); the
 | 7.11 | "Try again" on a failed history reads it again | built | spec | spec | n/a | pass (spec; unit test) |
 | 7.12 | While a request runs, controls are `aria-disabled`, never `disabled` | rule | n/a | n/a | n/a | pass by unit tests (`delete-account.test.tsx`, `export.test.tsx`; the consent switch ignores a second change while pending) |
 | 7.13 | Header interactions: toggleLang, toggleTheme, toggleAcct, toggleMenu | state object | n/a | n/a | n/a | closed: the shell's |
+| 7.16 | Resume (card or banner) takes the account back: the banner goes and the card shows the drawn Pause state again, without a reload | the paused state | spec | spec | n/a | pass (spec; unit tests) |
 
 ## 8. Motion
 
@@ -135,3 +139,4 @@ The source has one state (the header's `acctOpen` and the phone `menuOpen`); the
 | 9.10 | Focus ring: 2 px `accent-text`, 2 px offset; visible `<label>` for the consent row | The primitives' ring keeps 3:1 in both themes | allowed |
 | 9.11 | Buttons are 44 px high at 390 and 1440 (drawn 40) | Touch-target rule (maintainer, 2026-12-04) | allowed |
 | 9.12 | In the e2e build the history lives in memory: a reload forgets a withdrawal | The mock API; the real API stores the records | allowed (mock only) |
+| 9.13 | The Pause card's paused state, the paused banner and Resume have no render | Built from the design system: the card keeps the drawn frame, the primary page button and the `warning-soft` / `warning` tokens of the admin Paused pill and the waitlist badge; listed as "undrawn, design system" in 6.13 and Shell.md (v1-39) | allowed (undrawn, design system) |

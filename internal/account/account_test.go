@@ -60,6 +60,9 @@ var seeds = map[string]string{
 		"VALUES ($3, $1, '2026-12-01', '{}', '{}', 'm')",
 	"ai_usage":    "INSERT INTO ai_usage (id, user_id, purpose, model) VALUES (gen_random_uuid(), $1, 'ai_rank', 'm')",
 	"cv_contents": "INSERT INTO cv_contents (user_id, content_json, schema_version) VALUES ($1, '{}', '1')",
+	// One row per month, so the month is made from the account id: the trip its resumed_by points at (SET NULL).
+	"cost_ceiling_trips": "INSERT INTO cost_ceiling_trips (month, spend_usd, ceiling_usd, resumed_at, resumed_by) " +
+		"VALUES (date '2000-01-01' + (('x' || substr($1::text, 2, 6))::bit(24)::int % 4000000), 1, 1, now(), $1)",
 	"rate_counters": "INSERT INTO rate_counters (kind, subject, user_id, window_start, count) " +
 		"VALUES ('api_calls', $1, $1, now(), 1)",
 	"tailorings": "INSERT INTO tailorings (id, user_id, job_id, content_hash) VALUES (gen_random_uuid(), $1, $2, 'h')",

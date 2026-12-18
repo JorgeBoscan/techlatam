@@ -39,6 +39,13 @@
       "saved": "Tus datos de contacto se guardaron en este dispositivo.",
       "error": "No pudimos actualizar los datos de contacto en este dispositivo. Inténtalo de nuevo.",
       "linksInvalid": "Los enlaces de perfil deben ser direcciones web (hasta {max}, de hasta {length} caracteres cada una), separadas por espacios o comas."
+    },
+    "pause": {
+      "heading": "Pausar mi cuenta",
+      "body": "Sin ranking, correos ni procesamiento hasta que vuelvas.",
+      "button": "Pausar",
+      "pausedBody": "Tu cuenta está en pausa. No se procesa nada hasta que la reanudes.",
+      "error": "No pudimos actualizar tu cuenta. Inténtalo de nuevo."
     }
   }
 }

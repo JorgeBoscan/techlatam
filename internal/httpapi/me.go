@@ -16,8 +16,10 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
-// MeStore is what GET /v1/me reads. *store.Queries implements it.
+// MeStore is what GET /v1/me reads, and the one write of the caller's own pause and resume (POST /v1/me/pause,
+// /v1/me/resume). *store.Queries implements it.
 type MeStore interface {
+	SetOwnStatus(ctx context.Context, arg store.SetOwnStatusParams) (string, error)
 	GetUserByID(ctx context.Context, id pgtype.UUID) (store.User, error)
 	GetProfile(ctx context.Context, userID pgtype.UUID) (store.GetProfileRow, error)
 	WaitlistPosition(ctx context.Context, arg store.WaitlistPositionParams) (int32, error)

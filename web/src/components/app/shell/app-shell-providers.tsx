@@ -1,5 +1,6 @@
 "use client";
 
+import { PausedGate } from "@/components/providers/paused-notice";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { SessionProvider } from "@/components/providers/session-provider";
 import type { Locale } from "@/i18n/locales";
@@ -24,7 +25,9 @@ export function AppShellProviders({
     <QueryProvider>
       <SessionProvider locale={locale}>
         <UsageBeacon />
-        <AppShell locale={locale}>{children}</AppShell>
+        <AppShell locale={locale}>
+          <PausedGate locale={locale}>{children}</PausedGate>
+        </AppShell>
       </SessionProvider>
     </QueryProvider>
   );

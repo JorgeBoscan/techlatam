@@ -20,12 +20,15 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JorgeBoscan/techlatam/internal/ceiling"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/ingest/pass"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/lambdarun"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
 
 // Exit codes (T063 step 2). exitStartupFailed names a problem that
@@ -41,12 +44,18 @@ const (
 	exitStartupFailed = 2
 )
 
+// skipMessage is the one INFO line of a run skipped for a pause; the log is its only record.
+const skipMessage = "ingest: the service is paused; skipping this run"
+
 // requiredSettings is everything ingest reads. The database address comes from DATABASE_URL or, on AWS, from the
 // parameter store named by DATABASE_URL_PARAMETER (exactly one of the two).
 var requiredSettings = []string{config.DatabaseSource, "LOG_LEVEL"}
 
 // passRun is pass.Run; a test swaps it to see what run hands the pass.
 var passRun = pass.Run
+
+// logWriter is where the structured log goes; a test swaps it to read the lines.
+var logWriter io.Writer = os.Stdout
 
 // parameterReader fetches a decrypted parameter store value; tests pass a fake.
 type parameterReader func(ctx context.Context, name string) (string, error)
@@ -131,9 +140,64 @@ func run(ctx context.Context, readParameter parameterReader, opts pass.Options) 
 	}
 	defer closePool()
 
+	skip, err := skipForPause(ctx, pool)
+	if err != nil {
+		return err
+	}
+	if skip {
+		return nil
+	}
+
 	opts.ReceiptRetentionDays, opts.Tracer = cfg.ConsentReceiptRetentionDays, tracer
 
 	return passRun(ctx, pool, os.Stdout, opts)
+}
+
+// skipForPause says whether this run must collect nothing because the service is paused (PRD §11, ARCHITECTURE §16):
+// the manual settings flag, or an open cost-ceiling trip, whichever is on. The skip is one INFO line and no run row
+// (source_runs.outcome has no skipped value, and adding one would change the admin views), and the run ends with exit
+// 0, so the schedule does not count a failure. The trip is read from its stored state only: ingestion has no spend
+// source and makes no Budgets call.
+func skipForPause(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
+	v, err := schema.New()
+	if err != nil {
+		return false, &pass.StartupError{Err: errors.New("ingest: the settings schemas cannot be loaded")}
+	}
+
+	// A state that cannot be read counts as not paused, with a warning (both reads log it): the API's own fail safe, so
+	// an outage of one table cannot stop collection silently.
+	trip, err := ceiling.New(ceiling.Config{Pool: pool, Log: slog.Default()})
+	if err != nil {
+		return false, &pass.StartupError{Err: err}
+	}
+
+	manual := settings.NewAuthSource(settings.NewStore(pool, v)).Paused
+
+	cause := pausedCause(ctx, manual, trip.Paused)
+	if cause == "" {
+		return false, nil
+	}
+
+	slog.InfoContext(ctx, skipMessage, "cause", cause)
+
+	return true, nil
+}
+
+// pausedCause names why ingestion must not run: "manual" (the settings flag), "cost_ceiling" (an open trip), "both",
+// or "" when neither is on.
+func pausedCause(ctx context.Context, manual, trip func(context.Context) bool) string {
+	m, c := manual(ctx), trip(ctx)
+
+	switch {
+	case m && c:
+		return "both"
+	case m:
+		return "manual"
+	case c:
+		return "cost_ceiling"
+	default:
+		return ""
+	}
 }
 
 // openPool opens the database. The error says only that the step failed and the error type (stepFailed): the text
@@ -155,5 +219,5 @@ func newLogger(level string) *slog.Logger {
 	if err := lvl.UnmarshalText([]byte(level)); err != nil {
 		lvl = slog.LevelInfo
 	}
-	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: lvl}))
+	return slog.New(slog.NewJSONHandler(logWriter, &slog.HandlerOptions{Level: lvl}))
 }
