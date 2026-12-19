@@ -22,6 +22,9 @@ const defaultSourceRerunCooldown = 6 * time.Hour
 // defaultReportsPerDay is the daily cap on job reports per user when the file sets none.
 const defaultReportsPerDay = 20
 
+// siteKindATS is the kind of a job site whose companies are fetched one by one (a board is searched instead).
+const siteKindATS = "ats"
+
 // defaultRetentionCopy is the retention copy key of a model entry that names none: zero data retention.
 const defaultRetentionCopy = "zdr"
 
@@ -282,6 +285,8 @@ type Set struct {
 	maxActiveUsers *int
 	paused         bool
 	byMatch        map[match]int // (site, id) -> index in Companies
+	// switched is the admin overlay's enabled state per target (WithOverlay); nil in a set read from the data.
+	switched map[match]bool
 }
 
 type match struct{ site, id string }
@@ -353,7 +358,11 @@ func (s *Set) CompanyFor(site, id string) (Company, bool) {
 	if !ok {
 		return Company{}, false
 	}
-	return s.Companies[i], true
+	c := s.Companies[i]
+	if on, ok := s.switched[match{site, id}]; ok {
+		c.Attrs.Enabled = &on
+	}
+	return c, true
 }
 
 // Targets lists the enabled company entries to fetch on an ATS site, each with
@@ -361,7 +370,7 @@ func (s *Set) CompanyFor(site, id string) (Company, bool) {
 // fetched per company (FR-004). A match on a disabled site is skipped (the kill
 // switch wins), so a company whose every match is on disabled sites yields none.
 func (s *Set) Targets(site string) []Target {
-	if st, ok := s.Sites[site]; !ok || st.Kind != "ats" {
+	if st, ok := s.Sites[site]; !ok || st.Kind != siteKindATS {
 		return nil
 	}
 	var out []Target

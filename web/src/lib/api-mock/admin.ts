@@ -314,6 +314,11 @@ function seedSources(): AdminSourceStatus[] {
 }
 
 let sources = seedSources();
+/** The Companies mock reads and switches the sources of this list (its job boards card is the same list). */
+export const mockSourceRows = (): AdminSourceStatus[] => sources;
+export const setMockSourceRows = (next: AdminSourceStatus[]): void => {
+  sources = next;
+};
 /** When each source was re-run in this page's mock (ms): its state moves on with the clock, as the server's does. */
 const rerunAt = new Map<string, number>();
 

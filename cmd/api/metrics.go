@@ -64,7 +64,7 @@ func newMetricsService(
 		Cap:           capFrom(src),
 		SignupBurst:   signupBurstFrom(src),
 		IngestTimeout: cfg.IngestTimeout,
-		Sites:         sitesFrom(src),
+		Sites:         sitesFrom(src, q),
 	})
 }
 
@@ -107,15 +107,21 @@ func capFrom(src *settings.AuthSource) func(context.Context) *int {
 	}
 }
 
-// sitesFrom is the active settings' job sites by key (enabled flag and note), nil when there is no active set or it
-// cannot be read (the overview then shows every source as enabled).
-func sitesFrom(src *settings.AuthSource) func(context.Context) map[string]settings.SiteState {
+// sitesFrom is the job sites by key (enabled flag and note) of the active settings with the admin's pending changes
+// applied, so a source switched off on the Companies page shows Disabled here too (v1-41). It is nil when there is no
+// active set or it, or the pending changes, cannot be read (the overview then shows every source as enabled).
+func sitesFrom(src *settings.AuthSource, q *store.Queries) func(context.Context) map[string]settings.SiteState {
 	return func(ctx context.Context) map[string]settings.SiteState {
 		set, err := src.ActiveSet(ctx)
 		if err != nil || set == nil {
 			return nil
 		}
 
-		return set.SiteStates()
+		overlay, err := settings.LoadOverlay(ctx, q)
+		if err != nil {
+			return nil
+		}
+
+		return set.WithOverlay(overlay, set.AddRule()).SiteStates()
 	}
 }

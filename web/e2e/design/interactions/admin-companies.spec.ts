@@ -1,0 +1,382 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+import { expectNoAccessibilityViolations, expectNoHorizontalPageScroll, expectTouchTargets } from "../../helpers";
+
+// Interactions of "Companies and sources" (docs/design/checklists/AdminCompanies.md). The render draws the header, tiles,
+// filters, table and the Job boards placeholder; the Add dialog, the row errors, the switches and the re-run and failure
+// dialogs are built on top of it. The admin session is the stand-in's "admin" seed; `tl.e2eRerunFail` makes the next
+// re-run a 503 and `tl.e2eCompaniesFail` the next company write.
+const RERUN = "Re-run Get on Board";
+
+async function open(page: Page, fail?: string, scenario?: string): Promise<void> {
+  await page.addInitScript(
+    ([role, key, value, scenarioKey, scenarioValue]) => {
+      window.localStorage.setItem(role ?? "", "admin");
+      if (value) window.localStorage.setItem(key ?? "", value);
+      if (scenarioValue) window.sessionStorage.setItem(scenarioKey ?? "", scenarioValue);
+    },
+    ["tl.e2eRole", "tl.e2eCompaniesFail", fail ?? "", "tl.mockAdminCompanies", scenario ?? ""],
+  );
+  await page.goto("/en/admin/sources");
+  await expect(page.getByRole("button", { name: RERUN })).toBeVisible();
+}
+
+const companies = (page: Page): Locator => page.getByRole("table", { name: "Companies" });
+const boards = (page: Page): Locator => page.getByRole("table", { name: "Job boards" });
+const rowOf = (page: Page, name: string): Locator => companies(page).getByRole("row").filter({ hasText: name });
+const filterBar = (page: Page): Locator => page.getByRole("group", { name: "Filter companies by status" });
+const names = (page: Page): Locator => companies(page).locator("tbody tr td:first-child");
+
+test.describe("admin sources (Job boards card)", () => {
+  test("Companies and sources is third in the admin menu and the current page", async ({ page }) => {
+    await open(page);
+    const links = page.getByRole("navigation", { name: "Admin" }).getByRole("link");
+    await expect(links.nth(2)).toHaveText("Companies and sources");
+    await expect(links.nth(2)).toHaveAttribute("aria-current", "page");
+  });
+
+  test("Re-run opens the dialog; Escape closes it, nothing is sent and focus returns to the row's button", async ({
+    page,
+  }) => {
+    await open(page);
+    const button = page.getByRole("button", { name: RERUN });
+    await button.click();
+    await expect(page.getByRole("dialog", { name: "Re-run Get on Board?" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(button).toHaveText("Re-run");
+  });
+
+  test("the dialog traps Tab", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: RERUN }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    }
+  });
+
+  test("confirming starts the wait: the row's button is disabled, says when it is free again and has focus", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.getByRole("button", { name: RERUN }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Re-run", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const waiting = boards(page).getByRole("button", { name: "Get on Board: Available in 6 h" });
+    await expect(waiting).toHaveAttribute("aria-disabled", "true");
+    await expect(waiting).toHaveText("Available in 6 h");
+    await expect(waiting).toBeFocused();
+  });
+
+  test("a failed start keeps the dialog open with the error line", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      window.localStorage.setItem("tl.e2eRerunFail", "1");
+    });
+    await page.getByRole("button", { name: RERUN }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Re-run", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveText("The re-run could not start. Try again in a few minutes.");
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+
+  test("Tab reaches each row's button in the list's order, the cooling-down one included", async ({ page }) => {
+    await open(page);
+    await boards(page).getByRole("button", { name: "Ashby: Available in 4 h" }).focus();
+    // v1-25: a Failed or Partial chip is a button too (it opens the failures), so it takes its own stop in its row.
+    // v1-41: each source's switch comes first in its row; Re-run is the row's last stop.
+    for (const [role, name] of [
+      ["switch", "Turn Get on Board off"],
+      ["button", /Failed: see the failures of Get on Board/],
+      ["button", "Re-run Get on Board"],
+      ["switch", "Turn Greenhouse off"],
+      ["button", "Re-run Greenhouse"],
+      ["switch", "Turn Lever off"],
+      ["button", "Re-run Lever"],
+    ] as const) {
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole(role, { name })).toBeFocused();
+    }
+  });
+
+  test("every button is at least 44 px high and the page does not scroll sideways", async ({ page }) => {
+    await open(page);
+    for (const button of await boards(page)
+      .getByRole("button", { name: /Re-run|Available in/ })
+      .all()) {
+      const box = await button.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    ).toBe(true);
+  });
+
+  test("the Failed and Partial chips answer a tap 22 px above and below their centre (44 px, geometrically)", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("tl.e2eRole", "admin");
+      window.sessionStorage.setItem("tl.mockAdminSources", "failures");
+    });
+    await page.goto("/en/admin/sources");
+    const chips = page.getByRole("button", { name: /see the failures of/ });
+    await expect(chips.first()).toBeVisible();
+    await expectTouchTargets(page);
+    for (const chip of await chips.all()) {
+      // Centred, not just "in view": the phone's fixed tab bar covers the last row's chip at the page's end.
+      await chip.evaluate((el) => {
+        el.scrollIntoView({ block: "center" });
+      });
+      const box = await chip.boundingBox();
+      if (!box) throw new Error("chip has no box");
+      // The chip's ::after is the hit area: the page must hand a tap 21.9 px from the centre to the chip itself.
+      for (const dy of [-21.9, 21.9]) {
+        const hit = await chip.evaluate((el, point) => document.elementFromPoint(point.x, point.y) === el, {
+          x: box.x + box.width / 2,
+          y: box.y + box.height / 2 + dy,
+        });
+        expect(hit, `${await chip.innerText()} at ${String(dy)} px`).toBe(true);
+      }
+    }
+  });
+});
+
+test.describe("admin companies", () => {
+  test("the header has the render's labels, accent Add first and then Export, and the tiles and columns of the render", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(page.getByRole("heading", { level: 1, name: "Companies and sources" })).toBeVisible();
+    const add = page.getByRole("button", { name: "+ Add company" });
+    const exportButton = page.getByRole("button", { name: "Export to data repo" });
+    const [a, e] = [await add.boundingBox(), await exportButton.boundingBox()];
+    expect(a && e && a.x < e.x).toBe(true);
+    await expect(page.getByText("Active companies")).toBeVisible();
+    await expect(page.getByText("waiting for review")).toBeVisible();
+    await expect(page.getByText("2+ runs in a row")).toBeVisible();
+    await expect(companies(page).getByRole("columnheader")).toHaveText([
+      "Company",
+      "Source",
+      "Board",
+      "Status",
+      "Last OK",
+      "LATAM / total jobs",
+      "Action",
+    ]);
+  });
+
+  test("each filter keeps its own rows, says which is pressed, and works from the keyboard", async ({ page }) => {
+    await open(page);
+    const total = await names(page).count();
+    for (const [name, rows] of [
+      ["Failing", 2],
+      ["Discovered", 2],
+      ["Disabled", 2],
+      ["Active", 6],
+    ] as const) {
+      await filterBar(page).getByRole("button", { name }).click();
+      await expect(filterBar(page).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+      await expect(filterBar(page).getByRole("button", { pressed: true })).toHaveCount(1);
+      await expect(names(page)).toHaveCount(rows);
+    }
+    await filterBar(page).getByRole("button", { name: "All" }).focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    await expect(filterBar(page).getByRole("button", { name: "Active" })).toHaveAttribute("aria-pressed", "true");
+    await filterBar(page).getByRole("button", { name: "All" }).press("Enter");
+    await expect(names(page)).toHaveCount(total);
+  });
+
+  test("Add: opens on the name, a valid company lands in the list as pending and focus returns to the button", async ({
+    page,
+  }) => {
+    await open(page);
+    const trigger = page.getByRole("button", { name: "+ Add company" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Add a company" });
+    await expect(dialog.getByLabel(/Company name/)).toBeFocused();
+    await expect(dialog.getByLabel(/^ATS/).getByRole("option")).toHaveText(["Greenhouse", "Lever", "Ashby", "Gem"]);
+    await dialog.getByLabel(/Company name/).fill("Soylent");
+    await dialog.getByLabel(/^ATS/).selectOption("lever");
+    await dialog.getByLabel(/Board id/).fill("soylent");
+    await dialog.getByRole("button", { name: "Add company" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(rowOf(page, "Soylent").first()).toContainText("Not in the data repo yet");
+    await expect(trigger).toBeFocused();
+  });
+
+  test("Add: an empty form and a duplicate say what is wrong under the field; Escape closes and returns focus", async ({
+    page,
+  }) => {
+    await open(page);
+    const trigger = page.getByRole("button", { name: "+ Add company" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Add company" }).click();
+    await expect(dialog.getByText("Enter the company's name.")).toBeVisible();
+    await expect(dialog.getByLabel(/Company name/)).toBeFocused();
+    await dialog.getByLabel(/Company name/).fill("Acme again");
+    await dialog.getByLabel(/^ATS/).selectOption("greenhouse");
+    await dialog.getByLabel(/Board id/).fill("acme-labs");
+    await dialog.getByRole("button", { name: "Add company" }).click();
+    await expect(dialog.getByText("This company is already in the list.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+
+  test("the Add dialog traps Tab", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "+ Add company" }).click();
+    const dialog = page.getByRole("dialog");
+    for (let i = 0; i < 9; i++) {
+      await page.keyboard.press("Tab");
+      expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    }
+  });
+
+  test("Activate and Disable change the row's status and read the list again", async ({ page }) => {
+    await open(page);
+    await rowOf(page, "Soylent Corp")
+      .getByRole("button", { name: /^Activate/ })
+      .click();
+    await expect(rowOf(page, "Soylent Corp").getByText("Active", { exact: true })).toBeVisible();
+    await rowOf(page, "Soylent Corp")
+      .getByRole("button", { name: /^Disable/ })
+      .click();
+    await expect(rowOf(page, "Soylent Corp").getByText("Disabled", { exact: true })).toBeVisible();
+  });
+
+  test("Check says Checking… with its button blocked, then the company answers and shows its jobs", async ({
+    page,
+  }) => {
+    test.setTimeout(30_000);
+    await open(page);
+    const globex = rowOf(page, "Globex");
+    await globex.getByRole("button", { name: /^Check/ }).click();
+    await expect(globex.getByText("Checking…").first()).toBeVisible();
+    await expect(globex.getByRole("button", { name: /Globex Corporation: Checking…/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(globex.getByText("Active", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(globex.getByText("7 / 31")).toBeVisible();
+  });
+
+  test("a switch turns a source off and on, and its row says Disabled while it is off", async ({ page }) => {
+    await open(page);
+    await boards(page).getByRole("switch", { name: "Turn Lever off" }).click();
+    const lever = boards(page).getByRole("row").filter({ hasText: "Lever" });
+    await expect(lever.getByRole("switch", { name: "Turn Lever on" })).toHaveAttribute("aria-checked", "false");
+    await expect(lever.getByText("Disabled", { exact: true })).toBeVisible();
+    await expect(rowOf(page, "Globex").getByText("Disabled", { exact: true })).toBeVisible();
+    await lever.getByRole("switch", { name: "Turn Lever on" }).click();
+    await expect(lever.getByRole("switch", { name: "Turn Lever off" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  test("Export downloads techlatam-pending-<date>.yaml", async ({ page }) => {
+    await open(page);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Export to data repo" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^techlatam-pending-\d{4}-\d{2}-\d{2}\.yaml$/);
+  });
+
+  test("a company the data repo holds twice says so under its name and offers no retry", async ({ page }) => {
+    await open(page);
+    await rowOf(page, "Twin Entry Inc")
+      .getByRole("button", { name: /^Disable/ })
+      .click();
+    await expect(rowOf(page, "Twin Entry Inc").getByRole("alert")).toHaveText(
+      "This company matches several entries; disable it in the data repo.",
+    );
+    await expect(rowOf(page, "Twin Entry Inc").getByRole("button")).toHaveCount(0);
+  });
+
+  test("a paused service shows the 503 on the row, and in the Add dialog", async ({ page }) => {
+    await open(page, "paused");
+    await rowOf(page, "Acme Labs")
+      .getByRole("button", { name: /^Disable/ })
+      .click();
+    await expect(rowOf(page, "Acme Labs").getByRole("alert")).toContainText("could not be made");
+    await page.getByRole("button", { name: "+ Add company" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/Company name/).fill("Some site");
+    await dialog.getByLabel(/Board id/).fill("some-site");
+    await dialog.getByRole("button", { name: "Add company" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("could not be made");
+  });
+
+  test("touch targets, contrast and landmarks pass axe, and the page does not scroll sideways", async ({ page }) => {
+    await open(page);
+    await expectTouchTargets(page);
+    await expectNoAccessibilityViolations(page);
+    await expectNoHorizontalPageScroll(page);
+    await page.getByRole("button", { name: "+ Add company" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+});
+
+test("a refused row action shows its sentence on screen, even when the table was scrolled to the Action button", async ({
+  page,
+}) => {
+  await open(page);
+  await rowOf(page, "Twin Entry Inc")
+    .getByRole("button", { name: /^Disable/ })
+    .click();
+  const alert = rowOf(page, "Twin Entry Inc").getByRole("alert");
+  await expect(alert).toBeVisible();
+  const [box, view] = [await alert.boundingBox(), page.viewportSize()];
+  expect(box && view && box.x >= 0 && box.x + box.width <= view.width).toBe(true);
+});
+
+// The render's table (AdminCompanies.dc.html line 46) fits its card at 1440: nothing is clipped and nothing scrolls.
+for (const scenario of [undefined, "checking", "cooldown"]) {
+  test(`at 1440 every Action button is inside the card and every Last OK is one line (${scenario ?? "default"})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, undefined, scenario);
+    const card = await companies(page).locator("xpath=ancestor::div[contains(@class,'rounded')][1]").boundingBox();
+    expect(card).not.toBeNull();
+    const scroll = await companies(page).evaluate((t) => ({
+      scrollWidth: t.parentElement?.scrollWidth ?? 0,
+      clientWidth: t.parentElement?.clientWidth ?? 0,
+    }));
+    expect(scroll.scrollWidth, "the table does not scroll sideways").toBeLessThanOrEqual(scroll.clientWidth);
+    for (const button of await companies(page).locator("tbody td:last-child button").all()) {
+      const box = await button.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 0), "Action button right edge").toBeLessThanOrEqual(
+        (card?.x ?? 0) + (card?.width ?? 0),
+      );
+    }
+    for (const cell of await companies(page).locator("tbody td:nth-child(5)").all()) {
+      const lines = await cell.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      });
+      expect(lines, "Last OK lines").toBeLessThanOrEqual(1);
+    }
+  });
+}
+
+test("at 1440 a refused row action keeps the table inside its card", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await rowOf(page, "Twin Entry Inc")
+    .getByRole("button", { name: /^Disable/ })
+    .click();
+  await expect(rowOf(page, "Twin Entry Inc").getByRole("alert")).toBeVisible();
+  const scroll = await companies(page).evaluate((t) => ({
+    scrollWidth: t.parentElement?.scrollWidth ?? 0,
+    clientWidth: t.parentElement?.clientWidth ?? 0,
+  }));
+  expect(scroll.scrollWidth, "the table does not scroll sideways").toBeLessThanOrEqual(scroll.clientWidth);
+});

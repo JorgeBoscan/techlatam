@@ -74,7 +74,7 @@ test("the overview shows no warning below the threshold", async ({ page }) => {
   await expect(page.getByTestId("signup-burst")).toHaveCount(0);
 });
 
-// v1-25: the Sources tab shows a re-run through, a dropped one, a disabled source, and the failures behind a chip. The
+// v1-25 / v1-41: the Job boards card (the Sources tab's list) shows a re-run through, a dropped one, a disabled source, and the failures behind a chip. The
 // mock's clock moves a re-run Starting (2.5 s), Running (3.5 s), then finished, as the server's list does.
 const SCENARIO_KEY = "tl.mockAdminSources";
 
@@ -87,11 +87,14 @@ async function openSources(page: Page, scenario?: string): Promise<void> {
     { role: E2E_ROLE_STORAGE_KEY, key: SCENARIO_KEY, name: scenario ?? "" },
   );
   await page.goto("/en/admin/sources");
-  await expect(page.getByRole("table", { name: "Sources" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Job boards" })).toBeVisible();
 }
 
 function rowOf(page: Page, name: string): Locator {
-  return page.getByRole("row").filter({ has: page.getByRole("cell", { name, exact: true }) });
+  return page
+    .getByRole("table", { name: "Job boards" })
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name, exact: true }) });
 }
 
 test("a re-run reads Starting, then Running, then the new last run; polling stops", async ({ page }) => {

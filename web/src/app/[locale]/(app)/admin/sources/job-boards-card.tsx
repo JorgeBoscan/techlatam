@@ -1,25 +1,26 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import { type ReactElement, type ReactNode, useRef } from "react";
+import { type ReactElement, useRef } from "react";
 
 import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
+import { Switch } from "@/components/ui/switch";
 import { t } from "@/i18n/dictionaries";
 import { formatNumber } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
 import { type AdminSources, type AdminSourceStatus, useAdminSources } from "@/lib/queries/admin";
-import { useSession } from "@/lib/queries/me";
 
-import { CARD, H1, H2 } from "../admin-card";
-import { AdminFrame } from "../admin-frame";
+import { CARD, H2 } from "../admin-card";
 import { isRunning, LastRunTime, skippedAfterFinish, SourceStatus } from "../admin-sources";
 import { sourceName, TD, TH } from "../admin-table";
 import { SourceFailuresDialog, useFailuresDialog } from "../source-failures-dialog";
+import { LoadError } from "./load-error";
 import { RerunDialog } from "./rerun-dialog";
 import { timeLeft } from "./time-left";
 import { useFocusFallback } from "./use-focus-fallback";
 import { type RerunFlow, useRerunFlow } from "./use-rerun-flow";
+import { type SourceSwitch, useSourceSwitch } from "./use-source-switch";
 
 /** What a row's last cell shows: nothing (a disabled source), a disabled button saying why, or Re-run. */
 type Action =
@@ -80,32 +81,76 @@ function RerunButton({
   );
 }
 
+/** The source's on/off switch (a real `role="switch"`, 44 px hit area) and, under it, why the last change was refused. */
+function SwitchCell({
+  locale,
+  s,
+  change,
+}: {
+  readonly locale: Locale;
+  readonly s: AdminSourceStatus;
+  readonly change: SourceSwitch;
+}): ReactElement {
+  const name = sourceName(s.source);
+  const error = change.errors.get(s.source);
+  return (
+    <>
+      <Switch
+        // 44 px hit area (the control draws 22): the bare switch's `::after` reaches 42 px, so it grows by 1 px each way.
+        className="after:-inset-y-3! after:-inset-x-2!"
+        checked={s.enabled}
+        disabled={change.pending !== undefined}
+        aria-busy={change.pending === s.source || undefined}
+        aria-label={t(locale, "admin", s.enabled ? "boards.turnOff" : "boards.turnOn", { source: name })}
+        aria-describedby={error ? `switch-err-${s.source}` : undefined}
+        onCheckedChange={(enabled) => {
+          change.toggle(s.source, enabled);
+        }}
+      />
+      {error ? (
+        <p
+          id={`switch-err-${s.source}`}
+          role="alert"
+          className="m-0 mt-1 min-w-44 max-w-[220px] text-[13px] leading-[1.4] text-danger"
+        >
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 interface RowProps {
   readonly locale: Locale;
   readonly data: AdminSources;
   readonly flow: RerunFlow;
+  readonly change: SourceSwitch;
   readonly onFailures: (source: string, trigger: HTMLElement) => void;
 }
 
-/** The Overview card's table (same `TH` / `TD`) with an Actions column; at 390 it scrolls inside its card, as the Overview's and the Users table do. */
-function SourcesTable({ locale, data, flow, onFailures }: RowProps): ReactElement {
+// The switch column is as narrow as its control: at 390 the Status column stays in the card's first view (v1-25).
+const SWITCH_TH = `${TH} px-1.5!`;
+const SWITCH_TD = `${TD} px-1.5!`;
+
+/** The Overview card's table (same `TH` / `TD`) with a switch and an Actions column; at 390 it scrolls inside its card. */
+function SourcesTable({ locale, data, flow, change, onFailures }: RowProps): ReactElement {
+  const heads = [
+    "ingestion.source",
+    "boards.switch",
+    "ingestion.lastRun",
+    "ingestion.status",
+    "ingestion.jobs",
+  ] as const;
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full border-collapse" aria-label={t(locale, "admin", "sources.tableLabel")}>
+      <table className="w-full border-collapse" aria-label={t(locale, "admin", "boards.tableLabel")}>
         <thead>
           <tr className="text-left text-[13px] text-muted">
-            <th scope="col" className={TH}>
-              {t(locale, "admin", "ingestion.source")}
-            </th>
-            <th scope="col" className={TH}>
-              {t(locale, "admin", "ingestion.lastRun")}
-            </th>
-            <th scope="col" className={TH}>
-              {t(locale, "admin", "ingestion.status")}
-            </th>
-            <th scope="col" className={TH}>
-              {t(locale, "admin", "ingestion.jobs")}
-            </th>
+            {heads.map((head) => (
+              <th key={head} scope="col" className={head === "boards.switch" ? SWITCH_TH : TH}>
+                {t(locale, "admin", head)}
+              </th>
+            ))}
             <th scope="col" className={`${TH} text-right`}>
               <span className="sr-only">{t(locale, "admin", "sources.actions")}</span>
             </th>
@@ -115,6 +160,9 @@ function SourcesTable({ locale, data, flow, onFailures }: RowProps): ReactElemen
           {data.sources.map((s) => (
             <tr key={s.source}>
               <td className={TD}>{sourceName(s.source)}</td>
+              <td className={SWITCH_TD}>
+                <SwitchCell locale={locale} s={s} change={change} />
+              </td>
               <td className={TD}>
                 <LastRun locale={locale} s={s} now={data.generated_at} />
               </td>
@@ -141,8 +189,12 @@ function SourcesTable({ locale, data, flow, onFailures }: RowProps): ReactElemen
   );
 }
 
-/** The Overview card's frame around the table, and the re-run rule under it. */
-function SourcesList({ locale, data, flow, onFailures }: RowProps): ReactElement {
+/**
+ * AdminCompanies.dc.html line 47, the "Job boards" card: h2 (18 / 700), the muted line, then every source of the settings
+ * (the maintainer-approved difference: the render's placeholder names only the boards) with its switch, last run, Re-run
+ * and the failures behind its chip. The rule of the re-run wait goes under the card.
+ */
+function JobBoardsList({ locale, data, flow, change, onFailures }: RowProps): ReactElement {
   const note =
     data.cooldown_hours > 0
       ? t(locale, "admin", "sources.cooldownNote", { hours: data.cooldown_hours })
@@ -158,9 +210,10 @@ function SourcesList({ locale, data, flow, onFailures }: RowProps): ReactElement
             tabIndex={-1}
             className={`${H2} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text`}
           >
-            {t(locale, "admin", "ingestion.heading")}
+            {t(locale, "admin", "boards.heading")}
           </h2>
-          <SourcesTable locale={locale} data={data} flow={flow} onFailures={onFailures} />
+          <p className="m-0 text-[14px] leading-[1.6] text-muted">{t(locale, "admin", "boards.intro")}</p>
+          <SourcesTable locale={locale} data={data} flow={flow} change={change} onFailures={onFailures} />
         </div>
       </div>
       <p className="m-0 text-[13px] leading-[1.6] text-muted">{note}</p>
@@ -168,56 +221,36 @@ function SourcesList({ locale, data, flow, onFailures }: RowProps): ReactElement
   );
 }
 
-function LoadError({ locale, retry }: { readonly locale: Locale; readonly retry: () => void }): ReactElement {
-  return (
-    <div role="alert" className={`${CARD} flex flex-col items-start gap-3`}>
-      <h2 className={H2}>{t(locale, "admin", "sources.loadError.heading")}</h2>
-      <p className="m-0 text-[14px] leading-[1.6] text-muted">{t(locale, "admin", "sources.loadError.body")}</p>
-      <button type="button" onClick={retry} className={PAGE_SECONDARY_BUTTON}>
-        {t(locale, "admin", "sources.loadError.retry")}
-      </button>
-    </div>
-  );
-}
-
 /**
- * Admin Sources: every configured source with its last run and a Re-run button. The page is a convenience, never the
- * guard: the API answers a user session and every personal token with 403, and a 403 here shows the not-found page.
+ * The Job boards card, with the Re-run dialog and the failures dialog of the v1-21 / v1-25 Sources tab it replaces. The
+ * page is a convenience, never the guard: the API answers a user session and every personal token with 403, and a 403
+ * here shows the not-found page.
  */
-export function AdminSourcesTab({ locale }: { readonly locale: Locale }): ReactElement | null {
-  const session = useSession();
-  const isAdmin = session.data?.role === "admin";
-  const sources = useAdminSources(isAdmin);
+export function JobBoardsCard({ locale }: { readonly locale: Locale }): ReactElement {
+  const sources = useAdminSources(true);
   const flow = useRerunFlow(locale, sources.data);
+  const change = useSourceSwitch(locale);
   const failures = useFailuresDialog();
   const shown = sources.data ? flow.withStarted(sources.data) : undefined;
-
-  if (session.isPending) return null;
-  if (session.data && !isAdmin) notFound();
   if (sources.error instanceof ApiError && sources.error.status === 403) notFound();
-
-  let body: ReactNode;
-  if (shown) {
-    body = (
-      <>
-        <SourcesList locale={locale} data={shown} flow={flow} onFailures={failures.open} />
-        <RerunDialog locale={locale} flow={flow} cooldownHours={shown.cooldown_hours} />
-        <SourceFailuresDialog locale={locale} dialog={failures} />
-      </>
-    );
-  } else if (sources.isError) {
-    body = <LoadError locale={locale} retry={() => void sources.refetch()} />;
-  } else {
-    body = (
+  if (!shown) {
+    return sources.isError ? (
+      <LoadError
+        locale={locale}
+        heading={t(locale, "admin", "sources.loadError.heading")}
+        retry={() => void sources.refetch()}
+      />
+    ) : (
       <p role="status" className="m-0 text-[14px] text-muted">
         {t(locale, "admin", "sources.loading")}
       </p>
     );
   }
   return (
-    <AdminFrame locale={locale} current="sources">
-      <h1 className={H1}>{t(locale, "admin", "sources.heading")}</h1>
-      {body}
-    </AdminFrame>
+    <>
+      <JobBoardsList locale={locale} data={shown} flow={flow} change={change} onFailures={failures.open} />
+      <RerunDialog locale={locale} flow={flow} cooldownHours={shown.cooldown_hours} />
+      <SourceFailuresDialog locale={locale} dialog={failures} />
+    </>
   );
 }

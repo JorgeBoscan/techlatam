@@ -528,6 +528,96 @@ components:
           type: array
           description: Thirty points, oldest first, zero-filled.
           items: { $ref: '#/components/schemas/AdminUsageDay' }
+    AdminSourceEnabledRequest:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    AdminCompanyTiles:
+      type: object
+      additionalProperties: false
+      description: Counted from the same rows as the list.
+      required: [active, ats_count, discovered, failing]
+      properties:
+        active: { type: integer, minimum: 0, description: Companies whose status is `active`. }
+        ats_count: { type: integer, minimum: 0, description: How many ATS the active companies are on. }
+        discovered: { type: integer, minimum: 0 }
+        failing: { type: integer, minimum: 0 }
+    AdminCompany:
+      type: object
+      additionalProperties: false
+      description: >-
+        One ATS company. Company names and board ids are text from the data repo or from an admin, shown as text only.
+        Never a job title, description or link.
+      # last_ok_at, jobs_total, jobs_latam and next_check_at are nullable and always sent (x-omitempty: false), as in
+      # AdminSourceStatus; they stay out of `required` so the generator emits pointers.
+      required: [name, source, board, origin, status, pending]
+      properties:
+        name: { type: string, maxLength: 200 }
+        source: { type: string, pattern: '^[a-z0-9-]{1,32}$', description: The ATS site key. }
+        board: { type: string, pattern: '^[A-Za-z0-9._/-]{1,100}$', description: The company's id on that ATS. }
+        origin: { type: string, enum: [curated, added, discovered] }
+        status:
+          type: string
+          enum: [active, discovered, failing, disabled]
+          description: >-
+            By precedence: `disabled` (switched off, or its source is), `failing` (its last two fetches both failed),
+            `active` (curated, added or activated), `discovered`.
+        last_ok_at: { type: string, format: date-time, nullable: true, x-omitempty: false, description: When the company last answered; null when it never has. }
+        jobs_total: { type: integer, minimum: 0, nullable: true, x-omitempty: false, description: Visible open jobs; null when the company never answered. }
+        jobs_latam: { type: integer, minimum: 0, nullable: true, x-omitempty: false, description: 'Of those, the LATAM-eligible ones; null when the company never answered.' }
+        pending: { type: boolean, description: An admin change that the data repo does not hold yet. }
+        check:
+          type: object
+          additionalProperties: false
+          required: [requested_at, state]
+          description: >-
+            The state of the last accepted Check of this company; absent once the company has answered since (its last
+            fetch, successful or not, is at or after `requested_at`). `starting`: accepted and the ingest queue's maximum
+            event age has not passed; a Check cannot tell queued from running, so `running` is not used yet. `dropped`:
+            nothing answered by then, so the queued run was never picked up.
+          properties:
+            requested_at: { type: string, format: date-time }
+            state: { type: string, enum: [starting, running, dropped] }
+        next_check_at: { type: string, format: date-time, nullable: true, x-omitempty: false, description: When a Check is next allowed; null when one is allowed now. }
+    AdminCompanies:
+      type: object
+      additionalProperties: false
+      description: Every ATS company, sorted by status (failing, then active, discovered, disabled) and name.
+      required: [generated_at, cooldown_hours, tiles, pending_count, companies]
+      properties:
+        generated_at: { type: string, format: date-time }
+        cooldown_hours: { type: integer, minimum: 0, description: The configured wait between two Checks of one company. }
+        tiles: { $ref: '#/components/schemas/AdminCompanyTiles' }
+        pending_count: { type: integer, minimum: 0, description: Pending company and source changes together. }
+        companies:
+          type: array
+          items: { $ref: '#/components/schemas/AdminCompany' }
+    AdminCompanyAdd:
+      type: object
+      additionalProperties: false
+      required: [name, source, board]
+      properties:
+        name: { type: string, maxLength: 200, description: 'Plain text, 1 to 200 characters once trimmed.' }
+        source: { type: string, maxLength: 32 }
+        board: { type: string, maxLength: 100 }
+    AdminCompanyCheck:
+      type: object
+      additionalProperties: false
+      required: [source, board]
+      properties:
+        source: { type: string }
+        board: { type: string }
+        next_check_at: { type: string, format: date-time, nullable: true, x-omitempty: false, description: When the next Check of this company is allowed; null when the cooldown is 0. }
+    AdminCompanyCheckConflict:
+      type: object
+      additionalProperties: false
+      required: [error, reason]
+      properties:
+        error: { type: string, enum: [conflict] }
+        reason: { type: string, enum: [cooldown, running, disabled] }
+        next_check_at: { type: string, format: date-time, nullable: true }
     AdminSources:
       type: object
       description: >-
@@ -1553,6 +1643,19 @@ components:
         scope: { type: string, enum: [mcp] }
 
   parameters:
+    AdminSourceKey:
+      name: source
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-z0-9-]{1,32}$' }
+    AdminBoardId:
+      name: board
+      in: path
+      required: true
+      description: >-
+        The company's id on the ATS; for a site whose ids are hosts, the host (a Workday id is `<host>/<site>`, so a slash
+        is allowed and sent as `%2F`).
+      schema: { type: string, pattern: '^[A-Za-z0-9._/-]{1,100}$' }
     Cursor:
       name: cursor
       in: query
@@ -3624,6 +3727,232 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/sources/{source}/enabled:
+    put:
+      tags: [admin]
+      operationId: setAdminSourceEnabled
+      summary: >-
+        Switch one configured source on or off as a pending change (v1-41, F11): the data repo stays the source of record,
+        and the next run reads the source as the change says until the data repo holds it. Switching on a source whose
+        company ids are hosts (Teamtailor, Workday) that the data disables is refused (`host_site`): no admin action may
+        add a host to the fetch allowlist. Answers with the source's row as `GET /v1/admin/sources` shows it. Writes
+        admin_audit (`source.enable` or `source.disable`) in the same transaction; a refusal writes none. Refused while the
+        service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - $ref: '#/components/parameters/AdminSourceKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminSourceEnabledRequest' }
+      responses:
+        '200':
+          description: The source, after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSourceStatus' }
+        '400':
+          description: The body is not an object with a boolean `enabled` (`error.code` `invalid`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: The source's company ids are hosts and the data disables it (`error.code` `host_site`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/companies:
+    get:
+      tags: [admin]
+      operationId: listAdminCompanies
+      summary: >-
+        Every ATS company the service knows of (curated in the data repo, added by an admin, or discovered) with its
+        status, last answer and job counts, the tiles and the number of pending changes (v1-41, F11). Admins only; every
+        call writes admin_audit (`companies.view`). It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '200':
+          description: The companies, as of `generated_at`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCompanies' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+    post:
+      tags: [admin]
+      operationId: addAdminCompany
+      summary: >-
+        Add a company as a pending change: its name, an ATS with a fixed host (Greenhouse, Lever, Ashby or Gem) and its
+        board id, which is only ever a path segment on that ATS's configured host. A Teamtailor or Workday target is
+        refused (`host_site`). Writes admin_audit (`company.add`) in the same transaction; a refusal writes none. Refused
+        while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminCompanyAdd' }
+      responses:
+        '201':
+          description: The new company's row.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCompany' }
+        '400':
+          description: A field is not valid (`error.code` `invalid`, `error.fields` names it as `/name`, `/source` or `/board`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: The target is already a company (`error.code` `exists`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: The ATS names hosts as company ids or has no board id rule (`error.code` `host_site`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/companies/export:
+    get:
+      tags: [admin]
+      operationId: exportAdminCompanies
+      summary: >-
+        The pending changes as a YAML file for the data repo (`schemas/admin_export.v1.json`), as a download named
+        `techlatam-pending-<YYYY-MM-DD>.yaml`. Admins only; every call writes admin_audit (`companies.export`). It stays
+        open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '200':
+          description: The pending changes; an empty but valid list when there are none.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="techlatam-pending-<YYYY-MM-DD>.yaml"`'
+              schema: { type: string }
+          content:
+            application/yaml:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/companies/{source}/{board}/activate:
+    post:
+      tags: [admin]
+      operationId: activateAdminCompany
+      summary: >-
+        Make a known company active (a discovered one, or a disabled one) as a pending change. A target the data does not
+        enable on a site whose company ids are hosts is refused (`host_site`). Writes admin_audit (`company.activate`) in
+        the same transaction; a refusal writes none. Refused while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - $ref: '#/components/parameters/AdminSourceKey'
+        - $ref: '#/components/parameters/AdminBoardId'
+      responses:
+        '200':
+          description: The company's row, after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCompany' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: >-
+            The ATS names hosts as company ids and the data does not enable this target (`error.code` `host_site`), or
+            the company matches several entries of the data repo (`error.code` `multi_match`: "This company matches several
+            entries; disable it in the data repo."). Neither writes an override or an audit row.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/companies/{source}/{board}/disable:
+    post:
+      tags: [admin]
+      operationId: disableAdminCompany
+      summary: >-
+        Switch a known company off as a pending change; it works for every ATS, except a company that matches several
+        entries of the data repo (`multi_match`). Writes admin_audit (`company.disable`) in the same transaction; a
+        refusal writes none. Refused while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - $ref: '#/components/parameters/AdminSourceKey'
+        - $ref: '#/components/parameters/AdminBoardId'
+      responses:
+        '200':
+          description: The company's row, after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCompany' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: >-
+            The company matches several entries of the data repo (`error.code` `multi_match`: "This company matches
+            several entries; disable it in the data repo."), so the change could never settle there.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/companies/{source}/{board}/check:
+    post:
+      tags: [admin]
+      operationId: checkAdminCompany
+      summary: >-
+        Fetch one enabled company now (AGENTS.md exception 7: the one ingest function, payload the source key and the
+        board id, both validated against the configured set and the companies table). The target must be an enabled
+        target of the set with the admin's pending changes applied, its source must not be running, and the wait since the
+        last Check of this company (`admin.source_rerun_cooldown_hours`) must be over. Returns at once; the run begins
+        within the hour at most. Writes admin_audit (`company.check`) only for a Check that started. Refused while the
+        service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - $ref: '#/components/parameters/AdminSourceKey'
+        - $ref: '#/components/parameters/AdminBoardId'
+      responses:
+        '202':
+          description: The Check was started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCompanyCheck' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: >-
+            Not now: `reason` is `cooldown` (see `next_check_at`), `running` (the source's run, or the previous Check of this
+            company, has not finished) or `disabled` (not an enabled target, or its source is off).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCompanyCheckConflict' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }   # also: the run could not be started (`unavailable`)
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/settings/refresh:

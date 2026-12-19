@@ -3,10 +3,8 @@
   "navLabel": "Administração",
   "navOverview": "Visão geral",
   "navUsers": "Usuários e lista de espera",
-  "navSources": "Fontes",
+  "navSources": "Empresas e fontes",
   "sources": {
-    "heading": "Fontes",
-    "tableLabel": "Fontes",
     "actions": "Ações",
     "loading": "Carregando as fontes…",
     "loadError": {
@@ -391,5 +389,112 @@
     "resume": "Retomar o serviço",
     "error": "Não foi possível retomar o serviço. Tente novamente.",
     "also": "Também pausado por configuração: retomar apenas o teto não reinicia o serviço."
+  },
+  "boards": {
+    "heading": "Quadros de vagas",
+    "intro": "Ative ou desative cada fonte e veja sua última execução.",
+    "tableLabel": "Quadros de vagas",
+    "switch": "Ativada ou desativada",
+    "turnOn": "Ativar {source}",
+    "turnOff": "Desativar {source}",
+    "error": {
+      "hostSite": "{source} está desativada nos dados e seus identificadores de empresa são domínios, então só pode ser ativada no repositório de dados.",
+      "failed": "Não foi possível alterar o interruptor. Tente de novo em alguns minutos."
+    }
+  },
+  "companies": {
+    "heading": "Empresas e fontes",
+    "add": "+ Adicionar empresa",
+    "export": "Exportar para o repositório de dados",
+    "exportError": "Não foi possível baixar a exportação. Tente de novo em instantes.",
+    "pending": {
+      "one": "{count} alteração ainda não está no repositório de dados.",
+      "other": "{count} alterações ainda não estão no repositório de dados."
+    },
+    "pendingRow": "Ainda não está no repositório de dados",
+    "loading": "Carregando as empresas…",
+    "loadError": {
+      "heading": "Não conseguimos carregar as empresas",
+      "body": "Tente de novo em instantes.",
+      "retry": "Tentar de novo"
+    },
+    "tiles": {
+      "active": "Empresas ativas",
+      "activeNote": "em {count} ATS",
+      "discovered": "Descobertas",
+      "discoveredNote": "aguardando revisão",
+      "failing": "Com falhas",
+      "failingNote": "2 ou mais execuções seguidas"
+    },
+    "filters": {
+      "label": "Filtrar empresas por status",
+      "all": "Todas",
+      "active": "Ativas",
+      "discovered": "Descobertas",
+      "failing": "Com falhas",
+      "disabled": "Desativadas"
+    },
+    "table": {
+      "label": "Empresas",
+      "company": "Empresa",
+      "source": "Fonte",
+      "board": "Quadro",
+      "status": "Status",
+      "lastOk": "Última vez ok",
+      "jobs": "Vagas LATAM / total",
+      "action": "Ação"
+    },
+    "status": {
+      "active": "Ativas",
+      "discovered": "Descobertas",
+      "failing": "Com falhas",
+      "disabled": "Desativadas",
+      "checking": "Verificando…",
+      "dropped": "Não executada"
+    },
+    "empty": "Ainda não há empresas.",
+    "emptyFilter": "Não há empresas com este status.",
+    "action": {
+      "activate": "Ativar",
+      "disable": "Desativar",
+      "check": "Verificar",
+      "activateLabel": "Ativar {company}",
+      "disableLabel": "Desativar {company}",
+      "checkLabel": "Verificar {company}",
+      "checking": "Verificando…",
+      "availableIn": "Disponível em {time}"
+    },
+    "droppedNote": "A verificação na fila não foi executada a tempo. Tente de novo.",
+    "error": {
+      "hostSite": "Os identificadores de empresa deste site são domínios, então ele só pode ser ativado no repositório de dados.",
+      "multiMatchDisable": "Esta empresa corresponde a várias entradas; desative-a no repositório de dados.",
+      "multiMatchActivate": "Esta empresa corresponde a várias entradas; ative-a no repositório de dados.",
+      "disabled": "{company} está desativada, então não pode ser verificada.",
+      "running": "{company} está sendo coletada agora.",
+      "cooldown": "Já foi verificada. Disponível em {time}.",
+      "cooldownLater": "Já foi verificada; tente mais tarde.",
+      "notFound": "Esta empresa não está mais na lista.",
+      "unavailable": "Não foi possível fazer a alteração. Tente de novo em alguns minutos."
+    },
+    "dialog": {
+      "title": "Adicionar uma empresa",
+      "body": "Fica como alteração pendente até você enviar a exportação para o repositório de dados.",
+      "name": "Nome da empresa",
+      "ats": "ATS",
+      "atsHint": "As empresas do Teamtailor e do Workday são adicionadas no repositório de dados.",
+      "board": "Identificador do quadro",
+      "boardHint": "O identificador da empresa nesse ATS, como aparece no endereço do quadro de vagas: letras, números, pontos, hífens e sublinhados.",
+      "submit": "Adicionar empresa",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "error": {
+        "nameRequired": "Digite o nome da empresa.",
+        "nameTooLong": "Use 200 caracteres ou menos.",
+        "boardInvalid": "Este identificador não é válido para este ATS.",
+        "exists": "Esta empresa já está na lista.",
+        "hostSite": "Este ATS só pode ser adicionado no repositório de dados.",
+        "unavailable": "Não foi possível fazer a alteração. Tente de novo em alguns minutos."
+      }
+    }
   }
 }

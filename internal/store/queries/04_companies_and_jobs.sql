@@ -164,7 +164,15 @@ SET name = EXCLUDED.name,
 -- name: MarkCompanyOK :exec
 UPDATE companies
 SET status = 'active',
-    last_ok_at = sqlc.arg('last_ok_at')
+    last_ok_at = sqlc.arg('last_ok_at'),
+    fail_streak = 0
+WHERE source = $1 AND board = $2;
+
+-- MarkCompanyFailed records that a run failed to fetch this company: one more run in a row (v1-41).
+-- name: MarkCompanyFailed :exec
+UPDATE companies
+SET last_failed_at = sqlc.arg('failed_at'),
+    fail_streak = fail_streak + 1
 WHERE source = $1 AND board = $2;
 
 -- UpsertJobFeatures writes the posting's attribution only. sources_json is

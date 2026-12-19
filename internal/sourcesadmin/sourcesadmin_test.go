@@ -46,7 +46,11 @@ type rig struct {
 	logs    *strings.Builder
 }
 
-func (f *fakeStarter) Start(_ context.Context, source string) error {
+func (f *fakeStarter) Start(_ context.Context, source, board string) error {
+	if board != "" {
+		return errors.New("a source re-run passed a board")
+	}
+
 	time.Sleep(f.hold)
 
 	f.mu.Lock()

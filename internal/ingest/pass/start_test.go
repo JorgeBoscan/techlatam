@@ -49,8 +49,19 @@ func freshPool(t *testing.T) *pgxpool.Pool {
 func countingSources(t *testing.T) *atomic.Int64 {
 	t.Helper()
 	var requests atomic.Int64
+	serveSources(t, func(*http.Request) bool { requests.Add(1); return false })
+	return &requests
+}
+
+// serveSources is countingSources with a hook that sees every request (r.Host is the host the client asked for) and
+// says whether to answer it with a 404.
+func serveSources(t *testing.T, seen func(*http.Request) bool) {
+	t.Helper()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
+		if seen(r) {
+			http.NotFound(w, r)
+			return
+		}
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/v0/postings/"):
 			_, _ = fmt.Fprint(w, `[]`)
@@ -82,7 +93,6 @@ func countingSources(t *testing.T) *atomic.Int64 {
 		},
 	}
 	t.Cleanup(func() { http.DefaultTransport = original })
-	return &requests
 }
 
 func contains(list []string, s string) bool {

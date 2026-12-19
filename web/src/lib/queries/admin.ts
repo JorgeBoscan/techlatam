@@ -222,7 +222,7 @@ export type AdminSourceStatus = AdminSources["sources"][number];
 export type AdminSourceRerun = operations["rerunAdminSource"]["responses"][202]["content"]["application/json"];
 export type AdminSourceRerunConflict = operations["rerunAdminSource"]["responses"][409]["content"]["application/json"];
 
-const SOURCES_KEY = ["admin", "sources"] as const;
+export const SOURCES_KEY = ["admin", "sources"] as const;
 
 const POLL_START_MS = 3000;
 const POLL_FACTOR = 1.5;
@@ -241,7 +241,11 @@ export function isBusy(s: AdminSourceStatus): boolean {
  * answers came back since the page began asking. Never faster than 3 s.
  */
 export function sourcesPollDelay(data: AdminSources | undefined, polls: number): number {
-  if (!data?.sources.some(isBusy)) return 0;
+  return data?.sources.some(isBusy) ? backoffDelay(polls) : 0;
+}
+
+/** The wait before the `polls`-th read in a row: 3 s, 4.5, 6.75, then 10 s at most (the Companies page uses it too). */
+export function backoffDelay(polls: number): number {
   return Math.min(POLL_START_MS * POLL_FACTOR ** Math.max(polls - 1, 0), POLL_MAX_MS);
 }
 

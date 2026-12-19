@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -30,11 +31,19 @@ const noActiveSet = `ingest: no active settings set: run "admin load-data <dir>"
 // errNotEnabled is all a refused re-run says: a free value named in an error could be logged or echoed.
 var errNotEnabled = errors.New("ingest: rerun_source is not an enabled source")
 
+// errBoardNotEnabled is the same for rerun_board: a board that is not an enabled target of the source, however the
+// event came to carry it.
+var errBoardNotEnabled = errors.New("ingest: rerun_board is not an enabled target of rerun_source")
+
 // Options narrows a pass.
 type Options struct {
 	// Only, when set, is the one source to collect: it must be an enabled configured source, and no other source's
 	// run record is touched. Empty is the daily pass over every enabled source.
 	Only string
+	// Board, when set (it requires Only), narrows the one source to that one company: it must be an enabled target of
+	// Only in the set with the admin's pending changes (the admin "Check", v1-41). The source's run row is opened as
+	// for a one-source run, and only that company is fetched and reported to the miss ladder.
+	Board string
 	// ReceiptRetentionDays is how long a consent receipt is kept (CONSENT_RECEIPT_RETENTION_DAYS); the pass purges the
 	// older ones at its end. Zero purges nothing: a caller that did not read the configuration must not purge all.
 	ReceiptRetentionDays int
@@ -50,6 +59,7 @@ type Options struct {
 // scheduled event decodes to an empty Event (the daily pass).
 type Event struct {
 	RerunSource string `json:"rerun_source"`
+	RerunBoard  string `json:"rerun_board"`
 }
 
 // StartupError marks an error from before any source was touched, so a caller can tell "could not start" apart from
@@ -60,7 +70,7 @@ func (e *StartupError) Error() string { return e.Err.Error() }
 func (e *StartupError) Unwrap() error { return e.Err }
 
 // Options is the pass the event asks for.
-func (e Event) Options() Options { return Options{Only: e.RerunSource} }
+func (e Event) Options() Options { return Options{Only: e.RerunSource, Board: e.RerunBoard} }
 
 // Run performs the sequence: read the active settings set once, load the limits, the rules and places and the
 // companies from it, run, close the miss ladder, report. Every error before RunIngestion is a *startupError (T063
@@ -82,10 +92,10 @@ func Run(ctx context.Context, pool *pgxpool.Pool, stdout io.Writer, opts Options
 		now := opts.Now().UTC()
 		deps.Now = func() time.Time { return now }
 	}
-	if err = checkOnly(opts.Only, deps.Limits); err != nil {
+	if err = checkOnly(opts, deps.Limits, set); err != nil {
 		return &StartupError{err}
 	}
-	deps.Only, deps.Tracer = opts.Only, opts.Tracer
+	deps.Only, deps.Board, deps.Tracer = opts.Only, opts.Board, opts.Tracer
 	tasks, err := loadTasks(ctx, q, set, deps.Limits)
 	if err != nil {
 		return &StartupError{err}
@@ -111,22 +121,30 @@ func Run(ctx context.Context, pool *pgxpool.Pool, stdout io.Writer, opts Options
 	return errors.Join(runErr, closeErr)
 }
 
-// checkOnly refuses a one-source pass for anything but an enabled configured source, before any company is stored or
-// any run record is touched. Empty is the daily pass.
-func checkOnly(only string, lim source.Limits) error {
-	if only == "" {
+// checkOnly refuses a one-source pass for anything but an enabled configured source, and a one-company pass for
+// anything but an enabled target of that source in set, before any company is stored or any run record is touched.
+// Empty is the daily pass; a board without a source is refused.
+func checkOnly(opts Options, lim source.Limits, set *settings.Set) error {
+	if opts.Only == "" {
+		if opts.Board != "" {
+			return errBoardNotEnabled
+		}
 		return nil
 	}
-	for _, s := range lim.Sources() {
-		if s.Enabled && s.Key == only {
-			return nil
-		}
+	if !slices.ContainsFunc(lim.Sources(), func(s source.SourceLimit) bool { return s.Enabled && s.Key == opts.Only }) {
+		return errNotEnabled
 	}
-	return errNotEnabled
+	if opts.Board != "" && !slices.ContainsFunc(set.Targets(opts.Only), func(t settings.Target) bool {
+		return t.ID == opts.Board
+	}) {
+		return errBoardNotEnabled
+	}
+	return nil
 }
 
-// activeSet reads the active settings set and its id, once: the whole run uses this one value (US4). With none, it
-// stops with the words that say what to run -- before the HTTP client exists, so no request is possible.
+// activeSet reads the active settings set and its id, once: the whole run uses this one value (US4), with the admin's
+// pending changes applied (v1-41; they can switch things off or add a fixed-host ATS company, never add a host). With
+// none, it stops with the words that say what to run -- before the HTTP client exists, so no request is possible.
 func activeSet(ctx context.Context, pool *pgxpool.Pool) (*settings.Set, pgtype.UUID, error) {
 	validator, err := schema.New()
 	if err != nil {
@@ -139,7 +157,11 @@ func activeSet(ctx context.Context, pool *pgxpool.Pool) (*settings.Set, pgtype.U
 	if err != nil {
 		return nil, pgtype.UUID{}, StepFailed("reading the active settings set", err)
 	}
-	return set, id, nil
+	overlay, err := settings.LoadOverlay(ctx, store.New(pool))
+	if err != nil {
+		return nil, pgtype.UUID{}, StepFailed("reading the pending changes", err)
+	}
+	return set.WithOverlay(overlay, source.AddRule(set)), id, nil
 }
 
 // loadDeps builds the limits and the rules from set and compiles the schema validator, returning RunIngestion's

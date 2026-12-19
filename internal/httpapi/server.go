@@ -40,6 +40,7 @@ type Server struct {
 	screens   RequestCounter
 	requests  RequestCounter
 	sources   AdminSourcesService
+	companies AdminCompaniesService
 	oauth     *oauth.Service
 	users     *adminUsers
 	reviews   AdminReviewsService

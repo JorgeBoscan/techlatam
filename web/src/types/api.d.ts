@@ -1001,6 +1001,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sources/{source}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch one configured source on or off as a pending change (v1-41, F11): the data repo stays the source of record, and the next run reads the source as the change says until the data repo holds it. Switching on a source whose company ids are hosts (Teamtailor, Workday) that the data disables is refused (`host_site`): no admin action may add a host to the fetch allowlist. Answers with the source's row as `GET /v1/admin/sources` shows it. Writes admin_audit (`source.enable` or `source.disable`) in the same transaction; a refusal writes none. Refused while the service is paused. */
+        put: operations["setAdminSourceEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every ATS company the service knows of (curated in the data repo, added by an admin, or discovered) with its status, last answer and job counts, the tiles and the number of pending changes (v1-41, F11). Admins only; every call writes admin_audit (`companies.view`). It stays open while the service is paused. */
+        get: operations["listAdminCompanies"];
+        put?: never;
+        /** Add a company as a pending change: its name, an ATS with a fixed host (Greenhouse, Lever, Ashby or Gem) and its board id, which is only ever a path segment on that ATS's configured host. A Teamtailor or Workday target is refused (`host_site`). Writes admin_audit (`company.add`) in the same transaction; a refusal writes none. Refused while the service is paused. */
+        post: operations["addAdminCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/companies/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The pending changes as a YAML file for the data repo (`schemas/admin_export.v1.json`), as a download named `techlatam-pending-<YYYY-MM-DD>.yaml`. Admins only; every call writes admin_audit (`companies.export`). It stays open while the service is paused. */
+        get: operations["exportAdminCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/companies/{source}/{board}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a known company active (a discovered one, or a disabled one) as a pending change. A target the data does not enable on a site whose company ids are hosts is refused (`host_site`). Writes admin_audit (`company.activate`) in the same transaction; a refusal writes none. Refused while the service is paused. */
+        post: operations["activateAdminCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/companies/{source}/{board}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch a known company off as a pending change; it works for every ATS, except a company that matches several entries of the data repo (`multi_match`). Writes admin_audit (`company.disable`) in the same transaction; a refusal writes none. Refused while the service is paused. */
+        post: operations["disableAdminCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/companies/{source}/{board}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fetch one enabled company now (AGENTS.md exception 7: the one ingest function, payload the source key and the board id, both validated against the configured set and the companies table). The target must be an enabled target of the set with the admin's pending changes applied, its source must not be running, and the wait since the last Check of this company (`admin.source_rerun_cooldown_hours`) must be over. Returns at once; the run begins within the hour at most. Writes admin_audit (`company.check`) only for a Check that started. Refused while the service is paused. */
+        post: operations["checkAdminCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/settings/refresh": {
         parameters: {
             query?: never;
@@ -1398,6 +1501,90 @@ export interface components {
             cost_by_day: components["schemas"]["AdminCostDay"][];
             /** @description Thirty points, oldest first, zero-filled. */
             usage_by_day: components["schemas"]["AdminUsageDay"][];
+        };
+        AdminSourceEnabledRequest: {
+            enabled: boolean;
+        };
+        /** @description Counted from the same rows as the list. */
+        AdminCompanyTiles: {
+            /** @description Companies whose status is `active`. */
+            active: number;
+            /** @description How many ATS the active companies are on. */
+            ats_count: number;
+            discovered: number;
+            failing: number;
+        };
+        /** @description One ATS company. Company names and board ids are text from the data repo or from an admin, shown as text only. Never a job title, description or link. */
+        AdminCompany: {
+            name: string;
+            /** @description The ATS site key. */
+            source: string;
+            /** @description The company's id on that ATS. */
+            board: string;
+            /** @enum {string} */
+            origin: "curated" | "added" | "discovered";
+            /**
+             * @description By precedence: `disabled` (switched off, or its source is), `failing` (its last two fetches both failed), `active` (curated, added or activated), `discovered`.
+             * @enum {string}
+             */
+            status: "active" | "discovered" | "failing" | "disabled";
+            /**
+             * Format: date-time
+             * @description When the company last answered; null when it never has.
+             */
+            last_ok_at?: string | null;
+            /** @description Visible open jobs; null when the company never answered. */
+            jobs_total?: number | null;
+            /** @description Of those, the LATAM-eligible ones; null when the company never answered. */
+            jobs_latam?: number | null;
+            /** @description An admin change that the data repo does not hold yet. */
+            pending: boolean;
+            /** @description The state of the last accepted Check of this company; absent once the company has answered since (its last fetch, successful or not, is at or after `requested_at`). `starting`: accepted and the ingest queue's maximum event age has not passed; a Check cannot tell queued from running, so `running` is not used yet. `dropped`: nothing answered by then, so the queued run was never picked up. */
+            check?: {
+                /** Format: date-time */
+                requested_at: string;
+                /** @enum {string} */
+                state: "starting" | "running" | "dropped";
+            };
+            /**
+             * Format: date-time
+             * @description When a Check is next allowed; null when one is allowed now.
+             */
+            next_check_at?: string | null;
+        };
+        /** @description Every ATS company, sorted by status (failing, then active, discovered, disabled) and name. */
+        AdminCompanies: {
+            /** Format: date-time */
+            generated_at: string;
+            /** @description The configured wait between two Checks of one company. */
+            cooldown_hours: number;
+            tiles: components["schemas"]["AdminCompanyTiles"];
+            /** @description Pending company and source changes together. */
+            pending_count: number;
+            companies: components["schemas"]["AdminCompany"][];
+        };
+        AdminCompanyAdd: {
+            /** @description Plain text, 1 to 200 characters once trimmed. */
+            name: string;
+            source: string;
+            board: string;
+        };
+        AdminCompanyCheck: {
+            source: string;
+            board: string;
+            /**
+             * Format: date-time
+             * @description When the next Check of this company is allowed; null when the cooldown is 0.
+             */
+            next_check_at?: string | null;
+        };
+        AdminCompanyCheckConflict: {
+            /** @enum {string} */
+            error: "conflict";
+            /** @enum {string} */
+            reason: "cooldown" | "running" | "disabled";
+            /** Format: date-time */
+            next_check_at?: string | null;
         };
         /** @description Every source of the active settings set, in the set's order, with the last run and when a manual re-run is next allowed. Aggregates and source keys only: no job text, company or link. */
         AdminSources: {
@@ -2452,6 +2639,9 @@ export interface components {
         };
     };
     parameters: {
+        AdminSourceKey: string;
+        /** @description The company's id on the ATS; for a site whose ids are hosts, the host (a Workday id is `<host>/<site>`, so a slash is allowed and sent as `%2F`). */
+        AdminBoardId: string;
         /** @description Opaque cursor for endless scrolling (F9). */
         Cursor: string;
         /** @description Language of `analysis.why`: en, es or pt. Anything else gives en. */
@@ -4507,6 +4697,279 @@ export interface operations {
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    setAdminSourceEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["parameters"]["AdminSourceKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSourceEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description The source, after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSourceStatus"];
+                };
+            };
+            /** @description The body is not an object with a boolean `enabled` (`error.code` `invalid`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The source's company ids are hosts and the data disables it (`error.code` `host_site`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    listAdminCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The companies, as of `generated_at`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompanies"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    addAdminCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCompanyAdd"];
+            };
+        };
+        responses: {
+            /** @description The new company's row. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompany"];
+                };
+            };
+            /** @description A field is not valid (`error.code` `invalid`, `error.fields` names it as `/name`, `/source` or `/board`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The target is already a company (`error.code` `exists`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            /** @description The ATS names hosts as company ids or has no board id rule (`error.code` `host_site`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    exportAdminCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending changes; an empty but valid list when there are none. */
+            200: {
+                headers: {
+                    /** @description `attachment; filename="techlatam-pending-<YYYY-MM-DD>.yaml"` */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/yaml": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    activateAdminCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["parameters"]["AdminSourceKey"];
+                /** @description The company's id on the ATS; for a site whose ids are hosts, the host (a Workday id is `<host>/<site>`, so a slash is allowed and sent as `%2F`). */
+                board: components["parameters"]["AdminBoardId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The company's row, after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompany"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The ATS names hosts as company ids and the data does not enable this target (`error.code` `host_site`), or the company matches several entries of the data repo (`error.code` `multi_match`: "This company matches several entries; disable it in the data repo."). Neither writes an override or an audit row. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    disableAdminCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["parameters"]["AdminSourceKey"];
+                /** @description The company's id on the ATS; for a site whose ids are hosts, the host (a Workday id is `<host>/<site>`, so a slash is allowed and sent as `%2F`). */
+                board: components["parameters"]["AdminBoardId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The company's row, after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompany"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The company matches several entries of the data repo (`error.code` `multi_match`: "This company matches several entries; disable it in the data repo."), so the change could never settle there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    checkAdminCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: components["parameters"]["AdminSourceKey"];
+                /** @description The company's id on the ATS; for a site whose ids are hosts, the host (a Workday id is `<host>/<site>`, so a slash is allowed and sent as `%2F`). */
+                board: components["parameters"]["AdminBoardId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Check was started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompanyCheck"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Not now: `reason` is `cooldown` (see `next_check_at`), `running` (the source's run, or the previous Check of this company, has not finished) or `disabled` (not an enabled target, or its source is off). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompanyCheckConflict"];
+                };
+            };
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
     refreshSettings: {

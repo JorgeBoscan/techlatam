@@ -85,8 +85,11 @@ const maxErrorChars = 500
 // a few database round trips, well under a minute.
 const recordMargin = 60 * time.Second
 
-// outcomeFailed is a source or task that had a failure and no success.
-const outcomeFailed = "failed"
+// outcomeFailed is a source or task that had a failure and no success; outcomePartial one that had both.
+const (
+	outcomeFailed  = "failed"
+	outcomePartial = "partial"
+)
 
 // errUnsaved is the failure of a task with a job that could not be stored. The
 // count is in the source's error text; nothing about the job is. Its type is
@@ -160,6 +163,12 @@ type Deps struct {
 	// re-run, v1-21). The source runs even if its record says it finished ok today. The caller has checked it is an
 	// enabled configured source; empty is the daily run over every enabled source.
 	Only string
+
+	// Board, when set (it requires Only), narrows the run to that one company of Only (the admin Check, v1-41). Such a
+	// run fetches that company and reports it to the miss ladder, and nothing else: it never opens, skips, finishes or
+	// updates the source's run record, so it cannot make the day's pass skip the source or overwrite the last full
+	// run's failures and counts. The caller has checked it is an enabled target of Only.
+	Board string
 
 	// Tracer makes the run's spans: one for the run and one per source task. Nil is no tracing.
 	Tracer tracing.Tracer
@@ -390,7 +399,7 @@ func runIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, erro
 
 	q := store.New(deps.DB)
 	now := deps.Now()
-	bySource := indexTasksBySource(tasks)
+	bySource := indexTasksBySource(oneBoardOnly(tasks, deps))
 
 	acc := newAccumulator(deps.Now)
 	active, runnable, err := startSources(ctx, q, deps, bySource, acc, now)
@@ -426,6 +435,9 @@ func startSources(
 	acc *accumulator,
 	now time.Time,
 ) (active []string, runnable []Task, err error) {
+	if deps.Board != "" { // a one-company run has no run record of its own: see Deps.Board
+		return nil, bySource[deps.Only], nil
+	}
 	for _, s := range deps.Limits.Sources() {
 		if !s.Enabled || (deps.Only != "" && s.Key != deps.Only) {
 			continue
@@ -452,6 +464,18 @@ func startSources(
 		runnable = append(runnable, bySource[s.Key]...)
 	}
 	return active, runnable, nil
+}
+
+// oneBoardOnly keeps, for a one-company run (Deps.Board), only that company's task of Deps.Only; any other run keeps
+// every task.
+func oneBoardOnly(tasks []Task, deps Deps) []Task {
+	if deps.Board == "" {
+		return tasks
+	}
+	return slices.DeleteFunc(
+		slices.Clone(tasks),
+		func(t Task) bool { return t.Source != deps.Only || t.Target != deps.Board },
+	)
 }
 
 // resumeSkipUnlessOnly is resumeSkip, except that a one-source re-run (Deps.Only) is never skipped: a source that
@@ -623,7 +647,9 @@ func collectTask(
 	jobs, rejections, fetchErr := fetchTarget(taskCtx, task, adapters)
 	if fetchErr != nil && len(jobs) == 0 && len(rejections) == 0 {
 		acc.fail(task, fetchErr)
-		return failedOutcome(fetchErr), fetchErr
+		outcome = failedOutcome(fetchErr)
+		noteCompanyFailure(taskCtx, deps, task, outcome)
+		return outcome, fetchErr
 	}
 
 	q := store.New(deps.DB)
@@ -640,15 +666,35 @@ func collectTask(
 		// Whatever was saved stays saved, but the task says nothing about what
 		// the target no longer publishes: untrusted, so nothing closes.
 		acc.partialFail(task, err)
-		outcome = "partial"
+		outcome = outcomePartial
 	default:
 		acc.fail(task, err)
 		outcome = failedOutcome(err)
 	}
+	noteCompanyFailure(taskCtx, deps, task, outcome)
 	// Last, and only on the time left: the jobs and the task's outcome are already recorded.
 	qf, _ := adapters.list[task.Source].(source.QuestionFetcher)
 	storeQuestions(taskCtx, q, qf, task, stored.fresh, deps.Limits.Run.RequestTimeout)
 	return outcome, err
+}
+
+// noteCompanyFailure adds one to a curated company's run-in-a-row failure count when its fetch failed or only partly
+// worked (what goes into target_failures); a success resets the count in Promote, and a request robots.txt refused
+// ("skipped") is neither. It writes on a context of its own so a task that timed out is still counted. A failed write
+// is only logged: it must not turn a task's outcome into another failure.
+func noteCompanyFailure(ctx context.Context, deps Deps, task Task, outcome string) {
+	if !task.isCuratedCompany() || (outcome != outcomeFailed && outcome != outcomePartial) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordMargin)
+	defer cancel()
+	err := store.New(deps.DB).MarkCompanyFailed(ctx, store.MarkCompanyFailedParams{
+		Source: task.Company.Source, Board: task.Company.Board,
+		FailedAt: pgtype.Timestamptz{Time: deps.Now(), Valid: true},
+	})
+	if err != nil {
+		slog.Warn("ingest: run: company failure not recorded", "source", task.Source, "error_type", errType(err))
+	}
 }
 
 // failedOutcome is "skipped" for an error robots.txt caused (recordFailure counts it as a skip, never a failure),
@@ -884,7 +930,7 @@ func classify(t sourceTally) (outcome, errText string) {
 	if !t.anySuccess && t.undispatched == 0 {
 		return outcomeFailed, text
 	}
-	return "partial", text
+	return outcomePartial, text
 }
 
 // failureText is the error text of a source that is not ok: the tasks not reached first, then the damaged-job counts,

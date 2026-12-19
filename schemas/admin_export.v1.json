@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://techlatam.dev/schemas/admin_export.v1.json",
+  "title": "admin_export.v1",
+  "description": "The admin's pending company and source changes (v1-41), as a file the maintainer applies to the private data repo with `admin export-data`. Ids, names and enabled flags only: never a job, a user or a link. additionalProperties is false at every level.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "generated_at", "settings_set_origin", "companies", "sources"],
+  "properties": {
+    "version": { "const": 1 },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "settings_set_origin": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Where the active settings set the changes were measured against came from."
+    },
+    "companies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["site", "id", "enabled"],
+        "properties": {
+          "site": { "type": "string", "pattern": "^[a-z0-9-]{1,32}$" },
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9._/-]{1,100}$" },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Only for a company the data repo does not hold yet (an add)."
+          },
+          "enabled": { "type": "boolean" }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["site", "enabled"],
+        "properties": {
+          "site": { "type": "string", "pattern": "^[a-z0-9-]{1,32}$" },
+          "enabled": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

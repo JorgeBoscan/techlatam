@@ -40,6 +40,14 @@ type File struct {
 	Companies     []Company `json:"companies"`
 }
 
+// Scope is what the public aggregates count (v1-41, F2): the enabled job boards, and what an admin switched off or
+// disabled that the data repo does not hold yet. Every public count reads it, so the change takes effect at once.
+type Scope struct {
+	BoardKeys    []string
+	OffSources   []string // sources switched off
+	OffCompanies []string // "source/board" of companies disabled
+}
+
 // BoardKeys lists the enabled sites of kind board: the only sources whose
 // postings are counted by source rather than by company.
 func BoardKeys(set *settings.Set) []string {
@@ -52,18 +60,46 @@ func BoardKeys(set *settings.Set) []string {
 	return keys
 }
 
+// PublicScope is BoardKeys of set with the admin's pending changes applied, plus what those changes switch off.
+// A data-disabled site or company stays handled by the set itself, as before.
+func PublicScope(ctx context.Context, q *store.Queries, set *settings.Set) (Scope, error) {
+	overlay, err := settings.LoadOverlay(ctx, q)
+	if err != nil {
+		return Scope{}, fmt.Errorf("coverage: reading the pending changes: %w", err)
+	}
+	sc := Scope{
+		BoardKeys:    BoardKeys(set.WithOverlay(overlay, set.AddRule())),
+		OffSources:   []string{},
+		OffCompanies: []string{},
+	}
+	for _, so := range overlay.Sources {
+		if !so.Enabled {
+			sc.OffSources = append(sc.OffSources, so.Site)
+		}
+	}
+	for _, co := range overlay.Companies {
+		if !co.Enabled {
+			sc.OffCompanies = append(sc.OffCompanies, co.Site+"/"+co.ID)
+		}
+	}
+	return sc, nil
+}
+
 // Build counts what the page shows. today names the day computed.
 func Build(ctx context.Context, q *store.Queries, set *settings.Set, today time.Time) (File, error) {
-	keys := BoardKeys(set)
+	sc, err := PublicScope(ctx, q, set)
+	if err != nil {
+		return File{}, err
+	}
 	f := File{Version: 1, Generated: today.UTC().Format(time.DateOnly), Boards: []Board{}, Companies: []Company{}}
 
-	total, err := q.CountCoverageTotal(ctx, keys)
+	total, err := q.CountCoverageTotal(ctx, store.CountCoverageTotalParams(sc))
 	if err != nil {
 		return File{}, fmt.Errorf("coverage: counting the total: %w", err)
 	}
 	f.TotalOpenJobs = int(total)
 
-	boards, err := q.CountCoverageBySource(ctx, keys)
+	boards, err := q.CountCoverageBySource(ctx, store.CountCoverageBySourceParams(sc))
 	if err != nil {
 		return File{}, fmt.Errorf("coverage: counting sources: %w", err)
 	}
@@ -71,7 +107,9 @@ func Build(ctx context.Context, q *store.Queries, set *settings.Set, today time.
 		f.Boards = append(f.Boards, Board{Key: b.Source, OpenJobs: int(b.OpenJobs)})
 	}
 
-	companies, err := q.CountCoverageByCompany(ctx)
+	companies, err := q.CountCoverageByCompany(ctx, store.CountCoverageByCompanyParams{
+		OffSources: sc.OffSources, OffCompanies: sc.OffCompanies,
+	})
 	if err != nil {
 		return File{}, fmt.Errorf("coverage: counting companies: %w", err)
 	}

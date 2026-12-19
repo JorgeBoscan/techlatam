@@ -181,7 +181,11 @@ func Build(ctx context.Context, q *store.Queries, set *settings.Set, today time.
 	if err != nil {
 		return File{}, err
 	}
-	rows, err := q.ListCountryStatsJobs(ctx, coverage.BoardKeys(set))
+	sc, err := coverage.PublicScope(ctx, q, set)
+	if err != nil {
+		return File{}, err
+	}
+	rows, err := q.ListCountryStatsJobs(ctx, store.ListCountryStatsJobsParams(sc))
 	if err != nil {
 		return File{}, fmt.Errorf("countrystats: reading jobs: %w", err)
 	}

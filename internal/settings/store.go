@@ -179,6 +179,10 @@ func (s *Store) install(ctx context.Context, tx pgx.Tx, q *store.Queries, a acti
 	if err != nil {
 		return res, err
 	}
+	// Overrides the new set already matches are settled: delete them here, in this transaction (v1-41).
+	if err = deleteSettledOverrides(ctx, q, a.set); err != nil {
+		return res, err
+	}
 	res.SetID, res.JobsSkipped, res.JobsUnskipped = id.String(), rc.JobsSkipped, rc.JobsUnskipped
 	if rc.UnusedJobIDs != nil {
 		res.UnusedJobIDs = rc.UnusedJobIDs

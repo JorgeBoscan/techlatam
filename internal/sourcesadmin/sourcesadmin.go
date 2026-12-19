@@ -259,7 +259,7 @@ func (s *Service) Rerun(ctx context.Context, admin uuid.UUID, key string) (*time
 		return nil, err
 	}
 
-	if err = s.cfg.Starter.Start(ctx, key); err != nil {
+	if err = s.cfg.Starter.Start(ctx, key, ""); err != nil {
 		s.cfg.Log.ErrorContext(ctx, "source re-run: the run could not be started", "source", key, "err", err)
 
 		return nil, ErrUnavailable
@@ -337,12 +337,20 @@ func (s *Service) checkRerun(ctx context.Context, q *store.Queries, key string, 
 	return nil
 }
 
-// active is the active settings set and the source limits read from it, the same way the ingest command reads them.
+// active is the active settings set with the admin's pending changes applied, and the source limits read from it, the
+// same way the ingest command reads them (v1-41).
 func (s *Service) active(ctx context.Context) (*settings.Set, source.Limits, error) {
-	set, err := s.cfg.Settings.ActiveSet(ctx)
+	base, err := s.cfg.Settings.ActiveSet(ctx)
 	if err != nil {
 		return nil, source.Limits{}, fmt.Errorf("sourcesadmin: reading the active settings: %w", err)
 	}
+
+	overlay, err := settings.LoadOverlay(ctx, store.New(s.cfg.Pool))
+	if err != nil {
+		return nil, source.Limits{}, fmt.Errorf("sourcesadmin: reading the pending changes: %w", err)
+	}
+
+	set := base.WithOverlay(overlay, source.AddRule(base))
 
 	lim, err := source.LimitsFrom(set)
 	if err != nil {

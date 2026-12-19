@@ -69,7 +69,8 @@ func loadConfig() (*config.Config, error) { return config.Load(requiredSettings.
 func main() {
 	// On AWS one invocation is one ingest; its error ends the invocation as a function error, never the process.
 	// The daily schedule sends the default scheduled event (no rerun_source: every enabled source); an admin re-run
-	// sends {"rerun_source": "<key>"} (pass.Event).
+	// sends {"rerun_source": "<key>"}, and an admin Check adds "rerun_board": "<id>" (pass.Event, validated again by
+	// the pass before any request).
 	if lambdarun.Active() {
 		lambdarun.StartWithEvent(func(ctx context.Context, ev pass.Event) error {
 			return run(ctx, secrets.ReadParameter, ev.Options())

@@ -219,3 +219,47 @@ func TestWrite_WritesAValidFileAndRefusesAnInvalidOne(t *testing.T) {
 		t.Error("an invalid file was still written")
 	}
 }
+
+// A job board an admin switched off on the Companies page (a pending change the data repo does not hold yet) leaves
+// the public counts at once (maintainer, 2026-12-18: a switched-off source is off everywhere).
+func TestBuild_ABoardSwitchedOffByAnAdminAppearsNowhere(t *testing.T) {
+	pool := migratedPool(t)
+	seedWorld(t, pool)
+	s := seeder{t, pool}
+	s.exec(`INSERT INTO source_overrides (source, enabled, updated_by) VALUES ('getonbrd', false, gen_random_uuid())`)
+
+	got, err := coverage.Build(context.Background(), store.New(pool), sampleSet(t, nil), today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []coverage.Board{{Key: "greenhouse", OpenJobs: 2}}
+	if !reflect.DeepEqual(got.Boards, want) || got.TotalOpenJobs != 2 {
+		t.Errorf("coverage = %+v, want only greenhouse as a source and a total of 2", got)
+	}
+}
+
+// An ATS source an admin switched off, or one company an admin disabled, leaves the public counts at once too, though
+// the company rows still say active (F2).
+func TestBuild_AnATSSourceOrCompanySwitchedOffByAnAdminAppearsNowhere(t *testing.T) {
+	for name, sql := range map[string]string{
+		"source": `INSERT INTO source_overrides (source, enabled, updated_by)
+			VALUES ('greenhouse', false, gen_random_uuid())`,
+		"company": `INSERT INTO company_overrides (source, board, enabled, updated_by)
+			VALUES ('greenhouse', 'Acme Robotics', false, gen_random_uuid())`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			pool := migratedPool(t)
+			seedWorld(t, pool)
+			seeder{t, pool}.exec(sql)
+
+			got, err := coverage.Build(context.Background(), store.New(pool), sampleSet(t, nil), today)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []coverage.Board{{Key: "getonbrd", OpenJobs: 2}}
+			if !reflect.DeepEqual(got.Boards, want) || got.TotalOpenJobs != 2 || len(got.Companies) != 0 {
+				t.Errorf("coverage = %+v, want only getonbrd, a total of 2 and no company", got)
+			}
+		})
+	}
+}

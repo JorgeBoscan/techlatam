@@ -3,10 +3,8 @@
   "navLabel": "Admin",
   "navOverview": "Overview",
   "navUsers": "Users and waitlist",
-  "navSources": "Sources",
+  "navSources": "Companies and sources",
   "sources": {
-    "heading": "Sources",
-    "tableLabel": "Sources",
     "actions": "Actions",
     "loading": "Loading the sources…",
     "loadError": {
@@ -391,5 +389,112 @@
     "resume": "Resume service",
     "error": "We couldn’t resume the service. Try again.",
     "also": "Also paused by configuration: resuming the trip alone will not restart the service."
+  },
+  "boards": {
+    "heading": "Job boards",
+    "intro": "Switch each source on or off and see its last run.",
+    "tableLabel": "Job boards",
+    "switch": "On or off",
+    "turnOn": "Turn {source} on",
+    "turnOff": "Turn {source} off",
+    "error": {
+      "hostSite": "{source} is switched off in the data and its company ids are hosts, so it can only be switched on in the data repo.",
+      "failed": "The switch could not be changed. Try again in a few minutes."
+    }
+  },
+  "companies": {
+    "heading": "Companies and sources",
+    "add": "+ Add company",
+    "export": "Export to data repo",
+    "exportError": "The export could not be downloaded. Try again in a moment.",
+    "pending": {
+      "one": "{count} change is not in the data repo yet.",
+      "other": "{count} changes are not in the data repo yet."
+    },
+    "pendingRow": "Not in the data repo yet",
+    "loading": "Loading the companies…",
+    "loadError": {
+      "heading": "We couldn't load the companies",
+      "body": "Try again in a moment.",
+      "retry": "Try again"
+    },
+    "tiles": {
+      "active": "Active companies",
+      "activeNote": "across {count} ATS",
+      "discovered": "Discovered",
+      "discoveredNote": "waiting for review",
+      "failing": "Failing",
+      "failingNote": "2+ runs in a row"
+    },
+    "filters": {
+      "label": "Filter companies by status",
+      "all": "All",
+      "active": "Active",
+      "discovered": "Discovered",
+      "failing": "Failing",
+      "disabled": "Disabled"
+    },
+    "table": {
+      "label": "Companies",
+      "company": "Company",
+      "source": "Source",
+      "board": "Board",
+      "status": "Status",
+      "lastOk": "Last OK",
+      "jobs": "LATAM / total jobs",
+      "action": "Action"
+    },
+    "status": {
+      "active": "Active",
+      "discovered": "Discovered",
+      "failing": "Failing",
+      "disabled": "Disabled",
+      "checking": "Checking…",
+      "dropped": "Not run"
+    },
+    "empty": "No companies yet.",
+    "emptyFilter": "No companies with this status.",
+    "action": {
+      "activate": "Activate",
+      "disable": "Disable",
+      "check": "Check",
+      "activateLabel": "Activate {company}",
+      "disableLabel": "Disable {company}",
+      "checkLabel": "Check {company}",
+      "checking": "Checking…",
+      "availableIn": "Available in {time}"
+    },
+    "droppedNote": "The queued check was not picked up in time. Try again.",
+    "error": {
+      "hostSite": "This site's company ids are hosts, so it can only be switched on in the data repo.",
+      "multiMatchDisable": "This company matches several entries; disable it in the data repo.",
+      "multiMatchActivate": "This company matches several entries; activate it in the data repo.",
+      "disabled": "{company} is turned off, so it can't be checked.",
+      "running": "{company} is being collected right now.",
+      "cooldown": "Already checked. Available in {time}.",
+      "cooldownLater": "Already checked; try again later.",
+      "notFound": "This company is no longer in the list.",
+      "unavailable": "The change could not be made. Try again in a few minutes."
+    },
+    "dialog": {
+      "title": "Add a company",
+      "body": "It stays a pending change until you commit the export to the data repo.",
+      "name": "Company name",
+      "ats": "ATS",
+      "atsHint": "Teamtailor and Workday companies are added in the data repo.",
+      "board": "Board id",
+      "boardHint": "The company's id on that ATS, as in its job board address: letters, numbers, dots, dashes and underscores.",
+      "submit": "Add company",
+      "cancel": "Cancel",
+      "close": "Close",
+      "error": {
+        "nameRequired": "Enter the company's name.",
+        "nameTooLong": "Use 200 characters or fewer.",
+        "boardInvalid": "This is not a valid board id for this ATS.",
+        "exists": "This company is already in the list.",
+        "hostSite": "This ATS can only be added in the data repo.",
+        "unavailable": "The change could not be made. Try again in a few minutes."
+      }
+    }
   }
 }

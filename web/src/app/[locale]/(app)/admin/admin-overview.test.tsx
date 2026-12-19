@@ -157,7 +157,7 @@ describe("AdminOverview, loaded", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Usage" })).toBeTruthy();
   });
 
-  it("links only to pages that exist (Overview, Users and waitlist, Sources, Job reports, Service reviews), with Overview as the current one", async () => {
+  it("links only to pages that exist (Overview, Users and waitlist, Companies and sources, Job reports, Service reviews), with Overview as the current one", async () => {
     renderOverview();
     await loaded();
     const nav = screen.getByRole("navigation", { name: "Admin" });
@@ -173,9 +173,10 @@ describe("AdminOverview, loaded", () => {
     for (const link of screen.getAllByRole("link")) {
       expect(link.getAttribute("href")).not.toMatch(/\/admin\/(companies|review|audit)\b/);
     }
-    for (const name of [/companies/i, /audit/i]) {
-      expect(screen.queryByRole("link", { name })).toBeNull();
-    }
+    expect(screen.queryByRole("link", { name: /audit/i })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Companies and sources" }).getAttribute("href")).toBe(
+      "/en/admin/sources",
+    );
   });
 });
 

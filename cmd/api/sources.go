@@ -88,8 +88,8 @@ func ingestStarter(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger) 
 	}
 
 	return ingestrun.Local{
-		Run: func(ctx context.Context, source string) error {
-			if err := pass.Run(ctx, pool, io.Discard, pass.Options{Only: source}); err != nil {
+		Run: func(ctx context.Context, source, board string) error {
+			if err := pass.Run(ctx, pool, io.Discard, pass.Options{Only: source, Board: board}); err != nil {
 				return fmt.Errorf("ingest %s: %w", source, err)
 			}
 

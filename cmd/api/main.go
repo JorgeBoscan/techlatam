@@ -193,6 +193,10 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
+	companiesOpt, err := companiesOption(cfg, pool, src, logger)
+	if err != nil {
+		return nil, err
+	}
 	factorOpt, err := secondFactorOption(ctx, cfg, pool, readParameter)
 	if err != nil {
 		return nil, err
@@ -201,7 +205,7 @@ func allOptions(
 	if err != nil {
 		return nil, err
 	}
-	opts = append(opts, metricsOpt, sourcesOpt, factorOpt, httpapi.WithServiceResume(pause.ceil))
+	opts = append(opts, metricsOpt, sourcesOpt, companiesOpt, factorOpt, httpapi.WithServiceResume(pause.ceil))
 	opts = append(opts, usageOpts...)
 	opts = append(opts, accountOpts...)
 

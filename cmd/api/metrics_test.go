@@ -16,6 +16,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 // The AWS month total is read only when a budget is configured: otherwise the source is absent (the overview shows
@@ -231,5 +232,56 @@ func TestSignupBurstFrom_ReadsTheActiveSettings(t *testing.T) {
 
 	if got := signupBurstFrom(settings.NewAuthSource(settings.NewStore(lazyPool(t), v)))(ctx); got != 0 {
 		t.Errorf("unreadable settings: threshold %d, want 0", got)
+	}
+}
+
+// A source an admin switched off (a pending change) shows Disabled on the Overview card, with the data repo's note
+// kept for a source the data itself disables: the card reads the settings with the overlay on (v1-41).
+func TestSitesFrom_ASwitchedOffSourceShowsDisabled(t *testing.T) {
+	testDB := migratedTestDB(t)
+	ctx := context.Background()
+
+	pool, err := pgxpool.New(ctx, testDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	setStore := settings.NewStore(pool, v)
+	if _, err = setStore.Activate(
+		ctx, os.DirFS("../../data-sample"), "local:test", "cli:test", "settings.load",
+	); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+
+	sites := sitesFrom(settings.NewAuthSource(setStore), store.New(pool))
+
+	if got := sites(ctx); !got["lever"].Enabled {
+		t.Fatalf("before the switch: lever = %+v, want enabled", got["lever"])
+	}
+
+	if _, err = pool.Exec(ctx, `DELETE FROM source_overrides`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = pool.Exec(ctx,
+		`INSERT INTO source_overrides (source, enabled, updated_by) VALUES ('lever', false, gen_random_uuid())`,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM source_overrides`) })
+
+	if got := sites(ctx); got["lever"].Enabled || !got["greenhouse"].Enabled {
+		t.Errorf(
+			"after the switch: lever = %+v, greenhouse = %+v, want lever off and greenhouse on",
+			got["lever"],
+			got["greenhouse"],
+		)
 	}
 }

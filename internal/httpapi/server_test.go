@@ -76,7 +76,10 @@ const openAPIPath = "../../api/openapi.yaml"
 //     v1-37 (PRD F22), approved with that mission's spec; website session only.
 //   - 69 — POST /v1/me/resume and POST /v1/admin/service/resume, the automatic pause at the cost ceiling and Pause my
 //     account, mission v1-39 (PRD §11 and F21), approved with that mission's spec; website session only.
-const approvedV0Operations = 69
+//   - 76 — GET and POST /v1/admin/companies, GET /v1/admin/companies/export, POST /v1/admin/companies/{source}/{board}/
+//     activate, disable and check, and PUT /v1/admin/sources/{source}/enabled, the admin Companies and sources page of
+//     mission v1-41 (PRD F11), approved with that mission's spec (maintainer, 2026-12-18); website session only.
+const approvedV0Operations = 76
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

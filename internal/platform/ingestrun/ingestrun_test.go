@@ -41,7 +41,7 @@ func lambdaWith(api *fakeAPI) *ingestrun.Lambda {
 func TestLambda_InvokesAsynchronouslyWithOnlyTheSource(t *testing.T) {
 	api := &fakeAPI{status: 202}
 
-	if err := lambdaWith(api).Start(context.Background(), "greenhouse"); err != nil {
+	if err := lambdaWith(api).Start(context.Background(), "greenhouse", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -58,13 +58,29 @@ func TestLambda_InvokesAsynchronouslyWithOnlyTheSource(t *testing.T) {
 	}
 }
 
+// A one-company check adds the board id to the payload, and a re-run of a whole source leaves it out.
+// (Mutation proof: dropping omitempty makes the source re-run's payload carry an empty rerun_board.)
+func TestLambda_PayloadCarriesTheBoardOnlyForACheck(t *testing.T) {
+	api := &fakeAPI{status: 202}
+
+	if err := lambdaWith(api).Start(context.Background(), "greenhouse", "acme"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := string(api.in.Payload); got != `{"rerun_source":"greenhouse","rerun_board":"acme"}` {
+		t.Errorf("payload = %s", got)
+	}
+}
+
 func TestLambda_FailuresAreErrorsWithFixedText(t *testing.T) {
-	err := lambdaWith(&fakeAPI{err: errors.New("AccessDenied: arn:aws:lambda:secret")}).Start(context.Background(), "x")
+	err := lambdaWith(
+		&fakeAPI{err: errors.New("AccessDenied: arn:aws:lambda:secret")},
+	).Start(context.Background(), "x", "")
 	if err == nil || err.Error() != "ingestrun: the ingest function could not be invoked" {
 		t.Errorf("invoke error = %v, want a fixed message", err)
 	}
 
-	if err = lambdaWith(&fakeAPI{status: 200}).Start(context.Background(), "x"); err == nil {
+	if err = lambdaWith(&fakeAPI{status: 200}).Start(context.Background(), "x", ""); err == nil {
 		t.Error("a status other than 202 was accepted")
 	}
 
@@ -72,7 +88,7 @@ func TestLambda_FailuresAreErrorsWithFixedText(t *testing.T) {
 		Function: "f",
 		New:      func(context.Context) (ingestrun.API, error) { return nil, errors.New("no region") },
 	}
-	if err = broken.Start(context.Background(), "x"); err == nil {
+	if err = broken.Start(context.Background(), "x", ""); err == nil {
 		t.Error("a client that cannot be built was accepted")
 	}
 }
@@ -85,11 +101,11 @@ func TestLocal_RunsAfterTheRequestContextIsCancelled(t *testing.T) {
 	ctxErr := make(chan error, 1)
 
 	local := ingestrun.Local{
-		Run: func(ctx context.Context, source string) error {
+		Run: func(ctx context.Context, source, board string) error {
 			time.Sleep(20 * time.Millisecond)
 
 			ctxErr <- ctx.Err()
-			got <- source
+			got <- source + "/" + board
 
 			return nil
 		},
@@ -98,15 +114,15 @@ func TestLocal_RunsAfterTheRequestContextIsCancelled(t *testing.T) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	if err := local.Start(ctx, "lever"); err != nil {
+	if err := local.Start(ctx, "lever", "acme"); err != nil {
 		t.Fatal(err)
 	}
 
 	cancel()
 	wg.Wait()
 
-	if s := <-got; s != "lever" {
-		t.Errorf("ran %q, want lever", s)
+	if s := <-got; s != "lever/acme" {
+		t.Errorf("ran %q, want lever/acme", s)
 	}
 
 	if err := <-ctxErr; err != nil {
@@ -119,12 +135,12 @@ func TestLocal_StartReturnsBeforeTheRunEnds(t *testing.T) {
 
 	release := make(chan struct{})
 	local := ingestrun.Local{
-		Run:     func(context.Context, string) error { <-release; return nil },
+		Run:     func(context.Context, string, string) error { <-release; return nil },
 		Timeout: time.Minute,
 		Wait:    &wg,
 	}
 
-	if err := local.Start(context.Background(), "x"); err != nil {
+	if err := local.Start(context.Background(), "x", ""); err != nil {
 		t.Fatal(err)
 	}
 

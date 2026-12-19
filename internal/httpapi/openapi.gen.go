@@ -176,6 +176,108 @@ func (e AccountStatusStatus) Valid() bool {
 	}
 }
 
+// Defines values for AdminCompanyCheckState.
+const (
+	AdminCompanyCheckStateDropped  AdminCompanyCheckState = "dropped"
+	AdminCompanyCheckStateRunning  AdminCompanyCheckState = "running"
+	AdminCompanyCheckStateStarting AdminCompanyCheckState = "starting"
+)
+
+// Valid indicates whether the value is a known member of the AdminCompanyCheckState enum.
+func (e AdminCompanyCheckState) Valid() bool {
+	switch e {
+	case AdminCompanyCheckStateDropped:
+		return true
+	case AdminCompanyCheckStateRunning:
+		return true
+	case AdminCompanyCheckStateStarting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminCompanyOrigin.
+const (
+	AdminCompanyOriginAdded      AdminCompanyOrigin = "added"
+	AdminCompanyOriginCurated    AdminCompanyOrigin = "curated"
+	AdminCompanyOriginDiscovered AdminCompanyOrigin = "discovered"
+)
+
+// Valid indicates whether the value is a known member of the AdminCompanyOrigin enum.
+func (e AdminCompanyOrigin) Valid() bool {
+	switch e {
+	case AdminCompanyOriginAdded:
+		return true
+	case AdminCompanyOriginCurated:
+		return true
+	case AdminCompanyOriginDiscovered:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminCompanyStatus.
+const (
+	AdminCompanyStatusActive     AdminCompanyStatus = "active"
+	AdminCompanyStatusDisabled   AdminCompanyStatus = "disabled"
+	AdminCompanyStatusDiscovered AdminCompanyStatus = "discovered"
+	AdminCompanyStatusFailing    AdminCompanyStatus = "failing"
+)
+
+// Valid indicates whether the value is a known member of the AdminCompanyStatus enum.
+func (e AdminCompanyStatus) Valid() bool {
+	switch e {
+	case AdminCompanyStatusActive:
+		return true
+	case AdminCompanyStatusDisabled:
+		return true
+	case AdminCompanyStatusDiscovered:
+		return true
+	case AdminCompanyStatusFailing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminCompanyCheckConflictError.
+const (
+	AdminCompanyCheckConflictErrorConflict AdminCompanyCheckConflictError = "conflict"
+)
+
+// Valid indicates whether the value is a known member of the AdminCompanyCheckConflictError enum.
+func (e AdminCompanyCheckConflictError) Valid() bool {
+	switch e {
+	case AdminCompanyCheckConflictErrorConflict:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminCompanyCheckConflictReason.
+const (
+	AdminCompanyCheckConflictReasonCooldown AdminCompanyCheckConflictReason = "cooldown"
+	AdminCompanyCheckConflictReasonDisabled AdminCompanyCheckConflictReason = "disabled"
+	AdminCompanyCheckConflictReasonRunning  AdminCompanyCheckConflictReason = "running"
+)
+
+// Valid indicates whether the value is a known member of the AdminCompanyCheckConflictReason enum.
+func (e AdminCompanyCheckConflictReason) Valid() bool {
+	switch e {
+	case AdminCompanyCheckConflictReasonCooldown:
+		return true
+	case AdminCompanyCheckConflictReasonDisabled:
+		return true
+	case AdminCompanyCheckConflictReasonRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminMetricsStatus.
 const (
 	AdminMetricsStatusPaused  AdminMetricsStatus = "paused"
@@ -1518,6 +1620,107 @@ type AdminBanResult struct {
 	User AdminUserRow `json:"user"`
 }
 
+// AdminCompanies Every ATS company, sorted by status (failing, then active, discovered, disabled) and name.
+type AdminCompanies struct {
+	Companies []AdminCompany `json:"companies"`
+
+	// CooldownHours The configured wait between two Checks of one company.
+	CooldownHours int       `json:"cooldown_hours"`
+	GeneratedAt   time.Time `json:"generated_at"`
+
+	// PendingCount Pending company and source changes together.
+	PendingCount int `json:"pending_count"`
+
+	// Tiles Counted from the same rows as the list.
+	Tiles AdminCompanyTiles `json:"tiles"`
+}
+
+// AdminCompany One ATS company. Company names and board ids are text from the data repo or from an admin, shown as text only. Never a job title, description or link.
+type AdminCompany struct {
+	// Board The company's id on that ATS.
+	Board string `json:"board"`
+
+	// Check The state of the last accepted Check of this company; absent once the company has answered since (its last fetch, successful or not, is at or after `requested_at`). `starting`: accepted and the ingest queue's maximum event age has not passed; a Check cannot tell queued from running, so `running` is not used yet. `dropped`: nothing answered by then, so the queued run was never picked up.
+	Check *struct {
+		RequestedAt time.Time              `json:"requested_at"`
+		State       AdminCompanyCheckState `json:"state"`
+	} `json:"check,omitempty"`
+
+	// JobsLatam Of those, the LATAM-eligible ones; null when the company never answered.
+	JobsLatam *int `json:"jobs_latam"`
+
+	// JobsTotal Visible open jobs; null when the company never answered.
+	JobsTotal *int `json:"jobs_total"`
+
+	// LastOkAt When the company last answered; null when it never has.
+	LastOkAt *time.Time `json:"last_ok_at"`
+	Name     string     `json:"name"`
+
+	// NextCheckAt When a Check is next allowed; null when one is allowed now.
+	NextCheckAt *time.Time         `json:"next_check_at"`
+	Origin      AdminCompanyOrigin `json:"origin"`
+
+	// Pending An admin change that the data repo does not hold yet.
+	Pending bool `json:"pending"`
+
+	// Source The ATS site key.
+	Source string `json:"source"`
+
+	// Status By precedence: `disabled` (switched off, or its source is), `failing` (its last two fetches both failed), `active` (curated, added or activated), `discovered`.
+	Status AdminCompanyStatus `json:"status"`
+}
+
+// AdminCompanyCheckState defines model for AdminCompany.Check.State.
+type AdminCompanyCheckState string
+
+// AdminCompanyOrigin defines model for AdminCompany.Origin.
+type AdminCompanyOrigin string
+
+// AdminCompanyStatus By precedence: `disabled` (switched off, or its source is), `failing` (its last two fetches both failed), `active` (curated, added or activated), `discovered`.
+type AdminCompanyStatus string
+
+// AdminCompanyAdd defines model for AdminCompanyAdd.
+type AdminCompanyAdd struct {
+	Board string `json:"board"`
+
+	// Name Plain text, 1 to 200 characters once trimmed.
+	Name   string `json:"name"`
+	Source string `json:"source"`
+}
+
+// AdminCompanyCheck defines model for AdminCompanyCheck.
+type AdminCompanyCheck struct {
+	Board string `json:"board"`
+
+	// NextCheckAt When the next Check of this company is allowed; null when the cooldown is 0.
+	NextCheckAt *time.Time `json:"next_check_at"`
+	Source      string     `json:"source"`
+}
+
+// AdminCompanyCheckConflict defines model for AdminCompanyCheckConflict.
+type AdminCompanyCheckConflict struct {
+	Error       AdminCompanyCheckConflictError  `json:"error"`
+	NextCheckAt *time.Time                      `json:"next_check_at,omitempty"`
+	Reason      AdminCompanyCheckConflictReason `json:"reason"`
+}
+
+// AdminCompanyCheckConflictError defines model for AdminCompanyCheckConflict.Error.
+type AdminCompanyCheckConflictError string
+
+// AdminCompanyCheckConflictReason defines model for AdminCompanyCheckConflict.Reason.
+type AdminCompanyCheckConflictReason string
+
+// AdminCompanyTiles Counted from the same rows as the list.
+type AdminCompanyTiles struct {
+	// Active Companies whose status is `active`.
+	Active int `json:"active"`
+
+	// AtsCount How many ATS the active companies are on.
+	AtsCount   int `json:"ats_count"`
+	Discovered int `json:"discovered"`
+	Failing    int `json:"failing"`
+}
+
 // AdminCostDay defines model for AdminCostDay.
 type AdminCostDay struct {
 	AiUsd float64            `json:"ai_usd"`
@@ -1675,6 +1878,11 @@ type AdminSecondFactor struct {
 
 // AdminSecondFactorState `none`: no factor (enrol); `pending`: a secret was issued and not yet confirmed; `required`: enrolled, this session has not presented a current code; `verified`: this session did (for at most 12 hours); `locked`: five wrong codes in a row, codes are refused until `locked_until`.
 type AdminSecondFactorState string
+
+// AdminSourceEnabledRequest defines model for AdminSourceEnabledRequest.
+type AdminSourceEnabledRequest struct {
+	Enabled bool `json:"enabled"`
+}
 
 // AdminSourceFailure defines model for AdminSourceFailure.
 type AdminSourceFailure struct {
@@ -2641,6 +2849,12 @@ type UsageTraffic struct {
 // UsageTrafficDays defines model for UsageTraffic.Days.
 type UsageTrafficDays int
 
+// AdminBoardId defines model for AdminBoardId.
+type AdminBoardId = string
+
+// AdminSourceKey defines model for AdminSourceKey.
+type AdminSourceKey = string
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -2887,6 +3101,9 @@ type OauthTokenFormdataBody struct {
 	Scope        *string `form:"scope,omitempty" json:"scope,omitempty"`
 }
 
+// AddAdminCompanyJSONRequestBody defines body for AddAdminCompany for application/json ContentType.
+type AddAdminCompanyJSONRequestBody = AdminCompanyAdd
+
 // AdminResolveReportsJSONRequestBody defines body for AdminResolveReports for application/json ContentType.
 type AdminResolveReportsJSONRequestBody = ReportResolve
 
@@ -2895,6 +3112,9 @@ type AdminSecondFactorConfirmJSONRequestBody = SecondFactorCode
 
 // AdminSecondFactorVerifyJSONRequestBody defines body for AdminSecondFactorVerify for application/json ContentType.
 type AdminSecondFactorVerifyJSONRequestBody = SecondFactorCode
+
+// SetAdminSourceEnabledJSONRequestBody defines body for SetAdminSourceEnabled for application/json ContentType.
+type SetAdminSourceEnabledJSONRequestBody = AdminSourceEnabledRequest
 
 // AdminRevokeAIRunJSONRequestBody defines body for AdminRevokeAIRun for application/json ContentType.
 type AdminRevokeAIRunJSONRequestBody = AdminAIGrantRequest
@@ -3023,6 +3243,24 @@ type ServerInterface interface {
 	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListAdminCompanies Every ATS company the service knows of (curated in the data repo, added by an admin, or discovered) with its status, last answer and job counts, the tiles and the number of pending changes (v1-41, F11). Admins only; every call writes admin_audit (`companies.view`). It stays open while the service is paused.
+	// (GET /v1/admin/companies)
+	ListAdminCompanies(w http.ResponseWriter, r *http.Request)
+	// AddAdminCompany Add a company as a pending change: its name, an ATS with a fixed host (Greenhouse, Lever, Ashby or Gem) and its board id, which is only ever a path segment on that ATS's configured host. A Teamtailor or Workday target is refused (`host_site`). Writes admin_audit (`company.add`) in the same transaction; a refusal writes none. Refused while the service is paused.
+	// (POST /v1/admin/companies)
+	AddAdminCompany(w http.ResponseWriter, r *http.Request)
+	// ExportAdminCompanies The pending changes as a YAML file for the data repo (`schemas/admin_export.v1.json`), as a download named `techlatam-pending-<YYYY-MM-DD>.yaml`. Admins only; every call writes admin_audit (`companies.export`). It stays open while the service is paused.
+	// (GET /v1/admin/companies/export)
+	ExportAdminCompanies(w http.ResponseWriter, r *http.Request)
+	// ActivateAdminCompany Make a known company active (a discovered one, or a disabled one) as a pending change. A target the data does not enable on a site whose company ids are hosts is refused (`host_site`). Writes admin_audit (`company.activate`) in the same transaction; a refusal writes none. Refused while the service is paused.
+	// (POST /v1/admin/companies/{source}/{board}/activate)
+	ActivateAdminCompany(w http.ResponseWriter, r *http.Request, source AdminSourceKey, board AdminBoardId)
+	// CheckAdminCompany Fetch one enabled company now (AGENTS.md exception 7: the one ingest function, payload the source key and the board id, both validated against the configured set and the companies table). The target must be an enabled target of the set with the admin's pending changes applied, its source must not be running, and the wait since the last Check of this company (`admin.source_rerun_cooldown_hours`) must be over. Returns at once; the run begins within the hour at most. Writes admin_audit (`company.check`) only for a Check that started. Refused while the service is paused.
+	// (POST /v1/admin/companies/{source}/{board}/check)
+	CheckAdminCompany(w http.ResponseWriter, r *http.Request, source AdminSourceKey, board AdminBoardId)
+	// DisableAdminCompany Switch a known company off as a pending change; it works for every ATS, except a company that matches several entries of the data repo (`multi_match`). Writes admin_audit (`company.disable`) in the same transaction; a refusal writes none. Refused while the service is paused.
+	// (POST /v1/admin/companies/{source}/{board}/disable)
+	DisableAdminCompany(w http.ResponseWriter, r *http.Request, source AdminSourceKey, board AdminBoardId)
 	// GetAdminMetrics Every figure on the Admin overview: users, weekly activity, AI budget, AWS spend, service rating, job reports, parse unknowns, review queue, source runs and two 30-day series. Aggregates only: no email, job text or review text. Admins only; every call writes admin_audit (`metrics.view`). It stays open while the service is paused.
 	// (GET /v1/admin/metrics)
 	GetAdminMetrics(w http.ResponseWriter, r *http.Request)
@@ -3053,6 +3291,9 @@ type ServerInterface interface {
 	// ListAdminSources Every configured source with its last run and when a manual re-run is next allowed. Admins only; every call writes admin_audit (`sources.view`). It stays open while the service is paused (the read-only twin of the metrics view).
 	// (GET /v1/admin/sources)
 	ListAdminSources(w http.ResponseWriter, r *http.Request)
+	// SetAdminSourceEnabled Switch one configured source on or off as a pending change (v1-41, F11): the data repo stays the source of record, and the next run reads the source as the change says until the data repo holds it. Switching on a source whose company ids are hosts (Teamtailor, Workday) that the data disables is refused (`host_site`): no admin action may add a host to the fetch allowlist. Answers with the source's row as `GET /v1/admin/sources` shows it. Writes admin_audit (`source.enable` or `source.disable`) in the same transaction; a refusal writes none. Refused while the service is paused.
+	// (PUT /v1/admin/sources/{source}/enabled)
+	SetAdminSourceEnabled(w http.ResponseWriter, r *http.Request, source AdminSourceKey)
 	// GetAdminSourceFailures The failed boards or companies of one source's latest run (kind, HTTP status and time of each; at most 50 and the count of the rest). Admins only and read-only; every call writes admin_audit (`sources.failures_view`). It stays open while the service is paused. The source must be in the active settings set.
 	// (GET /v1/admin/sources/{source}/failures)
 	GetAdminSourceFailures(w http.ResponseWriter, r *http.Request, source string)
@@ -3263,6 +3504,153 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListAdminCompanies operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminCompanies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminCompanies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddAdminCompany operation middleware
+func (siw *ServerInterfaceWrapper) AddAdminCompany(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddAdminCompany(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAdminCompanies operation middleware
+func (siw *ServerInterfaceWrapper) ExportAdminCompanies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAdminCompanies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ActivateAdminCompany operation middleware
+func (siw *ServerInterfaceWrapper) ActivateAdminCompany(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var source AdminSourceKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &source, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "board" -------------
+	var board AdminBoardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "board", r.PathValue("board"), &board, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "board", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ActivateAdminCompany(w, r, source, board)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckAdminCompany operation middleware
+func (siw *ServerInterfaceWrapper) CheckAdminCompany(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var source AdminSourceKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &source, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "board" -------------
+	var board AdminBoardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "board", r.PathValue("board"), &board, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "board", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckAdminCompany(w, r, source, board)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableAdminCompany operation middleware
+func (siw *ServerInterfaceWrapper) DisableAdminCompany(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var source AdminSourceKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &source, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "board" -------------
+	var board AdminBoardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "board", r.PathValue("board"), &board, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "board", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableAdminCompany(w, r, source, board)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAdminMetrics operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminMetrics(w http.ResponseWriter, r *http.Request) {
 
@@ -3425,6 +3813,32 @@ func (siw *ServerInterfaceWrapper) ListAdminSources(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAdminSources(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAdminSourceEnabled operation middleware
+func (siw *ServerInterfaceWrapper) SetAdminSourceEnabled(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "source" -------------
+	var source AdminSourceKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &source, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAdminSourceEnabled(w, r, source)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5151,6 +5565,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/sources", wrapper.ListAdminSources)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/sources/{source}/rerun", wrapper.RerunAdminSource)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/sources/{source}/failures", wrapper.GetAdminSourceFailures)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/admin/sources/{source}/enabled", wrapper.SetAdminSourceEnabled)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/companies", wrapper.ListAdminCompanies)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/companies", wrapper.AddAdminCompany)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/companies/export", wrapper.ExportAdminCompanies)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/companies/{source}/{board}/activate", wrapper.ActivateAdminCompany)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/companies/{source}/{board}/disable", wrapper.DisableAdminCompany)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/companies/{source}/{board}/check", wrapper.CheckAdminCompany)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/settings/refresh", wrapper.RefreshSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/service/resume", wrapper.ResumeService)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/reports", wrapper.AdminListReports)
@@ -5302,6 +5723,819 @@ func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminCompaniesRequestObject struct {
+}
+
+type ListAdminCompaniesResponseObject interface {
+	VisitListAdminCompaniesResponse(w http.ResponseWriter) error
+}
+
+type ListAdminCompanies200JSONResponse AdminCompanies
+
+func (response ListAdminCompanies200JSONResponse) VisitListAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminCompanies401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAdminCompanies401JSONResponse) VisitListAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminCompanies403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAdminCompanies403JSONResponse) VisitListAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminCompanies429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response ListAdminCompanies429JSONResponse) VisitListAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminCompanies500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ListAdminCompanies500JSONResponse) VisitListAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminCompanies503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response ListAdminCompanies503JSONResponse) VisitListAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompanyRequestObject struct {
+	Body *AddAdminCompanyJSONRequestBody
+}
+
+type AddAdminCompanyResponseObject interface {
+	VisitAddAdminCompanyResponse(w http.ResponseWriter) error
+}
+
+type AddAdminCompany201JSONResponse AdminCompany
+
+func (response AddAdminCompany201JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompany400JSONResponse Error
+
+func (response AddAdminCompany400JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompany401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AddAdminCompany401JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompany403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AddAdminCompany403JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompany409JSONResponse Error
+
+func (response AddAdminCompany409JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompany422JSONResponse Error
+
+func (response AddAdminCompany422JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompany429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response AddAdminCompany429JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompany500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response AddAdminCompany500JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAdminCompany503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response AddAdminCompany503JSONResponse) VisitAddAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAdminCompaniesRequestObject struct {
+}
+
+type ExportAdminCompaniesResponseObject interface {
+	VisitExportAdminCompaniesResponse(w http.ResponseWriter) error
+}
+
+type ExportAdminCompanies200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportAdminCompanies200ApplicationyamlResponse struct {
+	Body          io.Reader
+	Headers       ExportAdminCompanies200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportAdminCompanies200ApplicationyamlResponse) VisitExportAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/yaml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportAdminCompanies401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ExportAdminCompanies401JSONResponse) VisitExportAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAdminCompanies403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ExportAdminCompanies403JSONResponse) VisitExportAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAdminCompanies429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response ExportAdminCompanies429JSONResponse) VisitExportAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAdminCompanies500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ExportAdminCompanies500JSONResponse) VisitExportAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAdminCompanies503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response ExportAdminCompanies503JSONResponse) VisitExportAdminCompaniesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAdminCompanyRequestObject struct {
+	Source AdminSourceKey `json:"source"`
+	Board  AdminBoardId   `json:"board"`
+}
+
+type ActivateAdminCompanyResponseObject interface {
+	VisitActivateAdminCompanyResponse(w http.ResponseWriter) error
+}
+
+type ActivateAdminCompany200JSONResponse AdminCompany
+
+func (response ActivateAdminCompany200JSONResponse) VisitActivateAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAdminCompany401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ActivateAdminCompany401JSONResponse) VisitActivateAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAdminCompany403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ActivateAdminCompany403JSONResponse) VisitActivateAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAdminCompany404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ActivateAdminCompany404JSONResponse) VisitActivateAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAdminCompany422JSONResponse Error
+
+func (response ActivateAdminCompany422JSONResponse) VisitActivateAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAdminCompany429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response ActivateAdminCompany429JSONResponse) VisitActivateAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAdminCompany500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ActivateAdminCompany500JSONResponse) VisitActivateAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAdminCompany503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response ActivateAdminCompany503JSONResponse) VisitActivateAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminCompanyRequestObject struct {
+	Source AdminSourceKey `json:"source"`
+	Board  AdminBoardId   `json:"board"`
+}
+
+type CheckAdminCompanyResponseObject interface {
+	VisitCheckAdminCompanyResponse(w http.ResponseWriter) error
+}
+
+type CheckAdminCompany202JSONResponse AdminCompanyCheck
+
+func (response CheckAdminCompany202JSONResponse) VisitCheckAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminCompany401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CheckAdminCompany401JSONResponse) VisitCheckAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminCompany403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CheckAdminCompany403JSONResponse) VisitCheckAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminCompany404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CheckAdminCompany404JSONResponse) VisitCheckAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminCompany409JSONResponse AdminCompanyCheckConflict
+
+func (response CheckAdminCompany409JSONResponse) VisitCheckAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminCompany429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response CheckAdminCompany429JSONResponse) VisitCheckAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckAdminCompany503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response CheckAdminCompany503JSONResponse) VisitCheckAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminCompanyRequestObject struct {
+	Source AdminSourceKey `json:"source"`
+	Board  AdminBoardId   `json:"board"`
+}
+
+type DisableAdminCompanyResponseObject interface {
+	VisitDisableAdminCompanyResponse(w http.ResponseWriter) error
+}
+
+type DisableAdminCompany200JSONResponse AdminCompany
+
+func (response DisableAdminCompany200JSONResponse) VisitDisableAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminCompany401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DisableAdminCompany401JSONResponse) VisitDisableAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminCompany403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DisableAdminCompany403JSONResponse) VisitDisableAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminCompany404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DisableAdminCompany404JSONResponse) VisitDisableAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminCompany422JSONResponse Error
+
+func (response DisableAdminCompany422JSONResponse) VisitDisableAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminCompany429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response DisableAdminCompany429JSONResponse) VisitDisableAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminCompany500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response DisableAdminCompany500JSONResponse) VisitDisableAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminCompany503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response DisableAdminCompany503JSONResponse) VisitDisableAdminCompanyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6429,6 +7663,149 @@ func (response ListAdminSources429JSONResponse) VisitListAdminSourcesResponse(w 
 type ListAdminSources503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response ListAdminSources503JSONResponse) VisitListAdminSourcesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminSourceEnabledRequestObject struct {
+	Source AdminSourceKey `json:"source"`
+	Body   *SetAdminSourceEnabledJSONRequestBody
+}
+
+type SetAdminSourceEnabledResponseObject interface {
+	VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error
+}
+
+type SetAdminSourceEnabled200JSONResponse AdminSourceStatus
+
+func (response SetAdminSourceEnabled200JSONResponse) VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminSourceEnabled400JSONResponse Error
+
+func (response SetAdminSourceEnabled400JSONResponse) VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminSourceEnabled401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetAdminSourceEnabled401JSONResponse) VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminSourceEnabled403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SetAdminSourceEnabled403JSONResponse) VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminSourceEnabled404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetAdminSourceEnabled404JSONResponse) VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminSourceEnabled422JSONResponse Error
+
+func (response SetAdminSourceEnabled422JSONResponse) VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminSourceEnabled429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response SetAdminSourceEnabled429JSONResponse) VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminSourceEnabled503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response SetAdminSourceEnabled503JSONResponse) VisitSetAdminSourceEnabledResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -12719,6 +14096,24 @@ type StrictServerInterface interface {
 	// GetHealth Liveness only.
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListAdminCompanies Every ATS company the service knows of (curated in the data repo, added by an admin, or discovered) with its status, last answer and job counts, the tiles and the number of pending changes (v1-41, F11). Admins only; every call writes admin_audit (`companies.view`). It stays open while the service is paused.
+	// (GET /v1/admin/companies)
+	ListAdminCompanies(ctx context.Context, request ListAdminCompaniesRequestObject) (ListAdminCompaniesResponseObject, error)
+	// AddAdminCompany Add a company as a pending change: its name, an ATS with a fixed host (Greenhouse, Lever, Ashby or Gem) and its board id, which is only ever a path segment on that ATS's configured host. A Teamtailor or Workday target is refused (`host_site`). Writes admin_audit (`company.add`) in the same transaction; a refusal writes none. Refused while the service is paused.
+	// (POST /v1/admin/companies)
+	AddAdminCompany(ctx context.Context, request AddAdminCompanyRequestObject) (AddAdminCompanyResponseObject, error)
+	// ExportAdminCompanies The pending changes as a YAML file for the data repo (`schemas/admin_export.v1.json`), as a download named `techlatam-pending-<YYYY-MM-DD>.yaml`. Admins only; every call writes admin_audit (`companies.export`). It stays open while the service is paused.
+	// (GET /v1/admin/companies/export)
+	ExportAdminCompanies(ctx context.Context, request ExportAdminCompaniesRequestObject) (ExportAdminCompaniesResponseObject, error)
+	// ActivateAdminCompany Make a known company active (a discovered one, or a disabled one) as a pending change. A target the data does not enable on a site whose company ids are hosts is refused (`host_site`). Writes admin_audit (`company.activate`) in the same transaction; a refusal writes none. Refused while the service is paused.
+	// (POST /v1/admin/companies/{source}/{board}/activate)
+	ActivateAdminCompany(ctx context.Context, request ActivateAdminCompanyRequestObject) (ActivateAdminCompanyResponseObject, error)
+	// CheckAdminCompany Fetch one enabled company now (AGENTS.md exception 7: the one ingest function, payload the source key and the board id, both validated against the configured set and the companies table). The target must be an enabled target of the set with the admin's pending changes applied, its source must not be running, and the wait since the last Check of this company (`admin.source_rerun_cooldown_hours`) must be over. Returns at once; the run begins within the hour at most. Writes admin_audit (`company.check`) only for a Check that started. Refused while the service is paused.
+	// (POST /v1/admin/companies/{source}/{board}/check)
+	CheckAdminCompany(ctx context.Context, request CheckAdminCompanyRequestObject) (CheckAdminCompanyResponseObject, error)
+	// DisableAdminCompany Switch a known company off as a pending change; it works for every ATS, except a company that matches several entries of the data repo (`multi_match`). Writes admin_audit (`company.disable`) in the same transaction; a refusal writes none. Refused while the service is paused.
+	// (POST /v1/admin/companies/{source}/{board}/disable)
+	DisableAdminCompany(ctx context.Context, request DisableAdminCompanyRequestObject) (DisableAdminCompanyResponseObject, error)
 	// GetAdminMetrics Every figure on the Admin overview: users, weekly activity, AI budget, AWS spend, service rating, job reports, parse unknowns, review queue, source runs and two 30-day series. Aggregates only: no email, job text or review text. Admins only; every call writes admin_audit (`metrics.view`). It stays open while the service is paused.
 	// (GET /v1/admin/metrics)
 	GetAdminMetrics(ctx context.Context, request GetAdminMetricsRequestObject) (GetAdminMetricsResponseObject, error)
@@ -12749,6 +14144,9 @@ type StrictServerInterface interface {
 	// ListAdminSources Every configured source with its last run and when a manual re-run is next allowed. Admins only; every call writes admin_audit (`sources.view`). It stays open while the service is paused (the read-only twin of the metrics view).
 	// (GET /v1/admin/sources)
 	ListAdminSources(ctx context.Context, request ListAdminSourcesRequestObject) (ListAdminSourcesResponseObject, error)
+	// SetAdminSourceEnabled Switch one configured source on or off as a pending change (v1-41, F11): the data repo stays the source of record, and the next run reads the source as the change says until the data repo holds it. Switching on a source whose company ids are hosts (Teamtailor, Workday) that the data disables is refused (`host_site`): no admin action may add a host to the fetch allowlist. Answers with the source's row as `GET /v1/admin/sources` shows it. Writes admin_audit (`source.enable` or `source.disable`) in the same transaction; a refusal writes none. Refused while the service is paused.
+	// (PUT /v1/admin/sources/{source}/enabled)
+	SetAdminSourceEnabled(ctx context.Context, request SetAdminSourceEnabledRequestObject) (SetAdminSourceEnabledResponseObject, error)
 	// GetAdminSourceFailures The failed boards or companies of one source's latest run (kind, HTTP status and time of each; at most 50 and the count of the rest). Admins only and read-only; every call writes admin_audit (`sources.failures_view`). It stays open while the service is paused. The source must be in the active settings set.
 	// (GET /v1/admin/sources/{source}/failures)
 	GetAdminSourceFailures(ctx context.Context, request GetAdminSourceFailuresRequestObject) (GetAdminSourceFailuresResponseObject, error)
@@ -13005,6 +14403,166 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminCompanies operation middleware
+func (sh *strictHandler) ListAdminCompanies(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminCompaniesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminCompanies(ctx, request.(ListAdminCompaniesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminCompanies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminCompaniesResponseObject); ok {
+		if err := validResponse.VisitListAdminCompaniesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddAdminCompany operation middleware
+func (sh *strictHandler) AddAdminCompany(w http.ResponseWriter, r *http.Request) {
+	var request AddAdminCompanyRequestObject
+
+	var body AddAdminCompanyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddAdminCompany(ctx, request.(AddAdminCompanyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddAdminCompany")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddAdminCompanyResponseObject); ok {
+		if err := validResponse.VisitAddAdminCompanyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportAdminCompanies operation middleware
+func (sh *strictHandler) ExportAdminCompanies(w http.ResponseWriter, r *http.Request) {
+	var request ExportAdminCompaniesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportAdminCompanies(ctx, request.(ExportAdminCompaniesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportAdminCompanies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportAdminCompaniesResponseObject); ok {
+		if err := validResponse.VisitExportAdminCompaniesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ActivateAdminCompany operation middleware
+func (sh *strictHandler) ActivateAdminCompany(w http.ResponseWriter, r *http.Request, source AdminSourceKey, board AdminBoardId) {
+	var request ActivateAdminCompanyRequestObject
+
+	request.Source = source
+	request.Board = board
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ActivateAdminCompany(ctx, request.(ActivateAdminCompanyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ActivateAdminCompany")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ActivateAdminCompanyResponseObject); ok {
+		if err := validResponse.VisitActivateAdminCompanyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckAdminCompany operation middleware
+func (sh *strictHandler) CheckAdminCompany(w http.ResponseWriter, r *http.Request, source AdminSourceKey, board AdminBoardId) {
+	var request CheckAdminCompanyRequestObject
+
+	request.Source = source
+	request.Board = board
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckAdminCompany(ctx, request.(CheckAdminCompanyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckAdminCompany")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckAdminCompanyResponseObject); ok {
+		if err := validResponse.VisitCheckAdminCompanyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableAdminCompany operation middleware
+func (sh *strictHandler) DisableAdminCompany(w http.ResponseWriter, r *http.Request, source AdminSourceKey, board AdminBoardId) {
+	var request DisableAdminCompanyRequestObject
+
+	request.Source = source
+	request.Board = board
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisableAdminCompany(ctx, request.(DisableAdminCompanyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableAdminCompany")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableAdminCompanyResponseObject); ok {
+		if err := validResponse.VisitDisableAdminCompanyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -13270,6 +14828,39 @@ func (sh *strictHandler) ListAdminSources(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAdminSourcesResponseObject); ok {
 		if err := validResponse.VisitListAdminSourcesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAdminSourceEnabled operation middleware
+func (sh *strictHandler) SetAdminSourceEnabled(w http.ResponseWriter, r *http.Request, source AdminSourceKey) {
+	var request SetAdminSourceEnabledRequestObject
+
+	request.Source = source
+
+	var body SetAdminSourceEnabledJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetAdminSourceEnabled(ctx, request.(SetAdminSourceEnabledRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAdminSourceEnabled")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAdminSourceEnabledResponseObject); ok {
+		if err := validResponse.VisitSetAdminSourceEnabledResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

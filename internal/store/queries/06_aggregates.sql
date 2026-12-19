@@ -6,6 +6,8 @@ SELECT date, country, stats_json
 FROM country_stats
 WHERE date = $1 AND country = $2;
 
+-- v1-41 (F2): off_sources and off_companies ('source/board') are what an admin switched off or disabled and the data
+-- repo does not hold yet; their jobs are left out of every public count at once.
 -- Coverage page (PRD F9). Every query carries the visibility predicate
 -- literally (visibility_test.go scans for it) and never reads added_jobs (F18).
 
@@ -17,6 +19,8 @@ FROM jobs j
 JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
   AND c.status = 'active'
+  AND NOT (j.source = ANY(sqlc.arg('off_sources')::text[]))
+  AND NOT (coalesce(c.source || '/' || c.board, '') = ANY(sqlc.arg('off_companies')::text[]))
 GROUP BY c.name
 ORDER BY open_jobs DESC, c.name;
 
@@ -28,6 +32,8 @@ FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
   AND (c.status = 'active' OR j.source = ANY(sqlc.arg('board_keys')::text[]))
+  AND NOT (j.source = ANY(sqlc.arg('off_sources')::text[]))
+  AND NOT (coalesce(c.source || '/' || c.board, '') = ANY(sqlc.arg('off_companies')::text[]))
 GROUP BY j.source
 ORDER BY open_jobs DESC, j.source;
 
@@ -37,7 +43,9 @@ SELECT count(*)
 FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
-  AND (c.status = 'active' OR j.source = ANY(sqlc.arg('board_keys')::text[]));
+  AND (c.status = 'active' OR j.source = ANY(sqlc.arg('board_keys')::text[]))
+  AND NOT (j.source = ANY(sqlc.arg('off_sources')::text[]))
+  AND NOT (coalesce(c.source || '/' || c.board, '') = ANY(sqlc.arg('off_companies')::text[]));
 
 -- name: ListCountryStatsJobs :many
 -- Country pages (PRD F19): one row per job counted on the Coverage page (its
@@ -50,4 +58,6 @@ JOIN job_features jf ON jf.job_id = j.id
 LEFT JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
   AND (c.status = 'active' OR j.source = ANY(sqlc.arg('board_keys')::text[]))
+  AND NOT (j.source = ANY(sqlc.arg('off_sources')::text[]))
+  AND NOT (coalesce(c.source || '/' || c.board, '') = ANY(sqlc.arg('off_companies')::text[]))
   AND jf.eligibility_json ->> 'status' = 'eligible';

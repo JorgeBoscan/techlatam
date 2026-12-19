@@ -1,15 +1,15 @@
 import { assertSupportedLocale } from "@/i18n/locales";
 
-import { AdminSourcesTab } from "./admin-sources-tab";
+import { AdminCompanies } from "./admin-companies";
 
 /**
- * Admin Sources (v1-21): each source's last run and a Re-run button. No render draws this tab; it is built from
- * `docs/design/pages/Admin.dc.html` and `AdminUsers.dc.html` (docs/design/checklists/AdminSources.md). Admins only,
- * behind the second factor of the admin layout; the API enforces both.
+ * Admin "Companies and sources" (v1-41; it replaces the v1-21 Sources tab at the same route). Built from
+ * `docs/design/pages/AdminCompanies.dc.html` (docs/design/checklists/AdminCompanies.md). Admins only, behind the second
+ * factor of the admin layout; the API enforces both.
  */
-export default async function AdminSourcesPage({
+export default async function AdminCompaniesPage({
   params,
 }: Readonly<{ params: Promise<{ locale: string }> }>): Promise<React.ReactElement> {
   const { locale: rawLocale } = await params;
-  return <AdminSourcesTab locale={assertSupportedLocale(rawLocale)} />;
+  return <AdminCompanies locale={assertSupportedLocale(rawLocale)} />;
 }

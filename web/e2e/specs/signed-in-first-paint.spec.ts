@@ -153,7 +153,7 @@ for (const [path, title] of [
     expect(r.first?.mainText).toContain("Loading…");
     const keys = r.boxes.map(([key]) => key);
     expect(keys, "the header's logo").toContain("header:techlatam home");
-    if (path.endsWith("admin")) expect(keys, "the admin menu").toContain("Admin:Sources");
+    if (path.endsWith("admin")) expect(keys, "the admin menu").toContain("Admin:Companies and sources");
     if (testInfo.project.name === "phone") expect(keys, "the phone tab bar").toContain("Primary:Today");
     expect(movedControls(r.boxes), "controls that moved while the session loaded and answered").toEqual([]);
     // The settled page shows its own content after the session answers.

@@ -10,23 +10,23 @@ import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 import { MOCK_ADMIN_SOURCES_KEY } from "@/lib/api-mock/admin";
 import type { AdminSources } from "@/lib/queries/admin";
 
-import { AdminSourcesTab } from "./admin-sources-tab";
+import { AdminCompanies } from "./admin-companies";
 
 const RERUN = "/v1/admin/sources/{source}/rerun";
 const LIST = "/v1/admin/sources";
 /** The client before any spy, so a test can refuse one route and pass the rest through. */
 const real = apiClient.request.bind(apiClient) as (...args: unknown[]) => Promise<unknown>;
 
-function renderTab() {
+function renderPage() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <AdminSourcesTab locale="en" />
+      <AdminCompanies locale="en" />
     </QueryClientProvider>,
   );
 }
 
 async function table(): Promise<HTMLElement> {
-  return screen.findByRole("table", { name: "Sources" });
+  return screen.findByRole("table", { name: "Job boards" });
 }
 
 /** The table row of a source, by the name in its first cell. */
@@ -51,7 +51,7 @@ function conflict(reason: string, next: string | null = null): ApiError {
 }
 
 async function openDialogFor(name: string): Promise<HTMLElement> {
-  renderTab();
+  renderPage();
   const user = userEvent.setup();
   await user.click(within(await table()).getByRole("button", { name: `Re-run ${name}` }));
   return screen.getByRole("dialog");
@@ -65,9 +65,9 @@ beforeEach(() => {
   setMockRole("admin");
 });
 
-describe("AdminSourcesTab, list", () => {
+describe("Job boards card, list", () => {
   it("shows one row per configured source, in key order, with the Overview's chips", async () => {
-    renderTab();
+    renderPage();
     const rows = within(await table()).getAllByRole("row");
     expect(rows).toHaveLength(5); // header + four sources
     expect(rows.map((row) => within(row).queryAllByRole("cell")[0]?.textContent).slice(1)).toEqual([
@@ -81,14 +81,14 @@ describe("AdminSourcesTab, list", () => {
   });
 
   it("disables the cooling-down row's button and says how long is left", async () => {
-    renderTab();
+    renderPage();
     const button = within(await table()).getByRole("button", { name: /Ashby: Available in 4 h/ });
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.textContent).toBe("Available in 4 h");
   });
 
   it("shows Never and no chip or wait for a source that never ran", async () => {
-    renderTab();
+    renderPage();
     const lever = await rowOf("Lever");
     expect(within(lever).getByText("Never")).toBeTruthy();
     expect(within(lever).getByRole("button", { name: "Re-run Lever" })).toBeTruthy();
@@ -96,7 +96,7 @@ describe("AdminSourcesTab, list", () => {
   });
 
   it("says the rule under the list", async () => {
-    renderTab();
+    renderPage();
     await table();
     expect(screen.getByText("Manual re-runs: one per source every 6 h.")).toBeTruthy();
   });
@@ -114,7 +114,7 @@ describe("AdminSourcesTab, list", () => {
     vi.spyOn(apiClient, "request").mockImplementation((path: string, ...args: unknown[]) =>
       path === LIST ? Promise.resolve(edited) : real(path, ...args),
     );
-    renderTab();
+    renderPage();
     await table();
     const ashby = await rowOf("Ashby");
     expect(within(ashby).getByText("Disabled")).toBeTruthy();
@@ -127,17 +127,17 @@ describe("AdminSourcesTab, list", () => {
     expect(screen.getByText("Manual re-runs have no wait.")).toBeTruthy();
   });
 
-  it("marks Sources as the current page, third in the admin menu", async () => {
-    renderTab();
+  it("marks Companies and sources as the current page, third in the admin menu", async () => {
+    renderPage();
     await table();
     const nav = screen.getByRole("navigation", { name: "Admin" });
     const links = within(nav).getAllByRole("link");
-    expect(links[2]?.textContent).toBe("Sources");
+    expect(links[2]?.textContent).toBe("Companies and sources");
     expect(links[2]?.getAttribute("aria-current")).toBe("page");
   });
 });
 
-describe("AdminSourcesTab, Re-run", () => {
+describe("Job boards card, Re-run", () => {
   it("asks first, names the source and the wait, and sends nothing on Cancel", async () => {
     const request = vi.spyOn(apiClient, "request");
     const dialog = await openDialogFor("Get on Board");
@@ -162,7 +162,9 @@ describe("AdminSourcesTab, Re-run", () => {
     expect(sent[0]?.[2]).toMatchObject({ params: { path: { source: "getonbrd" } } });
     await waitFor(() => {
       expect(
-        within(screen.getByRole("table")).getByRole("button", { name: /Get on Board: Available in 6 h/ }),
+        within(screen.getByRole("table", { name: "Job boards" })).getByRole("button", {
+          name: /Get on Board: Available in 6 h/,
+        }),
       ).toBeTruthy();
     });
   });
@@ -220,10 +222,10 @@ function scenario(name: string): void {
   window.sessionStorage.setItem(MOCK_ADMIN_SOURCES_KEY, name);
 }
 
-describe("AdminSourcesTab, re-run state (FR-001, FR-003)", () => {
+describe("Job boards card, re-run state (FR-001, FR-003)", () => {
   it("shows Starting from the server's own answer, with the wait and no Re-run button", async () => {
     scenario("starting");
-    renderTab();
+    renderPage();
     const ashby = await rowOf("Ashby");
     expect(within(ashby).getByText("Starting")).toBeTruthy();
     expect(within(ashby).queryByText("OK")).toBeNull();
@@ -236,7 +238,7 @@ describe("AdminSourcesTab, re-run state (FR-001, FR-003)", () => {
 
   it("shows Running while the source's run is unfinished", async () => {
     scenario("running");
-    renderTab();
+    renderPage();
     const ashby = await rowOf("Ashby");
     expect(within(ashby).getByText("Running", { selector: "span" })).toBeTruthy();
     expect(
@@ -248,7 +250,7 @@ describe("AdminSourcesTab, re-run state (FR-001, FR-003)", () => {
 
   it("shows Dropped with its line, and no live state", async () => {
     scenario("dropped");
-    renderTab();
+    renderPage();
     const ashby = await rowOf("Ashby");
     expect(within(ashby).getByText("Dropped")).toBeTruthy();
     expect(within(ashby).getByText("The queued run was not picked up in time. Try again.")).toBeTruthy();
@@ -259,20 +261,24 @@ describe("AdminSourcesTab, re-run state (FR-001, FR-003)", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
-      renderTab();
+      renderPage();
       await user.click(within(await table()).getByRole("button", { name: "Re-run Get on Board" }));
       await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Re-run" }));
       await waitFor(() => {
-        expect(within(screen.getByRole("table")).getByText("Starting")).toBeTruthy();
+        expect(within(screen.getByRole("table", { name: "Job boards" })).getByText("Starting")).toBeTruthy();
       });
       await vi.advanceTimersByTimeAsync(200); // the list read that follows the 202
       await vi.advanceTimersByTimeAsync(3500); // the first poll, past the mock's Starting
       await waitFor(() => {
-        expect(within(screen.getByRole("table")).getByText("Running", { selector: "span" })).toBeTruthy();
+        expect(
+          within(screen.getByRole("table", { name: "Job boards" })).getByText("Running", { selector: "span" }),
+        ).toBeTruthy();
       });
       await vi.advanceTimersByTimeAsync(10_000); // the next polls, past the mock's Running
       await waitFor(() => {
-        expect(within(screen.getByRole("table")).queryByText("Running", { selector: "span" })).toBeNull();
+        expect(
+          within(screen.getByRole("table", { name: "Job boards" })).queryByText("Running", { selector: "span" }),
+        ).toBeNull();
       });
       expect(within(await rowOf("Get on Board")).getByText("OK")).toBeTruthy();
     } finally {
@@ -281,10 +287,10 @@ describe("AdminSourcesTab, re-run state (FR-001, FR-003)", () => {
   });
 });
 
-describe("AdminSourcesTab, disabled sources (FR-007)", () => {
+describe("Job boards card, disabled sources (FR-007)", () => {
   it("shows Disabled and the note instead of the run status, and no Re-run button", async () => {
     scenario("disabled");
-    renderTab();
+    renderPage();
     const lever = await rowOf("Lever");
     expect(within(lever).getByText("Disabled")).toBeTruthy();
     expect(within(lever).getByText("Paused while the tenants' terms are reviewed.")).toBeTruthy();
@@ -298,10 +304,10 @@ describe("AdminSourcesTab, disabled sources (FR-007)", () => {
   });
 });
 
-describe("AdminSourcesTab, failure dialog (FR-006)", () => {
+describe("Job boards card, failure dialog (FR-006)", () => {
   it("makes Partial and Failed chips buttons and leaves OK and Running as plain chips", async () => {
     scenario("failures");
-    renderTab();
+    renderPage();
     const getonbrd = await rowOf("Get on Board");
     expect(within(getonbrd).getByRole("button", { name: "Failed: see the failures of Get on Board" })).toBeTruthy();
     const greenhouse = await rowOf("Greenhouse");
@@ -314,7 +320,7 @@ describe("AdminSourcesTab, failure dialog (FR-006)", () => {
 
   it("opens the dialog from the chip, lists the failures and gives focus back to the chip on Escape", async () => {
     scenario("failures");
-    renderTab();
+    renderPage();
     const chip = within(await rowOf("Greenhouse")).getByRole("button", { name: /Partial/ });
     const user = userEvent.setup();
     await user.click(chip);
@@ -330,7 +336,7 @@ describe("AdminSourcesTab, failure dialog (FR-006)", () => {
 
   it("a Partial run with no failed target names the jobs it lost and the tasks it never started", async () => {
     scenario("failures");
-    renderTab();
+    renderPage();
     const user = userEvent.setup();
     await user.click(within(await rowOf("Lever")).getByRole("button", { name: /Partial/ }));
     const dialog = await screen.findByRole("dialog");
@@ -340,19 +346,19 @@ describe("AdminSourcesTab, failure dialog (FR-006)", () => {
   });
 
   it("an OK chip is not a button", async () => {
-    renderTab();
+    renderPage();
     const ashby = await rowOf("Ashby");
     expect(within(ashby).getByText("OK")).toBeTruthy();
     expect(within(ashby).queryByRole("button", { name: /OK/ })).toBeNull();
   });
 });
 
-describe("AdminSourcesTab, focus (FR-011)", () => {
+describe("Job boards card, focus (FR-011)", () => {
   it("moves focus to the card heading when a poll replaces the row that held it", async () => {
     const client = new QueryClient();
     render(
       <QueryClientProvider client={client}>
-        <AdminSourcesTab locale="en" />
+        <AdminCompanies locale="en" />
       </QueryClientProvider>,
     );
     const rerun = within(await table()).getByRole("button", { name: "Re-run Lever" });
@@ -372,7 +378,7 @@ describe("AdminSourcesTab, focus (FR-011)", () => {
     await waitFor(() => {
       expect(rerun.isConnected).toBe(false);
     });
-    const heading = screen.getByRole("heading", { name: "Last ingestion run" });
+    const heading = screen.getByRole("heading", { name: "Job boards" });
     expect(document.activeElement).toBe(heading);
   });
 
@@ -380,7 +386,7 @@ describe("AdminSourcesTab, focus (FR-011)", () => {
     const client = new QueryClient();
     render(
       <QueryClientProvider client={client}>
-        <AdminSourcesTab locale="en" />
+        <AdminCompanies locale="en" />
       </QueryClientProvider>,
     );
     const rerun = within(await table()).getByRole("button", { name: "Re-run Lever" });
@@ -391,5 +397,85 @@ describe("AdminSourcesTab, focus (FR-011)", () => {
       client.setQueryData(["admin", "sources"], { ...data, generated_at: new Date().toISOString() });
     });
     expect(document.activeElement).toBe(rerun);
+  });
+});
+
+describe("Job boards card, switches", () => {
+  const ENABLED = "/v1/admin/sources/{source}/enabled";
+
+  it("every source has a real switch, on when the source is on, named for what it would do", async () => {
+    renderPage();
+    const switches = within(await table()).getAllByRole("switch");
+    expect(switches.map((s) => s.getAttribute("aria-label"))).toEqual([
+      "Turn Ashby off",
+      "Turn Get on Board off",
+      "Turn Greenhouse off",
+      "Turn Lever off",
+    ]);
+    expect(switches.every((s) => s.getAttribute("aria-checked") === "true")).toBe(true);
+  });
+
+  it("switching one off sends PUT …/enabled, reads both lists again, hides its Re-run and shows it Disabled", async () => {
+    const request = vi.spyOn(apiClient, "request");
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(within(await table()).getByRole("switch", { name: "Turn Lever off" }));
+    const sent = request.mock.calls.find(([path]) => path === ENABLED);
+    expect(sent?.[1]).toBe("put");
+    expect(sent?.[2]).toEqual({ params: { path: { source: "lever" } }, body: { enabled: false } });
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole("table", { name: "Job boards" })).getByRole("switch", { name: "Turn Lever on" }),
+      ).toBeTruthy();
+    });
+    const lever = await rowOf("Lever");
+    expect(within(lever).getByText("Disabled")).toBeTruthy();
+    expect(within(lever).queryByRole("button", { name: /Re-run/ })).toBeNull();
+    expect(request.mock.calls.filter(([path]) => path === "/v1/admin/companies").length).toBeGreaterThan(1);
+  });
+
+  it("a switch can be turned back on", async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(within(await table()).getByRole("switch", { name: "Turn Lever off" }));
+    await user.click(await within(await table()).findByRole("switch", { name: "Turn Lever on" }));
+    expect(await within(await table()).findByRole("switch", { name: "Turn Lever off" })).toBeTruthy();
+  });
+
+  it("a 422 host_site is said under the switch, and the switch stays where it was", async () => {
+    vi.spyOn(apiClient, "request").mockImplementation((path: string, ...rest: unknown[]) =>
+      path === ENABLED
+        ? Promise.reject(new ApiError(422, "host_site", "x", { error: { code: "host_site", message: "x" } }))
+        : real(path, ...rest),
+    );
+    renderPage();
+    await userEvent.setup().click(within(await table()).getByRole("switch", { name: "Turn Lever off" }));
+    const alert = await within(await rowOf("Lever")).findByRole("alert");
+    expect(alert.textContent).toBe(
+      "Lever is switched off in the data and its company ids are hosts, so it can only be switched on in the data repo.",
+    );
+    expect(within(await table()).getByRole("switch", { name: "Turn Lever off" })).toBeTruthy();
+  });
+
+  it("any other failure says the switch could not be changed", async () => {
+    vi.spyOn(apiClient, "request").mockImplementation((path: string, ...rest: unknown[]) =>
+      path === ENABLED ? Promise.reject(new ApiError(503, "unavailable", "x")) : real(path, ...rest),
+    );
+    renderPage();
+    await userEvent.setup().click(within(await table()).getByRole("switch", { name: "Turn Lever off" }));
+    expect((await within(await rowOf("Lever")).findByRole("alert")).textContent).toBe(
+      "The switch could not be changed. Try again in a few minutes.",
+    );
+  });
+
+  it("the intro line, the heading and a source disabled in the data with its note", async () => {
+    window.sessionStorage.setItem(MOCK_ADMIN_SOURCES_KEY, "disabled");
+    renderPage();
+    await table();
+    expect(screen.getByRole("heading", { name: "Job boards" })).toBeTruthy();
+    expect(screen.getByText("Switch each source on or off and see its last run.")).toBeTruthy();
+    const lever = await rowOf("Lever");
+    expect(within(lever).getByText("Paused while the tenants' terms are reviewed.")).toBeTruthy();
+    expect(within(lever).getByRole("switch").getAttribute("aria-checked")).toBe("false");
   });
 });

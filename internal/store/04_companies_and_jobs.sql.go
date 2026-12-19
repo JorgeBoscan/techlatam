@@ -218,10 +218,30 @@ func (q *Queries) ListOpenJobURLsBySource(ctx context.Context, arg ListOpenJobUR
 	return items, nil
 }
 
+const markCompanyFailed = `-- name: MarkCompanyFailed :exec
+UPDATE companies
+SET last_failed_at = $3,
+    fail_streak = fail_streak + 1
+WHERE source = $1 AND board = $2
+`
+
+type MarkCompanyFailedParams struct {
+	Source   string             `db:"source" json:"source"`
+	Board    string             `db:"board" json:"board"`
+	FailedAt pgtype.Timestamptz `db:"failed_at" json:"failed_at"`
+}
+
+// MarkCompanyFailed records that a run failed to fetch this company: one more run in a row (v1-41).
+func (q *Queries) MarkCompanyFailed(ctx context.Context, arg MarkCompanyFailedParams) error {
+	_, err := q.db.Exec(ctx, markCompanyFailed, arg.Source, arg.Board, arg.FailedAt)
+	return err
+}
+
 const markCompanyOK = `-- name: MarkCompanyOK :exec
 UPDATE companies
 SET status = 'active',
-    last_ok_at = $3
+    last_ok_at = $3,
+    fail_streak = 0
 WHERE source = $1 AND board = $2
 `
 

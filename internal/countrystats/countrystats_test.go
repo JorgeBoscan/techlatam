@@ -301,3 +301,85 @@ func TestSchema_TheWebsiteCopyIsIdentical(t *testing.T) {
 		t.Fatal("schemas/countries.v1.json and web/schemas/countries.v1.json differ: copy one onto the other")
 	}
 }
+
+// A job board an admin switched off on the Companies page leaves the country counts at once, like the Coverage page.
+func TestBuild_ABoardSwitchedOffByAnAdminIsNotCounted(t *testing.T) {
+	pool := migratedPool(t)
+	ctx := context.Background()
+	s := seeder{t, pool}
+	acme := s.company("Acme", "active")
+	s.job(acme, eligible("remote", "MX"), features(0, false, "unknown"), 0, nil)
+
+	var board string
+	if err := pool.QueryRow(ctx, `INSERT INTO companies (id, name, source, board, status)
+		VALUES (gen_random_uuid(), 'Employer', 'getonbrd', 'employer', 'discovered')
+		RETURNING id::text`).Scan(&board); err != nil {
+		t.Fatal(err)
+	}
+	var job string
+	if err := pool.QueryRow(ctx, `INSERT INTO jobs (id, company_id, source, url)
+		VALUES (gen_random_uuid(), $1::uuid, 'getonbrd', 'https://jobs.example.test/board')
+		RETURNING id::text`, board).Scan(&job); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO job_features (job_id, eligibility_json, features_json, sources_json)
+		VALUES ($1::uuid, $2::jsonb, $3::jsonb, '[]')`,
+		job, eligible("remote", "MX"), features(0, false, "unknown")); err != nil {
+		t.Fatal(err)
+	}
+
+	mx := func() int {
+		f, err := countrystats.Build(ctx, store.New(pool), sampleSet(t), today)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.Countries[0].EligibleJobs
+	}
+
+	if got := mx(); got != 2 {
+		t.Fatalf("before the switch MX counts %d jobs, want 2 (the ATS job and the board's)", got)
+	}
+	if _, err := pool.Exec(
+		ctx,
+		`INSERT INTO source_overrides (source, enabled, updated_by) VALUES ('getonbrd', false, gen_random_uuid())`,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if got := mx(); got != 1 {
+		t.Errorf("after the switch MX counts %d jobs, want 1 (the board's job left)", got)
+	}
+}
+
+// An ATS source an admin switched off, or one company an admin disabled, leaves the country counts at once too.
+func TestBuild_AnATSSourceOrCompanySwitchedOffByAnAdminIsNotCounted(t *testing.T) {
+	for name, sql := range map[string]string{
+		"source": `INSERT INTO source_overrides (source, enabled, updated_by)
+			VALUES ('greenhouse', false, gen_random_uuid())`,
+		"company": `INSERT INTO company_overrides (source, board, enabled, updated_by)
+			VALUES ('greenhouse', 'Acme', false, gen_random_uuid())`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			pool := migratedPool(t)
+			ctx := context.Background()
+			s := seeder{t, pool}
+			s.job(s.company("Acme", "active"), eligible("remote", "MX"), features(0, false, "unknown"), 0, nil)
+
+			mx := func() int {
+				f, err := countrystats.Build(ctx, store.New(pool), sampleSet(t), today)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return f.Countries[0].EligibleJobs
+			}
+			if got := mx(); got != 1 {
+				t.Fatalf("before the change MX counts %d jobs, want 1", got)
+			}
+			if _, err := pool.Exec(ctx, sql); err != nil {
+				t.Fatal(err)
+			}
+			if got := mx(); got != 0 {
+				t.Errorf("after the change MX counts %d jobs, want 0", got)
+			}
+		})
+	}
+}

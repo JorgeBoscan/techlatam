@@ -105,7 +105,7 @@ test("a new sign-in types a code and reaches the overview", async ({ page }, inf
 // v1-29 FR-005: the prompt stands in for the page at the URL, so the admin menu marks that page as current.
 for (const { path, link } of [
   { path: "/en/admin", link: "Overview" },
-  { path: "/en/admin/sources", link: "Sources" },
+  { path: "/en/admin/sources", link: "Companies and sources" },
 ]) {
   test(`the code prompt at ${path} marks "${link}" as the current admin page`, async ({ page }) => {
     await startAs(page, "required");

@@ -132,6 +132,20 @@ type Company struct {
 	DiscoveredVia pgtype.Text        `db:"discovered_via" json:"discovered_via"`
 	Note          pgtype.Text        `db:"note" json:"note"`
 	LastOkAt      pgtype.Timestamptz `db:"last_ok_at" json:"last_ok_at"`
+	// Runs in a row that failed to fetch this company; 0 after a successful fetch.
+	FailStreak int32 `db:"fail_streak" json:"fail_streak"`
+	// When a run last failed to fetch this company.
+	LastFailedAt pgtype.Timestamptz `db:"last_failed_at" json:"last_failed_at"`
+}
+
+// Pending admin change to one company target (source, board): enable, disable or add. Deleted once the data repo matches.
+type CompanyOverride struct {
+	Source    string             `db:"source" json:"source"`
+	Board     string             `db:"board" json:"board"`
+	Name      pgtype.Text        `db:"name" json:"name"`
+	Enabled   bool               `db:"enabled" json:"enabled"`
+	UpdatedBy pgtype.UUID        `db:"updated_by" json:"updated_by"`
+	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 // Append-only history; the latest row per (user_id, purpose) is the current state. Withdrawal is a new row with granted = false — this table is never UPDATEd by the application role.
@@ -382,6 +396,14 @@ type SkillRelation struct {
 	A      string         `db:"a" json:"a"`
 	B      string         `db:"b" json:"b"`
 	Weight pgtype.Numeric `db:"weight" json:"weight"`
+}
+
+// Pending admin change to one job site: switched on or off. Deleted once the data repo matches.
+type SourceOverride struct {
+	Source    string             `db:"source" json:"source"`
+	Enabled   bool               `db:"enabled" json:"enabled"`
+	UpdatedBy pgtype.UUID        `db:"updated_by" json:"updated_by"`
+	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 // One row per source (ARCHITECTURE §6.2): its last run, outcome, failure text and counts, so a run can resume and a decaying source is visible without reading logs. Four rows in steady state.

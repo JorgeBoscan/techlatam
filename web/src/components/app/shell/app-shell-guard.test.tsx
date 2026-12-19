@@ -124,8 +124,8 @@ describe("AppShell's signed-in guard (T062)", () => {
     route.pathname = "/en/admin/sources";
     renderWithSession({ session: undefined, isLoading: true, error: undefined, signOut: vi.fn() });
     const menu = screen.getByRole("navigation", { name: "Admin" });
-    expect(within(menu).getByRole("link", { name: "Sources" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sources");
+    expect(within(menu).getByRole("link", { name: "Companies and sources" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Companies and sources");
     expect(screen.getByRole("status").textContent).toBe("Loading…");
     expect(screen.queryByText("page content")).toBeNull();
   });

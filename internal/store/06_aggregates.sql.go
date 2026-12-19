@@ -18,21 +18,30 @@ FROM jobs j
 JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
   AND c.status = 'active'
+  AND NOT (j.source = ANY($1::text[]))
+  AND NOT (coalesce(c.source || '/' || c.board, '') = ANY($2::text[]))
 GROUP BY c.name
 ORDER BY open_jobs DESC, c.name
 `
+
+type CountCoverageByCompanyParams struct {
+	OffSources   []string `db:"off_sources" json:"off_sources"`
+	OffCompanies []string `db:"off_companies" json:"off_companies"`
+}
 
 type CountCoverageByCompanyRow struct {
 	Name     string `db:"name" json:"name"`
 	OpenJobs int64  `db:"open_jobs" json:"open_jobs"`
 }
 
+// v1-41 (F2): off_sources and off_companies ('source/board') are what an admin switched off or disabled and the data
+// repo does not hold yet; their jobs are left out of every public count at once.
 // Coverage page (PRD F9). Every query carries the visibility predicate
 // literally (visibility_test.go scans for it) and never reads added_jobs (F18).
 // Active companies only. Two active companies with one name merge into one
 // row: acceptable for a public count of open jobs.
-func (q *Queries) CountCoverageByCompany(ctx context.Context) ([]CountCoverageByCompanyRow, error) {
-	rows, err := q.db.Query(ctx, countCoverageByCompany)
+func (q *Queries) CountCoverageByCompany(ctx context.Context, arg CountCoverageByCompanyParams) ([]CountCoverageByCompanyRow, error) {
+	rows, err := q.db.Query(ctx, countCoverageByCompany, arg.OffSources, arg.OffCompanies)
 	if err != nil {
 		return nil, err
 	}
@@ -57,9 +66,17 @@ FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
   AND (c.status = 'active' OR j.source = ANY($1::text[]))
+  AND NOT (j.source = ANY($2::text[]))
+  AND NOT (coalesce(c.source || '/' || c.board, '') = ANY($3::text[]))
 GROUP BY j.source
 ORDER BY open_jobs DESC, j.source
 `
+
+type CountCoverageBySourceParams struct {
+	BoardKeys    []string `db:"board_keys" json:"board_keys"`
+	OffSources   []string `db:"off_sources" json:"off_sources"`
+	OffCompanies []string `db:"off_companies" json:"off_companies"`
+}
 
 type CountCoverageBySourceRow struct {
 	Source   string `db:"source" json:"source"`
@@ -68,8 +85,8 @@ type CountCoverageBySourceRow struct {
 
 // Every source (ATS site or board) with a job counted in the total, so the
 // rows sum to it. A job under an ATS source is also counted under its company.
-func (q *Queries) CountCoverageBySource(ctx context.Context, boardKeys []string) ([]CountCoverageBySourceRow, error) {
-	rows, err := q.db.Query(ctx, countCoverageBySource, boardKeys)
+func (q *Queries) CountCoverageBySource(ctx context.Context, arg CountCoverageBySourceParams) ([]CountCoverageBySourceRow, error) {
+	rows, err := q.db.Query(ctx, countCoverageBySource, arg.BoardKeys, arg.OffSources, arg.OffCompanies)
 	if err != nil {
 		return nil, err
 	}
@@ -94,11 +111,19 @@ FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
   AND (c.status = 'active' OR j.source = ANY($1::text[]))
+  AND NOT (j.source = ANY($2::text[]))
+  AND NOT (coalesce(c.source || '/' || c.board, '') = ANY($3::text[]))
 `
 
+type CountCoverageTotalParams struct {
+	BoardKeys    []string `db:"board_keys" json:"board_keys"`
+	OffSources   []string `db:"off_sources" json:"off_sources"`
+	OffCompanies []string `db:"off_companies" json:"off_companies"`
+}
+
 // Each job once: its company is active, or its source is an enabled board.
-func (q *Queries) CountCoverageTotal(ctx context.Context, boardKeys []string) (int64, error) {
-	row := q.db.QueryRow(ctx, countCoverageTotal, boardKeys)
+func (q *Queries) CountCoverageTotal(ctx context.Context, arg CountCoverageTotalParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countCoverageTotal, arg.BoardKeys, arg.OffSources, arg.OffCompanies)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -132,8 +157,16 @@ JOIN job_features jf ON jf.job_id = j.id
 LEFT JOIN companies c ON c.id = j.company_id
 WHERE j.status = 'open' AND j.missed_runs = 0 AND j.skip_reason IS NULL
   AND (c.status = 'active' OR j.source = ANY($1::text[]))
+  AND NOT (j.source = ANY($2::text[]))
+  AND NOT (coalesce(c.source || '/' || c.board, '') = ANY($3::text[]))
   AND jf.eligibility_json ->> 'status' = 'eligible'
 `
+
+type ListCountryStatsJobsParams struct {
+	BoardKeys    []string `db:"board_keys" json:"board_keys"`
+	OffSources   []string `db:"off_sources" json:"off_sources"`
+	OffCompanies []string `db:"off_companies" json:"off_companies"`
+}
 
 type ListCountryStatsJobsRow struct {
 	Company         pgtype.Text `db:"company" json:"company"`
@@ -145,8 +178,8 @@ type ListCountryStatsJobsRow struct {
 // company is active, or its source is an enabled board) whose eligibility is
 // `eligible`. Only what the aggregates need: the company name, the eligibility
 // and the parsed features; never a title, summary or link.
-func (q *Queries) ListCountryStatsJobs(ctx context.Context, boardKeys []string) ([]ListCountryStatsJobsRow, error) {
-	rows, err := q.db.Query(ctx, listCountryStatsJobs, boardKeys)
+func (q *Queries) ListCountryStatsJobs(ctx context.Context, arg ListCountryStatsJobsParams) ([]ListCountryStatsJobsRow, error) {
+	rows, err := q.db.Query(ctx, listCountryStatsJobs, arg.BoardKeys, arg.OffSources, arg.OffCompanies)
 	if err != nil {
 		return nil, err
 	}

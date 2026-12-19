@@ -110,7 +110,7 @@ export function LastRunTime({
   return (
     <>
       <span className="whitespace-nowrap min-[641px]:hidden">{formatDate(locale, new Date(at), SHORT)}</span>
-      <span className="hidden min-[641px]:inline">{lastRun(locale, at, now)}</span>
+      <span className="hidden whitespace-nowrap min-[641px]:inline">{lastRun(locale, at, now)}</span>
     </>
   );
 }

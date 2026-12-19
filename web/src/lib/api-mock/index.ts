@@ -19,6 +19,7 @@ import {
   resetMockAdminSources,
   resetMockAdminUsers,
 } from "@/lib/api-mock/admin";
+import { adminCompaniesRoutes, resetMockAdminCompanies } from "@/lib/api-mock/admin-companies";
 import { aiRunRoutes, resetMockAiRun } from "@/lib/api-mock/ai-run";
 import { logMockRequest } from "@/lib/api-mock/ai-run-request-log";
 import { isE2eFlag, sessionDelayMs } from "@/lib/api-mock/e2e-flags";
@@ -75,6 +76,7 @@ export function resetMockState(): void {
   resetMockStore();
   resetMockAdminUsers();
   resetMockAdminSources();
+  resetMockAdminCompanies();
   resetMockAiRun();
   resetMockReviews();
   resetMockPause();
@@ -439,6 +441,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "POST /v1/jobs/{id}/reports": (init) => handleCreateReport(requirePathId(init), init?.body as CreateReportBody),
   "GET /v1/admin/reports": (init) => handleListAdminReports(init?.params?.query),
   ...aiRunRoutes,
+  ...adminCompaniesRoutes,
   ...pauseRoutes,
   ...reviewRoutes,
   ...secondFactorRoutes,

@@ -32,6 +32,8 @@ var wantAllowed = map[string]bool{
 	"GET /v1/admin/metrics":                   true,
 	"GET /v1/admin/sources":                   true,
 	"GET /v1/admin/sources/{source}/failures": true,
+	"GET /v1/admin/companies":                 true,
+	"GET /v1/admin/companies/export":          true,
 	"GET /v1/admin/users":                     true,
 	"GET /v1/admin/users/suggest":             true,
 	"POST /v1/admin/users/{id}/ban":           true,
