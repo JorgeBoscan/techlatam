@@ -55,12 +55,19 @@ useDefault = true
 # EXPIRES 2027-06-05, same rule: re-run gitleaks and delete what no longer fires.
 #   GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ  internal/auth/totp/totp_test.go: base32 of the RFC 6238 test
 #                        secret "12345678901234567890" (v1-15 TestURI). EXPIRES 2027-12-15, same rule.
+#   tl.e2eCompaniesFail  web/src/lib/api-mock/admin-companies.ts (MOCK_COMPANIES_FAIL_KEY) and
+#                        web/e2e/design/rows/admin-companies.ts (FAIL_KEY): rule `generic-api-key`
+#                        fires on a constant whose NAME contains "KEY"; the value is the name of the
+#                        localStorage entry the e2e build reads to make the next mocked admin write
+#                        fail. It grants and authenticates nothing. Verified 2026-12-19 by reading
+#                        the value in the committed blob (v1-41). EXPIRES 2027-12-19, same rule.
 [allowlist]
-description = "spec-kitty decision slot name mistaken for a generic API key (see the comment above; expires 2027-06-03) and known fake test values (expires 2027-06-05)"
+description = "spec-kitty decision slot name mistaken for a generic API key (see the comment above; expires 2027-06-03) and known fake test values (expires 2027-06-05; tl.e2eCompaniesFail 2027-12-19)"
 regexes = [
   '''^plan\.i18n\.mechanism$''',
   '''^tok_SECRET_123$''',
   '''^tl_0123456789abcdef$''',
   '''^dev-admin$''',
   '''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''',
+  '''^tl\.e2eCompaniesFail$''',
 ]
