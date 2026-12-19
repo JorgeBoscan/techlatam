@@ -5,7 +5,7 @@ import { check, fail, sleep } from 'k6';
 import exec from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Rate } from 'k6/metrics';
-import { ADMIN_BEARER, API, USER_BEARER, api, json, mcpCall, shaped429, totp } from './lib.js';
+import { ADMIN_BEARER, API, MCP, USER_BEARER, api, json, mcpCall, shaped429, totp } from './lib.js';
 
 // The limits the server runs with; the volume of each limit scenario is its limit + 5.
 const num = (name, dflt) => parseInt(__ENV[name] || dflt, 10);
@@ -56,10 +56,13 @@ const rate = (rps, startTime, exec) => ({
 const MCP_RPS = 10;
 const MCP_SECONDS = 30;
 const MCP_LIST_LIMIT = 10;
-const POOL = Math.ceil(
-  Math.max(
-    (MCP_RPS * MCP_SECONDS) / (MCP_CALLS_PER_HOUR / 2),
-    (MCP_RPS * MCP_SECONDS * MCP_LIST_LIMIT) / (MCP_JOBS_PER_DAY / 2),
+const POOL = Math.max(
+  2, // the setup probe needs two tokens
+  Math.ceil(
+    Math.max(
+      (MCP_RPS * MCP_SECONDS) / (MCP_CALLS_PER_HOUR / 2),
+      (MCP_RPS * MCP_SECONDS * MCP_LIST_LIMIT) / (MCP_JOBS_PER_DAY / 2),
+    ),
   ),
 );
 // The two per-caller limit scenarios send a fixed volume that is well past the defaults (60 calls an hour, 120 calls a
@@ -138,11 +141,32 @@ function createToken(name) {
   return { id, token };
 }
 
+// The pool belongs to one user, so the MCP server's per-user limits (MCP_CALLS_PER_HOUR_PER_USER, MCP_JOBS_PER_DAY_PER_USER)
+// must be raised above the run's volume. Before any scenario, send one more call than the per-token hourly limit
+// (MCP_CALLS_PER_HOUR + 1, 61 with the defaults) over the first two pool tokens, so neither token reaches its own limit;
+// a server still at the default per-user limits answers the rate_limited tool error, and the run stops here, not
+// halfway through the throughput scenario. ponytail: a partial raise (above this count, below the run's volume) is not
+// caught; compare the printed limits with the volume in docs/LOAD.md if the throughput scenario fails anyway.
+function probePerUserLimits(pool) {
+  for (let i = 0; i <= MCP_CALLS_PER_HOUR; i++) {
+    const call = mcpCall(pool[i % 2].token, 'list_new_jobs', { limit: 1 });
+    if (shaped429.mcpRateLimited(call)) {
+      fail(
+        'the MCP server still has its default per-user limits: raise them and start again with ' +
+          '`make run-mcp MCP_CALLS_PER_HOUR_PER_USER=100000 MCP_JOBS_PER_DAY_PER_USER=1000000` (docs/LOAD.md, step 3)',
+      );
+    }
+    // Any other tool error (no profile yet, before set_profile) is fine: only the limiter's answer matters here.
+    if (call.res.status !== 200) fail(`the MCP probe call answered ${call.res.status}: is the MCP server up at ${MCP}?`);
+  }
+}
+
 export function setup() {
   const stamp = Date.now();
   // pool: the throughput scenario's tokens; limit: the one per_token_mcp spends.
   const pool = Array.from({ length: POOL }, (_, i) => createToken(`k6-load-${stamp}-${i}`));
   const limit = createToken(`k6-load-${stamp}-limit`);
+  probePerUserLimits(pool);
   const { token } = pool[0];
 
   const profile = {

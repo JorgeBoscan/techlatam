@@ -79,7 +79,7 @@ const row: ScreenRow = {
       name: "menuOpen",
       prepare: async (page: Page): Promise<void> => {
         skipWhen((page.viewportSize()?.width ?? 0) <= 640, "the header menus are desktop only; the phone has a drawer");
-        await page.locator('button[aria-haspopup="menu"]').first().click();
+        await page.locator("[data-account-menu]").first().click();
         await expect(page.getByRole("menu")).toBeVisible();
       },
     },

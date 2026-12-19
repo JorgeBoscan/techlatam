@@ -26,6 +26,10 @@ const sharedFixtureEnvExtraBaz = "FOO=real\nBAR=real\nBAZ=real\n" // .env has an
 // adminKey is a fake 32-byte key: 32 zero bytes in base64.
 const adminKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
+// fakeAdminTOTPKey is the one value the guard below lets through: the local-only admin second-factor key in
+// .env.example (the base64 of 32 letters "a"), so a fresh checkout runs the API (v1-40). A real key still fails it.
+const fakeAdminTOTPKey = "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE="
+
 const (
 	fakePoolID   = "us-east-2_AbC123"
 	fakeClientID = "exampleclientid"
@@ -373,6 +377,10 @@ func TestEnvExample_ParsesAndHasOnlyFakeValues(t *testing.T) {
 			continue
 		}
 		value := strings.TrimSpace(strings.SplitN(line, "=", 2)[1])
+		if strings.HasPrefix(line, "ADMIN_TOTP_KEY=") && value == fakeAdminTOTPKey {
+			continue
+		}
+
 		if suspiciousKey.MatchString(value) {
 			t.Errorf("value %q in .env.example looks like a real credential, not a fake one", value)
 		}

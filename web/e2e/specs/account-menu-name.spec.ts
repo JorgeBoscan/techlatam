@@ -17,7 +17,7 @@ const NAV = new Map<(typeof LOCALES)[number], string>([
   ["pt", pt.account.menuLabel],
 ]);
 const HINT = JSON.stringify({ signedIn: true, initial: "U", role: "user" });
-const BUTTON = 'header.tl-when-in button[aria-haspopup="menu"]';
+const BUTTON = "header.tl-when-in [data-account-menu]";
 
 /** The purpose half of the name, from the locale file (never a hardcoded string). */
 function menuLabel(locale: (typeof LOCALES)[number]): string {

@@ -208,3 +208,15 @@ html[data-initial] .tl-avatar-icon {
 html[data-initial] .tl-avatar-sep:empty::before {
   content: " — ";
 }
+
+/* The paused banner (PausedBanner) is pinned at the top and writes its height in --tl-banner-h, and the header's in
+   --tl-header-h, on <html> while it shows. An in-page anchor keeps its own scroll-mt-[84px] under the header, so the
+   page only adds the banner; a focused control gets the header's height as well, only while the variable is set (the
+   attribute selector), so an unpaused page scrolls exactly as before. */
+html {
+  scroll-padding-top: var(--tl-banner-h, 0);
+}
+
+html[style*="--tl-header-h"] :focus-visible {
+  scroll-margin-top: var(--tl-header-h);
+}

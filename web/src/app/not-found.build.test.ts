@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Guards the artifact that actually ships (T041, FR-013, review cycle 2
@@ -30,8 +30,14 @@ import { describe, expect, it } from "vitest";
  * `web` job always runs build before test, in that order, in the same
  * job (`.github/workflows/ci.yml`).
  */
-describe("out/404.html (static export artifact)", () => {
-  const html = readFileSync(join(import.meta.dirname, "..", "..", "out", "404.html"), "utf-8");
+const BUILT = join(import.meta.dirname, "..", "..", "out", "404.html");
+
+// FR-008: without a build there is nothing to read, so the suite is skipped and says why (`make test` always builds first).
+describe.skipIf(!existsSync(BUILT))("out/404.html (static export artifact; needs `npm run build`)", () => {
+  let html = "";
+  beforeAll(() => {
+    html = readFileSync(BUILT, "utf-8");
+  });
 
   it("ships the localized 404 shell, not Next's unlocalized built-in fallback", () => {
     expect(html).not.toContain("This page could not be found");

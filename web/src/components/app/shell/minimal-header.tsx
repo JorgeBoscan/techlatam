@@ -15,7 +15,7 @@ import { AccountMenu } from "./account-menu";
  */
 export function MinimalHeader({ locale }: { readonly locale: Locale }): React.ReactElement {
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-bg">
+    <header className="sticky top-[var(--tl-banner-h,0px)] z-50 border-b border-border bg-bg">
       <ThemeKeeper />
       <div className="mx-auto box-content flex max-w-[1200px] items-center justify-between gap-4 px-6 py-3">
         <Wordmark href={localePath(locale)} label={t(locale, "nav", "home")} />

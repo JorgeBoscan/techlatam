@@ -35,7 +35,7 @@
     },
     "export": {
       "heading": "Baixar meus dados",
-      "body": "Perfil, conteúdo do CV, status, vagas adicionadas, avaliações e consentimentos, como um arquivo JSON.",
+      "body": "Perfil, conteúdo do currículo, status, vagas adicionadas, avaliações e consentimentos, como um arquivo JSON.",
       "button": "Baixar",
       "loading": "Preparando seu download…",
       "errorHeading": "O download falhou.",

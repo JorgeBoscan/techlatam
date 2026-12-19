@@ -40,7 +40,7 @@ export function PublicHeader({
   };
 
   return (
-    <header className={cn("sticky top-0 z-50 border-b border-border bg-bg", className)}>
+    <header className={cn("sticky top-[var(--tl-banner-h,0px)] z-50 border-b border-border bg-bg", className)}>
       <ThemeKeeper />
       {/* Keyboard skip link (T032 edge case): the design has no skip link
           of its own, so this header adds one rather than leaving every

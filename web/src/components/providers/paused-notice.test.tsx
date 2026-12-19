@@ -17,11 +17,11 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-function renderApp() {
+function renderApp(locale: "en" | "es" | "pt" = "en") {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <SessionProvider locale="en">
-        <PausedGate locale="en">
+      <SessionProvider locale={locale}>
+        <PausedGate locale={locale}>
           <p>the page</p>
         </PausedGate>
       </SessionProvider>
@@ -47,7 +47,7 @@ describe("the paused banner (F21)", () => {
     expect(banner.getAttribute("role")).toBe("status");
     expect(banner.textContent).toContain("Your account is paused.");
     expect(banner.textContent).toContain("Resume to see your jobs and use your AI again.");
-    expect(within(banner).getByRole("button", { name: "Resume" })).toBeTruthy();
+    expect(within(banner).getByRole("button", { name: /^Resume/ })).toBeTruthy();
   });
 
   it("is not there for an active account", async () => {
@@ -62,7 +62,7 @@ describe("the paused banner (F21)", () => {
     await pause();
     const spy = vi.spyOn(mockTransport, "request");
     renderApp();
-    await user.click(within(await screen.findByTestId("paused-banner")).getByRole("button", { name: "Resume" }));
+    await user.click(within(await screen.findByTestId("paused-banner")).getByRole("button", { name: /^Resume/ }));
     await waitFor(() => {
       expect(screen.queryByTestId("paused-banner")).toBeNull();
     });
@@ -76,6 +76,25 @@ describe("the paused banner (F21)", () => {
     renderApp();
     await screen.findByTestId("paused-banner");
     expect(spy.mock.calls.some(([path]) => path === "/v1/me/resume")).toBe(false);
+  });
+});
+
+// FR-001: a page with the banner and the notice lists two Resume buttons; a screen reader user tells them apart by name.
+describe.each([
+  ["en", "Resume", "Your account is paused."],
+  ["es", "Reanudar", "Tu cuenta está en pausa."],
+  ["pt", "Retomar", "Sua conta está pausada."],
+] as const)("the two Resume buttons are told apart by name (%s)", (locale, label, sentence) => {
+  it("gives the banner's button the label and the banner sentence, the notice's the label alone", async () => {
+    pathname = `/${locale}/today`;
+    await pause();
+    renderApp(locale);
+    const banner = within(await screen.findByTestId("paused-banner")).getByRole("button");
+    const notice = within(screen.getByTestId("paused-notice")).getByRole("button");
+    const names = [banner, notice].map((b) => b.getAttribute("aria-labelledby"));
+    expect(names[1]).toBeNull();
+    expect(screen.getByRole("button", { name: label })).toBe(notice);
+    expect(screen.getByRole("button", { name: `${label} ${sentence}` })).toBe(banner);
   });
 });
 

@@ -1,7 +1,10 @@
+import { join } from "node:path";
+
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoHorizontalPageScroll, expectTouchTargets } from "../../helpers";
 import { lowContrast } from "../lib/contrast";
+import { OUT_DIR } from "../lib/rows";
 import { skipWhen } from "../lib/skip";
 
 // Interactions of the shell every page shares (docs/design/checklists/Shell.md):
@@ -892,6 +895,34 @@ test.describe("Paused account", () => {
     await expect(page.getByTestId("paused-banner")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 }).first()).not.toHaveText("Your account is paused");
   });
+
+  // v1-40 (maintainer's choice, 2026-12-18): the banner is pinned and the header sticks under it. Checklist P7; the
+  // image is the viewport after scrolling to the bottom, `pbs-<width>[-dark].png` in out/shell (no row: a row's capture
+  // is the full page, which cannot show a pinned element).
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the banner stays pinned and the header sticks under it when Settings is scrolled (${scheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 560 });
+      await page.goto("/en/settings");
+      const banner = page.getByTestId("paused-banner");
+      await expect(banner).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      await page.waitForFunction(() => window.scrollY > 200);
+      const bannerBox = await banner.boundingBox();
+      const headerBox = await page.locator("header").first().boundingBox();
+      expect(bannerBox?.y).toBeCloseTo(0, 0);
+      expect(Math.abs((headerBox?.y ?? -9) - ((bannerBox?.y ?? 0) + (bannerBox?.height ?? 0)))).toBeLessThanOrEqual(1);
+      await expectNoHorizontalPageScroll(page);
+      const width = String(page.viewportSize()?.width ?? 0);
+      await page.screenshot({ path: join(OUT_DIR, "shell", `pbs-${width}${scheme === "dark" ? "-dark" : ""}.png`) });
+    });
+  }
 
   for (const scheme of ["light", "dark"] as const) {
     test(`the banner and the notice meet AA in the ${scheme} theme`, async ({ page }) => {

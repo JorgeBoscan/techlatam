@@ -11,6 +11,8 @@ export interface PopoverMenuProps {
   readonly triggerLabel?: string;
   readonly panelLabel: string;
   readonly triggerClassName: string;
+  /** `data-*` attributes on the trigger button: a hook for tests to find it without relying on its popup role. */
+  readonly triggerData?: Readonly<Record<`data-${string}`, string>>;
   readonly panelClassName: string;
   readonly triggerContent: React.ReactNode;
   readonly children: (close: () => void) => React.ReactNode;
@@ -45,7 +47,8 @@ function moveFocus(panel: HTMLElement | null, key: string): void {
  * trigger; Tab or a click elsewhere closes it.
  */
 export function PopoverMenu(props: Readonly<PopoverMenuProps>): React.ReactElement {
-  const { role, triggerLabel, panelLabel, triggerClassName, panelClassName, triggerContent, children } = props;
+  const { role, triggerLabel, panelLabel, triggerClassName, triggerData, panelClassName, triggerContent, children } =
+    props;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -97,6 +100,7 @@ export function PopoverMenu(props: Readonly<PopoverMenuProps>): React.ReactEleme
         aria-expanded={open}
         aria-label={triggerLabel}
         className={triggerClassName}
+        {...triggerData}
         onClick={() => {
           setOpen((was) => !was);
         }}

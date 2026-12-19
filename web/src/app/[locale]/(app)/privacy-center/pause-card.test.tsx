@@ -1,10 +1,11 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SessionProvider } from "@/components/providers/session-provider";
 import { mockTransport, resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
 
 import { PauseCard } from "./pause-card";
@@ -79,5 +80,23 @@ describe("the Pause my account card (Privacy.dc.html:49)", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Pause" }).getAttribute("aria-disabled")).toBeNull();
     });
+  });
+});
+
+// FR-001: the banner and the card both offer Resume on the Privacy center; their names differ and both start with it.
+describe("the Resume buttons on the Privacy center of a paused account", () => {
+  it("are told apart by name: the banner's adds its sentence, the card's is the label alone", async () => {
+    await mockTransport.request("/v1/me/pause", "post");
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SessionProvider locale="en">
+          <PauseCard locale="en" />
+        </SessionProvider>
+      </QueryClientProvider>,
+    );
+    const banner = within(await screen.findByTestId("paused-banner")).getByRole("button");
+    const card = within(screen.getByTestId("pause-card")).getByRole("button");
+    expect(screen.getByRole("button", { name: "Resume Your account is paused." })).toBe(banner);
+    expect(screen.getByRole("button", { name: "Resume" })).toBe(card);
   });
 });

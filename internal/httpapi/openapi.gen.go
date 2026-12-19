@@ -1005,6 +1005,7 @@ const (
 	UsageScreenJobs         UsageScreen = "jobs"
 	UsageScreenOauthConsent UsageScreen = "oauth_consent"
 	UsageScreenOnboarding   UsageScreen = "onboarding"
+	UsageScreenPrivacy      UsageScreen = "privacy"
 	UsageScreenProfile      UsageScreen = "profile"
 	UsageScreenSettings     UsageScreen = "settings"
 	UsageScreenToday        UsageScreen = "today"
@@ -1028,6 +1029,8 @@ func (e UsageScreen) Valid() bool {
 	case UsageScreenOauthConsent:
 		return true
 	case UsageScreenOnboarding:
+		return true
+	case UsageScreenPrivacy:
 		return true
 	case UsageScreenProfile:
 		return true

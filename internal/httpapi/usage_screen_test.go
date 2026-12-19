@@ -90,6 +90,20 @@ func TestUsageScreen_CountsASessionView(t *testing.T) {
 	}
 }
 
+// v1-40 FR-007: the Privacy center is a counted screen, "privacy".
+func TestUsageScreen_CountsThePrivacyCenter(t *testing.T) {
+	s := newScreenRig(t)
+
+	rec := postScreen(s.session, "dev-user", `{"screen":"privacy"}`)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status %d, want 204", rec.Code)
+	}
+
+	if got := s.total(t, "screen:privacy"); got != 1 {
+		t.Errorf("screen:privacy = %v, want 1", got)
+	}
+}
+
 // Each failure is its own status, and none counts anything.
 func TestUsageScreen_RefusalsCountNothing(t *testing.T) {
 	s := newScreenRig(t)
@@ -151,7 +165,7 @@ func TestUsageScreens_MatchTheContract(t *testing.T) {
 	generated := []UsageScreen{
 		UsageScreenToday, UsageScreenJobs, UsageScreenJob, UsageScreenApplications, UsageScreenAddJob,
 		UsageScreenAiRun, UsageScreenConnect, UsageScreenProfile, UsageScreenSettings, UsageScreenOnboarding,
-		UsageScreenOauthConsent,
+		UsageScreenOauthConsent, UsageScreenPrivacy,
 	}
 
 	if len(generated) != len(usage.Screens) {

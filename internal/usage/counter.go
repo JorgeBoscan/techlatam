@@ -20,7 +20,7 @@ const countTimeout = time.Second
 // contract's UsageScreen enum; anything else is refused and never counted.
 var Screens = []string{
 	"today", "jobs", "job", "applications", "add_job", "ai_run", "connect", "profile", "settings", "onboarding",
-	"oauth_consent",
+	"oauth_consent", "privacy",
 }
 
 // CounterStore is the one write a counter makes. *store.Queries implements it.

@@ -110,7 +110,7 @@ function installSampler({ ms, expect: expected }: SamplerOptions): void {
       const inHeader = el.closest("header") !== null;
       if (inHeader && rect.top > 100) continue;
       // The account button is named by its content (v1-32), which differs before and after hydration: key it by role.
-      const headerKey = el.getAttribute("aria-haspopup") === "menu" ? "Account menu" : el.textContent.trim();
+      const headerKey = el.hasAttribute("data-account-menu") ? "Account menu" : el.textContent.trim();
       const key = inHeader ? (el.getAttribute("aria-label") ?? headerKey) : `tab:${el.getAttribute("href") ?? ""}`;
       keys.push(key);
       if (key.endsWith("Account menu")) {

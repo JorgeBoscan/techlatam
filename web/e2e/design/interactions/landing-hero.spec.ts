@@ -87,29 +87,26 @@ async function settledBox(
 
 /**
  * Waits until the stage's own reveal (`data-reveal="fade"`: 98% to 100% size and opacity after a 250 ms delay, a 0.6 s
- * transition) is over, so a box read afterwards is the final one. Two steps, because the two halves run on different
- * clocks: the paused page clock freezes requestAnimationFrame, so the reveal class `rv-in` lands only while the clock
- * runs (100 ms at a time, a few hundred ms of fake time in all; never more than REVEAL_CLOCK_CAP_MS, far below the 2 s
- * at which the globe starts, so a reveal that never lands fails the poll instead of running the clock on); the
- * transition itself then runs in real time, so it is waited for with the clock stopped. Reading the box before this
- * caught the stage mid-reveal when the machine was busy (v1-31).
+ * transition) is over, so a box read afterwards is the final one. The three halves run on different clocks: the
+ * observer that adds `rv-in` is set up in a requestAnimationFrame, which the paused page clock freezes (so it needs one
+ * frame of fake time); the observer's own report then arrives in real time; and the transition runs in real time too.
+ * So the clock runs once, by REVEAL_CLOCK_CAP_MS, after the observer's effect has run (`rv-ready`), and everything else
+ * is waited for with the clock stopped. v1-40, the flake's cause: this used to run the clock 100 ms at a time until
+ * `rv-in` landed, so under load (the report arriving late in real time) it spent real latency as fake time, up to 1.5 s,
+ * while the globe is built in 750 ms of fake time (the fake requestIdleCallback fires 50 ms after each request, not at
+ * its 2 s timeout, and the globe takes 15 slices). The static globe was then gone before the test looked for it.
  */
-const REVEAL_CLOCK_CAP_MS = 1500;
+const REVEAL_CLOCK_CAP_MS = 100;
 
 async function revealDone(page: Page): Promise<void> {
-  const revealed = (): Promise<boolean> => stage(page).evaluate((el) => el.classList.contains("rv-in"));
-  let advanced = 0;
+  await expect(page.locator("html"), "the reveal's observer never started (class rv-ready)").toHaveClass(/rv-ready/);
+  await page.clock.runFor(REVEAL_CLOCK_CAP_MS);
   await expect
-    .poll(
-      async () => {
-        if (!(await revealed()) && advanced < REVEAL_CLOCK_CAP_MS) {
-          await page.clock.runFor(100);
-          advanced += 100;
-        }
-        return revealed();
-      },
-      { timeout: 10_000, intervals: [50] },
-    )
+    .poll(() => stage(page).evaluate((el) => el.classList.contains("rv-in")), {
+      timeout: 10_000,
+      intervals: [50],
+      message: `the stage's reveal (class rv-in) never landed within ${String(REVEAL_CLOCK_CAP_MS)} ms of fake time`,
+    })
     .toBe(true);
   await expect
     .poll(() => stage(page).evaluate((el) => el.getAnimations().filter((a) => a instanceof CSSTransition).length), {
@@ -284,7 +281,7 @@ test("until the browser is idle the static globe fills the stage, and the globe 
   // Time stands still, so the idle moment has not come: the picture is there and no WebGL context exists yet.
   await expect(staticGlobe(page)).toHaveCount(1);
   await revealDone(page);
-  await expect(staticGlobe(page)).toHaveCount(1); // the reveal took a few hundred ms of fake time, not the idle start
+  await expect(staticGlobe(page)).toHaveCount(1); // the reveal took one frame of fake time, not the idle start (the globe needs 750 ms)
   const before = await stage(page).boundingBox();
   const staticBox = await staticGlobe(page).evaluate((el): { width: number; height: number } => {
     const { width, height } = (el.closest("svg") ?? el).getBoundingClientRect();

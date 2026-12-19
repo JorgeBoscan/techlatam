@@ -21,4 +21,24 @@ describe("Sparkline", () => {
   it("skips a missing value and draws the rest", () => {
     expect(drawn([null, 0.5, 1])).toHaveLength(2);
   });
+
+  it("pins the points of a normal history (96 x 28, 3 px padding, the highest value at the top)", () => {
+    expect(drawn([0, 0.5, 1])).toEqual(["3.0,25.0", "48.0,14.0", "93.0,3.0"]);
+  });
+
+  it("puts a single value in the middle", () => {
+    expect(drawn([0.5])).toEqual(["48.0,14.0"]);
+  });
+
+  it("draws nothing when no release has a value: the same svg, no line, no dot, no non-finite number", () => {
+    const { container } = render(<Sparkline values={[null, null, null]} label="no values" />);
+    const svg = container.querySelector("svg");
+    expect(svg?.getAttribute("role")).toBe("img");
+    expect(svg?.getAttribute("aria-label")).toBe("no values");
+    expect(svg?.getAttribute("width")).toBe("96");
+    expect(svg?.getAttribute("height")).toBe("28");
+    expect(container.querySelector("polyline")).toBeNull();
+    expect(container.querySelector("circle")).toBeNull();
+    expect(container.innerHTML).not.toMatch(/Infinity|NaN/);
+  });
 });

@@ -1171,7 +1171,7 @@ export interface components {
          * @description The signed-in screens counted by `POST /v1/usage/screen`.
          * @enum {string}
          */
-        UsageScreen: "today" | "jobs" | "job" | "applications" | "add_job" | "ai_run" | "connect" | "profile" | "settings" | "onboarding" | "oauth_consent";
+        UsageScreen: "today" | "jobs" | "job" | "applications" | "add_job" | "ai_run" | "connect" | "profile" | "settings" | "onboarding" | "oauth_consent" | "privacy";
         UsageScreenRequest: {
             screen: components["schemas"]["UsageScreen"];
         };

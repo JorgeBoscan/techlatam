@@ -14,7 +14,22 @@ export function Sparkline({
   readonly values: readonly (number | null)[];
   readonly label: string;
 }): React.ReactElement {
+  const frame = {
+    role: "img",
+    "aria-label": label,
+    viewBox: `0 0 ${String(WIDTH)} ${String(HEIGHT)}`,
+    width: WIDTH,
+    height: HEIGHT,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    className: "shrink-0 text-accent-text",
+  } as const;
   const known = values.filter((v): v is number => v !== null);
+  // No release has a value: the same frame with nothing in it (Math.min of nothing is Infinity).
+  if (known.length === 0) return <svg {...frame} />;
   const min = Math.min(...known);
   const span = Math.max(...known) - min;
   const step = values.length > 1 ? (WIDTH - 2 * PAD) / (values.length - 1) : 0;
@@ -31,19 +46,7 @@ export function Sparkline({
   });
   const last = points.at(-1);
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
-      width={WIDTH}
-      height={HEIGHT}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0 text-accent-text"
-    >
+    <svg {...frame}>
       <polyline points={kept.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")} />
       {last === undefined ? null : <circle cx={last.x} cy={last.y} r="2.5" fill="currentColor" stroke="none" />}
     </svg>

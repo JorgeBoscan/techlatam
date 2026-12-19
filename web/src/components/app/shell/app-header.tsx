@@ -43,7 +43,7 @@ export function AppHeader({
   const items = navItems(locale);
 
   return (
-    <header className={cn("sticky top-0 z-50 border-b border-border bg-bg", className)}>
+    <header className={cn("sticky top-[var(--tl-banner-h,0px)] z-50 border-b border-border bg-bg", className)}>
       <ThemeKeeper />
       <div
         className={cn(

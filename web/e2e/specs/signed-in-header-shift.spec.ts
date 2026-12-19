@@ -34,7 +34,7 @@ for (const path of PAGES) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     // The signed-in header is the one on screen (its avatar menu is in the markup at every width).
-    await expect(page.locator('header button[aria-haspopup="menu"]')).toHaveCount(1);
+    await expect(page.locator("header [data-account-menu]")).toHaveCount(1);
     const shift = await page.evaluate(
       () =>
         new Promise<HeaderShift>((resolve) => {
@@ -72,7 +72,7 @@ async function headerBoxes(page: Page): Promise<Map<string, number[]>> {
       // The account button is named by its content (v1-32), which differs before and after hydration: key it by role.
       const name =
         control.getAttribute("aria-label") ??
-        (control.getAttribute("aria-haspopup") === "menu" ? "Account menu" : control.textContent.trim());
+        (control.hasAttribute("data-account-menu") ? "Account menu" : control.textContent.trim());
       return box.width === 0 || name === "" ? [] : [[name, [box.x, box.y, box.width, box.height]] as const];
     }),
   );
@@ -105,7 +105,7 @@ async function loadBoxes(
   await page.goto(path, { waitUntil: "domcontentloaded" });
   const before = await headerBoxes(page);
   await page.waitForLoadState("networkidle");
-  await expect(page.locator('header button[aria-haspopup="menu"]')).toHaveCount(1);
+  await expect(page.locator("header [data-account-menu]")).toHaveCount(1);
   return { before, after: await headerBoxes(page) };
 }
 

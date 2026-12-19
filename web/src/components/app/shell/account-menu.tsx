@@ -79,6 +79,7 @@ export function AccountMenu({ locale }: { readonly locale: Locale }): React.Reac
       role="menu"
       panelLabel={t(locale, "nav", "account.accountLabel")}
       triggerClassName="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-text"
+      triggerData={{ "data-account-menu": "" }}
       panelClassName="absolute top-[54px] right-0 z-[60] w-[260px] rounded-[14px] border border-border bg-surface p-1.5 shadow-menu"
       triggerContent={
         <>

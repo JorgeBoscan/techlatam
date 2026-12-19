@@ -31,6 +31,9 @@ describe("screenForPath", () => {
     ["/en/onboarding", "onboarding"],
     ["/en/onboarding/preferences", "onboarding"],
     ["/en/oauth", "oauth_consent"],
+    ["/en/privacy-center", "privacy"],
+    ["/es/privacy-center/", "privacy"],
+    ["/pt/privacy-center", "privacy"],
   ])("%s counts as %s", (path, screen) => {
     expect(screenForPath(path)).toBe(screen);
   });
@@ -55,8 +58,9 @@ describe("screenForPath", () => {
       "settings",
       "onboarding",
       "oauth_consent",
+      "privacy",
     ];
-    for (const path of ["/en/today", "/en/jobs/x", "/en/add-job", "/en/oauth"]) {
+    for (const path of ["/en/today", "/en/jobs/x", "/en/add-job", "/en/oauth", "/en/privacy-center"]) {
       expect(valid).toContain(screenForPath(path));
     }
   });

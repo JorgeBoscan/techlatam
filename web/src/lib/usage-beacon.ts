@@ -23,6 +23,7 @@ const SEGMENT_SCREEN = new Map<string, UsageScreen>(
     settings: "settings",
     onboarding: "onboarding",
     oauth: "oauth_consent",
+    "privacy-center": "privacy",
   } satisfies Record<string, UsageScreen>),
 );
 

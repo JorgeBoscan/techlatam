@@ -133,7 +133,9 @@ export function PublicFooter({ locale }: { readonly locale: Locale }): React.Rea
           locale={locale}
           linkClass={cn(linkClass, "aria-[current=true]:font-semibold aria-[current=true]:text-text")}
           className={cn(
-            "mx-auto box-content flex max-w-[1200px] flex-wrap justify-center gap-x-5 gap-y-4 px-6 pb-7 text-sm leading-[normal] text-muted",
+            // -mt-3: on a phone the language row is the next row of links, the render's 16 px (`.tl-foot-links` gap 16px 20px)
+            // under the last one, not the footer's 28 px bottom padding; from 641 px it keeps that padding.
+            "mx-auto -mt-3 box-content flex max-w-[1200px] flex-wrap justify-center gap-x-5 gap-y-4 px-6 pb-7 text-sm leading-[normal] text-muted min-[641px]:mt-0",
             bar.links,
           )}
         />

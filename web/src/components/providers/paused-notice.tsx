@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
 import { PAGE_PRIMARY_BUTTON } from "@/components/ui/button-classes";
 import { t } from "@/i18n/dictionaries";
@@ -12,12 +12,25 @@ import { useResumeAccount, useSession } from "@/lib/queries/me";
  * Resume (F21, `POST /v1/me/resume`): the one way back for a paused account. Nothing resumes by itself and signing in
  * does not either (maintainer, 2026-12-18). A request in flight uses `aria-disabled`, like every page button.
  */
-export function ResumeButton({ locale }: { readonly locale: Locale }): ReactElement {
+export function ResumeButton({
+  locale,
+  contextId,
+}: {
+  readonly locale: Locale;
+  /**
+   * The id of the sentence this button belongs to. With it the accessible name is "<label> <sentence>" (the label first,
+   * so it still starts with what is on screen): the banner's Resume differs from the notice's or the card's (FR-001).
+   */
+  readonly contextId?: string;
+}): ReactElement {
   const resume = useResumeAccount();
+  const ownId = useId();
   return (
     <>
       <button
         type="button"
+        id={ownId}
+        aria-labelledby={contextId === undefined ? undefined : `${ownId} ${contextId}`}
         className={PAGE_PRIMARY_BUTTON}
         aria-disabled={resume.isPending || undefined}
         onClick={() => {
@@ -41,17 +54,54 @@ export function ResumeButton({ locale }: { readonly locale: Locale }): ReactElem
  * primary button. Announced politely (`role="status"`).
  */
 export function PausedBanner({ locale }: { readonly locale: Locale }): ReactElement {
+  const sentenceId = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  useStickyOffsets(ref);
   return (
-    <div role="status" data-testid="paused-banner" className="box-border w-full bg-warning-soft text-warning">
+    <div
+      ref={ref}
+      role="status"
+      data-testid="paused-banner"
+      className="sticky top-0 z-[60] box-border w-full bg-warning-soft text-warning"
+    >
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 min-[641px]:px-6">
         <p className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.6]">
-          <span className="font-semibold">{t(locale, "account", "paused.banner")}</span>{" "}
+          <span id={sentenceId} className="font-semibold">
+            {t(locale, "account", "paused.banner")}
+          </span>{" "}
           {t(locale, "account", "paused.bannerBody")}
         </p>
-        <ResumeButton locale={locale} />
+        <ResumeButton locale={locale} contextId={sentenceId} />
       </div>
     </div>
   );
+}
+
+/**
+ * The banner is pinned at the top and the sticky header sits right under it (maintainer's choice, 2026-12-18). The
+ * header's `top` and the page's `scroll-padding-top` come from the banner's measured height in `--tl-banner-h`, so a
+ * wrapped sentence (a phone, Portuguese) moves them too; `--tl-header-h` lets a focused control scroll clear of both.
+ * Set from a measurement, never an inline script (CSP), and removed with the banner. Before paint, so nothing moves.
+ */
+function useStickyOffsets(banner: React.RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const header = document.querySelector("header");
+    const measure = (): void => {
+      root.style.setProperty("--tl-banner-h", `${String(banner.current?.offsetHeight ?? 0)}px`);
+      root.style.setProperty("--tl-header-h", `${String(header?.offsetHeight ?? 0)}px`);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    if (banner.current) observer.observe(banner.current);
+    if (header) observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--tl-banner-h");
+      root.style.removeProperty("--tl-header-h");
+    };
+  }, [banner]);
 }
 
 /** Waitlist.dc.html spacing, as the waitlist and suspended notices use it: 64 px above the card on a phone, 80 px wide. */

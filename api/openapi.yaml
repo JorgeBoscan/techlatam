@@ -198,7 +198,7 @@ components:
     UsageScreen:
       type: string
       description: The signed-in screens counted by `POST /v1/usage/screen`.
-      enum: [today, jobs, job, applications, add_job, ai_run, connect, profile, settings, onboarding, oauth_consent]
+      enum: [today, jobs, job, applications, add_job, ai_run, connect, profile, settings, onboarding, oauth_consent, privacy]
     UsageScreenRequest:
       type: object
       additionalProperties: false
