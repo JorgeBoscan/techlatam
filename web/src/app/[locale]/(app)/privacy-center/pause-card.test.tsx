@@ -6,14 +6,22 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SessionProvider } from "@/components/providers/session-provider";
+import { t } from "@/i18n/dictionaries";
+import type { Locale } from "@/i18n/locales";
 import { mockTransport, resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
 
 import { PauseCard } from "./pause-card";
 
-function renderCard() {
+// Every case runs in each language; the expected words come from the dictionary, never from English literals (FR-003).
+const LOCALES = ["en", "es", "pt"] as const satisfies readonly Locale[];
+const pause = (locale: Locale, key: "heading" | "body" | "button" | "pausedBody" | "error"): string =>
+  t(locale, "privacy", `privacy.pause.${key}`);
+const resume = (locale: Locale): string => t(locale, "account", "paused.resume");
+
+function renderCard(locale: Locale = "en") {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <PauseCard locale="en" />
+      <PauseCard locale={locale} />
     </QueryClientProvider>,
   );
 }
@@ -31,72 +39,74 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the Pause my account card (Privacy.dc.html:49)", () => {
+describe.each(LOCALES)("the Pause my account card (Privacy.dc.html:49), %s", (locale) => {
   it("shows the drawn title, sentence and a secondary Pause button", () => {
-    renderCard();
-    expect(screen.getByRole("heading", { level: 2, name: "Pause my account" })).toBeTruthy();
-    expect(screen.getByText("No ranking, emails or processing until you come back.")).toBeTruthy();
-    const button = screen.getByRole("button", { name: "Pause" });
+    renderCard(locale);
+    expect(screen.getByRole("heading", { level: 2, name: pause(locale, "heading") })).toBeTruthy();
+    expect(screen.getByText(pause(locale, "body"))).toBeTruthy();
+    const button = screen.getByRole("button", { name: pause(locale, "button") });
     expect(button.className).toContain("bg-surface"); // the secondary look, not the primary one
-    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+    expect(screen.queryByRole("button", { name: resume(locale) })).toBeNull();
   });
 
   it("pauses at once, with no dialog, and asks the endpoint exactly once", async () => {
     const user = userEvent.setup();
     setMockLatencyMs(30);
     const spy = vi.spyOn(mockTransport, "request");
-    renderCard();
-    await user.click(screen.getByRole("button", { name: "Pause" }));
+    renderCard(locale);
+    await user.click(screen.getByRole("button", { name: pause(locale, "button") }));
     // Pending: the label is unchanged, the button is aria-disabled, a second press asks nothing.
-    const pending = screen.getByRole("button", { name: "Pause" });
+    const pending = screen.getByRole("button", { name: pause(locale, "button") });
     expect(pending.getAttribute("aria-disabled")).toBe("true");
     await user.click(pending);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    await screen.findByRole("button", { name: "Resume" });
+    await screen.findByRole("button", { name: resume(locale) });
     expect(paths(spy, "POST /v1/me/pause")).toBe(1);
   });
 
   it("shows the paused state with Resume, and Resume takes the card back", async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(mockTransport, "request");
-    renderCard();
-    await user.click(screen.getByRole("button", { name: "Pause" }));
-    expect(await screen.findByText("Your account is paused. Nothing is processed until you resume.")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Pause my account" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Resume" }));
-    await screen.findByRole("button", { name: "Pause" });
-    expect(screen.getByText("No ranking, emails or processing until you come back.")).toBeTruthy();
+    renderCard(locale);
+    await user.click(screen.getByRole("button", { name: pause(locale, "button") }));
+    expect(await screen.findByText(pause(locale, "pausedBody"))).toBeTruthy();
+    expect(screen.getByRole("heading", { name: pause(locale, "heading") })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: pause(locale, "button") })).toBeNull();
+    await user.click(screen.getByRole("button", { name: resume(locale) }));
+    await screen.findByRole("button", { name: pause(locale, "button") });
+    expect(screen.getByText(pause(locale, "body"))).toBeTruthy();
     expect(paths(spy, "POST /v1/me/resume")).toBe(1);
   });
 
   it("says so inline when the pause fails, and stays pausable", async () => {
     const user = userEvent.setup();
     setMockRouteFailure("POST /v1/me/pause", { status: 500, code: "internal", message: "no" });
-    renderCard();
-    await user.click(screen.getByRole("button", { name: "Pause" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("We couldn’t update your account. Try again.");
+    renderCard(locale);
+    await user.click(screen.getByRole("button", { name: pause(locale, "button") }));
+    expect((await screen.findByRole("alert")).textContent).toBe(pause(locale, "error"));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Pause" }).getAttribute("aria-disabled")).toBeNull();
+      expect(screen.getByRole("button", { name: pause(locale, "button") }).getAttribute("aria-disabled")).toBeNull();
     });
   });
 });
 
 // FR-001: the banner and the card both offer Resume on the Privacy center; their names differ and both start with it.
-describe("the Resume buttons on the Privacy center of a paused account", () => {
+describe.each(LOCALES)("the Resume buttons on the Privacy center of a paused account, %s", (locale) => {
   it("are told apart by name: the banner's adds its sentence, the card's is the label alone", async () => {
     await mockTransport.request("/v1/me/pause", "post");
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <SessionProvider locale="en">
-          <PauseCard locale="en" />
+        <SessionProvider locale={locale}>
+          <PauseCard locale={locale} />
         </SessionProvider>
       </QueryClientProvider>,
     );
     const banner = within(await screen.findByTestId("paused-banner")).getByRole("button");
     const card = within(screen.getByTestId("pause-card")).getByRole("button");
-    expect(screen.getByRole("button", { name: "Resume Your account is paused." })).toBe(banner);
-    expect(screen.getByRole("button", { name: "Resume" })).toBe(card);
+    expect(screen.getByRole("button", { name: `${resume(locale)} ${t(locale, "account", "paused.banner")}` })).toBe(
+      banner,
+    );
+    expect(screen.getByRole("button", { name: resume(locale) })).toBe(card);
   });
 });

@@ -72,7 +72,16 @@ kitty-specs/*/decisions/index.json.lock
 .codex/auth.json
 .codex/history.jsonl
 .codex/sessions/
+.codex/archived_sessions/
 .codex/log/
+.codex/*.sqlite*
+.codex/models_cache.json
+.codex/version.json
+.codex/rules/default.rules
+.codex/tmp/
+.codex/shell_snapshots/
+.codex/memories/
+.codex/skills/.system/
 .claude/settings.local.json
 .gemini/.env
 .qwen/.env
@@ -93,17 +102,14 @@ kitty-specs/*/decisions/index.json.lock
 .claude/agents/designer-dagmar.md
 .claude/agents/diagram-daisy.md
 .claude/agents/doctrine-daphne.md
-.claude/agents/drupal-dries.md
 .claude/agents/frontend-freddy.md
 .claude/agents/generic-agent.md
 .claude/agents/implementer-ivan.md
-.claude/agents/java-jenny.md
 .claude/agents/lexical-larry.md
 .claude/agents/minutes-mahad.md
 .claude/agents/node-norris.md
 .claude/agents/paula-patterns.md
 .claude/agents/planner-priti.md
-.claude/agents/python-pedro.md
 .claude/agents/randy-reducer.md
 .claude/agents/researcher-robbie.md
 .claude/agents/retrospective-facilitator.md
@@ -123,3 +129,4 @@ kitty-specs/*/decisions/index.json.lock
 
 # built by "go build ./internal/evallive" in the repo root
 /evallive
+.kittify/.migration-backup/

@@ -141,7 +141,7 @@ test("a Partial chip opens its failures by keyboard; Escape closes and gives foc
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Failures in the last run — Greenhouse" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText("puzzle-consulting-services")).toBeVisible();
+  await expect(dialog.getByText("initech-consulting")).toBeVisible();
   await expect(dialog.getByText("404 not found")).toBeVisible();
   await expectNoAccessibilityViolations(page);
   await page.keyboard.press("Escape");

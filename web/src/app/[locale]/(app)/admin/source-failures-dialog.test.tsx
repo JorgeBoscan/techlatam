@@ -144,7 +144,7 @@ describe("SourceFailuresDialog", () => {
     answer(
       failures({
         failures: [
-          { target: "puzzle-consulting-services", kind: "http_status", status: 404, at: AT },
+          { target: "initech-consulting", kind: "http_status", status: 404, at: AT },
           { target: "acme-slow", kind: "timeout", at: AT },
         ],
       }),
@@ -155,7 +155,7 @@ describe("SourceFailuresDialog", () => {
     const table = await within(dialog).findByRole("table", { name: "Failures" });
     const rows = within(table).getAllByRole("row");
     expect(rows).toHaveLength(3); // header and two failures
-    expect(within(nth(rows, 1)).getByText("puzzle-consulting-services")).toBeTruthy();
+    expect(within(nth(rows, 1)).getByText("initech-consulting")).toBeTruthy();
     expect(within(nth(rows, 1)).getByText("404 not found")).toBeTruthy();
     expect(within(nth(rows, 2)).getByText("timed out")).toBeTruthy();
     expect(within(dialog).getByText(/Run started/)).toBeTruthy();

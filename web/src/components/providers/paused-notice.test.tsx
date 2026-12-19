@@ -1,9 +1,9 @@
 process.env.NEXT_PUBLIC_API_MOCK = "1";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockTransport, resetMockState, setMockLatencyMs } from "@/lib/api-mock";
 
@@ -146,5 +146,86 @@ describe("the paused notice (F21)", () => {
     await user.click(within(await screen.findByTestId("paused-notice")).getByRole("button", { name: "Resume" }));
     expect(await screen.findByText("the page")).toBeTruthy();
     expect(screen.queryByTestId("paused-notice")).toBeNull();
+  });
+});
+
+// FR-002: the header is read again on every measurement, so a header that is replaced or resized moves the offsets.
+describe("the sticky offsets follow the header", () => {
+  const callbacks: (() => void)[] = [];
+  const observed = new Set<Element>();
+
+  function stubHeader(height: number): HTMLElement {
+    const header = document.createElement("header");
+    Object.defineProperty(header, "offsetHeight", { value: height, configurable: true });
+    document.body.append(header);
+    return header;
+  }
+
+  beforeEach(() => {
+    callbacks.length = 0;
+    observed.clear();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+        observe(el: Element): void {
+          observed.add(el);
+        }
+        unobserve(el: Element): void {
+          observed.delete(el);
+        }
+        disconnect(): void {
+          observed.clear();
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.querySelectorAll("header").forEach((h) => {
+      h.remove();
+    });
+  });
+
+  const headerHeight = (): string => document.documentElement.style.getPropertyValue("--tl-header-h");
+
+  it("measures a header that was replaced after mount, and watches the new one", async () => {
+    const first = stubHeader(64);
+    await pause();
+    const { unmount } = renderApp();
+    await screen.findByTestId("paused-banner");
+    expect(headerHeight()).toBe("64px");
+
+    first.remove();
+    const second = stubHeader(96);
+    act(() => {
+      callbacks.forEach((callback) => {
+        callback();
+      });
+    });
+    expect(headerHeight()).toBe("96px");
+    expect(observed.has(second)).toBe(true);
+    expect(observed.has(first)).toBe(false);
+
+    unmount();
+    expect(headerHeight()).toBe("");
+    expect(document.documentElement.style.getPropertyValue("--tl-banner-h")).toBe("");
+  });
+
+  it("measures a header whose height changed", async () => {
+    const header = stubHeader(64);
+    await pause();
+    renderApp();
+    await screen.findByTestId("paused-banner");
+    Object.defineProperty(header, "offsetHeight", { value: 120, configurable: true });
+    act(() => {
+      callbacks.forEach((callback) => {
+        callback();
+      });
+    });
+    expect(headerHeight()).toBe("120px");
   });
 });

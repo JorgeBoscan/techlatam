@@ -140,7 +140,7 @@ func applyToCheckout(dir string, raw []byte, v *schema.Validator) error {
 		return err
 	}
 
-	ed := &editor{files: files, nodes: map[string]*yaml.Node{}, dirty: map[string]bool{}}
+	ed := newEditor(files)
 
 	if err = ed.apply(f); err != nil {
 		return err
@@ -198,10 +198,10 @@ func writeChanged(dir string, changed map[string][]byte) error {
 	for p, body := range changed {
 		full := filepath.Join(dir, filepath.FromSlash(p)) // p is one of the editor's own paths, never user input
 
-		if err := os.MkdirAll(
+		if err := os.MkdirAll( // #nosec G703 -- the maintainer's own checkout folder
 			filepath.Dir(full),
 			0o750,
-		); err != nil { // #nosec G703 -- the maintainer's own checkout folder
+		); err != nil {
 			return fmt.Errorf("writing %s: %w", p, err)
 		}
 
@@ -219,12 +219,13 @@ func writeChanged(dir string, changed map[string][]byte) error {
 	return nil
 }
 
-// encodeYAML is a document as the data repo writes it: two-space indent.
-func encodeYAML(doc *yaml.Node) ([]byte, error) {
+// encodeYAML is a document or node as the data repo writes it, with the given indent: used for a file with nothing to
+// splice into, for a new list item, and for the expected content of a spliced file.
+func encodeYAML(doc *yaml.Node, indent int) ([]byte, error) {
 	var buf bytes.Buffer
 
 	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
+	enc.SetIndent(indent)
 
 	if err := enc.Encode(doc); err != nil {
 		return nil, err

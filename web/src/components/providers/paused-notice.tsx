@@ -64,7 +64,7 @@ export function PausedBanner({ locale }: { readonly locale: Locale }): ReactElem
       data-testid="paused-banner"
       className="sticky top-0 z-[60] box-border w-full bg-warning-soft text-warning"
     >
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 min-[641px]:px-6">
+      <div className="mx-auto box-content flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 min-[641px]:px-6">
         <p className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.6]">
           <span id={sentenceId} className="font-semibold">
             {t(locale, "account", "paused.banner")}
@@ -86,18 +86,26 @@ export function PausedBanner({ locale }: { readonly locale: Locale }): ReactElem
 function useStickyOffsets(banner: React.RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const root = document.documentElement;
-    const header = document.querySelector("header");
+    let header: HTMLElement | null = null;
+    let observer: ResizeObserver | undefined;
+    // The header is read on every measurement: a layout swap or a re-mount replaces it, and the new one is watched.
     const measure = (): void => {
+      const current = document.querySelector("header");
+      if (current !== header) {
+        if (header) observer?.unobserve(header);
+        if (current) observer?.observe(current);
+        header = current;
+      }
       root.style.setProperty("--tl-banner-h", `${String(banner.current?.offsetHeight ?? 0)}px`);
       root.style.setProperty("--tl-header-h", `${String(header?.offsetHeight ?? 0)}px`);
     };
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(measure);
+      if (banner.current) observer.observe(banner.current);
+    }
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    if (banner.current) observer.observe(banner.current);
-    if (header) observer.observe(header);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       root.style.removeProperty("--tl-banner-h");
       root.style.removeProperty("--tl-header-h");
     };

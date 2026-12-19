@@ -227,7 +227,7 @@ const row: ScreenRow = {
       await page.getByRole("dialog").getByRole("button", { name: "Re-run", exact: true }).click();
       await expect(page.getByRole("alert")).toHaveText("The re-run could not start. Try again in a few minutes.");
     }),
-    FAILURES("failures-two", /Partial: see the failures of Greenhouse/, "puzzle-consulting-services"),
+    FAILURES("failures-two", /Partial: see the failures of Greenhouse/, "initech-consulting"),
     FAILURES("failures-more", /Failed: see the failures of Get on Board/, "And 10 more."),
     FAILURES("failures-lost", /Partial: see the failures of Lever/, "Jobs that could not be saved: 7"),
     FAILURES("failures-not-recorded", /Partial: see the failures of Ashby/, "No details were recorded"),

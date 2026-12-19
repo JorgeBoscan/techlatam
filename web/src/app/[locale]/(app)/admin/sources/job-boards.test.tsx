@@ -326,7 +326,7 @@ describe("Job boards card, failure dialog (FR-006)", () => {
     await user.click(chip);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Failures in the last run — Greenhouse")).toBeTruthy();
-    expect(await within(dialog).findByText("puzzle-consulting-services")).toBeTruthy();
+    expect(await within(dialog).findByText("initech-consulting")).toBeTruthy();
     await user.keyboard("{Escape}");
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();

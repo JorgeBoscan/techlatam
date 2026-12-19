@@ -1,5 +1,5 @@
 <!-- spec-kitty:orientation -->
-**Spec Kitty v4.0.0rc8** - project: techlatam (healthy)
+**Spec Kitty v4.0.0rc9** - project: techlatam (healthy)
 
 Two usage patterns:
 - **Full mission** (spec -> plan -> tasks -> implement -> review -> merge):

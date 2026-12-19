@@ -4,6 +4,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const PAGES = ["/en/settings", "/en/privacy-center"] as const;
+// A page the server refuses for a paused account (anything but the two above): `PausedGate` shows the notice instead.
+const REFUSED_PAGE = "/en/today";
 const SCHEMES = ["light", "dark"] as const;
 
 /** A short window, so every page scrolls far at both widths (the project's width is kept). */
@@ -54,6 +56,14 @@ async function scrollToBottomAndMeasure(page: Page): Promise<Geometry> {
   });
 }
 
+// FR-001 (v1-42): the banner's text starts where the header's content starts (the logo), not 24 px further in.
+async function leftEdges(page: Page): Promise<{ banner: number; logo: number }> {
+  return page.evaluate(() => {
+    const left = (selector: string): number => document.querySelector(selector)?.getBoundingClientRect().left ?? -1;
+    return { banner: left('[data-testid="paused-banner"] p'), logo: left("header a") };
+  });
+}
+
 function expectPinned(g: Geometry): void {
   expect(g.scrollY, "the page scrolled").toBeGreaterThan(200);
   expect(g.bannerTop, "banner at the top of the viewport").toBeCloseTo(0, 0);
@@ -72,6 +82,47 @@ for (const scheme of SCHEMES) {
       expectPinned(await scrollToBottomAndMeasure(page));
     });
   }
+
+  test(`paused, ${scheme}: the banner text lines up with the header's logo (${PAGES.join(", ")})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const path of PAGES) {
+      await openPaused(page, path);
+      const edges = await leftEdges(page);
+      expect(edges.logo, `the logo is on screen on ${path}`).toBeGreaterThan(0);
+      expect(
+        Math.abs(edges.banner - edges.logo),
+        `${path}: banner ${String(edges.banner)}, logo ${String(edges.logo)}`,
+      ).toBeLessThanOrEqual(2);
+      expectPinned(await scrollToBottomAndMeasure(page));
+    }
+  });
+
+  test(`paused, ${scheme}, ${REFUSED_PAGE}: the notice sits under the pinned banner and header`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await openPaused(page, REFUSED_PAGE);
+    const notice = page.getByTestId("paused-notice");
+    await expect(notice).toBeVisible();
+    await expect(page.getByTestId("paused-banner")).toBeVisible();
+    const g = await scrollToBottomAndMeasure(page);
+    expect(g.bannerTop, "banner at the top of the viewport").toBeCloseTo(0, 0);
+    expect(Math.abs(g.headerTop - g.bannerBottom), "header directly under the banner").toBeLessThanOrEqual(1);
+    expect(g.overflowX, "no horizontal scroll").toBe(false);
+    // The notice's heading, centred in the window, is what a person sees there: not the banner, not the header.
+    const covered = await notice.getByRole("heading").evaluate((el) => {
+      el.scrollIntoView({ block: "center" });
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return {
+        top: box.top,
+        headerBottom: document.querySelector("header")?.getBoundingClientRect().bottom ?? 0,
+        inside: el.contains(hit),
+      };
+    });
+    expect(covered.inside, "the heading is what is on screen at its own centre").toBe(true);
+    expect(covered.top, "the heading is below the header").toBeGreaterThanOrEqual(covered.headerBottom);
+    const edges = await leftEdges(page);
+    expect(Math.abs(edges.banner - edges.logo), "banner text and logo share an edge").toBeLessThanOrEqual(2);
+  });
 
   test(`paused, ${scheme}: a wrapping banner (360 px, Portuguese) still has the header right under it`, async ({
     page,

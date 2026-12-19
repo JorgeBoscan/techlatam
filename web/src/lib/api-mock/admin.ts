@@ -414,7 +414,7 @@ function failureEntries(count: number): AdminSourceFailures["failures"] {
           at: new Date(Date.now() - 600_000).toISOString(),
         }
       : {
-          target: i === 0 ? "puzzle-consulting-services" : `acme-board-${String(i + 1)}`,
+          target: i === 0 ? "initech-consulting" : `acme-board-${String(i + 1)}`,
           kind: "http_status" as const,
           status: i % 3 === 0 ? 404 : 503,
           at: new Date(Date.now() - 600_000).toISOString(),

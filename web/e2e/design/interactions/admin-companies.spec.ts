@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoAccessibilityViolations, expectNoHorizontalPageScroll, expectTouchTargets } from "../../helpers";
+import { expectTileHeight } from "../lib/admin";
 
 // Interactions of "Companies and sources" (docs/design/checklists/AdminCompanies.md). The render draws the header, tiles,
 // filters, table and the Job boards placeholder; the Add dialog, the row errors, the switches and the re-run and failure
@@ -8,14 +9,23 @@ import { expectNoAccessibilityViolations, expectNoHorizontalPageScroll, expectTo
 // re-run a 503 and `tl.e2eCompaniesFail` the next company write.
 const RERUN = "Re-run Get on Board";
 
-async function open(page: Page, fail?: string, scenario?: string): Promise<void> {
+async function open(page: Page, fail?: string, scenario?: string, sources?: string): Promise<void> {
   await page.addInitScript(
-    ([role, key, value, scenarioKey, scenarioValue]) => {
+    ([role, key, value, scenarioKey, scenarioValue, sourcesKey, sourcesValue]) => {
       window.localStorage.setItem(role ?? "", "admin");
       if (value) window.localStorage.setItem(key ?? "", value);
       if (scenarioValue) window.sessionStorage.setItem(scenarioKey ?? "", scenarioValue);
+      if (sourcesValue) window.sessionStorage.setItem(sourcesKey ?? "", sourcesValue);
     },
-    ["tl.e2eRole", "tl.e2eCompaniesFail", fail ?? "", "tl.mockAdminCompanies", scenario ?? ""],
+    [
+      "tl.e2eRole",
+      "tl.e2eCompaniesFail",
+      fail ?? "",
+      "tl.mockAdminCompanies",
+      scenario ?? "",
+      "tl.mockAdminSources",
+      sources ?? "",
+    ],
   );
   await page.goto("/en/admin/sources");
   await expect(page.getByRole("button", { name: RERUN })).toBeVisible();
@@ -167,6 +177,16 @@ test.describe("admin companies", () => {
       "LATAM / total jobs",
       "Action",
     ]);
+  });
+
+  test("the three tiles are 133.8 high on desktop and 117.8 on a phone, as the source's arithmetic gives", async ({
+    page,
+  }) => {
+    await open(page);
+    const phone = (page.viewportSize()?.width ?? 0) <= 640;
+    const tiles = page.locator("[data-tile]");
+    await expect(tiles).toHaveCount(3);
+    for (const tile of await tiles.all()) await expectTileHeight(tile, phone ? 117.8 : 133.8);
   });
 
   test("each filter keeps its own rows, says which is pressed, and works from the keyboard", async ({ page }) => {
@@ -379,4 +399,54 @@ test("at 1440 a refused row action keeps the table inside its card", async ({ pa
     clientWidth: t.parentElement?.clientWidth ?? 0,
   }));
   expect(scroll.scrollWidth, "the table does not scroll sideways").toBeLessThanOrEqual(scroll.clientWidth);
+});
+
+// v1-42 FR-008: the states the 1440 design check only photographed (rows `check-dropped`, `boards-dropped` and
+// `row-multi-match-activate`) are asserted, each with the table inside its card (AdminCompanies.md A3 and A5).
+const fitsItsCard = async (table: Locator): Promise<void> => {
+  const scroll = await table.evaluate((t) => ({
+    scrollWidth: t.parentElement?.scrollWidth ?? 0,
+    clientWidth: t.parentElement?.clientWidth ?? 0,
+  }));
+  expect(scroll.scrollWidth, "the table does not scroll sideways").toBeLessThanOrEqual(scroll.clientWidth);
+};
+
+test.describe("at 1440 the dropped and multi-match states", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  test("a check the queue dropped reads Not run with its line, and the row can be checked again", async ({ page }) => {
+    await open(page, undefined, "dropped");
+    const initech = rowOf(page, "Initech");
+    await expect(initech.getByText("Not run", { exact: true })).toBeVisible();
+    await expect(initech.getByText("The queued check was not picked up in time. Try again.")).toBeVisible();
+    await expect(initech.getByText("Checking…")).toHaveCount(0);
+    await expect(initech.getByRole("button", { name: /^Check/ })).not.toHaveAttribute("aria-disabled", "true");
+    await fitsItsCard(companies(page));
+  });
+
+  test("a board whose run the queue dropped reads Dropped with its line and no live state", async ({ page }) => {
+    await open(page, undefined, undefined, "dropped");
+    const ashby = boards(page).getByRole("row").filter({ hasText: "Ashby" });
+    await expect(ashby.getByText("Dropped", { exact: true })).toBeVisible();
+    await expect(ashby.getByText("The queued run was not picked up in time. Try again.")).toBeVisible();
+    await expect(ashby.getByText("Starting")).toHaveCount(0);
+    await expect(ashby.getByText("Running")).toHaveCount(0);
+    await expect(ashby.getByRole("switch", { name: "Turn Ashby off" })).toHaveAttribute("aria-checked", "true");
+    await fitsItsCard(boards(page));
+  });
+
+  test("a company the data repo holds twice, on Activate, says so under its name and offers no retry", async ({
+    page,
+  }) => {
+    await open(page, "multi_match");
+    const soylent = rowOf(page, "Soylent Corp");
+    await soylent.getByRole("button", { name: /^Activate/ }).click();
+    await expect(soylent.getByRole("alert")).toHaveText(
+      "This company matches several entries; activate it in the data repo.",
+    );
+    await expect(soylent.getByRole("button")).toHaveCount(0);
+    await fitsItsCard(companies(page));
+  });
 });

@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { expectTileHeight } from "../lib/admin";
+
 // Interactions of docs/design/pages/AdminReviews.dc.html: the page is read-only, so the interactions are the states and
 // the way in. The stand-in API picks the variant (`sessionStorage.tl.mockAdminReviews`).
 async function open(page: Page, variant?: string): Promise<void> {
@@ -20,6 +22,18 @@ test.describe("admin reviews", () => {
     await expect(page.getByText("Average", { exact: true })).toBeVisible();
     await expect(page.getByText("Distribution")).toBeVisible();
     await expect(page.getByText("Latest comments")).toBeVisible();
+  });
+
+  test("tile heights: 133.8 on desktop and 117.8 on a phone, the tile without a note 97 on a phone", async ({
+    page,
+  }) => {
+    await open(page);
+    const phone = (page.viewportSize()?.width ?? 0) <= 640;
+    const tiles = page.locator("[data-tile]");
+    await expect(tiles).toHaveCount(3);
+    await expectTileHeight(tiles.nth(0), phone ? 117.8 : 133.8);
+    await expectTileHeight(tiles.nth(1), phone ? 117.8 : 133.8);
+    await expectTileHeight(tiles.nth(2), phone ? 97 : 133.8); // desktop: the row stretches it
   });
 
   test("with no reviews it says so, and shows no comments", async ({ page }) => {

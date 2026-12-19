@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoHorizontalPageScroll, expectTouchTargets } from "../../helpers";
-import { type AdminVariant, openAdmin } from "../lib/admin";
+import { type AdminVariant, expectTileHeight, openAdmin } from "../lib/admin";
 import { lowContrast } from "../lib/contrast";
 
 // Measurements and interactions of docs/design/pages/Admin.dc.html on the built page, at 390 and 1440. The page's own
@@ -75,6 +75,16 @@ test.describe("admin: measurements", () => {
     const note = await css(tile.getByText("cap 500"), "font-size", "line-height");
     expect(note["font-size"]).toBe("13px");
     expect(Number.parseFloat(note["line-height"] ?? "0")).toBeCloseTo(20.8, 1);
+  });
+
+  test("tile height follows the source: 117.8 on a phone, 169.6 on desktop (a 2-line eyebrow row), value box 36, eyebrow line 15", async ({
+    page,
+  }) => {
+    const tiles = page.locator("[data-tile]");
+    expect(await tiles.count()).toBeGreaterThan(0);
+    for (const tile of await tiles.all()) await expectTileHeight(tile, isPhone(page) ? 117.8 : 169.6);
+    expect((await box(card(page, "Active users").getByTestId("tile-value"))).height).toBe(36);
+    expect((await box(card(page, "Active users").getByText("Active users"))).height).toBe(15);
   });
 
   test("the first row of tiles has a 12 px gap and four tiles on desktop; the last row 16", async ({ page }) => {
