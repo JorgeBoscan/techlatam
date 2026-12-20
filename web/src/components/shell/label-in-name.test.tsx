@@ -146,8 +146,11 @@ describe.each(SUPPORTED_LOCALES)("shell controls: the name starts with the visib
   });
 
   it("minimal header and its account menu", async () => {
-    render(withSession(<MinimalHeader locale={locale} />));
-    await userEvent.setup().click(screen.getByRole("button", { name: accountName(locale) }));
+    // The minimal header reads the browser's saved sign-in (no API): seed both halves of it.
+    window.localStorage.setItem("techlatam.refresh_token", "refresh-token");
+    window.localStorage.setItem("techlatam.session_hint", '{"signedIn":true,"initial":"A","role":"user"}');
+    render(<MinimalHeader locale={locale} />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: accountName(locale) }));
     expect(audit().offenders).toEqual([]);
   });
 });

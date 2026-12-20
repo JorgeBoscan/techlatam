@@ -109,37 +109,50 @@ for (const locale of LOCALES) {
   });
 }
 
-// The maintenance page must issue zero network requests (T041
-// validation: "check the network panel, do not assume"). Checked with
-// JavaScript enabled, which is the only state in which a request this
-// page's own code might issue (a fetch, a tracking pixel) could occur
-// at all — with JavaScript disabled no script runs, so that state could
-// never catch a request this component issues itself.
-// WP23 run 4, standing-rule case #2 (recorded proof, not a convenience
-// fix): this filter compared `url.hostname` against the literal string
-// "localhost", but Playwright's configured `baseURL`
-// (`playwright.config.ts`: `http://127.0.0.1:${PORT}`) serves every
-// same-origin asset from "127.0.0.1" instead — confirmed by running this
-// test unmodified and reading its failure, which listed every static
-// chunk request under that exact host, not a third-party one. The
-// filter was comparing against the wrong host, not finding a real
-// extra request; derive the expected host from the fixture's own
-// `baseURL` instead of a second, independently hardcoded one.
-test("the maintenance page makes zero requests beyond its own document and assets", async ({ page, baseURL }) => {
-  const sameOriginHostname = new URL(baseURL ?? "http://127.0.0.1").hostname;
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    // Same-origin static assets (the document itself, CSS, JS chunks,
-    // fonts) are not what this check is about; an API call is.
-    if (url.pathname.startsWith("/api/") || url.hostname !== sameOriginHostname) {
-      requests.push(request.url());
+// The maintenance page makes zero requests to our API (T041 validation: "check the network panel, do not assume";
+// v1-44: the page's header is the avatar menu, built from the browser's saved sign-in, never from the API). Not "zero
+// network requests": the header's client code loads as static assets of this site. Checked with JavaScript enabled,
+// the only state in which a request the page's own code might issue (a fetch, a tracking pixel) could occur, signed
+// out and signed in as an admin (the seeded refresh token and display hint), with the menu opened too. Two lists must
+// stay empty: requests to the API host, which `page.route` also aborts, so one cannot slip past as a failed request;
+// and any request off this site's own origin. (WP23 run 4: the same-origin host is Playwright's `baseURL`, 127.0.0.1,
+// not "localhost".)
+const SAVED_SIGN_IN = { token: "refresh-token", hint: { signedIn: true, initial: "J", role: "admin" } };
+
+for (const signedIn of [false, true]) {
+  test(`the maintenance page makes zero requests to our API (${signedIn ? "signed in" : "signed out"})`, async ({
+    page,
+    baseURL,
+  }) => {
+    const apiHost = new URL(process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://api.e2e.test").host;
+    const sameOriginHostname = new URL(baseURL ?? "http://127.0.0.1").hostname;
+    const toApi: string[] = [];
+    const offOrigin: string[] = [];
+    await page.route(`https://${apiHost}/**`, async (route) => {
+      toApi.push(route.request().url());
+      await route.abort();
+    });
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.host === apiHost) toApi.push(request.url());
+      if (url.pathname.startsWith("/api/") || url.hostname !== sameOriginHostname) offOrigin.push(request.url());
+    });
+    if (signedIn) {
+      await page.addInitScript((saved) => {
+        window.localStorage.setItem("techlatam.refresh_token", saved.token);
+        window.localStorage.setItem("techlatam.session_hint", JSON.stringify(saved.hint));
+      }, SAVED_SIGN_IN);
     }
+    await page.goto(localeUrl("en", "/maintenance"));
+    if (signedIn) {
+      await page.getByRole("button", { name: /Account menu/ }).click();
+      await expect(page.getByRole("menuitem", { name: "Admin (admins only)" })).toBeVisible();
+    }
+    await page.waitForLoadState("networkidle");
+    expect(toApi).toEqual([]);
+    expect(offOrigin).toEqual([]);
   });
-  await page.goto(localeUrl("en", "/maintenance"));
-  await page.waitForLoadState("networkidle");
-  expect(requests).toEqual([]);
-});
+}
 
 // T041 validation: "its header offers only the paused-safe options."
 // How it works, Countries and Connect your AI do nothing while paused
@@ -150,8 +163,7 @@ test("the maintenance page's header offers only the paused-safe options", async 
   await page.goto("/en/maintenance");
   const header = page.locator("header");
   await expect(header.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect(header.getByRole("link", { name: "Settings and your data" })).toBeVisible();
-  for (const forbidden of ["How it works", "Countries", "Connect your AI"]) {
+  for (const forbidden of ["How it works", "Countries", "Connect your AI", "Settings and your data"]) {
     await expect(header.getByRole("link", { name: forbidden })).toHaveCount(0);
   }
 });

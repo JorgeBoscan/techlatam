@@ -100,6 +100,15 @@ export function accountMenuLinks(locale: Locale, role: "user" | "admin"): Accoun
 }
 
 /**
+ * The maintenance page's menu links: the account menu's without FAQ, which is a landing-page anchor and does nothing while
+ * the service is paused. PRD line 382 names Settings, Privacy center and Sign out; Admin stays for an admin because the
+ * kill switch's allowlist (`internal/httpapi/killswitch.go`) keeps the admin routes open while paused.
+ */
+export function maintenanceMenuLinks(locale: Locale, role: "user" | "admin"): AccountMenuItem[] {
+  return accountMenuLinks(locale, role).filter((item) => item.key !== "faq");
+}
+
+/**
  * The phone drawer's links: the account menu's plus "Add a job" after Privacy center, as Today.dc.html's drawer draws
  * it (the account dropdown on desktop does not have it: the page's own button is there). The link says which page
  * the drawer was opened on (`pathname`), so closing the dialog returns there: Applications, else Today.

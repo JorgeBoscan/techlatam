@@ -6,7 +6,7 @@ import { PopoverMenu } from "@/components/shell/popover-menu";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 
-import { accountMenuLinks } from "./nav-items";
+import { type AccountMenuItem, accountMenuLinks } from "./nav-items";
 
 /** The design's row in the account menu and the drawer: 44 px, radius 10, 15/500. */
 const ITEM_CLASS = "flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[15px] font-medium";
@@ -69,9 +69,18 @@ function AccountMenuName({
  * (`accentSoft` fill, `accentText` initial, 14/700) that opens a 260 px menu:
  * who is signed in, a separator, Settings / Privacy center / FAQ, a separator
  * and Sign out in `danger`. Language and theme are their own controls in the
- * bar, as in the design.
+ * bar, as in the design. The maintenance page passes its own `links` and `identity={false}` (no name or email line and
+ * no separator under it, maintainer 2026-12-19); both default to the menu above.
  */
-export function AccountMenu({ locale }: { readonly locale: Locale }): React.ReactElement {
+export function AccountMenu({
+  locale,
+  links = accountMenuLinks,
+  identity = true,
+}: {
+  readonly locale: Locale;
+  readonly links?: (locale: Locale, role: "user" | "admin") => AccountMenuItem[];
+  readonly identity?: boolean;
+}): React.ReactElement {
   const { session, signOut } = useAppSession();
   const initial = sessionInitial(session);
   return (
@@ -90,11 +99,15 @@ export function AccountMenu({ locale }: { readonly locale: Locale }): React.Reac
     >
       {() => (
         <>
-          <div className="flex flex-col gap-0.5 px-3 pt-2.5 pb-2">
-            <span className="text-[13px] break-all text-muted">{session?.identity.email}</span>
-          </div>
-          <div role="separator" className="mx-1 mt-1 mb-1.5 h-px bg-border" />
-          {accountMenuLinks(locale, session?.role ?? "user").map((item) => (
+          {identity && (
+            <>
+              <div className="flex flex-col gap-0.5 px-3 pt-2.5 pb-2">
+                <span className="text-[13px] break-all text-muted">{session?.identity.email}</span>
+              </div>
+              <div role="separator" className="mx-1 mt-1 mb-1.5 h-px bg-border" />
+            </>
+          )}
+          {links(locale, session?.role ?? "user").map((item) => (
             <a key={item.key} role="menuitem" href={item.href} className={`${ITEM_CLASS} text-text`}>
               {item.label}
             </a>

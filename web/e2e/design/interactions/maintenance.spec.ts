@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-import { skipWhen } from "../lib/skip";
+import { seedSavedSignIn } from "../rows/maintenance";
 
 // Interactions of docs/design/pages/Maintenance.dc.html on the built page. The design's one interaction is the
-// avatar's account menu (`acctOpen`);
-// open: avatar header approved 2026-12-19, built in the next mission; until then the page keeps its interim two-link
-// header (DECISIONS 2026-12-02).
+// avatar's account menu (`acctOpen`), shown for a browser with a saved sign-in (v1-44; DECISIONS 2026-12-20).
 test.describe("maintenance", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/en/maintenance");
@@ -26,13 +24,37 @@ test.describe("maintenance", () => {
     await expect(line.getByRole("link")).toHaveCount(0);
   });
 
-  test("the account menu opens from the avatar and Escape or a second click closes it", async ({ page }) => {
-    const avatar = page.getByRole("button", { name: "Account menu" });
-    skipWhen((await avatar.count()) === 0, "open: avatar header approved 2026-12-19, built in the next mission");
-    await avatar.click();
-    const menu = page.getByRole("menu", { name: "Account" });
-    await expect(menu).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
+  test.describe("signed in", () => {
+    test.beforeEach(async ({ page }) => {
+      await seedSavedSignIn(page, "user");
+    });
+
+    test("the account menu opens from the avatar, Escape closes it, a second click closes it", async ({ page }) => {
+      const avatar = page.getByRole("button", { name: /Account menu/ });
+      const menu = page.getByRole("menu", { name: "Account" });
+      await avatar.click();
+      await expect(menu).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await avatar.click();
+      await expect(menu).toBeVisible();
+      await avatar.click();
+      await expect(menu).toBeHidden();
+    });
+
+    test("the menu's rows are Settings, Privacy center and Sign out: no FAQ, no name or email line", async ({
+      page,
+    }) => {
+      await page.getByRole("button", { name: /Account menu/ }).click();
+      const menu = page.getByRole("menu", { name: "Account" });
+      await expect(menu.getByRole("menuitem")).toHaveText(["Settings", "Privacy center", "Sign out"]);
+      await expect(menu.getByText(/FAQ|@/)).toHaveCount(0);
+      await expect(menu.getByRole("menuitem").first()).toHaveAttribute("href", "/en/settings");
+    });
+  });
+
+  test("a visitor without a saved sign-in sees Sign in and no avatar", async ({ page }) => {
+    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/en/sign-in");
+    await expect(page.getByRole("button", { name: /Account menu/ })).toHaveCount(0);
   });
 });

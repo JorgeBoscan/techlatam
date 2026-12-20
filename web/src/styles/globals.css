@@ -190,6 +190,18 @@ html:not([data-session]) .tl-when-in {
   display: none;
 }
 
+/* v1-44: the maintenance header (MinimalHeader) holds a variant when a stored session AND a valid hint are present, the
+   same rule it applies once mounted. Before it mounts both variants are in the page, and theme-init.js marks
+   <html data-session> from the stored session alone but <html data-initial> only from a valid hint, so the avatar needs
+   both marks: a stored session without a hint shows "Sign in" from the first paint, with no swap. */
+html:not([data-session][data-initial]) .tl-maint-in {
+  display: none;
+}
+
+html[data-session][data-initial] .tl-maint-out {
+  display: none;
+}
+
 /* The neutral avatar's profile icon (AccountMenu) gives way to the letter: from the first paint when theme-init.js set
    data-initial, and in the markup once React renders the initial. */
 html[data-initial] .tl-avatar-icon {

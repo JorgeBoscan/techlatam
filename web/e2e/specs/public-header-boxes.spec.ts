@@ -299,6 +299,37 @@ test("hint only: the signed-out bar from the first frame, no signed-in control e
   expect(moved(r.boxes)).toEqual([]);
 });
 
+// /maintenance (v1-44): its header is built from the saved sign-in, a stored session AND a valid hint. The first frame
+// follows the same rule as the mounted header, so a stored session without a hint never paints the avatar first.
+test("maintenance: a stored session without a hint shows Sign in from the first frame, never the avatar", async ({
+  page,
+}) => {
+  await open(page, "/en/maintenance", "token-only");
+  const r = await result(page);
+  expect(r.first?.keys, "Sign in in the first frame").toContain("Sign in");
+  expect(
+    r.first?.keys.some((k) => k.endsWith("Account menu")),
+    "no avatar in the first frame",
+  ).toBe(false);
+  expect(r.variants, "Sign in throughout, never the avatar").toEqual(["out"]);
+  expect(moved(r.boxes)).toEqual([]);
+});
+
+test("maintenance: a stored session with a hint shows the avatar from the first frame, never Sign in", async ({
+  page,
+}) => {
+  await open(page, "/en/maintenance", "in");
+  const r = await result(page);
+  expect(
+    r.first?.keys.some((k) => k.endsWith("Account menu")),
+    "the avatar in the first frame",
+  ).toBe(true);
+  expect(r.first?.avatar, "the hint's initial is the avatar").toBe("U");
+  expect(r.variants, "the avatar throughout").toEqual(["in"]);
+  expect(Object.keys(r.boxes), "Sign in never shows").not.toContain("Sign in");
+  expect(moved(r.boxes)).toEqual([]);
+});
+
 // NFR-003: both headers are in the page for everyone, but the sign-in and API code is not in a signed-out visitor's first
 // load; it loads only for a browser holding a session (and the provider's code only on sign-out).
 test("signed out: the first-load scripts carry no sign-in or API code", async ({ page }) => {

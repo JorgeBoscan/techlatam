@@ -4,7 +4,15 @@ import { describe, expect, it } from "vitest";
 
 import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 
-import { accountMenuLinks, drawerMenuLinks, isNavActive, navItems, routeTitle, tabBarItems } from "./nav-items";
+import {
+  accountMenuLinks,
+  drawerMenuLinks,
+  isNavActive,
+  maintenanceMenuLinks,
+  navItems,
+  routeTitle,
+  tabBarItems,
+} from "./nav-items";
 
 /**
  * The role-dependence of the nav is exactly one item: "Admin (admins only)" in the account menu and the phone drawer
@@ -56,6 +64,19 @@ describe("nav-items (FR-053, v0-21 admin entry)", () => {
       for (const item of [...accountMenuLinks(locale, "admin"), ...navItems(locale)]) {
         expect(item.href).not.toMatch(/\/admin\/./);
       }
+    }
+  });
+});
+
+describe("maintenanceMenuLinks (PRD 382, the pause allowlist)", () => {
+  it("is Settings and Privacy center for a user, plus Admin for an admin, and never FAQ", () => {
+    for (const locale of ["en", "es", "pt"] as const) {
+      expect(maintenanceMenuLinks(locale, "user").map((item) => item.key)).toStrictEqual(["settings", "privacyCenter"]);
+      expect(maintenanceMenuLinks(locale, "admin").map((item) => item.key)).toStrictEqual([
+        "settings",
+        "privacyCenter",
+        "admin",
+      ]);
     }
   });
 });
