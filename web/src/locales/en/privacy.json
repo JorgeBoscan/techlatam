@@ -46,6 +46,11 @@
       "button": "Pause",
       "pausedBody": "Your account is paused. Nothing is processed until you resume.",
       "error": "We couldn’t update your account. Try again."
+    },
+    "cvStatistics": {
+      "label": "CV statistics",
+      "description": "Use your CV content and results, without personal details, for group statistics (groups of 20 or more). Off by default.",
+      "error": "We couldn’t save your choice. Try again."
     }
   }
 }

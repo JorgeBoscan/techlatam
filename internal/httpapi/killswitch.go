@@ -33,6 +33,8 @@ var pauseAllowlist = map[string]bool{
 	"GET /v1/admin/usage/operations": true,
 	"GET /v1/admin/usage/traffic":    true,
 	"GET /v1/admin/usage/product":    true,
+	// CV statistics (F15): computed on request and audited, like the tabs.
+	"GET /v1/admin/usage/cv-statistics": true,
 	// The read-only twin of the metrics view. Its re-run stays closed: a pause stops collection.
 	"GET /v1/admin/sources": true,
 	// Read-only, and audited like the lists they open from (v1-41). The changes and Check are not on it.

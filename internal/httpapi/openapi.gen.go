@@ -2135,6 +2135,41 @@ type CVContent struct {
 	Summary *string `json:"summary,omitempty"`
 }
 
+// CVStatistics Interview and offer rates over the people who consented to CV statistics, computed on request. Groups count people who applied, interviewed or got an offer. A count under `min_group` is `{lt: min_group}` and has no rates.
+type CVStatistics struct {
+	// Applicants A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	Applicants UsageCohortCell `json:"applicants"`
+
+	// ByRoleFamily Only groups of at least `min_group` people; a smaller role family is left out.
+	ByRoleFamily []CVStatisticsGroup `json:"by_role_family"`
+
+	// BySeniority Only groups of at least `min_group` people; a smaller seniority is left out.
+	BySeniority []CVStatisticsGroup `json:"by_seniority"`
+
+	// BySkill Only groups of at least `min_group` people; a smaller skill group is left out.
+	BySkill []CVStatisticsGroup `json:"by_skill"`
+
+	// ConsentingUsers A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	ConsentingUsers UsageCohortCell   `json:"consenting_users"`
+	GeneratedAt     time.Time         `json:"generated_at"`
+	MinGroup        int               `json:"min_group"`
+	NotTailored     CVStatisticsGroup `json:"not_tailored"`
+	Tailored        CVStatisticsGroup `json:"tailored"`
+}
+
+// CVStatisticsGroup defines model for CVStatisticsGroup.
+type CVStatisticsGroup struct {
+	// InterviewRate Absent when people is {lt: k}.
+	InterviewRate *float32 `json:"interview_rate,omitempty"`
+	Key           string   `json:"key"`
+
+	// OfferRate Absent when people is {lt: k}.
+	OfferRate *float32 `json:"offer_rate,omitempty"`
+
+	// People A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	People UsageCohortCell `json:"people"`
+}
+
 // ConsentRecord defines model for ConsentRecord.
 type ConsentRecord struct {
 	CreatedAt   time.Time            `json:"created_at"`
@@ -3300,6 +3335,9 @@ type ServerInterface interface {
 	// RerunAdminSource Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection.
 	// (POST /v1/admin/sources/{source}/rerun)
 	RerunAdminSource(w http.ResponseWriter, r *http.Request, source string)
+	// GetAdminUsageCVStatistics Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+	// (GET /v1/admin/usage/cv-statistics)
+	GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request)
 	// GetAdminUsageOperations Operations figures per day over 7, 30 or 90 days, each with its change against the previous range (F15). Totals only. Admins only; every call writes admin_audit (`usage.view`) before any figure is read, and a failed audit is a 500. It stays open while the service is paused.
 	// (GET /v1/admin/usage/operations)
 	GetAdminUsageOperations(w http.ResponseWriter, r *http.Request, params GetAdminUsageOperationsParams)
@@ -3363,6 +3401,15 @@ type ServerInterface interface {
 	// VoteAIRun Say which list was better, regular, AI or the same.
 	// (PUT /v1/ai-run/{id}/vote)
 	VoteAIRun(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// WithdrawCVStatisticsConsent Withdraw the CV statistics consent.
+	// (DELETE /v1/cv-statistics/consent)
+	WithdrawCVStatisticsConsent(w http.ResponseWriter, r *http.Request)
+	// GetCVStatisticsConsent The caller's consent to CV statistics (F15).
+	// (GET /v1/cv-statistics/consent)
+	GetCVStatisticsConsent(w http.ResponseWriter, r *http.Request)
+	// GrantCVStatisticsConsent Record the caller's consent to CV statistics (one consent per purpose).
+	// (POST /v1/cv-statistics/consent)
+	GrantCVStatisticsConsent(w http.ResponseWriter, r *http.Request)
 	// ListJobs The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
 	// (GET /v1/jobs)
 	ListJobs(w http.ResponseWriter, r *http.Request, params ListJobsParams)
@@ -3891,6 +3938,20 @@ func (siw *ServerInterfaceWrapper) RerunAdminSource(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RerunAdminSource(w, r, source)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminUsageCVStatistics operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminUsageCVStatistics(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4451,6 +4512,48 @@ func (siw *ServerInterfaceWrapper) VoteAIRun(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VoteAIRun(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawCVStatisticsConsent operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawCVStatisticsConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawCVStatisticsConsent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCVStatisticsConsent operation middleware
+func (siw *ServerInterfaceWrapper) GetCVStatisticsConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCVStatisticsConsent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrantCVStatisticsConsent operation middleware
+func (siw *ServerInterfaceWrapper) GrantCVStatisticsConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GrantCVStatisticsConsent(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5539,6 +5642,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/tailor", wrapper.GetTailoringState)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/tailor/consent", wrapper.WithdrawTailoringConsent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/tailor/consent", wrapper.GrantTailoringConsent)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/cv-statistics/consent", wrapper.WithdrawCVStatisticsConsent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/cv-statistics/consent", wrapper.GetCVStatisticsConsent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/cv-statistics/consent", wrapper.GrantCVStatisticsConsent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/tailor/{job_id}", wrapper.TailorCV)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai-run/{id}", wrapper.GetAIRunResult)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/ai-run/{id}/vote", wrapper.VoteAIRun)
@@ -5562,6 +5668,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/usage/operations", wrapper.GetAdminUsageOperations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/usage/traffic", wrapper.GetAdminUsageTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/usage/product", wrapper.GetAdminUsageProduct)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/usage/cv-statistics", wrapper.GetAdminUsageCVStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/sources", wrapper.ListAdminSources)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/sources/{source}/rerun", wrapper.RerunAdminSource)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/sources/{source}/failures", wrapper.GetAdminSourceFailures)
@@ -8046,6 +8153,117 @@ type RerunAdminSource503JSONResponse struct {
 }
 
 func (response RerunAdminSource503JSONResponse) VisitRerunAdminSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageCVStatisticsRequestObject struct {
+}
+
+type GetAdminUsageCVStatisticsResponseObject interface {
+	VisitGetAdminUsageCVStatisticsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminUsageCVStatistics200JSONResponse CVStatistics
+
+func (response GetAdminUsageCVStatistics200JSONResponse) VisitGetAdminUsageCVStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageCVStatistics401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAdminUsageCVStatistics401JSONResponse) VisitGetAdminUsageCVStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageCVStatistics403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAdminUsageCVStatistics403JSONResponse) VisitGetAdminUsageCVStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageCVStatistics429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response GetAdminUsageCVStatistics429JSONResponse) VisitGetAdminUsageCVStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageCVStatistics500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetAdminUsageCVStatistics500JSONResponse) VisitGetAdminUsageCVStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageCVStatistics503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response GetAdminUsageCVStatistics503JSONResponse) VisitGetAdminUsageCVStatisticsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -10585,6 +10803,291 @@ type VoteAIRun503JSONResponse struct {
 }
 
 func (response VoteAIRun503JSONResponse) VisitVoteAIRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawCVStatisticsConsentRequestObject struct {
+}
+
+type WithdrawCVStatisticsConsentResponseObject interface {
+	VisitWithdrawCVStatisticsConsentResponse(w http.ResponseWriter) error
+}
+
+type WithdrawCVStatisticsConsent204Response struct {
+}
+
+func (response WithdrawCVStatisticsConsent204Response) VisitWithdrawCVStatisticsConsentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WithdrawCVStatisticsConsent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response WithdrawCVStatisticsConsent401JSONResponse) VisitWithdrawCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawCVStatisticsConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response WithdrawCVStatisticsConsent403JSONResponse) VisitWithdrawCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawCVStatisticsConsent429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response WithdrawCVStatisticsConsent429JSONResponse) VisitWithdrawCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawCVStatisticsConsent503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response WithdrawCVStatisticsConsent503JSONResponse) VisitWithdrawCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCVStatisticsConsentRequestObject struct {
+}
+
+type GetCVStatisticsConsentResponseObject interface {
+	VisitGetCVStatisticsConsentResponse(w http.ResponseWriter) error
+}
+
+type GetCVStatisticsConsent200JSONResponse AIRunConsent
+
+func (response GetCVStatisticsConsent200JSONResponse) VisitGetCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCVStatisticsConsent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetCVStatisticsConsent401JSONResponse) VisitGetCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCVStatisticsConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response GetCVStatisticsConsent403JSONResponse) VisitGetCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCVStatisticsConsent429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response GetCVStatisticsConsent429JSONResponse) VisitGetCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCVStatisticsConsent503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GetCVStatisticsConsent503JSONResponse) VisitGetCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantCVStatisticsConsentRequestObject struct {
+}
+
+type GrantCVStatisticsConsentResponseObject interface {
+	VisitGrantCVStatisticsConsentResponse(w http.ResponseWriter) error
+}
+
+type GrantCVStatisticsConsent204Response struct {
+}
+
+func (response GrantCVStatisticsConsent204Response) VisitGrantCVStatisticsConsentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GrantCVStatisticsConsent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GrantCVStatisticsConsent401JSONResponse) VisitGrantCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantCVStatisticsConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+
+func (response GrantCVStatisticsConsent403JSONResponse) VisitGrantCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantCVStatisticsConsent429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response GrantCVStatisticsConsent429JSONResponse) VisitGrantCVStatisticsConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantCVStatisticsConsent503JSONResponse struct {
+	AuthUnavailableOrPausedJSONResponse
+}
+
+func (response GrantCVStatisticsConsent503JSONResponse) VisitGrantCVStatisticsConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -14153,6 +14656,9 @@ type StrictServerInterface interface {
 	// RerunAdminSource Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection.
 	// (POST /v1/admin/sources/{source}/rerun)
 	RerunAdminSource(ctx context.Context, request RerunAdminSourceRequestObject) (RerunAdminSourceResponseObject, error)
+	// GetAdminUsageCVStatistics Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+	// (GET /v1/admin/usage/cv-statistics)
+	GetAdminUsageCVStatistics(ctx context.Context, request GetAdminUsageCVStatisticsRequestObject) (GetAdminUsageCVStatisticsResponseObject, error)
 	// GetAdminUsageOperations Operations figures per day over 7, 30 or 90 days, each with its change against the previous range (F15). Totals only. Admins only; every call writes admin_audit (`usage.view`) before any figure is read, and a failed audit is a 500. It stays open while the service is paused.
 	// (GET /v1/admin/usage/operations)
 	GetAdminUsageOperations(ctx context.Context, request GetAdminUsageOperationsRequestObject) (GetAdminUsageOperationsResponseObject, error)
@@ -14216,6 +14722,15 @@ type StrictServerInterface interface {
 	// VoteAIRun Say which list was better, regular, AI or the same.
 	// (PUT /v1/ai-run/{id}/vote)
 	VoteAIRun(ctx context.Context, request VoteAIRunRequestObject) (VoteAIRunResponseObject, error)
+	// WithdrawCVStatisticsConsent Withdraw the CV statistics consent.
+	// (DELETE /v1/cv-statistics/consent)
+	WithdrawCVStatisticsConsent(ctx context.Context, request WithdrawCVStatisticsConsentRequestObject) (WithdrawCVStatisticsConsentResponseObject, error)
+	// GetCVStatisticsConsent The caller's consent to CV statistics (F15).
+	// (GET /v1/cv-statistics/consent)
+	GetCVStatisticsConsent(ctx context.Context, request GetCVStatisticsConsentRequestObject) (GetCVStatisticsConsentResponseObject, error)
+	// GrantCVStatisticsConsent Record the caller's consent to CV statistics (one consent per purpose).
+	// (POST /v1/cv-statistics/consent)
+	GrantCVStatisticsConsent(ctx context.Context, request GrantCVStatisticsConsentRequestObject) (GrantCVStatisticsConsentResponseObject, error)
 	// ListJobs The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
 	// (GET /v1/jobs)
 	ListJobs(ctx context.Context, request ListJobsRequestObject) (ListJobsResponseObject, error)
@@ -14920,6 +15435,30 @@ func (sh *strictHandler) RerunAdminSource(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetAdminUsageCVStatistics operation middleware
+func (sh *strictHandler) GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminUsageCVStatisticsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminUsageCVStatistics(ctx, request.(GetAdminUsageCVStatisticsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminUsageCVStatistics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminUsageCVStatisticsResponseObject); ok {
+		if err := validResponse.VisitGetAdminUsageCVStatisticsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAdminUsageOperations operation middleware
 func (sh *strictHandler) GetAdminUsageOperations(w http.ResponseWriter, r *http.Request, params GetAdminUsageOperationsParams) {
 	var request GetAdminUsageOperationsRequestObject
@@ -15514,6 +16053,78 @@ func (sh *strictHandler) VoteAIRun(w http.ResponseWriter, r *http.Request, id op
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VoteAIRunResponseObject); ok {
 		if err := validResponse.VisitVoteAIRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawCVStatisticsConsent operation middleware
+func (sh *strictHandler) WithdrawCVStatisticsConsent(w http.ResponseWriter, r *http.Request) {
+	var request WithdrawCVStatisticsConsentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WithdrawCVStatisticsConsent(ctx, request.(WithdrawCVStatisticsConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawCVStatisticsConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawCVStatisticsConsentResponseObject); ok {
+		if err := validResponse.VisitWithdrawCVStatisticsConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCVStatisticsConsent operation middleware
+func (sh *strictHandler) GetCVStatisticsConsent(w http.ResponseWriter, r *http.Request) {
+	var request GetCVStatisticsConsentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCVStatisticsConsent(ctx, request.(GetCVStatisticsConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCVStatisticsConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCVStatisticsConsentResponseObject); ok {
+		if err := validResponse.VisitGetCVStatisticsConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GrantCVStatisticsConsent operation middleware
+func (sh *strictHandler) GrantCVStatisticsConsent(w http.ResponseWriter, r *http.Request) {
+	var request GrantCVStatisticsConsentRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GrantCVStatisticsConsent(ctx, request.(GrantCVStatisticsConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GrantCVStatisticsConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GrantCVStatisticsConsentResponseObject); ok {
+		if err := validResponse.VisitGrantCVStatisticsConsentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

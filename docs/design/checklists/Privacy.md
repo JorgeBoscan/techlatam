@@ -10,7 +10,9 @@ Built in v1-37 (WP03): the CV tailoring switch and the contact-detail fields wit
 
 Built in v1-39 (WP02): the Pause my account card (Privacy.dc.html:49) and its paused state (`p` = `paused`; undrawn, design system).
 
-Three things differ from the render by decision (section 9): the CV statistics switch, the delete button's look and the paused state of the Pause card. The "Withdrawn" status is built in the drawn cell style (the render shows no such state).
+Built in v1-45 (WP02): the CV statistics switch (`t3`, Privacy.dc.html:45), drawn off like the other rows (new shorthand: `so` = `statisticsOn`).
+
+Two things differ from the render by decision (section 9): the delete button's look and the paused state of the Pause card. The "Withdrawn" status is built in the drawn cell style (the render shows no such state).
 
 ## 1. Shell
 
@@ -51,7 +53,7 @@ Three things differ from the render by decision (section 9): the CV statistics s
 
 | # | Item | Source | 390 | 1440 | Dark | Result |
 |---|------|--------|-----|------|------|--------|
-| 4.1 | Consents card: h2, then one row per consent (label and sentence left, switch right, 16 px above and below, a `line` rule under it, the last one too) | `div` rows with `padding: 16px 0; border-bottom` | d-390 | d-1440 | d-1440-dark | pass for the Monthly AI run and CV tailoring rows, in that order (images d, to). CV statistics row: not built, see 9.1 |
+| 4.1 | Consents card: h2, then one row per consent (label and sentence left, switch right, 16 px above and below, a `line` rule under it, the last one too) | `div` rows with `padding: 16px 0; border-bottom` | d-390 | d-1440 | d-1440-dark | pass for the Monthly AI run, CV tailoring and CV statistics rows, in that order (images d, to, so; spec: the three switches in order, the third row's 16 px padding above and below, its 1 px rule, label 15 / 600, sentence 13 px, 40 x 22 switch at the top of the row). The CV statistics row is the render's `t3`, drawn off; it is built (v1-45) |
 | 4.2 | Contact details card: h2, the drawn 14 px sentence ("Used only to put your name and contact details on CVs you download. Stored in this browser, encrypted. Never sent to techlatam."; "techlatam" lowercase by the brand rule, es and pt translated), "Keep only for this session" checkbox row, "Forget on this device" button | the card's column (gap 12) | d-390 | d-1440 | d-1440-dark | pass (images d, cf; the card's column gap is 12; spec: the form is the card's column) |
 | 4.3 | Download my data card: h2 18, sentence 14, a "Download" button (radius 8, 14 px / 600, padding 9 / 14) | the card with `flex: 1 1 260px`, column gap 10 | d-390 | d-1440 | d-1440-dark | pass (spec: radius 8, 14 px / 600, 44 px high at `line-height: normal`: drawn 40, built 44 per the touch-target rule). Sentence is the drawn one, see 9.4 |
 | 4.4 | Pause my account card: `tl-card` (1 px `line` border, radius 18, padding 24, `surface`, `flex: 1 1 260px`), column gap 10; h2 "Pause my account" (Space Grotesk 700, 18 px, 1.2, -0.01em); "No ranking, emails or processing until you come back." (14 px, 1.6, `muted`); a secondary "Pause" button (`surface` fill, `ink` text, 1 px `line` border, radius 8, padding 9 / 14, 14 px / 600, min height 40) | `Privacy.dc.html:49` | d-390 | d-1440 | d-1440-dark, d-390-dark | pass (spec: radius 18, padding 24 / 16, border 1 px, h2 18 px / 700, sentence 14 px, button radius 8, padding-left 14, 14 px / 600, fill = `--color-surface`, border = `--color-border`; button 44 px high per 9.11, drawn 40) |
@@ -95,6 +97,7 @@ The source has one state (the header's `acctOpen` and the phone `menuOpen`); the
 | 6.11 | `contactFilled`: every contact field typed and saved; the status line says it was saved on this device | the contact card | cf-390 | cf-1440 | cf-1440-dark | pass (images; spec) |
 | 6.12 | Contact save failure (built, no render, e.g. no IndexedDB in private mode): the fields start empty; Save shows the site's inline `danger` error line | no source; the consent switch error's style | n/a | n/a | n/a | pass by unit test only (`device-contact-card.test.tsx`); not photographed |
 | 6.13 | `paused` (undrawn, design system): after Pause the card keeps its title and layout, the sentence reads "Your account is paused. Nothing is processed until you resume." and the button is the primary "Resume" (accent fill, `on-accent` text, same size as the secondary one); the paused banner shows above the page (Shell.md); Consents, Contact details, Download, History and Delete stay | no source; the page primary button (ConnectAI.dc.html "Create a token") | p-390 | p-1440 | p-390-dark, p-1440-dark | pass (images p; spec; unit tests) |
+| 6.14 | `statisticsOn` (built; the render draws `t3` off only): the CV statistics switch on; its history row says Granted with the date and the text version | `input#t3` | so-390 | so-1440 | so-1440-dark, so-390-dark | pass (images; unit and spec) |
 
 ## 7. Interactions
 
@@ -102,7 +105,7 @@ The source has one state (the header's `acctOpen` and the phone `menuOpen`); the
 |---|------|--------|-----|------|------|--------|
 | 7.1 | Toggling Monthly AI run updates its history row without a reload (Granted, Withdrawn, Granted) | `input#t1` | spec | spec | n/a | pass (spec; unit test) |
 | 7.2 | Turning it off deletes the stored CV content (`DELETE /v1/ai-run/consent`); turning it on records it | the row's sentence | unit | unit | n/a | pass (unit tests, moved from Settings) |
-| 7.3 | CV tailoring switch: never pre-ticked, on only with the current consent; turning it on or off grants or withdraws it and its history row updates without a reload. The CV statistics switch (`input#t3`) is not built, see 9.1 | `input#t2`, `input#t3` | spec | spec | n/a | pass for tailoring (spec; unit tests) |
+| 7.3 | CV tailoring switch: never pre-ticked, on only with the current consent; turning it on or off grants or withdraws it and its history row updates without a reload. The CV statistics switch (`input#t3`) is the same: never pre-ticked, on only with the current consent (a stale text version reads off), turning it on or off grants (`POST /v1/cv-statistics/consent`) or withdraws (`DELETE`) and its history row updates without a reload; a visible `<label>` ties to it, and Space toggles it | `input#t2`, `input#t3` | spec | spec | n/a | pass (spec; unit tests, mutation-proved) |
 | 7.4 | "Keep only for this session" remembers the choice; "Forget on this device" clears the encrypted store and says so | `input#sess`, button | unit | unit | n/a | pass (unit tests, moved from Settings) |
 | 7.14 | Typed contact values are saved on this device (encrypted), come back after a reload, and "Forget on this device" empties the fields and the store | `button` "Save on this device", `button` "Forget on this device" | spec | spec | n/a | pass (spec; unit tests) |
 | 7.15 | Saving or forgetting makes no request: no typed value in any request URL, header or body | rule (Contact details stay in the browser) | spec | spec | n/a | pass (spec network check; unit test with a `fetch` spy, mutation-proved) |
@@ -127,7 +130,7 @@ The source has one state (the header's `acctOpen` and the phone `menuOpen`); the
 
 | # | Difference | Reason | Result |
 |---|------------|--------|--------|
-| 9.1 | The CV statistics consent switch is not built; its history row reads "Not granted" for everyone | CV statistics (F15) does not exist yet, so there is nothing to consent to; a switch would promise it (DECISIONS 2026-11-28, separate consents per purpose, and the v1-33 row) | decided (workspace session, 2026-12-18; recorded in DECISIONS for the maintainer) |
+| 9.1 | The CV statistics consent switch was not built, and its history row read "Not granted" for everyone | CV statistics (F15) did not exist, so a switch would have promised it (DECISIONS 2026-11-28, separate consents per purpose, and the v1-33 row) | resolved by v1-45 (2026-12-20): the switch is built as drawn (row `t3`, 4.1, 6.14, 7.3); the consent API (`/v1/cv-statistics/consent`) and the admin statistics exist |
 | 9.2 | The contact-detail fields (Name, Email, Phone, City, Profile links) and "Save on this device" are built as drawn; an empty field is left out of what is saved | Closed in v1-37 (WP03): a typing form lets a person set the details a downloaded CV carries. Values stay in this browser (encrypted IndexedDB) and are never sent | closed: built in v1-37 |
 | 9.3 | The Delete button is 44 px high (drawn: `min-height: 36px`) | Touch-target rule (web/AGENTS.md). Everything else is as drawn: `danger` fill and border, `bg` text, radius 8, padding 8 / 14, 13 px / 600 (spec; 6.30:1 light, 6.79:1 dark) | pass (allowed: 44 px) |
 | 9.4 | The Download sentence is the drawn one: "Profile, CV content, statuses, added jobs, reviews and consents, as a JSON file." (es and pt translated) | The export already holds all of these (`account.Export` dumps every user-keyed table) | pass |

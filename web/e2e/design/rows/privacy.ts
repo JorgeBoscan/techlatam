@@ -11,10 +11,11 @@ import { skipWhen } from "../lib/skip";
 //   deleteConfirm  the typed-DELETE dialog (no render draws it)
 //   contactFilled the contact-detail card with every field typed and saved on this device (v1-37)
 //   tailoringOn   the CV tailoring switch turned on: its history row says "Granted" (v1-37; the default has it off)
+//   statisticsOn  the CV statistics switch turned on: its history row says "Granted" (v1-45; the default has it off)
 //   paused        Pause pressed (v1-39): the paused banner above the page and the card in its paused state, with Resume
 //                 (no render draws either: built from the design system)
 // The default is the stand-in's account with the AI run consent given and CV tailoring off, the Pause card drawn
-// (Privacy.dc.html:49). Not built, as the checklist records: the CV statistics switch.
+// (Privacy.dc.html:49), and the CV statistics switch (`t3`) off, as drawn.
 const AI_RUN_SWITCH = { name: "Monthly AI run" };
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
 
@@ -49,6 +50,19 @@ const row: ScreenRow = {
         await expect(page.getByRole("switch", { name: "CV tailoring" })).toBeChecked();
         await expect(
           page.getByRole("row", { name: /^CV tailoring/ }).getByRole("cell", { name: "Granted" }),
+        ).toBeVisible();
+      },
+    },
+    {
+      name: "statisticsOn",
+      prepare: async (page: Page): Promise<void> => {
+        await page.getByRole("switch", { name: "CV statistics" }).click();
+        await expect(page.getByRole("switch", { name: "CV statistics" })).toBeChecked();
+        await expect(
+          page.getByRole("row", { name: /^CV statistics/ }).getByRole("cell", { name: "Granted" }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("row", { name: /^CV statistics/ }).getByRole("cell", { name: "cv-statistics-2026-12" }),
         ).toBeVisible();
       },
     },

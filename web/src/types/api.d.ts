@@ -585,6 +585,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cv-statistics/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's consent to CV statistics (F15).
+         * @description Website session only: a personal token is refused with 403. A 503 `unavailable` means no CV statistics text version is configured.
+         */
+        get: operations["getCVStatisticsConsent"];
+        put?: never;
+        /**
+         * Record the caller's consent to CV statistics (one consent per purpose).
+         * @description Website session only. Records consent to the current text version; never pre-ticked by the website. A 503 `unavailable` means no CV statistics text version is configured.
+         */
+        post: operations["grantCVStatisticsConsent"];
+        /**
+         * Withdraw the CV statistics consent.
+         * @description Website session only. Nothing is stored for this purpose, so a withdrawal only appends the withdrawal record; the caller is left out of the next computation. It works whether or not a text version is configured.
+         */
+        delete: operations["withdrawCVStatisticsConsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tailor/{job_id}": {
         parameters: {
             query?: never;
@@ -950,6 +978,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/usage/cv-statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused. */
+        get: operations["getAdminUsageCVStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sources": {
         parameters: {
             query?: never;
@@ -1269,6 +1314,30 @@ export interface components {
         /** @description A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold. */
         UsageCohortCell: number | {
             lt: number;
+        };
+        /** @description Interview and offer rates over the people who consented to CV statistics, computed on request. Groups count people who applied, interviewed or got an offer. A count under `min_group` is `{lt: min_group}` and has no rates. */
+        CVStatistics: {
+            /** Format: date-time */
+            generated_at: string;
+            min_group: number;
+            consenting_users: components["schemas"]["UsageCohortCell"];
+            applicants: components["schemas"]["UsageCohortCell"];
+            /** @description Only groups of at least `min_group` people; a smaller skill group is left out. */
+            by_skill: components["schemas"]["CVStatisticsGroup"][];
+            /** @description Only groups of at least `min_group` people; a smaller role family is left out. */
+            by_role_family: components["schemas"]["CVStatisticsGroup"][];
+            /** @description Only groups of at least `min_group` people; a smaller seniority is left out. */
+            by_seniority: components["schemas"]["CVStatisticsGroup"][];
+            tailored: components["schemas"]["CVStatisticsGroup"];
+            not_tailored: components["schemas"]["CVStatisticsGroup"];
+        };
+        CVStatisticsGroup: {
+            key: string;
+            people: components["schemas"]["UsageCohortCell"];
+            /** @description Absent when people is {lt: k}. */
+            interview_rate?: number;
+            /** @description Absent when people is {lt: k}. */
+            offer_rate?: number;
         };
         /**
          * @description The signed-in screens counted by `POST /v1/usage/screen`.
@@ -3811,6 +3880,74 @@ export interface operations {
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
     };
+    getCVStatisticsConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's CV statistics consent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRunConsent"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    grantCVStatisticsConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consent recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
+    withdrawCVStatisticsConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consent withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AIRunRefused"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            503: components["responses"]["AuthUnavailableOrPaused"];
+        };
+    };
     tailorCV: {
         parameters: {
             query?: never;
@@ -4605,6 +4742,31 @@ export interface operations {
                 };
             };
             400: components["responses"]["InvalidRange"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    getAdminUsageCVStatistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CV statistics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CVStatistics"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];

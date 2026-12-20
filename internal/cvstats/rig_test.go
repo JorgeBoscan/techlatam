@@ -1,0 +1,229 @@
+package cvstats_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JorgeBoscan/techlatam/internal/cvstats"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/testdb"
+)
+
+const (
+	adminEmail  = "boss-admin@example.test"
+	testerEmail = "qa-tester@example.test"
+	version     = "2026-12-stats-1"
+)
+
+var now = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+
+var errAudit = errors.New("audit insert refused")
+
+// Consent histories, oldest row first (true = a grant).
+var (
+	granted     = []bool{true}
+	never       = []bool(nil)
+	withdrawn   = []bool{true, false}
+	regranted   = []bool{true, false, true}
+	onlyRefused = []bool{false}
+)
+
+// recordingStore wraps the real store, counts the figure reads and can fail the audit insert.
+type recordingStore struct {
+	*store.Queries
+	reads    int
+	audits   int
+	auditErr error
+}
+
+// rig is the service over the lane database, emptied. Its excluded list is the admin and the test account.
+type rig struct {
+	pool *pgxpool.Pool
+	rec  *recordingStore
+	svc  *cvstats.Service
+	job  uuid.UUID // the shared job every application is on
+	n    int       // makes emails unique
+	ver  string    // the consent text version in force; empty means unavailable
+	k    int
+}
+
+// person is one account: its consent history, profile and applications.
+type person struct {
+	email       string
+	consent     []bool
+	skills      []string
+	roles       []string
+	seniority   string
+	statuses    []string // user_jobs statuses, one job each (the first on the shared job)
+	tailored    bool     // a tailorings row on the first job
+	addedStatus string   // an added_jobs row with this status, never to be read
+}
+
+func (r *recordingStore) CreateAdminAuditEntry(
+	ctx context.Context, arg store.CreateAdminAuditEntryParams,
+) (store.CreateAdminAuditEntryRow, error) {
+	r.audits++
+	if r.auditErr != nil {
+		return store.CreateAdminAuditEntryRow{}, r.auditErr
+	}
+
+	return r.Queries.CreateAdminAuditEntry(ctx, arg)
+}
+
+func (r *recordingStore) CVStatisticsConsentingUsers(ctx context.Context, excluded []string) (int64, error) {
+	r.reads++
+
+	return r.Queries.CVStatisticsConsentingUsers(ctx, excluded)
+}
+
+func (r *recordingStore) CVStatisticsGroups(
+	ctx context.Context, excluded []string,
+) ([]store.CVStatisticsGroupsRow, error) {
+	r.reads++
+
+	return r.Queries.CVStatisticsGroups(ctx, excluded)
+}
+
+func newRig(t *testing.T) *rig {
+	t.Helper()
+
+	pool, err := pgxpool.New(context.Background(), testdb.Migrated(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(pool.Close)
+
+	r := &rig{pool: pool, rec: &recordingStore{Queries: store.New(pool)}, ver: version, k: 20}
+	r.exec(t, "TRUNCATE users, jobs CASCADE")
+	r.job = r.newJob(t)
+
+	r.svc, err = cvstats.New(cvstats.Config{
+		Store:    r.rec,
+		Version:  func(context.Context) string { return r.ver },
+		Excluded: func(context.Context) ([]string, error) { return []string{adminEmail, testerEmail}, nil },
+		MinGroup: func(context.Context) int { return r.k },
+		Now:      func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return r
+}
+
+func (r *rig) exec(t *testing.T, sql string, args ...any) {
+	t.Helper()
+
+	if _, err := r.pool.Exec(context.Background(), sql, args...); err != nil {
+		t.Fatalf("%v\n%s", err, sql)
+	}
+}
+
+func (r *rig) newJob(t *testing.T) uuid.UUID {
+	t.Helper()
+
+	id := uuid.New()
+	r.exec(
+		t,
+		"INSERT INTO jobs (id, source, url, status) VALUES ($1, 'getonbrd', $2, 'open')",
+		id,
+		"https://example.test/"+id.String(),
+	)
+
+	return id
+}
+
+// add inserts n accounts like p and returns their ids.
+func (r *rig) add(t *testing.T, n int, p person) []uuid.UUID {
+	t.Helper()
+
+	ids := make([]uuid.UUID, n)
+	for i := range ids {
+		ids[i] = r.addOne(t, p)
+	}
+
+	return ids
+}
+
+func (r *rig) addOne(t *testing.T, p person) uuid.UUID {
+	t.Helper()
+
+	r.n++
+
+	id, email := uuid.New(), p.email
+	if email == "" {
+		email = fmt.Sprintf("person-%d@example.test", r.n)
+	}
+
+	r.exec(t, "INSERT INTO users (id, email) VALUES ($1, $2)", id, email)
+
+	for i, g := range p.consent {
+		r.exec(t, `INSERT INTO consents (id, user_id, purpose, granted, text_version, created_at)
+			VALUES ($1, $2, 'cv_statistics', $3, 'v', $4)`, uuid.New(), id, g, now.Add(time.Duration(i-10)*time.Hour))
+	}
+
+	skills := make([]map[string]any, len(p.skills))
+	for i, s := range p.skills {
+		skills[i] = map[string]any{"name": s}
+	}
+
+	cv, _ := json.Marshal(map[string]any{"skills": skills, "role_families": p.roles, "seniority": p.seniority})
+	r.exec(t, "INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version) VALUES ($1, $2, '{}', 'x')", id, cv)
+
+	for i, st := range p.statuses {
+		job := r.job
+		if i > 0 {
+			job = r.newJob(t)
+		}
+
+		r.exec(t, "INSERT INTO user_jobs (user_id, job_id, status) VALUES ($1, $2, $3)", id, job, st)
+	}
+
+	if p.tailored {
+		r.exec(
+			t,
+			"INSERT INTO tailorings (id, user_id, job_id, content_hash) VALUES ($1, $2, $3, 'h')",
+			uuid.New(),
+			id,
+			r.job,
+		)
+	}
+
+	if p.addedStatus != "" {
+		r.exec(t, "INSERT INTO added_jobs (id, user_id, url, status) VALUES ($1, $2, 'https://example.test/a', $3)",
+			uuid.New(), id, p.addedStatus)
+	}
+
+	return id
+}
+
+func (r *rig) compute(t *testing.T) cvstats.Statistics {
+	t.Helper()
+
+	got, err := r.svc.Compute(context.Background(), []string{adminEmail, testerEmail}, r.k, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return got
+}
+
+// body is the response as JSON, the way an admin receives it.
+func body(t *testing.T, s cvstats.Statistics) string {
+	t.Helper()
+
+	raw, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(raw)
+}

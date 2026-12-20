@@ -25,6 +25,9 @@ const SERVER_PAUSED_ALLOWED = [
   "DELETE /v1/ai-run/consent",
   "POST /v1/tailor/consent",
   "DELETE /v1/tailor/consent",
+  "GET /v1/cv-statistics/consent",
+  "POST /v1/cv-statistics/consent",
+  "DELETE /v1/cv-statistics/consent",
   "POST /v1/me/pause",
   "POST /v1/me/resume",
 ];
@@ -67,6 +70,17 @@ describe("the stand-in's paused account (F21)", () => {
     expect(await post("/v1/me/resume")).toStrictEqual({ status: "active" });
     await expect(get("/v1/jobs")).resolves.toHaveProperty("jobs");
     await expect(get("/v1/me")).resolves.toMatchObject({ status: "active" });
+  });
+
+  it("lets a paused account read, grant and withdraw the CV statistics consent", async () => {
+    await post("/v1/me/pause");
+    await expect(get("/v1/cv-statistics/consent")).resolves.toMatchObject({ granted: false });
+    await expect(post("/v1/cv-statistics/consent")).resolves.toBeUndefined();
+    await expect(get("/v1/cv-statistics/consent")).resolves.toMatchObject({ granted: true });
+    await expect(
+      mockTransport.request("/v1/cv-statistics/consent" as never, "delete" as never, undefined),
+    ).resolves.toBe(undefined);
+    await expect(get("/v1/cv-statistics/consent")).resolves.toMatchObject({ granted: false });
   });
 
   it("refuses the admin routes for a paused admin", async () => {

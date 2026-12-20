@@ -14,7 +14,8 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
-// usageOptions turns on the usage dashboard: the three admin tabs, the screen beacon and the request counter. Admin
+// usageOptions turns on the usage dashboard: the three admin tabs, the screen beacon, the request counter and CV
+// statistics (F15). Admin
 // and test accounts are left out of every figure and every count (the active settings' lists). The Overview's own
 // figures come from a metrics service built the same way as GET /v1/admin/metrics.
 func usageOptions(
@@ -42,7 +43,12 @@ func usageOptions(
 
 	counter := usage.NewCounter(q, excluded, logger)
 
+	cvStats, err := cvStatisticsOption(pool, src, excluded) // the same excluded accounts as the tabs
+	if err != nil {
+		return nil, err
+	}
+
 	return []httpapi.ServerOption{
-		httpapi.WithAdminUsage(svc), httpapi.WithScreenCounter(counter), httpapi.WithRequestCounter(counter),
+		httpapi.WithAdminUsage(svc), httpapi.WithScreenCounter(counter), httpapi.WithRequestCounter(counter), cvStats,
 	}, nil
 }

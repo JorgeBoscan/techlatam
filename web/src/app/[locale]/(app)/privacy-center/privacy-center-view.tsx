@@ -9,6 +9,12 @@ import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { consentIsCurrent, useAIRunState, useGrantConsent, useWithdrawConsent } from "@/lib/queries/ai-run";
 import {
+  cvStatisticsConsentIsCurrent,
+  useCVStatisticsState,
+  useGrantCVStatisticsConsent,
+  useWithdrawCVStatisticsConsent,
+} from "@/lib/queries/cv-statistics";
+import {
   tailoringConsentIsCurrent,
   useGrantTailoringConsent,
   useTailoringState,
@@ -106,23 +112,52 @@ function TailoringRow({ locale }: { readonly locale: Locale }): ReactElement | n
   );
 }
 
+/** The CV statistics row (v1-45, `t3`): on only while the consent is granted at the current text version. */
+function CvStatisticsRow({ locale }: { readonly locale: Locale }): ReactElement | null {
+  const state = useCVStatisticsState();
+  const grant = useGrantCVStatisticsConsent();
+  const withdraw = useWithdrawCVStatisticsConsent();
+  if (!state.data) return null;
+  return (
+    <>
+      <ConsentRow
+        id="consent-cv-statistics"
+        label={t(locale, "privacy", "privacy.cvStatistics.label")}
+        description={t(locale, "privacy", "privacy.cvStatistics.description")}
+        checked={cvStatisticsConsentIsCurrent(state.data)}
+        pending={grant.isPending || withdraw.isPending}
+        onChange={(on) => {
+          if (on) grant.mutate();
+          else withdraw.mutate();
+        }}
+      />
+      {(grant.isError || withdraw.isError) && (
+        <p role="alert" className={ROW_ERROR}>
+          {t(locale, "privacy", "privacy.cvStatistics.error")}
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
- * Consents (Privacy.dc.html:45): the monthly AI run and CV tailoring, each off until the person turns it on (here, or
- * from the AI run and Tailoring pages). Turning the AI run off deletes the stored CV content (`DELETE
- * /v1/ai-run/consent`); turning tailoring off withdraws that consent. A row is left out when its state can't be read,
- * so a switch never shows a consent it doesn't know. CV statistics has no switch yet (it shows in the Consent history
- * as "Not granted").
+ * Consents (Privacy.dc.html:45): the monthly AI run, CV tailoring and CV statistics, each off until the person turns it
+ * on (the first two also from the AI run and Tailoring pages). Turning the AI run off deletes the stored CV content
+ * (`DELETE /v1/ai-run/consent`); turning tailoring or CV statistics off withdraws that consent. A row is left out when
+ * its state can't be read, so a switch never shows a consent it doesn't know.
  */
 function ConsentsCard({ locale }: { readonly locale: Locale }): ReactElement | null {
   const aiRun = useAIRunState();
   const tailoring = useTailoringState();
-  if (!aiRun.data && !tailoring.data) return null;
+  const cvStatistics = useCVStatisticsState();
+  if (!aiRun.data && !tailoring.data && !cvStatistics.data) return null;
   return (
     <section className={CARD} data-testid="settings-consents">
       <div className="flex flex-col">
         <h2 className={`${H2} text-[20px]`}>{t(locale, "ai-run", "settings.consentsHeading")}</h2>
         <AiRunRow locale={locale} />
         <TailoringRow locale={locale} />
+        <CvStatisticsRow locale={locale} />
       </div>
     </section>
   );

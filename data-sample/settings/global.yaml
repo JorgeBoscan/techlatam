@@ -30,6 +30,10 @@ admin_emails: [dev-admin@example.test]
 # "fewer than k" (absent: 5).
 metrics_excluded_emails: [test-account@example.test]
 metrics_min_group: 5
+# CV statistics (F15): the consent text version (absent: the consent is unavailable) and the fewest people a group may
+# show (at least 20).
+cv_statistics_consent_text_version: "2026-12-stats-1"
+cv_statistics_min_group: 20
 max_active_users: 500
 admin:
   # The overview warns when this many accounts or more are created in one UTC day (0 or absent: no warning).

@@ -27,6 +27,9 @@ export const PAUSED_ALLOWED: readonly string[] = [
   "DELETE /v1/ai-run/consent",
   "POST /v1/tailor/consent",
   "DELETE /v1/tailor/consent",
+  "GET /v1/cv-statistics/consent",
+  "POST /v1/cv-statistics/consent",
+  "DELETE /v1/cv-statistics/consent",
   "POST /v1/me/pause",
   "POST /v1/me/resume",
 ];

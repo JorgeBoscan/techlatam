@@ -1,11 +1,11 @@
 ---
 title: Privacy policy
-updated: "2026-12-17"
+updated: "2026-12-20"
 ---
 
 # techlatam privacy policy
 
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-20
 
 techlatam (`techlatam.dev`) is a free service that shows tech job openings to people in Latin America and ranks them against their profile. This policy explains what data we process, why, who we share it with, how long we keep it and how to use your rights.
 
@@ -29,7 +29,7 @@ We process data under Chile's Law No. 19,628 and are designed to the standard of
 | Data | Why | Basis |
 |---|---|---|
 | Email and Google account ID (when you sign in) | Create and secure your account | Providing the service you asked for |
-| Profile: target roles, seniority, years of experience, skills, languages, country, work modes, employment types, minimum salary and preferences | Filter and rank jobs for you | Providing the service |
+| Profile: target roles, seniority, years of experience, skills, languages, country, work modes, employment types, minimum salary and preferences | Filter and rank jobs for you, and (only if you allow it) group statistics | Providing the service; your consent for group statistics |
 | CV content without personal details: job titles, companies, industries, durations, start years, descriptions of your work, education, certifications | Build your profile, tailor your CV for a job, and (only if you allow it) group statistics | Your consent |
 | Your CV file, while it's being read (monthly AI run) | Extract your profile and CV content; then discarded | Your consent |
 | Job statuses (saved, applied, interview, offer, discarded and reason) | Make your list and history work | Providing the service |
@@ -45,7 +45,7 @@ We process data under Chile's Law No. 19,628 and are designed to the standard of
 **Please don't include sensitive data in your CV** (health, religion, political opinions, ethnic origin, sex life, ID numbers, photo). We don't need it and we don't keep it, but the AI provider will see it while reading the file.
 
 ### Optional: CV statistics
-If you turn it on, your CV content and job results (applied, interview, offer), without personal details, are used for **group statistics**, for example which skills get interviews or whether tailored CVs do better. Results are only shown for groups of at least 20 people. It's off by default, the service works fully without it, and you can turn it off at any time.
+If you turn it on, your CV content, the target roles, seniority and skills in your profile, and your job results (applied, interview, offer), without personal details, are used for **group statistics**, for example which skills get interviews or whether tailored CVs do better. Results are only shown for groups of at least 20 people. It's off by default, the service works fully without it, and you can turn it off at any time.
 
 ## 4. How the ranking works (profiling)
 

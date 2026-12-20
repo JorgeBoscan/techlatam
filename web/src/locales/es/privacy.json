@@ -46,6 +46,11 @@
       "button": "Pausar",
       "pausedBody": "Tu cuenta está en pausa. No se procesa nada hasta que la reanudes.",
       "error": "No pudimos actualizar tu cuenta. Inténtalo de nuevo."
+    },
+    "cvStatistics": {
+      "label": "Estadísticas de CV",
+      "description": "Usar el contenido de tu CV y tus resultados, sin datos personales, para estadísticas de grupo (grupos de 20 o más). Desactivado por defecto.",
+      "error": "No pudimos guardar tu elección. Inténtalo de nuevo."
     }
   }
 }

@@ -289,6 +289,19 @@
       "default": 5,
       "description": "Funnel and retention cells with fewer people than this are returned as 'fewer than k' (F15); absent means 5."
     },
+    "cv_statistics_consent_text_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50,
+      "description": "Version of the CV statistics consent text (F15); absent = the cv_statistics consent is unavailable."
+    },
+    "cv_statistics_min_group": {
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 1000,
+      "default": 20,
+      "description": "Fewest people a CV statistics group may show (F15); smaller groups are 'fewer than k' and small skill groups are left out. Never below 20; absent means 20."
+    },
     "paused": {
       "type": "boolean",
       "default": false,

@@ -1,11 +1,11 @@
 ---
 title: Política de privacidad
-updated: "2026-12-17"
+updated: "2026-12-20"
 ---
 
 # Política de privacidad de techlatam
 
-**Última actualización:** 2026-12-17
+**Última actualización:** 2026-12-20
 
 techlatam (`techlatam.dev`) es un servicio gratuito que muestra ofertas de trabajo en tecnología a personas de Latinoamérica y las ordena según su perfil. Esta política explica qué datos tratamos, para qué, con quién los compartimos, cuánto tiempo los guardamos y cómo ejercer tus derechos.
 
@@ -29,7 +29,7 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 | Dato | Para qué | Base |
 |---|---|---|
 | Correo e identificador de tu cuenta de Google (al iniciar sesión) | Crear y proteger tu cuenta | Ejecución del servicio que solicitas |
-| Perfil: roles buscados, seniority, años de experiencia, habilidades, idiomas, país, modalidades, tipos de contratación, salario mínimo y preferencias | Filtrar y ordenar ofertas para ti | Ejecución del servicio |
+| Perfil: roles buscados, seniority, años de experiencia, habilidades, idiomas, país, modalidades, tipos de contratación, salario mínimo y preferencias | Filtrar y ordenar ofertas para ti y (solo si lo autorizas) estadísticas agregadas | Ejecución del servicio; tu consentimiento para las estadísticas agregadas |
 | Contenido del CV sin datos personales: cargos, empresas, industrias, duraciones, años de inicio, descripción de tu trabajo, estudios, certificaciones | Crear tu perfil, adaptar tu CV a una oferta y (solo si lo autorizas) estadísticas agregadas | Tu consentimiento |
 | Tu archivo de CV, mientras se lee (ejecución mensual con IA) | Extraer tu perfil y el contenido del CV; luego se descarta | Tu consentimiento |
 | Estado de las ofertas (guardada, postulé, entrevista, oferta, descartada y motivo) | Que tu lista y tu historial funcionen | Ejecución del servicio |
@@ -45,7 +45,7 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 **Por favor, no incluyas datos sensibles en tu CV** (salud, religión, opiniones políticas, origen étnico, vida sexual, números de identificación, foto). No los necesitamos ni los guardamos, pero el proveedor de IA los verá mientras lee el archivo.
 
 ### Opcional: estadísticas de CV
-Si lo activas, el contenido de tu CV y los resultados de tus postulaciones (postulé, entrevista, oferta), sin datos personales, se usan para **estadísticas agregadas**, por ejemplo qué habilidades consiguen entrevistas o si los CV adaptados funcionan mejor. Solo se muestran resultados de grupos de al menos 20 personas. Viene desactivado, el servicio funciona completo sin él y puedes desactivarlo cuando quieras.
+Si lo activas, el contenido de tu CV, los roles buscados, el seniority y las habilidades de tu perfil, y los resultados de tus postulaciones (postulé, entrevista, oferta), sin datos personales, se usan para **estadísticas agregadas**, por ejemplo qué habilidades consiguen entrevistas o si los CV adaptados funcionan mejor. Solo se muestran resultados de grupos de al menos 20 personas. Viene desactivado, el servicio funciona completo sin él y puedes desactivarlo cuando quieras.
 
 ## 4. Cómo funciona el ranking (perfilamiento)
 

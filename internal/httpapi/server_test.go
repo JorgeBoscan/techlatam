@@ -79,7 +79,10 @@ const openAPIPath = "../../api/openapi.yaml"
 //   - 76 — GET and POST /v1/admin/companies, GET /v1/admin/companies/export, POST /v1/admin/companies/{source}/{board}/
 //     activate, disable and check, and PUT /v1/admin/sources/{source}/enabled, the admin Companies and sources page of
 //     mission v1-41 (PRD F11), approved with that mission's spec (maintainer, 2026-12-18); website session only.
-const approvedV0Operations = 76
+//   - 80 — GET, POST and DELETE /v1/cv-statistics/consent and GET /v1/admin/usage/cv-statistics, CV statistics
+//     (PRD F15) of mission v1-45 (maintainer, 2026-12-20); the consent is website session only, the figures admin
+//     session only.
+const approvedV0Operations = 80
 
 // publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
 // calls before it has any token (each carries its own checks).

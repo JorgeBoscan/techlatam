@@ -195,6 +195,44 @@ components:
           required: [lt]
           properties:
             lt: { type: integer, minimum: 1 }
+    CVStatistics:
+      type: object
+      additionalProperties: false
+      description: >-
+        Interview and offer rates over the people who consented to CV statistics, computed on request. Groups count
+        people who applied, interviewed or got an offer. A count under `min_group` is `{lt: min_group}` and has no rates.
+      required: [generated_at, min_group, consenting_users, applicants, by_skill, by_role_family, by_seniority, tailored, not_tailored]
+      properties:
+        generated_at: { type: string, format: date-time }
+        min_group: { type: integer, minimum: 20 }
+        consenting_users: { $ref: '#/components/schemas/UsageCohortCell' }
+        applicants: { $ref: '#/components/schemas/UsageCohortCell' }
+        by_skill:
+          type: array
+          maxItems: 1000
+          description: Only groups of at least `min_group` people; a smaller skill group is left out.
+          items: { $ref: '#/components/schemas/CVStatisticsGroup' }
+        by_role_family:
+          type: array
+          maxItems: 1000
+          description: Only groups of at least `min_group` people; a smaller role family is left out.
+          items: { $ref: '#/components/schemas/CVStatisticsGroup' }
+        by_seniority:
+          type: array
+          maxItems: 1000
+          description: Only groups of at least `min_group` people; a smaller seniority is left out.
+          items: { $ref: '#/components/schemas/CVStatisticsGroup' }
+        tailored: { $ref: '#/components/schemas/CVStatisticsGroup' }
+        not_tailored: { $ref: '#/components/schemas/CVStatisticsGroup' }
+    CVStatisticsGroup:
+      type: object
+      additionalProperties: false
+      required: [key, people]
+      properties:
+        key: { type: string, maxLength: 100 }
+        people: { $ref: '#/components/schemas/UsageCohortCell' }
+        interview_rate: { type: number, minimum: 0, maximum: 1, description: 'Absent when people is {lt: k}.' }
+        offer_rate: { type: number, minimum: 0, maximum: 1, description: 'Absent when people is {lt: k}.' }
     UsageScreen:
       type: string
       description: The signed-in screens counted by `POST /v1/usage/screen`.
@@ -3000,6 +3038,54 @@ paths:
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
+  /v1/cv-statistics/consent:
+    get:
+      tags: [ai]
+      operationId: getCVStatisticsConsent
+      summary: The caller's consent to CV statistics (F15).
+      description: >-
+        Website session only: a personal token is refused with 403. A 503 `unavailable` means no CV statistics text
+        version is configured.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '200':
+          description: The caller's CV statistics consent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AIRunConsent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+    post:
+      tags: [ai]
+      operationId: grantCVStatisticsConsent
+      summary: Record the caller's consent to CV statistics (one consent per purpose).
+      description: >-
+        Website session only. Records consent to the current text version; never pre-ticked by the website. A 503
+        `unavailable` means no CV statistics text version is configured.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '204': { description: Consent recorded. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+    delete:
+      tags: [ai]
+      operationId: withdrawCVStatisticsConsent
+      summary: Withdraw the CV statistics consent.
+      description: >-
+        Website session only. Nothing is stored for this purpose, so a withdrawal only appends the withdrawal record;
+        the caller is left out of the next computation. It works whether or not a text version is configured.
+      security: [{ cognitoSession: [] }]
+      responses:
+        '204': { description: Consent withdrawn. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
   /v1/tailor/{job_id}:
     post:
       tags: [ai]
@@ -3649,6 +3735,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/UsageProduct' }
         '400': { $ref: '#/components/responses/InvalidRange' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/usage/cv-statistics:
+    get:
+      tags: [admin]
+      operationId: getAdminUsageCVStatistics
+      summary: >-
+        Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented
+        to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and
+        the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      responses:
+        '200':
+          description: The CV statistics.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CVStatistics' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }

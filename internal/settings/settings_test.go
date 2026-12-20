@@ -434,3 +434,41 @@ func TestUsageSettings(t *testing.T) {
 		}
 	}
 }
+
+// The two CV statistics keys (F15): the sample sets both, a set with neither has no text version and a group of 20, a
+// file may raise the group but the schema refuses a value below 20, and the accessor floors at 20 even for a Set built
+// by hand.
+func TestCVStatisticsSettings(t *testing.T) {
+	sample := mustLoad(t, os.DirFS(sampleDir))
+	if sample.CVStatisticsConsentTextVersion() != "2026-12-stats-1" || sample.CVStatisticsMinGroup() != 20 {
+		t.Errorf("sample = %q, %d, want 2026-12-stats-1 and 20",
+			sample.CVStatisticsConsentTextVersion(), sample.CVStatisticsMinGroup())
+	}
+
+	bare := layering(t)
+	if bare.CVStatisticsConsentTextVersion() != "" || bare.CVStatisticsMinGroup() != 20 {
+		t.Errorf(
+			"absent keys = %q, %d, want none and 20",
+			bare.CVStatisticsConsentTextVersion(),
+			bare.CVStatisticsMinGroup(),
+		)
+	}
+
+	const anchor = "admin_emails: [dev-admin@example.test]\n"
+
+	set := mustLoad(t, edit(t, globalRel, anchor, anchor+"cv_statistics_min_group: 25\n"))
+	if set.CVStatisticsMinGroup() != 25 {
+		t.Errorf("CVStatisticsMinGroup = %d, want 25", set.CVStatisticsMinGroup())
+	}
+
+	for _, line := range []string{"cv_statistics_min_group: 19\n", "cv_statistics_consent_text_version: \"\"\n"} {
+		if _, err := load(t, edit(t, globalRel, anchor, anchor+line)); err == nil {
+			t.Errorf("%q loaded, want the schema to refuse it", line)
+		}
+	}
+
+	byHand := &settings.Set{Global: settings.Global{CVStatisticsMinGroup: 5}}
+	if got := byHand.CVStatisticsMinGroup(); got != 20 {
+		t.Errorf("a hand-built group of 5 gives %d, want the floor of 20", got)
+	}
+}

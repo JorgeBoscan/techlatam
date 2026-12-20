@@ -4,11 +4,10 @@ import { lowContrast } from "../lib/contrast";
 import { skipWhen } from "../lib/skip";
 
 // Interactions and measurements of docs/design/pages/Privacy.dc.html on the built page (`/en/privacy-center`), at 390
-// and 1440. The design's own controls: the three consent switches (the AI run's and CV tailoring's are built), the
+// and 1440. The design's own controls: the three consent switches (AI run, CV tailoring and CV statistics), the
 // contact-detail fields and buttons, Download, Pause (v1-39), the consent-history table, Delete my account and the
 // privacy address. The delete confirmation is not in the design: it is built from the dialog primitive. The card's
-// paused state, the paused banner and Resume are built from the design system (no render draws them). Not built, and
-// so not tested: the statistics switch (see docs/design/checklists/Privacy.md).
+// paused state, the paused banner and Resume are built from the design system (no render draws them).
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
 
 async function openPrivacy(page: Page): Promise<void> {
@@ -251,6 +250,81 @@ test.describe("CV tailoring consent", () => {
   });
 });
 
+test.describe("CV statistics consent", () => {
+  const SENTENCE =
+    "Use your CV content and results, without personal details, for group statistics (groups of 20 or more). Off by default.";
+
+  test("the switch starts off, and turning it on and off updates its history row without a reload", async ({
+    page,
+  }) => {
+    await openPrivacy(page);
+    const toggle = page.getByRole("switch", { name: "CV statistics" });
+    const row = page.getByRole("row", { name: /^CV statistics/ });
+    await expect(toggle).not.toBeChecked();
+    await expect(row.getByRole("cell").nth(1)).toHaveText("Not granted");
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(row.getByRole("cell").nth(1)).toHaveText("Granted");
+    await expect(row.getByRole("cell").nth(3)).toHaveText("cv-statistics-2026-12");
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(row.getByRole("cell").nth(1)).toHaveText("Withdrawn");
+  });
+
+  test("the row is the drawn t3: third, label 15 / 600, sentence 13 / 1.6, 16 px above and below, a rule, a 40 x 22 switch", async ({
+    page,
+  }) => {
+    await openPrivacy(page);
+    const consents = section(page, "Consents");
+    const names = await consents
+      .getByRole("switch")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+    expect(names).toEqual(["Monthly AI run", "CV tailoring", "CV statistics"]);
+    const toggle = consents.getByRole("switch", { name: "CV statistics" });
+    const row = consents.locator("div.border-b").nth(2);
+    expect(await css(row, "border-bottom-width", "border-bottom-style")).toEqual({
+      "border-bottom-width": "1px",
+      "border-bottom-style": "solid",
+    });
+    const label = consents.locator('label[for="consent-cv-statistics"]');
+    expect(await css(label, "padding-top", "padding-bottom", "justify-content", "column-gap")).toEqual({
+      "padding-top": "16px",
+      "padding-bottom": "16px",
+      "justify-content": "space-between",
+      "column-gap": "16px",
+    });
+    // `align-items: flex-start`: the switch sits at the top of the row, level with the label's first line.
+    const top = await label.getByText("CV statistics", { exact: true }).boundingBox();
+    expect(Math.abs((await toggle.boundingBox())?.y ?? 99) - (top?.y ?? 0)).toBeLessThanOrEqual(2);
+    expect(await css(label.getByText("CV statistics", { exact: true }), "font-size", "font-weight")).toEqual({
+      "font-size": "15px",
+      "font-weight": "600",
+    });
+    const sentence = label.getByText(SENTENCE);
+    await expect(sentence).toBeVisible();
+    expect(await css(sentence, "font-size")).toEqual({ "font-size": "13px" });
+    const box = await toggle.boundingBox();
+    expect(box?.width).toBe(40);
+    expect(box?.height).toBe(22);
+    // The label is the switch's: its sentence is a click target, and the switch takes focus by keyboard.
+    await sentence.click();
+    await expect(toggle).toBeChecked();
+    // A change is ignored while the request runs (aria-disabled): wait for it to settle before the keyboard.
+    await expect(toggle).not.toHaveAttribute("aria-disabled", "true");
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).not.toBeChecked();
+  });
+
+  test("the hit area is 44 px high (the drawn 22 px switch plus its touch target)", async ({ page }) => {
+    await openPrivacy(page);
+    const hit = await page
+      .getByRole("switch", { name: "CV statistics" })
+      .evaluate((el) => el.closest("label")?.getBoundingClientRect().height ?? 0);
+    expect(hit).toBeGreaterThanOrEqual(44);
+  });
+});
+
 test.describe("Contact details on this device", () => {
   const typed = {
     Name: "Ana Sample Quispe",
@@ -425,6 +499,11 @@ test.describe("Pause my account", () => {
     // The data rights still work while paused: the page keeps its other cards.
     await expect(page.getByRole("button", { name: "Delete my account" })).toBeVisible();
     await expect(page.getByTestId("export-download-button")).toBeVisible();
+    // The three consent switches stay, and CV statistics can still be turned on while paused.
+    await expect(page.getByRole("switch")).toHaveCount(3);
+    const stats = page.getByRole("switch", { name: "CV statistics" });
+    await stats.click();
+    await expect(stats).toBeChecked();
   });
 
   test("Resume in the card takes the account back: the banner goes and the card is drawn again", async ({ page }) => {
@@ -618,7 +697,7 @@ test.describe("Layout and type", () => {
 
 test.describe("Roles and privacy", () => {
   for (const role of ["user", "admin"] as const) {
-    test(`the ${role} role gets the same page: no admin control, the AI run and CV tailoring switches are the only ones`, async ({
+    test(`the ${role} role gets the same page: no admin control, the AI run, CV tailoring and CV statistics switches are the only ones`, async ({
       page,
     }) => {
       await page.addInitScript((r) => {
@@ -626,7 +705,7 @@ test.describe("Roles and privacy", () => {
       }, role);
       await openPrivacy(page);
       const main = page.locator("main");
-      await expect(main.getByRole("switch")).toHaveCount(2);
+      await expect(main.getByRole("switch")).toHaveCount(3);
       await expect(main.locator('a[href*="/admin"]')).toHaveCount(0);
       await expect(main.getByText(/pause my account/i)).toHaveCount(1);
     });

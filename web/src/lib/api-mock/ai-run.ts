@@ -1,4 +1,9 @@
 import { handleListMyConsents } from "@/lib/api-mock/consents";
+import {
+  cvStatisticsRoutes,
+  mockCvStatisticsConsentRecords,
+  resetMockCvStatistics,
+} from "@/lib/api-mock/cv-statistics";
 import { ApiError } from "@/lib/api-mock/errors";
 import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
 import { mockTailorConsentRecords, resetMockTailor, tailorRoutes } from "@/lib/api-mock/tailor";
@@ -140,6 +145,7 @@ export function resetMockAiRun(): void {
   forced = undefined;
   current = undefined;
   resetMockTailor(); // the tailoring routes share this world's reset and consent history
+  resetMockCvStatistics(); // and so do the CV statistics ones
 }
 
 function resetsOn(): string {
@@ -346,8 +352,9 @@ interface Init {
 /** The routes this module backs, merged into the stand-in's route table by `index.ts`. */
 export const aiRunRoutes: Record<string, (init: Init | undefined) => unknown> = {
   "GET /v1/ai-run": () => handleGetState(),
-  // The history holds every purpose's records: the AI run's and the tailoring's (`consents.ts` sorts them, newest first).
-  "GET /v1/me/consents": () => handleListMyConsents([...world().consents, ...mockTailorConsentRecords()]),
+  // The history holds every purpose's records: the AI run's, tailoring's and CV statistics' (`consents.ts` sorts them, newest first).
+  "GET /v1/me/consents": () =>
+    handleListMyConsents([...world().consents, ...mockTailorConsentRecords(), ...mockCvStatisticsConsentRecords()]),
   "POST /v1/ai-run": () => handleStart(),
   "POST /v1/ai-run/consent": () => {
     handleGrantConsent();
@@ -361,4 +368,5 @@ export const aiRunRoutes: Record<string, (init: Init | undefined) => unknown> = 
     handleVote(init?.body);
   },
   ...tailorRoutes,
+  ...cvStatisticsRoutes,
 };

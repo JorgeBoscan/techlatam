@@ -37,6 +37,9 @@ const (
 // defaultMinGroup is the smallest cohort cell shown when the file sets none.
 const defaultMinGroup = 5
 
+// MinCVStatisticsGroup is the floor of cv_statistics_min_group: a file can raise the threshold, never lower it.
+const MinCVStatisticsGroup = 20
+
 // Layer says where a value came from. The strings are the spec's wording and
 // are stored in skip_reason.layer.
 type Layer string
@@ -203,6 +206,10 @@ type Global struct {
 	AI AI `yaml:"ai"`
 	// Admin is the admin overview's settings (optional).
 	Admin Admin `yaml:"admin"`
+	// CVStatisticsConsentTextVersion is the CV statistics consent text's version; empty makes that consent unavailable.
+	CVStatisticsConsentTextVersion string `yaml:"cv_statistics_consent_text_version"`
+	// CVStatisticsMinGroup is the fewest people a CV statistics group may show; read it through CVStatisticsMinGroup.
+	CVStatisticsMinGroup int `yaml:"cv_statistics_min_group"`
 }
 
 // Rate is a job site's request budget: Requests per Per.
@@ -426,6 +433,14 @@ func (s *Set) MinGroup() int {
 	}
 
 	return *s.minGroup
+}
+
+// CVStatisticsConsentTextVersion is the CV statistics consent text's version; empty when the file sets none.
+func (s *Set) CVStatisticsConsentTextVersion() string { return s.Global.CVStatisticsConsentTextVersion }
+
+// CVStatisticsMinGroup is the fewest people a CV statistics group may show: cv_statistics_min_group, never below 20.
+func (s *Set) CVStatisticsMinGroup() int {
+	return max(s.Global.CVStatisticsMinGroup, MinCVStatisticsGroup)
 }
 
 // Checklist returns the apply steps in a language (en, es or pt); a missing translation or any other language

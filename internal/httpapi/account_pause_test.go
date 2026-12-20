@@ -20,20 +20,23 @@ const (
 // wantPausedAllowed is FR-010 written out again: exactly what a paused account may call. Adding a route to
 // auth's pausedAllowed, or a new route to the API, fails the walk below until this list is told about it.
 var wantPausedAllowed = map[string]bool{
-	"GET /v1/me":                true,
-	"DELETE /v1/me":             true,
-	"GET /v1/me/settings":       true,
-	"PATCH /v1/me/settings":     true,
-	"GET /v1/me/export":         true,
-	"GET /v1/me/consents":       true,
-	"GET /v1/ai-run":            true,
-	"GET /v1/tailor":            true,
-	"POST /v1/ai-run/consent":   true,
-	"DELETE /v1/ai-run/consent": true,
-	"POST /v1/tailor/consent":   true,
-	"DELETE /v1/tailor/consent": true,
-	"POST /v1/me/pause":         true,
-	"POST /v1/me/resume":        true,
+	"GET /v1/me":                       true,
+	"DELETE /v1/me":                    true,
+	"GET /v1/me/settings":              true,
+	"PATCH /v1/me/settings":            true,
+	"GET /v1/me/export":                true,
+	"GET /v1/me/consents":              true,
+	"GET /v1/ai-run":                   true,
+	"GET /v1/tailor":                   true,
+	"POST /v1/ai-run/consent":          true,
+	"DELETE /v1/ai-run/consent":        true,
+	"POST /v1/tailor/consent":          true,
+	"DELETE /v1/tailor/consent":        true,
+	"GET /v1/cv-statistics/consent":    true,
+	"POST /v1/cv-statistics/consent":   true,
+	"DELETE /v1/cv-statistics/consent": true,
+	"POST /v1/me/pause":                true,
+	"POST /v1/me/resume":               true,
 }
 
 func statusOf(t *testing.T, a *usersAPI, id uuid.UUID) string {

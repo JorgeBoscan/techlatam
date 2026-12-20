@@ -30,8 +30,12 @@ func TestUsageOptions_BuildsAndRefusesAZeroAIBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if opts, err := usageOptions(good, pool, src, pause, logger); err != nil || len(opts) != 3 {
-		t.Errorf("usageOptions = %d options, %v; want the three tabs, the beacon and the counter", len(opts), err)
+	if opts, err := usageOptions(good, pool, src, pause, logger); err != nil || len(opts) != 4 {
+		t.Errorf(
+			"usageOptions = %d options, %v; want the three tabs, the beacon, the counter and CV statistics",
+			len(opts),
+			err,
+		)
 	}
 
 	if _, err := usageOptions(&config.Config{}, pool, src, pause, logger); err == nil {
@@ -89,6 +93,30 @@ func TestRun_UsageCountsAndServesTheTabs(t *testing.T) {
 		}
 	}
 
+	// CV statistics (F15) is wired from the active settings: the sample sets a consent text version.
+	if got := get(t, port, "/v1/admin/usage/cv-statistics", "dev-admin"); got != http.StatusOK {
+		t.Errorf("GET cv-statistics as an admin = %d, want 200", got)
+	}
+
+	if got := get(t, port, "/v1/admin/usage/cv-statistics", "dev-user"); got != http.StatusForbidden {
+		t.Errorf("GET cv-statistics as a user = %d, want 403", got)
+	}
+
+	if got, body := send(
+		t,
+		port,
+		http.MethodPost,
+		"/v1/cv-statistics/consent",
+		"dev-user",
+		"",
+	); got != http.StatusNoContent {
+		t.Errorf("POST the consent = %d %s, want 204", got, body)
+	}
+
+	if got := get(t, port, "/v1/cv-statistics/consent", "dev-user"); got != http.StatusOK {
+		t.Errorf("GET the consent = %d, want 200", got)
+	}
+
 	var jobs, today, requests float64
 	if err = pool.QueryRow(ctx, `SELECT
 		COALESCE(sum(value) FILTER (WHERE metric = 'screen:jobs'), 0)::float8,
@@ -110,8 +138,8 @@ func TestRun_UsageCountsAndServesTheTabs(t *testing.T) {
 	var audits int
 	if err = pool.QueryRow(ctx, `SELECT count(*) FROM admin_audit WHERE action = 'usage.view'`).
 		Scan(&audits); err != nil ||
-		audits != 3 {
-		t.Errorf("usage.view audit rows = %d (%v), want 3 (the user's refused calls write none)", audits, err)
+		audits != 4 {
+		t.Errorf("usage.view audit rows = %d (%v), want 4 (the user's refused calls write none)", audits, err)
 	}
 
 	if err = stop(); err != nil {

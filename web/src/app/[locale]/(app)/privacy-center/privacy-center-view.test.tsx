@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockTransport, resetMockState, setMockLatencyMs, setMockRole, setMockRouteFailure } from "@/lib/api-mock";
 import { setMockAiRunScenario } from "@/lib/api-mock/ai-run";
+import { setMockCvStatisticsScenario } from "@/lib/api-mock/cv-statistics";
 import { setMockTailorScenario } from "@/lib/api-mock/tailor";
 import { indexedDbStore } from "@/lib/contact-store";
 
@@ -107,6 +108,7 @@ describe("PrivacyCenterView (v1-33)", () => {
   const CONTROLS = [
     "switch:Monthly AI run",
     "switch:CV tailoring",
+    "switch:CV statistics",
     "textbox:Name",
     "textbox:Email",
     "textbox:Phone",
@@ -141,18 +143,20 @@ describe("PrivacyCenterView (v1-33)", () => {
     const { container } = renderPage();
     await screen.findByRole("switch", { name: "Monthly AI run" });
     await screen.findByRole("switch", { name: "CV tailoring" });
+    await screen.findByRole("switch", { name: "CV statistics" });
     await screen.findByText("Granted");
     expect(controls(container)).toEqual([...CONTROLS, "button:Delete my account", "link:privacy@techlatam.dev"]);
   });
 
-  it("shows the Pause card beside Download, and builds no statistics switch", async () => {
+  it("shows the Pause card beside Download, after the three consent switches", async () => {
     renderPage();
-    await screen.findByRole("switch", { name: "CV tailoring" });
+    await screen.findByRole("switch", { name: "CV statistics" });
     expect(screen.getByRole("heading", { name: "Pause my account" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
     expect(screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label"))).toEqual([
       "Monthly AI run",
       "CV tailoring",
+      "CV statistics",
     ]);
   });
 
@@ -192,7 +196,7 @@ describe("PrivacyCenterView (v1-33)", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByText("Lets an AI provider tailor your CV content to a job.")).toBeTruthy();
     const names = screen.getAllByRole("switch").map((el) => el.getAttribute("aria-label"));
-    expect(names).toEqual(["Monthly AI run", "CV tailoring"]);
+    expect(names).toEqual(["Monthly AI run", "CV tailoring", "CV statistics"]);
   });
 
   it("turning CV tailoring on grants it and off withdraws it, and its history row follows without a reload", async () => {
@@ -242,5 +246,132 @@ describe("PrivacyCenterView (v1-33)", () => {
     expect(screen.getByRole("button", { name: /delete my account/i })).toBeTruthy();
     await screen.findByText("Granted");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("CV statistics consent (v1-45)", () => {
+  const SENTENCE =
+    "Use your CV content and results, without personal details, for group statistics (groups of 20 or more). Off by default.";
+  const calls = (spy: { mock: { calls: unknown[][] } }): string[] =>
+    spy.mock.calls.map(([path, method]) => `${String(method).toUpperCase()} ${String(path)}`);
+
+  it("is the third row, off by default (never pre-ticked), labelled, with the drawn sentence and a 44 px row", async () => {
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV statistics" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect((toggle as HTMLInputElement).id).toBe("consent-cv-statistics");
+    // The label is tied to the switch (clicking its text reaches it) and the sentence describes it.
+    const label = document.querySelector<HTMLLabelElement>('label[for="consent-cv-statistics"]');
+    expect(label?.textContent).toContain("CV statistics");
+    expect(screen.getByText(SENTENCE).id).toBe("consent-cv-statistics-description");
+    expect(toggle.getAttribute("aria-describedby")).toBe("consent-cv-statistics-description");
+    expect(label?.className).toContain("min-h-11");
+  });
+
+  it("a click grants (POST) and a second click withdraws (DELETE); the history row follows", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(mockTransport, "request");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV statistics" });
+    const row = (await screen.findByRole("cell", { name: "CV statistics" })).closest("tr");
+    if (!row) throw new Error("no history row");
+    expect(within(row).getByText("Not granted")).toBeTruthy();
+
+    await user.click(toggle);
+    await within(row).findByText("Granted");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(calls(spy)).toContain("POST /v1/cv-statistics/consent");
+    expect(calls(spy)).not.toContain("DELETE /v1/cv-statistics/consent");
+
+    await user.click(toggle);
+    await within(row).findByText("Withdrawn");
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(calls(spy)).toContain("DELETE /v1/cv-statistics/consent");
+  });
+
+  it("clicking the label text turns it on, and Space on the focused switch turns it off", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV statistics" });
+    await user.click(screen.getByText(SENTENCE));
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("true");
+    });
+    toggle.focus();
+    await user.keyboard(" ");
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+    });
+  });
+
+  it("is on when the consent is granted at the current text version", async () => {
+    setMockCvStatisticsScenario("granted");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV statistics" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("is not checked when the granted version is stale: the person is asked again", async () => {
+    setMockCvStatisticsScenario("stale");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV statistics" });
+    // The history still says Granted (the old text), while the switch asks again.
+    const row = (await screen.findByRole("cell", { name: "CV statistics" })).closest("tr");
+    if (!row) throw new Error("no history row");
+    await within(row).findByText("Granted");
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("is pending while a request runs: aria-disabled, and a second press sends nothing", async () => {
+    const user = userEvent.setup();
+    setMockLatencyMs(200);
+    const spy = vi.spyOn(mockTransport, "request");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV statistics" });
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-disabled")).toBe("true");
+    });
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-disabled")).toBeNull();
+    });
+    expect(calls(spy).filter((c) => c.endsWith("/v1/cv-statistics/consent") && !c.startsWith("GET"))).toEqual([
+      "POST /v1/cv-statistics/consent",
+    ]);
+  });
+
+  it("leaves the row out when the state can't be read (unavailable), keeping the other switches", async () => {
+    setMockCvStatisticsScenario("unavailable");
+    renderPage();
+    await screen.findByRole("switch", { name: "CV tailoring" });
+    await screen.findByRole("cell", { name: "CV statistics" });
+    expect(screen.queryByRole("switch", { name: "CV statistics" })).toBeNull();
+  });
+
+  it("stays on the page for a paused account, next to the other two switches, and still toggles", async () => {
+    const user = userEvent.setup();
+    await mockTransport.request("/v1/me/pause", "post");
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV statistics" });
+    expect(screen.getAllByRole("switch")).toHaveLength(3);
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("true");
+    });
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+    });
+  });
+
+  it("says so when the choice can't be saved", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name: "CV statistics" });
+    setMockRouteFailure("POST /v1/cv-statistics/consent", { status: 503, code: "unavailable", message: "No." });
+    await user.click(toggle);
+    expect((await screen.findByRole("alert")).textContent).toBe("We couldn’t save your choice. Try again.");
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
   });
 });

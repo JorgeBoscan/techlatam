@@ -57,6 +57,14 @@ type Store interface {
 	UsageSourceValue(ctx context.Context, excluded []string) ([]store.UsageSourceValueRow, error)
 }
 
+// Auditor is the audit insert; *store.Queries implements it.
+type Auditor interface {
+	CreateAdminAuditEntry(
+		ctx context.Context,
+		arg store.CreateAdminAuditEntryParams,
+	) (store.CreateAdminAuditEntryRow, error)
+}
+
 // Overview is the admin overview's own figures (sources, spend, users, the sign-up threshold), read without an
 // audit row. *metrics.Service implements it.
 type Overview interface {
@@ -99,25 +107,34 @@ func New(cfg Config) (*Service, error) {
 	return &Service{cfg: cfg}, nil
 }
 
-// begin validates the range, writes the audit row of the view and only then loads what every tab shares. A failed
-// audit refuses the view: an unaudited view is not allowed (ARCHITECTURE §16).
+// AuditView writes the audit row of one view of the usage dashboard (details holds its tab). Every view calls it before
+// it reads a figure, and a failure refuses the view: an unaudited view is not allowed (ARCHITECTURE §16).
+func AuditView(ctx context.Context, st Auditor, admin uuid.UUID, details map[string]any) error {
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return fmt.Errorf("usage: audit details: %w", err)
+	}
+
+	_, err = st.CreateAdminAuditEntry(ctx, store.CreateAdminAuditEntryParams{
+		ID:          pgtype.UUID{Bytes: uuid.New(), Valid: true},
+		AdminUserID: pgtype.UUID{Bytes: admin, Valid: true},
+		Action:      auditAction, TargetType: auditTarget, Reason: auditReason, DetailsJson: raw,
+	})
+	if err != nil {
+		return fmt.Errorf("usage: audit the view: %w", err)
+	}
+
+	return nil
+}
+
+// begin validates the range, writes the audit row of the view and only then loads what every tab shares.
 func (s *Service) begin(ctx context.Context, admin uuid.UUID, tab string, days int) (view, error) {
 	if !slices.Contains(Ranges, days) {
 		return view{}, ErrInvalidRange
 	}
 
-	details, err := json.Marshal(map[string]any{"tab": tab, "days": days})
-	if err != nil {
-		return view{}, fmt.Errorf("usage: audit details: %w", err)
-	}
-
-	_, err = s.cfg.Store.CreateAdminAuditEntry(ctx, store.CreateAdminAuditEntryParams{
-		ID:          pgtype.UUID{Bytes: uuid.New(), Valid: true},
-		AdminUserID: pgtype.UUID{Bytes: admin, Valid: true},
-		Action:      auditAction, TargetType: auditTarget, Reason: auditReason, DetailsJson: details,
-	})
-	if err != nil {
-		return view{}, fmt.Errorf("usage: audit the view: %w", err)
+	if err := AuditView(ctx, s.cfg.Store, admin, map[string]any{"tab": tab, "days": days}); err != nil {
+		return view{}, err
 	}
 
 	excluded, err := s.cfg.Excluded(ctx)

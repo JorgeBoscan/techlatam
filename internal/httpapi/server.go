@@ -37,6 +37,7 @@ type Server struct {
 	rulesURL  string
 	metrics   AdminMetricsService
 	usage     AdminUsageService
+	cvstats   CVStatisticsService
 	screens   RequestCounter
 	requests  RequestCounter
 	sources   AdminSourcesService

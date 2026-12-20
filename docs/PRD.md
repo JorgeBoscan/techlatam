@@ -296,7 +296,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
     - the referring site is recorded.
   - **Cost:** the site access logs need a storage bucket with expiry and a daily summary job. Measure or estimate their monthly cost and get the maintainer's approval before building.
   - **Design:** no render exists for these pages. They are built from the admin overview's design system (cards, tables, the existing day charts) at 390 and 1440 px, light and dark.
-- **CV statistics (optional, separate consent):** users can allow their CV content and job results (applied, interview, offer), without personal details, to be used for group statistics, such as which skills get interviews or whether tailored CVs do better. Off by default; the service works fully without it; results are shown only for groups of at least 20 people; never sold, shared or used to train AI models.
+- **CV statistics (optional, separate consent):** users can allow their CV content and job results (applied, interview, offer), without personal details, to be used for group statistics, such as which skills get interviews or whether tailored CVs do better. Off by default; the service works fully without it; results are shown only for groups of at least 20 people; never sold, shared or used to train AI models. Results go to admins only, through the admin API (maintainer, 2026-12-20).
 - **AC (operations dashboard):**
   - every figure matches the database or the logs for that day, and its change matches the previous period;
   - the red markers appear exactly at their thresholds;

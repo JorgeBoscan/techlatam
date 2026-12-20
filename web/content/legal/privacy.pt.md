@@ -1,11 +1,11 @@
 ---
 title: Política de privacidade
-updated: "2026-12-17"
+updated: "2026-12-20"
 ---
 
 # Política de privacidade do techlatam
 
-**Última atualização:** 2026-12-17
+**Última atualização:** 2026-12-20
 
 O techlatam (`techlatam.dev`) é um serviço gratuito que mostra vagas de tecnologia para pessoas na América Latina e as ordena de acordo com o seu perfil. Esta política explica quais dados tratamos, por quê, com quem os compartilhamos, por quanto tempo os guardamos e como exercer os seus direitos.
 
@@ -29,7 +29,7 @@ Tratamos dados de acordo com a Lei nº 19.628 do Chile e seguimos o padrão da L
 | Dado | Para quê | Base |
 |---|---|---|
 | E-mail e ID da conta Google (quando você entra) | Criar e proteger a sua conta | Prestação do serviço que você pediu |
-| Perfil: cargos desejados, senioridade, anos de experiência, habilidades, idiomas, país, modalidades de trabalho, tipos de contratação, salário mínimo e preferências | Filtrar e ordenar vagas para você | Prestação do serviço |
+| Perfil: cargos desejados, senioridade, anos de experiência, habilidades, idiomas, país, modalidades de trabalho, tipos de contratação, salário mínimo e preferências | Filtrar e ordenar vagas para você e (só se você permitir) estatísticas de grupo | Prestação do serviço; seu consentimento para as estatísticas de grupo |
 | Conteúdo do currículo sem dados pessoais: cargos, empresas, setores, durações, anos de início, descrições do seu trabalho, formação, certificações | Montar o seu perfil, adaptar o seu currículo a uma vaga e (só se você permitir) estatísticas de grupo | Seu consentimento |
 | O arquivo do seu currículo, enquanto é lido (análise mensal com IA) | Extrair o seu perfil e o conteúdo do currículo; depois é descartado | Seu consentimento |
 | Status das vagas (salva, candidatura enviada, entrevista, oferta, descartada e motivo) | Fazer a sua lista e o seu histórico funcionarem | Prestação do serviço |
@@ -45,7 +45,7 @@ Tratamos dados de acordo com a Lei nº 19.628 do Chile e seguimos o padrão da L
 **Por favor, não inclua dados sensíveis no seu currículo** (saúde, religião, opiniões políticas, origem étnica, vida sexual, números de documentos, foto). Não precisamos deles e não os guardamos, mas o provedor de IA vai vê-los enquanto lê o arquivo.
 
 ### Opcional: estatísticas de currículo
-Se você ativar, o conteúdo do seu currículo e os resultados das vagas (candidatura, entrevista, oferta), sem dados pessoais, são usados para **estatísticas de grupo**, por exemplo quais habilidades conseguem entrevistas ou se currículos adaptados têm melhor resultado. Os resultados só são mostrados para grupos de pelo menos 20 pessoas. Vem desativado, o serviço funciona por completo sem isso, e você pode desativar a qualquer momento.
+Se você ativar, o conteúdo do seu currículo, os cargos desejados, a senioridade e as habilidades do seu perfil, e os resultados das vagas (candidatura, entrevista, oferta), sem dados pessoais, são usados para **estatísticas de grupo**, por exemplo quais habilidades conseguem entrevistas ou se currículos adaptados têm melhor resultado. Os resultados só são mostrados para grupos de pelo menos 20 pessoas. Vem desativado, o serviço funciona por completo sem isso, e você pode desativar a qualquer momento.
 
 ## 4. Como funciona a ordenação (criação de perfil)
 
