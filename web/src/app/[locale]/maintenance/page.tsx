@@ -46,9 +46,10 @@ import { pageTitleClass } from "../(public)/content-page";
  * `GET /v1/me/consents`, export, delete) are the allowlisted data-rights routes, so it works while the service is
  * paused; only its Consents switch is left out then, because `GET /v1/ai-run` is not allowlisted.
  *
- * open: MinimalHeader lands at consolidate (WP02). Maintenance.dc.html's header is the logo and the account-menu
- * avatar only; WP02 builds that `MinimalHeader` in its own lane. At consolidate this inline header is replaced by
- * `<MinimalHeader locale={locale} />` and the two-link header test below changes with it.
+ * open: the maintainer approved Maintenance.dc.html's avatar header on 2026-12-19, to be built from the browser's saved
+ * sign-in, without an email line, in the next mission. Until then this page keeps its interim inline header (wordmark
+ * plus the Sign in and Settings links), as decided in DECISIONS 2026-12-02: the page must not depend on the API.
+ * `MinimalHeader` (`web/src/components/app/shell/minimal-header.tsx`) is built but rendered nowhere.
  *
  * Zero network requests (T041 validation): no client component, no
  * data fetching, no theme or locale menu (both are optional UI this

@@ -7,13 +7,18 @@
 # delegate rather than to read.
 #
 # Fails open: anything unexpected lets the command run unchanged.
-# Only guards the main checkout; a worktree under .worktrees/ is a lane, where the
-# implementer and reviewer legitimately read their own diffs and test output.
+# Only guards the main session. Subagents (implementer, reviewer, log-reader) read
+# their own diffs and test output legitimately: Claude Code sets agent_id in the hook
+# input only for a call made inside a subagent (checked on a real run, v1-43). A
+# worktree under .worktrees/ is a lane and stays exempt as well; a single_branch
+# mission's lane is the main checkout, so the agent_id check is what covers it.
 set -u
 input=$(cat) || { echo '{}'; exit 0; }
 command -v jq >/dev/null 2>&1 || { echo '{}'; exit 0; }
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null) || { echo '{}'; exit 0; }
 [[ -z "$cmd" ]] && { echo '{}'; exit 0; }
+agent=$(printf '%s' "$input" | jq -r '.agent_id // empty' 2>/dev/null) || { echo '{}'; exit 0; }
+[[ -n "$agent" ]] && { echo '{}'; exit 0; }
 case "$PWD" in *"/.worktrees/"*) echo '{}'; exit 0;; esac
 
 deny() {

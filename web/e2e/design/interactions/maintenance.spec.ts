@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 import { skipWhen } from "../lib/skip";
 
 // Interactions of docs/design/pages/Maintenance.dc.html on the built page. The design's one interaction is the
-// avatar's account menu (`acctOpen`); it belongs to WP02's MinimalHeader.
+// avatar's account menu (`acctOpen`);
+// open: avatar header approved 2026-12-19, built in the next mission; until then the page keeps its interim two-link
+// header (DECISIONS 2026-12-02).
 test.describe("maintenance", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/en/maintenance");
@@ -26,7 +28,7 @@ test.describe("maintenance", () => {
 
   test("the account menu opens from the avatar and Escape or a second click closes it", async ({ page }) => {
     const avatar = page.getByRole("button", { name: "Account menu" });
-    skipWhen((await avatar.count()) === 0, "open: MinimalHeader lands at consolidate (WP02)");
+    skipWhen((await avatar.count()) === 0, "open: avatar header approved 2026-12-19, built in the next mission");
     await avatar.click();
     const menu = page.getByRole("menu", { name: "Account" });
     await expect(menu).toBeVisible();

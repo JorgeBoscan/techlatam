@@ -4,13 +4,13 @@ Source: `docs/design/pages/Maintenance.dc.html`. Built route: `/en/maintenance`;
 
 Evidence names: `d390`, `d1440`, `d390D`, `dDark` = `default-390.png`, `default-1440.png`, `default-390-dark.png`, `default-1440-dark.png`; `a…` for `acctOpen`.
 
-**The header is WP02's.** The design's header is `MinimalHeader` (logo and avatar menu, no nav, no language or theme control). WP02 builds it in its own lane; it reaches this lane at consolidate. Until then the page keeps its interim inline header (logo, "Sign in", "Settings and your data"), and the `acctOpen` state is skipped by the tool (not faked). Wiring left as `closed (WP15): WP02's MinimalHeader is in the integrated build`: **`web/src/app/[locale]/maintenance/page.tsx` needs it**; at consolidate its inline `<header>` is replaced by `<MinimalHeader locale={locale} />`, and `maintenance/page.test.tsx` (it counts two header links) changes with it. No other page here uses the minimal header.
+**The header is open (v1-43; approved 2026-12-19, built in the next mission).** The design's header is `MinimalHeader` (logo and avatar menu, no nav, no language or theme control). `web/src/components/app/shell/minimal-header.tsx` is built but rendered nowhere. The page keeps its interim inline header (logo, "Sign in", "Settings and your data"), as decided in DECISIONS 2026-12-02 (the page must not depend on the API), and the `acctOpen` state is skipped by the tool (not faked). The maintainer approved the design's avatar header on 2026-12-19: the next mission builds it from the browser's saved sign-in, without an email line, and until then the page keeps its interim two-link header; `maintenance/page.test.tsx` counts the two header links. No other page here uses the minimal header.
 
 ## Shell
 
 | # | Item | Source (element / inline style) | 390 | 1440 | Dark | Result |
 |---|------|---------------------------------|-----|------|------|--------|
-| 1 | Minimal header: sticky, `bg`, bottom border `line`; inner max 1200, padding 12/24; logo left, 44 px round avatar (`accentSoft`, `accentText`, 14 / 700) right; no nav | `header` | d390 | d1440 | d390D, dDark | closed (WP15): WP02's MinimalHeader is in the integrated build |
+| 1 | Minimal header: sticky, `bg`, bottom border `line`; inner max 1200, padding 12/24; logo left, 44 px round avatar (`accentSoft`, `accentText`, 14 / 700) right; no nav | `header` | d390 | d1440 | d390D, dDark | open: avatar header approved 2026-12-19, built in the next mission |
 | 2 | No footer | the source has none | d390 | d1440 | d390D, dDark | pass |
 
 ## Layout
@@ -38,13 +38,13 @@ Evidence names: `d390`, `d1440`, `d390D`, `dDark` = `default-390.png`, `default-
 
 | # | Item | Source (element / inline style) | 390 | 1440 | Dark | Result |
 |---|------|---------------------------------|-----|------|------|--------|
-| 9 | `acctOpen`: account menu 260 px wide under the avatar, `surface`, border, radius 14, menu shadow; rows Settings, Privacy center, Sign out in `danger` | `sc-if {{acctOpen}}`, `role="menu"` | a390 | a1440 | a390D, aDark | closed (WP15): WP02's MinimalHeader is in the integrated build; the state is skipped until then |
+| 9 | `acctOpen`: account menu 260 px wide under the avatar, `surface`, border, radius 14, menu shadow; rows Settings, Privacy center, Sign out in `danger` | `sc-if {{acctOpen}}`, `role="menu"` | a390 | a1440 | a390D, aDark | open: avatar header approved 2026-12-19, built in the next mission |
 
 ## Interactions
 
 | # | Item | Source (element / inline style) | 390 | 1440 | Dark | Result |
 |---|------|---------------------------------|-----|------|------|--------|
-| 10 | The avatar toggles the account menu | `toggleAcct` | n/a | n/a | n/a | closed (WP15): WP02's MinimalHeader is in the integrated build; `interactions/maintenance.spec.ts` skips it until then and runs it after consolidate |
+| 10 | The avatar toggles the account menu | `toggleAcct` | n/a | n/a | n/a | open: avatar header approved 2026-12-19, built in the next mission |
 | 11 | No navigation that does nothing while paused; no footer | the source's header has only the logo and avatar | n/a | n/a | n/a | pass: `interactions/maintenance.spec.ts` |
 
 ## Motion

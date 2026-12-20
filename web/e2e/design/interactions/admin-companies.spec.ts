@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoAccessibilityViolations, expectNoHorizontalPageScroll, expectTouchTargets } from "../../helpers";
 import { expectTileHeight } from "../lib/admin";
+import { cssColor } from "../rows/connect";
 
 // Interactions of "Companies and sources" (docs/design/checklists/AdminCompanies.md). The render draws the header, tiles,
 // filters, table and the Job boards placeholder; the Add dialog, the row errors, the switches and the re-run and failure
@@ -187,6 +188,10 @@ test.describe("admin companies", () => {
     const tiles = page.locator("[data-tile]");
     await expect(tiles).toHaveCount(3);
     for (const tile of await tiles.all()) await expectTileHeight(tile, phone ? 117.8 : 133.8);
+    for (const tile of await tiles.all()) {
+      expect((await tile.getByTestId("tile-value").boundingBox())?.height).toBe(36);
+      expect((await tile.locator("span").first().boundingBox())?.height).toBe(15);
+    }
   });
 
   test("each filter keeps its own rows, says which is pressed, and works from the keyboard", async ({ page }) => {
@@ -424,6 +429,18 @@ test.describe("at 1440 the dropped and multi-match states", () => {
     await expect(initech.getByText("Checking…")).toHaveCount(0);
     await expect(initech.getByRole("button", { name: /^Check/ })).not.toHaveAttribute("aria-disabled", "true");
     await fitsItsCard(companies(page));
+  });
+
+  test("the Not run chip is warning on warning-soft in the light and the dark theme", async ({ page }) => {
+    await open(page, undefined, "dropped");
+    const chip = rowOf(page, "Initech").getByText("Not run", { exact: true });
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const soft = await cssColor(page, "--color-warning-soft");
+      const warning = await cssColor(page, "--color-warning");
+      await expect(chip, scheme).toHaveCSS("background-color", soft);
+      await expect(chip, scheme).toHaveCSS("color", warning);
+    }
   });
 
   test("a board whose run the queue dropped reads Dropped with its line and no live state", async ({ page }) => {

@@ -47,6 +47,7 @@ test: ## Reset the test databases, then run Go (-race), integration and website 
 	scripts/dev/env-parity_test.sh
 	scripts/dev/preflight_test.sh
 	scripts/dev/spec-kitty-patch_test.sh
+	.claude/hooks/orchestrator-output-guard_test.sh
 	# -count=1 is load-bearing, not hygiene: Go's test cache does not key on
 	# database state, so a cached pass would be a pass against a database that
 	# was reset since (only the elapsed time betrays it).

@@ -223,7 +223,7 @@ func (e *editor) renderItem(seq, entry *yaml.Node) (string, error) {
 
 	// The encoder cannot put keys more than two columns after a dash, so the entry is encoded as a mapping and laid
 	// out here: the dash on its first line, every other line the same distance in.
-	item, err := encodeYAML(entry, 2)
+	item, err := encodeItem(entry, lines, first)
 	if err != nil {
 		return "", err
 	}
@@ -239,6 +239,51 @@ func (e *editor) renderItem(seq, entry *yaml.Node) (string, error) {
 	}
 
 	return strings.Join(out, "\n") + "\n", nil
+}
+
+// encodeItem is the entry as a mapping, its match written with the flow-map spacing of the file's first item.
+func encodeItem(entry *yaml.Node, lines []string, first *yaml.Node) ([]byte, error) {
+	item, err := encodeYAML(entry, 2)
+	if err != nil {
+		return nil, err
+	}
+
+	if flowSpacing(lines, first) {
+		item = spaceMatch(item)
+	}
+
+	return item, nil
+}
+
+// flowSpacing says whether the file writes its first item's match as a flow map with a space inside the brace
+// (`match: [{ site: x }]`), so an appended match can be written the same way.
+func flowSpacing(lines []string, first *yaml.Node) bool {
+	m := value(first, "match")
+	if m == nil || m.Kind != yaml.SequenceNode || len(m.Content) == 0 {
+		return false
+	}
+
+	fm := m.Content[0]
+	if fm.Kind != yaml.MappingNode || fm.Style&yaml.FlowStyle == 0 || fm.Line < 1 || fm.Line > len(lines) {
+		return false
+	}
+
+	off := byteOffset(lines[fm.Line-1], fm.Column)
+
+	return off >= 0 && strings.HasPrefix(lines[fm.Line-1][off:], "{ ")
+}
+
+// spaceMatch writes the flow map of the encoded entry's `match:` line with a space inside its braces. It changes only
+// the opening `[{` and the closing `}]` of that line, so a brace inside a quoted value is left alone.
+func spaceMatch(item []byte) []byte {
+	lines := strings.Split(string(item), "\n")
+	for i, l := range lines {
+		if strings.HasPrefix(l, "match: [{") && strings.HasSuffix(l, "}]") {
+			lines[i] = "match: [{ " + strings.TrimSuffix(strings.TrimPrefix(l, "match: [{"), "}]") + " }]"
+		}
+	}
+
+	return []byte(strings.Join(lines, "\n"))
 }
 
 // encode is the new body of every file that changed.

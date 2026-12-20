@@ -34,6 +34,10 @@ test.describe("admin reviews", () => {
     await expectTileHeight(tiles.nth(0), phone ? 117.8 : 133.8);
     await expectTileHeight(tiles.nth(1), phone ? 117.8 : 133.8);
     await expectTileHeight(tiles.nth(2), phone ? 97 : 133.8); // desktop: the row stretches it
+    for (const tile of await tiles.all()) {
+      expect((await tile.getByTestId("tile-value").boundingBox())?.height).toBe(36);
+      expect((await tile.locator("span").first().boundingBox())?.height).toBe(15);
+    }
   });
 
   test("with no reviews it says so, and shows no comments", async ({ page }) => {

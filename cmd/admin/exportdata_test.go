@@ -449,9 +449,9 @@ func TestExportData_AnAddedCompanyIsAppendedAtTheFilesItemIndentation(t *testing
 
 	wantInserted(t, layoutAdded, snapshotText(t, dir, addedPath), 4,
 		"-   name: New Co",
-		"    match: [{site: lever, id: new-co}]",
+		"    match: [{ site: lever, id: new-co }]",
 		"-   name: Newer Co",
-		"    match: [{site: ashby, id: newer-co}]",
+		"    match: [{ site: ashby, id: newer-co }]",
 	)
 
 	v, _ := schema.New()
@@ -549,7 +549,7 @@ func TestExportData_AnEntrysKeyLandsBeforeAnItemAppendedAfterIt(t *testing.T) {
 			wantInserted(t, layoutAdded, snapshotText(t, dir, addedPath), 4,
 				"    enabled: false",
 				"-   name: New Co",
-				"    match: [{site: lever, id: new-co}]",
+				"    match: [{ site: lever, id: new-co }]",
 			)
 		})
 	}
@@ -625,11 +625,28 @@ func TestExportData_AnItemIsAppendedAfterTheEndOfTheLastItemsMultiLineValue(t *t
 				t.Fatalf("exit %d, stderr %q", code, errOut)
 			}
 
-			want := strings.Replace(added, tail, tail+"-   name: New Co\n    match: [{site: ashby, id: new-co}]\n", 1)
+			want := strings.Replace(added, tail, tail+"-   name: New Co\n    match: [{ site: ashby, id: new-co }]\n", 1)
 			if got := snapshotText(t, dir, addedPath); got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 		})
+	}
+}
+
+// The appended match follows the file's flow-map spacing: with the braces written unspaced, it stays unspaced.
+func TestExportData_AnAppendedMatchKeepsAnUnspacedFilesFlowMapSpacing(t *testing.T) {
+	added := "-   name: Old Co\n    match: [{site: lever, id: old-co}]\n"
+	dir := layoutCheckout(t, map[string]string{addedPath: added})
+
+	if code, errOut := exportInto(
+		t, dir, "\n  - { site: ashby, id: new-co, name: New Co, enabled: true }", " []",
+	); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+
+	want := added + "-   name: New Co\n    match: [{site: ashby, id: new-co}]\n"
+	if got := snapshotText(t, dir, addedPath); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
 
