@@ -111,7 +111,9 @@ func newRig(t *testing.T, cvWindow time.Duration) *rig {
 		t.Fatal(err)
 	}
 
-	profiles := profile.NewService(pool, v, 30*24*time.Hour, cvWindow)
+	// The vocabulary is the active settings set's, as in a deployment (v1-46).
+	profiles := profile.NewService(pool, v, 30*24*time.Hour, cvWindow).
+		WithVocabulary(settings.NewScoring(settings.NewStore(pool, v)).Vocabulary)
 	tokens := auth.NewTokens(store.New(pool))
 	jobsSvc := jobs.NewService(store.New(pool), profiles, jobs.FixedScoring(ranker))
 	// The add path reads the user's fields with the rules of the active settings set, as in a deployment: here the

@@ -28,7 +28,9 @@ WHERE NOT (lower(u.email) = ANY(@excluded::text[]));
 -- Per group, the consenting applicants in it and how many of them interviewed or got an offer. An applicant has at least
 -- one shared job at applied, interview or offer; a person counts once in every group they belong to. dimension is
 -- applicant (key 'all'), skill, role_family, seniority or tailored (key tailored or not_tailored). The profile's skills
--- are grouped by lower(btrim(name)). added_jobs is never read. The small-group cut is the caller's.
+-- are grouped by lower(btrim(name)). Role families and seniority are grouped by lower(btrim(value)) and counted only
+-- when that is in @families or @levels (lower-cased keys and levels of the active settings set, [] when empty: no
+-- group), so free text never becomes a group (v1-46). added_jobs is never read. The small-group cut is the caller's.
 WITH consenting AS (
     SELECT u.id
     FROM users u
@@ -61,16 +63,18 @@ WITH consenting AS (
         CASE WHEN jsonb_typeof(p.cv_json -> 'skills') = 'array' THEN p.cv_json -> 'skills' ELSE '[]'::jsonb END
     ) AS s(value)
     UNION
-    SELECT a.user_id, 'role_family', left(btrim(r.value), 100), a.interviewed, a.offered
+    SELECT a.user_id, 'role_family', lower(btrim(r.value)), a.interviewed, a.offered
     FROM applicants a
     JOIN profiles p ON p.user_id = a.user_id
     CROSS JOIN LATERAL jsonb_array_elements_text(
         CASE WHEN jsonb_typeof(p.cv_json -> 'role_families') = 'array' THEN p.cv_json -> 'role_families' ELSE '[]'::jsonb END
     ) AS r(value)
+    WHERE lower(btrim(r.value)) = ANY(@families::text[])
     UNION
-    SELECT a.user_id, 'seniority', left(btrim(p.cv_json ->> 'seniority'), 50), a.interviewed, a.offered
+    SELECT a.user_id, 'seniority', lower(btrim(p.cv_json ->> 'seniority')), a.interviewed, a.offered
     FROM applicants a
     JOIN profiles p ON p.user_id = a.user_id
+    WHERE lower(btrim(p.cv_json ->> 'seniority')) = ANY(@levels::text[])
 )
 SELECT dimension::text AS dimension, key::text AS key, count(*)::bigint AS people,
        (count(*) FILTER (WHERE interviewed))::bigint AS interviewed,

@@ -137,13 +137,14 @@ func newBase(cfg *config.Config, pool *pgxpool.Pool) (Base, error) {
 
 	settingsStore := settings.NewStore(pool, validator)
 	// The scoring file comes from the active settings set (admin load-data / refresh-config), read on first use.
-	ranker := settings.NewScoring(settingsStore).Config
+	scoring := settings.NewScoring(settingsStore)
+	ranker := scoring.Config
 
 	profiles := profile.NewService(
 		pool, validator,
 		time.Duration(cfg.ProfileCVCooldownDays)*24*time.Hour,
 		time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,
-	)
+	).WithVocabulary(scoring.Vocabulary) // role families and seniority come from the active set (v1-46)
 
 	return Base{
 		Config: cfg, Pool: pool, Queries: store.New(pool), Validator: validator, Profiles: profiles,

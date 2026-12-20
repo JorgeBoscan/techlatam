@@ -60,7 +60,7 @@ func (s *Service) WithdrawAIRunConsent(
 		s.Log.ErrorContext(ctx, "ai run: the consent could not be withdrawn", "error", err)
 
 		return httpapi.WithdrawAIRunConsent503JSONResponse{
-			AuthUnavailableOrPausedJSONResponse: serviceError(ReasonUnavailable),
+			AuthUnavailableJSONResponse: httpapi.AuthUnavailableJSONResponse{Body: errorBody(ReasonUnavailable)},
 		}, nil
 	}
 

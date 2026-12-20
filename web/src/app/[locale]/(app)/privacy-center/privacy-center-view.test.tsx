@@ -249,6 +249,28 @@ describe("PrivacyCenterView (v1-33)", () => {
   });
 });
 
+describe("while the service is paused (v1-46)", () => {
+  // Withdrawing and reading stay open (the server allowlists them); a grant answers 503 service_paused and the row
+  // shows its own error state, with the switch still off. No new copy.
+  it.each([
+    ["Monthly AI run", "POST /v1/ai-run/consent"],
+    ["CV tailoring", "POST /v1/tailor/consent"],
+    ["CV statistics", "POST /v1/cv-statistics/consent"],
+  ])("a refused grant of %s keeps the switch off and shows the row's error", async (name, route) => {
+    const user = userEvent.setup();
+    setMockAiRunScenario("fresh");
+    setMockRouteFailure(route, { status: 503, code: "service_paused", message: "Paused." });
+    renderPage();
+    const toggle = await screen.findByRole("switch", { name });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+
+    await user.click(toggle);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent.length).toBeGreaterThan(0);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+  });
+});
+
 describe("CV statistics consent (v1-45)", () => {
   const SENTENCE =
     "Use your CV content and results, without personal details, for group statistics (groups of 20 or more). Off by default.";

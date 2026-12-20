@@ -327,13 +327,14 @@ func newServices(cfg *config.Config, pool *pgxpool.Pool) (*mcpserver.Services, e
 		return nil, fmt.Errorf("schemas: %w", err)
 	}
 
-	ranker := settings.NewScoring(settings.NewStore(pool, validator)).Config
+	scoring := settings.NewScoring(settings.NewStore(pool, validator))
+	ranker := scoring.Config
 
 	profiles := profile.NewService(
 		pool, validator,
 		time.Duration(cfg.ProfileCVCooldownDays)*24*time.Hour,
 		time.Duration(cfg.ProfileCorrectionWindowHours)*time.Hour,
-	)
+	).WithVocabulary(scoring.Vocabulary) // role families and seniority come from the active set (v1-46)
 
 	jobsSvc := jobs.NewService(store.New(pool), profiles, ranker)
 	// The one limits policy of this server: the added-jobs caps and the rate limits, from the configuration.

@@ -24,7 +24,8 @@ type capOf int
 type verifiedStates struct{}
 
 // testPool resets TEST_DATABASE_URL to the migrated schema once per test
-// binary, then empties users for each test. Skips when TEST_DATABASE_URL is unset.
+// binary, then empties users and deleted_subjects (no foreign key: a deleted dev user would make every later sign-in
+// fail with account_deleted) for each test. Skips when TEST_DATABASE_URL is unset.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
@@ -38,7 +39,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 
 	t.Cleanup(pool.Close)
 
-	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
+	if _, err := pool.Exec(ctx, "TRUNCATE users, deleted_subjects CASCADE"); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 

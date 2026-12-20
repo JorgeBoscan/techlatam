@@ -15,17 +15,31 @@ var (
 	reached     = http.StatusNoContent // what the stand-in handler answers: the request got past the kill switch
 )
 
+// consentRoutes are the three consents' routes: withdraw and read stay open in a pause, grant stays closed.
+var consentRoutes = []struct{ purpose, base, state string }{
+	{"AI run", "/v1/ai-run/consent", "/v1/ai-run"},
+	{"tailoring", "/v1/tailor/consent", "/v1/tailor"},
+	{"CV statistics", "/v1/cv-statistics/consent", "/v1/cv-statistics/consent"},
+}
+
 // wantAllowed is the allowlist written out again, from ARCHITECTURE §16 and the maintainer's 2026-12-05 decision
 // (Q1 a) plus the way back, so that adding a route to pauseAllowlist is a change this test must also be told about.
 var wantAllowed = map[string]bool{
-	"GET /healthz":                            true,
-	"GET /v1/me":                              true,
-	"DELETE /v1/me":                           true,
-	"GET /v1/me/settings":                     true,
-	"PATCH /v1/me/settings":                   true,
-	"GET /v1/me/export":                       true,
-	"GET /v1/me/consents":                     true,
-	"POST /v1/me/pause":                       true,
+	"GET /healthz":          true,
+	"GET /v1/me":            true,
+	"DELETE /v1/me":         true,
+	"GET /v1/me/settings":   true,
+	"PATCH /v1/me/settings": true,
+	"GET /v1/me/export":     true,
+	"GET /v1/me/consents":   true,
+	"POST /v1/me/pause":     true,
+	// v1-46: privacy only while paused (maintainer, 2026-12-18): withdraw a consent, read where each stands.
+	"DELETE /v1/ai-run/consent":               true,
+	"DELETE /v1/tailor/consent":               true,
+	"DELETE /v1/cv-statistics/consent":        true,
+	"GET /v1/ai-run":                          true,
+	"GET /v1/tailor":                          true,
+	"GET /v1/cv-statistics/consent":           true,
 	"POST /v1/me/resume":                      true,
 	"POST /v1/admin/settings/refresh":         true,
 	"POST /v1/admin/service/resume":           true,
@@ -209,5 +223,25 @@ func TestKillSwitch_ASourceRerunIsRefusedWhilePaused(t *testing.T) {
 
 	if pauseAllowlist["POST /v1/admin/sources/{source}/rerun"] {
 		t.Error("the re-run is on the pause allowlist")
+	}
+}
+
+// Pause tier (FULL): privacy only while paused (maintainer, 2026-12-18). Each of the three consents can be withdrawn
+// and read while paused, and none can be granted. Mutation: removing any one withdraw route from pauseAllowlist makes
+// its DELETE answer 503 here (and fails TestKillSwitch_PausedAnswers503OutsideTheAllowlist and
+// TestKillSwitch_EveryAllowlistEntryIsARoute).
+func TestKillSwitch_ConsentsCanBeWithdrawnAndReadButNotGrantedWhilePaused(t *testing.T) {
+	h, _ := pauseChain(userSession, always)
+
+	for _, c := range consentRoutes {
+		if rec := call(h, http.MethodDelete, c.base, ""); rec.Code != reached {
+			t.Errorf("withdraw %s while paused: %d, want it served (%d)", c.purpose, rec.Code, reached)
+		}
+
+		if rec := call(h, http.MethodGet, c.state, ""); rec.Code != reached {
+			t.Errorf("read %s while paused: %d, want it served (%d)", c.purpose, rec.Code, reached)
+		}
+
+		assertPaused(t, "grant "+c.purpose, call(h, http.MethodPost, c.base, ""))
 	}
 }

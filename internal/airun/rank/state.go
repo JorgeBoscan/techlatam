@@ -28,7 +28,7 @@ func (s *Service) GetAIRunState(
 	if !ok {
 		// No model configured: the page shows "unavailable" and nothing else can be said about the run.
 		return httpapi.GetAIRunState503JSONResponse{
-			AuthUnavailableOrPausedJSONResponse: serviceError(ReasonUnavailable),
+			AuthUnavailableJSONResponse: httpapi.AuthUnavailableJSONResponse{Body: errorBody(ReasonUnavailable)},
 		}, nil
 	}
 
@@ -37,7 +37,7 @@ func (s *Service) GetAIRunState(
 		s.Log.ErrorContext(ctx, "ai run: the state could not be read", "error", err)
 
 		return httpapi.GetAIRunState503JSONResponse{
-			AuthUnavailableOrPausedJSONResponse: serviceError(ReasonUnavailable),
+			AuthUnavailableJSONResponse: httpapi.AuthUnavailableJSONResponse{Body: errorBody(ReasonUnavailable)},
 		}, nil
 	}
 

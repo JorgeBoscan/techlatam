@@ -30,7 +30,7 @@ func (s *Service) GetTailoringState(
 		s.log().ErrorContext(ctx, "tailor: the state could not be read", "class", stateClass(err))
 
 		return httpapi.GetTailoringState503JSONResponse{
-			AuthUnavailableOrPausedJSONResponse: serviceError(reasonUnavailable),
+			AuthUnavailableJSONResponse: httpapi.AuthUnavailableJSONResponse{Body: errorBody(reasonUnavailable)},
 		}, nil
 	}
 
@@ -176,7 +176,7 @@ func (s *Service) WithdrawTailoringConsent(
 		s.log().ErrorContext(ctx, "tailor: the consent could not be withdrawn", "class", stateClass(err))
 
 		return httpapi.WithdrawTailoringConsent503JSONResponse{
-			AuthUnavailableOrPausedJSONResponse: serviceError(reasonUnavailable),
+			AuthUnavailableJSONResponse: httpapi.AuthUnavailableJSONResponse{Body: errorBody(reasonUnavailable)},
 		}, nil
 	}
 

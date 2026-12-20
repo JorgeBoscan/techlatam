@@ -9,7 +9,8 @@ import (
 const pauseRetryAfter = "3600"
 
 // pauseAllowlist is what still works while the service is paused (ARCHITECTURE §16 "Spend ceiling"): health, the
-// user's own data rights (see, change, export, delete, pause their account) and the three admin routes that are the way
+// user's own data rights (see, change, export, delete, pause their account, withdraw a consent and read where each
+// stands) and the three admin routes that are the way
 // back (the settings refresh clears the manual flag, the service resume ends the automatic pause at the cost ceiling;
 // the overview and the sources list show both) and the admin Users routes
 // (find, ban, unban and let in an account), and the admin second-factor routes that let an admin through to those.
@@ -23,6 +24,14 @@ var pauseAllowlist = map[string]bool{
 	"GET /v1/me/export":     true,
 	"GET /v1/me/consents":   true,
 	"POST /v1/me/pause":     true,
+	// Privacy only while paused (maintainer, 2026-12-18): withdrawing a consent is a data right, and the three state
+	// reads let the Privacy center show where each consent stands. Granting (the three POSTs) stays paused.
+	"DELETE /v1/ai-run/consent":        true,
+	"DELETE /v1/tailor/consent":        true,
+	"DELETE /v1/cv-statistics/consent": true,
+	"GET /v1/ai-run":                   true,
+	"GET /v1/tailor":                   true,
+	"GET /v1/cv-statistics/consent":    true,
 	// The account's own way back is a data right: the service pause never stops a paused person resuming.
 	"POST /v1/me/resume":              true,
 	"POST /v1/admin/settings/refresh": true,

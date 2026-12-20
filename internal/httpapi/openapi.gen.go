@@ -2472,9 +2472,11 @@ type Preferences struct {
 		Currency string  `json:"currency"`
 	} `json:"min_salary,omitempty"`
 
-	// Seniority A taxonomy value, declared as a bounded string rather than an enum, so a data change does not require a contract change.
-	Seniority          *string   `json:"seniority,omitempty"`
-	Skills             *[]string `json:"skills,omitempty"`
+	// Seniority One of the seniority levels of the active scoring settings, as canonicalized (trimmed, lowercase). Not an enum, so a data change does not require a contract change: any other value is refused with 422 `invalid_profile` naming `/seniority` and the allowed values, unless it is already stored on the profile, which is accepted back unchanged.
+	Seniority *string   `json:"seniority,omitempty"`
+	Skills    *[]string `json:"skills,omitempty"`
+
+	// TargetRoleFamilies Role-family keys of the taxonomy, not an enum so a data change does not require a contract change. A key that is not in the taxonomy and not already stored on the profile is refused with 422 `invalid_profile` naming `/target_role_families/N` and the allowed values.
 	TargetRoleFamilies *[]string `json:"target_role_families,omitempty"`
 	TargetTitles       *[]string `json:"target_titles,omitempty"`
 	WorkModes          *[]string `json:"work_modes,omitempty"`
@@ -9741,9 +9743,7 @@ func (response GetAIRunState429JSONResponse) VisitGetAIRunStateResponse(w http.R
 	return err
 }
 
-type GetAIRunState503JSONResponse struct {
-	AuthUnavailableOrPausedJSONResponse
-}
+type GetAIRunState503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response GetAIRunState503JSONResponse) VisitGetAIRunStateResponse(w http.ResponseWriter) error {
 
@@ -9908,12 +9908,12 @@ func (response WithdrawAIRunConsent401JSONResponse) VisitWithdrawAIRunConsentRes
 	return err
 }
 
-type WithdrawAIRunConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+type WithdrawAIRunConsent403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response WithdrawAIRunConsent403JSONResponse) VisitWithdrawAIRunConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -9947,9 +9947,7 @@ func (response WithdrawAIRunConsent429JSONResponse) VisitWithdrawAIRunConsentRes
 	return err
 }
 
-type WithdrawAIRunConsent503JSONResponse struct {
-	AuthUnavailableOrPausedJSONResponse
-}
+type WithdrawAIRunConsent503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response WithdrawAIRunConsent503JSONResponse) VisitWithdrawAIRunConsentResponse(w http.ResponseWriter) error {
 
@@ -10001,12 +9999,12 @@ func (response GrantAIRunConsent401JSONResponse) VisitGrantAIRunConsentResponse(
 	return err
 }
 
-type GrantAIRunConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+type GrantAIRunConsent403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response GrantAIRunConsent403JSONResponse) VisitGrantAIRunConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -10852,12 +10850,12 @@ func (response WithdrawCVStatisticsConsent401JSONResponse) VisitWithdrawCVStatis
 	return err
 }
 
-type WithdrawCVStatisticsConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+type WithdrawCVStatisticsConsent403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response WithdrawCVStatisticsConsent403JSONResponse) VisitWithdrawCVStatisticsConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -10891,9 +10889,7 @@ func (response WithdrawCVStatisticsConsent429JSONResponse) VisitWithdrawCVStatis
 	return err
 }
 
-type WithdrawCVStatisticsConsent503JSONResponse struct {
-	AuthUnavailableOrPausedJSONResponse
-}
+type WithdrawCVStatisticsConsent503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response WithdrawCVStatisticsConsent503JSONResponse) VisitWithdrawCVStatisticsConsentResponse(w http.ResponseWriter) error {
 
@@ -10951,12 +10947,12 @@ func (response GetCVStatisticsConsent401JSONResponse) VisitGetCVStatisticsConsen
 	return err
 }
 
-type GetCVStatisticsConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+type GetCVStatisticsConsent403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response GetCVStatisticsConsent403JSONResponse) VisitGetCVStatisticsConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -10990,9 +10986,7 @@ func (response GetCVStatisticsConsent429JSONResponse) VisitGetCVStatisticsConsen
 	return err
 }
 
-type GetCVStatisticsConsent503JSONResponse struct {
-	AuthUnavailableOrPausedJSONResponse
-}
+type GetCVStatisticsConsent503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response GetCVStatisticsConsent503JSONResponse) VisitGetCVStatisticsConsentResponse(w http.ResponseWriter) error {
 
@@ -11044,12 +11038,12 @@ func (response GrantCVStatisticsConsent401JSONResponse) VisitGrantCVStatisticsCo
 	return err
 }
 
-type GrantCVStatisticsConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+type GrantCVStatisticsConsent403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response GrantCVStatisticsConsent403JSONResponse) VisitGrantCVStatisticsConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -14130,9 +14124,7 @@ func (response GetTailoringState429JSONResponse) VisitGetTailoringStateResponse(
 	return err
 }
 
-type GetTailoringState503JSONResponse struct {
-	AuthUnavailableOrPausedJSONResponse
-}
+type GetTailoringState503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response GetTailoringState503JSONResponse) VisitGetTailoringStateResponse(w http.ResponseWriter) error {
 
@@ -14184,12 +14176,12 @@ func (response WithdrawTailoringConsent401JSONResponse) VisitWithdrawTailoringCo
 	return err
 }
 
-type WithdrawTailoringConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+type WithdrawTailoringConsent403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response WithdrawTailoringConsent403JSONResponse) VisitWithdrawTailoringConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -14223,9 +14215,7 @@ func (response WithdrawTailoringConsent429JSONResponse) VisitWithdrawTailoringCo
 	return err
 }
 
-type WithdrawTailoringConsent503JSONResponse struct {
-	AuthUnavailableOrPausedJSONResponse
-}
+type WithdrawTailoringConsent503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response WithdrawTailoringConsent503JSONResponse) VisitWithdrawTailoringConsentResponse(w http.ResponseWriter) error {
 
@@ -14277,12 +14267,12 @@ func (response GrantTailoringConsent401JSONResponse) VisitGrantTailoringConsentR
 	return err
 }
 
-type GrantTailoringConsent403JSONResponse struct{ AIRunRefusedJSONResponse }
+type GrantTailoringConsent403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response GrantTailoringConsent403JSONResponse) VisitGrantTailoringConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.AIRunRefusedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

@@ -322,7 +322,7 @@ export interface paths {
         get: operations["getMyProfile"];
         /**
          * Replace the CV part. Subject to the 30-day limit and 24-hour correction window (§5). Never stores a CV file, raw CV text or contact details.
-         * @description The body is a `profile.v1` document. Preference fields in it (`location`, `work_modes`, `employment_types`, `min_salary`, `exclude_keywords`) are saved as sent; those it leaves out keep their stored values. The CV part (`role_families`, `target_titles`, `seniority`, `years_experience`, `skills`, `leadership`, `domains`, `languages`) follows the 30-day rule: a CV part that differs while the limit runs refuses the whole request with 409 `cv_change_blocked` and stores nothing. An invalid body is a 422 with `error.fields`.
+         * @description The body is a `profile.v1` document. Preference fields in it (`location`, `work_modes`, `employment_types`, `min_salary`, `exclude_keywords`) are saved as sent; those it leaves out keep their stored values. The CV part (`role_families`, `target_titles`, `seniority`, `years_experience`, `skills`, `leadership`, `domains`, `languages`) follows the 30-day rule: a CV part that differs while the limit runs refuses the whole request with 409 `cv_change_blocked` and stores nothing. An invalid body is a 422 with `error.fields`. A role family or seniority that is not in the taxonomy and not already stored on the profile is refused the same way, and the message names the allowed values.
          *     `source=paste` (pasted assistant output) overlays the body on the stored profile like `set_profile` does and refuses an incomplete result with 422 `invalid_profile`, whose `error.fields` lists the missing JSON pointers (never values); nothing is stored. `source=form` is not checked, because the short form saves its first step alone. A save from any source (`form` and no `source` included) that would turn a complete stored profile into an incomplete one is refused the same way (422, nothing stored); over a profile that is already incomplete a form save is accepted. While the stored profile is incomplete the 30-day limit treats it as no CV yet, so a CV change is not refused with 409 and the save that completes it starts the window and the cooldown. Work modes are stored canonical (`on_site` becomes `onsite`). Without `source` the save is not checked either and the stored source is left as it is (a first save stores none, which reads as `form`), so the Profile page's own save never changes how the profile arrived.
          */
         put: operations["putMyProfile"];
@@ -2139,8 +2139,9 @@ export interface components {
         /** @description The v0 preference subset (PRD §7, §12.1): plain scalars and string arrays, so unlike Profile this costs no codegen trouble. Every string and array is bounded against denial-of-service-shaped input. Field names follow schemas/profile.v1.json where the concepts overlap (target_titles, seniority, skills, work_modes, domains); deliberate differences are recorded in the WP03 handover note. */
         Preferences: {
             target_titles?: string[];
+            /** @description Role-family keys of the taxonomy, not an enum so a data change does not require a contract change. A key that is not in the taxonomy and not already stored on the profile is refused with 422 `invalid_profile` naming `/target_role_families/N` and the allowed values. */
             target_role_families?: string[];
-            /** @description A taxonomy value, declared as a bounded string rather than an enum, so a data change does not require a contract change. */
+            /** @description One of the seniority levels of the active scoring settings, as canonicalized (trimmed, lowercase). Not an enum, so a data change does not require a contract change: any other value is refused with 422 `invalid_profile` naming `/seniority` and the allowed values, unless it is already stored on the profile, which is accepted back unchanged. */
             seniority?: string;
             skills?: string[];
             /** @description ISO 3166-1 alpha-2 country code; one of profile.v1's `location.country` list, or the request is refused with 422 `invalid_profile` naming `/country`. */
@@ -2350,9 +2351,10 @@ export interface components {
         "profile.v1": {
             /** @constant */
             schema: "profile.v1";
+            /** @description Role-family keys of the taxonomy of the active settings set. The service refuses a key that is not in it unless the profile already stores it (the list is data, so it is not enumerated here). */
             role_families?: string[];
             target_titles?: string[];
-            /** @description Normalized against the taxonomy on save (ARCHITECTURE §5); not enumerated here because that normalization is behaviour, not shape. */
+            /** @description Normalized on save (trimmed, lowercase), then one of the seniority levels of the active scoring settings; the service refuses another value unless the profile already stores it. Not enumerated here because the list is data, not shape. */
             seniority?: string;
             years_experience?: number;
             skills?: components["schemas"]["skill"][];
@@ -2597,7 +2599,7 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description Sign-in is temporarily unavailable: the API could not reach the sign-in provider's token-signing keys, so it cannot tell a good token from a bad one (`error.code` `auth_unavailable`). Retry after the `Retry-After` delay. Returned by any operation that checks a token. */
+        /** @description Sign-in is temporarily unavailable: the API could not reach the sign-in provider's token-signing keys, so it cannot tell a good token from a bad one (`error.code` `auth_unavailable`). Retry after the `Retry-After` delay. Returned by any operation that checks a token. An operation that reads or writes data the service itself cannot reach answers the same status with `error.code` `unavailable` (for the consent routes, no consent text version is configured or the database failed). */
         AuthUnavailable: {
             headers: {
                 /** @description Seconds to wait before retrying. */
@@ -3686,7 +3688,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
-            503: components["responses"]["AuthUnavailableOrPaused"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     startAIRun: {
@@ -3731,7 +3733,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["AIRunRefused"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
@@ -3753,9 +3755,9 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["AIRunRefused"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
-            503: components["responses"]["AuthUnavailableOrPaused"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     readAIRunCV: {
@@ -3833,7 +3835,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AIRunRefused"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
-            503: components["responses"]["AuthUnavailableOrPaused"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     grantTailoringConsent: {
@@ -3853,7 +3855,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["AIRunRefused"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
@@ -3875,9 +3877,9 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["AIRunRefused"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
-            503: components["responses"]["AuthUnavailableOrPaused"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     getCVStatisticsConsent: {
@@ -3899,9 +3901,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["AIRunRefused"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
-            503: components["responses"]["AuthUnavailableOrPaused"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     grantCVStatisticsConsent: {
@@ -3921,7 +3923,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["AIRunRefused"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailableOrPaused"];
         };
@@ -3943,9 +3945,9 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["AIRunRefused"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
-            503: components["responses"]["AuthUnavailableOrPaused"];
+            503: components["responses"]["AuthUnavailable"];
         };
     };
     tailorCV: {

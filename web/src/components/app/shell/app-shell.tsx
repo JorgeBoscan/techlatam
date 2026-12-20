@@ -50,15 +50,22 @@ function isPaused(error: unknown): boolean {
   return error instanceof ApiError && error.status === 503 && error.code === PAUSED_CODE;
 }
 
+/** The Privacy center stays on screen while the service is paused: withdrawing a consent is a data right (v1-46). */
+function isPrivacyCenter(pathname: string, locale: Locale): boolean {
+  return pathname.replace(/\/$/, "") === `${localePath(locale)}/privacy-center`;
+}
+
 /**
- * While the service is paused every route but the users' data rights and the admin's way back answers 503
- * `service_paused`. Watching the query and mutation caches catches it from whichever request fails first, on any page.
+ * While the service is paused every route but the users' data rights, the consent withdrawals and reads, and the admin's
+ * way back answers 503 `service_paused`. Watching the query and mutation caches catches it from whichever request
+ * fails first, on any page except the Privacy center, which shows what still works and what the pause refuses in place.
  */
-function useMaintenanceRedirect(locale: Locale): void {
+function useMaintenanceRedirect(locale: Locale, pathname: string): void {
   const client = useQueryClient();
+  const exempt = isPrivacyCenter(pathname, locale);
   useEffect(() => {
     const onEvent = (event: { type: string; action?: { type: string; error?: unknown } }): void => {
-      if (event.type === "updated" && event.action?.type === "error" && isPaused(event.action.error)) {
+      if (!exempt && event.type === "updated" && event.action?.type === "error" && isPaused(event.action.error)) {
         window.location.replace(`${localePath(locale)}/maintenance`);
       }
     };
@@ -68,7 +75,7 @@ function useMaintenanceRedirect(locale: Locale): void {
       stopQueries();
       stopMutations();
     };
-  }, [client, locale]);
+  }, [client, locale, exempt]);
 }
 
 /** The routes under `/admin` paint the admin menu around their loading line, as the settled page has it. */
@@ -104,7 +111,7 @@ function SignedInGate({
 }): React.ReactElement {
   const { session, isLoading, error } = useAppSession();
   const pathname = usePathname();
-  useMaintenanceRedirect(locale);
+  useMaintenanceRedirect(locale, pathname);
 
   useEffect(() => {
     if (!isLoading && error?.status === 401) {

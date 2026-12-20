@@ -20,11 +20,13 @@
       "items": {
         "type": "string",
         "maxLength": 100
-      }
+      },
+      "description": "Role-family keys of the taxonomy. A key that is not in it is refused, naming the allowed keys, unless the profile already stores it."
     },
     "seniority": {
       "type": "string",
-      "maxLength": 50
+      "maxLength": 50,
+      "description": "One of the seniority levels of the scoring settings. Another value is refused, naming the allowed levels, unless the profile already stores it."
     },
     "skills": {
       "type": "array",

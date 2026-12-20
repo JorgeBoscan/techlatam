@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -24,8 +25,10 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/httpapi"
 	"github.com/JorgeBoscan/techlatam/internal/limits"
+	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
@@ -76,6 +79,21 @@ type rig struct {
 type syncBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer
+}
+
+// answerWith is a small valid answer whose profile CV part carries the given role families and seniority.
+func answerWith(seniority string, families ...string) string {
+	b, _ := json.Marshal(map[string]any{
+		"contact": map[string]any{"name": "Ana"},
+		"profile_cv_part": map[string]any{
+			"role_families": families, "target_titles": []string{"Backend Engineer"}, "seniority": seniority,
+			"skills":    []map[string]any{{"name": "Go"}},
+			"languages": []map[string]any{{"code": "es", "level": "native"}},
+		},
+		"cv_content": map[string]any{"summary": "Builds backends."},
+	})
+
+	return string(b)
 }
 
 func echoAnswer() string {
@@ -185,11 +203,33 @@ func newRig(t *testing.T, answers ...string) *rig {
 			LLM: r.llm, Ledger: r.ledger, Guards: fakeGuards{},
 			Model: func() airun.ModelEntry { return airun.ModelEntry{ID: "test/model", Hosts: []string{"host-a"}} },
 		},
-		Profiles: profile.NewService(pool, v, 30*24*time.Hour, 24*time.Hour), Policy: policy,
-		Contents: store.New(pool), Validator: v, Now: func() time.Time { return r.now }, Total: 25 * time.Second,
+		Profiles: profile.NewService(pool, v, 30*24*time.Hour, 24*time.Hour).
+			WithVocabulary(productionLikeVocabulary(t, v)),
+		Policy:    policy,
+		Contents:  store.New(pool),
+		Validator: v,
+		Now:       func() time.Time { return r.now },
+		Total:     25 * time.Second,
 	}
 
 	return r
+}
+
+// productionLikeVocabulary is the sample data's role-family keys and seniority levels, read the way the active settings
+// set's are in a deployment: the profile service refuses what is outside them, so the CV read must not hand it any.
+func productionLikeVocabulary(t *testing.T, v *schema.Validator) profile.Vocabulary {
+	t.Helper()
+
+	scoring, err := match.Load(os.DirFS("../../../data-sample"), v)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return func(context.Context) ([]string, []string, error) {
+		families, levels := settings.VocabularyOf(scoring)
+
+		return families, levels, nil
+	}
 }
 
 func (r *rig) ctx(admin bool) context.Context {
@@ -433,6 +473,38 @@ func TestReadCV_ANameThatIsASkillKeepsTheSkill(t *testing.T) {
 
 	if !strings.Contains(r.dump(), "Ruby") {
 		t.Error("the skill Ruby was scrubbed because it is also the person's name")
+	}
+}
+
+// F12 (v1-46, blocker of review 1): the model is not held to the taxonomy, so a role family or seniority outside the
+// active set's lists is dropped before the save; the read still succeeds and keeps the values that are allowed.
+// Mutation: removing profile.WithVocabularyDrop from save makes the read fail as "unavailable".
+func TestReadCV_ValuesOutsideTheTaxonomyAreDroppedNotRefused(t *testing.T) {
+	r := newRig(t, answerWith("manager", "Software Engineering", "engineering"))
+
+	code, body := r.read(false, "cv_fixture.txt", fixture(t, "cv_fixture.txt"))
+	if code != http.StatusOK {
+		t.Fatalf("status %d: %v", code, body)
+	}
+
+	part, _ := body["profile_cv_part"].(map[string]any)
+	if got, _ := json.Marshal(part["role_families"]); string(got) != `["engineering"]` {
+		t.Errorf("role families %s, want only the allowed one", got)
+	}
+
+	if part["seniority"] != nil && part["seniority"] != "" {
+		t.Errorf("seniority %v, want it dropped", part["seniority"])
+	}
+
+	var families, seniority string
+	if err := r.pool.QueryRow(context.Background(),
+		"SELECT cv_json -> 'role_families', coalesce(cv_json ->> 'seniority', '') FROM profiles WHERE user_id = $1",
+		r.user).Scan(&families, &seniority); err != nil {
+		t.Fatal(err)
+	}
+
+	if families != `["engineering"]` || seniority != "" {
+		t.Errorf("stored %s %q, want [\"engineering\"] and no seniority", families, seniority)
 	}
 }
 

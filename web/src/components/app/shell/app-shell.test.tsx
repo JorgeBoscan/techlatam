@@ -13,8 +13,10 @@ import { SESSIONS } from "@/lib/api-mock/fixtures/users";
 import { AppShell } from "./app-shell";
 import { drawerMenuLinks } from "./nav-items";
 
+const route = vi.hoisted(() => ({ pathname: "/en/today" }));
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/en/today",
+  usePathname: () => route.pathname,
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -156,6 +158,7 @@ describe("AppShell when the service is paused (503 service_paused)", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    route.pathname = "/en/today";
   });
 
   async function failWith(error: ApiError, via: "query" | "mutation" = "query"): Promise<void> {
@@ -193,6 +196,14 @@ describe("AppShell when the service is paused (503 service_paused)", () => {
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith("/es/maintenance");
     });
+  });
+
+  it("the Privacy center stays where it is: its withdrawals work, its grants answer in place (v1-46)", async () => {
+    route.pathname = "/es/privacy-center";
+    await failWith(new ApiError(503, "service_paused", "paused"));
+    await failWith(new ApiError(503, "service_paused", "paused"), "mutation");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("any other 503 stays where it is", async () => {

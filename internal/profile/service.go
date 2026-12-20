@@ -27,7 +27,11 @@ const (
 var ErrNotFound = errors.New("profile: not found")
 
 // ErrInvalid means the request does not fit profile.v1. Fields holds JSON pointers, never values.
-type ErrInvalid struct{ Fields []string }
+type ErrInvalid struct {
+	Fields []string
+	// Hint is a plain sentence that helps fix the fields (the allowed values), never request data. Often empty.
+	Hint string
+}
 
 // ErrIncomplete means the profile that would be stored lacks required fields (RequiredPointers). Fields holds
 // their JSON pointers, never values. Nothing was stored.
@@ -63,6 +67,7 @@ type Service struct {
 	clock    func() time.Time
 	cooldown time.Duration
 	window   time.Duration
+	vocab    Vocabulary // nil: role families and seniority are not checked (WithVocabulary)
 }
 
 // limitsKey is the context key of WithLimits.
@@ -97,6 +102,7 @@ type saveOpts struct {
 	keepOnBlock bool   // a blocked CV part is left as stored instead of failing the call
 	source      Source // recorded in profiles.source; empty keeps the stored one
 	check       bool   // refuse a result that lacks required fields
+	wire        bool   // the caller sent the preferences wire shape: name bad fields as it did
 }
 
 func (e *ErrInvalid) Error() string { return "profile: invalid request" }
@@ -220,7 +226,7 @@ func (s *Service) PutPreferences(ctx context.Context, userID uuid.UUID, body jso
 		return Result{}, err
 	}
 
-	return s.write(ctx, userID, saveOpts{}, func(cv CV, pr Prefs) (CV, Prefs, error) {
+	return s.write(ctx, userID, saveOpts{wire: true}, func(cv CV, pr Prefs) (CV, Prefs, error) {
 		cv, pr, bad := wire.apply(cv, pr)
 		if len(bad) > 0 {
 			return cv, pr, &ErrInvalid{Fields: bad}
@@ -269,6 +275,17 @@ func (s *Service) write(ctx context.Context, userID uuid.UUID, o saveOpts, e edi
 
 	cv, pr = canonicalizeClosedLists(cv, pr) // every write path, once, before the check and the store
 
+	rename := identity
+	if o.wire {
+		rename = wirePointer
+	}
+
+	st.cv.RoleFamilies = canonicalRoleFamilies(st.cv.RoleFamilies) // compared in canonical form, never rewritten alone
+
+	if cv, err = s.applyVocabulary(ctx, st, cv, rename); err != nil {
+		return Result{}, err
+	}
+
 	res, err := s.save(ctx, q, userID, st, cv, pr, o)
 	if err != nil {
 		return Result{}, err
@@ -281,10 +298,12 @@ func (s *Service) write(ctx context.Context, userID uuid.UUID, o saveOpts, e edi
 	return res, nil
 }
 
-// canonicalizeClosedLists puts the work modes, the seniority and the salary period in their canonical form.
+// canonicalizeClosedLists puts the work modes, the role families, the seniority and the salary period in their
+// canonical form.
 func canonicalizeClosedLists(cv CV, pr Prefs) (CV, Prefs) {
 	pr.WorkModes = canonicalizeWorkModes(pr.WorkModes)
 	cv.Seniority = CanonicalSeniority(cv.Seniority)
+	cv.RoleFamilies = canonicalRoleFamilies(cv.RoleFamilies)
 
 	if pr.MinSalary != nil {
 		ms := *pr.MinSalary // a copy: the caller's value is never changed in place

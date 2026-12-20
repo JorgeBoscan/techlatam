@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -126,7 +127,7 @@ func writeProfileError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusNotFound, "not_found", "There is no profile yet.")
 	case errors.As(err, &invalid):
 		writeErrorDetail(w, http.StatusUnprocessableEntity, "invalid_profile",
-			"The profile is not valid. The fields list names what to fix.",
+			strings.TrimSpace("The profile is not valid. The fields list names what to fix. "+invalid.Hint),
 			func(e *Error) { e.Error.Fields = &invalid.Fields })
 	case errors.As(err, &incomplete):
 		writeErrorDetail(w, http.StatusUnprocessableEntity, "invalid_profile",

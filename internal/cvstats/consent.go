@@ -27,10 +27,10 @@ type Store interface {
 	LatestCVStatisticsConsent(ctx context.Context, userID pgtype.UUID) (store.LatestCVStatisticsConsentRow, error)
 	InsertCVStatisticsConsent(ctx context.Context, arg store.InsertCVStatisticsConsentParams) error
 	CVStatisticsConsentingUsers(ctx context.Context, excluded []string) (int64, error)
-	CVStatisticsGroups(ctx context.Context, excluded []string) ([]store.CVStatisticsGroupsRow, error)
+	CVStatisticsGroups(ctx context.Context, arg store.CVStatisticsGroupsParams) ([]store.CVStatisticsGroupsRow, error)
 }
 
-// Config wires a Service. Store, Version, Excluded and MinGroup are required.
+// Config wires a Service. Store, Version, Excluded, MinGroup and Vocabulary are required.
 type Config struct {
 	Store Store
 	// Version is the consent text version in force now, read on every call so a settings refresh takes effect; empty
@@ -41,6 +41,9 @@ type Config struct {
 	Excluded func(ctx context.Context) ([]string, error)
 	// MinGroup is cv_statistics_min_group: the fewest people a group may show.
 	MinGroup func(ctx context.Context) int
+	// Vocabulary is the role-family keys and seniority levels of the active settings set: the only values the
+	// role-family and seniority groups count (v1-46); a failure refuses the report.
+	Vocabulary func(ctx context.Context) (families, seniority []string, err error)
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }
@@ -58,9 +61,9 @@ type ConsentState struct {
 
 // New builds a Service.
 func New(cfg Config) (*Service, error) {
-	if cfg.Store == nil || cfg.Version == nil || cfg.Excluded == nil || cfg.MinGroup == nil {
+	if cfg.Store == nil || cfg.Version == nil || cfg.Excluded == nil || cfg.MinGroup == nil || cfg.Vocabulary == nil {
 		return nil, errors.New(
-			"cvstats: a store, the text version, the excluded list and the minimum group are required",
+			"cvstats: a store, the text version, the excluded list, the minimum group and the vocabulary are required",
 		)
 	}
 

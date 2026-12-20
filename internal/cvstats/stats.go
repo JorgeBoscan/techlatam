@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
@@ -82,7 +83,15 @@ func (s *Service) Compute(ctx context.Context, excluded []string, k int, now tim
 		return Statistics{}, fmt.Errorf("cvstats: counting the consenting users: %w", err)
 	}
 
-	rows, err := s.cfg.Store.CVStatisticsGroups(ctx, excluded)
+	families, levels, err := s.cfg.Vocabulary(ctx)
+	if err != nil {
+		return Statistics{}, fmt.Errorf("cvstats: the vocabulary: %w", err)
+	}
+
+	// Free text never becomes a group: only the active set's role families and seniority levels are counted.
+	rows, err := s.cfg.Store.CVStatisticsGroups(ctx, store.CVStatisticsGroupsParams{
+		Excluded: excluded, Families: lowered(families), Levels: lowered(levels),
+	})
 	if err != nil {
 		return Statistics{}, fmt.Errorf("cvstats: counting the groups: %w", err)
 	}
@@ -110,6 +119,16 @@ func (s *Service) Compute(ctx context.Context, excluded []string, k int, now tim
 	}, nil
 }
 
+// lowered is the list in lower case and never nil (a NULL array would match nothing, but say so).
+func lowered(list []string) []string {
+	out := make([]string, len(list))
+	for i, v := range list {
+		out[i] = strings.ToLower(strings.TrimSpace(v))
+	}
+
+	return out
+}
+
 // cut is the one place a count is compared with k: under it the count is hidden as {lt: k}.
 func cut(n, k int) usage.Cell {
 	if n < k {
@@ -135,8 +154,9 @@ func group(key string, c counts, k int) Group {
 // rate is n over of, rounded to three decimals.
 func rate(n, of int) float64 { return math.Round(float64(n)/float64(of)*1000) / 1000 }
 
-// listed is the groups of one dimension. Skills, role families and seniority are free text, so a group under k is left
-// out altogether (its name alone would say that someone with it consented). Skills sort by people (most first) then
+// listed is the groups of one dimension. Skills are free text, and role families and seniority may hold a stored
+// value outside the taxonomy, so a group under k is left out altogether (its name alone would say that someone with it
+// consented). Skills sort by people (most first) then
 // key, the others by key.
 func listed(m map[string]counts, k int, byPeople bool) []Group {
 	out := make([]Group, 0, len(m))

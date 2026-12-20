@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/cvstats"
@@ -56,11 +59,11 @@ func (a *auditFailingStore) CVStatisticsConsentingUsers(ctx context.Context, exc
 }
 
 func (a *auditFailingStore) CVStatisticsGroups(
-	ctx context.Context, excluded []string,
+	ctx context.Context, arg store.CVStatisticsGroupsParams,
 ) ([]store.CVStatisticsGroupsRow, error) {
 	a.reads++
 
-	return a.Queries.CVStatisticsGroups(ctx, excluded)
+	return a.Queries.CVStatisticsGroups(ctx, arg)
 }
 
 func newCVStatsRig(t *testing.T) *cvStatsRig {
@@ -78,6 +81,9 @@ func newCVStatsRig(t *testing.T) *cvStatsRig {
 		Version:  func(context.Context) string { return r.version },
 		Excluded: func(context.Context) ([]string, error) { return []string{auth.DevAdminEmail}, nil },
 		MinGroup: func(context.Context) int { return 20 },
+		Vocabulary: func(context.Context) ([]string, []string, error) {
+			return []string{"data", "design"}, []string{"junior", "senior"}, nil
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -225,17 +231,45 @@ func TestCVStatisticsConsent_RefusesTokensAndAnonymous(t *testing.T) {
 	}
 }
 
-// The consent is not on the pause allowlist: a paused service answers 503 service_paused.
-func TestCVStatisticsConsent_ClosedWhilePaused(t *testing.T) {
+// Privacy only while paused (maintainer, 2026-12-18): granting is closed (503 service_paused), the state read and the
+// withdrawal are served. Mutation: removing the DELETE entry from pauseAllowlist fails here.
+func TestCVStatisticsConsent_OnlyWithdrawalAndTheReadWorkWhilePaused(t *testing.T) {
 	r := newCVStatsRig(t)
+
+	if rec := send(r.session, "POST", cvStatsPath, "dev-user", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("grant before the pause = %d", rec.Code)
+	}
+
 	r.paused = true
 
 	if rec := send(r.session, "POST", cvStatsPath, "dev-user", ""); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("paused POST = %d, want 503", rec.Code)
 	}
 
-	if n := r.consentRows(t); n != 0 {
-		t.Errorf("a paused POST wrote %d rows", n)
+	if rec := send(r.session, "GET", cvStatsPath, "dev-user", ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"granted":true`) {
+		t.Errorf("paused GET = %d %s, want 200 with the grant", rec.Code, rec.Body)
+	}
+
+	if rec := send(r.session, "DELETE", cvStatsPath, "dev-user", ""); rec.Code != http.StatusNoContent {
+		t.Errorf("paused DELETE = %d %s, want 204", rec.Code, rec.Body)
+	}
+
+	if rec := send(
+		r.session,
+		"GET",
+		cvStatsPath,
+		"dev-user",
+		"",
+	); !strings.Contains(
+		rec.Body.String(),
+		`"granted":false`,
+	) {
+		t.Errorf("after the paused withdrawal GET = %s, want granted false", rec.Body)
+	}
+
+	if n := r.consentRows(t); n != 2 {
+		t.Errorf("%d consent rows, want the grant and the withdrawal", n)
 	}
 }
 
@@ -307,6 +341,105 @@ func TestAdminCVStatistics_BodyMatchesTheContract(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
 		t.Errorf("Content-Type = %q", got)
 	}
+}
+
+// validateContract checks a body against a component schema of api/openapi.yaml.
+func validateContract(t *testing.T, component string, body []byte) {
+	t.Helper()
+
+	doc, err := json.Marshal(loadOpenAPIDoc(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	parsed, err := jsonschema.UnmarshalJSON(strings.NewReader(string(doc)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c := jsonschema.NewCompiler()
+	if err = c.AddResource("openapi.json", parsed); err != nil {
+		t.Fatal(err)
+	}
+
+	sch, err := c.Compile("openapi.json#/components/schemas/" + component)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	instance, err := jsonschema.UnmarshalJSON(strings.NewReader(string(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err = sch.Validate(instance); err != nil {
+		t.Errorf("the body does not match %s: %v\n%s", component, err, body)
+	}
+}
+
+// addConsentingApplicants inserts n consenting people with a profile and one application each (the first tailored).
+func (r *cvStatsRig) addConsentingApplicants(t *testing.T, n int, status string) {
+	t.Helper()
+
+	ctx := context.Background()
+	job := uuid.New()
+
+	if _, err := r.pool.Exec(
+		ctx,
+		"INSERT INTO jobs (id, source, url, status) VALUES ($1, 'getonbrd', $2, 'open')",
+		job,
+		"https://example.test/"+job.String(),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := range n {
+		id := uuid.New()
+		steps := []string{
+			"INSERT INTO users (id, email) VALUES ($1, $2)",
+			`INSERT INTO consents (id, user_id, purpose, granted, text_version)
+			 VALUES (gen_random_uuid(), $1, 'cv_statistics', true, 'v')`,
+			`INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version)
+			 VALUES ($1, '{"skills":[{"name":"Go"}],"role_families":["Data"],"seniority":"senior"}', '{}', 'x')`,
+			"INSERT INTO user_jobs (user_id, job_id, status) VALUES ($1, '" + job.String() + "', '" + status + "')",
+		}
+
+		for j, q := range steps {
+			args := []any{id}
+			if j == 0 {
+				args = append(args, fmt.Sprintf("applicant-%d-%s@example.test", i, id))
+			}
+
+			if _, err := r.pool.Exec(ctx, q, args...); err != nil {
+				t.Fatalf("%v\n%s", err, q)
+			}
+		}
+	}
+}
+
+// With groups at and above k, the body still matches the contract's schema (v1-45 follow-up).
+func TestAdminCVStatistics_PopulatedBodyMatchesTheContract(t *testing.T) {
+	r := newCVStatsRig(t)
+	r.addConsentingApplicants(t, 20, "interview")
+
+	rec := send(r.session, "GET", cvStatsAdmin, "dev-admin", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+
+	var got struct {
+		BySkill      []struct{ Key string } `json:"by_skill"`
+		ByRoleFamily []struct{ Key string } `json:"by_role_family"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got.BySkill) != 1 || len(got.ByRoleFamily) != 1 || got.ByRoleFamily[0].Key != "data" {
+		t.Errorf("the populated case has no groups at k: %s", rec.Body)
+	}
+
+	validateContract(t, "CVStatistics", rec.Body.Bytes())
 }
 
 // Audit before read (admin, FULL): a failed audit is a 500 with no figures and no figure read. Mutation: writing the

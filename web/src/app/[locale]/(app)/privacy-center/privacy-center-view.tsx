@@ -198,10 +198,11 @@ function DeleteSection({ locale }: { readonly locale: Locale }): ReactElement {
 }
 
 /**
- * The Privacy center (Privacy.dc.html, F21): every right a person has over their data, in the drawn order. The reads it
- * makes (`GET /v1/me`, `/v1/me/consents`) and the two actions (export, delete) are the account's own data rights, so
- * they keep working while the service is paused; the Consents switch reads `GET /v1/ai-run`, which isn't allowlisted,
- * so it is left out then.
+ * The Privacy center (Privacy.dc.html, F21): every right a person has over their data, in the drawn order. While the
+ * service is paused it still works (v1-46): the reads (`GET /v1/me`, `/v1/me/consents` and the three consent states),
+ * the three withdrawals and the actions (export, delete, pause) are allowlisted, and the app shell does not send this
+ * page to the maintenance page. A grant is refused with 503 `service_paused`: its row shows its usual error and the
+ * switch stays off. `GET /v1/me/profile`, read by the shell for the sign-in landing, is refused too and nothing shows it.
  */
 export function PrivacyCenterView({ locale }: { readonly locale: Locale }): ReactElement {
   return (

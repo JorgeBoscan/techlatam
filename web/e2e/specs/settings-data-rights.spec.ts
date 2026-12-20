@@ -151,8 +151,8 @@ async function expectDataRightsControls(page: Page): Promise<void> {
   const main = page.locator("main");
   await expect(main.getByTestId("export-download-button")).toBeVisible();
   await expect(main.getByTestId("delete-account-trigger")).toBeVisible();
-  // The consent history is read from an allowlisted route, so it shows. (Under a real pause the Consents switch is left
-  // out, because `GET /v1/ai-run` is not allowlisted; this build's stand-in API cannot refuse it, see the header.)
+  // The consent history is read from an allowlisted route, so it shows (and, since v1-46, so do the three consent
+  // switches: their state reads are allowlisted too).
   await expect(main.getByRole("table")).toBeVisible();
   // The Pause my account card (v1-39) is there too: `POST /v1/me/pause` and `/resume` stay open under a service pause.
   await expect(main.getByTestId("pause-card")).toBeVisible();
@@ -257,3 +257,142 @@ test.describe("The Privacy center while the service is paused (T097)", () => {
  * decides the other's behaviour; the allowlist is the single source
  * both read from.
  */
+
+/*
+ * The service pause, end to end on the REAL-mode build (v1-46). The stand-in build's in-memory transport never calls
+ * `fetch`, so only this build lets `page.route()` see and refuse requests. The API here is a stand-in written in this
+ * file: the server's pause allowlist (ARCHITECTURE §16) is reproduced by PAUSED_OPEN, and everything else answers
+ * 503 `service_paused`. The page must render every row, withdraw a consent, show its own error when a grant is
+ * refused, and stay on the Privacy center (the maintenance redirect spares it); each request it makes is checked
+ * against the allowlist, except `GET /v1/me/profile` (the shell's sign-in landing), which is refused and shows nothing.
+ */
+const REAL_BASE_URL = `http://127.0.0.1:${process.env["E2E_REAL_PORT"] ?? "0"}`;
+const API = "https://api.e2e.test";
+const COGNITO = "https://auth.example.test";
+const PAUSED_OPEN = new Set([
+  ...ALLOWLIST,
+  "GET /v1/me/settings", // the language and theme read; the server allows it, the older ALLOWLIST above omits it
+  "DELETE /v1/ai-run/consent",
+  "DELETE /v1/tailor/consent",
+  "DELETE /v1/cv-statistics/consent",
+  "GET /v1/ai-run",
+  "GET /v1/tailor",
+  "GET /v1/cv-statistics/consent",
+]);
+
+/** Set to keep full-page screenshots of the paused page (the reviewer's check); unset, none are written. */
+const SHOT_DIR = process.env["PRIVACY_PAUSED_SHOT_DIR"];
+
+async function shoot(page: Page, name: string): Promise<void> {
+  if (!SHOT_DIR) return;
+  await page.waitForLoadState("networkidle");
+  const width = String(page.viewportSize()?.width ?? 0);
+  await page.screenshot({ path: `${SHOT_DIR}/${name}-${width}.png`, fullPage: true });
+}
+
+test.describe("The Privacy center while the service is paused, in the real-mode build (v1-46)", () => {
+  test.use({ baseURL: REAL_BASE_URL });
+
+  test("renders every row, withdraws a consent, shows a refused grant in its row and stays on the page", async ({
+    page,
+  }) => {
+    const granted = new Map([
+      ["ai-run", true],
+      ["tailor", false],
+      ["cv-statistics", false],
+    ]);
+    const on = (purpose: string): boolean => granted.get(purpose) ?? false;
+    // The history the server would hold: the AI run granted before the pause; a withdrawal adds a row, newest first.
+    const recordPurpose = new Map([
+      ["ai-run", "ai_run"],
+      ["tailor", "tailoring"],
+      ["cv-statistics", "cv_statistics"],
+    ]);
+    const history: object[] = [
+      { purpose: "ai_run", granted: true, text_version: "v1", created_at: "2026-12-01T10:00:00Z" },
+    ];
+    const seen: string[] = [];
+    const cors = (origin: string | undefined): Record<string, string> => ({
+      "access-control-allow-origin": origin ?? REAL_BASE_URL,
+      "access-control-allow-headers": "authorization, content-type",
+      "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    });
+    const consent = (on: boolean): object => ({ granted: on, text_version: "v1", current_text_version: "v1" });
+    await page.route(`${COGNITO}/oauth2/token`, (route) =>
+      route.fulfill({
+        headers: { ...cors(route.request().headers()["origin"]), "content-type": "application/json" },
+        body: JSON.stringify({ id_token: "fake-id-token", refresh_token: "fake-refresh-token", expires_in: 3600 }),
+      }),
+    );
+    await page.route(`${API}/**`, (route) => {
+      const request = route.request();
+      const headers = { ...cors(request.headers()["origin"]), "content-type": "application/json" };
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      const { pathname } = new URL(request.url());
+      const key = `${request.method()} ${pathname}`;
+      if (!seen.includes(key)) seen.push(key);
+      const purpose = /^\/v1\/(ai-run|tailor|cv-statistics)\/consent$/.exec(pathname)?.[1];
+      if (purpose !== undefined && request.method() === "DELETE") {
+        granted.set(purpose, false);
+        history.unshift({
+          purpose: recordPurpose.get(purpose),
+          granted: false,
+          text_version: "v1",
+          created_at: new Date().toISOString(),
+        });
+        return route.fulfill({ status: 204, headers });
+      }
+      const json = (body: object): ReturnType<typeof route.fulfill> =>
+        route.fulfill({ status: 200, headers, body: JSON.stringify(body) });
+      if (key === "GET /v1/me") return json(SESSION);
+      if (key === "GET /v1/me/settings") return json({ locale: "en", theme: "system" });
+      if (key === "GET /v1/me/consents") return json({ consents: history });
+      if (key === "GET /v1/ai-run") return json({ consent: consent(on("ai-run")) });
+      if (key === "GET /v1/tailor") return json({ consent: consent(on("tailor")) });
+      if (key === "GET /v1/cv-statistics/consent") return json(consent(on("cv-statistics")));
+      return route.fulfill({
+        status: 503,
+        headers: { ...headers, "retry-after": "3600" },
+        body: JSON.stringify({ error: { code: "service_paused", message: "paused" } }),
+      });
+    });
+    await page.addInitScript(() => {
+      window.localStorage.setItem("techlatam.refresh_token", "e2e-refresh-token");
+    });
+
+    await page.goto("/en/privacy-center");
+    const main = page.locator("main");
+    const aiRun = main.getByRole("switch", { name: "Monthly AI run" });
+    const tailoring = main.getByRole("switch", { name: "CV tailoring" });
+    await expect(aiRun).toBeVisible();
+    await expect(tailoring).toBeVisible();
+    await expect(main.getByRole("switch", { name: "CV statistics" })).toBeVisible();
+    await expectDataRightsControls(page);
+    await expect(aiRun).toHaveAttribute("aria-checked", "true");
+    const aiRunRow = main.getByRole("row", { name: /Monthly AI run \(CV reading\)/ });
+    await expect(aiRunRow).toContainText("Granted");
+    await shoot(page, "paused-loaded");
+
+    // Turning a consent off is a withdrawal: it works.
+    await aiRun.click();
+    await expect(aiRun).toHaveAttribute("aria-checked", "false");
+    expect(seen).toContain("DELETE /v1/ai-run/consent");
+    await expect(aiRunRow).toContainText("Withdrawn");
+
+    // Turning one on is a grant: refused with 503 service_paused; the row shows its own error and the switch stays off.
+    await tailoring.click();
+    await expect(main.getByRole("alert")).toBeVisible();
+    await expect(tailoring).toHaveAttribute("aria-checked", "false");
+    expect(seen).toContain("POST /v1/tailor/consent");
+
+    await shoot(page, "paused-after-withdraw-and-refused-grant");
+
+    // No bounce to the maintenance page, and only allowlisted calls were answered (the shell's profile read aside).
+    await page.waitForLoadState("networkidle");
+    expect(page.url()).toMatch(/\/en\/privacy-center\/?$/);
+    // The two refused reads that show nothing: the shell's profile read (sign-in landing) and the usage beacon, which
+    // ignores its answer. Anything else the page asked for must be on the server's allowlist.
+    const quiet = new Set(["GET /v1/me/profile", "POST /v1/usage/screen", "POST /v1/tailor/consent"]);
+    expect(seen.filter((key) => !PAUSED_OPEN.has(key) && !quiet.has(key))).toEqual([]);
+  });
+});

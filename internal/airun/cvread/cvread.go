@@ -301,6 +301,8 @@ func (s *Service) attempt(ctx context.Context, user airun.User, text string, tim
 // save stores the profile CV part and cv_content.v1 and answers with the CV part and the contact details.
 func (s *Service) save(ctx context.Context, user airun.User, res result) httpapi.ReadAIRunCVResponseObject {
 	ctx = profile.WithLimits(ctx, s.Policy.For(user.Admin))
+	// The model is not held to the taxonomy: a role family or seniority outside it is dropped, never a failed read.
+	ctx = profile.WithVocabularyDrop(ctx)
 	saved, err := s.Profiles.PutCV(ctx, user.ID, res.profile, "")
 
 	var (

@@ -183,7 +183,7 @@ function useAutoTailor(jobId: string, state: TailoringState | undefined): Return
   return tailor;
 }
 
-/** Until the state is read: a line saying so, the paused card (the kill switch blocks this read too), or the error with a way to read it again. */
+/** Until the state is read: a line saying so, the paused card (a pause code on this read; the service pause allows it since v1-46), or the error with a way to read it again. */
 function StateRead({
   locale,
   state,

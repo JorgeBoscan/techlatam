@@ -20,8 +20,9 @@ export function tailoringConsentIsCurrent(state: TailoringState): boolean {
 }
 
 /**
- * The kill switch also blocks `GET /v1/tailor` while the service is paused (it is not on its allowlist): that 503 is
- * the paused card, not a read error to retry.
+ * A 503 with a pause code is the paused card, not a read error to retry. `GET /v1/tailor` is on the service pause's
+ * allowlist (v1-46: privacy only while paused), so the server no longer answers it with `service_paused`; this stays for
+ * the `paused` code the account pause's state read can carry, and for a stand-in that still answers either.
  */
 export function pausedStateRead(error: unknown): boolean {
   return error instanceof ApiError && error.status === 503 && ["service_paused", "paused"].includes(error.code);

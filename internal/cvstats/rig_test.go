@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -12,6 +13,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/cvstats"
+	"github.com/JorgeBoscan/techlatam/internal/match"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
@@ -22,7 +26,8 @@ const (
 	version     = "2026-12-stats-1"
 )
 
-var now = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+// now follows the real clock (to the hour, so a run is stable within it): every date in the rig derives from it.
+var now = time.Now().UTC().Truncate(time.Hour)
 
 var errAudit = errors.New("audit insert refused")
 
@@ -84,11 +89,11 @@ func (r *recordingStore) CVStatisticsConsentingUsers(ctx context.Context, exclud
 }
 
 func (r *recordingStore) CVStatisticsGroups(
-	ctx context.Context, excluded []string,
+	ctx context.Context, arg store.CVStatisticsGroupsParams,
 ) ([]store.CVStatisticsGroupsRow, error) {
 	r.reads++
 
-	return r.Queries.CVStatisticsGroups(ctx, excluded)
+	return r.Queries.CVStatisticsGroups(ctx, arg)
 }
 
 func newRig(t *testing.T) *rig {
@@ -105,12 +110,28 @@ func newRig(t *testing.T) *rig {
 	r.exec(t, "TRUNCATE users, jobs CASCADE")
 	r.job = r.newJob(t)
 
+	validator, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The vocabulary is the sample data's, read the way the active settings set's is in a deployment.
+	scoring, err := match.Load(os.DirFS("../../data-sample"), validator)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	r.svc, err = cvstats.New(cvstats.Config{
 		Store:    r.rec,
 		Version:  func(context.Context) string { return r.ver },
 		Excluded: func(context.Context) ([]string, error) { return []string{adminEmail, testerEmail}, nil },
 		MinGroup: func(context.Context) int { return r.k },
-		Now:      func() time.Time { return now },
+		Vocabulary: func(context.Context) ([]string, []string, error) {
+			families, levels := settings.VocabularyOf(scoring)
+
+			return families, levels, nil
+		},
+		Now: func() time.Time { return now },
 	})
 	if err != nil {
 		t.Fatal(err)

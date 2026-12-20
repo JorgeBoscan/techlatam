@@ -28,6 +28,7 @@ func cvStatisticsOption(
 
 			return ""
 		},
+		Vocabulary: settings.NewScoringFrom(src).Vocabulary,
 		MinGroup: func(ctx context.Context) int {
 			if set, err := src.ActiveSet(ctx); err == nil {
 				return set.CVStatisticsMinGroup()

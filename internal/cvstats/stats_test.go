@@ -404,3 +404,29 @@ func TestCompute_TenThousandUsers(t *testing.T) {
 		t.Errorf("Compute took %v", took)
 	}
 }
+
+// Statistics filter (privacy, FULL): role families and seniority count only the active set's values, compared
+// case-folded and trimmed. "Backend " merges into one group with "data", free text such as "astronaut" or "wizard"
+// forms no group even at k. Mutation: dropping the allowed-list filter from the query lists "astronaut" and "wizard".
+func TestCompute_CountsOnlyAllowedRoleFamiliesAndSeniority(t *testing.T) {
+	r := newRig(t)
+	r.add(
+		t,
+		12,
+		person{consent: granted, roles: []string{"Data "}, seniority: " Senior", statuses: []string{"applied"}},
+	)
+	r.add(t, 12, person{consent: granted, roles: []string{"data"}, seniority: "senior", statuses: []string{"applied"}})
+	r.add(t, 25, person{
+		consent: granted, roles: []string{"astronaut"}, seniority: "Principal Wizard", statuses: []string{"applied"},
+	})
+
+	got := r.compute(t)
+
+	if len(got.ByRoleFamily) != 1 || got.ByRoleFamily[0].Key != "data" || got.ByRoleFamily[0].People.N != 24 {
+		t.Errorf("role families = %s, want one data group of 24", body(t, got))
+	}
+
+	if len(got.BySeniority) != 1 || got.BySeniority[0].Key != "senior" || got.BySeniority[0].People.N != 24 {
+		t.Errorf("seniority = %s, want one senior group of 24", body(t, got))
+	}
+}

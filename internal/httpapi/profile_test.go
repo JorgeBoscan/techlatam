@@ -23,6 +23,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
 
 const (
@@ -110,7 +111,12 @@ func newAPI(t *testing.T, window time.Duration) *apiFixture {
 		t.Fatal(err)
 	}
 
-	profiles := profile.NewService(pool, v, testCooldown, window)
+	profiles := profile.NewService(pool, v, testCooldown, window).WithVocabulary(
+		func(context.Context) ([]string, []string, error) {
+			families, levels := settings.VocabularyOf(ranker)
+
+			return families, levels, nil
+		})
 	jobsSvc := jobs.NewService(queries(pool), profiles, jobs.FixedScoring(ranker))
 	srv := NewServer(queries(pool), WithProfiles(profiles), WithJobs(jobsSvc))
 	h, _ := NewHandler(srv, MiddlewaresWithPause(realAuth(pool, auth.Uncapped{}), nil, verifiedStates{})...)

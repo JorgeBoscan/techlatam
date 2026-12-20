@@ -12,6 +12,8 @@ Built in v1-39 (WP02): the Pause my account card (Privacy.dc.html:49) and its pa
 
 Built in v1-45 (WP02): the CV statistics switch (`t3`, Privacy.dc.html:45), drawn off like the other rows (new shorthand: `so` = `statisticsOn`).
 
+Built in v1-46: no visual change. While the service is paused the page stays on screen (the maintenance redirect spares it): the three consent switches load and turn off, and a refused grant shows the row's existing error with the switch off. Evidence: `web/e2e/specs/settings-data-rights.spec.ts` (real-mode build) and the screenshots of the paused state listed in the v1-46 report.
+
 Two things differ from the render by decision (section 9): the delete button's look and the paused state of the Pause card. The "Withdrawn" status is built in the drawn cell style (the render shows no such state).
 
 ## 1. Shell

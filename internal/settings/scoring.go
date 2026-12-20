@@ -30,6 +30,9 @@ type Scoring struct {
 // NewScoring builds the source over store.
 func NewScoring(store *Store) *Scoring { return &Scoring{sets: NewAuthSource(store)} }
 
+// NewScoringFrom builds the source over an AuthSource that already exists, so it follows that source's cache.
+func NewScoringFrom(src *AuthSource) *Scoring { return &Scoring{sets: src} }
+
 // Config returns the scoring configuration of the active set; it fits jobs.ScoringSource.
 func (s *Scoring) Config(ctx context.Context) (*scoring.Config, error) {
 	set, err := s.sets.current(ctx)
@@ -58,4 +61,26 @@ func (s *Scoring) Config(ctx context.Context) (*scoring.Config, error) {
 	s.set, s.cfg = set, cfg
 
 	return cfg, nil
+}
+
+// Vocabulary returns the role-family keys and the seniority levels of the active set: what a profile may hold in
+// role_families and seniority (profile.Vocabulary, cvstats.Vocabulary).
+func (s *Scoring) Vocabulary(ctx context.Context) (families, seniority []string, err error) {
+	cfg, err := s.Config(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	families, seniority = VocabularyOf(cfg)
+
+	return families, seniority, nil
+}
+
+// VocabularyOf is the same lists read from one loaded scoring configuration.
+func VocabularyOf(cfg *scoring.Config) (families, seniority []string) {
+	for _, f := range cfg.Vocab.Families() {
+		families = append(families, f.Key)
+	}
+
+	return families, cfg.SeniorityLevels
 }

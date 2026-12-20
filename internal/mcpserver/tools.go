@@ -511,7 +511,8 @@ func profileError(err error) error {
 	case errors.As(err, &invalid):
 		paths := invalid.Fields[:min(len(invalid.Fields), maxReportedPaths)]
 
-		return &toolError{"The profile is not valid. Fix these fields: " + strings.Join(paths, ", ")}
+		return &toolError{strings.TrimSpace(
+			"The profile is not valid. Fix these fields: " + strings.Join(paths, ", ") + ". " + invalid.Hint)}
 	}
 
 	return err

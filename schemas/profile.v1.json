@@ -69,7 +69,8 @@
       "items": {
         "type": "string",
         "maxLength": 100
-      }
+      },
+      "description": "Role-family keys of the taxonomy of the active settings set. The service refuses a key that is not in it unless the profile already stores it (the list is data, so it is not enumerated here)."
     },
     "target_titles": {
       "type": "array",
@@ -82,7 +83,7 @@
     "seniority": {
       "type": "string",
       "maxLength": 50,
-      "description": "Normalized against the taxonomy on save (ARCHITECTURE §5); not enumerated here because that normalization is behaviour, not shape."
+      "description": "Normalized on save (trimmed, lowercase), then one of the seniority levels of the active scoring settings; the service refuses another value unless the profile already stores it. Not enumerated here because the list is data, not shape."
     },
     "years_experience": {
       "type": "integer",

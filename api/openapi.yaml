@@ -1377,12 +1377,22 @@ components:
           type: array
           maxItems: 10
           items: { type: string, maxLength: 100 }
+          description: >-
+            Role-family keys of the taxonomy, not an enum so a data change does
+            not require a contract change. A key that is not in the taxonomy and
+            not already stored on the profile is refused with 422
+            `invalid_profile` naming `/target_role_families/N` and the allowed
+            values.
         seniority:
           type: string
           maxLength: 50
           description: >-
-            A taxonomy value, declared as a bounded string rather than an
-            enum, so a data change does not require a contract change.
+            One of the seniority levels of the active scoring settings, as
+            canonicalized (trimmed, lowercase). Not an enum, so a data change
+            does not require a contract change: any other value is refused with
+            422 `invalid_profile` naming `/seniority` and the allowed values,
+            unless it is already stored on the profile, which is accepted back
+            unchanged.
         skills:
           type: array
           maxItems: 50
@@ -1826,6 +1836,9 @@ components:
         sign-in provider's token-signing keys, so it cannot tell a good token
         from a bad one (`error.code` `auth_unavailable`). Retry after the
         `Retry-After` delay. Returned by any operation that checks a token.
+        An operation that reads or writes data the service itself cannot reach
+        answers the same status with `error.code` `unavailable` (for the consent
+        routes, no consent text version is configured or the database failed).
       headers:
         Retry-After:
           description: Seconds to wait before retrying.
@@ -2433,7 +2446,10 @@ paths:
         `seniority`, `years_experience`, `skills`, `leadership`, `domains`,
         `languages`) follows the 30-day rule: a CV part that differs while the
         limit runs refuses the whole request with 409 `cv_change_blocked` and
-        stores nothing. An invalid body is a 422 with `error.fields`.
+        stores nothing. An invalid body is a 422 with `error.fields`. A role
+        family or seniority that is not in the taxonomy and not already stored
+        on the profile is refused the same way, and the message names the
+        allowed values.
 
         `source=paste` (pasted assistant output) overlays the body on the
         stored profile like `set_profile` does and refuses an incomplete
@@ -2893,7 +2909,7 @@ paths:
               schema: { $ref: '#/components/schemas/AIRunState' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AIRunRefused' }
-        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     post:
       tags: [ai]
@@ -2931,7 +2947,7 @@ paths:
       responses:
         '204': { description: Consent recorded. }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     delete:
@@ -2942,8 +2958,8 @@ paths:
       responses:
         '204': { description: Consent withdrawn and its data deleted. }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/AIRunRefused' }
-        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/ai-run/cv:
@@ -3007,7 +3023,7 @@ paths:
               schema: { $ref: '#/components/schemas/TailoringState' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AIRunRefused' }
-        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/tailor/consent:
@@ -3023,7 +3039,7 @@ paths:
       responses:
         '204': { description: Consent recorded. }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     delete:
@@ -3034,8 +3050,8 @@ paths:
       responses:
         '204': { description: Consent withdrawn and its data deleted. }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/AIRunRefused' }
-        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/cv-statistics/consent:
@@ -3054,8 +3070,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AIRunConsent' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/AIRunRefused' }
-        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     post:
       tags: [ai]
@@ -3068,7 +3084,7 @@ paths:
       responses:
         '204': { description: Consent recorded. }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/AIRunRefused' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
     delete:
@@ -3082,8 +3098,8 @@ paths:
       responses:
         '204': { description: Consent withdrawn. }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/AIRunRefused' }
-        '503': { $ref: '#/components/responses/AuthUnavailableOrPaused' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/tailor/{job_id}:
@@ -3748,7 +3764,8 @@ paths:
       summary: >-
         Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented
         to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and
-        the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+        the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is
+        read. It stays open while the service is paused.
       security: [{ cognitoSession: [] }]   # personalToken deliberately absent
       responses:
         '200':
