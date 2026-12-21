@@ -1301,8 +1301,10 @@ export interface components {
         UsagePoint: {
             /** Format: date */
             date: string;
-            /** @description Null when nothing was collected that day yet (a counter before its first day). */
+            /** @description Null when nothing was collected that day yet (a counter before its first day) */
             value: number | null;
+            /** @description Set only on a count of people (daily active users): fewer than this many people were active that day, and `value` is null. A day with nothing collected has no `lt`. */
+            lt?: number;
         };
         /** @description One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0. */
         UsageSeries: {
@@ -1310,6 +1312,10 @@ export interface components {
             total: number | null;
             previous_total: number | null;
             change: number | null;
+            /** @description Set only on a series of people when the total is hidden (it is under this many, or would let a hidden day be recovered by subtraction); `total` is then null, and so is `change`. */
+            total_lt?: number;
+            /** @description Like `total_lt`, for `previous_total`. */
+            previous_total_lt?: number;
         };
         /** @description A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold. */
         UsageCohortCell: number | {
@@ -1347,7 +1353,7 @@ export interface components {
         UsageScreenRequest: {
             screen: components["schemas"]["UsageScreen"];
         };
-        /** @description The Operations tab. Totals only: no account, email or id. Accounts listed as admins or test accounts are left out of every figure computed from account data. `unknown_term_pct` is today's value only: every earlier point is null and its change is null. `ai_votes` are dated by the day the ranking was created, not the day it was voted. */
+        /** @description The Operations tab. Totals only: no account, email or id. Accounts listed as admins or test accounts are left out of every figure computed from account data. `unknown_term_pct` and `waitlist` are levels: today's point is live and every earlier point comes from the daily snapshot (`ops:unknown_term_pct`, `ops:waitlist`) written by the site-summary job, so days before the first snapshot are null. `ai_votes` are dated by the day the ranking was created, not the day it was voted. */
         UsageOperations: {
             /** @enum {integer} */
             days: 7 | 30 | 90;
@@ -1358,6 +1364,19 @@ export interface components {
                 ok: number;
                 failed: number;
                 names_failed: string[];
+                /**
+                 * Format: date-time
+                 * @description The latest finish time among the sources' last runs; null when none has finished.
+                 */
+                run_finished_at: string | null;
+                /** @description Every configured source's last run. */
+                sources: {
+                    name: string;
+                    ok: boolean;
+                    open_jobs: number;
+                    /** Format: date-time */
+                    finished_at: string | null;
+                }[];
             };
             requests: {
                 api: components["schemas"]["UsageSeries"];
@@ -1378,10 +1397,20 @@ export interface components {
                 ai_budget_usd: number;
             };
             today: {
-                /** @description Null until the site summary has run for today. */
+                /** @description Anonymous site visitors, admins included (the one figure that does not leave them out). Null until the site summary has run for today. */
                 unique_visitors: number | null;
-                active_users: number;
-                signups: number;
+                active_users: components["schemas"]["UsageCohortCell"];
+                signups: components["schemas"]["UsageCohortCell"];
+                /** @description True when today's sign-ups (the exact count, not the cell) are above `signup_burst_threshold`; 0 means no warning. */
+                signup_burst: boolean;
+                /** @description Yesterday's value; null when yesterday has no data. */
+                previous_unique_visitors: number | null;
+                /** @description Yesterday's value; null when yesterday has no data. */
+                previous_active_users: components["schemas"]["UsageCohortCell"] | null;
+                /** @description Yesterday's value; null when yesterday has no data. */
+                previous_signups: components["schemas"]["UsageCohortCell"] | null;
+                /** @description HH:MM UTC when the daily site summary runs, from configuration; null when it is not a plain daily schedule. */
+                summary_time_utc: string | null;
             };
             jobs_open: components["schemas"]["UsageSeries"];
             jobs_closed: components["schemas"]["UsageSeries"];
@@ -1400,6 +1429,13 @@ export interface components {
                 waitlist: number;
             };
             signup_burst_threshold: number;
+            /** @description admin.server_error_rate_percent; null when 0 or absent (no warning). */
+            server_error_rate_threshold: number | null;
+            /** @description Mean stars (1 to 5) of the service reviews in the range; null when there are none. */
+            reviews_average: number | null;
+            /** @description Job reports not resolved now. */
+            job_reports_open: number;
+            waitlist: components["schemas"]["UsageSeries"];
         };
         /** @description The Traffic tab: public-site visits summarised daily from the access logs (no cookie, no stored address), plus API and MCP requests. Anonymous visits by admins cannot be told apart and are counted. */
         UsageTraffic: {
@@ -1418,11 +1454,13 @@ export interface components {
                 /** @description Two-letter country code from the edge. */
                 country: string;
                 visits: number;
+                previous: number | null;
             }[];
             by_referrer: {
                 /** @description A registrable host */
                 host: string;
                 visits: number;
+                previous: number | null;
             }[];
             api_requests: components["schemas"]["UsageSeries"];
             mcp_requests: components["schemas"]["UsageSeries"];
@@ -1449,12 +1487,33 @@ export interface components {
             w4: components["schemas"]["UsageCohortCell"] | null;
             w8: components["schemas"]["UsageCohortCell"] | null;
         };
+        /** @description One channel's people over the range. `retention_w4` covers the sign-up weeks in the range whose week 4 has ended for the whole cohort (`size` people, `active` of them active on this channel in week 4); null when no week has. `previous_active_users` is null when the previous range starts before the channel split began. */
+        UsageChannel: {
+            active_users: components["schemas"]["UsageCohortCell"];
+            previous_active_users: components["schemas"]["UsageCohortCell"] | null;
+            retention_w4: {
+                size: components["schemas"]["UsageCohortCell"];
+                active: components["schemas"]["UsageCohortCell"];
+            } | null;
+        };
         /** @description The Product tab: funnel and retention by sign-up week, daily active users by channel, use per screen and MCP tool, and source value. Totals only; admin and test accounts are left out. Days before the channel split began are null in `dau.web` and `dau.mcp`. */
         UsageProduct: {
             /** @enum {integer} */
             days: 7 | 30 | 90;
             /** Format: date-time */
             generated_at: string;
+            /** @description Distinct people who signed up in the weeks `funnel[]` shows (from its first week_start to today, so the range's partial first week is not counted) and reached each step; each count is a cohort cell. */
+            funnel_totals: {
+                signed_up: components["schemas"]["UsageCohortCell"];
+                onboarded: components["schemas"]["UsageCohortCell"];
+                first_saved: components["schemas"]["UsageCohortCell"];
+                first_applied: components["schemas"]["UsageCohortCell"];
+                first_mcp: components["schemas"]["UsageCohortCell"];
+            };
+            channels: {
+                web: components["schemas"]["UsageChannel"];
+                mcp: components["schemas"]["UsageChannel"];
+            };
             funnel: components["schemas"]["UsageFunnelWeek"][];
             retention: components["schemas"]["UsageRetentionWeek"][];
             dau: {
@@ -1470,11 +1529,15 @@ export interface components {
                 screen: string;
                 views: number;
                 previous: number | null;
+                /** @description Views per UTC day over the range, oldest first; null before the counters began. A plain count, never a cohort cell. */
+                points: components["schemas"]["UsagePoint"][];
             }[];
             tools: {
                 tool: string;
                 calls: number;
                 previous: number | null;
+                /** @description Calls per UTC day over the range, oldest first; null before the counters began. A plain count, never a cohort cell. */
+                points: components["schemas"]["UsagePoint"][];
             }[];
             /** @description Per source: jobs open now, and the people who hold at least one of its jobs as saved (saved or any later status) or as applied (applied, interview or offer). */
             source_value: {
@@ -1513,8 +1576,9 @@ export interface components {
                 /** @description The open cost-ceiling trip, or null when there is none. */
                 ceiling: components["schemas"]["CostCeilingTrip"] | null;
             };
-            /** @description Accounts created today (UTC) */
-            signups_today: number;
+            signups_today: components["schemas"]["UsageCohortCell"];
+            /** @description True when the exact count of accounts created today is above `signup_burst_threshold` (0 means no warning). */
+            signup_burst: boolean;
             /** @description The `admin.signup_burst_per_day` setting; the overview warns when signups_today is above it. 0 means no warning. */
             signup_burst_threshold: number;
             /** @enum {string} */
@@ -1530,10 +1594,9 @@ export interface components {
                 waitlist: number;
             };
             weekly_active: {
-                /** @description Distinct people active on either channel in 7 days (not web + mcp). */
-                total: number;
-                web: number;
-                mcp: number;
+                total: components["schemas"]["UsageCohortCell"];
+                web: components["schemas"]["UsageCohortCell"];
+                mcp: components["schemas"]["UsageCohortCell"];
             };
             ai_budget: {
                 /** Format: double */

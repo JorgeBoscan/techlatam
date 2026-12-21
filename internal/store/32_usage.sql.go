@@ -40,6 +40,68 @@ func (q *Queries) IncrementCounters(ctx context.Context, arg IncrementCountersPa
 	return err
 }
 
+const setDailyMetric = `-- name: SetDailyMetric :exec
+INSERT INTO metrics_daily (date, metric, value)
+VALUES ($1::date, $2::text, $3::float8)
+ON CONFLICT (date, metric) DO UPDATE SET value = EXCLUDED.value
+`
+
+type SetDailyMetricParams struct {
+	Day    pgtype.Date `db:"day" json:"day"`
+	Metric string      `db:"metric" json:"metric"`
+	Value  float64     `db:"value" json:"value"`
+}
+
+// A daily snapshot (v1-47): sets the day's value of a metric, replacing an earlier one, so a re-run is idempotent. It
+// differs from IncrementDailyMetric, which adds one.
+func (q *Queries) SetDailyMetric(ctx context.Context, arg SetDailyMetricParams) error {
+	_, err := q.db.Exec(ctx, setDailyMetric, arg.Day, arg.Metric, arg.Value)
+	return err
+}
+
+const usageChannelPeople = `-- name: UsageChannelPeople :many
+WITH ex AS (
+    SELECT id FROM users WHERE lower(email) = ANY($3::text[])
+)
+SELECT channel::text AS channel, count(DISTINCT user_id)::bigint AS people
+FROM user_channel_days
+WHERE day BETWEEN $1::date AND $2::date AND user_id NOT IN (SELECT id FROM ex)
+GROUP BY channel
+`
+
+type UsageChannelPeopleParams struct {
+	FromDay  pgtype.Date `db:"from_day" json:"from_day"`
+	ToDay    pgtype.Date `db:"to_day" json:"to_day"`
+	Excluded []string    `db:"excluded" json:"excluded"`
+}
+
+type UsageChannelPeopleRow struct {
+	Channel string `db:"channel" json:"channel"`
+	People  int64  `db:"people" json:"people"`
+}
+
+// Per channel (web, mcp), the distinct people active on a day from from_day to to_day. A channel with nobody has no
+// row.
+func (q *Queries) UsageChannelPeople(ctx context.Context, arg UsageChannelPeopleParams) ([]UsageChannelPeopleRow, error) {
+	rows, err := q.db.Query(ctx, usageChannelPeople, arg.FromDay, arg.ToDay, arg.Excluded)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UsageChannelPeopleRow
+	for rows.Next() {
+		var i UsageChannelPeopleRow
+		if err := rows.Scan(&i.Channel, &i.People); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const usageChannelStart = `-- name: UsageChannelStart :one
 SELECT min(day)::date AS first_day FROM user_channel_days
 `
@@ -261,6 +323,46 @@ func (q *Queries) UsageFunnel(ctx context.Context, arg UsageFunnelParams) ([]Usa
 	return items, nil
 }
 
+const usageFunnelTotals = `-- name: UsageFunnelTotals :one
+SELECT count(*)::bigint AS signed_up,
+       count(onboarded_at)::bigint AS onboarded,
+       count(first_saved_at)::bigint AS first_saved,
+       count(first_applied_at)::bigint AS first_applied,
+       count(first_mcp_at)::bigint AS first_mcp
+FROM users
+WHERE status <> 'deleted'
+  AND NOT (lower(email) = ANY($1::text[]))
+  AND (created_at AT TIME ZONE 'UTC')::date >= $2::date
+`
+
+type UsageFunnelTotalsParams struct {
+	Excluded []string    `db:"excluded" json:"excluded"`
+	FromDay  pgtype.Date `db:"from_day" json:"from_day"`
+}
+
+type UsageFunnelTotalsRow struct {
+	SignedUp     int64 `db:"signed_up" json:"signed_up"`
+	Onboarded    int64 `db:"onboarded" json:"onboarded"`
+	FirstSaved   int64 `db:"first_saved" json:"first_saved"`
+	FirstApplied int64 `db:"first_applied" json:"first_applied"`
+	FirstMcp     int64 `db:"first_mcp" json:"first_mcp"`
+}
+
+// Distinct people who signed up on or after from_day (UTC) and reached each milestone: UsageFunnel's steps over the
+// whole range instead of per sign-up week.
+func (q *Queries) UsageFunnelTotals(ctx context.Context, arg UsageFunnelTotalsParams) (UsageFunnelTotalsRow, error) {
+	row := q.db.QueryRow(ctx, usageFunnelTotals, arg.Excluded, arg.FromDay)
+	var i UsageFunnelTotalsRow
+	err := row.Scan(
+		&i.SignedUp,
+		&i.Onboarded,
+		&i.FirstSaved,
+		&i.FirstApplied,
+		&i.FirstMcp,
+	)
+	return i, err
+}
+
 const usageJobsOpenByDay = `-- name: UsageJobsOpenByDay :many
 SELECT d.day::date AS day, count(j.id)::bigint AS open_jobs
 FROM generate_series($1::date, $2::date, interval '1 day') AS d (day)
@@ -362,6 +464,33 @@ func (q *Queries) UsageRetention(ctx context.Context, arg UsageRetentionParams) 
 	return items, nil
 }
 
+const usageReviewsAverage = `-- name: UsageReviewsAverage :one
+WITH ex AS (
+    SELECT id FROM users WHERE lower(email) = ANY($2::text[])
+)
+SELECT COALESCE(avg(stars), 0)::float8 AS average, count(*)::bigint AS reviews
+FROM service_reviews
+WHERE created_at >= $1::timestamptz AND user_id NOT IN (SELECT id FROM ex)
+`
+
+type UsageReviewsAverageParams struct {
+	Since    pgtype.Timestamptz `db:"since" json:"since"`
+	Excluded []string           `db:"excluded" json:"excluded"`
+}
+
+type UsageReviewsAverageRow struct {
+	Average float64 `db:"average" json:"average"`
+	Reviews int64   `db:"reviews" json:"reviews"`
+}
+
+// The mean stars and the count of the service reviews written since the given time (average is 0 when there are none).
+func (q *Queries) UsageReviewsAverage(ctx context.Context, arg UsageReviewsAverageParams) (UsageReviewsAverageRow, error) {
+	row := q.db.QueryRow(ctx, usageReviewsAverage, arg.Since, arg.Excluded)
+	var i UsageReviewsAverageRow
+	err := row.Scan(&i.Average, &i.Reviews)
+	return i, err
+}
+
 const usageSourceValue = `-- name: UsageSourceValue :many
 WITH open_jobs AS (
     SELECT source, count(*) AS n FROM jobs WHERE status = 'open' AND skip_reason IS NULL GROUP BY source
@@ -417,4 +546,18 @@ func (q *Queries) UsageSourceValue(ctx context.Context, excluded []string) ([]Us
 		return nil, err
 	}
 	return items, nil
+}
+
+const usageWaitlist = `-- name: UsageWaitlist :one
+SELECT count(*)::bigint AS waitlisted
+FROM users
+WHERE status = 'waitlist' AND NOT (lower(email) = ANY($1::text[]))
+`
+
+// The accounts waiting for a place, without the excluded accounts (admins and test accounts, as every usage figure).
+func (q *Queries) UsageWaitlist(ctx context.Context, excluded []string) (int64, error) {
+	row := q.db.QueryRow(ctx, usageWaitlist, excluded)
+	var waitlisted int64
+	err := row.Scan(&waitlisted)
+	return waitlisted, err
 }

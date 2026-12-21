@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/aibudget"
+	"github.com/JorgeBoscan/techlatam/internal/kcut"
 	"github.com/JorgeBoscan/techlatam/internal/metrics"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
@@ -34,6 +35,7 @@ type fakeStore struct {
 	runs    []store.AdminSourceRunsRow
 	days    []store.AdminDailySeriesRow
 	signups int32
+	weekly  *store.AdminWeeklyActiveRow // nil: web 4, MCP 2, 5 on either channel
 	fail    error
 	audit   *[]store.CreateAdminAuditEntryParams // every audit insert
 	auditEr error
@@ -60,6 +62,10 @@ func (f fakeStore) AdminUserCounts(context.Context) (store.AdminUserCountsRow, e
 }
 
 func (f fakeStore) AdminWeeklyActive(context.Context) (store.AdminWeeklyActiveRow, error) {
+	if f.weekly != nil {
+		return *f.weekly, nil
+	}
+
 	return store.AdminWeeklyActiveRow{WebUsers: 4, McpUsers: 2, TotalUsers: 5}, nil
 }
 
@@ -198,6 +204,7 @@ func TestOverview_FillsTheTiles(t *testing.T) {
 		c.Paused = func(context.Context) bool { return true }
 		c.Cap = func(context.Context) *int { n := 100; return &n }
 		c.SignupBurst = func(context.Context) int { return 25 }
+		c.MinGroup = func(context.Context) int { return 1 }
 		c.Spend = spendFunc(func(context.Context) (float64, error) { return 4.2, nil })
 	})
 
@@ -207,12 +214,13 @@ func TestOverview_FillsTheTiles(t *testing.T) {
 	}
 
 	if !o.Paused || o.JobsOpen != 7 || o.JobsClosedToday != 2 || o.UsersActive != 5 || o.UsersWaitlist != 3 ||
-		o.UserCap == nil || *o.UserCap != 100 || o.WeeklyWeb != 4 || o.WeeklyMCP != 2 || o.WeeklyTotal != 5 ||
+		o.UserCap == nil || *o.UserCap != 100 || o.WeeklyWeb != (kcut.Cell{N: 4}) || o.WeeklyMCP != (kcut.Cell{N: 2}) ||
+		o.WeeklyTotal != (kcut.Cell{N: 5}) ||
 		o.AISpentUSD != 1.5 || o.AIBudgetUSD != 3 || o.AWSMonthUSD == nil || *o.AWSMonthUSD != 4.2 ||
 		o.CeilingUSD != 10 || o.AlertUSD != 5 || o.RatingAverage == nil || *o.RatingAverage != 4.25 ||
 		o.Reviews != 8 || o.ReportsOpen != 4 || o.ReportsOldestDays == nil || *o.ReportsOldestDays != 2 ||
 		o.ReviewQueue != 9 || len(o.Sources) != 1 || o.Sources[0].Status != "ok" || o.Sources[0].Jobs != 6 ||
-		!o.GeneratedAt.Equal(now) || o.SignupsToday != 11 || o.SignupBurstThreshold != 25 {
+		!o.GeneratedAt.Equal(now) || o.SignupsToday != (kcut.Cell{N: 11}) || o.SignupBurstThreshold != 25 {
 		t.Fatalf("overview = %+v", o)
 	}
 
@@ -348,6 +356,58 @@ func TestOverview_RowsCarryTheSiteEnabledFlagAndNote(t *testing.T) {
 					w.Note,
 				)
 			}
+		}
+	}
+}
+
+// The weekly active people are counts of people: under k they are {lt: k}, and the either-channel count is hidden too
+// when it would pin a hidden channel count. Today's sign-ups are always exact (Q6 b), and so is the burst flag's input.
+func TestOverview_SmallWeeklyActiveAreHiddenAndSignupsExact(t *testing.T) {
+	const k = 5
+
+	for _, tc := range []struct {
+		name                      string
+		weekly                    store.AdminWeeklyActiveRow
+		signups                   int32
+		threshold                 int
+		total, web, mcp, signedUp kcut.Cell
+		burst                     bool
+	}{
+		{
+			"every figure small", store.AdminWeeklyActiveRow{WebUsers: 4, McpUsers: 2, TotalUsers: 5}, 3, 2,
+			kcut.Cell{N: 5}, kcut.Cell{Lt: k}, kcut.Cell{Lt: k}, kcut.Cell{N: 3}, true,
+		},
+		{
+			"either-channel count pins a hidden channel",
+			store.AdminWeeklyActiveRow{WebUsers: 4, McpUsers: 4, TotalUsers: 8}, 9, 25,
+			kcut.Cell{Lt: k}, kcut.Cell{Lt: k}, kcut.Cell{Lt: k}, kcut.Cell{N: 9}, false,
+		},
+		{
+			"all visible", store.AdminWeeklyActiveRow{WebUsers: 9, McpUsers: 6, TotalUsers: 12}, 30, 25,
+			kcut.Cell{N: 12}, kcut.Cell{N: 9}, kcut.Cell{N: 6}, kcut.Cell{N: 30}, true,
+		},
+		{
+			"the warning is off", store.AdminWeeklyActiveRow{WebUsers: 9, McpUsers: 6, TotalUsers: 12}, 4, 0,
+			kcut.Cell{N: 12}, kcut.Cell{N: 9}, kcut.Cell{N: 6}, kcut.Cell{N: 4}, false,
+		},
+	} {
+		weekly := tc.weekly
+		svc, _ := build(t, fakeStore{weekly: &weekly, signups: tc.signups}, func(c *metrics.Config) {
+			c.SignupBurst = func(context.Context) int { return tc.threshold }
+			c.MinGroup = func(context.Context) int { return k }
+		})
+
+		o, err := svc.Overview(context.Background(), admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if o.WeeklyTotal != tc.total || o.WeeklyWeb != tc.web || o.WeeklyMCP != tc.mcp ||
+			o.SignupsToday != tc.signedUp ||
+			o.SignupBurst != tc.burst {
+			t.Errorf("%s: total %+v web %+v mcp %+v signups %+v burst %v, want %+v %+v %+v %+v %v", tc.name,
+				o.WeeklyTotal, o.WeeklyWeb, o.WeeklyMCP, o.SignupsToday, o.SignupBurst,
+				tc.total, tc.web, tc.mcp, tc.signedUp, tc.burst)
 		}
 	}
 }

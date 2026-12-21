@@ -106,6 +106,8 @@ module "api" {
     COST_ALERT_USD   = tostring(min(var.budget_thresholds...))
     # The ingest function's own time limit: the overview calls a source row that never finished past it "interrupted".
     INGEST_TIMEOUT_SECONDS = tostring(var.ingest_timeout)
+    # The daily site-summary job's schedule, from the variable that schedules it: the Usage page shows when it runs (v1-47).
+    SITE_SUMMARY_SCHEDULE = var.sitestats_schedule_expression
     # The api function's own timeout: the CV route's write deadline and the CV read's budget derive from it (v1-06).
     API_TIMEOUT_SECONDS   = tostring(var.api_timeout)
     AI_MONTHLY_BUDGET_USD = tostring(var.ai_monthly_budget_usd)

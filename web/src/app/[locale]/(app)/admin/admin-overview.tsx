@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { PAGE_SECONDARY_BUTTON } from "@/components/ui/button-classes";
 import { t } from "@/i18n/dictionaries";
-import { formatDate, formatNumber } from "@/i18n/format";
+import { formatCell, formatDate, formatNumber } from "@/i18n/format";
 import { type Locale, localePath } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
 import { type AdminMetrics, useAdminMetrics, useResumeService } from "@/lib/queries/admin";
@@ -55,7 +55,7 @@ function Heading({ locale, data }: { readonly locale: Locale; readonly data?: Ad
  * the accounts created today. The render draws no such notice, so it is built from the same tokens.
  */
 export function signupBurst(data: AdminMetrics): boolean {
-  return data.signup_burst_threshold > 0 && data.signups_today > data.signup_burst_threshold;
+  return data.signup_burst; // the server decides, from the exact count: the shown count may be hidden under k
 }
 
 function BurstNotice({ locale, data }: { readonly locale: Locale; readonly data: AdminMetrics }): ReactElement {
@@ -67,7 +67,7 @@ function BurstNotice({ locale, data }: { readonly locale: Locale; readonly data:
     >
       <span className="font-semibold">
         {t(locale, "admin", "burst.warning", {
-          count: formatNumber(locale, data.signups_today),
+          count: formatCell(locale, data.signups_today),
           threshold: formatNumber(locale, data.signup_burst_threshold),
         })}
       </span>

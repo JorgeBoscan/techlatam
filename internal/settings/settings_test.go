@@ -335,7 +335,12 @@ func TestAI_RankReasoningEffortIsOptionalAndRefusesUnknownValues(t *testing.T) {
 func withCooldown(t *testing.T, value string) fstest.MapFS {
 	t.Helper()
 
-	const line = "source_rerun_cooldown_hours: 6"
+	return withSampleLine(t, "source_rerun_cooldown_hours: 6", "source_rerun_cooldown_hours: "+value)
+}
+
+// withSampleLine is the sample set with one line of its global.yaml replaced.
+func withSampleLine(t *testing.T, line, to string) fstest.MapFS {
+	t.Helper()
 
 	m := baseFS(t)
 	sample := os.DirFS(sampleDir)
@@ -351,7 +356,7 @@ func withCooldown(t *testing.T, value string) fstest.MapFS {
 				t.Fatal("the sample global.yaml has no " + line + " line")
 			}
 
-			raw = []byte(strings.Replace(string(raw), line, "source_rerun_cooldown_hours: "+value, 1))
+			raw = []byte(strings.Replace(string(raw), line, to, 1))
 		}
 
 		m[p] = &fstest.MapFile{Data: raw}
@@ -363,6 +368,32 @@ func withCooldown(t *testing.T, value string) fstest.MapFS {
 	}
 
 	return m
+}
+
+// The server-error threshold comes from the sample (2), 0 or an absent block means no warning, and the schema refuses
+// a negative value or one over 100.
+func TestAdmin_ServerErrorRatePercent(t *testing.T) {
+	const line = "server_error_rate_percent: 2"
+
+	sample := mustLoad(t, os.DirFS(sampleDir)).Global.Admin
+	if sample.ServerErrorRatePercent != 2 {
+		t.Errorf("sample server_error_rate_percent = %v, want 2", sample.ServerErrorRatePercent)
+	}
+
+	if got := (settings.Admin{}).ServerErrorRatePercent; got != 0 {
+		t.Errorf("absent server_error_rate_percent = %v, want 0 (no warning)", got)
+	}
+
+	zero := mustLoad(t, withSampleLine(t, line, "server_error_rate_percent: 0")).Global.Admin
+	if zero.ServerErrorRatePercent != 0 {
+		t.Errorf("server_error_rate_percent 0 = %v, want 0", zero.ServerErrorRatePercent)
+	}
+
+	for _, bad := range []string{"-0.5", "100.5"} {
+		if _, err := load(t, withSampleLine(t, line, "server_error_rate_percent: "+bad)); err == nil {
+			t.Errorf("server_error_rate_percent %s loaded, want it refused by the schema", bad)
+		}
+	}
 }
 
 // The cooldown comes from the sample (6), 0 means no wait, a missing block or key is 6 h (the restrictive direction),

@@ -8,6 +8,10 @@
 // live, the same value as the bucket's lifecycle; required with the bucket, defaults to 3 with -dir). A day that old
 // that already has totals is never replaced. The logs say counts only: files, lines,
 // skipped, visits; never an address, a user agent, a referrer or a path.
+//
+// The daily run (no -day) also stores the previous UTC day's end-of-day unknown-term share and waitlist size as
+// ops:unknown_term_pct and ops:waitlist (v1-47, usage.WriteSnapshots): database only, no outbound call, a failure is
+// logged and never fails the summary.
 package main
 
 import (
@@ -25,12 +29,17 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/platform/blobstore"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/lambdarun"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
+	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/sitestats"
+	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
 const (
@@ -116,7 +125,25 @@ func run(ctx context.Context, readParameter parameterReader, opts options, geten
 	}
 	defer closePool()
 
-	return summarise(ctx, log, pool, bs, sc, opts.day)
+	return summarise(ctx, log, pool, bs, sc, opts.day, excludedAccounts(cfg, pool))
+}
+
+// excludedAccounts is the list the waitlist snapshot leaves out (admins and test accounts), read from the active
+// settings in the same database as the API (the fixed dev admin alone in dev mode, as the MCP server does).
+// It makes no outbound call. If the list cannot be read it errors and no waitlist snapshot is written.
+func excludedAccounts(cfg *config.Config, pool *pgxpool.Pool) func(context.Context) ([]string, error) {
+	if cfg.AuthMode == config.AuthModeDev {
+		return usage.ExcludedFrom(nil, auth.DevAdminEmail)
+	}
+
+	v, err := schema.New()
+	if err != nil {
+		return func(context.Context) ([]string, error) {
+			return nil, errors.New("the settings schemas cannot be loaded")
+		}
+	}
+
+	return usage.ExcludedFrom(settings.NewAuthSource(settings.NewStore(pool, v)))
 }
 
 // logStore is the directory store with -dir, otherwise the configured bucket. The bucket and prefix come from the
@@ -167,12 +194,18 @@ func summarise(
 	bs blobstore.BlobStore,
 	sc sitestats.Config,
 	day time.Time,
+	excluded func(context.Context) ([]string, error),
 ) error {
 	var (
 		results []sitestats.Totals
 		err     error
 	)
 	if day.IsZero() {
+		// The daily run also stores the previous day's end-of-day figures (unknown-term share, waitlist). A run for one
+		// chosen day does not: a snapshot is only ever of the day that just ended, never back-filled.
+		q := store.New(pool)
+		sc.Log = log
+		sc.Snapshot = func(ctx context.Context, d time.Time) error { return usage.WriteSnapshots(ctx, q, d, excluded) }
 		results, err = sitestats.Run(ctx, bs, sc, pool, clock().UTC())
 	} else {
 		var t sitestats.Totals

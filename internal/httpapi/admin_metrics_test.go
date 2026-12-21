@@ -53,7 +53,7 @@ func newMetricsRig(t *testing.T, spend metrics.SpendSource) metricsRig {
 
 	svc, err := metrics.New(metrics.Config{
 		Store: q, AIBudget: guard, Spend: spend, CeilingUSD: 10, AlertUSD: 5,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), MinGroup: func(context.Context) int { return 1 },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -359,8 +359,8 @@ func TestAdminMetrics_SeededFigures(t *testing.T) {
 
 	// Web: u1 and u4 visited now; the admin has not been stamped (no activity seam in this rig). MCP: u1 and u2.
 	// u1 used both channels, so the people are u1, u2 and u4: 3, not web + mcp = 4.
-	if body.WeeklyActive.Web != 2 || body.WeeklyActive.Mcp != 2 || body.WeeklyActive.Total != 3 {
-		t.Errorf("weekly_active = %+v", body.WeeklyActive)
+	if w := body.WeeklyActive; cellText(t, w.Web) != "2" || cellText(t, w.Mcp) != "2" || cellText(t, w.Total) != "3" {
+		t.Errorf("weekly_active = %s %s %s", cellText(t, w.Web), cellText(t, w.Mcp), cellText(t, w.Total))
 	}
 
 	if body.Jobs.Open != 3 || body.Jobs.ClosedToday != 1 { // two getonbrd, one lever
@@ -435,9 +435,23 @@ func TestAdminMetrics_TenThousandUsersUnderASecond(t *testing.T) {
 	}
 }
 
-// The overview carries today's sign-ups (UTC, deleted accounts left out) and the burst threshold from the settings.
-func TestAdminMetrics_SignupsTodayAndTheBurstThreshold(t *testing.T) {
-	m := newMetricsRig(t, nil)
+// cellText is a count-of-people cell as it goes over the wire: "7" or {"lt":5}.
+func cellText(t *testing.T, c UsageCohortCell) string {
+	t.Helper()
+
+	b, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(b)
+}
+
+// metricsHandler is the overview over the rig's database with its own burst threshold; the small-group threshold is
+// the default (5).
+func (m metricsRig) metricsHandler(t *testing.T, threshold int) http.Handler {
+	t.Helper()
+
 	q := queries(m.pool)
 
 	guard, err := aibudget.New(q.AiSpendThisMonth, 3)
@@ -447,7 +461,7 @@ func TestAdminMetrics_SignupsTodayAndTheBurstThreshold(t *testing.T) {
 
 	svc, err := metrics.New(metrics.Config{
 		Store: q, AIBudget: guard, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		SignupBurst: func(context.Context) int { return 25 },
+		SignupBurst: func(context.Context) int { return threshold },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -457,6 +471,14 @@ func TestAdminMetrics_SignupsTodayAndTheBurstThreshold(t *testing.T) {
 		NewServer(q, WithAdminMetrics(svc)),
 		MiddlewaresWithPause(realAuth(m.pool, auth.Uncapped{}), nil, verifiedStates{})...)
 
+	return h
+}
+
+// The overview carries today's sign-ups (UTC, deleted accounts left out) as an exact count even under the small-group
+// threshold (Q6 b: the Users page lists every account with its sign-up time), and the burst flag reads that count.
+func TestAdminMetrics_SignupsTodayAreExactAndTheBurstReadsTheCount(t *testing.T) {
+	m := newMetricsRig(t, nil)
+
 	const midnight = `date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
 
 	m.exec(t, `INSERT INTO users (id, email, created_at) VALUES
@@ -465,19 +487,23 @@ func TestAdminMetrics_SignupsTodayAndTheBurstThreshold(t *testing.T) {
 	m.exec(t, `INSERT INTO users (id, email, status, created_at) VALUES
 		(gen_random_uuid(), 'gone@x.test', 'deleted', `+midnight+` + interval '1 second')`)
 
-	// The dev admin is created by this first sign-in, today: it counts with the seeded account.
-	body, raw := getMetrics(t, h)
-	if body.SignupsToday != 2 || body.SignupBurstThreshold != 25 {
-		t.Fatalf(
-			"signups_today, threshold = %d, %d; want 2, 25 (%s)",
-			body.SignupsToday,
-			body.SignupBurstThreshold,
-			raw,
-		)
+	// The dev admin is created by this first sign-in, today: it counts with the seeded account, so 2 sign-ups.
+	body, raw := getMetrics(t, m.metricsHandler(t, 25))
+	if cellText(t, body.SignupsToday) != "2" || body.SignupBurst || body.SignupBurstThreshold != 25 {
+		t.Fatalf("signups_today %s, burst %v, threshold %d; want 2, false, 25 (%s)",
+			cellText(t, body.SignupsToday), body.SignupBurst, body.SignupBurstThreshold, raw)
+	}
+
+	// 2 sign-ups are above a threshold of 1: the warning is on.
+	body, raw = getMetrics(t, m.metricsHandler(t, 1))
+	if cellText(t, body.SignupsToday) != "2" || !body.SignupBurst {
+		t.Fatalf("signups_today %s, burst %v; want 2 and true (%s)", cellText(t, body.SignupsToday),
+			body.SignupBurst, raw)
 	}
 
 	// Without the setting the threshold is 0, which means no warning.
-	if body, _ = getMetrics(t, m.session); body.SignupBurstThreshold != 0 {
-		t.Errorf("threshold without the setting = %d, want 0", body.SignupBurstThreshold)
+	if body, _ = getMetrics(t, m.session); body.SignupBurstThreshold != 0 || body.SignupBurst {
+		t.Errorf("threshold without the setting = %d, burst %v, want 0 and false", body.SignupBurstThreshold,
+			body.SignupBurst)
 	}
 }

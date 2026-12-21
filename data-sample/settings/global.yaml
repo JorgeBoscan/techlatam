@@ -38,6 +38,9 @@ max_active_users: 500
 admin:
   # The overview warns when this many accounts or more are created in one UTC day (0 or absent: no warning).
   signup_burst_per_day: 25
+  # The Usage page shows the server-error rate (5xx over API and MCP requests) in red above this percent (0 or absent: no
+  # warning).
+  server_error_rate_percent: 2
   # Minimum hours between two manual re-runs of one source (admin Sources tab); 0 means no wait, 168 is the most.
   source_rerun_cooldown_hours: 6
 # Public country pages (PRD F19): numbers from 20 eligible jobs, salary ranges from 10 salaried ones.

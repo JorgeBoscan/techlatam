@@ -7,7 +7,6 @@ import { addedRecords, handleAddJob, handleGetAddedJobsUsage } from "@/lib/api-m
 import {
   handleBanAdminUser,
   handleChangeAdminAIGrant,
-  handleGetAdminMetrics,
   handleGetAdminSourceFailures,
   handleLetInAdminUser,
   handleListAdminSources,
@@ -20,6 +19,7 @@ import {
   resetMockAdminUsers,
 } from "@/lib/api-mock/admin";
 import { adminCompaniesRoutes, resetMockAdminCompanies } from "@/lib/api-mock/admin-companies";
+import { adminUsageRoutes } from "@/lib/api-mock/admin-usage";
 import { aiRunRoutes, resetMockAiRun } from "@/lib/api-mock/ai-run";
 import { logMockRequest } from "@/lib/api-mock/ai-run-request-log";
 import { isE2eFlag, sessionDelayMs } from "@/lib/api-mock/e2e-flags";
@@ -411,7 +411,6 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
     handlePutMyProfile(init?.body as PutProfileBody, sourceParam(init?.params?.query?.["source"])),
   "GET /v1/me/preferences": () => handleGetMyPreferences(),
   "PUT /v1/me/preferences": (init) => handlePutMyPreferences(init?.body as PutPreferencesBody),
-  "GET /v1/admin/metrics": () => handleGetAdminMetrics(),
   "GET /v1/admin/sources": () => handleListAdminSources(),
   "GET /v1/admin/sources/{source}/failures": (init) => handleGetAdminSourceFailures(init?.params?.path?.["source"]),
   "POST /v1/admin/sources/{source}/rerun": (init) =>
@@ -442,6 +441,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   "GET /v1/admin/reports": (init) => handleListAdminReports(init?.params?.query),
   ...aiRunRoutes,
   ...adminCompaniesRoutes,
+  ...adminUsageRoutes,
   ...pauseRoutes,
   ...reviewRoutes,
   ...secondFactorRoutes,

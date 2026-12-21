@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/platform/blobstore"
 	"github.com/JorgeBoscan/techlatam/internal/sitestats"
 	"github.com/JorgeBoscan/techlatam/internal/testdb"
@@ -20,6 +22,9 @@ import (
 const fixtureDir = "../../internal/sitestats/testdata"
 
 var fixtureDay = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+
+// noExcluded is an excluded list with nobody on it.
+func noExcluded(context.Context) ([]string, error) { return []string{}, nil }
 
 func noParameter(context.Context, string) (string, error) { return "", io.EOF }
 
@@ -156,7 +161,7 @@ func TestLogHasCountsOnly(t *testing.T) {
 	var out bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&out, nil))
 	sc := sitestats.Config{SiteHost: "techlatam.example"}
-	if err := summarise(context.Background(), log, pool, bs, sc, fixtureDay); err != nil {
+	if err := summarise(context.Background(), log, pool, bs, sc, fixtureDay, noExcluded); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -167,6 +172,84 @@ func TestLogHasCountsOnly(t *testing.T) {
 		if strings.Contains(text, id) {
 			t.Errorf("the log holds %q: %s", id, text)
 		}
+	}
+}
+
+// The daily run (no -day) stores the snapshots dated the previous UTC day; a run for one chosen day stores none, so a
+// past day is never back-filled.
+func TestDailyRunSnapshotsThePreviousDayOnly(t *testing.T) {
+	pool, _ := testPool(t)
+	bs, err := blobstore.NewLocalBlobStore(fixtureDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	sc := sitestats.Config{SiteHost: "techlatam.example"}
+	ctx := context.Background()
+	count := func() (n int, days []string) {
+		rows, err := pool.Query(ctx, "SELECT date::text FROM metrics_daily WHERE metric LIKE 'ops:%' ORDER BY date")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var d string
+			if err := rows.Scan(&d); err != nil {
+				t.Fatal(err)
+			}
+			days = append(days, d)
+		}
+
+		return len(days), days
+	}
+	setClock(t, fixtureDay.Add(27*time.Hour)) // 2026-12-16 03:00
+	if err := summarise(ctx, log, pool, bs, sc, fixtureDay, noExcluded); err != nil {
+		t.Fatal(err)
+	}
+	if n, days := count(); n != 0 {
+		t.Fatalf("a run for one chosen day stored snapshots for %v, want none", days)
+	}
+	if err := summarise(ctx, log, pool, bs, sc, time.Time{}, noExcluded); err != nil {
+		t.Fatal(err)
+	}
+	if n, days := count(); n != 2 || days[0] != "2026-12-15" || days[1] != "2026-12-15" {
+		t.Errorf("the daily run stored snapshots on %v, want both on 2026-12-15 (not today)", days)
+	}
+}
+
+// The excluded list is read like the API reads it: the fixed dev admin alone in dev mode, the active settings (admin
+// and test emails) otherwise, and with no active set nobody extra. A list that cannot be read is an error, never empty.
+func TestExcludedAccounts(t *testing.T) {
+	pool, _ := testPool(t)
+	ctx := context.Background()
+
+	if got, err := excludedAccounts(&config.Config{AuthMode: config.AuthModeDev}, pool)(ctx); err != nil ||
+		len(got) != 1 || got[0] != auth.DevAdminEmail {
+		t.Errorf("dev mode = %v, %v; want the dev admin alone", got, err)
+	}
+
+	if got, err := excludedAccounts(
+		&config.Config{AuthMode: config.AuthModeAWS},
+		pool,
+	)(
+		ctx,
+	); err != nil ||
+		len(got) != 0 {
+		t.Errorf("no active set = %v, %v; want nobody", got, err)
+	}
+
+	closed, err := pgxpool.New(
+		ctx,
+		"postgres://u:p@127.0.0.1:1/db",
+	) // opens no connection yet: reading the settings fails
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(closed.Close)
+
+	if got, err := excludedAccounts(&config.Config{AuthMode: config.AuthModeAWS}, closed)(ctx); err == nil {
+		t.Errorf("unreadable settings = %v, nil; want an error", got)
 	}
 }
 

@@ -1,8 +1,9 @@
 package usage
 
 import (
-	"encoding/json"
 	"time"
+
+	"github.com/JorgeBoscan/techlatam/internal/kcut"
 )
 
 // dateLayout is how a UTC day is written in a response and used as a map key.
@@ -15,6 +16,8 @@ var always = time.Time{}
 type Point struct {
 	Date  string   `json:"date"`
 	Value *float64 `json:"value"`
+	// Lt is set on a day of people under the small-group threshold: Value is then null.
+	Lt int `json:"lt,omitempty"`
 }
 
 // Series is one figure per UTC day over the range, with the range's total, the previous range's total and the change.
@@ -24,11 +27,13 @@ type Series struct {
 	Total         *float64 `json:"total"`
 	PreviousTotal *float64 `json:"previous_total"`
 	Change        *float64 `json:"change"`
+	// TotalLt and PreviousTotalLt are set when a total of people is hidden (Total is then null).
+	TotalLt         int `json:"total_lt,omitempty"`
+	PreviousTotalLt int `json:"previous_total_lt,omitempty"`
 }
 
-// Cell is a count of people, or "fewer than Lt" when it is under the small-group threshold. It encodes as an integer
-// or as {"lt": k}.
-type Cell struct{ N, Lt int }
+// Cell is a count of people, or {"lt": k} when it is under the small-group threshold.
+type Cell = kcut.Cell
 
 // window is the range asked for and the one before it, both ending at UTC midnight days.
 type window struct {
@@ -45,27 +50,13 @@ type figure struct {
 	values byDay
 	first  *time.Time
 	level  bool
-}
-
-// MarshalJSON writes the count, or {"lt": k} for a small group.
-func (c Cell) MarshalJSON() ([]byte, error) {
-	if c.Lt > 0 {
-		return json.Marshal(struct {
-			Lt int `json:"lt"`
-		}{c.Lt})
-	}
-
-	return json.Marshal(c.N)
+	// sparse makes a day with no value null even after first: for a stored snapshot, where a missing day means "not
+	// recorded", not zero events.
+	sparse bool
 }
 
 // cell hides n when it is under the minimum group size.
-func cell(n, minGroup int) Cell {
-	if n < minGroup {
-		return Cell{Lt: minGroup}
-	}
-
-	return Cell{N: n}
-}
+func cell(n, minGroup int) Cell { return kcut.Of(n, minGroup) }
 
 // start is the first day of the previous range, the earliest day any query needs.
 func (w window) start() time.Time { return w.today.AddDate(0, 0, -(2*w.days - 1)) }
@@ -90,7 +81,10 @@ func (f figure) value(day time.Time) *float64 {
 		return nil
 	}
 
-	v := f.values[day.Format(dateLayout)]
+	v, ok := f.values[day.Format(dateLayout)]
+	if !ok && f.sparse {
+		return nil
+	}
 
 	return &v
 }
@@ -118,14 +112,20 @@ func (f figure) total(days []time.Time) *float64 {
 	return &sum
 }
 
+// points is f's value on each of days, as response points.
+func (f figure) points(days []time.Time) []Point {
+	out := make([]Point, len(days))
+	for i, d := range days {
+		out[i] = Point{Date: d.Format(dateLayout), Value: f.value(d)}
+	}
+
+	return out
+}
+
 // series builds the response series of f over w.
 func (f figure) series(w window) Series {
 	cur := w.current()
-	out := Series{Points: make([]Point, len(cur))}
-
-	for i, d := range cur {
-		out.Points[i] = Point{Date: d.Format(dateLayout), Value: f.value(d)}
-	}
+	out := Series{Points: f.points(cur)}
 
 	out.Total, out.PreviousTotal = f.total(cur), f.total(w.previous())
 	out.Change = change(out.Total, out.PreviousTotal)
@@ -142,18 +142,4 @@ func change(cur, prev *float64) *float64 {
 	c := (*cur - *prev) / *prev
 
 	return &c
-}
-
-// onlyToday is a series that has no history: its one value sits on today's point.
-func onlyToday(w window, v float64) Series {
-	cur := w.current()
-	out := Series{Points: make([]Point, len(cur)), Total: &v}
-
-	for i, d := range cur {
-		out.Points[i] = Point{Date: d.Format(dateLayout)}
-	}
-
-	out.Points[len(cur)-1].Value = &v
-
-	return out
 }

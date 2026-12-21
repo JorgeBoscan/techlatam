@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/JorgeBoscan/techlatam/internal/kcut"
 	"github.com/JorgeBoscan/techlatam/internal/metrics"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -34,7 +35,7 @@ const (
 )
 
 // defaultMinGroup is the small-group threshold when the settings give none.
-const defaultMinGroup = 5
+const defaultMinGroup = kcut.DefaultMinGroup
 
 // Ranges are the day counts an admin may ask for.
 var Ranges = []int{7, 30, 90}
@@ -55,6 +56,10 @@ type Store interface {
 	UsageFunnel(ctx context.Context, arg store.UsageFunnelParams) ([]store.UsageFunnelRow, error)
 	UsageRetention(ctx context.Context, arg store.UsageRetentionParams) ([]store.UsageRetentionRow, error)
 	UsageSourceValue(ctx context.Context, excluded []string) ([]store.UsageSourceValueRow, error)
+	UsageFunnelTotals(ctx context.Context, arg store.UsageFunnelTotalsParams) (store.UsageFunnelTotalsRow, error)
+	UsageChannelPeople(ctx context.Context, arg store.UsageChannelPeopleParams) ([]store.UsageChannelPeopleRow, error)
+	UsageReviewsAverage(ctx context.Context, arg store.UsageReviewsAverageParams) (store.UsageReviewsAverageRow, error)
+	UsageWaitlist(ctx context.Context, excluded []string) (int64, error)
 }
 
 // Auditor is the audit insert; *store.Queries implements it.
@@ -79,6 +84,12 @@ type Config struct {
 	Excluded func(ctx context.Context) ([]string, error)
 	// MinGroup is the fewest people a funnel or retention cell may show; nil or a value under 1 means 5.
 	MinGroup func(ctx context.Context) int
+	// ErrorRatePercent is the server-error percent above which the page warns (settings
+	// admin.server_error_rate_percent); nil, 0 or less means no warning.
+	ErrorRatePercent func(ctx context.Context) float64
+	// SummarySchedule is the site-summary job's schedule expression (SITE_SUMMARY_SCHEDULE); only a plain daily
+	// cron(M H * * ? *) gives the page a time.
+	SummarySchedule string
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }

@@ -28,6 +28,13 @@ const (
 // now is a Wednesday: the 7-day range is Dec 10-16, the one before it Dec 3-9.
 var now = time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
 
+// The finish times of the overview fixture's sources. (Its waitlist is 99, a number nothing may use: the tab counts the
+// waitlist itself, without the excluded accounts.)
+var (
+	sourceEarly = time.Date(2026, 12, 16, 3, 10, 0, 0, time.UTC)
+	sourceLate  = time.Date(2026, 12, 16, 3, 40, 0, 0, time.UTC)
+)
+
 // rig is the usage service over the lane database with an empty schema state.
 type rig struct {
 	pool *pgxpool.Pool
@@ -78,13 +85,18 @@ func (o overview) Snapshot(context.Context) (metrics.Overview, error) {
 	cap50 := 50
 
 	return metrics.Overview{
-		Sources:     []metrics.Source{{Name: "greenhouse", Status: "ok"}, {Name: "lever", Status: "failed"}},
+		Sources: []metrics.Source{
+			{Name: "greenhouse", Status: "ok", Jobs: 120, FinishedAt: &sourceEarly},
+			{Name: "lever", Status: "failed", Jobs: 7, FinishedAt: &sourceLate},
+			{Name: "ashby", Status: "interrupted"},
+		},
 		AWSMonthUSD: nil, CeilingUSD: 10, AISpentUSD: 1.5, AIBudgetUSD: 3, ParseUnknownPct: 12.5,
-		UsersActive: 4, UserCap: &cap50, UsersWaitlist: 2, SignupBurstThreshold: 25,
+		UsersActive: 4, UserCap: &cap50, UsersWaitlist: 99, SignupBurstThreshold: 25, ReportsOpen: 3,
 	}, nil
 }
 
-func newRig(t *testing.T, minGroup int) *rig {
+// newRig builds the service with the small-group threshold k; configure may change the rest of its configuration.
+func newRig(t *testing.T, minGroup int, configure ...func(*usage.Config)) *rig {
 	t.Helper()
 
 	ctx := context.Background()
@@ -101,14 +113,20 @@ func newRig(t *testing.T, minGroup int) *rig {
 	}
 
 	rec := &recordingStore{Queries: store.New(pool)}
-	svc, err := usage.New(usage.Config{
+	cfg := usage.Config{
 		Store: rec, Overview: overview{calls: &rec.calls},
 		Excluded: func(context.Context) ([]string, error) {
 			return []string{adminEmail, testerEmail, adminEmail2, testerEmail2}, nil
 		},
 		MinGroup: func(context.Context) int { return minGroup },
 		Now:      func() time.Time { return now },
-	})
+	}
+
+	for _, c := range configure {
+		c(&cfg)
+	}
+
+	svc, err := usage.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +161,7 @@ func (r *rig) activeDay(t *testing.T, u uuid.UUID, day string, channels ...strin
 	}
 }
 
-func (r *rig) counter(t *testing.T, day, metric string, value int) {
+func (r *rig) counter(t *testing.T, day, metric string, value float64) {
 	t.Helper()
 	r.exec(t, "INSERT INTO metrics_daily (date, metric, value) VALUES ($1::date, $2, $3)", day, metric, value)
 }
@@ -291,8 +309,9 @@ func TestOperations_SeededFixture(t *testing.T) {
 
 	// Active days: Dec 10 {a}, Dec 11 {a, b}, Dec 16 {a}; previous range {a on Dec 4}. The admin's and the tester's
 	// days are left out. (The viewer's own sign-up is on Nov 1: before both ranges.)
-	want(t, "today.active_users", ptr(float64(got.Today.ActiveUsers)), 1)
-	want(t, "today.signups", ptr(float64(got.Today.Signups)), 1)
+	if got.Today.ActiveUsers != (usage.Cell{N: 1}) || got.Today.Signups != (usage.Cell{N: 1}) {
+		t.Errorf("today active_users %+v signups %+v, want 1 and 1 (k is 1)", got.Today.ActiveUsers, got.Today.Signups)
+	}
 
 	if got.Today.UniqueVisitors == nil || *got.Today.UniqueVisitors != 42 {
 		t.Errorf("today.unique_visitors = %v, want 42", got.Today.UniqueVisitors)
@@ -340,15 +359,15 @@ func TestOperations_SeededFixture(t *testing.T) {
 		t.Errorf("a day before the counter existed is %v, want null", *got.Requests.MCP.Points[0].Value)
 	}
 
-	// The unknown-term share has no history: today's point only.
+	// No snapshot has been written yet: the unknown-term share is today's live point only.
 	want(t, "unknown_term_pct.total", got.UnknownTermPct.Total, 12.5)
 
 	if got.UnknownTermPct.Points[6].Value == nil || got.UnknownTermPct.Points[5].Value != nil {
 		t.Errorf("unknown_term_pct points = %+v, want only today", got.UnknownTermPct.Points)
 	}
 
-	if got.SourcesLastRun.OK != 1 || got.SourcesLastRun.Failed != 1 ||
-		!slices.Equal(got.SourcesLastRun.NamesFailed, []string{"lever"}) {
+	if got.SourcesLastRun.OK != 1 || got.SourcesLastRun.Failed != 2 ||
+		!slices.Equal(got.SourcesLastRun.NamesFailed, []string{"lever", "ashby"}) {
 		t.Errorf("sources_last_run = %+v", got.SourcesLastRun)
 	}
 
@@ -357,8 +376,6 @@ func TestOperations_SeededFixture(t *testing.T) {
 		t.Errorf("spend/users = %+v %+v", got.Spend, got.Users)
 	}
 }
-
-func ptr[T any](v T) *T { return &v }
 
 // The range must be 7, 30 or 90: anything else is refused before an audit row is written.
 func TestOperations_RefusesAnyOtherRange(t *testing.T) {

@@ -2,6 +2,7 @@
   "title": "Resumen",
   "navLabel": "Administración",
   "navOverview": "Resumen",
+  "navUsage": "Uso",
   "navUsers": "Usuarios y lista de espera",
   "navSources": "Empresas y fuentes",
   "sources": {
@@ -494,6 +495,270 @@
         "exists": "Esta empresa ya está en la lista.",
         "hostSite": "Este ATS solo se puede agregar en el repositorio de datos.",
         "unavailable": "No se pudo hacer el cambio. Inténtalo de nuevo en unos minutos."
+      }
+    }
+  },
+  "usage": {
+    "title": "Uso",
+    "subtitle": "Solo totales, por día. Las cuentas de admin y de prueba no cuentan.",
+    "pct": "{value} %",
+    "range": {
+      "label": "Período",
+      "days": "{count} días"
+    },
+    "tabs": {
+      "label": "Uso",
+      "ops": "Operación",
+      "traffic": "Tráfico",
+      "product": "Producto"
+    },
+    "loading": "Cargando las cifras…",
+    "error": {
+      "heading": "No se pudieron cargar las cifras",
+      "body": "La solicitud falló ({code}). No se cambió nada. Inténtalo de nuevo y, si sigue fallando, revisa los registros de la API.",
+      "retry": "Intentar de nuevo"
+    },
+    "emptyNote": "Aún no hay datos. El servicio es nuevo, así que no hay un período anterior con el que comparar: los cambios muestran “—” hasta que lo haya.",
+    "noData": "Aún no hay datos. Las cifras empiezan tras el primer resumen diario.",
+    "generated": "Generado a las {time} · últimos {days} días · los cambios se comparan con los {days} días anteriores",
+    "generatedTraffic": "Generado a las {time} · últimos {days} días · los cambios se comparan con los {days} días anteriores · las visitas incluyen a los admins",
+    "change": {
+      "title": "Cambio respecto al período anterior",
+      "pct": "{value} %",
+      "pts": "{value} pp",
+      "none": "sin cambio"
+    },
+    "hidden": {
+      "chip": "menos de {k}",
+      "title": "Oculto para proteger la privacidad: menos de {k} personas",
+      "legend": "Toda cifra sobre menos de {k} personas se oculta, para que nadie pueda ser identificado.",
+      "daysLegend": "Los días con menos de {k} personas se dibujan sin barra.",
+      "figure": "Una cifra sobre menos de {k} personas"
+    },
+    "chart": {
+      "from": "hace {days} días",
+      "today": "Hoy",
+      "date": "Fecha",
+      "value": "Valor",
+      "api": "API",
+      "mcp": "MCP",
+      "none": "sin datos"
+    },
+    "ops": {
+      "banner": {
+        "title": {
+          "one": "{count} cosa requiere atención",
+          "other": "{count} cosas requieren atención"
+        },
+        "failed": "{name} falló en la última ejecución",
+        "aws": "El gasto de AWS está al {pct} de su límite",
+        "ai": "El gasto de IA está al {pct} de su límite",
+        "errorRate": "La tasa de errores del servidor es {rate}",
+        "burst": "Los registros de hoy superan el umbral de ráfaga"
+      },
+      "sources": {
+        "title": "Fuentes en la última ejecución de recolección",
+        "summary": "{date} · {ok} de {total} funcionaron bien",
+        "summaryFailed": "{date} · {ok} de {total} funcionaron bien · {failed} fallaron",
+        "noRun": "Aún no ha terminado ninguna ejecución",
+        "none": "No hay fuentes configuradas",
+        "jobs": {
+          "one": "{count} empleo",
+          "other": "{count} empleos"
+        },
+        "failed": "falló",
+        "okLabel": "funcionó bien",
+        "failedLabel": "falló"
+      },
+      "requests": {
+        "title": "Solicitudes a la API y a MCP por día",
+        "api": "API (sitio web)",
+        "mcp": "MCP (apps de IA)",
+        "count": "solicitudes",
+        "errorRate": "Tasa de errores",
+        "above": "Sobre el límite de {limit}",
+        "label": "Solicitudes por día, API y MCP",
+        "line": "solicitudes · tasa de errores {rate}"
+      },
+      "spend": {
+        "title": "Gasto de este mes",
+        "aws": "AWS",
+        "ai": "IA",
+        "amount": "{used} de {limit}",
+        "unavailable": "Aún no disponible",
+        "under": "Bajo el 80 % del límite",
+        "over": "Sobre el 80 % del límite · la IA se detiene en {limit}",
+        "overPause": "Sobre el 80 % del límite · el servicio se pausa cuando AWS e IA juntas llegan a {limit}",
+        "noPause": "Sin pausa automática",
+        "footer": "Acumulado del mes. Rojo sobre el 80 % de un límite."
+      },
+      "today": {
+        "title": "Hoy",
+        "since": "Desde la medianoche UTC ({time})",
+        "visitors": "Visitantes únicos",
+        "notCounted": "Aún sin contar",
+        "countedAt": "Se cuentan cuando corre el resumen diario a las {time} UTC",
+        "counted": "Se cuentan cuando corre el resumen diario",
+        "active": "Usuarios activos",
+        "activeNote": "usuarios con sesión que abrieron el sitio o una app de IA",
+        "signups": "Registros",
+        "burst": "Ráfaga: sobre el umbral de {threshold} al día",
+        "burstLimit": "Umbral de ráfaga: {threshold} al día"
+      },
+      "service": {
+        "title": "Servicio",
+        "subtitle": "Por día en el período elegido",
+        "jobs": "Empleos abiertos",
+        "closed": "{count} cerrados en este período · cerrados por día abajo",
+        "closedLabel": "Empleos cerrados por día",
+        "unknown": "Términos desconocidos",
+        "unknownNote": "del texto de empleos que el analizador no reconoció",
+        "unknownLabel": "Porcentaje de términos desconocidos por día",
+        "ai": "Rankings con IA",
+        "aiNote": "ejecuciones mensuales de IA · {count} respondieron “¿cuál es mejor?”",
+        "votesLabel": "Qué ranking es mejor: votos",
+        "aiBetter": "IA mejor {pct}",
+        "regularBetter": "Normal mejor {pct}",
+        "same": "Parecidos {pct}",
+        "aiLabel": "Rankings con IA por día",
+        "reviews": "Reseñas y reportes",
+        "reviewsNote": "reseñas del servicio · promedio {average} / 5",
+        "reviewsNoAverage": "reseñas del servicio",
+        "reportsNote": "reportes de empleos · {count} siguen abiertos",
+        "reviewsLabel": "Reseñas y reportes de empleos por día",
+        "users": "Usuarios",
+        "cap": "de un tope de {cap} usuarios",
+        "capLabel": "Usuarios frente al tope",
+        "waitlist": "Lista de espera",
+        "waitlistLabel": "Tamaño de la lista de espera por día"
+      }
+    },
+    "traffic": {
+      "noteTitle": "Aquí se incluyen los admins.",
+      "noteBody": "Una visita anónima no se distingue de la de un admin, así que estas visitas cuentan también las tuyas. Todas las demás cifras de esta página excluyen las cuentas de admin y de prueba.",
+      "visits": "Visitas",
+      "visitsNote": "al sitio público",
+      "visitsLabel": "Visitas por día",
+      "visitors": "Visitantes únicos",
+      "visitorsNote": "contados una vez al día por visitante",
+      "visitorsLabel": "Visitantes únicos por día",
+      "pages": {
+        "title": "Visitas por página",
+        "page": "Página",
+        "visits": "Visitas",
+        "change": "Cambio",
+        "share": "Parte",
+        "group": {
+          "landing": "Inicio",
+          "country": "Páginas de países",
+          "sources": "Fuentes",
+          "coverage": "Cobertura",
+          "faq": "Preguntas frecuentes",
+          "legal": "Legal",
+          "quality": "Calidad",
+          "how_it_works": "Cómo funciona",
+          "sign_in": "Iniciar sesión",
+          "other": "Otras"
+        }
+      },
+      "countries": {
+        "title": "Visitas por país del visitante",
+        "country": "País",
+        "other": {
+          "one": "Otros ({count} país)",
+          "other": "Otros ({count} países)"
+        }
+      },
+      "referrers": {
+        "title": "Visitas por sitio de origen",
+        "site": "Sitio (solo dominio)",
+        "other": "Otros",
+        "direct": "Sin origen (directo)"
+      }
+    },
+    "product": {
+      "funnel": {
+        "title": "Embudo de registro",
+        "subtitle": "todas las personas que se registraron en las semanas de abajo",
+        "signed_up": "Se registraron",
+        "onboarded": "Terminaron el onboarding",
+        "first_saved": "Guardaron un primer empleo",
+        "first_applied": "Postularon a un primer empleo",
+        "first_mcp": "Conectaron una app de IA",
+        "ofSignups": "{pct} de los registros",
+        "ofOnboarded": "{pct} de quienes terminaron",
+        "ofSaved": "{pct} de quienes guardaron",
+        "label": "Embudo de registro"
+      },
+      "weeks": {
+        "title": "Por semana de registro",
+        "week": "Semana de registro",
+        "signedUp": "Registros",
+        "onboarded": "Onboarding",
+        "saved": "Guardaron",
+        "applied": "Postularon",
+        "mcp": "Conectaron IA",
+        "weekOf": "Semana del {date}"
+      },
+      "retention": {
+        "title": "Retención por semana de registro",
+        "subtitle": "porcentaje activo de nuevo en cada semana tras el registro · — significa que esa semana aún no ha pasado",
+        "week": "Semana de registro",
+        "users": "Usuarios",
+        "w1": "Semana 1",
+        "w2": "Semana 2",
+        "w4": "Semana 4",
+        "w8": "Semana 8"
+      },
+      "screens": {
+        "title": "Vistas diarias por pantalla",
+        "screen": "Pantalla",
+        "perDay": "Por día",
+        "total": "Total",
+        "change": "Cambio",
+        "names": {
+          "today": "Hoy",
+          "job": "Detalle del empleo",
+          "applications": "Mis postulaciones",
+          "profile": "Perfil",
+          "connect": "Conecta tu IA",
+          "ai_run": "Ejecución mensual de IA",
+          "settings": "Ajustes",
+          "jobs": "Empleos",
+          "add_job": "Agregar un empleo",
+          "onboarding": "Onboarding",
+          "oauth_consent": "Consentimiento de IA",
+          "privacy": "Centro de privacidad"
+        }
+      },
+      "tools": {
+        "title": "Llamadas diarias por herramienta MCP",
+        "tool": "Herramienta"
+      },
+      "channels": {
+        "title": "Sitio web frente a app de IA",
+        "subtitle": "Una persona que usa ambos cuenta en cada canal",
+        "web": "Sitio web",
+        "mcp": "App de IA (MCP)",
+        "active": "usuarios activos",
+        "w4": "activos de nuevo en la semana 4",
+        "webFoot": "Usuarios con sesión en {host}",
+        "webFootNoHost": "Usuarios con sesión en el sitio web",
+        "mcpFoot": "Usuarios cuya app de IA llamó a una herramienta",
+        "webLabel": "Sitio web: usuarios activos por día",
+        "mcpLabel": "App de IA (MCP): usuarios activos por día"
+      },
+      "sourceValue": {
+        "title": "Valor de las fuentes",
+        "subtitle": "Empleos abiertos, guardados y postulados por fuente, para decidir cuáles conservar",
+        "source": "Fuente",
+        "open": "Abiertos",
+        "saved": "Guardados",
+        "applied": "Postulados",
+        "per100": "Postulados por 100 abiertos",
+        "sortedDesc": "{column}, de mayor a menor",
+        "sortedAsc": "{column}, de menor a mayor",
+        "sortBy": "Ordenar por {column}"
       }
     }
   }

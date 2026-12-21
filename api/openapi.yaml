@@ -169,7 +169,8 @@ components:
       required: [date, value]
       properties:
         date: { type: string, format: date }
-        value: { type: number, nullable: true, x-omitempty: false, description: Null when nothing was collected that day yet (a counter before its first day). }
+        value: { type: number, nullable: true, x-omitempty: false, description: Null when nothing was collected that day yet (a counter before its first day), or when `lt` is set. }
+        lt: { type: integer, minimum: 1, description: 'Set only on a count of people (daily active users): fewer than this many people were active that day, and `value` is null. A day with nothing collected has no `lt`.' }
     UsageSeries:
       type: object
       additionalProperties: false
@@ -186,6 +187,8 @@ components:
         total: { type: number, nullable: true, x-omitempty: false }
         previous_total: { type: number, nullable: true, x-omitempty: false }
         change: { type: number, nullable: true, x-omitempty: false }
+        total_lt: { type: integer, minimum: 1, description: 'Set only on a series of people when the total is hidden (it is under this many, or would let a hidden day be recovered by subtraction); `total` is then null, and so is `change`.' }
+        previous_total_lt: { type: integer, minimum: 1, description: 'Like `total_lt`, for `previous_total`.' }
     UsageCohortCell:
       description: 'A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.'
       oneOf:
@@ -248,10 +251,13 @@ components:
       additionalProperties: false
       description: >-
         The Operations tab. Totals only: no account, email or id. Accounts listed as admins or test accounts are left
-        out of every figure computed from account data. `unknown_term_pct` is today's value only: every earlier point is
-        null and its change is null. `ai_votes` are dated by the day the ranking was created, not the day it was voted.
+        out of every figure computed from account data. `unknown_term_pct` and `waitlist` are levels: today's point is live
+        and every earlier point comes from the daily snapshot (`ops:unknown_term_pct`, `ops:waitlist`) written by the
+        site-summary job, so days before the first snapshot are null. `ai_votes` are dated by the day the ranking was
+        created, not the day it was voted.
       required: [days, generated_at, sources_last_run, requests, spend, today, jobs_open, jobs_closed, unknown_term_pct,
-                 ai_runs, ai_votes, reviews, job_reports, users, signup_burst_threshold]
+                 ai_runs, ai_votes, reviews, job_reports, users, signup_burst_threshold, server_error_rate_threshold,
+                 reviews_average, job_reports_open, waitlist]
       properties:
         days: { type: integer, enum: [7, 30, 90] }
         generated_at: { type: string, format: date-time }
@@ -259,11 +265,24 @@ components:
           type: object
           additionalProperties: false
           description: Each source's last run; every outcome other than ok counts as failed.
-          required: [ok, failed, names_failed]
+          required: [ok, failed, names_failed, sources, run_finished_at]
           properties:
             ok: { type: integer, minimum: 0 }
             failed: { type: integer, minimum: 0 }
             names_failed: { type: array, items: { type: string } }
+            run_finished_at: { type: string, format: date-time, nullable: true, x-omitempty: false, description: The latest finish time among the sources' last runs; null when none has finished. }
+            sources:
+              type: array
+              description: Every configured source's last run.
+              items:
+                type: object
+                additionalProperties: false
+                required: [name, ok, open_jobs, finished_at]
+                properties:
+                  name: { type: string }
+                  ok: { type: boolean }
+                  open_jobs: { type: integer, minimum: 0 }
+                  finished_at: { type: string, format: date-time, nullable: true, x-omitempty: false }
         requests:
           type: object
           additionalProperties: false
@@ -287,11 +306,18 @@ components:
         today:
           type: object
           additionalProperties: false
-          required: [unique_visitors, active_users, signups]
+          required: [unique_visitors, active_users, signups, previous_unique_visitors, previous_active_users, previous_signups,
+                     summary_time_utc, signup_burst]
           properties:
-            unique_visitors: { type: integer, nullable: true, x-omitempty: false, description: Null until the site summary has run for today. }
-            active_users: { type: integer, minimum: 0 }
-            signups: { type: integer, minimum: 0 }
+            unique_visitors: { type: integer, nullable: true, x-omitempty: false, description: 'Anonymous site visitors, admins included (the one figure that does not leave them out). Null until the site summary has run for today.' }
+            active_users: { $ref: '#/components/schemas/UsageCohortCell' }
+            # signups and previous_signups are always exact counts, never {lt: k} (Q6 b exception).
+            signups: { $ref: '#/components/schemas/UsageCohortCell' }
+            signup_burst: { type: boolean, description: 'True when today''s sign-ups (the exact count, not the cell) are above `signup_burst_threshold`; 0 means no warning.' }
+            previous_unique_visitors: { type: integer, nullable: true, x-omitempty: false, description: Yesterday's value; null when yesterday has no data. }
+            previous_active_users: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false, description: Yesterday's value; null when yesterday has no data. }
+            previous_signups: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false, description: Yesterday's value; null when yesterday has no data. }
+            summary_time_utc: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', nullable: true, x-omitempty: false, description: 'HH:MM UTC when the daily site summary runs, from configuration; null when it is not a plain daily schedule.' }
         jobs_open: { $ref: '#/components/schemas/UsageSeries' }
         jobs_closed: { $ref: '#/components/schemas/UsageSeries' }
         unknown_term_pct: { $ref: '#/components/schemas/UsageSeries' }
@@ -315,6 +341,10 @@ components:
             cap: { type: integer, nullable: true, x-omitempty: false }
             waitlist: { type: integer, minimum: 0 }
         signup_burst_threshold: { type: integer, minimum: 0 }
+        server_error_rate_threshold: { type: number, nullable: true, x-omitempty: false, description: 'admin.server_error_rate_percent; null when 0 or absent (no warning).' }
+        reviews_average: { type: number, nullable: true, x-omitempty: false, description: Mean stars (1 to 5) of the service reviews in the range; null when there are none. }
+        job_reports_open: { type: integer, minimum: 0, description: Job reports not resolved now. }
+        waitlist: { $ref: '#/components/schemas/UsageSeries' }
     UsageTraffic:
       type: object
       additionalProperties: false
@@ -342,19 +372,21 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [country, visits]
+            required: [country, visits, previous]
             properties:
               country: { type: string, description: Two-letter country code from the edge. }
               visits: { type: integer, minimum: 0 }
+              previous: { type: integer, nullable: true, x-omitempty: false }
         by_referrer:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [host, visits]
+            required: [host, visits, previous]
             properties:
               host: { type: string, description: A registrable host, or `other` for the rest. }
               visits: { type: integer, minimum: 0 }
+              previous: { type: integer, nullable: true, x-omitempty: false }
         api_requests: { $ref: '#/components/schemas/UsageSeries' }
         mcp_requests: { $ref: '#/components/schemas/UsageSeries' }
     UsageFunnelWeek:
@@ -383,6 +415,26 @@ components:
         w2: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false }
         w4: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false }
         w8: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false }
+    UsageChannel:
+      type: object
+      additionalProperties: false
+      description: >-
+        One channel's people over the range. `retention_w4` covers the sign-up weeks in the range whose week 4 has ended
+        for the whole cohort (`size` people, `active` of them active on this channel in week 4); null when no week has.
+        `previous_active_users` is null when the previous range starts before the channel split began.
+      required: [active_users, previous_active_users, retention_w4]
+      properties:
+        active_users: { $ref: '#/components/schemas/UsageCohortCell' }
+        previous_active_users: { allOf: [{ $ref: '#/components/schemas/UsageCohortCell' }], nullable: true, x-omitempty: false }
+        retention_w4:
+          type: object
+          nullable: true
+          x-omitempty: false
+          additionalProperties: false
+          required: [size, active]
+          properties:
+            size: { $ref: '#/components/schemas/UsageCohortCell' }
+            active: { $ref: '#/components/schemas/UsageCohortCell' }
     UsageProduct:
       type: object
       additionalProperties: false
@@ -390,10 +442,29 @@ components:
         The Product tab: funnel and retention by sign-up week, daily active users by channel, use per screen and MCP
         tool, and source value. Totals only; admin and test accounts are left out. Days before the channel split began
         are null in `dau.web` and `dau.mcp`.
-      required: [days, generated_at, funnel, retention, dau, retention_by_channel, screens, tools, source_value]
+      required: [days, generated_at, funnel, retention, dau, retention_by_channel, screens, tools, source_value,
+                 funnel_totals, channels]
       properties:
         days: { type: integer, enum: [7, 30, 90] }
         generated_at: { type: string, format: date-time }
+        funnel_totals:
+          type: object
+          additionalProperties: false
+          description: Distinct people who signed up in the weeks `funnel[]` shows (from its first week_start to today, so the range's partial first week is not counted) and reached each step; each count is a cohort cell.
+          required: [signed_up, onboarded, first_saved, first_applied, first_mcp]
+          properties:
+            signed_up: { $ref: '#/components/schemas/UsageCohortCell' }
+            onboarded: { $ref: '#/components/schemas/UsageCohortCell' }
+            first_saved: { $ref: '#/components/schemas/UsageCohortCell' }
+            first_applied: { $ref: '#/components/schemas/UsageCohortCell' }
+            first_mcp: { $ref: '#/components/schemas/UsageCohortCell' }
+        channels:
+          type: object
+          additionalProperties: false
+          required: [web, mcp]
+          properties:
+            web: { $ref: '#/components/schemas/UsageChannel' }
+            mcp: { $ref: '#/components/schemas/UsageChannel' }
         funnel:
           type: array
           items: { $ref: '#/components/schemas/UsageFunnelWeek' }
@@ -420,21 +491,29 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [screen, views, previous]
+            required: [screen, views, previous, points]
             properties:
               screen: { type: string }
               views: { type: integer, minimum: 0 }
               previous: { type: integer, nullable: true, x-omitempty: false }
+              points:
+                type: array
+                description: Views per UTC day over the range, oldest first; null before the counters began. A plain count, never a cohort cell.
+                items: { $ref: '#/components/schemas/UsagePoint' }
         tools:
           type: array
           items:
             type: object
             additionalProperties: false
-            required: [tool, calls, previous]
+            required: [tool, calls, previous, points]
             properties:
               tool: { type: string }
               calls: { type: integer, minimum: 0 }
               previous: { type: integer, nullable: true, x-omitempty: false }
+              points:
+                type: array
+                description: Calls per UTC day over the range, oldest first; null before the counters began. A plain count, never a cohort cell.
+                items: { $ref: '#/components/schemas/UsagePoint' }
         source_value:
           type: array
           description: >-
@@ -469,7 +548,7 @@ components:
       additionalProperties: false
       required: [generated_at, status, pause, jobs, users, weekly_active, ai_budget, aws_spend, service_rating,
                  job_reports, parse_unknown_pct, review_queue, sources, cost_by_day, usage_by_day, signups_today,
-                 signup_burst_threshold]
+                 signup_burst_threshold, signup_burst]
       properties:
         generated_at: { type: string, format: date-time }
         pause:
@@ -487,7 +566,10 @@ components:
               description: The open cost-ceiling trip, or null when there is none.
               x-go-type: '*CostCeilingTrip'   # generated objects are never pointers, and null must stay null
               allOf: [{ $ref: '#/components/schemas/CostCeilingTrip' }]
-        signups_today: { type: integer, minimum: 0, description: Accounts created today (UTC), deleted ones left out. }
+        # Accounts created today (UTC), deleted ones left out.
+        # Always an exact count, never {lt: k}: part of the Q6 b exception; the type is a cell only to keep the contract.
+        signups_today: { $ref: '#/components/schemas/UsageCohortCell' }
+        signup_burst: { type: boolean, description: 'True when the exact count of accounts created today is above `signup_burst_threshold` (0 means no warning).' }
         signup_burst_threshold:
           type: integer
           minimum: 0
@@ -513,12 +595,11 @@ components:
           additionalProperties: false
           required: [total, web, mcp]
           properties:
-            total:
-              type: integer
-              minimum: 0
-              description: Distinct people active on either channel in 7 days (not web + mcp).
-            web: { type: integer, minimum: 0 }
-            mcp: { type: integer, minimum: 0 }
+            # total: distinct people active on either channel in 7 days (not web + mcp); {lt: k} when fewer than k,
+            # or when it would pin a hidden channel count.
+            total: { $ref: '#/components/schemas/UsageCohortCell' }
+            web: { $ref: '#/components/schemas/UsageCohortCell' }
+            mcp: { $ref: '#/components/schemas/UsageCohortCell' }
         ai_budget:
           type: object
           additionalProperties: false

@@ -16,6 +16,7 @@ import (
 
 	"github.com/JorgeBoscan/techlatam/internal/aibudget"
 	"github.com/JorgeBoscan/techlatam/internal/ceiling"
+	"github.com/JorgeBoscan/techlatam/internal/kcut"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -80,6 +81,8 @@ type Config struct {
 	// SignupBurst is the sign-ups-a-day threshold of the overview's warning from the active settings; nil, or 0,
 	// means no warning.
 	SignupBurst func(ctx context.Context) int
+	// MinGroup is the fewest people a figure of people may show (metrics_min_group); nil, or under 1, means 5.
+	MinGroup func(ctx context.Context) int
 	// Sites gives the active settings' job sites by key, for each source's enabled flag and note; nil, or a nil
 	// result (no active set, or it cannot be read), means every source is shown as enabled.
 	Sites func(ctx context.Context) map[string]settings.SiteState
@@ -135,9 +138,9 @@ type Overview struct {
 	UsersActive       int
 	UserCap           *int
 	UsersWaitlist     int
-	WeeklyTotal       int // distinct people active on either channel
-	WeeklyWeb         int
-	WeeklyMCP         int
+	WeeklyTotal       kcut.Cell // distinct people active on either channel; the three are cut by the small-group rule
+	WeeklyWeb         kcut.Cell
+	WeeklyMCP         kcut.Cell
 	AISpentUSD        float64
 	AIBudgetUSD       float64
 	AWSMonthUSD       *float64
@@ -151,8 +154,12 @@ type Overview struct {
 	ReviewQueue       int
 	Sources           []Source
 	Days              []Day // thirty, oldest first
-	// SignupsToday is the accounts created today (UTC); SignupBurstThreshold the setting that makes it a warning.
-	SignupsToday, SignupBurstThreshold int
+	// SignupsToday is the accounts created today (UTC), always exact (never {lt: k}; it keeps the cell type for the
+	// contract). SignupBurstThreshold is the setting that makes it a warning, and SignupBurst says whether the count is
+	// above it.
+	SignupsToday         kcut.Cell
+	SignupBurst          bool
+	SignupBurstThreshold int
 }
 
 // New builds a Service.
@@ -277,16 +284,42 @@ func (s *Service) counts(ctx context.Context, o *Overview) error {
 
 	o.JobsOpen, o.JobsClosedToday = int(jobs.OpenJobs), int(jobs.ClosedToday)
 	o.UsersActive, o.UsersWaitlist = int(users.ActiveUsers), int(users.WaitlistUsers)
-	o.WeeklyTotal, o.WeeklyWeb, o.WeeklyMCP = int(weekly.TotalUsers), int(weekly.WebUsers), int(weekly.McpUsers)
+	o.WeeklyTotal, o.WeeklyWeb, o.WeeklyMCP = s.weeklyCells(ctx, int(weekly.TotalUsers), int(weekly.WebUsers),
+		int(weekly.McpUsers))
 
 	signups, err := s.cfg.Store.CountSignupsToday(ctx)
 	if err != nil {
 		return err
 	}
 
-	o.SignupsToday = int(signups)
+	o.SignupsToday = kcut.Cell{N: int(signups)} // exact, like the Users page: the Q6 b exception
+	o.SignupBurst = o.SignupBurstThreshold > 0 && int(signups) > o.SignupBurstThreshold
 
 	return nil
+}
+
+// minGroup is the small-group threshold of the active settings.
+func (s *Service) minGroup(ctx context.Context) int {
+	if s.cfg.MinGroup != nil {
+		if k := s.cfg.MinGroup(ctx); k >= 1 {
+			return k
+		}
+	}
+
+	return kcut.DefaultMinGroup
+}
+
+// weeklyCells cuts the weekly active people: the either-channel count is hidden too when it would pin a hidden channel
+// count (kcut.UnionPinned).
+func (s *Service) weeklyCells(ctx context.Context, total, web, mcp int) (t, w, m kcut.Cell) {
+	k := s.minGroup(ctx)
+	t, w, m = kcut.Of(total, k), kcut.Of(web, k), kcut.Of(mcp, k)
+
+	if kcut.UnionPinned(total, web, mcp, k) {
+		t = kcut.Hidden(k)
+	}
+
+	return t, w, m
 }
 
 func (s *Service) budget(ctx context.Context, o *Overview) error {
@@ -334,12 +367,14 @@ func (s *Service) quality(ctx context.Context, o *Overview) error {
 	}
 
 	o.ReviewQueue = int(queue)
-	o.ParseUnknownPct = unknownPct(parse)
+	o.ParseUnknownPct = UnknownPct(parse)
 
 	return nil
 }
 
-func unknownPct(p store.AdminParseUnknownRow) float64 {
+// UnknownPct is the share of unknown values among the parsed jobs' required features, in percent to one decimal; 0
+// when no job has been parsed. The daily snapshot (internal/usage) uses it so it agrees with the overview.
+func UnknownPct(p store.AdminParseUnknownRow) float64 {
 	if p.ParsedJobs == 0 {
 		return 0
 	}

@@ -1,0 +1,24 @@
+/* The loading skeleton's pulse (AdminUsage.dc.html `.tu-skel`): 1.4 s, still under prefers-reduced-motion. */
+@keyframes pulse {
+  0% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.55;
+  }
+}
+
+.skeleton {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

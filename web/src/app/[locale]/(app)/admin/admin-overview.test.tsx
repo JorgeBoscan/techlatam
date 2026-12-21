@@ -157,19 +157,28 @@ describe("AdminOverview, loaded", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Usage" })).toBeTruthy();
   });
 
-  it("links only to pages that exist (Overview, Users and waitlist, Companies and sources, Job reports, Service reviews), with Overview as the current one", async () => {
+  it("links only to pages that exist (Overview, Usage second, Users and waitlist, Companies and sources, Job reports, Service reviews), with Overview as the current one", async () => {
     renderOverview();
     await loaded();
     const nav = screen.getByRole("navigation", { name: "Admin" });
     const links = within(nav).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toStrictEqual([
       "/en/admin",
+      "/en/admin/usage",
       "/en/admin/users",
       "/en/admin/sources",
       "/en/admin/reports",
       "/en/admin/reviews",
     ]);
-    expect(links.map((link) => link.getAttribute("aria-current"))).toStrictEqual(["page", null, null, null, null]);
+    expect(links.map((link) => link.getAttribute("aria-current"))).toStrictEqual([
+      "page",
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(within(nav).getAllByRole("link")[1]?.textContent).toBe("Usage");
     for (const link of screen.getAllByRole("link")) {
       expect(link.getAttribute("href")).not.toMatch(/\/admin\/(companies|review|audit)\b/);
     }
@@ -351,11 +360,18 @@ describe("AdminOverview, who may see it", () => {
 });
 
 /** The overview with today's sign-ups and the burst threshold set to the given figures. */
-async function overviewWith(signupsToday: number, threshold: number) {
+async function overviewWith(signupsToday: number | { lt: number }, threshold: number, burst?: boolean) {
   const real = apiClient.request.bind(apiClient) as unknown as (...a: unknown[]) => Promise<unknown>;
+  // The server decides the flag from the exact count; a hidden count has no number to compare, so a test sets it.
+  const exact = typeof signupsToday === "number" ? signupsToday : 0;
   vi.spyOn(apiClient, "request").mockImplementation((path: string, ...rest: unknown[]) =>
     path === "/v1/admin/metrics"
-      ? Promise.resolve({ ...loadedMetrics, signups_today: signupsToday, signup_burst_threshold: threshold })
+      ? Promise.resolve({
+          ...loadedMetrics,
+          signups_today: signupsToday,
+          signup_burst_threshold: threshold,
+          signup_burst: burst ?? (threshold > 0 && exact > threshold),
+        })
       : real(path, ...rest),
   );
   renderOverview();
@@ -381,8 +397,45 @@ describe("AdminOverview, sign-up burst warning", () => {
     );
   });
 
+  it("shows a hidden count as <k, and warns when the server says the exact count is above the threshold", async () => {
+    await overviewWith({ lt: 5 }, 2, true);
+    expect(within(screen.getByTestId("signup-burst")).getByText(/<5 accounts were created today/)).toBeTruthy();
+  });
+
   it("is off when the threshold is 0, however many sign-ups there are", async () => {
     await overviewWith(500, 0);
     expect(screen.queryByTestId("signup-burst")).toBeNull();
+  });
+});
+
+describe("AdminOverview, weekly active people under k", () => {
+  it("draws the chip for a hidden total and for both channel counts under it, never a number", async () => {
+    window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "hidden-weekly");
+    renderOverview();
+    await loaded();
+    const card = tile("Weekly active");
+    const chips = within(card).getAllByTitle("Hidden to protect privacy: fewer than 5 people");
+    expect(chips).toHaveLength(3); // an any-channel count under k hides the channel counts under it
+    for (const chip of chips) expect(chip.textContent).toBe("fewer than 5");
+    expect(card.textContent).not.toContain("MCP 61");
+    expect(card.textContent).not.toMatch(/<5/);
+    // The headline (the number's place) is the chip, not a number.
+    expect(within(within(card).getByTestId("tile-value")).getByText("fewer than 5")).toBeTruthy();
+    // "· MCP N" is one unbreakable run, so the dot never ends a line.
+    expect(within(card).getByText(/MCP/).closest("span")?.className).toContain("whitespace-nowrap");
+    // Q10: the legend line repeats under the tile row that shows a chip, and is absent when nothing is hidden.
+    expect(
+      screen.getByText("Any figure about fewer than 5 people is hidden, so no one can be singled out."),
+    ).toBeTruthy();
+  });
+
+  it("keeps the numbers when nothing is hidden", async () => {
+    renderOverview();
+    await loaded();
+    const card = tile("Weekly active");
+    expect(within(card).queryByTitle(/Hidden to protect privacy/)).toBeNull();
+    expect(within(card).getByTestId("tile-value").textContent).toBe("120");
+    expect(card.textContent).toContain("web 96 · MCP 61");
+    expect(screen.queryByText(/Any figure about fewer than/)).toBeNull();
   });
 });

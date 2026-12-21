@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/kcut"
 	"github.com/JorgeBoscan/techlatam/internal/metrics"
 )
 
@@ -66,17 +67,32 @@ func adminMetricsBody(o metrics.Overview) AdminMetrics {
 
 	b.Jobs.Open, b.Jobs.ClosedToday = o.JobsOpen, o.JobsClosedToday
 	b.Users.Active, b.Users.Cap, b.Users.Waitlist = o.UsersActive, o.UserCap, o.UsersWaitlist
-	b.WeeklyActive.Total, b.WeeklyActive.Web, b.WeeklyActive.Mcp = o.WeeklyTotal, o.WeeklyWeb, o.WeeklyMCP
+	b.WeeklyActive.Total, b.WeeklyActive.Web = cohortCell(o.WeeklyTotal), cohortCell(o.WeeklyWeb)
+	b.WeeklyActive.Mcp = cohortCell(o.WeeklyMCP)
 	b.AiBudget.SpentUsd, b.AiBudget.BudgetUsd = o.AISpentUSD, o.AIBudgetUSD
 	b.AwsSpend.MonthUsd, b.AwsSpend.CeilingUsd, b.AwsSpend.AlertUsd = o.AWSMonthUSD, o.CeilingUSD, o.AlertUSD
 	b.ServiceRating.Average, b.ServiceRating.Reviews = o.RatingAverage, o.Reviews
 	b.JobReports.Open, b.JobReports.OldestDays = o.ReportsOpen, o.ReportsOldestDays
 	b.ParseUnknownPct, b.ReviewQueue = o.ParseUnknownPct, o.ReviewQueue
-	b.SignupsToday, b.SignupBurstThreshold = o.SignupsToday, o.SignupBurstThreshold
+	b.SignupsToday, b.SignupBurst, b.SignupBurstThreshold = cohortCell(o.SignupsToday), o.SignupBurst,
+		o.SignupBurstThreshold
 	b.Sources = sourcesBody(o.Sources)
 	b.CostByDay, b.UsageByDay = seriesBody(o.Days)
 
 	return b
+}
+
+// cohortCell is a count of people as the contract's cell: the number, or {lt: k} when it is under the threshold.
+func cohortCell(c kcut.Cell) UsageCohortCell {
+	var out UsageCohortCell
+
+	if c.Lt > 0 {
+		_ = out.FromUsageCohortCell1(UsageCohortCell1{Lt: c.Lt}) // marshalling a struct of one integer cannot fail
+	} else {
+		_ = out.FromUsageCohortCell0(c.N) // nor can an integer
+	}
+
+	return out
 }
 
 func sourcesBody(in []metrics.Source) []AdminSourceRun {

@@ -258,7 +258,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 ### F15. Product metrics (privacy-friendly)
 - Sign-ups, waitlist, weekly active users (web and MCP), tool usage, jobs saved and applied, apply kits opened, reports, AI rankings and votes.
 - Counted in our own database; **no third-party trackers or analytics cookies.**
-- **Operations dashboard in the admin area (requested 2026-12-11; part 1, the data and the admin endpoints `/v1/admin/usage/*`, is built in v1-24; part 2, the page, is pending):** admin pages that show how the service runs and how it is used. Every figure is per day over a chosen range (7, 30 or 90 days), with a chart and its change against the previous period of the same length (e.g. ▲12 %). Admins see totals only, never one person's activity. Admin and test accounts are left out of every figure.
+- **Operations dashboard in the admin area (requested 2026-12-11; part 1, the data and the admin endpoints `/v1/admin/usage/*`, is built in v1-24; part 2, the page, is built in v1-47):** admin pages that show how the service runs and how it is used. Every figure is per day over a chosen range (7, 30 or 90 days), with a chart and its change against the previous period of the same length (e.g. ▲12 %). Admins see totals only, never one person's activity. Admin and test accounts are left out of every figure. A count of people (a day's active users, the weekly active people; sign-up counts and account stocks are exact) under the small-group threshold `metrics_min_group` is shown as "fewer than k", never as a number.
   - **Operations tab** (7 days by default):
     - **at the top:**
       - source status (sources that ran fine and that failed in the last collection run);
@@ -271,7 +271,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
       - AI runs and votes;
       - reviews and job reports;
       - user cap and waitlist;
-    - **shown in red:** a failed source, spend above 80 % of a limit, a high error rate, or a sign-up burst. There are no email alerts.
+    - **shown in red:** a failed source, spend above 80 % of a limit, a high error rate, or a sign-up burst. There are no email alerts. The error rate is server errors (5xx) as a share of API and MCP requests over the chosen range, red above the setting `admin.server_error_rate_percent` (0 or absent: no warning). The waitlist and the unknown-term share keep a history from the daily snapshots the site-summary job writes from 1.18.0 on, never back-filled: earlier days show no value.
   - **Traffic tab** (30 days by default):
     - **at the top:** visits and unique visitors to the public site;
     - **below:**

@@ -1,11 +1,13 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { t, tPlural } from "@/i18n/dictionaries";
 import { formatNumber } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import type { AdminMetrics } from "@/lib/queries/admin";
 
-import { Row, Tile } from "./admin-card";
+import { CARD, Row, Tile } from "./admin-card";
+import { findHiddenK } from "./usage/usage-model";
+import { CellValue, HiddenLegend } from "./usage/usage-parts";
 
 export function money(locale: Locale, amount: number, fraction: number): string {
   const value = formatNumber(locale, amount, { minimumFractionDigits: fraction, maximumFractionDigits: 2 });
@@ -33,27 +35,68 @@ function usersTile(locale: Locale, users: AdminMetrics["users"]): ReactElement {
   return <Tile label={t(locale, "admin", "tiles.users")} value={formatNumber(locale, users.active)} note={note} />;
 }
 
+const WEB = "\u0000web";
+const MCP = "\u0000mcp";
+
+/**
+ * The Weekly active tile. The three counts are people, so each can be hidden (fewer than k): the Usage page's
+ * "fewer than k" chip stands in the number's place, in the headline and in the "web · MCP" line. Same markup as `Tile`
+ * (its value and note are text only, so this one is drawn here).
+ */
+function WeeklyTile({
+  locale,
+  weekly,
+}: {
+  readonly locale: Locale;
+  readonly weekly: AdminMetrics["weekly_active"];
+}): ReactElement {
+  // "· MCP N" stays on one line, so the dot is never left at the end of one.
+  const note: ReactNode[] = t(locale, "admin", "weeklyNote", { web: WEB, mcp: MCP })
+    .split(new RegExp(`(${WEB}|${MCP})`))
+    .reduce<ReactNode[]>((nodes, part, i) => {
+      if (part === WEB) return [...nodes, <CellValue key={i} locale={locale} cell={weekly.web} />];
+      if (part !== MCP) return [...nodes, part];
+      const dot = nodes.pop();
+      return [
+        ...nodes,
+        <span key={i} className="whitespace-nowrap">
+          {dot}
+          <CellValue locale={locale} cell={weekly.mcp} />
+        </span>,
+      ];
+    }, []);
+  return (
+    <div data-tile className={`${CARD} min-w-0 flex-[1_1_200px]`}>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[12px] leading-[15px] font-bold tracking-[0.08em] text-accent-text uppercase">
+          {t(locale, "admin", "tiles.weekly")}
+        </span>
+        <span data-testid="tile-value" className="font-display text-[28px] leading-[36px] font-bold text-text">
+          <CellValue locale={locale} cell={weekly.total} />
+        </span>
+        <p className="m-0 text-[13px] leading-[1.6] text-muted">{note}</p>
+      </div>
+    </div>
+  );
+}
+
 /** The first row of the render: AWS spend, AI budget, Active users, Weekly active. */
 export function TopTiles({ locale, data }: { readonly locale: Locale; readonly data: AdminMetrics }): ReactElement {
-  const weekly = data.weekly_active;
+  const k = findHiddenK(data.weekly_active);
   return (
-    <Row gap={3}>
-      {awsTile(locale, data.aws_spend)}
-      <Tile
-        label={t(locale, "admin", "tiles.ai")}
-        value={money(locale, data.ai_budget.spent_usd, 2)}
-        note={t(locale, "admin", "aiNote", { budget: formatNumber(locale, data.ai_budget.budget_usd) })}
-      />
-      {usersTile(locale, data.users)}
-      <Tile
-        label={t(locale, "admin", "tiles.weekly")}
-        value={formatNumber(locale, weekly.total)}
-        note={t(locale, "admin", "weeklyNote", {
-          web: formatNumber(locale, weekly.web),
-          mcp: formatNumber(locale, weekly.mcp),
-        })}
-      />
-    </Row>
+    <>
+      <Row gap={3}>
+        {awsTile(locale, data.aws_spend)}
+        <Tile
+          label={t(locale, "admin", "tiles.ai")}
+          value={money(locale, data.ai_budget.spent_usd, 2)}
+          note={t(locale, "admin", "aiNote", { budget: formatNumber(locale, data.ai_budget.budget_usd) })}
+        />
+        {usersTile(locale, data.users)}
+        <WeeklyTile locale={locale} weekly={data.weekly_active} />
+      </Row>
+      {k !== undefined && <HiddenLegend locale={locale} k={k} />}
+    </>
   );
 }
 

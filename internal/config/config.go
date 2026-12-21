@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/url"
 	"os"
@@ -74,6 +75,7 @@ const (
 	keyAIRankFunction     = "AIRANK_FUNCTION_NAME"
 	keyTailoringsPerMonth = "TAILORINGS_PER_MONTH"
 	keyIngestFunction     = "INGEST_FUNCTION_NAME"
+	keySiteSummary        = "SITE_SUMMARY_SCHEDULE"
 	defaultAICallTimeout  = 12
 	defaultAIRankTimeout  = 45
 	maxAITimeoutSeconds   = 100
@@ -175,6 +177,10 @@ var (
 // value, because this text ends up in the URL the API fetches signing keys from.
 // lambdaFunctionName is a Lambda function name (or a qualified one); a format, not a secret.
 var lambdaFunctionName = regexp.MustCompile(`^[A-Za-z0-9_:.-]{1,200}$`)
+
+// scheduleExpression is an EventBridge schedule expression, cron(...) or rate(...): letters, digits and the cron
+// punctuation; a format, not a secret.
+var scheduleExpression = regexp.MustCompile(`^[A-Za-z0-9 (),*?/#L-]{1,100}$`)
 
 var (
 	cognitoPoolIDPattern   = regexp.MustCompile(`^[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+$`)
@@ -281,6 +287,22 @@ var settings = []setting{
 		keyAIRankFunction,
 		false,
 		func(v *validator, c *Config, k string) { c.AIRankFunctionName = v.pattern(k, lambdaFunctionName) },
+	},
+	// The daily site-summary job's schedule expression, so the Usage page can say when it runs (v1-47). Terraform sets
+	// it from the variable that schedules that job; empty means unknown and the page shows no time.
+	{
+		keySiteSummary,
+		false,
+		func(v *validator, c *Config, k string) {
+			// Cosmetic: a value that is no schedule expression gives no time on the page and a warning, and never stops
+			// the API from starting.
+			raw := v.value(k)
+			if scheduleExpression.MatchString(raw) {
+				c.SiteSummarySchedule = raw
+			} else if raw != "" {
+				slog.Warn(k + " is not a schedule expression: the Usage page shows no summary time")
+			}
+		},
 	},
 	// The ingest Lambda the API invokes for an admin's one-source re-run (AGENTS.md exception 7); empty runs the re-run
 	// in the API process (local).
@@ -513,6 +535,8 @@ type Config struct {
 	CostCeilingUSD, CostAlertUSD float64
 	// IngestTimeout is the ingest run's own time limit (INGEST_TIMEOUT_SECONDS); zero when unset.
 	IngestTimeout time.Duration
+	// SiteSummarySchedule is the site-summary job's schedule expression (SITE_SUMMARY_SCHEDULE); empty when unset.
+	SiteSummarySchedule string
 	// IngestFunctionName is the ingest Lambda the API invokes to re-run one source (INGEST_FUNCTION_NAME); empty runs
 	// the re-run in the API process (local).
 	IngestFunctionName string

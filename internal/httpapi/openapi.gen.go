@@ -1776,11 +1776,14 @@ type AdminMetrics struct {
 		Reviews int      `json:"reviews"`
 	} `json:"service_rating"`
 
+	// SignupBurst True when the exact count of accounts created today is above `signup_burst_threshold` (0 means no warning).
+	SignupBurst bool `json:"signup_burst"`
+
 	// SignupBurstThreshold The `admin.signup_burst_per_day` setting; the overview warns when signups_today is above it. 0 means no warning.
 	SignupBurstThreshold int `json:"signup_burst_threshold"`
 
-	// SignupsToday Accounts created today (UTC)
-	SignupsToday int                `json:"signups_today"`
+	// SignupsToday A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	SignupsToday UsageCohortCell    `json:"signups_today"`
 	Sources      []AdminSourceRun   `json:"sources"`
 	Status       AdminMetricsStatus `json:"status"`
 
@@ -1794,11 +1797,14 @@ type AdminMetrics struct {
 		Waitlist int  `json:"waitlist"`
 	} `json:"users"`
 	WeeklyActive struct {
-		Mcp int `json:"mcp"`
+		// Mcp A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Mcp UsageCohortCell `json:"mcp"`
 
-		// Total Distinct people active on either channel in 7 days (not web + mcp).
-		Total int `json:"total"`
-		Web   int `json:"web"`
+		// Total A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Total UsageCohortCell `json:"total"`
+
+		// Web A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Web UsageCohortCell `json:"web"`
 	} `json:"weekly_active"`
 }
 
@@ -2654,6 +2660,20 @@ type TailoringState struct {
 	HasCvContent bool `json:"has_cv_content"`
 }
 
+// UsageChannel One channel's people over the range. `retention_w4` covers the sign-up weeks in the range whose week 4 has ended for the whole cohort (`size` people, `active` of them active on this channel in week 4); null when no week has. `previous_active_users` is null when the previous range starts before the channel split began.
+type UsageChannel struct {
+	// ActiveUsers A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	ActiveUsers         UsageCohortCell `json:"active_users"`
+	PreviousActiveUsers UsageCohortCell `json:"previous_active_users"`
+	RetentionW4         struct {
+		// Active A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Active UsageCohortCell `json:"active"`
+
+		// Size A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Size UsageCohortCell `json:"size"`
+	} `json:"retention_w4"`
+}
+
 // UsageCohortCell A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
 type UsageCohortCell struct {
 	union json.RawMessage
@@ -2688,7 +2708,7 @@ type UsageFunnelWeek struct {
 	WeekStart openapi_types.Date `json:"week_start"`
 }
 
-// UsageOperations The Operations tab. Totals only: no account, email or id. Accounts listed as admins or test accounts are left out of every figure computed from account data. `unknown_term_pct` is today's value only: every earlier point is null and its change is null. `ai_votes` are dated by the day the ranking was created, not the day it was voted.
+// UsageOperations The Operations tab. Totals only: no account, email or id. Accounts listed as admins or test accounts are left out of every figure computed from account data. `unknown_term_pct` and `waitlist` are levels: today's point is live and every earlier point comes from the daily snapshot (`ops:unknown_term_pct`, `ops:waitlist`) written by the site-summary job, so days before the first snapshot are null. `ai_votes` are dated by the day the ranking was created, not the day it was voted.
 type UsageOperations struct {
 	// AiRuns One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
 	AiRuns  UsageSeries `json:"ai_runs"`
@@ -2707,6 +2727,9 @@ type UsageOperations struct {
 
 	// JobReports One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
 	JobReports UsageSeries `json:"job_reports"`
+
+	// JobReportsOpen Job reports not resolved now.
+	JobReportsOpen int `json:"job_reports_open"`
 
 	// JobsClosed One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
 	JobsClosed UsageSeries `json:"jobs_closed"`
@@ -2734,14 +2757,31 @@ type UsageOperations struct {
 	} `json:"requests"`
 
 	// Reviews One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
-	Reviews              UsageSeries `json:"reviews"`
-	SignupBurstThreshold int         `json:"signup_burst_threshold"`
+	Reviews UsageSeries `json:"reviews"`
+
+	// ReviewsAverage Mean stars (1 to 5) of the service reviews in the range; null when there are none.
+	ReviewsAverage float32 `json:"reviews_average"`
+
+	// ServerErrorRateThreshold admin.server_error_rate_percent; null when 0 or absent (no warning).
+	ServerErrorRateThreshold float32 `json:"server_error_rate_threshold"`
+	SignupBurstThreshold     int     `json:"signup_burst_threshold"`
 
 	// SourcesLastRun Each source's last run; every outcome other than ok counts as failed.
 	SourcesLastRun struct {
 		Failed      int      `json:"failed"`
 		NamesFailed []string `json:"names_failed"`
 		Ok          int      `json:"ok"`
+
+		// RunFinishedAt The latest finish time among the sources' last runs; null when none has finished.
+		RunFinishedAt time.Time `json:"run_finished_at"`
+
+		// Sources Every configured source's last run.
+		Sources []struct {
+			FinishedAt time.Time `json:"finished_at"`
+			Name       string    `json:"name"`
+			Ok         bool      `json:"ok"`
+			OpenJobs   int       `json:"open_jobs"`
+		} `json:"sources"`
 	} `json:"sources_last_run"`
 	Spend struct {
 		AiBudgetUsd   float64 `json:"ai_budget_usd"`
@@ -2750,10 +2790,28 @@ type UsageOperations struct {
 		AwsMonthUsd   float64 `json:"aws_month_usd"`
 	} `json:"spend"`
 	Today struct {
-		ActiveUsers int `json:"active_users"`
-		Signups     int `json:"signups"`
+		// ActiveUsers A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		ActiveUsers UsageCohortCell `json:"active_users"`
 
-		// UniqueVisitors Null until the site summary has run for today.
+		// PreviousActiveUsers Yesterday's value; null when yesterday has no data.
+		PreviousActiveUsers UsageCohortCell `json:"previous_active_users"`
+
+		// PreviousSignups Yesterday's value; null when yesterday has no data.
+		PreviousSignups UsageCohortCell `json:"previous_signups"`
+
+		// PreviousUniqueVisitors Yesterday's value; null when yesterday has no data.
+		PreviousUniqueVisitors int `json:"previous_unique_visitors"`
+
+		// SignupBurst True when today's sign-ups (the exact count, not the cell) are above `signup_burst_threshold`; 0 means no warning.
+		SignupBurst bool `json:"signup_burst"`
+
+		// Signups A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Signups UsageCohortCell `json:"signups"`
+
+		// SummaryTimeUtc HH:MM UTC when the daily site summary runs, from configuration; null when it is not a plain daily schedule.
+		SummaryTimeUtc string `json:"summary_time_utc"`
+
+		// UniqueVisitors Anonymous site visitors, admins included (the one figure that does not leave them out). Null until the site summary has run for today.
 		UniqueVisitors int `json:"unique_visitors"`
 	} `json:"today"`
 
@@ -2764,6 +2822,9 @@ type UsageOperations struct {
 		Cap      int `json:"cap"`
 		Waitlist int `json:"waitlist"`
 	} `json:"users"`
+
+	// Waitlist One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
+	Waitlist UsageSeries `json:"waitlist"`
 }
 
 // UsageOperationsDays defines model for UsageOperations.Days.
@@ -2773,12 +2834,22 @@ type UsageOperationsDays int
 type UsagePoint struct {
 	Date openapi_types.Date `json:"date"`
 
-	// Value Null when nothing was collected that day yet (a counter before its first day).
+	// Lt Set only on a count of people (daily active users): fewer than this many people were active that day, and `value` is null. A day with nothing collected has no `lt`.
+	Lt *int `json:"lt,omitempty"`
+
+	// Value Null when nothing was collected that day yet (a counter before its first day)
 	Value float32 `json:"value"`
 }
 
 // UsageProduct The Product tab: funnel and retention by sign-up week, daily active users by channel, use per screen and MCP tool, and source value. Totals only; admin and test accounts are left out. Days before the channel split began are null in `dau.web` and `dau.mcp`.
 type UsageProduct struct {
+	Channels struct {
+		// Mcp One channel's people over the range. `retention_w4` covers the sign-up weeks in the range whose week 4 has ended for the whole cohort (`size` people, `active` of them active on this channel in week 4); null when no week has. `previous_active_users` is null when the previous range starts before the channel split began.
+		Mcp UsageChannel `json:"mcp"`
+
+		// Web One channel's people over the range. `retention_w4` covers the sign-up weeks in the range whose week 4 has ended for the whole cohort (`size` people, `active` of them active on this channel in week 4); null when no week has. `previous_active_users` is null when the previous range starts before the channel split began.
+		Web UsageChannel `json:"web"`
+	} `json:"channels"`
 	Dau struct {
 		// Mcp One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
 		Mcp UsageSeries `json:"mcp"`
@@ -2789,8 +2860,26 @@ type UsageProduct struct {
 		// Web One figure per UTC day over the range, with the range's total and the same total for the previous range of the same length. A flow (requests, runs, active days) totals as the sum of its days; a level (jobs open) as its last day. Days or ranges with no collected data are null, never 0. `change` is (total - previous_total) / previous_total, null when either total is null or the previous total is 0.
 		Web UsageSeries `json:"web"`
 	} `json:"dau"`
-	Days               UsageProductDays     `json:"days"`
-	Funnel             []UsageFunnelWeek    `json:"funnel"`
+	Days   UsageProductDays  `json:"days"`
+	Funnel []UsageFunnelWeek `json:"funnel"`
+
+	// FunnelTotals Distinct people who signed up in the weeks `funnel[]` shows (from its first week_start to today, so the range's partial first week is not counted) and reached each step; each count is a cohort cell.
+	FunnelTotals struct {
+		// FirstApplied A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		FirstApplied UsageCohortCell `json:"first_applied"`
+
+		// FirstMcp A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		FirstMcp UsageCohortCell `json:"first_mcp"`
+
+		// FirstSaved A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		FirstSaved UsageCohortCell `json:"first_saved"`
+
+		// Onboarded A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		Onboarded UsageCohortCell `json:"onboarded"`
+
+		// SignedUp A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+		SignedUp UsageCohortCell `json:"signed_up"`
+	} `json:"funnel_totals"`
 	GeneratedAt        time.Time            `json:"generated_at"`
 	Retention          []UsageRetentionWeek `json:"retention"`
 	RetentionByChannel struct {
@@ -2798,9 +2887,11 @@ type UsageProduct struct {
 		Web []UsageRetentionWeek `json:"web"`
 	} `json:"retention_by_channel"`
 	Screens []struct {
-		Previous int    `json:"previous"`
-		Screen   string `json:"screen"`
-		Views    int    `json:"views"`
+		// Points Views per UTC day over the range, oldest first; null before the counters began. A plain count, never a cohort cell.
+		Points   []UsagePoint `json:"points"`
+		Previous int          `json:"previous"`
+		Screen   string       `json:"screen"`
+		Views    int          `json:"views"`
 	} `json:"screens"`
 
 	// SourceValue Per source: jobs open now, and the people who hold at least one of its jobs as saved (saved or any later status) or as applied (applied, interview or offer).
@@ -2814,9 +2905,12 @@ type UsageProduct struct {
 		Source string          `json:"source"`
 	} `json:"source_value"`
 	Tools []struct {
-		Calls    int    `json:"calls"`
-		Previous int    `json:"previous"`
-		Tool     string `json:"tool"`
+		Calls int `json:"calls"`
+
+		// Points Calls per UTC day over the range, oldest first; null before the counters began. A plain count, never a cohort cell.
+		Points   []UsagePoint `json:"points"`
+		Previous int          `json:"previous"`
+		Tool     string       `json:"tool"`
 	} `json:"tools"`
 }
 
@@ -2848,7 +2942,13 @@ type UsageSeries struct {
 	Change        float32      `json:"change"`
 	Points        []UsagePoint `json:"points"`
 	PreviousTotal float32      `json:"previous_total"`
-	Total         float32      `json:"total"`
+
+	// PreviousTotalLt Like `total_lt`, for `previous_total`.
+	PreviousTotalLt *int    `json:"previous_total_lt,omitempty"`
+	Total           float32 `json:"total"`
+
+	// TotalLt Set only on a series of people when the total is hidden (it is under this many, or would let a hidden day be recovered by subtraction); `total` is then null, and so is `change`.
+	TotalLt *int `json:"total_lt,omitempty"`
 }
 
 // UsageTraffic The Traffic tab: public-site visits summarised daily from the access logs (no cookie, no stored address), plus API and MCP requests. Anonymous visits by admins cannot be told apart and are counted.
@@ -2857,8 +2957,9 @@ type UsageTraffic struct {
 	ApiRequests UsageSeries `json:"api_requests"`
 	ByCountry   []struct {
 		// Country Two-letter country code from the edge.
-		Country string `json:"country"`
-		Visits  int    `json:"visits"`
+		Country  string `json:"country"`
+		Previous int    `json:"previous"`
+		Visits   int    `json:"visits"`
 	} `json:"by_country"`
 	ByPage []struct {
 		Group    string `json:"group"`
@@ -2867,8 +2968,9 @@ type UsageTraffic struct {
 	} `json:"by_page"`
 	ByReferrer []struct {
 		// Host A registrable host
-		Host   string `json:"host"`
-		Visits int    `json:"visits"`
+		Host     string `json:"host"`
+		Previous int    `json:"previous"`
+		Visits   int    `json:"visits"`
 	} `json:"by_referrer"`
 	Days        UsageTrafficDays `json:"days"`
 	GeneratedAt time.Time        `json:"generated_at"`

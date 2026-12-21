@@ -8,6 +8,11 @@ export function formatNumber(locale: Locale, value: number, options?: Intl.Numbe
   return new Intl.NumberFormat(localeToBcp47(locale), options).format(value);
 }
 
+/** A count of people that may be hidden: the number, or "<k" for the `{ lt: k }` the API sends for fewer than k people. */
+export function formatCell(locale: Locale, cell: number | { readonly lt: number }): string {
+  return typeof cell === "number" ? formatNumber(locale, cell) : `<${formatNumber(locale, cell.lt)}`;
+}
+
 export function formatPercent(locale: Locale, value: number): string {
   return new Intl.NumberFormat(localeToBcp47(locale), { style: "percent" }).format(value);
 }

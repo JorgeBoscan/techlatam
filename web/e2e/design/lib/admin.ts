@@ -40,3 +40,54 @@ export async function expectTileHeight(tile: Locator, expected: number): Promise
     `tile height ${String(box.height)} vs ${String(expected)}`,
   ).toBeLessThanOrEqual(2);
 }
+
+/** Mirrors `api-mock/admin-usage.ts`'s `MOCK_ADMIN_USAGE_KEY`. */
+const USAGE_KEY = "tl.mockAdminUsage";
+const METRICS_KEY = "tl.mockAdminMetrics";
+
+export type UsageVariant = "alerts" | "noAws" | "empty" | "small" | "loading" | "error";
+export type UsageTab = "Operations" | "Traffic" | "Product";
+export type UsageRangeDays = 7 | 30 | 90;
+
+/**
+ * Opens Admin › Usage as the admin session, the stand-in answering the given state (`undefined` is the seeded one),
+ * then picks the tab and the range the way a person does. Loading and error have no ready state to wait for.
+ */
+export async function openUsage(
+  page: Page,
+  options: { variant?: UsageVariant; tab?: UsageTab; range?: UsageRangeDays } = {},
+): Promise<void> {
+  const { variant, tab = "Operations", range = 7 } = options;
+  await page.goto("/en/admin/usage");
+  await page.evaluate(
+    ([roleKey, usageKey, name]) => {
+      window.localStorage.setItem(roleKey ?? "", "admin");
+      if (name) window.sessionStorage.setItem(usageKey ?? "", name);
+      else window.sessionStorage.removeItem(usageKey ?? "");
+    },
+    [ROLE_KEY, USAGE_KEY, variant ?? ""],
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Usage" })).toBeVisible();
+  if (tab !== "Operations") await page.getByRole("tab", { name: tab }).click();
+  if (range !== 7) await page.getByRole("button", { name: `${String(range)} days`, exact: true }).click();
+  if (variant === "loading") await expect(page.getByRole("status")).toHaveText("Loading figures…");
+  else if (variant === "error") await expect(page.getByText("Couldn’t load the figures")).toBeVisible();
+  else await expect(page.getByText(/^Generated at /)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The Overview with its weekly-active figures under k: the stand-in's `hidden-weekly` metrics state. */
+export async function openOverviewHiddenWeekly(page: Page): Promise<void> {
+  await page.goto("/en/admin");
+  await page.evaluate(
+    ([roleKey, metricsKey]) => {
+      window.localStorage.setItem(roleKey ?? "", "admin");
+      window.sessionStorage.setItem(metricsKey ?? "", "hidden-weekly");
+    },
+    [ROLE_KEY, METRICS_KEY],
+  );
+  await page.reload();
+  await expect(page.getByText(/jobs open/)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}

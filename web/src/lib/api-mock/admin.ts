@@ -29,7 +29,10 @@ const VARIANTS = new Map<string, AdminMetrics>([
   ["no-aws", noAwsMetrics as AdminMetrics],
   ["paused", pausedMetrics as AdminMetrics],
   // More accounts today than the burst threshold: the overview's sign-up burst warning.
-  ["burst", { ...loadedMetrics, signups_today: loadedMetrics.signup_burst_threshold + 6 } as AdminMetrics],
+  [
+    "burst",
+    { ...loadedMetrics, signups_today: loadedMetrics.signup_burst_threshold + 6, signup_burst: true } as AdminMetrics,
+  ],
   // Two sources switched off in the data: one with its note, one without, each with an old failed run under it.
   ["disabled", { ...loadedMetrics, sources: disabledSources() } as AdminMetrics],
   // The first source last ran on an earlier day than the metrics were made (28 h before): its "Last run" is the longer

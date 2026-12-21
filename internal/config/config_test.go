@@ -1,8 +1,10 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -1519,6 +1521,40 @@ func TestLoad_IngestFunctionName(t *testing.T) {
 	); err == nil ||
 		!strings.Contains(err.Error(), "INGEST_FUNCTION_NAME") {
 		t.Errorf("a bad function name: load() = %v, want an error naming the key", err)
+	}
+}
+
+// SITE_SUMMARY_SCHEDULE is optional (empty: the Usage page shows no summary time); one that is no schedule expression
+// is ignored with a warning and never stops the API.
+func TestLoad_SiteSummarySchedule(t *testing.T) {
+	cfg, err := load(getenvFrom(validEnv()), alwaysExists)
+	if err != nil || cfg.SiteSummarySchedule != "" {
+		t.Fatalf("default = %q, %v; want empty", cfg.SiteSummarySchedule, err)
+	}
+
+	m := validEnv()
+	m["SITE_SUMMARY_SCHEDULE"] = "cron(30 3 * * ? *)"
+
+	if cfg, err = load(getenvFrom(m), alwaysExists); err != nil || cfg.SiteSummarySchedule != "cron(30 3 * * ? *)" {
+		t.Fatalf("set = %q, %v", cfg.SiteSummarySchedule, err)
+	}
+
+	// A value that is no schedule expression does not stop the API: no time, a warning, and the value is never logged.
+	var logged bytes.Buffer
+
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	m["SITE_SUMMARY_SCHEDULE"] = "cron(30 3 * * ? *); drop table"
+	if cfg, err = load(getenvFrom(m), alwaysExists); err != nil || cfg.SiteSummarySchedule != "" {
+		t.Fatalf("a bad schedule: load() = %q, %v; want an empty schedule and no error", cfg.SiteSummarySchedule, err)
+	}
+
+	if out := logged.String(); !strings.Contains(out, "level=WARN") ||
+		!strings.Contains(out, "SITE_SUMMARY_SCHEDULE") ||
+		strings.Contains(out, "drop table") {
+		t.Errorf("log = %q, want a warning naming the key and not the value", out)
 	}
 }
 

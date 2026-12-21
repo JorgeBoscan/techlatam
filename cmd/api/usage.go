@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 
@@ -36,6 +37,7 @@ func usageOptions(
 
 	svc, err := usage.New(usage.Config{
 		Store: q, Overview: overview, Excluded: excluded, MinGroup: usage.MinGroupFrom(src),
+		ErrorRatePercent: serverErrorRateFrom(src), SummarySchedule: cfg.SiteSummarySchedule,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("usage: %w", err)
@@ -51,4 +53,17 @@ func usageOptions(
 	return []httpapi.ServerOption{
 		httpapi.WithAdminUsage(svc), httpapi.WithScreenCounter(counter), httpapi.WithRequestCounter(counter), cvStats,
 	}, nil
+}
+
+// serverErrorRateFrom is the active settings' `admin.server_error_rate_percent`; 0 (no warning) when there is no active
+// set or it cannot be read.
+func serverErrorRateFrom(src *settings.AuthSource) func(context.Context) float64 {
+	return func(ctx context.Context) float64 {
+		g, err := src.ActiveGlobal(ctx)
+		if err != nil {
+			return 0
+		}
+
+		return g.Admin.ServerErrorRatePercent
+	}
 }

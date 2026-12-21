@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -32,7 +33,10 @@ type usageRig struct {
 	token   http.Handler
 }
 
-func newUsageRig(t *testing.T) usageRig {
+func newUsageRig(t *testing.T) usageRig { return newUsageRigK(t, 1) }
+
+// newUsageRigK is newUsageRig with the small-group threshold k.
+func newUsageRigK(t *testing.T, k int) usageRig {
 	t.Helper()
 
 	pool := testPool(t)
@@ -57,7 +61,7 @@ func newUsageRig(t *testing.T) usageRig {
 	svc, err := usage.New(usage.Config{
 		Store: q, Overview: overview,
 		Excluded: func(context.Context) ([]string, error) { return []string{auth.DevAdminEmail, usageTester}, nil },
-		MinGroup: func(context.Context) int { return 1 },
+		MinGroup: func(context.Context) int { return k },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -203,6 +207,22 @@ func TestAdminUsage_BodiesMatchTheContractAndHoldNoAccount(t *testing.T) {
 			t.Errorf("%s: the body does not fit the contract type: %v", tab, err)
 		}
 
+		// The other direction: every field the contract requires is in the body (decoding alone accepts a body with
+		// fields missing).
+		var body any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+
+		component := map[string]string{
+			"operations": "UsageOperations", "traffic": "UsageTraffic", "product": "UsageProduct",
+		}[tab]
+		root := map[string]any{"$ref": "#/components/schemas/" + component}
+
+		if missing := missingFields(loadOpenAPIDoc(t), root, body, tab); len(missing) > 0 {
+			t.Errorf("%s: the body lacks fields the contract requires: %v", tab, missing)
+		}
+
 		raw := strings.ToLower(rec.Body.String())
 		for _, needle := range []string{
 			normal.String(), admin.String(), tester.String(), "example.test", "normal-person",
@@ -227,9 +247,59 @@ func TestAdminUsage_BodiesMatchTheContractAndHoldNoAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if ops.Today.ActiveUsers != 1 || ops.Today.Signups != 1 { // current_date is UTC in the test database
+	// current_date is UTC in the test database
+	if cellText(t, ops.Today.ActiveUsers) != "1" || cellText(t, ops.Today.Signups) != "1" {
 		t.Errorf("today = %+v, want 1 active and 1 sign-up (the normal account alone)", ops.Today)
 	}
+}
+
+// missingFields lists the fields api/openapi.yaml requires (following $ref, allOf, properties and array items) that the
+// JSON value v does not carry, as dotted paths. A null where the schema is nullable is present; a cell (oneOf) is not
+// walked.
+func missingFields(doc map[string]any, schema map[string]any, v any, path string) []string {
+	if ref, ok := schema["$ref"].(string); ok {
+		name := ref[strings.LastIndex(ref, "/")+1:]
+		resolved, _ := doc["components"].(map[string]any)["schemas"].(map[string]any)[name].(map[string]any)
+
+		return missingFields(doc, resolved, v, path)
+	}
+
+	var out []string
+
+	if all, ok := schema["allOf"].([]any); ok {
+		for _, part := range all {
+			sub, _ := part.(map[string]any)
+			out = append(out, missingFields(doc, sub, v, path)...)
+		}
+	}
+
+	switch val := v.(type) {
+	case map[string]any:
+		props, _ := schema["properties"].(map[string]any)
+		required, _ := schema["required"].([]any)
+
+		for _, raw := range required {
+			name, _ := raw.(string)
+			if _, present := val[name]; !present {
+				out = append(out, path+"."+name)
+			}
+		}
+
+		for name, raw := range props {
+			if child, ok := val[name]; ok {
+				sub, _ := raw.(map[string]any)
+				out = append(out, missingFields(doc, sub, child, path+"."+name)...)
+			}
+		}
+	case []any:
+		if items, ok := schema["items"].(map[string]any); ok {
+			for i, el := range val {
+				out = append(out, missingFields(doc, items, el, fmt.Sprintf("%s[%d]", path, i))...)
+			}
+		}
+	}
+
+	return out
 }
 
 // The usage tabs are on the pause allowlist, like the overview.

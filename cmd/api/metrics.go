@@ -15,6 +15,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/budgets"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
+	"github.com/JorgeBoscan/techlatam/internal/usage"
 )
 
 // spendTTL is how long this month's AWS total is reused: Budgets itself refreshes only a few times a day.
@@ -63,6 +64,7 @@ func newMetricsService(
 		AlertUSD:      cfg.CostAlertUSD,
 		Cap:           capFrom(src),
 		SignupBurst:   signupBurstFrom(src),
+		MinGroup:      usage.MinGroupFrom(src),
 		IngestTimeout: cfg.IngestTimeout,
 		Sites:         sitesFrom(src, q),
 	})

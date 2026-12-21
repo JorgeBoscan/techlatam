@@ -171,9 +171,12 @@ type AINewAccounts struct {
 // Admin is the admin overview's block (optional). SignupBurstPerDay is the number of accounts created in one UTC day at
 // which the overview warns; 0, or no block, means no warning. SourceRerunCooldownHours is the minimum wait between two
 // manual re-runs of one source (the admin Sources tab); nil means the default (SourceRerunCooldown), 0 means no wait.
+// ServerErrorRatePercent (0 to 100) is the share of API and MCP requests that may be server errors (5xx) before the
+// Usage page shows the rate in red; 0, or no block, means no warning.
 type Admin struct {
-	SignupBurstPerDay        int  `yaml:"signup_burst_per_day"`
-	SourceRerunCooldownHours *int `yaml:"source_rerun_cooldown_hours"`
+	SignupBurstPerDay        int     `yaml:"signup_burst_per_day"`
+	SourceRerunCooldownHours *int    `yaml:"source_rerun_cooldown_hours"`
+	ServerErrorRatePercent   float64 `yaml:"server_error_rate_percent"`
 }
 
 // AI is the monthly AI run's block (optional: absent means the AI run is unavailable). Model names the entry of

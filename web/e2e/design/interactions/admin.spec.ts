@@ -150,12 +150,13 @@ test.describe("admin: measurements", () => {
     await expect(table.getByRole("row", { name: /Ashby/ }).getByText("OK", { exact: true })).toHaveCount(0);
   });
 
-  test("the menu lists 'Overview', 'Users and waitlist', 'Companies and sources', 'Job reports' and 'Service reviews' (the pages that are built), and 'Overview' is the current page", async ({
+  test("the menu lists 'Overview', 'Usage', 'Users and waitlist', 'Companies and sources', 'Job reports' and 'Service reviews' (the pages that are built; Usage second, maintainer 2026-12-20), and 'Overview' is the current page", async ({
     page,
   }) => {
     const nav = page.getByRole("navigation", { name: "Admin" });
     await expect(nav.getByRole("link")).toHaveText([
       "Overview",
+      "Usage",
       "Users and waitlist",
       "Companies and sources",
       "Job reports",
@@ -177,7 +178,7 @@ test.describe("admin: measurements", () => {
 });
 
 test.describe("admin: keyboard, touch and contrast", () => {
-  test("keyboard order inside the page: 'Overview', 'Users and waitlist', 'Companies and sources', 'Job reports', then 'Service reviews'", async ({
+  test("keyboard order inside the page: 'Overview', 'Usage', 'Users and waitlist', 'Companies and sources', 'Job reports', then 'Service reviews'", async ({
     page,
   }) => {
     await openAdmin(page);
@@ -191,6 +192,7 @@ test.describe("admin: keyboard, touch and contrast", () => {
     // v1-25: the Partial chip of Get on Board is a button now (it opens the failures), after the menu.
     expect(stops).toStrictEqual([
       "Overview",
+      "Usage",
       "Users and waitlist",
       "Companies and sources",
       "Job reports",
@@ -199,11 +201,13 @@ test.describe("admin: keyboard, touch and contrast", () => {
     ]);
   });
 
-  test("keyboard order in the error state: 'Overview', 'Users and waitlist', 'Companies and sources', 'Job reports', 'Service reviews', then 'Try again'", async ({
+  test("keyboard order in the error state: 'Overview', 'Usage', 'Users and waitlist', 'Companies and sources', 'Job reports', 'Service reviews', then 'Try again'", async ({
     page,
   }) => {
     await openAdmin(page, "error");
     await page.getByRole("link", { name: "Overview" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Usage" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Users and waitlist" })).toBeFocused();
     await page.keyboard.press("Tab");

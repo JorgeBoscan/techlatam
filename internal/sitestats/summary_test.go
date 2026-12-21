@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"os"
 	"regexp"
@@ -39,6 +40,9 @@ var identifiers = []string{
 	"203.0.113.7", "198.51.100.9", "192.0.2.44", "Firefox/130.0", "Safari/17.0", "Googlebot", "Mozilla",
 	"/search", "q=secret", "secret", "/path/page", "x=1", "https://",
 }
+
+// failingList is a log store whose listing fails, so every day's summary fails.
+type failingList struct{ blobstore.BlobStore }
 
 // drawRecorder is a random source that records every draw and returns different bytes each time.
 type drawRecorder struct{ draws [][]byte }
@@ -452,6 +456,108 @@ func TestRunSummarisesYesterdayAndTheDayBefore(t *testing.T) {
 	}
 	if m := storedMetrics(t, pool, time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)); len(m) != 0 {
 		t.Errorf("today was summarised: %v", m)
+	}
+}
+
+func (failingList) List(context.Context, string) ([]string, error) {
+	return nil, errors.New("listing refused")
+}
+
+// The snapshot is taken once per run for the previous UTC day (D-1, the day that just ended), never for today.
+func TestRunSnapshotsThePreviousUTCDay(t *testing.T) {
+	var days []time.Time
+	cfg := testCfg
+	cfg.Snapshot = func(_ context.Context, day time.Time) error {
+		days = append(days, day)
+
+		return nil
+	}
+
+	if _, err := Run(
+		context.Background(),
+		tempStore(t),
+		cfg,
+		testPool(t),
+		time.Date(2026, 12, 16, 3, 30, 0, 0, time.UTC),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(days) != 1 || !days[0].Equal(time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("snapshot days = %v, want one call for 2026-12-15 (not today, 2026-12-16)", days)
+	}
+}
+
+// A failed snapshot is logged with its day and never changes the run's result; a failed summary does not stop it.
+func TestRunSnapshotFailureIsLoggedAndHarmless(t *testing.T) {
+	pool := testPool(t)
+	now := time.Date(2026, 12, 16, 3, 30, 0, 0, time.UTC)
+
+	var logged bytes.Buffer
+	cfg := testCfg
+	cfg.Log = slog.New(slog.NewTextHandler(&logged, nil))
+	cfg.Snapshot = func(context.Context, time.Time) error { return errors.New("snapshot store down") }
+
+	bs := tempStore(t)
+	putLog(t, bs, "E1/2026/12/15/a.gz", stdFields, visit("2026-12-15", "203.0.113.7", "Firefox", "/en/", "-"))
+
+	got, err := Run(context.Background(), bs, cfg, pool, now)
+	if err != nil {
+		t.Fatalf("Run = %v; a failed snapshot must not fail the site summary", err)
+	}
+
+	if len(got) != 2 || got[0].Visits != 1 || storedMetrics(t, pool, fixtureDay)["site:visits"] != 1 {
+		t.Errorf("site totals = %+v, stored %v; want the day written despite the snapshot error", got,
+			storedMetrics(t, pool, fixtureDay))
+	}
+
+	if out := logged.String(); !strings.Contains(out, "level=ERROR") || !strings.Contains(out, "snapshot store down") ||
+		!strings.Contains(out, "2026-12-15") {
+		t.Errorf("log = %q, want an error naming the day and the cause", out)
+	}
+
+	// The snapshot is independent of the log reads: it still runs when the summaries themselves fail.
+	ran := false
+	cfg.Snapshot = func(context.Context, time.Time) error { ran = true; return nil }
+
+	if _, err = Run(context.Background(), failingList{tempStore(t)}, cfg, pool, now); err == nil || !ran {
+		t.Errorf(
+			"Run with failing summaries = %v, snapshot ran %v; want the summary error and the snapshot taken",
+			err,
+			ran,
+		)
+	}
+}
+
+// The site summary replaces only its own site:* rows of a day: a snapshot row of the same day survives a re-run.
+func TestSummaryLeavesSnapshotKeysAlone(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+
+	if _, err := pool.Exec(
+		ctx,
+		"INSERT INTO metrics_daily VALUES ($1, 'ops:waitlist', 7), ($1, 'ops:unknown_term_pct', 12.5)",
+		fixtureDay,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if _, err := SummariseAndWrite(ctx, fixtureStore(t), testCfg, pool, fixtureDay, fixtureNow); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := storedMetrics(t, pool, fixtureDay)
+	if got["ops:waitlist"] != 7 || got["site:visits"] != 4 {
+		t.Errorf("stored = %v, want ops:waitlist untouched and the site totals written", got)
+	}
+
+	var pct float64
+	if err := pool.QueryRow(ctx, "SELECT value::float8 FROM metrics_daily WHERE metric = 'ops:unknown_term_pct'").
+		Scan(&pct); err != nil ||
+		pct != 12.5 {
+		t.Errorf("ops:unknown_term_pct = %v (%v), want 12.5 untouched", pct, err)
 	}
 }
 

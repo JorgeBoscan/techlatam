@@ -127,13 +127,13 @@ describe("Job boards card, list", () => {
     expect(screen.getByText("Manual re-runs have no wait.")).toBeTruthy();
   });
 
-  it("marks Companies and sources as the current page, third in the admin menu", async () => {
+  it("marks Companies and sources as the current page, fourth in the admin menu (Usage is second)", async () => {
     renderPage();
     await table();
     const nav = screen.getByRole("navigation", { name: "Admin" });
     const links = within(nav).getAllByRole("link");
-    expect(links[2]?.textContent).toBe("Companies and sources");
-    expect(links[2]?.getAttribute("aria-current")).toBe("page");
+    expect(links[3]?.textContent).toBe("Companies and sources");
+    expect(links[3]?.getAttribute("aria-current")).toBe("page");
   });
 });
 

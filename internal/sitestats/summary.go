@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -57,6 +58,11 @@ type Config struct {
 	// measured from its end, is closed: its files may be partly gone, so totals already stored are never replaced.
 	// Zero or less means DefaultExpiryDays.
 	ExpiryDays int
+	// Snapshot, when set, is called by Run once after the day totals with the previous UTC day, to store that day's
+	// end-of-day figures (v1-47). It reads and writes the database only; its error is logged and never fails the run.
+	Snapshot func(ctx context.Context, day time.Time) error
+	// Log is where a failed snapshot is reported; nil means slog.Default.
+	Log *slog.Logger
 }
 
 // Totals is one day's summary: counts only, nothing that identifies a visitor.
@@ -344,7 +350,8 @@ func Write(ctx context.Context, db Beginner, t Totals, closed bool) (err error) 
 }
 
 // Run summarises D-1 and D-2 relative to today and stores each day that had files (a day with none writes nothing
-// and is not an error). It returns each summarised day's totals for the run log.
+// and is not an error). It returns each summarised day's totals for the run log. After them it takes the daily
+// snapshot (Config.Snapshot) for D-1, whether or not the summaries worked.
 func Run(ctx context.Context, bs blobstore.BlobStore, cfg Config, db Beginner, today time.Time) ([]Totals, error) {
 	var (
 		out  []Totals
@@ -360,8 +367,24 @@ func Run(ctx context.Context, bs blobstore.BlobStore, cfg Config, db Beginner, t
 		}
 		out = append(out, t)
 	}
+	cfg.snapshot(ctx, today.AddDate(0, 0, -1))
 
 	return out, errors.Join(errs...)
+}
+
+// snapshot stores the previous UTC day's end-of-day figures. It runs whatever the log summaries did, and a failure is
+// logged, never returned: the site summary's own result does not depend on it.
+func (c Config) snapshot(ctx context.Context, day time.Time) {
+	if c.Snapshot == nil {
+		return
+	}
+	if err := c.Snapshot(ctx, day); err != nil {
+		log := c.Log
+		if log == nil {
+			log = slog.Default()
+		}
+		log.ErrorContext(ctx, "sitestats: daily snapshot failed", "day", day.Format(time.DateOnly), "err", err)
+	}
 }
 
 // SummariseAndWrite does one day: summarise, then store unless the day had no files. now is the run's clock; a closed

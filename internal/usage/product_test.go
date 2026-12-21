@@ -155,10 +155,11 @@ func TestProduct_FunnelRetentionAndDAU(t *testing.T) {
 			got.DAU.Web.Points[i12], got.DAU.MCP.Points[i12])
 	}
 
-	// The first channel row is Dec 1 (m2): earlier days are null, not 0, and Dec 11 has data (n3 had no channel).
-	if got.DAU.Web.Points[0].Value != nil || val(t, got.DAU.Web, i11) != 0 {
+	// The first channel row is Dec 1 (m2): earlier days are null, not 0, and Dec 11 has data (n3 had no channel): an
+	// empty web day is under k (1), so it is hidden, not null.
+	if p := got.DAU.Web.Points[i11]; got.DAU.Web.Points[0].Value != nil || p.Value != nil || p.Lt != 1 {
 		t.Errorf(
-			"web before the split %+v, Dec 11 %+v, want null then 0",
+			"web before the split %+v, Dec 11 %+v, want null then hidden",
 			got.DAU.Web.Points[0],
 			got.DAU.Web.Points[i11],
 		)
@@ -200,6 +201,203 @@ func TestProduct_SmallGroupsAreHidden(t *testing.T) {
 	if cellJSON(t, small.Funnel[1].SignedUp) != `{"lt":5}` || cellJSON(t, small.Retention[0].Size) != `{"lt":5}` ||
 		cellPtr(t, small.Retention[0].W1) != `{"lt":5}` {
 		t.Errorf("with k=5 every cell of a cohort of 3 must be fewer than 5: %+v", small.Funnel[1])
+	}
+}
+
+// channelJSON is one channel's three figures as the response carries them.
+func channelJSON(t *testing.T, c usage.ChannelFigures) string {
+	t.Helper()
+
+	return cellJSON(t, c)
+}
+
+// seedWeek4 adds the cohort of the sign-up week of Oct 26 (three people and an admin), whose week 4 has ended by Dec
+// 16: u1 is active on the web on Nov 25 (day 29 after sign-up), u2 on MCP on Nov 30 (day 33), u3 on the web on Nov 20
+// (day 22: not week 4) and the admin on the web on Nov 28 (week 4, but never counted).
+func (r *rig) seedWeek4(t *testing.T) {
+	t.Helper()
+
+	u1 := r.user(t, "u1@example.test", "2026-10-27T09:00:00Z")
+	u2 := r.user(t, "u2@example.test", "2026-10-28T09:00:00Z")
+	u3 := r.user(t, "u3@example.test", "2026-10-29T09:00:00Z")
+	adm := r.user(t, adminEmail, "2026-10-28T10:00:00Z")
+
+	r.activeDay(t, u1, "2026-11-25", "web")
+	r.activeDay(t, u2, "2026-11-30", "mcp")
+	r.activeDay(t, u3, "2026-11-20", "web")
+	r.activeDay(t, adm, "2026-11-28", "web")
+}
+
+// SC-003 totals: the funnel's distinct people over the range, each channel's distinct active people with the range
+// before, and week-4 retention over the finished sign-up weeks, all equal to a hand count of the seed.
+func TestProduct_TotalsAndChannelsEqualAHandCount(t *testing.T) {
+	r := newRig(t, 1)
+	r.seedProduct(t)
+	admin := r.user(t, "viewer-admin@example.test", "2026-11-01T00:00:00Z")
+
+	// 30 days (Nov 17 - Dec 16): n1-n3 and m1-m3 signed up (the test account and the admin are left out); the
+	// milestones are n1 (all four), n2 (onboarded, saved) and n3 (onboarded).
+	long, err := r.svc.Product(context.Background(), admin, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := cellJSON(
+		t,
+		long.FunnelTotals,
+	); got != `{"signed_up":6,"onboarded":3,"first_saved":2,"first_applied":1,"first_mcp":1}` {
+		t.Errorf("funnel_totals (30 days) = %s", got)
+	}
+
+	// Web Dec 1 m2, Dec 3 m1, Dec 12 n1, Dec 14 n2 = 4 (the admin's Dec 4 is out); MCP Dec 8 m2, Dec 12 n1 = 2 (the
+	// test account's Dec 12 is out). The range before starts Oct 18, before the channel split (Dec 1): no comparison.
+	if got := channelJSON(
+		t,
+		long.Channels.Web,
+	); got != `{"active_users":4,"previous_active_users":null,"retention_w4":null}` {
+		t.Errorf("web (30 days) = %s", got)
+	}
+
+	if got := channelJSON(
+		t,
+		long.Channels.MCP,
+	); got != `{"active_users":2,"previous_active_users":null,"retention_w4":null}` {
+		t.Errorf("mcp (30 days) = %s", got)
+	}
+
+	// 7 days (Dec 10-16): nobody signed up, so every step is "fewer than 1"; web n1 and n2, MCP n1; before (Dec 3-9)
+	// web m1 and MCP m2, the channel split having begun on Dec 1.
+	short, err := r.svc.Product(context.Background(), admin, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := cellJSON(
+		t,
+		short.FunnelTotals,
+	); got != `{"signed_up":{"lt":1},"onboarded":{"lt":1},"first_saved":{"lt":1},`+
+		`"first_applied":{"lt":1},"first_mcp":{"lt":1}}` {
+		t.Errorf("funnel_totals (7 days) = %s", got)
+	}
+
+	if got := channelJSON(
+		t,
+		short.Channels.Web,
+	); got != `{"active_users":2,"previous_active_users":1,"retention_w4":null}` {
+		t.Errorf("web (7 days) = %s", got)
+	}
+
+	if got := channelJSON(
+		t,
+		short.Channels.MCP,
+	); got != `{"active_users":1,"previous_active_users":1,"retention_w4":null}` {
+		t.Errorf("mcp (7 days) = %s", got)
+	}
+}
+
+// Week-4 retention covers the sign-up weeks of the range whose week 4 has ended: with the week of Oct 26 in a 90-day
+// range it is 3 people, 1 active on the web and 1 on MCP; the weeks of Nov 23 and Nov 30 have not finished and add
+// nothing; a range with no finished week has none (null).
+func TestProduct_RetentionW4(t *testing.T) {
+	r := newRig(t, 1)
+	r.seedProduct(t)
+	r.seedWeek4(t)
+	admin := r.user(t, "viewer-admin@example.test", "2026-01-01T00:00:00Z")
+
+	long, err := r.svc.Product(context.Background(), admin, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, c := range map[string]usage.ChannelFigures{"web": long.Channels.Web, "mcp": long.Channels.MCP} {
+		if c.RetentionW4 == nil || cellJSON(t, c.RetentionW4.Size) != "3" || cellJSON(t, c.RetentionW4.Active) != "1" {
+			t.Errorf(
+				"%s retention_w4 = %+v, want 3 people and 1 active (u1 on the web, u2 on MCP)",
+				name,
+				c.RetentionW4,
+			)
+		}
+	}
+
+	// 30 days starts Nov 17: the Oct 26 week is before it, and no later week has finished week 4.
+	mid, err := r.svc.Product(context.Background(), admin, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if mid.Channels.Web.RetentionW4 != nil || mid.Channels.MCP.RetentionW4 != nil {
+		t.Errorf("retention_w4 with no finished week = %+v / %+v, want null", mid.Channels.Web.RetentionW4,
+			mid.Channels.MCP.RetentionW4)
+	}
+}
+
+// Every new count of people is hidden under the small-group threshold: with k = 5 so are the 6 sign-ups (two hidden
+// weeks);
+// with k = 3 the 6 web users of 90 days and the 3 people of the finished week show, their single active one does not,
+// and neither do 7 days' 2 web users or the range before's 1. A count under k carries no number at all.
+func TestProduct_NewPeopleCountsAreHiddenUnderK(t *testing.T) {
+	r5 := newRig(t, 5)
+	r5.seedProduct(t)
+	admin := r5.user(t, "viewer-admin@example.test", "2026-01-01T00:00:00Z")
+
+	got, err := r5.svc.Product(context.Background(), admin, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 6 signed up in two weeks of 3 (both hidden): 6 minus nothing visible could be 3 and 3, so the total hides too.
+	if j := cellJSON(t, got.FunnelTotals); j != `{"signed_up":{"lt":5},"onboarded":{"lt":5},"first_saved":{"lt":5},`+
+		`"first_applied":{"lt":5},"first_mcp":{"lt":5}}` {
+		t.Errorf("funnel_totals with k=5 = %s", j)
+	}
+
+	if j := channelJSON(
+		t,
+		got.Channels.Web,
+	); j != `{"active_users":{"lt":5},"previous_active_users":null,"retention_w4":null}` {
+		t.Errorf("web with k=5 = %s", j)
+	}
+
+	r3 := newRig(t, 3)
+	r3.seedProduct(t)
+	r3.seedWeek4(t)
+	admin = r3.user(t, "viewer-admin@example.test", "2026-01-01T00:00:00Z")
+
+	got, err = r3.svc.Product(context.Background(), admin, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if j := channelJSON(t, got.Channels.Web); j != `{"active_users":6,"previous_active_users":null,`+
+		`"retention_w4":{"size":3,"active":{"lt":3}}}` {
+		t.Errorf("web with k=3 (90 days) = %s", j)
+	}
+
+	short, err := r3.svc.Product(context.Background(), admin, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if j := channelJSON(
+		t,
+		short.Channels.Web,
+	); j != `{"active_users":{"lt":3},"previous_active_users":{"lt":3},"retention_w4":null}` {
+		t.Errorf("web with k=3 (7 days) = %s", j)
+	}
+
+	// With k = 4 the finished week's 3 people are themselves too few to show.
+	r4 := newRig(t, 4)
+	r4.seedProduct(t)
+	r4.seedWeek4(t)
+	admin4 := r4.user(t, "viewer-admin@example.test", "2026-01-01T00:00:00Z")
+
+	got, err = r4.svc.Product(context.Background(), admin4, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if j := cellJSON(t, got.Channels.MCP.RetentionW4); j != `{"size":{"lt":4},"active":{"lt":4}}` {
+		t.Errorf("mcp retention_w4 with k=4 = %s", j)
 	}
 }
 
@@ -261,6 +459,27 @@ func TestProduct_ScreensToolsAndSourceValue(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Per-day points are plain counts: one per day of the range, null before the first counter day (Dec 5), 0 after it.
+	pts := find(t, long.Screens, func(s usage.ScreenRow) bool { return s.Screen == "jobs" }).Points
+	if len(pts) != 30 || pts[0].Date != "2026-11-17" || pts[29].Date != "2026-12-16" {
+		t.Fatalf("screen jobs points = %d from %s to %s, want 30 from Nov 17 to Dec 16", len(pts), pts[0].Date,
+			pts[len(pts)-1].Date)
+	}
+
+	if pts[17].Value != nil || pts[18].Value == nil || *pts[18].Value != 2 || *pts[19].Value != 0 ||
+		*pts[25].Value != 5 {
+		t.Errorf("screen jobs points = %+v, want null to Dec 4, 2 on Dec 5, 0 after it and 5 on Dec 12", pts)
+	}
+
+	if tp := find(t, got.Tools, func(s usage.ToolRow) bool { return s.Tool == "search_jobs" }).Points; len(tp) != 7 ||
+		*tp[4].Value != 4 || tp[4].Date != "2026-12-14" {
+		t.Errorf("tool search_jobs points = %+v, want 7 days and 4 calls on Dec 14", tp)
+	}
+
+	if sp := today.Points; len(sp) != 7 || *sp[3].Value != 3 {
+		t.Errorf("screen today points = %+v, want 3 views on Dec 13", sp)
+	}
+
 	if j := find(t, long.Screens, func(s usage.ScreenRow) bool { return s.Screen == "jobs" }); j.Previous != nil {
 		t.Errorf("previous before the counters began = %d, want null", *j.Previous)
 	}
@@ -282,6 +501,12 @@ func TestTraffic_ReadsSiteTotals(t *testing.T) {
 	r.counter(t, "2026-12-12", "site:ref:google.com", 9)
 	r.counter(t, "2026-12-12", "site:ref:_other", 3)
 	r.counter(t, "2026-12-12", "req:mcp", 7)
+	// The range before (Dec 3-9): CO had 7 visits, MX none; google.com 4; the summary's own "other" 2; a host that is
+	// not named now ("old.example") 6.
+	r.counter(t, "2026-12-08", "site:country:CO", 7)
+	r.counter(t, "2026-12-08", "site:ref:google.com", 4)
+	r.counter(t, "2026-12-08", "site:ref:_other", 2)
+	r.counter(t, "2026-12-08", "site:ref:old.example", 6)
 
 	admin := r.user(t, "viewer-admin@example.test", "2026-11-01T00:00:00Z")
 
@@ -309,5 +534,35 @@ func TestTraffic_ReadsSiteTotals(t *testing.T) {
 	if len(got.ByReferrer) != 2 || got.ByReferrer[0].Host != "google.com" || got.ByReferrer[1].Host != "other" ||
 		got.ByReferrer[1].Visits != 3 {
 		t.Errorf("by_referrer = %+v", got.ByReferrer)
+	}
+
+	// Each row has its own previous total: 0 for a country with no visit before, and the "other" bucket's previous is
+	// everything the range before had from hosts this range does not name (the summary's 2 and old.example's 6).
+	co, mx := got.ByCountry[0], got.ByCountry[1]
+	if co.Previous == nil || *co.Previous != 7 || mx.Previous == nil || *mx.Previous != 0 {
+		t.Errorf("by_country previous = %v and %v, want 7 and 0", co.Previous, mx.Previous)
+	}
+
+	if g, o := got.ByReferrer[0], got.ByReferrer[1]; g.Previous == nil || *g.Previous != 4 || o.Previous == nil ||
+		*o.Previous != 8 {
+		t.Errorf("by_referrer previous = %v and %v, want 4 and 8", g.Previous, o.Previous)
+	}
+
+	// With 30 days the previous range (Oct 18 - Nov 16) ended before the site summary began: no comparison.
+	long, err := r.svc.Traffic(context.Background(), admin, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range long.ByCountry {
+		if c.Previous != nil {
+			t.Errorf("country %s previous = %d before the summary began, want null", c.Country, *c.Previous)
+		}
+	}
+
+	for _, h := range long.ByReferrer {
+		if h.Previous != nil {
+			t.Errorf("referrer %s previous = %d before the summary began, want null", h.Host, *h.Previous)
+		}
 	}
 }

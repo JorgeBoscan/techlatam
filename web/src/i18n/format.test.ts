@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatNumber, formatPercent } from "./format";
+import { formatCell, formatDate, formatNumber, formatPercent } from "./format";
+
+describe("formatCell", () => {
+  it("writes a count like a number and a hidden one as <k", () => {
+    expect(formatCell("en", 1234)).toBe("1,234");
+    expect(formatCell("en", { lt: 5 })).toBe("<5");
+  });
+});
 
 describe("formatNumber", () => {
   it("uses a comma decimal separator for es and pt, a period for en", () => {

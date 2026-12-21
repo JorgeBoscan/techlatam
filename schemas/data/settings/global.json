@@ -358,6 +358,12 @@
           "minimum": 0,
           "description": "The overview warns when this many accounts or more were created in one UTC day. 0 or absent means no warning."
         },
+        "server_error_rate_percent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "The Usage page shows the server-error rate in red when server errors (5xx) are more than this percent of API and MCP requests over the chosen range. 0 or absent: no warning."
+        },
         "source_rerun_cooldown_hours": {
           "type": "integer",
           "minimum": 0,

@@ -39,11 +39,11 @@ const filterBar = (page: Page): Locator => page.getByRole("group", { name: "Filt
 const names = (page: Page): Locator => companies(page).locator("tbody tr td:first-child");
 
 test.describe("admin sources (Job boards card)", () => {
-  test("Companies and sources is third in the admin menu and the current page", async ({ page }) => {
+  test("Companies and sources is fourth in the admin menu (Usage is second) and the current page", async ({ page }) => {
     await open(page);
     const links = page.getByRole("navigation", { name: "Admin" }).getByRole("link");
-    await expect(links.nth(2)).toHaveText("Companies and sources");
-    await expect(links.nth(2)).toHaveAttribute("aria-current", "page");
+    await expect(links.nth(3)).toHaveText("Companies and sources");
+    await expect(links.nth(3)).toHaveAttribute("aria-current", "page");
   });
 
   test("Re-run opens the dialog; Escape closes it, nothing is sent and focus returns to the row's button", async ({

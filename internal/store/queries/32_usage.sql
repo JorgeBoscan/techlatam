@@ -143,3 +143,49 @@ FROM (SELECT source FROM open_jobs UNION SELECT source FROM held) AS s
 LEFT JOIN open_jobs ON open_jobs.source = s.source
 LEFT JOIN held ON held.source = s.source
 ORDER BY s.source;
+
+-- name: SetDailyMetric :exec
+-- A daily snapshot (v1-47): sets the day's value of a metric, replacing an earlier one, so a re-run is idempotent. It
+-- differs from IncrementDailyMetric, which adds one.
+INSERT INTO metrics_daily (date, metric, value)
+VALUES (sqlc.arg(day)::date, sqlc.arg(metric)::text, sqlc.arg(value)::float8)
+ON CONFLICT (date, metric) DO UPDATE SET value = EXCLUDED.value;
+
+-- name: UsageFunnelTotals :one
+-- Distinct people who signed up on or after from_day (UTC) and reached each milestone: UsageFunnel's steps over the
+-- whole range instead of per sign-up week.
+SELECT count(*)::bigint AS signed_up,
+       count(onboarded_at)::bigint AS onboarded,
+       count(first_saved_at)::bigint AS first_saved,
+       count(first_applied_at)::bigint AS first_applied,
+       count(first_mcp_at)::bigint AS first_mcp
+FROM users
+WHERE status <> 'deleted'
+  AND NOT (lower(email) = ANY(@excluded::text[]))
+  AND (created_at AT TIME ZONE 'UTC')::date >= @from_day::date;
+
+-- name: UsageChannelPeople :many
+-- Per channel (web, mcp), the distinct people active on a day from from_day to to_day. A channel with nobody has no
+-- row.
+WITH ex AS (
+    SELECT id FROM users WHERE lower(email) = ANY(@excluded::text[])
+)
+SELECT channel::text AS channel, count(DISTINCT user_id)::bigint AS people
+FROM user_channel_days
+WHERE day BETWEEN @from_day::date AND @to_day::date AND user_id NOT IN (SELECT id FROM ex)
+GROUP BY channel;
+
+-- name: UsageReviewsAverage :one
+-- The mean stars and the count of the service reviews written since the given time (average is 0 when there are none).
+WITH ex AS (
+    SELECT id FROM users WHERE lower(email) = ANY(@excluded::text[])
+)
+SELECT COALESCE(avg(stars), 0)::float8 AS average, count(*)::bigint AS reviews
+FROM service_reviews
+WHERE created_at >= @since::timestamptz AND user_id NOT IN (SELECT id FROM ex);
+
+-- name: UsageWaitlist :one
+-- The accounts waiting for a place, without the excluded accounts (admins and test accounts, as every usage figure).
+SELECT count(*)::bigint AS waitlisted
+FROM users
+WHERE status = 'waitlist' AND NOT (lower(email) = ANY(@excluded::text[]));

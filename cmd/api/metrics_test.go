@@ -235,6 +235,48 @@ func TestSignupBurstFrom_ReadsTheActiveSettings(t *testing.T) {
 	}
 }
 
+// The Usage page's error-rate threshold is the active settings' `admin.server_error_rate_percent`, and 0 (no warning)
+// when there is no active set or it cannot be read.
+func TestServerErrorRateFrom_ReadsTheActiveSettings(t *testing.T) {
+	testDB := migratedTestDB(t)
+	ctx := context.Background()
+
+	pool, err := pgxpool.New(ctx, testDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	store := settings.NewStore(pool, v)
+
+	if got := serverErrorRateFrom(settings.NewAuthSource(store))(ctx); got != 0 {
+		t.Errorf("no active set: threshold %v, want 0", got)
+	}
+
+	if _, err = store.Activate(
+		ctx,
+		os.DirFS("../../data-sample"),
+		"local:test",
+		"cli:test",
+		"settings.load",
+	); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+
+	if got := serverErrorRateFrom(settings.NewAuthSource(store))(ctx); got != 2 {
+		t.Errorf("sample settings: threshold %v, want the sample's 2", got)
+	}
+
+	if got := serverErrorRateFrom(settings.NewAuthSource(settings.NewStore(lazyPool(t), v)))(ctx); got != 0 {
+		t.Errorf("unreadable settings: threshold %v, want 0", got)
+	}
+}
+
 // A source an admin switched off (a pending change) shows Disabled on the Overview card, with the data repo's note
 // kept for a source the data itself disables: the card reads the settings with the overlay on (v1-41).
 func TestSitesFrom_ASwitchedOffSourceShowsDisabled(t *testing.T) {

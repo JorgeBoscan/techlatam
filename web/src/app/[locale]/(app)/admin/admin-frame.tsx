@@ -6,7 +6,7 @@ import { type Locale, localePath } from "@/i18n/locales";
 
 import { H1 } from "./admin-card";
 
-type AdminPage = "overview" | "users" | "sources" | "reports" | "reviews";
+type AdminPage = "overview" | "usage" | "users" | "sources" | "reports" | "reviews";
 
 /**
  * The admin menu's links, in the render's order (Admin.dc.html `nav aria-label="Admin"`). Only the pages that exist are
@@ -15,9 +15,10 @@ type AdminPage = "overview" | "users" | "sources" | "reports" | "reviews";
 const PAGES: readonly {
   readonly page: AdminPage;
   readonly path: string;
-  readonly label: "navOverview" | "navUsers" | "navSources" | "navReports" | "navReviews";
+  readonly label: "navOverview" | "navUsage" | "navUsers" | "navSources" | "navReports" | "navReviews";
 }[] = [
   { page: "overview", path: "/admin", label: "navOverview" },
+  { page: "usage", path: "/admin/usage", label: "navUsage" },
   { page: "users", path: "/admin/users", label: "navUsers" },
   { page: "sources", path: "/admin/sources", label: "navSources" },
   { page: "reports", path: "/admin/reports", label: "navReports" },

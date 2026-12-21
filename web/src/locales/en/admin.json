@@ -2,6 +2,7 @@
   "title": "Overview",
   "navLabel": "Admin",
   "navOverview": "Overview",
+  "navUsage": "Usage",
   "navUsers": "Users and waitlist",
   "navSources": "Companies and sources",
   "sources": {
@@ -494,6 +495,270 @@
         "exists": "This company is already in the list.",
         "hostSite": "This ATS can only be added in the data repo.",
         "unavailable": "The change could not be made. Try again in a few minutes."
+      }
+    }
+  },
+  "usage": {
+    "title": "Usage",
+    "subtitle": "Totals only, per day. Admin and test accounts are left out.",
+    "pct": "{value} %",
+    "range": {
+      "label": "Range",
+      "days": "{count} days"
+    },
+    "tabs": {
+      "label": "Usage",
+      "ops": "Operations",
+      "traffic": "Traffic",
+      "product": "Product"
+    },
+    "loading": "Loading figures…",
+    "error": {
+      "heading": "Couldn’t load the figures",
+      "body": "The request failed ({code}). Nothing was changed. Try again, and if it keeps failing, check the API logs.",
+      "retry": "Try again"
+    },
+    "emptyNote": "No data yet. The service is new, so there is no previous period to compare with: changes show “—” until there is.",
+    "noData": "No data yet. Figures start after the first daily summary.",
+    "generated": "Generated at {time} · last {days} days · changes compare with the previous {days} days",
+    "generatedTraffic": "Generated at {time} · last {days} days · changes compare with the previous {days} days · admins included in visits",
+    "change": {
+      "title": "Change vs the previous period",
+      "pct": "{value} %",
+      "pts": "{value} pts",
+      "none": "no change"
+    },
+    "hidden": {
+      "chip": "fewer than {k}",
+      "title": "Hidden to protect privacy: fewer than {k} people",
+      "legend": "Any figure about fewer than {k} people is hidden, so no one can be singled out.",
+      "daysLegend": "Days with fewer than {k} people are drawn without a bar.",
+      "figure": "A figure about fewer than {k} people"
+    },
+    "chart": {
+      "from": "{days} days ago",
+      "today": "Today",
+      "date": "Date",
+      "value": "Value",
+      "api": "API",
+      "mcp": "MCP",
+      "none": "not collected"
+    },
+    "ops": {
+      "banner": {
+        "title": {
+          "one": "{count} thing needs attention",
+          "other": "{count} things need attention"
+        },
+        "failed": "{name} failed in the last run",
+        "aws": "AWS spend is at {pct} of its limit",
+        "ai": "AI spend is at {pct} of its limit",
+        "errorRate": "Server error rate is {rate}",
+        "burst": "Sign-ups today are above the burst threshold"
+      },
+      "sources": {
+        "title": "Sources in the last collection run",
+        "summary": "{date} · {ok} of {total} ran fine",
+        "summaryFailed": "{date} · {ok} of {total} ran fine · {failed} failed",
+        "noRun": "No run has finished yet",
+        "none": "No sources configured",
+        "jobs": {
+          "one": "{count} job",
+          "other": "{count} jobs"
+        },
+        "failed": "failed",
+        "okLabel": "ran fine",
+        "failedLabel": "failed"
+      },
+      "requests": {
+        "title": "API and MCP requests per day",
+        "api": "API (website)",
+        "mcp": "MCP (AI apps)",
+        "count": "requests",
+        "errorRate": "Error rate",
+        "above": "Above {limit} limit",
+        "label": "Requests per day, API and MCP",
+        "line": "requests · error rate {rate}"
+      },
+      "spend": {
+        "title": "Spend this month",
+        "aws": "AWS",
+        "ai": "AI",
+        "amount": "{used} of {limit}",
+        "unavailable": "Not available yet",
+        "under": "Under 80 % of the limit",
+        "over": "Above 80 % of the limit · AI runs stop at {limit}",
+        "overPause": "Above 80 % of the limit · the service pauses when AWS and AI together reach {limit}",
+        "noPause": "No automatic pause",
+        "footer": "Month to date. Red above 80 % of a limit."
+      },
+      "today": {
+        "title": "Today",
+        "since": "Since midnight UTC ({time})",
+        "visitors": "Unique visitors",
+        "notCounted": "Not yet counted",
+        "countedAt": "Counted when the daily summary runs at {time} UTC",
+        "counted": "Counted when the daily summary runs",
+        "active": "Active users",
+        "activeNote": "signed-in users who opened the site or an AI app",
+        "signups": "Sign-ups",
+        "burst": "Burst: above the {threshold} a day threshold",
+        "burstLimit": "Burst threshold: {threshold} a day"
+      },
+      "service": {
+        "title": "Service",
+        "subtitle": "Per day over the chosen range",
+        "jobs": "Jobs open",
+        "closed": "{count} closed in this range · closed per day below",
+        "closedLabel": "Jobs closed per day",
+        "unknown": "Unknown terms",
+        "unknownNote": "of job text the parser did not recognise",
+        "unknownLabel": "Share of unknown terms per day",
+        "ai": "AI rankings",
+        "aiNote": "monthly AI runs · {count} answered “which is better?”",
+        "votesLabel": "Which ranking is better: votes",
+        "aiBetter": "AI better {pct}",
+        "regularBetter": "Regular better {pct}",
+        "same": "About the same {pct}",
+        "aiLabel": "AI rankings per day",
+        "reviews": "Reviews and reports",
+        "reviewsNote": "service reviews · average {average} / 5",
+        "reviewsNoAverage": "service reviews",
+        "reportsNote": "job reports · {count} still open",
+        "reviewsLabel": "Reviews and job reports per day",
+        "users": "Users",
+        "cap": "of a {cap} user cap",
+        "capLabel": "Users against the cap",
+        "waitlist": "Waitlist",
+        "waitlistLabel": "Waitlist size per day"
+      }
+    },
+    "traffic": {
+      "noteTitle": "Admins are included here.",
+      "noteBody": "An anonymous visit can’t be told apart from an admin’s, so these visits count yours too. Every other figure on this page leaves admin and test accounts out.",
+      "visits": "Visits",
+      "visitsNote": "to the public site",
+      "visitsLabel": "Visits per day",
+      "visitors": "Unique visitors",
+      "visitorsNote": "counted once a day per visitor",
+      "visitorsLabel": "Unique visitors per day",
+      "pages": {
+        "title": "Visits per page",
+        "page": "Page",
+        "visits": "Visits",
+        "change": "Change",
+        "share": "Share",
+        "group": {
+          "landing": "Landing",
+          "country": "Country pages",
+          "sources": "Sources",
+          "coverage": "Coverage",
+          "faq": "FAQ",
+          "legal": "Legal",
+          "quality": "Quality",
+          "how_it_works": "How it works",
+          "sign_in": "Sign in",
+          "other": "Other"
+        }
+      },
+      "countries": {
+        "title": "Visits by visitor country",
+        "country": "Country",
+        "other": {
+          "one": "Other ({count} country)",
+          "other": "Other ({count} countries)"
+        }
+      },
+      "referrers": {
+        "title": "Visits by referring site",
+        "site": "Site (domain only)",
+        "other": "Other",
+        "direct": "No referrer (direct)"
+      }
+    },
+    "product": {
+      "funnel": {
+        "title": "Sign-up funnel",
+        "subtitle": "everyone who signed up in the weeks below",
+        "signed_up": "Signed up",
+        "onboarded": "Finished onboarding",
+        "first_saved": "First job saved",
+        "first_applied": "First job applied",
+        "first_mcp": "Connected an AI app",
+        "ofSignups": "{pct} of sign-ups",
+        "ofOnboarded": "{pct} of onboarded",
+        "ofSaved": "{pct} of saved",
+        "label": "Sign-up funnel"
+      },
+      "weeks": {
+        "title": "By week of sign-up",
+        "week": "Week of sign-up",
+        "signedUp": "Signed up",
+        "onboarded": "Onboarded",
+        "saved": "Saved a job",
+        "applied": "Applied",
+        "mcp": "Connected AI",
+        "weekOf": "Week of {date}"
+      },
+      "retention": {
+        "title": "Retention by sign-up week",
+        "subtitle": "share active again in each week after sign-up · — means that week hasn’t happened yet",
+        "week": "Sign-up week",
+        "users": "Users",
+        "w1": "Week 1",
+        "w2": "Week 2",
+        "w4": "Week 4",
+        "w8": "Week 8"
+      },
+      "screens": {
+        "title": "Daily views per screen",
+        "screen": "Screen",
+        "perDay": "Per day",
+        "total": "Total",
+        "change": "Change",
+        "names": {
+          "today": "Today",
+          "job": "Job detail",
+          "applications": "My applications",
+          "profile": "Profile",
+          "connect": "Connect your AI",
+          "ai_run": "Monthly AI run",
+          "settings": "Settings",
+          "jobs": "Jobs",
+          "add_job": "Add a job",
+          "onboarding": "Onboarding",
+          "oauth_consent": "AI consent",
+          "privacy": "Privacy center"
+        }
+      },
+      "tools": {
+        "title": "Daily calls per MCP tool",
+        "tool": "Tool"
+      },
+      "channels": {
+        "title": "Website vs AI app",
+        "subtitle": "A person who uses both counts in each channel",
+        "web": "Website",
+        "mcp": "AI app (MCP)",
+        "active": "active users",
+        "w4": "active again in week 4",
+        "webFoot": "Signed-in users on {host}",
+        "webFootNoHost": "Signed-in users on the website",
+        "mcpFoot": "Users whose AI app called a tool",
+        "webLabel": "Website: active users per day",
+        "mcpLabel": "AI app (MCP): active users per day"
+      },
+      "sourceValue": {
+        "title": "Source value",
+        "subtitle": "Open, saved and applied jobs per source, to decide which sources to keep",
+        "source": "Source",
+        "open": "Open jobs",
+        "saved": "Saved",
+        "applied": "Applied",
+        "per100": "Applied per 100 open",
+        "sortedDesc": "{column}, sorted high to low",
+        "sortedAsc": "{column}, sorted low to high",
+        "sortBy": "Sort by {column}"
       }
     }
   }
