@@ -65,3 +65,30 @@ func TestProfileWrites_AStoredValueIsAcceptedBack(t *testing.T) {
 		t.Errorf("fields = %v, want only the new element /target_role_families/2", e.Fields)
 	}
 }
+
+// A stored role family that differs from its canonical form only in case and surrounding spaces (an old write) still
+// goes back as its canonical value (the stored list is compared canonicalized); a new unknown element is refused.
+func TestProfileWrites_ALegacyStoredRoleFamilyIsAcceptedBack(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/profile", completeCVPut)
+
+	if _, err := f.pool.Exec(
+		context.Background(),
+		`UPDATE profiles SET cv_json = jsonb_set(cv_json, '{role_families}', '["engineering","  Astronaut "]')`,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	f.mustSend(
+		http.StatusOK,
+		http.MethodPut,
+		"/v1/me/preferences",
+		`{"target_role_families":["engineering","astronaut"]}`,
+	)
+
+	rec := f.mustSend(http.StatusUnprocessableEntity, http.MethodPut, "/v1/me/preferences",
+		`{"target_role_families":["engineering","astronaut","pilot"]}`)
+	if e := errBody(t, rec).Error; e.Fields == nil || strings.Join(*e.Fields, "|") != "/target_role_families/2" {
+		t.Errorf("fields = %v, want only the new element /target_role_families/2", e.Fields)
+	}
+}

@@ -167,7 +167,8 @@ export function funnelRows(c: FunnelCells): FunnelRow[] {
     ["first_applied", c.first_applied, c.first_saved],
     ["first_mcp", c.first_mcp, c.signed_up],
   ];
-  const whole = (cell: Cell): number | null => (isHidden(cell) ? null : 1);
+  // Nothing to measure against at 0 sign-ups: an empty track, like the other steps.
+  const whole = (cell: Cell): number | null => (isHidden(cell) ? null : Number(cell > 0));
   return steps.map(([key, cell, base]) => ({
     key,
     cell,

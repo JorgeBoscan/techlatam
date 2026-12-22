@@ -24,7 +24,7 @@ Instructions for coding agents working on **techlatam**: an MCP-first job feed f
 | `make eval` | Writes `evals/<VERSION>.json` and the README quality section; run it when parsing, eligibility or ranking numbers change, and commit the result |
 | `make eval-gate` | Fails when a quality number is worse than in the newest `evals/*.json` on `BASE_REF` (default `main`) or the committed file or README section is stale; accept a deliberate drop by raising the tolerance in `evals/tolerances.yaml` in the same PR |
 
-Run `make fmt`, `make lint` and `make test` before every commit, and `make eval-gate` when you change a parsing, eligibility or ranking rule or its sample data.
+Run `make fmt`, `make lint` and `make test` before every commit, and `make eval-gate` in every release PR (every PR to `main` bumps `VERSION`), not only when you change a parsing, eligibility or ranking rule or its sample data. The `VERSION` bump and `make eval`'s `evals/<VERSION>.json` and README section go in the same commit, because `make test` fails when `evals/<VERSION>.json` is missing.
 
 - A fresh clone needs `npm ci` in `web/` before `make lint` or `make test`.
 - The Makefile includes and exports `.env`, so a `TEST_DATABASE_URL` set there overrides one exported in your shell; put the per-worktree value in the worktree's `.env`.
@@ -59,7 +59,7 @@ Run `make fmt`, `make lint` and `make test` before every commit, and `make eval-
 - **Local first:** nothing requires an AWS account until the AWS deployment work. Infrastructure goes behind the interfaces in ARCHITECTURE §3; **business logic never imports AWS SDKs** (only `/internal/platform` adapters do).
 - **Curated data lives in data files, never in code** (ARCHITECTURE §19). Tests and local runs use `/data-sample` only; never copy full curated data into this repo.
 - **Secrets:** `.env` locally; SSM Parameter Store in AWS.
-- **Ask the maintainer the moment a question exists.** Never hold one until in-flight work finishes, and never batch questions for the end of a run: the maintainer answers from a phone and is the slowest part of the loop, so an unasked question costs the whole run's wall clock. Ask, then keep working on whatever the answer does not block.
+- **Find every open question up front and ask them as one batch.** Before building, check the spec and the design against the code, and have the reviewer read the plan for privacy and data gaps, so the questions surface together. Decide whatever the record or the design already settles. Send the rest in one message; only a question that blocks all remaining work goes alone, at once. Keep working on whatever the answers don't block.
 - **Contracts first:** change `/api/openapi.yaml` or `/schemas` first, then run `make generate`.
 - **Migrations:** `goose`, following ARCHITECTURE §20.6.
 - **`/spec-kitty.analyze` before any implementation.** No agent proposes, starts or spawns implementation work on a mission until analyze has run on it and its findings are resolved or explicitly accepted by the maintainer. Re-run it whenever the spec, the plan or a work package changes.
@@ -82,7 +82,7 @@ Run `make fmt`, `make lint` and `make test` before every commit, and `make eval-
 The maintainer writes some core logic by hand: dedup/normalization, the location/eligibility rules, and the scorer. Mark these tasks `[MAINTAINER]`; write the failing tests and review, but don't implement them unless asked. In v0 they're optional and may be rewritten by hand later.
 
 ## CI checks (a PR fails if any of these fail)
-While the repository is private, CI runs only when started by hand (2,000 Actions minutes a month; a full run costs about 40). Until then the gate is local: every PR states the result of `make lint`, `make test`, `make e2e` and `gitleaks git . --no-banner --redact` (full history, exit 0) at its head commit. Push once, when the work is ready to merge, never fixup commits one at a time.
+While the repository is private, CI runs only when started by hand (2,000 Actions minutes a month; a full run costs about 40). Until then the gate is local: every PR states the result of `make lint`, `make test`, `make e2e`, `make eval-gate` and `gitleaks git . --no-banner --redact` (full history, exit 0) at its head commit. Push once, when the work is ready to merge, never fixup commits one at a time.
 
 - Tests: `go test -race ./...`, integration tests on a fresh Postgres, Playwright e2e.
 - Everything in "Linting and formatting" above with zero warnings.

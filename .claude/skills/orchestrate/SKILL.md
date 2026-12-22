@@ -117,7 +117,7 @@ Each of these broke a mission's consolidate on 2026-12-04.
 1. **Approved is final.** An approval is bound to the reviewed commit; any later commit on that lane, or a WP editing an approved WP's owned files, is refused at consolidate (`LANE_MOVED_AFTER_APPROVAL`, or in `single_branch` missions `SINGLE_BRANCH_IMPLEMENTATION_MISSING`). New work goes into a WP not yet approved. If it belongs to the approved WP, reopen it the normal way: an unforced move back with `--review-feedback-file`, a new implementation commit, and a fresh independent approval.
 2. **A lane takes changes only from its own mission branch,** through Spec Kitty's sync. Never merge `main` or another mission's branch into a lane: other missions' `kitty-specs/` arrive with it, and the planning-artifact guard refuses every normal move after that. `main` enters the mission branch at the start, before the WPs that need it are claimed, and the feature branch once after consolidate.
 3. **No `--force` on a lane move.** A forced approval is not a review approval and fails at consolidate. When a guard refuses, report the exact text and stop on that WP.
-4. **Nothing but `kitty-specs/` on a lane before the WP is claimed.** Any other commit there before the claim breaks the lane's sync with its mission branch; put such work in a WP.
+4. **Nothing but `kitty-specs/` on a lane or on the mission branch before the WP is claimed (v1-47).** Any other commit there before the claim breaks the lane's sync with its mission branch. Two ways out: put the work in a WP, or land it on `main` first.
 Before consolidating, run `spec-kitty consolidate --dry-run --target <feature branch>` and `git merge-tree` on each pair of lanes, and fix what they find in WPs not yet approved.
 
 ## Acting on reports
@@ -134,16 +134,14 @@ Before consolidating, run `spec-kitty consolidate --dry-run --target <feature br
 
 ## Messages to the maintainer
 
-**Ask the moment the question exists.** The maintainer steers from a phone and is the slowest resource in the loop; every minute a question sits unasked is a minute they could already have been answering. Not at the end of the work package, not when the subagents you dispatched come back, not batched for the end of the run.
+**Find every open question up front and ask them as one batch.** Before building, check the spec and the design against the code, and have the reviewer read the plan for privacy and data gaps, so the questions surface together. Decide whatever the record or the design already settles. Send the rest in one message; only a question that blocks all remaining work goes alone, at once. The maintainer steers from a phone and is the slowest resource in the loop, so an unasked question still costs the run's wall clock: ask as soon as the batch is complete, not at the end of the work package.
 
-- **Never wait for in-flight work to finish before asking.** Dispatch, then ask.
-- **Never batch questions.** Two messages a minute apart beat one an hour late.
-- **Keep working while you wait.** Stop only if nothing else can proceed.
+- **A mission session sends its questions to the workspace session as one message, never as an `AskUserQuestion` dialog.** A dialog parks the session: while one is open it processes nothing, including the answer.
+- **Keep working while you wait,** on whatever the answers don't block. If no work remains that the answer does not block, say so in those words, "I am stopped until this is answered", so the message gets priority.
 - **A blocker is the most urgent message, not the least** — especially when the lane cannot even be marked blocked and the package sits in `in_progress` looking like progress.
-- **Every question goes through `AskUserQuestion`, never through prose.** The maintainer answers from a phone: an `AskUserQuestion` is one tap, a paragraph saying "what I need from you" is something they must read and retype. A question written in your response text is a question they did not receive. One question per decision, up to four per call, recommended option first, and each option says what it costs, what it risks and what it unblocks.
-- **Never claim to be waiting on the maintainer without a pending `AskUserQuestion`.** With no question on screen you are not waiting, you are stopped.
-- **Open-ended still uses the tool.** When there are no clean options, ask anyway and let them take `Other`. Never fall back to prose because the choice is hard to enumerate.
-- **A finding that changes a requirement is a question, not a note.** Charter and spec findings that would alter what the product must do go through the tool like any other decision.
+- **Never claim to be waiting on the maintainer without a message sent.** With no question sent you are not waiting, you are stopped.
+- **Questions go in the message, not in a paragraph of prose.** One question per decision, numbered and answerable in one line, recommended option first, and each option says what it costs, what it risks and what it unblocks.
+- **A finding that changes a requirement is a question, not a note.** Charter and spec findings that would alter what the product must do go in the batch like any other decision.
 
 - Keep each message short; lead with the WP id; one WP per message unless summarizing.
 - Questions are numbered and answerable in one line (yes/no or a choice), with your recommendation.

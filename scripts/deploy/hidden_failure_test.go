@@ -140,8 +140,9 @@ func TestCIE2EStepsFailTheJobWhenTheirCommandFails(t *testing.T) {
 // ---- make test, run with stubs.
 
 // playMakeTest runs `make test` from the real Makefile with stubs for go, npm
-// and the five scripts it calls, failing the logged line failLine.
-func playMakeTest(t testing.TB, failLine string) (calls []string, r result) {
+// and the five scripts it calls, failing the logged line failLine. The sandbox
+// has a VERSION and, when withEval is true, its evals/<VERSION>.json.
+func playMakeTest(t testing.TB, failLine string, withEval bool) (calls []string, r result) {
 	t.Helper()
 	if _, err := exec.LookPath("make"); err != nil {
 		t.Skip("make is not installed")
@@ -156,13 +157,20 @@ func playMakeTest(t testing.TB, failLine string) (calls []string, r result) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(sb.dir, "web/package.json"), "{}", 0o600)
+	writeFile(t, filepath.Join(sb.dir, "VERSION"), "9.9.9\n", 0o600)
+	if withEval {
+		if err := os.MkdirAll(filepath.Join(sb.dir, "evals"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(sb.dir, "evals/9.9.9.json"), "{}", 0o600)
+	}
 	r = sb.runStep("make test", map[string]string{"STUB_FAIL_LINE": failLine})
 	return sb.calls(), r
 }
 
 func TestMakeTestRunsEveryCommandAndFailsWhenOneFails(t *testing.T) {
 	t.Parallel()
-	calls, r := playMakeTest(t, "")
+	calls, r := playMakeTest(t, "", true)
 	mustPass(t, r)
 	// -p is the Makefile's GO_TEST_PARALLEL default (v0-32: packages run in parallel, each on its own database).
 	wantMain := "go tool gotestsum -- -race -count=1 -p 8 ./..."
@@ -176,10 +184,26 @@ func TestMakeTestRunsEveryCommandAndFailsWhenOneFails(t *testing.T) {
 	}
 	for _, line := range calls {
 		t.Run(line, func(t *testing.T) {
-			_, r := playMakeTest(t, line)
+			_, r := playMakeTest(t, line, true)
 			if r.Code == 0 {
 				t.Errorf("%q failed but make test passed", line)
 			}
 		})
+	}
+}
+
+// A release whose evals/<VERSION>.json was never written by `make eval` must stop `make test` at its first line.
+func TestMakeTestFailsWhenTheReleaseEvalFileIsMissing(t *testing.T) {
+	t.Parallel()
+	calls, r := playMakeTest(t, "", false)
+	if r.Code == 0 {
+		t.Fatal("make test passed with no evals/<VERSION>.json")
+	}
+	if out := r.Out + r.Err; !strings.Contains(out, "evals/9.9.9.json is missing") ||
+		!strings.Contains(out, "make eval") {
+		t.Errorf("the failure does not name the file and make eval: %s", out)
+	}
+	if len(calls) != 0 {
+		t.Errorf("make test ran %q after the missing file", calls)
 	}
 }

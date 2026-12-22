@@ -43,6 +43,7 @@ lint: ## Run every linter with zero warnings: Go, website and Terraform
 	else echo "skip: infra/ has no Terraform yet (WP08)"; fi
 
 test: ## Reset the test databases, then run Go (-race), integration and website tests in parallel
+	@test -f evals/$$(cat VERSION).json || { echo "evals/$$(cat VERSION).json is missing: run make eval"; exit 1; }
 	scripts/dev/testdb.sh
 	scripts/dev/env-parity_test.sh
 	scripts/dev/preflight_test.sh

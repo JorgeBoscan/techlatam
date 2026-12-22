@@ -148,6 +148,10 @@ describe("funnel", () => {
     expect(byKey["first_saved"]).toMatchObject({ pct: null });
     expect(byKey["first_mcp"]).toMatchObject({ bar: 0.03, pct: 0.03 });
   });
+  it('draws no filled bar at 0 sign-ups, "Signed up" included', () => {
+    const rows = funnelRows({ signed_up: 0, onboarded: 0, first_saved: 0, first_applied: 0, first_mcp: 0 });
+    expect(rows.map((r) => r.bar ?? 0)).toEqual([0, 0, 0, 0, 0]);
+  });
   it("stepShare needs two shown numbers and a non-zero whole", () => {
     expect(stepShare(1, 0)).toBeNull();
     expect(stepShare({ lt: 5 }, 10)).toBeNull();

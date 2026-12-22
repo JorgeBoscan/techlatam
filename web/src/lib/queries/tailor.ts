@@ -20,9 +20,11 @@ export function tailoringConsentIsCurrent(state: TailoringState): boolean {
 }
 
 /**
- * A 503 with a pause code is the paused card, not a read error to retry. `GET /v1/tailor` is on the service pause's
- * allowlist (v1-46: privacy only while paused), so the server no longer answers it with `service_paused`; this stays for
- * the `paused` code the account pause's state read can carry, and for a stand-in that still answers either.
+ * A 503 with a pause code is the paused card, not a read error to retry. Today neither pause answers `GET /v1/tailor`
+ * with a pause code: the account pause and the service pause both allow the route (`internal/auth/middleware.go`,
+ * `internal/httpapi/killswitch.go`), and the state read answers only 503 `unavailable` (`internal/airun/tailor/state.go`).
+ * `paused` is the AI-features pause, sent by `POST /v1/tailor/{job_id}`. The check stays only for a stand-in that still
+ * answers a pause code; removing it is a behaviour change, a follow-up.
  */
 export function pausedStateRead(error: unknown): boolean {
   return error instanceof ApiError && error.status === 503 && ["service_paused", "paused"].includes(error.code);
