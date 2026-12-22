@@ -14,6 +14,7 @@ Read this first, then open only the document that answers your question.
 | [LOAD.md](LOAD.md) | The local load test (`make load`): throughput and p50/p95 per scenario, the 429 of each limit, how to reproduce and the rate-limit scenarios |
 | [DECISIONS.md](DECISIONS.md) | Why a non-obvious decision was made, and when |
 | [adr/](adr/) | The few decisions worth a page: context, options considered, decision, consequences |
+| [how-techlatam-ingests-and-ranks.md](how-techlatam-ingests-and-ranks.md) | The article: how ingestion and ranking fit the US$10 ceiling, with the architecture diagram, the cost table and the quality numbers |
 | [../AGENTS.md](../AGENTS.md) | Rules for coding agents: commands, guardrails, CI checks, conventions |
 | [../web/AGENTS.md](../web/AGENTS.md) | Website-specific rules and commands |
 | [../infra/AGENTS.md](../infra/AGENTS.md) | Terraform-specific rules and commands |

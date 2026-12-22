@@ -8,11 +8,11 @@ plan-reading step points at ("nothing appears that is not in
 `infra/COSTS.md`'s inventory").
 
 **Reminder this document inherits from spec C-008**: the US$5/US$10
-figures below are alarm thresholds, nothing more. The application's own
-response at either threshold is to alarm; **no resource below pauses
-anything, and nothing in this codebase stops itself** at the ceiling.
-The real hard stop lives entirely outside this repository — see
-"The ceiling itself" at the bottom of this document.
+figures below are alarm thresholds, nothing more. The Terraform here
+declares no resource that pauses anything. The application pauses itself
+at the ceiling since 1.15.0 (`docs/DECISIONS.md` 2026-12-18;
+`docs/ARCHITECTURE.md` §16 "Spend ceiling"); see "The ceiling itself" at
+the bottom of this document.
 
 ## Per-resource inventory (both environments declare each type)
 
@@ -109,13 +109,25 @@ The US$5 and US$10 alarms this document's totals are measured against
 are **notifications, not stops**. `infra/modules/cost` declares no
 `aws_budgets_budget_action` (the AWS Budgets resource type that would
 let a threshold trigger an automated response) — see that module's own
-README for the full reasoning. **The real hard stop at the spend
-ceiling is enforced entirely outside this codebase**: OpenRouter's own
-prepaid credit cap (US$5/month on production, US$1/month on
-development) and the AWS account's native spend limit
-(`infra/RUNBOOK.md`'s "After the sitting" step) both cut spending off
-without anything in this definition, or in the application, running.
-What this mission does not build is an in-app pause behind a
-maintenance page — a named post-v0 item. **No part of this document
-should be read as describing the application stopping itself; it does
-not.**
+README for the full reasoning.
+
+**The application pauses itself at the ceiling** (v1-39, release 1.15.0;
+`docs/DECISIONS.md` 2026-12-18; `docs/ARCHITECTURE.md` §16 "Spend
+ceiling"). It adds no Terraform resource, so nothing in the inventory
+above changes:
+
+- The service pauses when this UTC month's spend reaches
+  `COST_CEILING_USD`. That spend is the AWS Budgets actual spend of the one
+  configured budget plus the AI spend this month. US$10.00 trips the pause.
+- The pause fails safe: a spend that cannot be read never pauses and
+  never resumes.
+- A trip never ends by itself, not when the spend falls and not at a
+  month change. An admin resumes it.
+- Ingestion skips its run while the service is paused.
+- The data-rights routes stay open while paused.
+
+The external stops still exist behind it: OpenRouter's own prepaid
+credit cap (US$5/month on production, US$1/month on development) and the
+AWS account's native spend limit (`infra/RUNBOOK.md`'s "After the
+sitting" step) both cut spending off without anything in the
+application running.
