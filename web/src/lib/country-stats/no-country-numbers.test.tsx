@@ -32,6 +32,16 @@ function statsFile(countries: unknown[]): string {
   return path;
 }
 
+const noRole = {
+  eligible_jobs: 0,
+  by_work_mode: { remote: 0, hybrid: 0, onsite: 0 },
+  top_companies: [],
+  salaried_jobs: 0,
+  english_required_share: 0,
+  employment_split: { employee: 0, contractor: 0 },
+  usd_salaried_jobs: 0,
+};
+
 /** What `stats countries` writes for the fixture's countries when no job is eligible yet. */
 const noJobsYet = countriesFixture.countries.map((c) => ({
   iso2: c.iso2,
@@ -41,6 +51,7 @@ const noJobsYet = countriesFixture.countries.map((c) => ({
   eligible_jobs: 0,
   by_work_mode: { remote: 0, hybrid: 0, onsite: 0 },
   by_role_family: {},
+  roles: Object.fromEntries(countriesFixture.role_families.map((f) => [f.key, noRole])),
   top_companies: [],
   salaried_jobs: 0,
   english_required_share: 0,

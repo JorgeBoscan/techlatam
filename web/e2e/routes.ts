@@ -70,6 +70,15 @@ export const ROUTES: Route[] = [
       pt: "/vagas-tecnologia/mexico",
     },
   },
+  {
+    path: "/tech-jobs/mexico/design",
+    access: "public",
+    pathByLocale: {
+      en: "/tech-jobs/mexico/design",
+      es: "/empleos-tecnologia/mexico/diseno",
+      pt: "/vagas-tecnologia/mexico/design",
+    },
+  },
   // Signed in
   { path: "/today", access: "app" },
   { path: "/applications", access: "app" },

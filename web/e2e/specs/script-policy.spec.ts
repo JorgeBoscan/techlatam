@@ -161,7 +161,14 @@ test("every built page loads under the policy: no violation, no page error, Reac
   const expected = builtPages();
   // A fixed list, so a page list that quietly shrinks (for example one that stops looking inside folders)
   // cannot agree with itself: the two error pages, the root, a language page and a nested page.
-  const known = ["404.html", "_not-found.html", "index.html", "en.html", "en/tech-jobs/mexico.html"];
+  const known = [
+    "404.html",
+    "_not-found.html",
+    "index.html",
+    "en.html",
+    "en/tech-jobs/mexico.html",
+    "en/tech-jobs/mexico/design.html",
+  ];
   expect(expected, "the build has these known pages").toEqual(expect.arrayContaining(known));
   const violations = await collectViolations(context);
   const visited: string[] = [];

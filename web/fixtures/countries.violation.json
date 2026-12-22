@@ -5,6 +5,237 @@
     "min_jobs": 20,
     "min_salaried_jobs": 10
   },
+  "role_families": [
+    {
+      "key": "engineering",
+      "labels": {
+        "en": "Engineering",
+        "es": "Ingeniería",
+        "pt": "Engenharia"
+      },
+      "slugs": {
+        "en": "engineering",
+        "es": "ingenieria",
+        "pt": "engenharia"
+      }
+    },
+    {
+      "key": "data",
+      "labels": {
+        "en": "Data",
+        "es": "Datos",
+        "pt": "Dados"
+      },
+      "slugs": {
+        "en": "data",
+        "es": "datos",
+        "pt": "dados"
+      }
+    },
+    {
+      "key": "product",
+      "labels": {
+        "en": "Product",
+        "es": "Producto",
+        "pt": "Produto"
+      },
+      "slugs": {
+        "en": "product",
+        "es": "producto",
+        "pt": "produto"
+      }
+    },
+    {
+      "key": "design",
+      "labels": {
+        "en": "Design",
+        "es": "Diseño",
+        "pt": "Design"
+      },
+      "slugs": {
+        "en": "design",
+        "es": "diseno",
+        "pt": "design"
+      }
+    },
+    {
+      "key": "devops_sre",
+      "labels": {
+        "en": "DevOps / SRE",
+        "es": "DevOps / SRE",
+        "pt": "DevOps / SRE"
+      },
+      "slugs": {
+        "en": "devops-sre",
+        "es": "devops-sre",
+        "pt": "devops-sre"
+      }
+    },
+    {
+      "key": "security",
+      "labels": {
+        "en": "Security",
+        "es": "Seguridad",
+        "pt": "Segurança"
+      },
+      "slugs": {
+        "en": "security",
+        "es": "seguridad",
+        "pt": "seguranca"
+      }
+    },
+    {
+      "key": "qa",
+      "labels": {
+        "en": "QA",
+        "es": "QA",
+        "pt": "QA"
+      },
+      "slugs": {
+        "en": "qa",
+        "es": "qa",
+        "pt": "qa"
+      }
+    },
+    {
+      "key": "it",
+      "labels": {
+        "en": "IT",
+        "es": "TI",
+        "pt": "TI"
+      },
+      "slugs": {
+        "en": "it",
+        "es": "ti",
+        "pt": "ti"
+      }
+    },
+    {
+      "key": "sales",
+      "labels": {
+        "en": "Sales",
+        "es": "Ventas",
+        "pt": "Vendas"
+      },
+      "slugs": {
+        "en": "sales",
+        "es": "ventas",
+        "pt": "vendas"
+      }
+    },
+    {
+      "key": "marketing",
+      "labels": {
+        "en": "Marketing",
+        "es": "Marketing",
+        "pt": "Marketing"
+      },
+      "slugs": {
+        "en": "marketing",
+        "es": "marketing",
+        "pt": "marketing"
+      }
+    },
+    {
+      "key": "customer_success",
+      "labels": {
+        "en": "Customer success and support",
+        "es": "Éxito y soporte al cliente",
+        "pt": "Sucesso e suporte ao cliente"
+      },
+      "slugs": {
+        "en": "customer-success-and-support",
+        "es": "exito-y-soporte-al-cliente",
+        "pt": "sucesso-e-suporte-ao-cliente"
+      }
+    },
+    {
+      "key": "operations",
+      "labels": {
+        "en": "Operations",
+        "es": "Operaciones",
+        "pt": "Operações"
+      },
+      "slugs": {
+        "en": "operations",
+        "es": "operaciones",
+        "pt": "operacoes"
+      }
+    },
+    {
+      "key": "finance",
+      "labels": {
+        "en": "Finance",
+        "es": "Finanzas",
+        "pt": "Finanças"
+      },
+      "slugs": {
+        "en": "finance",
+        "es": "finanzas",
+        "pt": "financas"
+      }
+    },
+    {
+      "key": "people_hr",
+      "labels": {
+        "en": "People and HR",
+        "es": "Personas y RR. HH.",
+        "pt": "Pessoas e RH"
+      },
+      "slugs": {
+        "en": "people-and-hr",
+        "es": "personas-y-rr-hh",
+        "pt": "pessoas-e-rh"
+      }
+    },
+    {
+      "key": "legal",
+      "labels": {
+        "en": "Senior Backend Developer",
+        "es": "Legal",
+        "pt": "Jurídico"
+      },
+      "slugs": {
+        "en": "legal",
+        "es": "legal",
+        "pt": "juridico"
+      }
+    }
+  ],
+  "seniority_bands": [
+    {
+      "key": "junior",
+      "labels": {
+        "en": "Junior",
+        "es": "Junior",
+        "pt": "Júnior"
+      }
+    },
+    {
+      "key": "mid",
+      "labels": {
+        "en": "Mid",
+        "es": "Semi senior",
+        "pt": "Pleno"
+      }
+    },
+    {
+      "key": "senior",
+      "labels": {
+        "en": "Senior",
+        "es": "Senior",
+        "pt": "Sênior"
+      }
+    },
+    {
+      "key": "lead",
+      "labels": {
+        "en": "Lead / Staff",
+        "es": "Lead / Staff",
+        "pt": "Lead / Staff"
+      }
+    }
+  ],
   "countries": [
     {
       "iso2": "MX",
@@ -26,12 +257,21 @@
         "onsite": 12
       },
       "by_role_family": {
-        "engineering": 70,
-        "data": 30,
-        "product": 15,
-        "design": 12,
-        "sales-and-other": 15,
-        "senior-backend-developer": 5
+        "design": 52,
+        "engineering": 32,
+        "data": 20,
+        "product": 10,
+        "devops_sre": 6,
+        "security": 3,
+        "qa": 3,
+        "it": 2,
+        "sales": 3,
+        "marketing": 3,
+        "customer_success": 2,
+        "operations": 2,
+        "finance": 1,
+        "people_hr": 2,
+        "legal": 1
       },
       "top_companies": [
         {
@@ -66,6 +306,461 @@
       "employment_split": {
         "employee": 54,
         "contractor": 88
+      },
+      "roles": {
+        "engineering": {
+          "eligible_jobs": 32,
+          "by_work_mode": {
+            "remote": 24,
+            "hybrid": 5,
+            "onsite": 3
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 16
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 10
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 6
+            }
+          ],
+          "salaried_jobs": 22,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 13,
+            "contractor": 16
+          },
+          "usd_salaried_jobs": 22,
+          "usd_salary_range": {
+            "p25": 1600,
+            "p50": 2600,
+            "p75": 4000
+          },
+          "usd_salary_bands": {
+            "mid": {
+              "jobs": 10,
+              "p25": 1400,
+              "p50": 2000,
+              "p75": 2700
+            },
+            "senior": {
+              "jobs": 10,
+              "p25": 2400,
+              "p50": 3300,
+              "p75": 4500
+            }
+          }
+        },
+        "data": {
+          "eligible_jobs": 20,
+          "by_work_mode": {
+            "remote": 15,
+            "hybrid": 3,
+            "onsite": 2
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 10
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 6
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 4
+            }
+          ],
+          "salaried_jobs": 12,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 8,
+            "contractor": 10
+          },
+          "usd_salaried_jobs": 6
+        },
+        "product": {
+          "eligible_jobs": 10,
+          "by_work_mode": {
+            "remote": 8,
+            "hybrid": 2,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 5
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 3
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 2
+            }
+          ],
+          "salaried_jobs": 6,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 4,
+            "contractor": 5
+          },
+          "usd_salaried_jobs": 3
+        },
+        "design": {
+          "eligible_jobs": 52,
+          "by_work_mode": {
+            "remote": 39,
+            "hybrid": 8,
+            "onsite": 5
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 26
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 17
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 9
+            }
+          ],
+          "salaried_jobs": 43,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 21,
+            "contractor": 26
+          },
+          "usd_salaried_jobs": 43,
+          "usd_salary_range": {
+            "p25": 1300,
+            "p50": 2400,
+            "p75": 3900
+          },
+          "usd_salary_bands": {
+            "junior": {
+              "jobs": 10,
+              "p25": 800,
+              "p50": 1100,
+              "p75": 1500
+            },
+            "mid": {
+              "jobs": 10,
+              "p25": 1500,
+              "p50": 2100,
+              "p75": 2800
+            },
+            "senior": {
+              "jobs": 11,
+              "p25": 2500,
+              "p50": 3500,
+              "p75": 4800
+            },
+            "lead": {
+              "jobs": 10,
+              "p25": 3800,
+              "p50": 5200,
+              "p75": 7000
+            }
+          }
+        },
+        "devops_sre": {
+          "eligible_jobs": 6,
+          "by_work_mode": {
+            "remote": 4,
+            "hybrid": 1,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 3
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 2
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 4,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 2,
+            "contractor": 3
+          },
+          "usd_salaried_jobs": 2
+        },
+        "security": {
+          "eligible_jobs": 3,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 1
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 2,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 2
+          },
+          "usd_salaried_jobs": 1
+        },
+        "qa": {
+          "eligible_jobs": 3,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 1
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 2,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 2
+          },
+          "usd_salaried_jobs": 1
+        },
+        "it": {
+          "eligible_jobs": 2,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 1,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 1
+          },
+          "usd_salaried_jobs": 0
+        },
+        "sales": {
+          "eligible_jobs": 3,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 1
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 2,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 2
+          },
+          "usd_salaried_jobs": 1
+        },
+        "marketing": {
+          "eligible_jobs": 3,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 1
+            },
+            {
+              "name": "Bluegrass Systems",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 2,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 2
+          },
+          "usd_salaried_jobs": 1
+        },
+        "customer_success": {
+          "eligible_jobs": 2,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 1,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 1
+          },
+          "usd_salaried_jobs": 0
+        },
+        "operations": {
+          "eligible_jobs": 2,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 1,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 1
+          },
+          "usd_salaried_jobs": 0
+        },
+        "finance": {
+          "eligible_jobs": 1,
+          "by_work_mode": {
+            "remote": 1,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 1,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "people_hr": {
+          "eligible_jobs": 2,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            },
+            {
+              "name": "Riverstone Software",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 1,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 1
+          },
+          "usd_salaried_jobs": 0
+        },
+        "legal": {
+          "eligible_jobs": 1,
+          "by_work_mode": {
+            "remote": 1,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Northwind Labs",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 1,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        }
       }
     },
     {
@@ -88,11 +783,13 @@
         "onsite": 13
       },
       "by_role_family": {
-        "engineering": 100,
-        "data": 45,
+        "engineering": 80,
+        "data": 40,
         "product": 25,
-        "design": 18,
-        "sales-and-other": 15
+        "design": 30,
+        "sales": 10,
+        "marketing": 8,
+        "devops_sre": 10
       },
       "top_companies": [
         {
@@ -119,6 +816,358 @@
       "employment_split": {
         "employee": 90,
         "contractor": 113
+      },
+      "roles": {
+        "engineering": {
+          "eligible_jobs": 80,
+          "by_work_mode": {
+            "remote": 60,
+            "hybrid": 12,
+            "onsite": 8
+          },
+          "top_companies": [
+            {
+              "name": "Serra Verde Tech",
+              "count": 40
+            },
+            {
+              "name": "Porto Digital Co",
+              "count": 26
+            },
+            {
+              "name": "Amazonia Cloud",
+              "count": 14
+            }
+          ],
+          "salaried_jobs": 48,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 32,
+            "contractor": 40
+          },
+          "usd_salaried_jobs": 30,
+          "usd_salary_range": {
+            "p25": 1500,
+            "p50": 2500,
+            "p75": 3800
+          },
+          "usd_salary_bands": {
+            "senior": {
+              "jobs": 12,
+              "p25": 2200,
+              "p50": 3200,
+              "p75": 4400
+            },
+            "mid": {
+              "jobs": 10,
+              "p25": 1200,
+              "p50": 1800,
+              "p75": 2500
+            }
+          }
+        },
+        "data": {
+          "eligible_jobs": 40,
+          "by_work_mode": {
+            "remote": 30,
+            "hybrid": 6,
+            "onsite": 4
+          },
+          "top_companies": [
+            {
+              "name": "Serra Verde Tech",
+              "count": 20
+            },
+            {
+              "name": "Porto Digital Co",
+              "count": 13
+            },
+            {
+              "name": "Amazonia Cloud",
+              "count": 7
+            }
+          ],
+          "salaried_jobs": 24,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 16,
+            "contractor": 20
+          },
+          "usd_salaried_jobs": 13
+        },
+        "product": {
+          "eligible_jobs": 25,
+          "by_work_mode": {
+            "remote": 19,
+            "hybrid": 4,
+            "onsite": 2
+          },
+          "top_companies": [
+            {
+              "name": "Serra Verde Tech",
+              "count": 12
+            },
+            {
+              "name": "Porto Digital Co",
+              "count": 8
+            },
+            {
+              "name": "Amazonia Cloud",
+              "count": 5
+            }
+          ],
+          "salaried_jobs": 15,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 10,
+            "contractor": 12
+          },
+          "usd_salaried_jobs": 8
+        },
+        "design": {
+          "eligible_jobs": 30,
+          "by_work_mode": {
+            "remote": 22,
+            "hybrid": 4,
+            "onsite": 4
+          },
+          "top_companies": [
+            {
+              "name": "Serra Verde Tech",
+              "count": 15
+            },
+            {
+              "name": "Porto Digital Co",
+              "count": 10
+            },
+            {
+              "name": "Amazonia Cloud",
+              "count": 5
+            }
+          ],
+          "salaried_jobs": 18,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 12,
+            "contractor": 15
+          },
+          "usd_salaried_jobs": 6
+        },
+        "devops_sre": {
+          "eligible_jobs": 10,
+          "by_work_mode": {
+            "remote": 8,
+            "hybrid": 2,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Serra Verde Tech",
+              "count": 5
+            },
+            {
+              "name": "Porto Digital Co",
+              "count": 3
+            },
+            {
+              "name": "Amazonia Cloud",
+              "count": 2
+            }
+          ],
+          "salaried_jobs": 6,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 4,
+            "contractor": 5
+          },
+          "usd_salaried_jobs": 3
+        },
+        "security": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "qa": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "it": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "sales": {
+          "eligible_jobs": 10,
+          "by_work_mode": {
+            "remote": 8,
+            "hybrid": 2,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Serra Verde Tech",
+              "count": 5
+            },
+            {
+              "name": "Porto Digital Co",
+              "count": 3
+            },
+            {
+              "name": "Amazonia Cloud",
+              "count": 2
+            }
+          ],
+          "salaried_jobs": 6,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 4,
+            "contractor": 5
+          },
+          "usd_salaried_jobs": 3
+        },
+        "marketing": {
+          "eligible_jobs": 8,
+          "by_work_mode": {
+            "remote": 6,
+            "hybrid": 1,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Serra Verde Tech",
+              "count": 4
+            },
+            {
+              "name": "Porto Digital Co",
+              "count": 2
+            },
+            {
+              "name": "Amazonia Cloud",
+              "count": 2
+            }
+          ],
+          "salaried_jobs": 5,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 3,
+            "contractor": 4
+          },
+          "usd_salaried_jobs": 2
+        },
+        "customer_success": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "operations": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "finance": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "people_hr": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "legal": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        }
       }
     },
     {
@@ -143,7 +1192,7 @@
       "by_role_family": {
         "engineering": 12,
         "data": 5,
-        "sales-and-other": 3
+        "sales": 3
       },
       "top_companies": [
         {
@@ -166,6 +1215,275 @@
       "employment_split": {
         "employee": 8,
         "contractor": 12
+      },
+      "roles": {
+        "engineering": {
+          "eligible_jobs": 12,
+          "by_work_mode": {
+            "remote": 9,
+            "hybrid": 2,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Andina Softworks",
+              "count": 6
+            },
+            {
+              "name": "Cafetal Digital",
+              "count": 4
+            }
+          ],
+          "salaried_jobs": 7,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 5,
+            "contractor": 6
+          },
+          "usd_salaried_jobs": 4
+        },
+        "data": {
+          "eligible_jobs": 5,
+          "by_work_mode": {
+            "remote": 4,
+            "hybrid": 1,
+            "onsite": 0
+          },
+          "top_companies": [
+            {
+              "name": "Andina Softworks",
+              "count": 2
+            },
+            {
+              "name": "Cafetal Digital",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 3,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 2,
+            "contractor": 2
+          },
+          "usd_salaried_jobs": 1
+        },
+        "product": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "design": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "devops_sre": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "security": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "qa": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "it": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "sales": {
+          "eligible_jobs": 3,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Andina Softworks",
+              "count": 1
+            },
+            {
+              "name": "Cafetal Digital",
+              "count": 1
+            }
+          ],
+          "salaried_jobs": 2,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 2
+          },
+          "usd_salaried_jobs": 1
+        },
+        "marketing": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "customer_success": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "operations": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "finance": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "people_hr": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "legal": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        }
       }
     },
     {
@@ -202,6 +1520,258 @@
       "employment_split": {
         "employee": 3,
         "contractor": 18
+      },
+      "roles": {
+        "engineering": {
+          "eligible_jobs": 14,
+          "by_work_mode": {
+            "remote": 10,
+            "hybrid": 2,
+            "onsite": 2
+          },
+          "top_companies": [
+            {
+              "name": "Pampa Code Studio",
+              "count": 7
+            }
+          ],
+          "salaried_jobs": 8,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 6,
+            "contractor": 7
+          },
+          "usd_salaried_jobs": 4
+        },
+        "data": {
+          "eligible_jobs": 7,
+          "by_work_mode": {
+            "remote": 5,
+            "hybrid": 1,
+            "onsite": 1
+          },
+          "top_companies": [
+            {
+              "name": "Pampa Code Studio",
+              "count": 3
+            }
+          ],
+          "salaried_jobs": 4,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 3,
+            "contractor": 4
+          },
+          "usd_salaried_jobs": 2
+        },
+        "product": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "design": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "devops_sre": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "security": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "qa": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "it": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "sales": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "marketing": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "customer_success": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "operations": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "finance": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "people_hr": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "legal": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        }
       }
     },
     {
@@ -223,13 +1793,259 @@
         "hybrid": 3,
         "onsite": 1
       },
-      "by_role_family": {},
+      "by_role_family": {
+        "design": 6,
+        "engineering": 8,
+        "data": 3
+      },
       "top_companies": [],
       "salaried_jobs": 0,
       "english_required_share": 0.47,
       "employment_split": {
         "employee": 6,
         "contractor": 13
+      },
+      "roles": {
+        "engineering": {
+          "eligible_jobs": 8,
+          "by_work_mode": {
+            "remote": 6,
+            "hybrid": 1,
+            "onsite": 1
+          },
+          "top_companies": [],
+          "salaried_jobs": 5,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 3,
+            "contractor": 4
+          },
+          "usd_salaried_jobs": 2
+        },
+        "data": {
+          "eligible_jobs": 3,
+          "by_work_mode": {
+            "remote": 2,
+            "hybrid": 0,
+            "onsite": 1
+          },
+          "top_companies": [],
+          "salaried_jobs": 2,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 1,
+            "contractor": 2
+          },
+          "usd_salaried_jobs": 1
+        },
+        "product": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "design": {
+          "eligible_jobs": 6,
+          "by_work_mode": {
+            "remote": 4,
+            "hybrid": 1,
+            "onsite": 1
+          },
+          "top_companies": [],
+          "salaried_jobs": 4,
+          "english_required_share": 0.6,
+          "employment_split": {
+            "employee": 2,
+            "contractor": 3
+          },
+          "usd_salaried_jobs": 2
+        },
+        "devops_sre": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "security": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "qa": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "it": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "sales": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "marketing": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "customer_success": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "operations": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "finance": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "people_hr": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "legal": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        }
       }
     },
     {
@@ -258,6 +2074,248 @@
       "employment_split": {
         "employee": 0,
         "contractor": 0
+      },
+      "roles": {
+        "engineering": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "data": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "product": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "design": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "devops_sre": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "security": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "qa": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "it": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "sales": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "marketing": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "customer_success": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "operations": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "finance": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "people_hr": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        },
+        "legal": {
+          "eligible_jobs": 0,
+          "by_work_mode": {
+            "remote": 0,
+            "hybrid": 0,
+            "onsite": 0
+          },
+          "top_companies": [],
+          "salaried_jobs": 0,
+          "english_required_share": 0,
+          "employment_split": {
+            "employee": 0,
+            "contractor": 0
+          },
+          "usd_salaried_jobs": 0
+        }
       }
     }
   ]

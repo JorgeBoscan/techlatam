@@ -1,6 +1,6 @@
 {
   "index": {
-    "intro": "Vagas de tecnologia remotas e locais para você se candidatar em cada país. Os números são atualizados diariamente.",
+    "intro": "Vagas de tecnologia remotas e locais para você se candidatar em cada país.",
     "jobsCount": {
       "one": "{count} vaga elegível",
       "other": "{count} vagas elegíveis"
@@ -10,9 +10,9 @@
   },
   "page": {
     "heading": "Vagas de tecnologia remotas {country}",
-    "updated": "Atualizado diariamente · última atualização {date} · apenas números, sem listagens de vagas",
+    "updated": "Última atualização {date} · apenas números, sem listagens de vagas",
     "introPlaceholderNote": "Introdução provisória — uma versão escrita à mão está chegando.",
-    "description": "Vagas de tecnologia abertas e elegíveis a partir de {country}, atualizadas diariamente: por modalidade e função, faixas salariais e as empresas que mais contratam. Apenas números agregados — sem listagens de vagas.",
+    "description": "Vagas de tecnologia abertas e elegíveis a partir de {country}: por modalidade e função, faixas salariais e as empresas que mais contratam. Apenas números agregados — sem listagens de vagas.",
     "others": "Outros países"
   },
   "stats": {
@@ -50,12 +50,9 @@
   "roleFamily": {
     "heading": "Por família de função",
     "empty": "Ainda não há dados suficientes.",
-    "labels": {
-      "engineering": "Engenharia",
-      "data": "Dados",
-      "product": "Produto",
-      "design": "Design",
-      "sales-and-other": "Vendas e outros"
+    "more": {
+      "one": "mais {count} tipo de vaga",
+      "other": "mais {count} tipos de vaga"
     }
   },
   "topCompanies": {
@@ -74,7 +71,56 @@
   },
   "noNumbers": {
     "heading": "Ainda sem números",
-    "body": "Ainda estamos reunindo os números deste país. Volte depois da próxima atualização diária.",
-    "indexBody": "Ainda estamos reunindo os números por país. Volte depois da próxima atualização diária."
+    "body": "Ainda estamos reunindo os números deste país. Volte em breve.",
+    "indexBody": "Ainda estamos reunindo os números por país. Volte em breve."
+  },
+  "role": {
+    "page": {
+      "heading": "Vagas de {type} remotas {country}",
+      "description": "Vagas de {type} abertas e elegíveis {country}: por modalidade, faixas salariais e as empresas que mais contratam. Apenas números agregados — sem listagens de vagas."
+    },
+    "stats": {
+      "eligibleJobs": {
+        "label": "Vagas de {type} elegíveis {country}",
+        "note": "{description} · remoto e local"
+      },
+      "publishSalaryNote": "Faixa típica: US${min}–{max} / mês",
+      "noSalaryNote": "Ainda são poucas para mostrar uma faixa"
+    },
+    "salary": {
+      "heading": "Faixas salariais típicas",
+      "intro": {
+        "one": "Valores brutos por mês, em dólares, da {count} vaga de {type} que publica salário em US$. Metade central de cada faixa.",
+        "other": "Valores brutos por mês, em dólares, das {count} vagas de {type} que publicam salário em US$. Metade central de cada faixa."
+      },
+      "range": "US${min}–{max}",
+      "scale": "US${value}",
+      "hiddenTitle": "Ainda não há salários suficientes",
+      "hiddenBody": {
+        "one": "Apenas {count} vaga de {type} aberta {country} publica salário em US$. Mostramos faixas quando pelo menos {min} publicam, para que poucas vagas não distorçam os valores.",
+        "other": "Apenas {count} vagas de {type} abertas {country} publicam salário em US$. Mostramos faixas quando pelo menos {min} publicam, para que poucas vagas não distorçam os valores."
+      }
+    },
+    "otherCountries": "Vagas de {type} em outros países",
+    "otherTypes": "Outros tipos de vaga {country}",
+    "back": "Todas as vagas de tecnologia {country}",
+    "inCountry": "{country}",
+    "description": {
+      "engineering": "Engenharia de software: backend, frontend e mobile",
+      "data": "Análise de dados, engenharia de dados e aprendizado de máquina",
+      "product": "Gestão e responsabilidade de produto",
+      "design": "Design de produto, UX, UI e marca",
+      "devops_sre": "DevOps, plataforma e engenharia de confiabilidade (SRE)",
+      "security": "Segurança de aplicações, infraestrutura e informação",
+      "qa": "Testes de software, automação de testes e garantia de qualidade",
+      "it": "Suporte de TI, sistemas e administração de redes",
+      "sales": "Vendas, desenvolvimento de negócios e gestão de contas",
+      "marketing": "Marketing, growth, conteúdo e comunicação",
+      "customer_success": "Sucesso do cliente, suporte e onboarding",
+      "operations": "Operações de negócio, vendas e receita",
+      "finance": "Finanças, contabilidade e folha de pagamento",
+      "people_hr": "Recrutamento, operações de pessoas e recursos humanos",
+      "legal": "Assessoria jurídica, compliance e contratos"
+    }
   }
 }

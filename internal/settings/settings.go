@@ -117,8 +117,23 @@ type Words struct {
 
 // CountryPages are the public country pages' thresholds (PRD F19); a zero field is absent from the file.
 type CountryPages struct {
-	MinJobs         int `yaml:"min_jobs"`
-	MinSalariedJobs int `yaml:"min_salaried_jobs"`
+	MinJobs         int             `yaml:"min_jobs"`
+	MinSalariedJobs int             `yaml:"min_salaried_jobs"`
+	SeniorityBands  []SeniorityBand `yaml:"seniority_bands"`
+}
+
+// SeniorityBand is one band of the country by job type pages' salary ranges: it groups parser seniority values.
+type SeniorityBand struct {
+	Key       string     `yaml:"key"`
+	Labels    BandLabels `yaml:"labels"`
+	Seniority []string   `yaml:"seniority"`
+}
+
+// BandLabels is a band's name in each site language.
+type BandLabels struct {
+	En string `yaml:"en"`
+	Es string `yaml:"es"`
+	Pt string `yaml:"pt"`
 }
 
 // Step is one apply-checklist step in the three languages of the website and the assistants.

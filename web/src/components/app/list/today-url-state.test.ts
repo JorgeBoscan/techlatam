@@ -28,6 +28,12 @@ describe("todayStateToSearch / parseTodayUrlState (T071/T073 — survives a relo
     expect(parsed).toEqual(state);
   });
 
+  it("keeps every role family the filter offers, devops_sre included (FR-004)", () => {
+    const parsed = parseTodayUrlState(new URLSearchParams("role_family=devops_sre,design,nonsense"));
+    expect(parsed.filters.roleFamily).toEqual(["devops_sre", "design"]);
+    expect(todayStateToSearch(parsed)).toBe("?role_family=devops_sre%2Cdesign");
+  });
+
   it("drops unknown taxonomy values from a hand-edited URL rather than crashing", () => {
     const params = new URLSearchParams("work_mode=remote,teleport&tab=bogus");
     const parsed = parseTodayUrlState(params);

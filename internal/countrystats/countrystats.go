@@ -15,9 +15,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
-	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/coverage"
@@ -39,9 +37,6 @@ const (
 	maxCompanyName         = 200 // countries.v1's limit, in characters
 	weeksPerMonth          = 52.0 / 12
 )
-
-// familyKey is countries.v1's by_role_family key.
-var familyKey = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 
 // Localized is one string per site language.
 type Localized struct {
@@ -90,28 +85,37 @@ type EmploymentSplit struct {
 	Contractor int `json:"contractor"`
 }
 
-// Country is one country's aggregates.
-type Country struct {
-	ISO2                 string          `json:"iso2"`
-	Names                Localized       `json:"names"`
-	Slugs                Localized       `json:"slugs"`
-	Updated              string          `json:"updated"`
+// Figures are the numbers one set of jobs shows: a whole country, or one job type in a country.
+type Figures struct {
 	EligibleJobs         int             `json:"eligible_jobs"`
 	ByWorkMode           WorkModes       `json:"by_work_mode"`
-	ByRoleFamily         map[string]int  `json:"by_role_family"` // known role families only, in kebab case
 	TopCompanies         []Company       `json:"top_companies"`
 	SalariedJobs         int             `json:"salaried_jobs"`
-	SalaryRanges         *SalaryRanges   `json:"salary_ranges,omitempty"`
 	EnglishRequiredShare float64         `json:"english_required_share"`
 	EmploymentSplit      EmploymentSplit `json:"employment_split"`
 }
 
+// Country is one country's aggregates.
+type Country struct {
+	Figures
+	ISO2         string         `json:"iso2"`
+	Names        Localized      `json:"names"`
+	Slugs        Localized      `json:"slugs"`
+	Updated      string         `json:"updated"`
+	ByRoleFamily map[string]int `json:"by_role_family"` // known taxonomy keys only
+	// SalaryRanges are the country's, in its most common currency; Roles hold the US$ ones per job type.
+	SalaryRanges *SalaryRanges   `json:"salary_ranges,omitempty"`
+	Roles        map[string]Role `json:"roles"` // one entry per taxonomy key, zeros when no jobs
+}
+
 // File is countries.json (schema countries.v1).
 type File struct {
-	Version   int       `json:"version"`
-	Generated string    `json:"generated"`
-	Config    Config    `json:"config"`
-	Countries []Country `json:"countries"`
+	Version        int          `json:"version"`
+	Generated      string       `json:"generated"`
+	Config         Config       `json:"config"`
+	RoleFamilies   []RoleFamily `json:"role_families"`
+	SeniorityBands []Band       `json:"seniority_bands"`
+	Countries      []Country    `json:"countries"`
 }
 
 // Job is what the aggregates read from one eligible job.
@@ -141,7 +145,10 @@ type Features struct {
 		Currency string   `json:"currency"`
 		Period   string   `json:"period"`
 	} `json:"salary"`
-	Languages  []Language `json:"languages"`
+	Languages []Language `json:"languages"`
+	Seniority *struct {
+		Value string `json:"value"`
+	} `json:"seniority"`
 	RoleFamily *struct {
 		Value string `json:"value"`
 	} `json:"role_family"`
@@ -180,12 +187,16 @@ func Places(set *settings.Set) ([]Place, error) {
 
 // Empty is the file for an environment with no active settings: no countries, default thresholds.
 func Empty(today time.Time) File {
-	return Aggregate(nil, nil, ConfigOf(nil), today)
+	return Aggregate(nil, nil, ConfigOf(nil), Taxonomy{Bands: DefaultBands()}, today)
 }
 
 // Build reads the eligible jobs and aggregates them for the countries the settings list.
 func Build(ctx context.Context, q *store.Queries, set *settings.Set, today time.Time) (File, error) {
 	places, err := Places(set)
+	if err != nil {
+		return File{}, err
+	}
+	tax, err := TaxonomyOf(set)
 	if err != nil {
 		return File{}, err
 	}
@@ -207,13 +218,16 @@ func Build(ctx context.Context, q *store.Queries, set *settings.Set, today time.
 		}
 		jobs = append(jobs, j)
 	}
-	return Aggregate(places, jobs, ConfigOf(set), today), nil
+	return Aggregate(places, jobs, ConfigOf(set), tax, today), nil
 }
 
 // Aggregate computes the file: one entry per place, in the data file's order.
-func Aggregate(places []Place, jobs []Job, cfg Config, today time.Time) File {
+func Aggregate(places []Place, jobs []Job, cfg Config, tax Taxonomy, today time.Time) File {
 	day := today.UTC().Format(time.DateOnly)
-	f := File{Version: 1, Generated: day, Config: cfg, Countries: []Country{}}
+	f := File{
+		Version: 1, Generated: day, Config: cfg, Countries: []Country{},
+		RoleFamilies: append([]RoleFamily{}, tax.Families...), SeniorityBands: bandsOf(tax.Bands),
+	}
 	for _, p := range places {
 		var mine []Job
 		for _, j := range jobs {
@@ -221,15 +235,35 @@ func Aggregate(places []Place, jobs []Job, cfg Config, today time.Time) File {
 				mine = append(mine, j)
 			}
 		}
-		c := aggregateCountry(mine, cfg)
+		c := aggregateCountry(mine, cfg, tax)
 		c.ISO2, c.Names, c.Slugs, c.Updated = p.ISO2, p.Names, p.Slugs, day
 		f.Countries = append(f.Countries, c)
 	}
 	return f
 }
 
-func aggregateCountry(jobs []Job, cfg Config) Country {
-	c := Country{EligibleJobs: len(jobs), ByRoleFamily: map[string]int{}}
+// aggregateCountry counts a country's jobs once as a whole and once per job type, with the same rules.
+func aggregateCountry(jobs []Job, cfg Config, tax Taxonomy) Country {
+	c := Country{Figures: figuresOf(jobs), ByRoleFamily: map[string]int{}, Roles: map[string]Role{}}
+	c.SalaryRanges = salaryRanges(jobs, cfg.MinSalariedJobs)
+	byType := map[string][]Job{}
+	for _, j := range jobs {
+		if key, ok := roleFamilyKey(j.Features); ok {
+			byType[key] = append(byType[key], j)
+		}
+	}
+	for _, fam := range tax.Families {
+		c.Roles[fam.Key] = roleOf(byType[fam.Key], cfg.MinSalariedJobs, tax.Bands)
+		if n := len(byType[fam.Key]); n > 0 {
+			c.ByRoleFamily[fam.Key] = n
+		}
+	}
+	return c
+}
+
+// figuresOf is every number a country or a job type shows, from the jobs it counts.
+func figuresOf(jobs []Job) Figures {
+	c := Figures{EligibleJobs: len(jobs)}
 	companies := map[string]int{}
 	english := 0
 	for _, j := range jobs {
@@ -239,9 +273,6 @@ func aggregateCountry(jobs []Job, cfg Config) Country {
 		}
 		if publishesSalary(j.Features) {
 			c.SalariedJobs++
-		}
-		if key, ok := roleFamilyKey(j.Features); ok {
-			c.ByRoleFamily[key]++
 		}
 		if requiresEnglish(j.Features) {
 			english++
@@ -256,21 +287,19 @@ func aggregateCountry(jobs []Job, cfg Config) Country {
 		}
 	}
 	c.TopCompanies = top(companies, topCompanies)
-	c.SalaryRanges = salaryRanges(jobs, cfg.MinSalariedJobs)
 	if len(jobs) > 0 {
 		c.EnglishRequiredShare = math.Round(float64(english)/float64(len(jobs))*100) / 100
 	}
 	return c
 }
 
-// roleFamilyKey is the job's known role family as countries.v1 spells a key (kebab case, at most 40 characters).
-// Unknown, none, and a key that cannot be written that way are not counted, so one odd key never fails the file.
+// roleFamilyKey is the job's known role family key. Unknown, none and an empty value are not counted; a key that is
+// not in the taxonomy is left out by the caller.
 func roleFamilyKey(f Features) (string, bool) {
 	if f.RoleFamily == nil || f.RoleFamily.Value == "" || f.RoleFamily.Value == "unknown" {
 		return "", false
 	}
-	key := strings.ReplaceAll(f.RoleFamily.Value, "_", "-")
-	return key, familyKey.MatchString(key)
+	return f.RoleFamily.Value, true
 }
 
 func countWorkMode(w *WorkModes, mode string) {
@@ -328,8 +357,8 @@ func monthly(f Features) (currency string, amount float64, ok bool) {
 }
 
 // salaryRanges are the percentiles of the monthly salaries in the country's most common currency, or nil when
-// fewer than minJobs jobs give one.
-func salaryRanges(jobs []Job, minJobs int) *SalaryRanges {
+// fewer than minSalaried jobs give one.
+func salaryRanges(jobs []Job, minSalaried int) *SalaryRanges {
 	byCurrency := map[string][]float64{}
 	for _, j := range jobs {
 		if cur, amount, ok := monthly(j.Features); ok {
@@ -343,7 +372,7 @@ func salaryRanges(jobs []Job, minJobs int) *SalaryRanges {
 		}
 	}
 	amounts := byCurrency[best]
-	if len(amounts) < minJobs {
+	if len(amounts) < minSalaried {
 		return nil
 	}
 	slices.Sort(amounts)

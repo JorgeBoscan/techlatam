@@ -27,20 +27,20 @@ describe("CountryPageContent", () => {
     expect(screen.getByText(/USD 2,400–5,200 \/ month/)).toBeTruthy();
     expect(screen.getByText("58%")).toBeTruthy(); // english_required_share
     expect(screen.getByText("38% / 62%")).toBeTruthy(); // 54/(54+88), 1-that
-    expect(screen.getByText(/last update 11\/30\/2026/)).toBeTruthy();
+    expect(screen.getByText(/last update 11\/30\/2026/i)).toBeTruthy();
   });
 
   it("renders Mexico's figures in es, with the Spanish 4-digit non-grouping and the UTC date", () => {
     render(<CountryPageContent locale="es" country={mx} />);
     // Spanish CLDR does not group four-digit numbers: "2400" has no separator.
     expect(screen.getByText(/Rango típico: USD 2400–5200 \/ mes/)).toBeTruthy();
-    expect(screen.getByText(/última actualización 30\/11\/2026/)).toBeTruthy();
+    expect(screen.getByText(/última actualización 30\/11\/2026/i)).toBeTruthy();
   });
 
   it("renders Mexico's figures in pt, with grouped thousands and the UTC date", () => {
     render(<CountryPageContent locale="pt" country={mx} />);
     expect(screen.getByText(/Faixa típica: USD 2\.400–5\.200 \/ mês/)).toBeTruthy();
-    expect(screen.getByText(/última atualização 30\/11\/2026/)).toBeTruthy();
+    expect(screen.getByText(/última atualização 30\/11\/2026/i)).toBeTruthy();
   });
 
   it("renders the UTC date, not the day before, regardless of the host's local timezone", () => {
@@ -75,6 +75,47 @@ describe("CountryPageContent", () => {
     expect(chips.length).toBeLessThanOrEqual(7);
     expect(chips.every((chip) => (chip.getAttribute("href") ?? "").startsWith("/es/empleos-tecnologia/"))).toBe(true);
     expect(chips.some((chip) => chip.textContent === "México")).toBe(false);
+  });
+
+  it("lists the four biggest job types as link rows and the other eleven in a native <details> (FR-008)", () => {
+    render(<CountryPageContent locale="en" country={mx} />);
+    const rows = screen
+      .getAllByRole("link")
+      .filter((a) => /^\/en\/tech-jobs\/mexico\/[a-z-]+$/.test(a.getAttribute("href") ?? ""));
+    expect(rows.slice(0, 4).map((a) => a.textContent)).toEqual([
+      expect.stringContaining("Design"),
+      expect.stringContaining("Engineering"),
+      expect.stringContaining("Data"),
+      expect.stringContaining("Product"),
+    ]);
+    expect(rows.slice(0, 4).map((a) => a.getAttribute("href"))).toEqual([
+      "/en/tech-jobs/mexico/design",
+      "/en/tech-jobs/mexico/engineering",
+      "/en/tech-jobs/mexico/data",
+      "/en/tech-jobs/mexico/product",
+    ]);
+    expect(rows[0]?.textContent).toContain("52");
+    const details = document.querySelector("details");
+    if (details === null) throw new Error("no <details>");
+    expect(details.hasAttribute("open")).toBe(false);
+    expect(within(details).getByText("11 more job types")).toBeTruthy();
+    expect(within(details).getAllByRole("link")).toHaveLength(11);
+    expect(screen.queryByText("Sales and other")).toBeNull();
+  });
+
+  it("labels the job types in es from the figures file and links their es slugs", () => {
+    render(<CountryPageContent locale="es" country={mx} />);
+    expect(screen.getByRole("link", { name: /Diseño/ }).getAttribute("href")).toBe(
+      "/es/empleos-tecnologia/mexico/diseno",
+    );
+    expect(screen.getByText("11 tipos de trabajo más")).toBeTruthy();
+  });
+
+  it("shows no job type rows for a country with no jobs", () => {
+    const cuba = findBySlug("en", "cuba");
+    if (cuba === undefined) throw new Error("fixture is missing cuba");
+    render(<CountryPageContent locale="en" country={cuba} />);
+    expect(document.querySelector("details")).toBeNull();
   });
 
   it("points the CTA at the Connect your AI page that exists, /connect", () => {

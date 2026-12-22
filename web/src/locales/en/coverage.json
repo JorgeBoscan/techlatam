@@ -1,11 +1,11 @@
 {
   "title": "Coverage: countries, sources and companies we read",
-  "description": "How many open tech jobs techlatam has right now, by country, source and company. Counts only, updated daily.",
+  "description": "How many open tech jobs techlatam has right now, by country, source and company. Counts only.",
   "breadcrumb": "Coverage",
   "heading": "What we cover",
   "intro": "The countries, sources and companies we read jobs from, with how many open jobs each has today.",
-  "updated": "Updated daily · last update {date} · figures only, no job listings",
-  "updatedNoDate": "Updated daily · figures only, no job listings",
+  "updated": "Last update {date} · figures only, no job listings",
+  "updatedNoDate": "Figures only, no job listings",
   "stats": {
     "total": {
       "label": "Open jobs",
@@ -50,7 +50,7 @@
   },
   "empty": {
     "heading": "No numbers yet",
-    "body": "We're still gathering coverage. Check back after the next daily update."
+    "body": "We're still gathering coverage. Check back after the next update."
   },
   "links": {
     "fromSources": "See open-job counts for each source and company",

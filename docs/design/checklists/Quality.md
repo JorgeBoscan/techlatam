@@ -55,7 +55,7 @@ Evidence names: `d390`, `d1440`, `d390D`, `dDark` = `default-390.png`, `default-
 
 | #   | Item | Source | 390 | 1440 | Dark | Result |
 | --- | ---- | ------ | --- | ---- | ---- | ------ |
-| 18 | The Coverage page links to this page (right after its "Updated daily" line, a 44 px accent-text underlined link, in every language and in its empty state) | spec FR-008, `Coverage` header | n/a | n/a | n/a | `interactions/quality.spec.ts`, `coverage/page.test.tsx` |
+| 18 | The Coverage page links to this page (right after its update line, a 44 px accent-text underlined link, in every language and in its empty state) | spec FR-008, `Coverage` header | n/a | n/a | n/a | `interactions/quality.spec.ts`, `coverage/page.test.tsx` |
 | 19 | A sparkline's text alternative names its releases and values | accessibility rule | n/a | n/a | n/a | `interactions/quality.spec.ts` |
 | 20 | The change reads as words and an arrow, not by color alone | accessibility rule | n/a | n/a | n/a | `interactions/quality.spec.ts` |
 | 21 | The rows stack on a phone and sit in one line from 641 px | Coverage phone pattern | n/a | n/a | n/a | `interactions/quality.spec.ts` |

@@ -117,6 +117,36 @@ test.describe("country", () => {
     }
   });
 
+  test("a job type row opens that job type's page for this country", async ({ page }) => {
+    const row = page.getByRole("link", { name: /^Design/ }).first();
+    await expect(row).toHaveAttribute("href", "/en/tech-jobs/mexico/design");
+    expect(Math.round((await row.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await row.click();
+    await expect(page).toHaveURL(/\/en\/tech-jobs\/mexico\/design\/?$/);
+  });
+
+  test("11 more job types opens a list of chips; a chip opens its page; no Sales and other row", async ({ page }) => {
+    const more = page.getByText("11 more job types");
+    await more.click();
+    const chip = page.locator("details").getByRole("link", { name: "Marketing" });
+    await expect(chip).toBeVisible();
+    await chip.click();
+    await expect(page).toHaveURL(/\/en\/tech-jobs\/mexico\/marketing\/?$/);
+    await page.goBack();
+    await expect(page.getByText("Sales and other")).toHaveCount(0);
+  });
+
+  test("the job type list opens with JavaScript off (a native details)", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/en/tech-jobs/mexico");
+    const chip = page.locator("details").getByRole("link", { name: "Marketing" });
+    await expect(chip).toBeHidden();
+    await page.getByText("11 more job types").click();
+    await expect(chip).toBeVisible();
+    await context.close();
+  });
+
   test("the CTA buttons go to sign in and to Connect your AI", async ({ page }) => {
     await page.getByRole("link", { name: "Sign in with Google" }).click();
     await expect(page).toHaveURL(/\/en\/sign-in\/?$/);

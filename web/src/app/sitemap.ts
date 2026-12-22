@@ -16,12 +16,22 @@
 //     excludes them (F19: "excluded from the sitemap and marked not to
 //     be indexed" — the second half is `route-helpers.tsx`'s
 //     `robots: { index: isPublished(country), follow: true }`).
+//   - below-`min_jobs` country by job type pages (and those with no introduction): `isRolePublished`.
 //   - `/404`, `/_not-found`: not a real path, nothing to list.
 import type { MetadataRoute } from "next";
 
 import { SUPPORTED_LOCALES } from "@/i18n/locales";
-import { COUNTRY_PATH_SEGMENT, generatedDate, publishedCountries } from "@/lib/country-stats";
+import {
+  allCountries,
+  COUNTRY_PATH_SEGMENT,
+  generatedDate,
+  isRolePublished,
+  publishedCountries,
+} from "@/lib/country-stats";
+import { roleFamilies } from "@/lib/country-stats/roles";
 import { absoluteUrl } from "@/lib/seo/site";
+
+import { rolePath } from "./[locale]/(public)/country-role/role-path";
 
 // `output: "export"` needs this explicitly on every metadata route
 // file — see robots.ts's comment.
@@ -61,6 +71,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
         // date because they come from the same aggregation run.
         lastModified: generatedDate(),
       });
+    }
+  }
+  // Country by job type pages: `isRolePublished` is the one definition, same as each page's own robots directive.
+  for (const country of allCountries()) {
+    for (const family of roleFamilies().filter((f) => isRolePublished(country, f.key))) {
+      for (const locale of SUPPORTED_LOCALES) {
+        entries.push({ url: absoluteUrl(rolePath(locale, country, family)), lastModified: generatedDate() });
+      }
     }
   }
   return entries;

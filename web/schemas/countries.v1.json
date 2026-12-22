@@ -5,7 +5,7 @@
   "description": "Aggregates per country that the public country pages are generated from (PRD F19, ARCHITECTURE §12.2). Produced by cmd/stats from gazetteer_countries and the jobs tables; consumed at build time by the website, which fails the build on a mismatch. Contains aggregates only: no job title, description or URL may appear anywhere in this document.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "generated", "countries"],
+  "required": ["version", "generated", "role_families", "seniority_bands", "countries"],
   "properties": {
     "version": { "const": 1 },
     "generated": {
@@ -20,6 +20,33 @@
       "properties": {
         "min_jobs": { "type": "integer", "minimum": 1 },
         "min_salaried_jobs": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "role_families": {
+      "type": "array",
+      "description": "The job types (taxonomy/role_families.yaml) in the order the pages show them, with their names and URL slugs. Slugs are made from the names, so they are unique within one language.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "labels", "slugs"],
+        "properties": {
+          "key": { "$ref": "#/$defs/roleKey" },
+          "labels": { "$ref": "#/$defs/localizedText" },
+          "slugs": { "$ref": "#/$defs/localizedSlug" }
+        }
+      }
+    },
+    "seniority_bands": {
+      "type": "array",
+      "description": "The seniority bands of the US$ salary ranges (settings country_pages.seniority_bands), in display order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "labels"],
+        "properties": {
+          "key": { "$ref": "#/$defs/roleKey" },
+          "labels": { "$ref": "#/$defs/localizedText" }
+        }
       }
     },
     "countries": {
@@ -40,6 +67,7 @@
         "eligible_jobs",
         "by_work_mode",
         "by_role_family",
+        "roles",
         "top_companies",
         "salaried_jobs",
         "english_required_share",
@@ -63,8 +91,14 @@
         "by_role_family": {
           "type": "object",
           "description": "Role-family key from the taxonomy to a count. Keys are data, not a fixed set.",
-          "propertyNames": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+          "propertyNames": { "$ref": "#/$defs/roleKey" },
           "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "roles": {
+          "type": "object",
+          "description": "One entry per job type of role_families (zeros when the country has no such jobs), keyed by role-family key. roles[k].eligible_jobs equals by_role_family[k] (0 when absent); the sum is at most eligible_jobs because jobs of unknown type belong to none.",
+          "propertyNames": { "$ref": "#/$defs/roleKey" },
+          "additionalProperties": { "$ref": "#/$defs/role" }
         },
         "top_companies": {
           "type": "array",
@@ -100,6 +134,91 @@
           "properties": {
             "employee": { "type": "integer", "minimum": 0 },
             "contractor": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "roleKey": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,49}$" },
+    "percentiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["p25", "p50", "p75"],
+      "properties": {
+        "p25": { "type": "integer", "minimum": 0 },
+        "p50": { "type": "integer", "minimum": 0 },
+        "p75": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eligible_jobs",
+        "by_work_mode",
+        "top_companies",
+        "salaried_jobs",
+        "english_required_share",
+        "employment_split",
+        "usd_salaried_jobs"
+      ],
+      "properties": {
+        "eligible_jobs": { "type": "integer", "minimum": 0 },
+        "by_work_mode": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "remote": { "type": "integer", "minimum": 0 },
+            "hybrid": { "type": "integer", "minimum": 0 },
+            "onsite": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "top_companies": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "count"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "count": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "salaried_jobs": { "type": "integer", "minimum": 0, "description": "Jobs stating a salary in any currency." },
+        "english_required_share": { "type": "number", "minimum": 0, "maximum": 1 },
+        "employment_split": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["employee", "contractor"],
+          "properties": {
+            "employee": { "type": "integer", "minimum": 0 },
+            "contractor": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "usd_salaried_jobs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Jobs stating a salary in US$ that can be made monthly (a yearly, monthly or weekly amount). Other currencies are not converted."
+        },
+        "usd_salary_range": {
+          "allOf": [{ "$ref": "#/$defs/percentiles" }],
+          "description": "Monthly US$ percentiles over all the type's US$ jobs. Present only when usd_salaried_jobs >= config.min_salaried_jobs and at least one band is present."
+        },
+        "usd_salary_bands": {
+          "type": "object",
+          "description": "Monthly US$ percentiles per seniority band (a key of seniority_bands), only for bands with at least config.min_salaried_jobs US$ jobs of their own.",
+          "propertyNames": { "$ref": "#/$defs/roleKey" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["jobs", "p25", "p50", "p75"],
+            "properties": {
+              "jobs": { "type": "integer", "minimum": 1 },
+              "p25": { "type": "integer", "minimum": 0 },
+              "p50": { "type": "integer", "minimum": 0 },
+              "p75": { "type": "integer", "minimum": 0 }
+            }
           }
         }
       }

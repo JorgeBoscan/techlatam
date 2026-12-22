@@ -24,7 +24,7 @@ function Header({
 }): React.ReactElement {
   // timeZone: "UTC" pins the render to the file's UTC date regardless of the builder's zone (as the country page does).
   const date = formatDate(locale, new Date(`${generated}T00:00:00Z`), { timeZone: "UTC" });
-  // Maintainer, 2026-12-05: with no figures there is no last update to show; keep "Updated daily".
+  // Maintainer, 2026-12-05: with no figures there is no last update to show.
   const updated = empty ? t(locale, "coverage", "updatedNoDate") : t(locale, "coverage", "updated", { date });
   return (
     <header className="flex max-w-[820px] flex-col gap-3">

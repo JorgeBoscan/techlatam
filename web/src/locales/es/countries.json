@@ -1,6 +1,6 @@
 {
   "index": {
-    "intro": "Empleos de tecnología remotos y locales a los que puedes aplicar en cada país. Las cifras se actualizan a diario.",
+    "intro": "Empleos de tecnología remotos y locales a los que puedes aplicar en cada país.",
     "jobsCount": {
       "one": "{count} empleo disponible",
       "other": "{count} empleos disponibles"
@@ -10,9 +10,9 @@
   },
   "page": {
     "heading": "Empleos de tecnología remotos desde {country}",
-    "updated": "Actualizado a diario · última actualización {date} · solo cifras, sin listados de empleos",
+    "updated": "Última actualización {date} · solo cifras, sin listados de empleos",
     "introPlaceholderNote": "Introducción provisional — pronto habrá una escrita a mano.",
-    "description": "Empleos de tecnología abiertos a los que puedes aplicar desde {country}, actualizados a diario: por modalidad y rol, rangos salariales y las empresas que más contratan. Solo cifras agregadas — sin listados de empleos.",
+    "description": "Empleos de tecnología abiertos a los que puedes aplicar desde {country}: por modalidad y rol, rangos salariales y las empresas que más contratan. Solo cifras agregadas — sin listados de empleos.",
     "others": "Otros países"
   },
   "stats": {
@@ -50,12 +50,9 @@
   "roleFamily": {
     "heading": "Por familia de rol",
     "empty": "Todavía no hay suficientes datos.",
-    "labels": {
-      "engineering": "Ingeniería",
-      "data": "Datos",
-      "product": "Producto",
-      "design": "Diseño",
-      "sales-and-other": "Ventas y otros"
+    "more": {
+      "one": "{count} tipo de trabajo más",
+      "other": "{count} tipos de trabajo más"
     }
   },
   "topCompanies": {
@@ -74,7 +71,56 @@
   },
   "noNumbers": {
     "heading": "Aún no hay cifras",
-    "body": "Todavía estamos reuniendo las cifras de este país. Vuelve después de la próxima actualización diaria.",
-    "indexBody": "Todavía estamos reuniendo las cifras por país. Vuelve después de la próxima actualización diaria."
+    "body": "Todavía estamos reuniendo las cifras de este país. Vuelve pronto.",
+    "indexBody": "Todavía estamos reuniendo las cifras por país. Vuelve pronto."
+  },
+  "role": {
+    "page": {
+      "heading": "Trabajos de {type} remotos desde {country}",
+      "description": "Trabajos de {type} abiertos desde {country}: por modalidad, rangos salariales y las empresas que más contratan. Solo cifras agregadas — sin listados de empleos."
+    },
+    "stats": {
+      "eligibleJobs": {
+        "label": "Trabajos de {type} disponibles desde {country}",
+        "note": "{description} · remoto y local"
+      },
+      "publishSalaryNote": "Rango típico: US${min}–{max} / mes",
+      "noSalaryNote": "Todavía son muy pocos para mostrar un rango"
+    },
+    "salary": {
+      "heading": "Rangos salariales típicos",
+      "intro": {
+        "one": "Salario bruto por mes, en dólares, del {count} trabajo de {type} que publica un salario en US$. Mitad central de cada rango.",
+        "other": "Salario bruto por mes, en dólares, de los {count} trabajos de {type} que publican un salario en US$. Mitad central de cada rango."
+      },
+      "range": "US${min}–{max}",
+      "scale": "US${value}",
+      "hiddenTitle": "Todavía no hay suficientes salarios",
+      "hiddenBody": {
+        "one": "Solo {count} trabajo de {type} abierto desde {country} publica un salario en US$. Mostramos rangos cuando al menos {min} lo hacen, para que unas pocas publicaciones no los distorsionen.",
+        "other": "Solo {count} trabajos de {type} abiertos desde {country} publican un salario en US$. Mostramos rangos cuando al menos {min} lo hacen, para que unas pocas publicaciones no los distorsionen."
+      }
+    },
+    "otherCountries": "Trabajos de {type} en otros países",
+    "otherTypes": "Otros tipos de trabajo en {country}",
+    "back": "Todos los empleos de tecnología desde {country}",
+    "inCountry": "en {country}",
+    "description": {
+      "engineering": "Ingeniería de software: backend, frontend y móvil",
+      "data": "Análisis de datos, ingeniería de datos y aprendizaje automático",
+      "product": "Gestión y responsabilidad de producto",
+      "design": "Diseño de producto, UX, UI y marca",
+      "devops_sre": "DevOps, plataforma e ingeniería de confiabilidad (SRE)",
+      "security": "Seguridad de aplicaciones, infraestructura e información",
+      "qa": "Pruebas de software, automatización de pruebas y aseguramiento de calidad",
+      "it": "Soporte de TI, sistemas y administración de redes",
+      "sales": "Ventas, desarrollo de negocio y gestión de cuentas",
+      "marketing": "Marketing, crecimiento, contenido y comunicación",
+      "customer_success": "Éxito del cliente, soporte e incorporación",
+      "operations": "Operaciones de negocio, ventas e ingresos",
+      "finance": "Finanzas, contabilidad y nómina",
+      "people_hr": "Reclutamiento, operaciones de personas y recursos humanos",
+      "legal": "Asesoría legal, cumplimiento y contratos"
+    }
   }
 }

@@ -54,6 +54,7 @@ var PageGroups = map[string]string{
 	"":                   "landing",
 	"countries":          groupCountry,
 	"country":            groupCountry,
+	"country-role":       groupCountry, // helper folder of the country by job type pages (no route of its own)
 	"empleos-tecnologia": groupCountry,
 	"tech-jobs":          groupCountry,
 	"vagas-tecnologia":   groupCountry,

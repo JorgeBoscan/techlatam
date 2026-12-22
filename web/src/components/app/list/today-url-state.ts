@@ -1,3 +1,4 @@
+import { ROLE_FAMILY_ORDER } from "./filters/filter-options";
 import type { TodayFacetFilters, TodaySort, TodayState, TodayTab } from "./types";
 import { DEFAULT_TODAY_STATE, EMPTY_FACET_FILTERS } from "./types";
 
@@ -32,7 +33,7 @@ export function parseTodayUrlState(params: URLSearchParams): TodayState {
   const filters: TodayFacetFilters = {
     ...EMPTY_FACET_FILTERS,
     workMode: pickKnown(legacyWorkModes(params.get("work_mode")), ["remote", "hybrid", "onsite"]),
-    roleFamily: pickKnown(params.get("role_family"), ["engineering", "design", "data", "product"]),
+    roleFamily: pickKnown(params.get("role_family"), ROLE_FAMILY_ORDER),
     seniority: pickKnown(params.get("seniority"), ["junior", "mid", "senior", "staff"]),
     employmentType: pickKnown(params.get("employment_type"), ["employee", "contractor"]),
     language: pickKnown(params.get("language"), ["en", "es", "pt"]),

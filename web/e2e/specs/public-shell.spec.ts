@@ -332,7 +332,7 @@ test("the footer sits at the bottom of the viewport on a short page, with no ver
 // server-rendered header has to be laid out like the hydrated one, or the nav jumps when the language control swaps in
 // (CLS 0.184 on a phone before the header was rebuilt; 0.002 at 1440 px from the language links until v1-22). Runs in both
 // projects, so at 390 and at 1440, on the landing, the countries list and one country page, in both colour schemes.
-const SHIFT_PAGES = ["/en", "/en/countries", "/en/tech-jobs/mexico"];
+const SHIFT_PAGES = ["/en", "/en/countries", "/en/tech-jobs/mexico", "/en/tech-jobs/mexico/design"];
 
 interface Shifts {
   readonly total: number;

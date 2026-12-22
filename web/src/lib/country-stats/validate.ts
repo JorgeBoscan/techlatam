@@ -26,21 +26,26 @@
 // route-helpers.tsx — never by index.ts.
 
 import type { CountriesFile, CountryStats } from "./types";
+import {
+  checkCountShape,
+  checkLocalizedText,
+  checkTopCompanies,
+  EMPLOYMENT_ALLOWED,
+  isPlainObject,
+  MUST_BE_OBJECT_MSG,
+  NON_NEGATIVE_INTEGER_MSG,
+  Reporter,
+  SLUG_RE,
+  type Violation,
+  WORK_MODE_ALLOWED,
+} from "./validate-core";
+import { checkRoleFamilies, checkRoles, checkRolesAgainstFile, ROLE_KEY_RE } from "./validate-roles";
 
-export interface Violation {
-  readonly country: string;
-  readonly field: string;
-  readonly message: string;
-}
+export { EMPLOYMENT_ALLOWED, type Violation, WORK_MODE_ALLOWED };
 
 const ISO2_RE = /^[A-Z]{2}$/;
-// eslint-disable-next-line security/detect-unsafe-regex -- bounded by the schema's own maxLength: 80 on every string this pattern tests; no unbounded input reaches it.
-const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const ROLE_FAMILY_KEY_RE = /^[a-z0-9-]{1,40}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
-const NON_NEGATIVE_INTEGER_MSG = "must be a non-negative integer";
-const MUST_BE_OBJECT_MSG = "must be an object";
 const CURRENCY_FIELD = "currency";
 const SALARY_RANGES_FIELD = "salary_ranges";
 
@@ -52,7 +57,7 @@ const CONFIG_FIELDS = ["min_jobs", "min_salaried_jobs"] as const;
 // web/schemas/countries.v1.json's own key sets (review cycle 1, finding 9):
 // this file hand-reimplements that schema (see the header comment above
 // for why), and nothing previously stopped the two from silently diverging.
-export const ROOT_REQUIRED = ["version", "generated", "countries"] as const;
+export const ROOT_REQUIRED = ["version", "generated", "role_families", "seniority_bands", "countries"] as const;
 
 export const COUNTRY_REQUIRED = [
   "iso2",
@@ -62,6 +67,7 @@ export const COUNTRY_REQUIRED = [
   "eligible_jobs",
   "by_work_mode",
   "by_role_family",
+  "roles",
   "top_companies",
   "salaried_jobs",
   "english_required_share",
@@ -69,96 +75,7 @@ export const COUNTRY_REQUIRED = [
 ] as const;
 
 const COUNTRY_ALLOWED = new Set<string>([...COUNTRY_REQUIRED, "salary_ranges"]);
-const LOCALIZED_ALLOWED = new Set<string>(LOCALES);
-export const WORK_MODE_ALLOWED = new Set(["remote", "hybrid", "onsite"]);
-export const EMPLOYMENT_ALLOWED = new Set(["employee", "contractor"]);
 const SALARY_ALLOWED = new Set<string>([CURRENCY_FIELD, ...SALARY_FIELDS]);
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Collects violations for one country (or "(file)" for a top-level problem), so every check function needs only this plus the data to check — never a separate (violations, country) pair. */
-class Reporter {
-  readonly violations: Violation[] = [];
-  constructor(private readonly country: string) {}
-
-  push(field: string, message: string): void {
-    this.violations.push({ country: this.country, field, message });
-  }
-
-  /** `additionalProperties: false`, applied to any object field. */
-  extraKeys(field: string, obj: Readonly<Record<string, unknown>>, allowed: ReadonlySet<string>): void {
-    for (const key of Object.keys(obj)) {
-      if (!allowed.has(key)) {
-        this.push(`${field}.${key}`, "additionalProperties: false forbids this key");
-      }
-    }
-  }
-}
-
-function checkLocalizedText(reporter: Reporter, field: string, value: unknown, pattern?: RegExp): void {
-  if (!isPlainObject(value)) {
-    reporter.push(field, "must be an object with en/es/pt");
-    return;
-  }
-  reporter.extraKeys(field, value, LOCALIZED_ALLOWED);
-  for (const locale of LOCALES) {
-    // eslint-disable-next-line security/detect-object-injection -- locale is drawn from the fixed LOCALES tuple above, never external input.
-    const leaf = value[locale];
-    if (typeof leaf !== "string" || leaf.length === 0) {
-      reporter.push(`${field}.${locale}`, "must be a non-empty string");
-    } else if (pattern !== undefined && !pattern.test(leaf)) {
-      reporter.push(`${field}.${locale}`, `"${leaf}" does not match ${String(pattern)}`);
-    }
-  }
-}
-
-interface CountShapeOptions {
-  readonly allowed: ReadonlySet<string>;
-  readonly max: number;
-}
-
-/** A map of key -> non-negative integer count, each no larger than `max` (eligible_jobs — breakdowns may be partial, but never exceed the total, data-model.md invariant 2). */
-function checkCountShape(reporter: Reporter, field: string, value: unknown, options: CountShapeOptions): void {
-  if (!isPlainObject(value)) {
-    reporter.push(field, "must be an object of non-negative integer counts");
-    return;
-  }
-  reporter.extraKeys(field, value, options.allowed);
-  for (const [key, count] of Object.entries(value)) {
-    if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
-      reporter.push(`${field}.${key}`, NON_NEGATIVE_INTEGER_MSG);
-    } else if (count > options.max) {
-      reporter.push(`${field}.${key}`, `${String(count)} exceeds eligible_jobs (${String(options.max)})`);
-    }
-  }
-}
-
-function checkTopCompanies(reporter: Reporter, value: unknown): void {
-  if (!Array.isArray(value)) {
-    reporter.push("top_companies", "must be an array");
-    return;
-  }
-  if (value.length > 10) {
-    reporter.push("top_companies", "must have at most 10 entries");
-  }
-  value.forEach((entry: unknown, index: number) => {
-    const field = `top_companies[${String(index)}]`;
-    if (!isPlainObject(entry)) {
-      reporter.push(field, "must be an object with name and count");
-      return;
-    }
-    reporter.extraKeys(field, entry, new Set(["name", "count"]));
-    const { name, count } = entry;
-    if (typeof name !== "string" || name.length === 0 || name.length > 200) {
-      reporter.push(`${field}.name`, "must be a string, 1-200 characters");
-    }
-    if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
-      reporter.push(`${field}.count`, "must be an integer >= 1");
-    }
-  });
-}
 
 function checkSalaryRanges(reporter: Reporter, value: unknown): void {
   if (value === undefined) {
@@ -206,8 +123,8 @@ function checkBreakdowns(reporter: Reporter, raw: Readonly<Record<string, unknow
   }
   const roleFamilyKeys = Object.keys(raw["by_role_family"]);
   for (const key of roleFamilyKeys) {
-    if (!ROLE_FAMILY_KEY_RE.test(key)) {
-      reporter.push(`by_role_family.${key}`, "key must match ^[a-z0-9-]{1,40}$");
+    if (!ROLE_KEY_RE.test(key)) {
+      reporter.push(`by_role_family.${key}`, "key must match ^[a-z][a-z0-9_]{0,49}$");
     }
   }
   checkCountShape(reporter, "by_role_family", raw["by_role_family"], {
@@ -257,8 +174,9 @@ function checkCountry(allViolations: Violation[], raw: unknown, index: number): 
 
   checkIdentity(reporter, raw);
   const eligibleJobs = checkBreakdowns(reporter, raw);
-  checkTopCompanies(reporter, raw["top_companies"]);
+  checkTopCompanies(reporter, raw["top_companies"], 10);
   checkCompensation(reporter, raw, eligibleJobs);
+  checkRoles(reporter, raw);
   allViolations.push(...reporter.violations);
 }
 
@@ -299,11 +217,16 @@ export function validateCountriesFile(data: unknown): Violation[] {
     violations.push({ country: "(file)", field: "countries", message: "must be an array" });
     return violations;
   }
+  const keys = checkRoleFamilies(violations, data);
   data["countries"].forEach((raw: unknown, index: number) => {
     checkCountry(violations, raw, index);
   });
   if (violations.length === 0) {
-    checkSlugUniqueness(violations, data["countries"] as CountryStats[]);
+    const countries = data["countries"] as CountryStats[];
+    checkSlugUniqueness(violations, countries);
+    countries.forEach((c) => {
+      checkRolesAgainstFile(violations, c, keys);
+    });
   }
   return violations;
 }

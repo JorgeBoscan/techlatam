@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import type { ScreenRow } from "../lib/rows";
 
@@ -18,6 +18,15 @@ const row: ScreenRow = {
   route: "/en/tech-jobs/mexico",
   states: [
     { name: "default" },
+    {
+      // The "N more job types" disclosure open, so its chips have a screenshot.
+      name: "rolesOpen",
+      prepare: async (page: Page): Promise<void> => {
+        await page.goto("/en/tech-jobs/mexico");
+        await page.locator("details > summary").first().click();
+        await expect(page.locator("details[open]")).toHaveCount(1);
+      },
+    },
     {
       name: "sparse",
       prepare: goto("/en/tech-jobs/chile"),

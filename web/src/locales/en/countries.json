@@ -1,6 +1,6 @@
 {
   "index": {
-    "intro": "Remote and local tech jobs people in each country can apply to. Figures update daily.",
+    "intro": "Remote and local tech jobs people in each country can apply to.",
     "jobsCount": {
       "one": "{count} eligible job",
       "other": "{count} eligible jobs"
@@ -10,9 +10,9 @@
   },
   "page": {
     "heading": "Remote tech jobs you can take from {country}",
-    "updated": "Updated daily · last update {date} · figures only, no job listings",
+    "updated": "Last update {date} · figures only, no job listings",
     "introPlaceholderNote": "Placeholder introduction — a hand-written one is coming.",
-    "description": "Open tech jobs eligible from {country}, updated daily: by work mode and role, salary ranges and the companies hiring most. Aggregate figures only — no job listings.",
+    "description": "Open tech jobs eligible from {country}: by work mode and role, salary ranges and the companies hiring most. Aggregate figures only — no job listings.",
     "others": "Other countries"
   },
   "stats": {
@@ -50,12 +50,9 @@
   "roleFamily": {
     "heading": "By role family",
     "empty": "Not enough data yet.",
-    "labels": {
-      "engineering": "Engineering",
-      "data": "Data",
-      "product": "Product",
-      "design": "Design",
-      "sales-and-other": "Sales and other"
+    "more": {
+      "one": "{count} more job type",
+      "other": "{count} more job types"
     }
   },
   "topCompanies": {
@@ -74,7 +71,56 @@
   },
   "noNumbers": {
     "heading": "No numbers yet",
-    "body": "We're still gathering the numbers for this country. Check back after the next daily update.",
-    "indexBody": "We're still gathering the numbers by country. Check back after the next daily update."
+    "body": "We're still gathering the numbers for this country. Check back soon.",
+    "indexBody": "We're still gathering the numbers by country. Check back soon."
+  },
+  "role": {
+    "page": {
+      "heading": "Remote {type} jobs you can take from {country}",
+      "description": "Open {type} jobs eligible from {country}: by work mode, salary ranges and the companies hiring most. Aggregate figures only — no job listings."
+    },
+    "stats": {
+      "eligibleJobs": {
+        "label": "Open {type} jobs eligible from {country}",
+        "note": "{description} · remote and local"
+      },
+      "publishSalaryNote": "Typical range: US${min}–{max} / month",
+      "noSalaryNote": "Too few to show a range yet"
+    },
+    "salary": {
+      "heading": "Typical salary ranges",
+      "intro": {
+        "one": "Gross per month, in US dollars, from the {count} {type} job that publishes a salary in US$. Middle half of each range.",
+        "other": "Gross per month, in US dollars, from the {count} {type} jobs that publish a salary in US$. Middle half of each range."
+      },
+      "range": "US${min}–{max}",
+      "scale": "US${value}",
+      "hiddenTitle": "Not enough salaries yet",
+      "hiddenBody": {
+        "one": "Only {count} {type} job open to {country} publishes a salary in US$. We show ranges once at least {min} do, so a few postings can’t skew them.",
+        "other": "Only {count} {type} jobs open to {country} publish a salary in US$. We show ranges once at least {min} do, so a few postings can’t skew them."
+      }
+    },
+    "otherCountries": "{label} jobs in other countries",
+    "otherTypes": "Other job types in {country}",
+    "back": "All tech jobs from {country}",
+    "inCountry": "in {country}",
+    "description": {
+      "engineering": "Software engineering across backend, frontend and mobile",
+      "data": "Data analysis, data engineering and machine learning",
+      "product": "Product management and product ownership",
+      "design": "Product, UX, UI and brand design",
+      "devops_sre": "DevOps, platform and site reliability engineering",
+      "security": "Application, infrastructure and information security",
+      "qa": "Software testing, test automation and quality assurance",
+      "it": "IT support, systems and network administration",
+      "sales": "Sales, business development and account management",
+      "marketing": "Marketing, growth, content and communications",
+      "customer_success": "Customer success, support and onboarding",
+      "operations": "Business, sales and revenue operations",
+      "finance": "Finance, accounting and payroll",
+      "people_hr": "Recruiting, people operations and human resources",
+      "legal": "Legal counsel, compliance and contracts"
+    }
   }
 }

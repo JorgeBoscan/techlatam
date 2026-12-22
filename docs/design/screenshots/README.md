@@ -24,3 +24,16 @@ Only `desktop-light/AdminUsage.png` shows the default state (Operations tab, 7 d
 | `phone-dark/AdminUsage.png` | Loading | `usage-loading-phone-dark.png` |
 
 Compare each built state with its own delivered capture, not with these substitutes. Every delivered capture is in `admin-usage/`, under the designer's own names (`usage-<tab or state>[-<range>]-<desktop|phone>-<light|dark>.png`); the phone captures there are 390 px at 1x.
+
+## Country x job type page (v1-52, delivered 2026-12-20)
+
+`CountryRole.png` in the four folders stands in for the page's references, so the design check finds one in every folder. Each shows a **different state** (taken from the delivery, nothing re-rendered):
+
+| File | State it really shows | Delivered as |
+|---|---|---|
+| `desktop-light/CountryRole.png` | Mexico x Design, salary ranges shown (default) | `country-role-desktop-light.png` |
+| `phone-light/CountryRole.png` | Mexico x Design, salary ranges shown, 390 px at 1x | `country-role-phone-light.png` |
+| `desktop-dark/CountryRole.png` | Salary ranges hidden ("Not enough salaries yet") | `country-role-salary-hidden-desktop-dark.png` |
+| `phone-dark/CountryRole.png` | Salary ranges hidden, 390 px at 1x | `country-role-salary-hidden-phone-dark.png` |
+
+Every delivered capture is in `country-role/`, under the designer's own names. The updated Country page (job type link rows and the "more job types" disclosure) is delivered only at 1280 px, light: `country/country-updated-role-links-desktop-light.png`. `desktop-light/Country.png` and the other three Country references are the earlier design and still show the old "By role family" bars; compare the role card with the delivered capture, and the rest of the page with either.

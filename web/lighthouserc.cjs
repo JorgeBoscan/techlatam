@@ -14,6 +14,7 @@ module.exports = {
         `${base}/en/countries.html`,
         `${base}/en/quality.html`,
         `${base}/en/tech-jobs/mexico.html`,
+        `${base}/en/tech-jobs/mexico/design.html`,
       ],
       numberOfRuns: 3,
     },

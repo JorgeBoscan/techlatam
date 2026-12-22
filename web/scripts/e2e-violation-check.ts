@@ -81,6 +81,11 @@ function main(): void {
     // that could drift from it.
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- repoRoot/stagingRoot are this script's own fixed/mkdtempSync-generated paths, never external input.
     symlinkSync(resolve(repoRoot, "data-sample"), join(stagingRoot, "data-sample"));
+    // The build also reads the repository's `/schemas` and `/evals` (the type check, the Quality page); same idea.
+    for (const dir of ["schemas", "evals"]) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- repoRoot/stagingRoot are this script's own fixed/mkdtempSync-generated paths, dir a literal above.
+      symlinkSync(resolve(repoRoot, dir), join(stagingRoot, dir));
+    }
 
     // `--webpack`, not the default Turbopack: Turbopack sandboxes a
     // build to files under its detected workspace root and refuses to
@@ -106,7 +111,10 @@ function main(): void {
     const checks: readonly [boolean, string][] = [
       [buildResult.status === 0, `expected \`next build\` itself to succeed, got exit ${String(buildResult.status)}`],
       [jobTextResult.status === 1, `expected check-no-job-text to fail (exit 1), got ${String(jobTextResult.status)}`],
-      [output.includes("Senior Backend Developer"), "expected the planted role-family-key violation in the output"],
+      [
+        output.includes("Senior Backend Developer"),
+        "expected the planted role-family label violation in the output (a job title in role_families[legal].labels.en)",
+      ],
       [output.includes("Staff Site Reliability Engineer"), "expected the planted company-name violation in the output"],
       [output.includes("job-title-shaped text found"), "expected check-no-job-text's shape detector's reason string"],
     ];

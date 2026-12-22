@@ -42,6 +42,20 @@ describe("mapPathForLocale", () => {
     expect(mapPathForLocale("/es/empleos-tecnologia/brasil", "pt")).toBe("/pt/vagas-tecnologia/brasil");
   });
 
+  it("maps a country by job type route to the same country and job type in the other locale (FR-010)", () => {
+    expect(mapPathForLocale("/en/tech-jobs/brazil/design", "es")).toBe("/es/empleos-tecnologia/brasil/diseno");
+    expect(mapPathForLocale("/es/empleos-tecnologia/mexico/personas-y-rr-hh", "pt")).toBe(
+      "/pt/vagas-tecnologia/mexico/pessoas-e-rh",
+    );
+    expect(mapPathForLocale("/pt/vagas-tecnologia/colombia/devops-sre", "en")).toBe(
+      "/en/tech-jobs/colombia/devops-sre",
+    );
+  });
+
+  it("leaves a three-segment path with an unknown job type to the plain prefix swap", () => {
+    expect(mapPathForLocale("/en/tech-jobs/brazil/nothing", "es")).toBe("/es/tech-jobs/brazil/nothing");
+  });
+
   it("falls through to a plain prefix swap for a non-country path", () => {
     expect(mapPathForLocale("/en/sources", "es")).toBe("/es/sources");
   });

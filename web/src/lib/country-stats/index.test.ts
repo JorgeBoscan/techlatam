@@ -94,7 +94,7 @@ describe("the fixture's real edge cases", () => {
   });
 
   it("includes a country with an empty by_role_family map and no top companies", () => {
-    const sparse = requireCountry("CL");
+    const sparse = requireCountry("CU");
     expect(sparse.by_role_family).toEqual({});
     expect(sparse.top_companies).toEqual([]);
   });

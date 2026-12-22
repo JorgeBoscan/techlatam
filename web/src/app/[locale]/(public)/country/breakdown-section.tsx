@@ -4,7 +4,7 @@ import type { Locale } from "@/i18n/locales";
 import type { CountryStats } from "@/lib/country-stats";
 
 import { BreakdownCard } from "./breakdown-card";
-import { roleFamilyLabel } from "./humanize-role-family";
+import { RoleFamilyCard } from "./role-family-card";
 
 const WORK_MODE_KEYS = ["remote", "hybrid", "onsite"] as const;
 
@@ -24,7 +24,7 @@ function withShares(locale: Locale, entries: readonly { label: string; count: nu
   }));
 }
 
-function workModeRows(locale: Locale, byWorkMode: CountryStats["by_work_mode"]): Row[] {
+export function workModeRows(locale: Locale, byWorkMode: CountryStats["by_work_mode"]): Row[] {
   return withShares(
     locale,
     // eslint-disable-next-line security/detect-object-injection -- key is drawn from the fixed WORK_MODE_KEYS tuple above, never external input.
@@ -33,13 +33,6 @@ function workModeRows(locale: Locale, byWorkMode: CountryStats["by_work_mode"]):
       // eslint-disable-next-line security/detect-object-injection -- key is drawn from the fixed WORK_MODE_KEYS tuple above, never external input.
       count: byWorkMode[key] ?? 0,
     })),
-  );
-}
-
-function roleFamilyRows(locale: Locale, byRoleFamily: CountryStats["by_role_family"]): Row[] {
-  return withShares(
-    locale,
-    Object.entries(byRoleFamily).map(([key, count]) => ({ label: roleFamilyLabel(locale, key), count })),
   );
 }
 
@@ -58,11 +51,7 @@ export function BreakdownSection({
         rows={workModeRows(locale, country.by_work_mode)}
         empty={t(locale, "countries", "roleFamily.empty")}
       />
-      <BreakdownCard
-        heading={t(locale, "countries", "roleFamily.heading")}
-        rows={roleFamilyRows(locale, country.by_role_family)}
-        empty={t(locale, "countries", "roleFamily.empty")}
-      />
+      <RoleFamilyCard locale={locale} country={country} />
     </div>
   );
 }

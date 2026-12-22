@@ -1,11 +1,11 @@
 {
   "title": "Cobertura: países, fontes e empresas que lemos",
-  "description": "Quantas vagas de tecnologia abertas a techlatam tem hoje, por país, fonte e empresa. Apenas números, atualizados diariamente.",
+  "description": "Quantas vagas de tecnologia abertas a techlatam tem hoje, por país, fonte e empresa. Apenas números.",
   "breadcrumb": "Cobertura",
   "heading": "O que cobrimos",
   "intro": "Os países, fontes e empresas de onde lemos vagas, com quantas vagas abertas cada uma tem hoje.",
-  "updated": "Atualizado diariamente · última atualização {date} · apenas números, sem vagas",
-  "updatedNoDate": "Atualizado diariamente · apenas números, sem vagas",
+  "updated": "Última atualização {date} · apenas números, sem vagas",
+  "updatedNoDate": "Apenas números, sem vagas",
   "stats": {
     "total": {
       "label": "Vagas abertas",
@@ -50,7 +50,7 @@
   },
   "empty": {
     "heading": "Ainda sem números",
-    "body": "Ainda estamos reunindo a cobertura. Volte depois da próxima atualização diária."
+    "body": "Ainda estamos reunindo a cobertura. Volte depois da próxima atualização."
   },
   "links": {
     "fromSources": "Ver as vagas abertas de cada fonte e empresa",

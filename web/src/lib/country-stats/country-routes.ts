@@ -1,16 +1,23 @@
 // Country routes for client components (the locale menu, the header): the URL segment per locale and the
 // cross-locale slug mapping. It reads only `country-slugs.json` (iso2 and slugs, no numbers and no company
 // names), so the country statistics never reach a client bundle; `index.ts` holds those and is server-only.
-// The table is generated from the build's countries file (scripts/write-country-slugs.ts) and git-ignored.
+// The tables are generated from the build's countries file (scripts/write-country-slugs.ts) and git-ignored.
 import type { Locale } from "../../i18n/locales";
 import countrySlugs from "./country-slugs.json";
+import roleSlugs from "./role-slugs.json";
 
 interface CountrySlugs {
   readonly iso2: string;
   readonly slugs: Readonly<Record<Locale, string>>;
 }
 
+interface RoleSlugs {
+  readonly key: string;
+  readonly slugs: Readonly<Record<Locale, string>>;
+}
+
 const slugs: readonly CountrySlugs[] = countrySlugs;
+const roles: readonly RoleSlugs[] = roleSlugs;
 
 /**
  * The URL segment after the locale prefix for each locale's country route (ARCHITECTURE §12.2's three
@@ -32,4 +39,12 @@ export function mapCountrySlugForLocale(fromLocale: Locale, slug: string, toLoca
   const country = slugs.find((c) => c.slugs[fromLocale] === slug);
   // eslint-disable-next-line security/detect-object-injection -- Locale is a closed three-member union, never external input.
   return country?.slugs[toLocale];
+}
+
+/** The same mapping for a job type's slug (the third segment of `/{locale}/{segment}/{country}/{type}`). */
+export function mapRoleSlugForLocale(fromLocale: Locale, slug: string, toLocale: Locale): string | undefined {
+  // eslint-disable-next-line security/detect-object-injection -- Locale is a closed three-member union, never external input.
+  const role = roles.find((r) => r.slugs[fromLocale] === slug);
+  // eslint-disable-next-line security/detect-object-injection -- Locale is a closed three-member union, never external input.
+  return role?.slugs[toLocale];
 }

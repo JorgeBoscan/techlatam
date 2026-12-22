@@ -31,6 +31,7 @@ Each page is HTML with inline styles, written for a design canvas. Read it for *
 | Landing | `Main.dc.html` | F9 |
 | Countries index | `Countries.dc.html` | F19 |
 | Country page (public, aggregates only) | `Country.dc.html` | F19 |
+| Country by job type page (public, aggregates only) | `CountryRole.dc.html` | F19 |
 | Sources | `Sources.dc.html` | F9, §8 |
 | Sign in | `SignIn.dc.html` | F1 |
 | Waitlist | `Waitlist.dc.html` | F1 |

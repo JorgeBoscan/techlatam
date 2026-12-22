@@ -47,6 +47,19 @@ admin:
 country_pages:
   min_jobs: 20
   min_salaried_jobs: 10
+  seniority_bands:
+    - key: junior
+      labels: {en: Junior, es: Junior, pt: Júnior}
+      seniority: [junior]
+    - key: mid
+      labels: {en: Mid, es: Semi senior, pt: Pleno}
+      seniority: [mid]
+    - key: senior
+      labels: {en: Senior, es: Senior, pt: Sênior}
+      seniority: [senior]
+    - key: lead
+      labels: {en: Lead / Staff, es: Lead / Staff, pt: Lead / Staff}
+      seniority: [lead, staff, principal]
 # The Apply kit's steps, in the three languages (optional key).
 apply_checklist:
   - en: Read the official posting

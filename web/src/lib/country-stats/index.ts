@@ -16,7 +16,7 @@
 import type { Locale } from "../../i18n/locales";
 import { countriesFile } from "./countries-source";
 import type { CountryStats } from "./types";
-import { hasIntro } from "./validate-intro";
+import { hasIntro, hasRoleIntro } from "./validate-intro";
 
 // Server-only, and build-time: the countries file is read from disk in a deploy build (countries-source.ts).
 // Client components import `country-routes.ts` instead (slugs only), so the country numbers and company names
@@ -52,6 +52,17 @@ export function generatedDate(): string {
  */
 export function isPublished(country: Pick<CountryStats, "eligible_jobs" | "iso2">): boolean {
   return country.eligible_jobs >= countriesFile().config.min_jobs && hasIntro(country.iso2);
+}
+
+/**
+ * A country by job type page is published iff the job type has `min_jobs` eligible jobs in that country AND an
+ * introduction (the type's own, or the country's override) in all three locales (v1-52, FR-006). The one and
+ * only definition: the page's robots directive, the sitemap and route generation all call it.
+ */
+export function isRolePublished(country: Pick<CountryStats, "iso2" | "roles">, key: string): boolean {
+  // eslint-disable-next-line security/detect-object-injection -- key comes from the file's own role_families, never a request.
+  const jobs = country.roles[key]?.eligible_jobs ?? 0;
+  return jobs >= countriesFile().config.min_jobs && hasRoleIntro(country.iso2, key);
 }
 
 /** data-model.md invariant 3: salary ranges render only when salaried_jobs >= config.min_salaried_jobs. */

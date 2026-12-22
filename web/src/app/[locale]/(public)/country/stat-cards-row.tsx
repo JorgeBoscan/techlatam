@@ -69,11 +69,11 @@ export function StatCardsRow({
 // F19), `1 - 0` used to render a wrong-but-complete-looking "0% / 100%".
 // A zero total has no split to report, so it gets the same "not enough
 // data" fallback shape as the below-threshold salary card.
-function hasEmploymentSplit(country: CountryStats): boolean {
+export function hasEmploymentSplit(country: Pick<CountryStats, "employment_split">): boolean {
   return country.employment_split.employee + country.employment_split.contractor > 0;
 }
 
-function employeeShare(country: CountryStats): number {
+export function employeeShare(country: Pick<CountryStats, "employment_split">): number {
   const total = country.employment_split.employee + country.employment_split.contractor;
   return total === 0 ? 0 : country.employment_split.employee / total;
 }

@@ -1,11 +1,11 @@
 {
   "title": "Cobertura: países, fuentes y empresas que leemos",
-  "description": "Cuántos empleos tech abiertos tiene techlatam hoy, por país, fuente y empresa. Solo cifras, actualizadas a diario.",
+  "description": "Cuántos empleos tech abiertos tiene techlatam hoy, por país, fuente y empresa. Solo cifras.",
   "breadcrumb": "Cobertura",
   "heading": "Qué cubrimos",
   "intro": "Los países, fuentes y empresas de las que leemos ofertas, con cuántas ofertas abiertas tiene cada una hoy.",
-  "updated": "Actualizado a diario · última actualización {date} · solo cifras, sin ofertas",
-  "updatedNoDate": "Actualizado a diario · solo cifras, sin ofertas",
+  "updated": "Última actualización {date} · solo cifras, sin ofertas",
+  "updatedNoDate": "Solo cifras, sin ofertas",
   "stats": {
     "total": {
       "label": "Empleos abiertos",
@@ -50,7 +50,7 @@
   },
   "empty": {
     "heading": "Aún no hay cifras",
-    "body": "Todavía estamos reuniendo la cobertura. Vuelve después de la próxima actualización diaria."
+    "body": "Todavía estamos reuniendo la cobertura. Vuelve después de la próxima actualización."
   },
   "links": {
     "fromSources": "Ver los empleos abiertos de cada fuente y empresa",

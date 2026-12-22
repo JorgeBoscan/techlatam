@@ -6,27 +6,43 @@ import { useEffect, useRef } from "react";
 import { t } from "@/i18n/dictionaries";
 import { readStoredLocale, storeLocale, syncStoredLocaleToAccount, useAccountLocale } from "@/i18n/locale-env";
 import { type Locale, localeNativeName, SUPPORTED_LOCALES } from "@/i18n/locales";
-import { COUNTRY_PATH_SEGMENT, mapCountrySlugForLocale } from "@/lib/country-stats/country-routes";
+import {
+  COUNTRY_PATH_SEGMENT,
+  mapCountrySlugForLocale,
+  mapRoleSlugForLocale,
+} from "@/lib/country-stats/country-routes";
 
 import { nameWithVisibleText } from "./accessible-name";
 import { CheckIcon, ChevronDownIcon } from "./icons";
 import { PopoverMenu } from "./popover-menu";
 
 /**
- * A `[segment, slug]` pair if `rest` is exactly a country route's two
- * segments in `fromLocale` (e.g. `["tech-jobs", "brazil"]`); otherwise
- * `undefined`, so the caller falls through to a plain pass-through.
- * Out-of-map edit (same pattern as dictionaries.ts's WP07/WP09
- * additions — locale-menu.tsx is not in WP09's owned_files, but the
- * seam this file's own comment leaves can only be filled from here;
- * recorded in docs/DECISIONS.md and WP09's handover note).
+ * The country slug, and the job type slug when there is one, if `rest` is a country route's segments in `fromLocale`
+ * (`["tech-jobs", "brazil"]` or `["tech-jobs", "brazil", "design"]`); otherwise `undefined`, so the caller falls
+ * through to a plain pass-through.
+ * Out-of-map edit (same pattern as dictionaries.ts's WP07/WP09 additions — locale-menu.tsx is not in WP09's
+ * owned_files, but the seam this file's own comment leaves can only be filled from here; recorded in
+ * docs/DECISIONS.md and WP09's handover note).
  */
-function countryRouteSlug(fromLocale: Locale, rest: readonly string[]): string | undefined {
+function countryRoute(fromLocale: Locale, rest: readonly string[]): { country: string; role?: string } | undefined {
+  const [segment, country, role, ...more] = rest;
   // eslint-disable-next-line security/detect-object-injection -- fromLocale: Locale is a closed three-member union, never external input.
-  if (rest.length !== 2 || rest[0] !== COUNTRY_PATH_SEGMENT[fromLocale]) {
+  if (segment !== COUNTRY_PATH_SEGMENT[fromLocale] || country === undefined || more.length > 0) {
     return undefined;
   }
-  return rest[1];
+  return role === undefined ? { country } : { country, role };
+}
+
+/** The country route in `targetLocale`, or `undefined` when a slug has no equivalent (the plain swap then applies). */
+function mapCountryRoute(fromLocale: Locale, rest: readonly string[], targetLocale: Locale): string[] | undefined {
+  const route = countryRoute(fromLocale, rest);
+  const country = route && mapCountrySlugForLocale(fromLocale, route.country, targetLocale);
+  const role = route?.role === undefined ? undefined : mapRoleSlugForLocale(fromLocale, route.role, targetLocale);
+  if (country === undefined || (route?.role !== undefined && role === undefined)) {
+    return undefined;
+  }
+  // eslint-disable-next-line security/detect-object-injection -- targetLocale: Locale is a closed three-member union, never external input.
+  return [COUNTRY_PATH_SEGMENT[targetLocale], country, ...(role === undefined ? [] : [role])];
 }
 
 /**
@@ -39,10 +55,9 @@ function countryRouteSlug(fromLocale: Locale, rest: readonly string[]): string |
  * vs `/en/tech-jobs/chile`), so blindly substituting the old locale
  * string anywhere it appears in the path could corrupt a slug that
  * happens to contain it. When `pathname` is a country route in
- * `fromLocale` (the locale-specific segment plus a slug), both the
- * segment and the slug are looked up in `src/lib/country-stats`'s
- * per-locale map (T047's seam) before falling back to a pass-through
- * for every other path.
+ * `fromLocale` (the locale-specific segment plus a slug, and a job type slug for a country by job type page), the
+ * segment and every slug are looked up in `src/lib/country-stats`'s per-locale maps (T047's seam) before falling
+ * back to a pass-through for every other path.
  */
 export function mapPathForLocale(pathname: string, targetLocale: Locale): string {
   const segments = pathname.split("/").filter((segment) => segment !== "");
@@ -51,16 +66,8 @@ export function mapPathForLocale(pathname: string, targetLocale: Locale): string
   }
   const [fromLocaleRaw, ...rest] = segments;
   const fromLocale = SUPPORTED_LOCALES.find((candidate) => candidate === fromLocaleRaw);
-  const slug = fromLocale === undefined ? undefined : countryRouteSlug(fromLocale, rest);
-  const mappedSlug =
-    fromLocale === undefined || slug === undefined
-      ? undefined
-      : mapCountrySlugForLocale(fromLocale, slug, targetLocale);
-  if (mappedSlug !== undefined) {
-    // eslint-disable-next-line security/detect-object-injection -- targetLocale: Locale is a closed three-member union, never external input.
-    return `/${[targetLocale, COUNTRY_PATH_SEGMENT[targetLocale], mappedSlug].join("/")}`;
-  }
-  return `/${[targetLocale, ...rest].join("/")}`;
+  const mapped = fromLocale === undefined ? undefined : mapCountryRoute(fromLocale, rest, targetLocale);
+  return `/${[targetLocale, ...(mapped ?? rest)].join("/")}`;
 }
 
 /**

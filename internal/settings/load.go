@@ -295,6 +295,7 @@ func (c *checker) run() []Problem {
 		}
 	}
 	c.checkAI()
+	c.checkSeniorityBands()
 	known := c.knownRegions()
 	for _, e := range entries {
 		c.checkPairs(e)
@@ -324,6 +325,27 @@ func (c *checker) checkAI() {
 
 		if len(m.Hosts) == 0 {
 			c.add(globalFile, fmt.Sprintf("ai.models[%d].hosts", i), "needs at least one host")
+		}
+	}
+}
+
+// checkSeniorityBands: band keys are unique and a seniority value is in at most one band. Problems name the entry by
+// position, never by key or value.
+func (c *checker) checkSeniorityBands() {
+	keys, values := map[string]bool{}, map[string]bool{}
+	for i, b := range c.set.Global.CountryPages.SeniorityBands {
+		at := fmt.Sprintf("country_pages.seniority_bands[%d]", i)
+		if keys[b.Key] {
+			c.add(globalFile, at+".key", "is not unique")
+		}
+		keys[b.Key] = true
+		for _, v := range b.Seniority {
+			if values[v] {
+				c.add(globalFile, at+".seniority", "lists a value that is in more than one band")
+			}
+		}
+		for _, v := range b.Seniority {
+			values[v] = true
 		}
 	}
 }

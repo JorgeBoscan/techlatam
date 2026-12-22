@@ -320,6 +320,37 @@
           "type": "integer",
           "minimum": 1,
           "description": "Jobs with a usable monthly salary a country needs before its page shows salary ranges."
+        },
+        "seniority_bands": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "description": "Optional. The seniority bands of the country by job type pages' US$ salary ranges, in display order; each maps one or more parser seniority values to one band. Absent means four bands: Junior (junior), Mid (mid), Senior (senior) and Lead / Staff (lead, staff, principal). Keys are unique and a seniority value is in at most one band (checked at load).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "labels", "seniority"],
+            "properties": {
+              "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,29}$" },
+              "labels": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["en", "es", "pt"],
+                "properties": {
+                  "en": { "type": "string", "minLength": 1, "maxLength": 40 },
+                  "es": { "type": "string", "minLength": 1, "maxLength": 40 },
+                  "pt": { "type": "string", "minLength": 1, "maxLength": 40 }
+                }
+              },
+              "seniority": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1, "maxLength": 40 }
+              }
+            }
+          }
         }
       },
       "additionalProperties": false

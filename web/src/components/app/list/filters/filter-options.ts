@@ -21,7 +21,7 @@ export function workModeOptions(locale: Locale): FilterOption<WorkMode>[] {
 }
 
 /** The design's order and subset (Today.dc.html: no Junior; "Lead / Staff" is the taxonomy's `staff`). */
-const ROLE_FAMILY_ORDER = [
+export const ROLE_FAMILY_ORDER = [
   "engineering",
   "data",
   "product",

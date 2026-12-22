@@ -151,8 +151,8 @@ describe("CoveragePageContent when there is nothing to show", () => {
     expect(screen.queryByText(t(locale, "coverage", "stats.total.label"))).toBeNull();
   });
 
-  // Maintainer, 2026-12-05: with no figures there is no "last update" to show; "Updated daily" stays.
-  it.each(SUPPORTED_LOCALES)("%s: says it updates daily but shows no last-update date", (locale) => {
+  // Maintainer, 2026-12-05: with no figures there is no "last update" to show.
+  it.each(SUPPORTED_LOCALES)("%s: shows no last-update date", (locale) => {
     const page = renderPage(locale, empty);
     expect(screen.getByText(t(locale, "coverage", "updatedNoDate"))).toBeTruthy();
     const date = t(locale, "coverage", "updated", { date: "\u0000" }).split("\u0000")[0];
@@ -161,7 +161,7 @@ describe("CoveragePageContent when there is nothing to show", () => {
 
   it("says what the English page says", () => {
     renderPage("en", empty);
-    expect(screen.getByText("We're still gathering coverage. Check back after the next daily update.")).toBeTruthy();
+    expect(screen.getByText("We're still gathering coverage. Check back after the next update.")).toBeTruthy();
   });
 });
 

@@ -332,11 +332,13 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 
 ### F19. Country pages (search)
 - One public page per Latin American country, in English, Spanish and Portuguese, e.g., "Trabajos de tecnología remotos desde Chile", "Vagas de tecnologia remotas no Brasil".
-- Each page shows **only aggregate numbers, refreshed daily**: open jobs the country is eligible for, split by work mode and role family; companies hiring the most; share of jobs that publish a salary, with typical ranges; share requiring English; employee vs contractor; date of the last update.
+- Each page shows **only aggregate numbers, refreshed at each deploy**: open jobs the country is eligible for, split by work mode and role family; companies hiring the most; share of jobs that publish a salary, with typical ranges; share requiring English; employee vs contractor; date of the last update.
 - A short hand-written introduction per country, and a clear call to action: sign in for your ranked list, or connect your AI.
 - **No job text on public pages** (no titles, descriptions or links to individual jobs), so public pages never redistribute the sources' listings.
 - A country page is published only when it has enough data (configurable, e.g., ≥ 20 eligible jobs) and its introduction exists in all three languages; salary ranges only with enough salaried jobs (e.g., ≥ 10). Otherwise the page still exists but isn't listed for search engines.
-- Later: pages per country × role family (e.g., "Trabajos de diseño remotos desde México"), with the same rules.
+- **Pages per country × job type** (role family), also in English, Spanish and Portuguese, e.g., "Trabajos de diseño remotos desde México", with the same publication rule: a page is published only when it has at least the configured number of eligible jobs of that type (`min_jobs`, the same threshold as the country page) and its introduction exists in all three languages (the job type's own text, or a per-country text for that type in all three); otherwise it still exists but isn't listed for search engines.
+  - Each page shows only aggregates for that type: open jobs the country is eligible for, split by work mode; companies hiring the most; share that publish a salary; share requiring English; employee vs contractor; and **salary ranges by seniority** (Junior, Mid, Senior, Lead/Staff by default, configurable in settings). Ranges are US$-stated salaries only (no currency conversion), gross monthly, the middle half of the jobs (25th to 75th percentile), and a band is shown only when it has at least the configured number of US$-salaried jobs (`min_salaried_jobs`); with none, the page says why.
+  - One introduction per job type and language, with an optional text per country and type; no job text on these pages either. The country page links to its job types, and each job-type page links to the same type in other countries, to other types in the same country and back to the country.
 - **AC:** pages are plain HTML readable without JavaScript; numbers match the database on the day of the update; no page contains job text; unpublished pages (below the threshold, or without their introduction in all three languages) are excluded from the sitemap and marked not to be indexed.
 
 ### F20. Reference agent (separate repository)
@@ -394,7 +396,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 | Profile | Target roles, seniority, skills, country, work modes, minimum salary; 30-day limit | Full profile, shared vocabulary |
 | Ranking | Filters + score with breakdown and "why" | Confidence, related skills, personalization |
 | MCP | Token connection for Claude Desktop, Claude Code, OpenAI Codex (also used by the ChatGPT desktop app), Cursor and other clients that send a header; set profile, get profile, list new jobs, get job, update status; sources on every job | URL-only connection (sign-in) for ChatGPT on the web and Claude's web connectors; search, apply kit, reports, preferences |
-| Website | English, Spanish and Portuguese: landing, Google sign-in, three-step onboarding, Today (New / Saved / All matches, endless scrolling) with source badges, My applications (list and board), "Connect your AI" for every client, Sources page, settings, privacy, terms; country pages (F19); search basics (F9) | Coverage page, country × role pages, report button, AI ranking, "Add a job from anywhere" (F18) |
+| Website | English, Spanish and Portuguese: landing, Google sign-in, three-step onboarding, Today (New / Saved / All matches, endless scrolling) with source badges, My applications (list and board), "Connect your AI" for every client, Sources page, settings, privacy, terms; country pages and country × job-type pages (F19); search basics (F9) | Coverage page, report button, AI ranking, "Add a job from anywhere" (F18) |
 | Protections | Sign-in on paid paths, rate limits, user cap, budget alerts; user and admin roles (F1) | Waitlist, per-token limits, website admin area (F11) |
 
 **Not in v0:** monthly AI run and CV upload (F12), apply kit (F13), reports (F14), digest (F10), metrics and CV statistics (F15), data lifecycle (F16), CV tailoring (F22), and the full Privacy center (F21). **In v0 from F21:** "Download my data" and "Delete my account".
@@ -405,7 +407,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 1. Full job understanding, eligibility and shared vocabulary (F4–F6), ranking confidence and personalization (F7).
 2. Remaining sources, company discovery, exchange rates (F3).
 3. Apply kit, reports and privately added jobs (F13, F14, F18); URL-only MCP connection; full MCP toolset (F8).
-4. Coverage page (F9); country × role pages (F19).
+4. Coverage page (F9); country pages and country × job-type pages (F19).
 5. Monthly AI run with CV upload and service reviews (F12); Privacy center (F21); website admin area (F11), which brings its own second factor for admins (shipped in 1.4.0: server side, with the website screens in the same release).
    - **AC:** an admin enrols a TOTP authenticator once; every admin session requires a current code, and an admin without an enrolled factor cannot reach `/v1/admin/*` at all.
    - **AC:** the code is never sent by email — an emailed code lands in the inbox of the same Google account that just signed in, which is the same factor twice. Until this ships, the requirement is 2-Step Verification on the admin's Google account (ARCHITECTURE §16).
@@ -419,7 +421,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
   - ~~F21: "Pause my account" is not built~~ shipped in 1.15.0: the Privacy center card pauses and resumes the account, and a paused account keeps only its data rights (ARCHITECTURE §16).
 - **Not built:**
   - ~~the admin second factor (item 5, the TOTP ACs above)~~ shipped in 1.4.0;
-  - country × role pages (item 4);
+  - ~~country × role pages (item 4)~~ shipped in 1.21.0: one page per country × job type in three languages, with salary ranges by seniority (F19);
   - items 6, 7 and 8;
   - ~~company management~~ shipped in 1.16.0: the F11 "Companies and sources" page lists, adds, activates, disables and re-checks companies and switches sources on or off as pending changes, and exports them for the data repo (ARCHITECTURE §16, §19).
 8. **Published quality numbers and a regression gate.** Every release publishes how well the parser, eligibility and ranking actually work, measured from `/data-sample` so anyone can reproduce them, and a pull request that makes any of them worse is blocked.
