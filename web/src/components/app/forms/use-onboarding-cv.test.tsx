@@ -19,7 +19,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 const CONTACT = { name: "Ana Example", email: "ana@example.com", phone: "+00 000 000" };
-const CONTACT_VALUES = Object.values(CONTACT);
 
 let requests: MockInstance<typeof apiClient.request>;
 
@@ -32,21 +31,15 @@ afterEach(() => {
   requests.mockRestore();
 });
 
-/** Everything the mutation cache still holds, as the page's devtools would show it. */
-const mutationCacheText = (client: QueryClient): string =>
-  JSON.stringify(
-    client
-      .getMutationCache()
-      .getAll()
-      .map((m) => m.state),
-  );
-
-/** The reset hands the entry to the cache's collector, which runs a tick later (`gcTime: 0`): wait for it, then look. */
-async function expectNoContact(client: QueryClient): Promise<void> {
+/**
+ * The contact sits in the mutation's in-memory state from the moment the read resolves until the collector's next tick
+ * after `reset()` (`gcTime: 0`). This pins that the entry is gone; a text check on an empty cache would be redundant,
+ * so there is none.
+ */
+async function expectCacheEmpties(client: QueryClient): Promise<void> {
   await waitFor(() => {
     expect(client.getMutationCache().getAll()).toHaveLength(0);
   });
-  for (const value of CONTACT_VALUES) expect(mutationCacheText(client)).not.toContain(value);
 }
 
 async function readOnce(answer: () => Promise<unknown>) {
@@ -76,7 +69,7 @@ describe("useOnboardingCv: the read leaves no contact details in the mutation ca
     await waitFor(() => {
       expect(setFill).toHaveBeenCalledWith(expect.objectContaining({ contact: CONTACT }));
     });
-    await expectNoContact(client);
+    await expectCacheEmpties(client);
   });
 
   it("after a failed read the cache holds none either", async () => {
@@ -84,6 +77,6 @@ describe("useOnboardingCv: the read leaves no contact details in the mutation ca
     await waitFor(() => {
       expect(result.current.step).toBe("failed");
     });
-    await expectNoContact(client);
+    await expectCacheEmpties(client);
   });
 });

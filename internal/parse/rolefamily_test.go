@@ -129,3 +129,23 @@ func TestRoleFamilyNoRulesNeedsNoTaxonomy(t *testing.T) {
 		t.Errorf("RoleFamily = %+v, want unknown", got)
 	}
 }
+
+// Go's \b counts only ASCII letters, so a rule that puts \b before an accented letter never matches at the start of
+// the text or after a space. Run on the committed sample rules.
+func TestSampleRules_AccentedExitoIsCustomerSuccess(t *testing.T) {
+	p, err := parse.Load(os.DirFS("../../data-sample"))
+	if err != nil {
+		t.Fatalf("Load(data-sample): %v", err)
+	}
+	for title, want := range map[string]string{
+		"Éxito del cliente":                 "customer_success",
+		"Especialista de éxito del cliente": "customer_success",
+		"Gerente de Atención al cliente":    "customer_success",
+		"Analista inéxito del cliente":      "unknown",
+	} {
+		got := p.Parse(parse.Input{Title: title}).RoleFamily
+		if got.Value != want || (want != "unknown" && !strings.HasPrefix(got.Origin, "rule:")) {
+			t.Errorf("%q: role family = %+v, want %q from a rule", title, got, want)
+		}
+	}
+}

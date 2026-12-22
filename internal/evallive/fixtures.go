@@ -40,11 +40,12 @@ type personaRow struct {
 }
 
 type jobRow struct {
-	ID        string   `yaml:"id"`
-	Title     string   `yaml:"title"`
-	Text      string   `yaml:"text"`
-	Locations []string `yaml:"locations"`
-	WorkMode  string   `yaml:"work_mode"`
+	ID         string   `yaml:"id"`
+	Title      string   `yaml:"title"`
+	Text       string   `yaml:"text"`
+	Locations  []string `yaml:"locations"`
+	WorkMode   string   `yaml:"work_mode"`
+	Department string   `yaml:"department"`
 }
 
 // itemID is the stable UUID of a fixture job, so recordings replay against the same ids.
@@ -126,7 +127,9 @@ func item(j jobRow, parser *parse.Parser) jobs.Item {
 	return jobs.Item{
 		ID: itemID(j.ID), Title: j.Title, Summary: j.Text, Location: strings.Join(j.Locations, "; "),
 		Company: "Empresa " + strings.ToUpper(j.ID), Eligibility: "eligible",
-		Features: parser.Parse(parse.Input{Title: j.Title, Text: j.Text, WorkMode: j.WorkMode, Locations: j.Locations}),
+		Features: parser.Parse(parse.Input{
+			Title: j.Title, Text: j.Text, WorkMode: j.WorkMode, Locations: j.Locations, Department: j.Department,
+		}),
 	}
 }
 

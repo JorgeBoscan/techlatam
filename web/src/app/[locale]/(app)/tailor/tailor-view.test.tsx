@@ -127,13 +127,19 @@ describe("the tailoring page", () => {
       path === "/v1/tailor" ? Promise.reject(paused) : Promise.reject(new Error()),
     );
     request.mockImplementation(read);
-    renderPage("ok");
-    // Two retries (1 s, then 2 s) before the read error shows.
-    expect(await screen.findByRole("alert", undefined, { timeout: 6000 })).toBeTruthy();
-    expect(screen.queryByText("AI features are paused")).toBeNull();
-    expect(read.mock.calls.filter((c) => c[0] === "/v1/tailor")).toHaveLength(3);
-    expect(runs()).toBe(0);
-  }, 10_000);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderPage("ok");
+      // Two retries (1 s, then 2 s) before the read error shows.
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      expect(screen.queryByText("AI features are paused")).toBeNull();
+      expect(read.mock.calls.filter((c) => c[0] === "/v1/tailor")).toHaveLength(3);
+      expect(runs()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("an error's Try again is the only way it runs again", async () => {
     renderPage("error");
