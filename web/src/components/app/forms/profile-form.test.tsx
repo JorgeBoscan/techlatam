@@ -185,13 +185,13 @@ describe("ProfileForm (T065) — the form and the JSON paste must not diverge", 
   // actually present closes that gap — confirmed by hand: with the
   // same mutation applied, this test now fails too (`screen.getByRole`
   // throws).
-  it("draws the design's four method cards; the CV upload is disabled and reads nothing", () => {
+  it("draws the design's four method cards; the CV upload is enabled and reads nothing until a file is chosen", () => {
     renderForm();
     expect(screen.getByRole("radio", { name: "Short form" })).not.toBeNull();
     expect(screen.getByRole("radio", { name: "Paste a profile" })).not.toBeNull();
     expect(screen.getByRole("radio", { name: "Connect your AI" })).not.toBeNull();
     const upload = screen.getByRole("radio", { name: "Upload CV" });
-    expect((upload as HTMLInputElement).disabled).toBe(true);
+    expect((upload as HTMLInputElement).disabled).toBe(false);
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 
@@ -302,7 +302,7 @@ describe("ProfileForm: the chosen method lives in the URL (v0-36)", () => {
     ["paste", "Paste a profile"],
     ["form", "Short form"],
     ["bogus", "Short form"],
-    ["upload", "Short form"],
+    ["upload", "Upload CV"],
   ])("opens on the method ?method=%s names: %s", (value, card) => {
     search = `edit=1&method=${value}`;
     renderForm();

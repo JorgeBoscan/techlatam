@@ -49,7 +49,7 @@ The design source has one `<sc-if>` set, the shell's (`acctOpen`, `langOpen`, `m
 | C5 | Years of experience: text input, min height 46, radius 10, padding 11 / 12 | `#yoe` | filled-390 | filled-1440 | n/a | closed (WP15): the site line height is now `normal`, re-measured by the design suite: 46.5 px measured against 46 (15 px at line height 1.5 is 22.5 px) |
 | C6 | Skills and Languages tag fields; language tags read "Spanish (native)", "English (C1)" | tag blocks | filled-390 | filled-1440 | filled-1440-dark | pass |
 | C7 | Skip for now: secondary button; Continue: primary button; 48 high, radius 12, 15 / 600, padding 13 / 20 | last row | default-390 | default-1440 | default-1440-dark | closed (WP15): the site line height is now `normal`, re-measured by the design suite: 50.5 px measured against 48 (22.5 px line); radius, font and padding pass |
-| C8 | Upload card: dashed border, dimmed label, disabled; a "Coming soon" chip (11 px, its own border) pinned to the card's top-right corner over the border, adding no height; it takes no click (maintainer, 2026-12-09) | `disabled` radio | default-390 | default-1440 | default-390-dark | pass (`interactions`: upload card disabled; no file input) |
+| C8 | Upload card: enabled since v1-49 (maintainer, 2026-12-21): the same compact card as the others, no dashed border, no dimmed label and no "Coming soon" chip; choosing it opens the CV card under the cards (see `CvUpload.md`) | `Onboarding.dc.html` fourth card | default-390 | default-1440 | default-390-dark | pass (`interactions`: enabled, opens the CV card; Vitest `profile-form.test.tsx`) |
 
 ## 5. Tokens
 
@@ -91,7 +91,7 @@ The design source has one `<sc-if>` set, the shell's (`acctOpen`, `langOpen`, `m
 
 | # | Difference | Reason |
 |---|------------|--------|
-| A1 | The "Upload your CV" card is drawn disabled, with "(after v0)" in its name | F12 is after v0; nothing reads a CV (guardrail). Decided 2026-12-05 (maintainer). A test (`no-cv-handling.test.tsx`) proves no CV code path exists behind it: disabled, no file input, no request, picker or navigation on click, Enter or Space, and no `type="file"`, FormData or upload import in the sources |
+| A1 | The "Upload your CV" card is enabled and opens the CV card (v1-49, supersedes the 2026-12-05 "no CV code path in onboarding" rule) | The CV is read once in memory by `POST /v1/ai-run/cv?save=false`; nothing is stored before Continue. `no-cv-handling.test.tsx` pins where file code may live and that a file dropped or pasted elsewhere is ignored; `onboarding-cv.test.tsx` pins the consent, the refusals, and that the contact store is written only after the save succeeds |
 | A2 | "Connect your AI assistant" opens a short panel with a link to Connect your AI | the design shows a card with no panel; a selectable card needs a result. Decided 2026-12-05 (maintainer). |
 | A3 | Language tags are written "Spanish (native)"; the stored value is the schema's code and level | design wording over `profile.v1`'s `{code, level}` |
 | A6 | The Languages tag field suggests language and level options as the user types and adds only a picked one | the design draws a plain tag input; maintainer decision 2026-12-09 (v0-27), built from the menus' list style |

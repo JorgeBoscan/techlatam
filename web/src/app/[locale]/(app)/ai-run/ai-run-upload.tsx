@@ -119,17 +119,61 @@ function ChosenFile({
   );
 }
 
-/**
- * The dashed drop zone is the file control: the real input (sr-only, never display:none) sits behind it as its label,
- * so a click, a drop, Enter or Space all pick a file, and the zone shows the focus ring. Once a file is chosen the zone
- * goes with its input, and only the name and "Remove file" stay, so no hidden control can take focus.
- */
-function FilePicker({
+/** The dashed zone that is the file input's label: a click, a drop, Enter or Space picks a file. Onboarding's (its own `labels`) shows the render's file icon. */
+function DropZone({
+  id,
   locale,
-  file,
-  onPick,
-}: Readonly<{ locale: Locale; file: File | undefined; onPick: (file: File | undefined) => void }>): ReactElement {
-  const id = useId();
+  onDrop,
+  rejected,
+  labels,
+}: Readonly<{
+  id: string;
+  locale: Locale;
+  onDrop: (event: DragEvent<HTMLLabelElement>) => void;
+  rejected: boolean | undefined;
+  labels: { drop: string; hint: string } | undefined;
+}>): ReactElement {
+  return (
+    <label
+      htmlFor={id}
+      onDragOver={(event) => {
+        event.preventDefault();
+      }}
+      onDrop={onDrop}
+      className={`box-border flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed bg-panel p-8 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text max-[640px]:p-4 ${rejected ? "border-danger" : "border-border"}`}
+    >
+      {labels && (
+        <svg
+          aria-hidden="true"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="text-accent-text"
+        >
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+          <path d="M14 3v5h5" />
+        </svg>
+      )}
+      <strong className="text-center text-text">{labels?.drop ?? t(locale, "ai-run", "upload.drop")}</strong>
+      <span className="text-[13px] text-muted">{labels?.hint ?? t(locale, "ai-run", "upload.hint")}</span>
+    </label>
+  );
+}
+
+/**
+ * What picking a file does: the browser-side check, the input kept in step with the choice, a dropped file put into the
+ * input, and focus back on the empty control after "Remove file".
+ */
+function useFilePick(
+  file: File | undefined,
+  onPick: (file: File | undefined) => void,
+  onReject: ((file: File, problem: FileProblem) => void) | undefined,
+) {
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<FileProblem | undefined>();
   const refocus = useRef(false);
@@ -143,6 +187,7 @@ function FilePicker({
   function accept(next: File | undefined): void {
     const found = next ? checkFile(next) : undefined;
     setProblem(found);
+    if (found && next) onReject?.(next, found);
     if (found || !next) {
       if (input.current) input.current.value = "";
       onPick(undefined);
@@ -162,7 +207,36 @@ function FilePicker({
     accept(dropped);
   }
 
-  const describedBy = problem ? `${id}-problem` : undefined;
+  return { input, problem, refocus, accept, onDrop };
+}
+
+/**
+ * The dashed drop zone is the file control: the real input (sr-only, never display:none) sits behind it as its label,
+ * so a click, a drop, Enter or Space all pick a file, and the zone shows the focus ring. Once a file is chosen the zone
+ * goes with its input, and only the name and "Remove file" stay, so no hidden control can take focus.
+ */
+export function FilePicker({
+  locale,
+  file,
+  onPick,
+  labels,
+  rejected,
+  onReject,
+}: Readonly<{
+  locale: Locale;
+  file: File | undefined;
+  onPick: (file: File | undefined) => void;
+  /** The drop zone's two lines, where a page words them itself (onboarding's CV card); the AI run page's by default. */
+  labels?: { drop: string; hint: string };
+  /** The drop zone's border is the danger colour (onboarding's bad-file state). */
+  rejected?: boolean;
+  /** A file the browser refuses (type, size): handed to the caller, which then shows the message itself. */
+  onReject?: (file: File, problem: FileProblem) => void;
+}>): ReactElement {
+  const id = useId();
+  const { input, problem, refocus, accept, onDrop } = useFilePick(file, onPick, onReject);
+
+  const describedBy = problem && !onReject ? `${id}-problem` : undefined;
   return (
     <>
       {file ? (
@@ -182,26 +256,16 @@ function FilePicker({
             type="file"
             accept=".pdf,.docx,.txt"
             aria-describedby={describedBy}
-            aria-invalid={describedBy ? true : undefined}
+            aria-invalid={describedBy || rejected ? true : undefined}
             onChange={(event) => {
               accept(event.target.files?.item(0) ?? undefined);
             }}
             className="peer sr-only"
           />
-          <label
-            htmlFor={id}
-            onDragOver={(event) => {
-              event.preventDefault();
-            }}
-            onDrop={onDrop}
-            className="box-border flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-panel p-8 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text max-[640px]:p-4"
-          >
-            <strong className="text-center text-text">{t(locale, "ai-run", "upload.drop")}</strong>
-            <span className="text-[13px] text-muted">{t(locale, "ai-run", "upload.hint")}</span>
-          </label>
+          <DropZone id={id} locale={locale} onDrop={onDrop} rejected={rejected} labels={labels} />
         </>
       )}
-      {problem && (
+      {problem && !onReject && (
         <p id={describedBy} role="alert" className="m-0 text-sm text-danger">
           {t(locale, "ai-run", `upload.${problem}`)}
         </p>

@@ -249,7 +249,7 @@ export function ProfileView({ locale }: { readonly locale: Locale }): ReactEleme
       <h1 className={PAGE_TITLE_CLASSES}>{t(locale, "onboarding", "profilePage.title")}</h1>
       <StatusBanner locale={locale} form={form} />
       {/* v0-31 (maintainer): onboarding step 1's method tabs, the same component, and one card for the chosen one. */}
-      <MethodPicker locale={locale} groupId={methodGroupId} method={method} onChange={setMethod} uploadEnabled />
+      <MethodPicker locale={locale} groupId={methodGroupId} method={method} onChange={setMethod} />
       {method === "form" && <CvCard locale={locale} state={form.state} onChange={form.handleChange} />}
       {method === "paste" && <ProfilePaste locale={locale} onApply={loadPasted} />}
       {method === "connect" && <ConnectLinkCard locale={locale} />}

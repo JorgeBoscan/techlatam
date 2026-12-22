@@ -26,6 +26,16 @@ WHERE subject_key = sqlc.arg(subject_key)::bytea
   AND succeeded
   AND created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
 
+-- name: CountCVReadsSince :one
+-- The onboarding read cap: successful CV reads of one person (any read purpose cv_read) at or after since, by subject
+-- key so a deleted and recreated account counts the same. Served by ai_usage(subject_key, created_at).
+SELECT count(*)::int AS reads
+FROM ai_usage
+WHERE subject_key = sqlc.arg(subject_key)::bytea
+  AND purpose = 'cv_read'
+  AND succeeded
+  AND created_at >= sqlc.arg(since)::timestamptz;
+
 -- name: PurgeAISubjectKeys :execrows
 -- Abuse prevention keeps the key only until the end of the month: rows of past months lose it.
 UPDATE ai_usage SET subject_key = NULL

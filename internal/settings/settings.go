@@ -19,6 +19,9 @@ import (
 // restrictive direction, so a missing key never opens the re-run up.
 const defaultSourceRerunCooldown = 6 * time.Hour
 
+// defaultOnboardingCVReads is the onboarding CV read cap per rolling 24 hours when the file sets none.
+const defaultOnboardingCVReads = 3
+
 // defaultReportsPerDay is the daily cap on job reports per user when the file sets none.
 const defaultReportsPerDay = 20
 
@@ -192,7 +195,10 @@ type AI struct {
 	PriceCeilingPerM      AIPrice        `yaml:"price_ceiling_per_m"`
 	Eligibility           *AIEligibility `yaml:"eligibility"`
 	NewAccounts           *AINewAccounts `yaml:"new_accounts"`
-	Models                []AIModel      `yaml:"models"`
+	// OnboardingCVReadsPerDay is the most successful CV reads one person may make in a rolling 24 hours before the
+	// account is eligible for the AI run (onboarding); nil means the default (defaultOnboardingCVReads).
+	OnboardingCVReadsPerDay *int      `yaml:"onboarding_cv_reads_per_day"`
+	Models                  []AIModel `yaml:"models"`
 }
 
 // Global is the run-wide block and the lowest layer of attributes.
@@ -300,6 +306,15 @@ type Set struct {
 }
 
 type match struct{ site, id string }
+
+// OnboardingCVReads is the onboarding CV read cap per rolling 24 hours: the configured value, or 3 when absent.
+func (a AI) OnboardingCVReads() int {
+	if a.OnboardingCVReadsPerDay == nil {
+		return defaultOnboardingCVReads
+	}
+
+	return *a.OnboardingCVReadsPerDay
+}
 
 // ActiveModel is the entry of ai.models that ai.model names. false when there is no ai block (the load refuses a
 // model that is not in the list, so a loaded set with a model always finds it).

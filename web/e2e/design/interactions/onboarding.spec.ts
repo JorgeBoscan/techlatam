@@ -42,12 +42,17 @@ test.describe("Onboarding step 1: the method cards", () => {
     await expect(page.getByLabel("Target titles", { exact: true })).toBeVisible();
   });
 
-  test("the upload card is drawn but disabled: after v0 nothing reads a CV", async ({ page }) => {
+  test("the upload card is enabled (v1-49): choosing it opens the CV card, and no file input is on the page before", async ({
+    page,
+  }) => {
     await open(page);
-    const upload = radio(page, "Upload CV");
-    await expect(upload).toBeDisabled();
     await expect(page.locator("input[type=file]")).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Profile setup method" }).getByRole("radio")).toHaveCount(4);
+    const upload = radio(page, "Upload CV");
+    await expect(upload).toBeEnabled();
+    await upload.check();
+    await expect(page).toHaveURL(/\?method=upload$/);
+    await expect(page.getByTestId("onboarding-cv")).toBeVisible();
   });
 
   test("the whole card is the tap area: a click on its corner selects it, and its hit area is measured", async ({

@@ -214,7 +214,9 @@ export const JOB_TEXT_ALLOWLIST: readonly JobTextAllowlistEntry[] = [
   },
   {
     // `src/locales/{en,es,pt}/onboarding.json` -> `pastePlaceholder`.
-    pattern: /"target_titles": \["Backend Engineer"\]/g,
+    // The quotes may be backslash-escaped (at most three: JSON inside a JS string) when a locale file is bundled as a
+    // `JSON.parse("…")` string; the bound keeps the pattern linear (sonarjs/super-linear-regex).
+    pattern: /\\{0,3}"target_titles\\{0,3}": \[\\{0,3}"Backend Engineer\\{0,3}"\]/g,
     reason:
       "The `profile.v1` example payload in the onboarding paste field's placeholder, one per locale. " +
       "`target_titles` is what the user is asking us to look for, written by them — the inverse of job " +

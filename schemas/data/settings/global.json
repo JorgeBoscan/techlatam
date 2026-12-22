@@ -401,6 +401,7 @@
           "required": ["age_days", "daily_runs"],
           "additionalProperties": false
         },
+        "onboarding_cv_reads_per_day": { "type": "integer", "minimum": 1, "description": "Optional, default 3. The most successful CV reads one person may make in a rolling 24 hours before the account is eligible for the AI run (onboarding, POST /v1/ai-run/cv?save=false); more is refused as used before any model call. Admins have no cap." },
         "models": {
           "type": "array",
           "minItems": 1,

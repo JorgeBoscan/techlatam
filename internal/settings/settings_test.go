@@ -503,3 +503,27 @@ func TestCVStatisticsSettings(t *testing.T) {
 		t.Errorf("a hand-built group of 5 gives %d, want the floor of 20", got)
 	}
 }
+
+// ai.onboarding_cv_reads_per_day is optional: absent means 3; the sample sets it; a value under 1 is refused.
+func TestOnboardingCVReadsPerDay_DefaultSampleAndRange(t *testing.T) {
+	if got := (settings.AI{}).OnboardingCVReads(); got != 3 {
+		t.Errorf("absent: %d reads a day, want the default 3", got)
+	}
+
+	if got := mustLoad(t, os.DirFS(sampleDir)).Global.AI.OnboardingCVReads(); got != 3 {
+		t.Errorf("the sample: %d reads a day, want 3", got)
+	}
+
+	head := "ai:\n  price_ceiling_per_m: {input: 0.10, output: 0.50}\n  model: x/y\n"
+	models := "  models:\n    - {id: x/y, maker: M, display: D, hosts: [{slug: a, name: A}], " +
+		"price_per_m: {input: 0.1, output: 0.5}, consent_text_version: v1}\n"
+
+	if _, err := load(t, withAIBlock(t, head+"  onboarding_cv_reads_per_day: 0\n"+models)); err == nil {
+		t.Error("0 reads a day loaded, want it refused")
+	}
+
+	set := mustLoad(t, withAIBlock(t, head+"  onboarding_cv_reads_per_day: 5\n"+models))
+	if got := set.Global.AI.OnboardingCVReads(); got != 5 {
+		t.Errorf("set to 5: got %d", got)
+	}
+}

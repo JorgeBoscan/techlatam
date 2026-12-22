@@ -1,0 +1,29 @@
+/* The CV card's indeterminate bar (CvUpload.dc.html: `cv-slide`, 1.4 s). Without motion (prefers-reduced-motion) the bar
+   is still: full width at half opacity. Colours come only from the theme's variables. */
+.onboarding-cv-bar {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 35%;
+  border-radius: 9999px;
+  background-color: var(--color-accent);
+  animation: onboarding-cv-slide 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-cv-bar {
+    inset-inline-start: 0;
+    inline-size: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}
+
+@keyframes onboarding-cv-slide {
+  from {
+    inset-inline-start: -35%;
+  }
+
+  to {
+    inset-inline-start: 100%;
+  }
+}

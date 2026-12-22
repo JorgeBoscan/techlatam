@@ -217,3 +217,35 @@ func TestVocabulary_DropContextDropsNewValuesAndKeepsStoredOnes(t *testing.T) {
 		t.Errorf("stored %q %v, want the new seniority dropped", res.Profile.Seniority, res.Profile.RoleFamilies)
 	}
 }
+
+// PreviewCV is what a CV read that must not save (onboarding) returns: the CV part a save would store, values
+// outside the vocabulary lists dropped, and nothing written (no profile row, no history).
+func TestPreviewCV_DropsOutsideValuesAndStoresNothing(t *testing.T) {
+	f := newFixture(t)
+	f.svc.WithVocabulary(testVocabulary)
+
+	cv, err := f.svc.PreviewCV(context.Background(), cvWith("wizard", "Engineering", "astronaut"))
+	if err != nil {
+		t.Fatalf("PreviewCV: %v", err)
+	}
+
+	if cv.Seniority != "" || strings.Join(cv.RoleFamilies, ",") != "engineering" || cv.Schema != SchemaVersion {
+		t.Errorf(
+			"preview = %q %v %q, want the outside values dropped and the rest canonical",
+			cv.Seniority,
+			cv.RoleFamilies,
+			cv.Schema,
+		)
+	}
+
+	if f.profileRows() != 0 {
+		t.Error("PreviewCV stored a profile")
+	}
+
+	if _, err = f.svc.PreviewCV(
+		context.Background(),
+		json.RawMessage(`{"schema":"profile.v1","skills":"x"}`),
+	); err == nil {
+		t.Error("an invalid body was previewed, want it refused")
+	}
+}

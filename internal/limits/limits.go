@@ -25,6 +25,9 @@ type Limits struct {
 	SkipAIGate bool
 	// CVExempt skips the CV cooldown and its stored dates.
 	CVExempt bool
+	// SkipOnboardingCVCap skips the per-user cap on onboarding CV reads (settings ai.onboarding_cv_reads_per_day). The
+	// number itself is a live setting, so only the exemption lives here.
+	SkipOnboardingCVCap bool
 }
 
 // Policy holds the configured caps for ordinary users.
@@ -79,7 +82,7 @@ func (p Policy) WithCVCooldown(cooldown, window time.Duration) Policy {
 // personal tokens are never admin, so callers pass admin=false for them.
 func (p Policy) For(admin bool) Limits {
 	if admin {
-		return Limits{SkipAIGate: true, CVExempt: true}
+		return Limits{SkipAIGate: true, CVExempt: true, SkipOnboardingCVCap: true}
 	}
 
 	return Limits{

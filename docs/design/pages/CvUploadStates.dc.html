@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload your CV: all states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; background: {{bg}}; color: {{ink}}; min-height: 100vh; padding: 40px 24px; box-sizing: border-box"><div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px"><div style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 32px; line-height: 1.1; letter-spacing: -0.02em">Upload your CV: states</h1><p style="margin: 0; font-size: 15px; line-height: 1.6; color: {{muted}}">The card that opens under the four setup options when “Upload your CV” is picked, on onboarding step 1.</p></div><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 32px 24px; align-items: start"><div style="display: flex; flex-direction: column; gap: 10px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{accentText}}">1 · Consent needed (first time only)</span><dc-import name="CvUpload" state="consent" dark="{{dark}}" hint-size="100%,360px"></dc-import></div><div style="display: flex; flex-direction: column; gap: 10px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{accentText}}">2 · Consent given, choose a file</span><dc-import name="CvUpload" state="choose" dark="{{dark}}" hint-size="100%,360px"></dc-import></div><div style="display: flex; flex-direction: column; gap: 10px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{accentText}}">3 · Reading (up to about 25 s)</span><dc-import name="CvUpload" state="reading" dark="{{dark}}" hint-size="100%,360px"></dc-import></div><div style="display: flex; flex-direction: column; gap: 10px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{accentText}}">4 · Done: profile filled</span><dc-import name="CvUpload" state="done" dark="{{dark}}" hint-size="100%,360px"></dc-import></div><div style="display: flex; flex-direction: column; gap: 10px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{accentText}}">5 · File too large or wrong type</span><dc-import name="CvUpload" state="badfile" dark="{{dark}}" hint-size="100%,360px"></dc-import></div><div style="display: flex; flex-direction: column; gap: 10px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{accentText}}">6 · The read failed</span><dc-import name="CvUpload" state="failed" dark="{{dark}}" hint-size="100%,360px"></dc-import></div><div style="display: flex; flex-direction: column; gap: 10px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: {{accentText}}">7 · AI not available this month</span><dc-import name="CvUpload" state="budget" dark="{{dark}}" hint-size="100%,360px"></dc-import></div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Look"},"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { const dark = this.props.dark ?? false; return dark ? { dark, bg: '#0E1116', ink: '#F3F4F6', muted: '#A7AFBC' } : { dark, bg: '#FBFAF7', ink: '#14161A', muted: '#525866' }; }
+}
+</script>
+</body>
+</html>

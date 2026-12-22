@@ -75,6 +75,8 @@ interface MockAiRun {
   vote: Vote | undefined;
   correctionUntil: string | undefined;
   nextUploadOn: string | undefined;
+  /** Successful no-save reads (onboarding), counted against the per-person cap of `MOCK_ONBOARDING_READS_PER_DAY`. */
+  draftReads: number;
 }
 
 let current: MockAiRun | undefined;
@@ -127,6 +129,7 @@ function seed(scenario: AiRunScenario): MockAiRun {
     vote: undefined,
     correctionUntil: scenario === "correction" ? new Date(now + 2 * HOUR_MS).toISOString() : undefined,
     nextUploadOn: scenario === "cooldown" || scenario === "noMatchesCooldown" ? isoDate(now + 12 * DAY_MS) : undefined,
+    draftReads: 0,
   };
 }
 
@@ -142,6 +145,7 @@ export function setMockAiRunScenario(scenario: AiRunScenario): void {
 }
 
 export function resetMockAiRun(): void {
+  forcedCvRefusal = undefined;
   forced = undefined;
   current = undefined;
   resetMockTailor(); // the tailoring routes share this world's reset and consent history
@@ -218,6 +222,11 @@ function handleGetState(): State {
   };
 }
 
+const CV_UNREADABLE_MESSAGE = "The CV could not be read.";
+const PAUSED_MESSAGE = "AI is paused.";
+const CONSENT_MESSAGE = "Consent is needed.";
+const UNAVAILABLE_MESSAGE = "AI is unavailable.";
+
 function refuse(status: number, code: string, message: string): never {
   throw new ApiError(status, code, message, { error: { code, message } });
 }
@@ -230,9 +239,9 @@ function checkGate(w: MockAiRun): void {
 
 /** Every reason `POST /v1/ai-run` (and the CV read) can refuse with, in the order the server checks them. */
 function checkCanRun(w: MockAiRun): void {
-  if (w.scenario === "paused") refuse(503, "paused", "AI is paused.");
-  if (!w.consentAt) refuse(403, "no_consent", "Consent is needed.");
-  if (w.scenario === "unavailable") refuse(503, "unavailable", "AI is unavailable.");
+  if (w.scenario === "paused") refuse(503, "paused", PAUSED_MESSAGE);
+  if (!w.consentAt) refuse(403, "no_consent", CONSENT_MESSAGE);
+  if (w.scenario === "unavailable") refuse(503, "unavailable", UNAVAILABLE_MESSAGE);
   checkGate(w);
   if (w.scenario === "noMatches") refuse(409, "no_matches", "Nothing to rank.");
   if (w.ranking?.status === "running") refuse(409, "running", "A ranking is running.");
@@ -272,10 +281,10 @@ const MAX_CV_BYTES = 5 * 1024 * 1024;
 type CvAnswer = operations["readAIRunCV"]["responses"][200]["content"]["application/json"];
 
 function checkCanReadCv(w: MockAiRun, file: File): void {
-  if (w.scenario === "cvFails") refuse(500, "internal", "The CV could not be read.");
+  if (w.scenario === "cvFails") refuse(500, "internal", CV_UNREADABLE_MESSAGE);
   if (file.size > MAX_CV_BYTES) refuse(413, "too_large", "The file is over 5 MB.");
-  if (w.scenario === "paused") refuse(503, "paused", "AI is paused.");
-  if (!w.consentAt) refuse(403, "no_consent", "Consent is needed.");
+  if (w.scenario === "paused") refuse(503, "paused", PAUSED_MESSAGE);
+  if (!w.consentAt) refuse(403, "no_consent", CONSENT_MESSAGE);
   checkGate(w);
   if (w.nextUploadOn) refuse(403, "cv_cooldown", "The CV part was replaced recently.");
   if (w.ranking?.status === "running") refuse(409, "running", "A ranking is running.");
@@ -283,10 +292,67 @@ function checkCanReadCv(w: MockAiRun, file: File): void {
   if (file.name.toLowerCase().includes("scanned")) refuse(415, "unreadable_cv", "No text could be read.");
 }
 
-function handleReadCv(body: unknown): CvAnswer | Promise<CvAnswer> {
+/** The settings default of `ai.onboarding_cv_reads_per_day`. */
+export const MOCK_ONBOARDING_READS_PER_DAY = 3;
+
+/** What a no-save read answers with: more than a saving read's one skill, so a filled form shows every field. */
+const DRAFT_CV_PART: CvAnswer["profile_cv_part"] = {
+  target_titles: ["Backend Engineer", "Platform Engineer"],
+  seniority: "senior",
+  years_experience: 8,
+  skills: [{ name: "Go" }, { name: "PostgreSQL" }, { name: "AWS" }],
+  languages: [
+    { code: "es", level: "native" },
+    { code: "en", level: "C1" },
+  ],
+  domains: ["fintech"],
+};
+
+/** A refusal a test or an e2e run forces on the next no-save reads (status and error code), until it is cleared. */
+let forcedCvRefusal: { status: number; code: string } | undefined;
+
+/** A unit test's way to make every no-save CV read refuse with `status` and `code`; `undefined` clears it. */
+export function setMockCvReadRefusal(refusal: { status: number; code: string } | undefined): void {
+  forcedCvRefusal = refusal;
+}
+
+/** An e2e run's way: `localStorage.tl.e2eCvRead` = "<status>:<code>", only in the e2e mock build, like `tl.e2eAiRun`. */
+function e2eCvRefusal(): { status: number; code: string } | undefined {
+  if (process.env.NEXT_PUBLIC_E2E_MOCK_BUILD !== "1") return undefined;
+  try {
+    const [status, code] = (window.localStorage.getItem("tl.e2eCvRead") ?? "").split(":");
+    return status && code ? { status: Number(status), code } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A read that saves nothing (`save=false`, onboarding): the same consent, pause and size checks, no eligibility gate (the
+ * stand-in does not model a finished profile), no cooldown, and the per-person cap on successful reads.
+ */
+function checkCanReadDraft(w: MockAiRun, file: File): void {
+  const forced = forcedCvRefusal ?? e2eCvRefusal();
+  if (forced) refuse(forced.status, forced.code, CV_UNREADABLE_MESSAGE);
+  if (w.scenario === "cvFails") refuse(500, "internal", CV_UNREADABLE_MESSAGE);
+  if (file.size > MAX_CV_BYTES) refuse(413, "file_too_large", "The file is over 5 MB.");
+  if (w.scenario === "paused") refuse(503, "paused", PAUSED_MESSAGE);
+  if (!w.consentAt) refuse(403, "no_consent", CONSENT_MESSAGE);
+  if (w.scenario === "unavailable") refuse(503, "unavailable", UNAVAILABLE_MESSAGE);
+  if (w.draftReads >= MOCK_ONBOARDING_READS_PER_DAY) refuse(403, "used", "The daily limit of CV reads is used.");
+  if (file.name.toLowerCase().includes("scanned")) refuse(415, "unreadable_cv", "No text could be read.");
+}
+
+function handleReadCv(body: unknown, save: boolean): CvAnswer | Promise<CvAnswer> {
   const w = world();
   const file = body instanceof FormData ? body.get("file") : null;
   if (!(file instanceof File)) refuse(400, "bad_request", "No file.");
+  if (!save) {
+    checkCanReadDraft(w, file);
+    w.draftReads += 1; // nothing else: a no-save read stores no profile, no CV part and no dates
+    const draft = { profile_cv_part: { ...DRAFT_CV_PART }, contact: { ...MOCK_AI_RUN_CONTACT } };
+    return w.scenario === "slowCv" ? after(SLOW_CV_MS, draft) : draft;
+  }
   checkCanReadCv(w, file);
   w.correctionUntil = new Date(Date.now() + 24 * HOUR_MS).toISOString();
   w.nextUploadOn = isoDate(Date.now() + 30 * DAY_MS);
@@ -347,6 +413,7 @@ function handleVote(body: unknown): undefined {
 
 interface Init {
   body?: unknown;
+  params?: { query?: { save?: boolean } };
 }
 
 /** The routes this module backs, merged into the stand-in's route table by `index.ts`. */
@@ -362,7 +429,7 @@ export const aiRunRoutes: Record<string, (init: Init | undefined) => unknown> = 
   "DELETE /v1/ai-run/consent": () => {
     handleWithdrawConsent();
   },
-  "POST /v1/ai-run/cv": (init) => handleReadCv(init?.body),
+  "POST /v1/ai-run/cv": (init) => handleReadCv(init?.body, init?.params?.query?.save ?? true),
   "GET /v1/ai-run/{id}": () => handleGetResult(),
   "PUT /v1/ai-run/{id}/vote": (init) => {
     handleVote(init?.body);

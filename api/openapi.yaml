@@ -1068,7 +1068,7 @@ components:
         profile_cv_part:
           type: object
           additionalProperties: true
-          description: The CV half of profile.v1 that was saved; validated server-side against profile.v1.
+          description: The CV half of profile.v1, validated server-side against profile.v1; saved only when `save` is true.
         contact: { $ref: '#/components/schemas/Contact' }
     CVContent:
       $ref: '../schemas/cv_content.v1.json'
@@ -1833,7 +1833,8 @@ components:
         `unavailable`, `no_matches`, `running`, `not_eligible`, `new_account_cap`
         or `no_cv_content` (tailoring only: no CV has been read yet)
         (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible`,
-        `new_account_cap` and `no_cv_content`; 409 for `running` and `no_matches`, on
+        `new_account_cap` and `no_cv_content`; `used` is also the onboarding read cap on
+        `POST /v1/ai-run/cv?save=false`; 409 for `running` and `no_matches`, on
         `POST /v1/ai-run` only, and for `running` on `POST /v1/tailor/{job_id}`
         (a tailoring of the same person is already in progress); 413 a file over 5 MB and 415 a file that is not
         a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or
@@ -3047,13 +3048,33 @@ paths:
     post:
       tags: [ai]
       operationId: readAIRunCV
-      summary: Read a CV with AI and save its profile CV part (F12).
+      summary: Read a CV with AI; save its profile CV part, or only return it (F12).
       description: >-
         Website session only. The file is read in memory and never stored.
         The response is the only place the contact details appear; the
         server keeps none of them. A file over 5 MB is a 413, a file that is
         not a CV document a 415 (`unreadable_cv` when no text can be read).
+        With `save=true` (the default) the CV part is saved to the profile and
+        cv_content.v1 is stored, under the F12 eligibility gate and the CV
+        cooldown. With `save=false` (onboarding) nothing is stored: no
+        profile, profile history or cv_content row. The same kill switch,
+        budget, model and consent checks apply; the F12 eligibility gate and
+        the new-account cap are skipped only while the account's onboarding is
+        incomplete (a completed profile goes through them as `save=true`
+        does); and a per-user cap applies, 403 `used` when the person already
+        has `ai.onboarding_cv_reads_per_day` (default 3) successful reads in
+        the last 24 hours, refused before any model call. The answer is the
+        validated CV part, not saved.
       security: [{ cognitoSession: [] }]
+      parameters:
+        - name: save
+          in: query
+          required: false
+          description: >-
+            `true` (default) saves the CV part and the CV content; `false` only returns them
+            (onboarding), skipping the eligibility gate while onboarding is incomplete and counting
+            against the per-user read cap.
+          schema: { type: boolean, default: true }
       requestBody:
         required: true
         content:
@@ -3066,7 +3087,7 @@ paths:
                 file: { type: string, format: binary, description: The CV, 5 MB at most. }
       responses:
         '200':
-          description: The saved CV part and the contact details found in the CV.
+          description: The CV part (saved unless `save=false`) and the contact details found in the CV.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AIRunCVResult' }

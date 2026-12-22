@@ -19,20 +19,20 @@ func TestPolicy_For(t *testing.T) {
 		t.Errorf("For(false) = %+v, want %+v", got, want)
 	}
 
-	if got := p.For(true); got != (Limits{SkipAIGate: true, CVExempt: true}) {
-		t.Errorf("For(true) = %+v, want no caps and the two explicit exemptions for an admin", got)
+	if got := p.For(true); got != (Limits{SkipAIGate: true, CVExempt: true, SkipOnboardingCVCap: true}) {
+		t.Errorf("For(true) = %+v, want no caps and the explicit exemptions for an admin", got)
 	}
 }
 
 // A zero Limits is "no policy was given", never an exemption (FR-020): both flags are false until For(true) sets them.
 func TestLimits_ZeroValueIsNotExempt(t *testing.T) {
 	var zero Limits
-	if zero.CVExempt || zero.SkipAIGate {
+	if zero.CVExempt || zero.SkipAIGate || zero.SkipOnboardingCVCap {
 		t.Errorf("zero Limits = %+v, want no exemption", zero)
 	}
 
 	p := NewPolicy(10, 200) // no cooldown configured: a plain user still is not exempt
-	if got := p.For(false); got.CVExempt || got.SkipAIGate {
+	if got := p.For(false); got.CVExempt || got.SkipAIGate || got.SkipOnboardingCVCap {
 		t.Errorf("For(false) = %+v, want no exemption even with no cooldown configured", got)
 	}
 }

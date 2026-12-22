@@ -49,6 +49,8 @@ var answerSchema json.RawMessage
 type Profiles interface {
 	Get(ctx context.Context, userID uuid.UUID) (profile.Result, error)
 	PutCV(ctx context.Context, userID uuid.UUID, body json.RawMessage, src profile.Source) (profile.Result, error)
+	// PreviewCV is the CV part PutCV would store, with nothing read or written (a read with save=false).
+	PreviewCV(ctx context.Context, body json.RawMessage) (profile.CV, error)
 }
 
 // Contents is where cv_content.v1 is kept (*store.Queries).
@@ -83,7 +85,9 @@ func (s *Service) ReadAIRunCV(
 		return bad, nil
 	}
 
-	if bad = s.admit(ctx, user); bad != nil {
+	save := r.Params.Save == nil || *r.Params.Save // the contract's default is true
+
+	if bad = s.admit(ctx, user, save); bad != nil {
 		return bad, nil
 	}
 
@@ -99,6 +103,10 @@ func (s *Service) ReadAIRunCV(
 	res, bad := s.ask(ctx, user, text)
 	if bad != nil {
 		return bad, nil
+	}
+
+	if !save {
+		return s.preview(ctx, res), nil
 	}
 
 	return s.save(ctx, user, res), nil
@@ -151,15 +159,25 @@ func tooLarge() httpapi.ReadAIRunCVResponseObject {
 	return respond(http.StatusRequestEntityTooLarge, "file_too_large", "The CV file is larger than 5 MB.", nil)
 }
 
-// admit runs the guards and the profile cooldown before any model call.
-func (s *Service) admit(ctx context.Context, user airun.User) httpapi.ReadAIRunCVResponseObject {
-	if err := s.Shared.Guards.Check(ctx, user, airun.PurposeCVRead); err != nil {
+// admit runs the guards and the profile cooldown before any model call. A read that saves nothing (onboarding) has its
+// own guard purpose (the gate only once onboarded, the per-user read cap) and no cooldown: it changes no CV part.
+func (s *Service) admit(ctx context.Context, user airun.User, save bool) httpapi.ReadAIRunCVResponseObject {
+	purpose := airun.PurposeCVRead
+	if !save {
+		purpose = airun.PurposeCVReadOnboarding
+	}
+
+	if err := s.Shared.Guards.Check(ctx, user, purpose); err != nil {
 		var refusal *airun.Refusal
 		if errors.As(err, &refusal) {
 			return refused(refusal.Reason, nil)
 		}
 
 		return refused("unavailable", nil) // the guards could not decide: refuse
+	}
+
+	if !save {
+		return nil
 	}
 
 	next, blocked, err := s.cooldownEnds(ctx, user)
@@ -329,6 +347,22 @@ func (s *Service) save(ctx context.Context, user airun.User, res result) httpapi
 	}
 
 	part, err := cvPartMap(saved.Profile.CV)
+	if err != nil {
+		return refused("unavailable", nil)
+	}
+
+	return httpapi.ReadAIRunCV200JSONResponse{ProfileCvPart: part, Contact: res.contact.response()}
+}
+
+// preview answers with the CV part a save would have stored, validated and with the values outside the taxonomy
+// dropped, and the contact details. It stores nothing: no profile, no profile history, no cv_content.v1.
+func (s *Service) preview(ctx context.Context, res result) httpapi.ReadAIRunCVResponseObject {
+	cv, err := s.Profiles.PreviewCV(ctx, res.profile)
+	if err != nil {
+		return refused("unavailable", nil)
+	}
+
+	part, err := cvPartMap(cv)
 	if err != nil {
 		return refused("unavailable", nil)
 	}

@@ -78,6 +78,8 @@ ai:
   eligibility: {min_account_days: 7, min_active_days: 2}
   # Accounts younger than 30 days together may start 20 runs a UTC day.
   new_accounts: {age_days: 30, daily_runs: 20}
+  # Before the account is eligible, onboarding may read a CV without saving it, at most 3 successful reads in 24 hours.
+  onboarding_cv_reads_per_day: 3
   models:
     - id: anthropic/claude-haiku-5.5
       maker: Anthropic

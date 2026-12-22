@@ -534,8 +534,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Read a CV with AI and save its profile CV part (F12).
-         * @description Website session only. The file is read in memory and never stored. The response is the only place the contact details appear; the server keeps none of them. A file over 5 MB is a 413, a file that is not a CV document a 415 (`unreadable_cv` when no text can be read).
+         * Read a CV with AI; save its profile CV part, or only return it (F12).
+         * @description Website session only. The file is read in memory and never stored. The response is the only place the contact details appear; the server keeps none of them. A file over 5 MB is a 413, a file that is not a CV document a 415 (`unreadable_cv` when no text can be read). With `save=true` (the default) the CV part is saved to the profile and cv_content.v1 is stored, under the F12 eligibility gate and the CV cooldown. With `save=false` (onboarding) nothing is stored: no profile, profile history or cv_content row. The same kill switch, budget, model and consent checks apply; the F12 eligibility gate and the new-account cap are skipped only while the account's onboarding is incomplete (a completed profile goes through them as `save=true` does); and a per-user cap applies, 403 `used` when the person already has `ai.onboarding_cv_reads_per_day` (default 3) successful reads in the last 24 hours, refused before any model call. The answer is the validated CV part, not saved.
          */
         post: operations["readAIRunCV"];
         delete?: never;
@@ -1951,7 +1951,7 @@ export interface components {
             created_at: string;
         };
         AIRunCVResult: {
-            /** @description The CV half of profile.v1 that was saved; validated server-side against profile.v1. */
+            /** @description The CV half of profile.v1, validated server-side against profile.v1; saved only when `save` is true. */
             profile_cv_part: {
                 [key: string]: unknown;
             };
@@ -2588,7 +2588,7 @@ export interface components {
                 "application/json": components["schemas"]["error.v1"];
             };
         };
-        /** @description The AI run refused the request. `error.code` is the reason: `used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`, `not_eligible`, `new_account_cap` or `no_cv_content` (tailoring only: no CV has been read yet) (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible`, `new_account_cap` and `no_cv_content`; 409 for `running` and `no_matches`, on `POST /v1/ai-run` only, and for `running` on `POST /v1/tailor/{job_id}` (a tailoring of the same person is already in progress); 413 a file over 5 MB and 415 a file that is not a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or `forbidden` (403) for a personal token: these routes accept the website session only. A 503 is the shared `AuthUnavailableOrPaused` answer; besides `service_paused` and `auth_unavailable` its `error.code` can be the AI run reasons `paused`, `budget` and `unavailable`. */
+        /** @description The AI run refused the request. `error.code` is the reason: `used`, `paused`, `budget`, `no_consent`, `cv_cooldown`, `unreadable_cv`, `unavailable`, `no_matches`, `running`, `not_eligible`, `new_account_cap` or `no_cv_content` (tailoring only: no CV has been read yet) (403 for `used`, `no_consent`, `cv_cooldown`, `not_eligible`, `new_account_cap` and `no_cv_content`; `used` is also the onboarding read cap on `POST /v1/ai-run/cv?save=false`; 409 for `running` and `no_matches`, on `POST /v1/ai-run` only, and for `running` on `POST /v1/tailor/{job_id}` (a tailoring of the same person is already in progress); 413 a file over 5 MB and 415 a file that is not a readable CV, `unreadable_cv`, on `POST /v1/ai-run/cv` only), or `forbidden` (403) for a personal token: these routes accept the website session only. A 503 is the shared `AuthUnavailableOrPaused` answer; besides `service_paused` and `auth_unavailable` its `error.code` can be the AI run reasons `paused`, `budget` and `unavailable`. */
         AIRunRefused: {
             headers: {
                 [name: string]: unknown;
@@ -3825,7 +3825,10 @@ export interface operations {
     };
     readAIRunCV: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `true` (default) saves the CV part and the CV content; `false` only returns them (onboarding), skipping the eligibility gate while onboarding is incomplete and counting against the per-user read cap. */
+                save?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3842,7 +3845,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The saved CV part and the contact details found in the CV. */
+            /** @description The CV part (saved unless `save=false`) and the contact details found in the CV. */
             200: {
                 headers: {
                     [name: string]: unknown;

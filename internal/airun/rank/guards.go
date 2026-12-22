@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -11,6 +12,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/aibudget"
 	"github.com/JorgeBoscan/techlatam/internal/airun"
 	"github.com/JorgeBoscan/techlatam/internal/limits"
+	"github.com/JorgeBoscan/techlatam/internal/profile"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
@@ -31,6 +33,17 @@ var aiRunRules = purposeRules{
 	},
 	abuse: true,
 }
+
+// onboardingCVRules are a CV read that saves nothing (onboarding): the AI run's, except that no monthly allowance
+// counts, the gate applies only once the person's profile is complete, and the per-user read cap applies.
+var onboardingCVRules = func() purposeRules {
+	r := aiRunRules
+	r.allowance = func(limits.Limits) int { return 0 }
+	r.gateOnlyWhenOnboarded = true
+	r.readCap = true
+
+	return r
+}()
 
 // tailoringRules are CV tailoring's (F22): the tailoring consent and the monthly tailoring allowance, counted from the
 // spend ledger, with no eligibility gate.
@@ -70,15 +83,23 @@ type purposeRules struct {
 	count func(ctx context.Context, q *store.Queries, key []byte) (int32, error)
 	// abuse is true when the F12 eligibility gate and new-account cap apply.
 	abuse bool
+	// gateOnlyWhenOnboarded skips the gate and the new-account cap while the person's profile is incomplete.
+	gateOnlyWhenOnboarded bool
+	// readCap applies the per-user cap on successful CV reads in a rolling 24 hours.
+	readCap bool
 }
 
-// rulesFor is the rules of a purpose: tailoring has its own, every other purpose is the AI run's.
+// rulesFor is the rules of a purpose: tailoring and the no-save onboarding read have their own, every other purpose is
+// the AI run's.
 func rulesFor(p airun.Purpose) purposeRules {
-	if p == airun.PurposeTailoring {
+	switch p {
+	case airun.PurposeTailoring:
 		return tailoringRules
+	case airun.PurposeCVReadOnboarding:
+		return onboardingCVRules
+	default:
+		return aiRunRules
 	}
-
-	return aiRunRules
 }
 
 // Check implements airun.Guards. It returns an *airun.Refusal when the answer is no, and any other error when it could
@@ -102,13 +123,68 @@ func (g Guards) Check(ctx context.Context, user airun.User, purpose airun.Purpos
 		return err
 	}
 
-	if rules.abuse {
-		if err = g.s.checkAbuse(ctx, user); err != nil {
-			return err
+	if err = g.s.checkGate(ctx, user, rules); err != nil {
+		return err
+	}
+
+	if err = g.s.checkAllowance(ctx, user, rules); err != nil {
+		return err
+	}
+
+	return g.s.checkReadCap(ctx, user, rules)
+}
+
+// checkGate is the eligibility gate and new-account cap, where the purpose has them. The onboarding read has them only
+// once the person's profile is complete: before that the read is how the profile gets filled.
+func (s *Service) checkGate(ctx context.Context, user airun.User, rules purposeRules) error {
+	if !rules.abuse {
+		return nil
+	}
+
+	if rules.gateOnlyWhenOnboarded {
+		p, err := s.Queries.GetProfile(ctx, pgUUID(user.ID))
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("rank: reading the profile: %w", err)
+		}
+
+		if !profile.Complete(p.CvJson, p.PrefsJson) {
+			return nil
 		}
 	}
 
-	return g.s.checkAllowance(ctx, user, rules)
+	return s.checkAbuse(ctx, user)
+}
+
+// checkReadCap refuses as `used` when the person has already made the settings' ai.onboarding_cv_reads_per_day
+// successful CV reads in the last 24 hours, counted by subject key like the monthly allowance. An admin has no cap
+// (through limits.Policy).
+func (s *Service) checkReadCap(ctx context.Context, user airun.User, rules purposeRules) error {
+	if !rules.readCap || s.Policy.For(user.Admin).SkipOnboardingCVCap {
+		return nil
+	}
+
+	g, err := s.Settings.ActiveGlobal(ctx)
+	if err != nil {
+		return fmt.Errorf("rank: reading the settings: %w", err)
+	}
+
+	key, err := s.subjectKey(ctx, user)
+	if err != nil {
+		return err
+	}
+
+	n, err := s.Queries.CountCVReadsSince(ctx, store.CountCVReadsSinceParams{
+		SubjectKey: key, Since: pgtype.Timestamptz{Time: s.Now().Add(-hoursPerDay * time.Hour), Valid: true},
+	})
+	if err != nil {
+		return fmt.Errorf("rank: counting the CV reads: %w", err)
+	}
+
+	if int(n) >= g.AI.OnboardingCVReads() {
+		return &airun.Refusal{Reason: ReasonUsed}
+	}
+
+	return nil
 }
 
 // checkGlobal is the part of the guards that needs no user: the pause, the budget and that a model and a key exist.

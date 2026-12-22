@@ -5,10 +5,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Dispatch, ReactElement, SetStateAction } from "react";
 import { useEffect, useId, useState } from "react";
 
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { TagInput } from "@/components/ui/tag-input";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { usePreferences, useProfile, useSession, useUpdateProfile } from "@/lib/queries/me";
@@ -16,29 +12,23 @@ import type { components } from "@/types/api";
 
 import { ConnectPanel } from "./connect-panel";
 import {
-  CARD_HEADING,
-  FormCard,
   IssueList,
   PrimaryButton,
   refusedFields,
   StepActions,
   StepIntro,
   SubmitError,
-  tagMessages,
-  tagPlaceholder,
   useFocusOnRefusal,
 } from "./form-kit";
-import { parseLanguageTag } from "./language-tags";
-import { LanguageTagsField } from "./language-tags-field";
-import { SENIORITY_OPTIONS } from "./onboarding-options";
+import { OnboardingCv } from "./onboarding-cv";
 import { useAnnounceOnboardingNavigation } from "./onboarding-shell";
 import { stepPath } from "./onboarding-steps";
+import { finishSave, withCvFill } from "./profile-cv-fill";
 import {
   EMPTY_PROFILE_FORM,
   mergeFormProfile,
   parseProfilePaste,
   type Profile,
-  PROFILE_BOUNDS,
   type ProfileFormValues,
   profileFromForm,
   type ProfileIssue,
@@ -46,8 +36,10 @@ import {
   type ProfileValidation,
   requireCompleteProfile,
 } from "./profile-document";
+import { ProfileFieldsCard, type RequiredErrors } from "./profile-fields";
 import { MethodPicker, parseMethod, PastePanel, type ProfileMethod } from "./profile-methods";
 import { FORM_STEP1_REQUIRED, missingPointers, storedProfile } from "./required-profile";
+import type { CvFill } from "./use-onboarding-cv";
 
 type Preferences = components["schemas"]["Preferences"];
 
@@ -55,107 +47,11 @@ interface ProfileFormProps {
   locale: Locale;
 }
 
-/** Step 1's required fields left empty, by field name: shown only after the first Continue. */
-type RequiredErrors = Partial<Record<"target_titles" | "skills" | "languages", string>>;
-
-interface FieldsProps {
-  locale: Locale;
-  values: ProfileFormValues;
-  field: <K extends keyof ProfileFormValues>(key: K, value: ProfileFormValues[K]) => void;
-  errors: RequiredErrors;
-}
-
-const GRID = "grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4";
-
-/** Target titles, seniority and years: the first row of `Onboarding.dc.html`'s profile card. */
-function IdentityFields({ locale, values, field, errors }: Readonly<FieldsProps>): ReactElement {
-  const seniorityId = useId();
-
-  return (
-    <div className={GRID}>
-      <TagInput
-        label={t(locale, "onboarding", "profile.targetTitlesLabel")}
-        description={t(locale, "onboarding", "profile.targetTitlesHint")}
-        error={errors.target_titles}
-        placeholder={tagPlaceholder(locale)}
-        value={values.target_titles}
-        onChange={(next) => {
-          field("target_titles", next);
-        }}
-        maxItems={PROFILE_BOUNDS.target_titles.maxItems}
-        maxLength={PROFILE_BOUNDS.target_titles.maxLength}
-        {...tagMessages(locale)}
-      />
-      <Field label={t(locale, "onboarding", "profile.seniorityLabel")} id={seniorityId}>
-        <Select
-          id={seniorityId}
-          value={values.seniority}
-          onChange={(event) => {
-            field("seniority", event.target.value);
-          }}
-        >
-          <option value="">{t(locale, "onboarding", "profile.seniorityPlaceholder")}</option>
-          {SENIORITY_OPTIONS.map((option) => (
-            <option key={option} value={option}>
-              {t(locale, "onboarding", `seniorityOptions.${option}`)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={t(locale, "onboarding", "profile.yearsLabel")}>
-        <Input
-          type="text"
-          inputMode="numeric"
-          value={values.years_experience}
-          onChange={(event) => {
-            field("years_experience", event.target.value);
-          }}
-        />
-      </Field>
-    </div>
-  );
-}
-
-/** Skills and languages, the second row of the card. Languages are held as `code:level` and drawn as tags. */
-function SkillFields({ locale, values, field, errors }: Readonly<FieldsProps>): ReactElement {
-  const entries = values.languages.flatMap((tag) => parseLanguageTag(tag) ?? []);
-
-  return (
-    <div className={GRID}>
-      <TagInput
-        label={t(locale, "onboarding", "profile.skillsLabel")}
-        description={t(locale, "onboarding", "profile.skillsHint")}
-        error={errors.skills}
-        placeholder={tagPlaceholder(locale)}
-        value={values.skills}
-        onChange={(next) => {
-          field("skills", next);
-        }}
-        maxItems={PROFILE_BOUNDS.skills.maxItems}
-        maxLength={PROFILE_BOUNDS.skills.maxLength}
-        {...tagMessages(locale)}
-      />
-      <LanguageTagsField
-        locale={locale}
-        label={t(locale, "onboarding", "profile.languagesLabel")}
-        description={t(locale, "onboarding", "profile.languagesHint")}
-        error={errors.languages}
-        value={entries}
-        onChange={(next) => {
-          field(
-            "languages",
-            next.map((entry) => `${entry.code}:${entry.level}`),
-          );
-        }}
-      />
-    </div>
-  );
-}
-
 /**
  * Step 1 (T065): the method cards, then the profile form or its JSON-paste twin, both ending at the same
- * `validateProfileDocument` so they cannot diverge. The CV upload card is drawn disabled (F12, after v0): no CV
- * is ever read here, and no field of this form can hold CV text or contact details.
+ * `validateProfileDocument` so they cannot diverge. The CV upload method (v1-49) reads a CV once, through
+ * `POST /v1/ai-run/cv?save=false`, and fills this same form; nothing is stored until Continue, and no field of this
+ * form can hold CV text or contact details.
  *
  * "The first profile is never blocked" (PRD F2): this component never renders a cooldown or 30-day message. Since
  * v0-36 Continue also needs the required set (FR-018): per field in the short form, after the overlay in the paste,
@@ -257,6 +153,18 @@ function usePrefilledValues(
   return [values, setValues];
 }
 
+/** The form's values, and what a CV read gave (kept until Continue saves it or it is dropped). */
+function useFormDraft(stored: Profile | undefined) {
+  const [values, setValues] = usePrefilledValues(stored);
+  const [fill, setFill] = useState<CvFill | undefined>();
+  return { values, setValues, fill, setFill };
+}
+
+/** The methods that show the short form's fields: the form itself, and the CV upload that fills it. */
+function isFormMethod(method: ProfileMethod): boolean {
+  return method === "form" || method === "upload";
+}
+
 /**
  * The paste, parsed and then checked against the required set after the overlay on the stored profile. Until the
  * account's own documents have loaded the server's 422 decides instead.
@@ -278,7 +186,7 @@ function useProfileFormState(locale: Locale) {
   const formSave = useUpdateProfile({ source: "form" });
   const pasteSave = useUpdateProfile({ source: "paste" });
   const [method, chooseMethod] = useUrlMethod();
-  const [values, setValues] = usePrefilledValues(existing.data);
+  const { values, setValues, fill, setFill } = useFormDraft(existing.data);
   const [paste, setPaste] = useState("");
   const [issues, setIssues] = useState<readonly ProfileIssue[]>([]);
   const [submitted, setSubmitted] = useState(false);
@@ -288,7 +196,7 @@ function useProfileFormState(locale: Locale) {
     setNotComplete(true);
     refuse();
   });
-  const errors = submitted && method === "form" ? requiredErrors(locale, values) : {};
+  const errors = submitted && isFormMethod(method) ? requiredErrors(locale, values) : {};
   const mutation = method === "paste" ? pasteSave : formSave;
 
   function savePaste(): void {
@@ -315,9 +223,9 @@ function useProfileFormState(locale: Locale) {
       return;
     }
     setIssues([]);
-    formSave.mutate(mergeFormProfile(existing.data, result.profile), {
+    formSave.mutate(mergeFormProfile(withCvFill(existing.data, fill), result.profile), {
       onSuccess: () => {
-        router.push(stepPath(locale, "preferences"));
+        finishSave(fill, router, stepPath(locale, "preferences"));
       },
     });
   }
@@ -325,12 +233,13 @@ function useProfileFormState(locale: Locale) {
   function submit(): void {
     setNotComplete(false);
     if (method === "paste") savePaste();
-    else if (method === "form") saveForm();
+    else if (isFormMethod(method)) saveForm();
     else void check.run();
   }
 
   function choose(next: ProfileMethod): void {
     chooseMethod(next);
+    setFill(undefined); // another method drops what a read gave (the card unmounts and stops a read in flight)
     setIssues([]);
     setSubmitted(false);
     setNotComplete(false);
@@ -351,6 +260,8 @@ function useProfileFormState(locale: Locale) {
     formRef,
     submit,
     setValues,
+    fill,
+    setFill,
   };
 }
 
@@ -376,12 +287,24 @@ export function ProfileForm({ locale }: Readonly<ProfileFormProps>): ReactElemen
       <StepIntro title={t(locale, "onboarding", "profile.heading")} lead={t(locale, "onboarding", "profile.lead")} />
       <MethodPicker locale={locale} groupId={methodGroupId} method={method} onChange={state.choose} />
 
-      {method === "form" && (
-        <FormCard className="flex flex-col gap-4">
-          <h2 className={CARD_HEADING}>{t(locale, "onboarding", "profile.cardHeading")}</h2>
-          <IdentityFields locale={locale} values={state.values} field={field} errors={state.errors} />
-          <SkillFields locale={locale} values={state.values} field={field} errors={state.errors} />
-        </FormCard>
+      {method === "upload" && (
+        <OnboardingCv
+          locale={locale}
+          setValues={state.setValues}
+          setFill={state.setFill}
+          leave={() => {
+            state.choose("form");
+          }}
+        />
+      )}
+      {isFormMethod(method) && (
+        <ProfileFieldsCard
+          locale={locale}
+          values={state.values}
+          field={field}
+          errors={state.errors}
+          filledFromCv={state.fill !== undefined}
+        />
       )}
       {method === "paste" && <PastePanel locale={locale} id={pasteId} value={state.paste} onChange={state.setPaste} />}
       {method === "connect" && (

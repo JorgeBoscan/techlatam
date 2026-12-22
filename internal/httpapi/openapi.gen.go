@@ -1444,7 +1444,7 @@ type AIRunCVResult struct {
 	// Contact Contact details extracted from a CV. Returned in the HTTP response of the CV-reading endpoint ONLY and never persisted server-side (ARCHITECTURE §5.1, §14.1, §14.4; charter: 'never store ... contact details ... contact details are only returned to the browser'). There is deliberately no database table for this shape — data-model.md's schema table (§3) lists it with 'nothing' in the Persisted column, so its absence from the data model reads as a design decision, not an oversight. The browser is the only place this data is kept after the response (encrypted in IndexedDB, ARCHITECTURE §14.4); it is never sent back to the API except inside that one response.
 	Contact Contact `json:"contact"`
 
-	// ProfileCvPart The CV half of profile.v1 that was saved; validated server-side against profile.v1.
+	// ProfileCvPart The CV half of profile.v1, validated server-side against profile.v1; saved only when `save` is true.
 	ProfileCvPart map[string]any `json:"profile_cv_part"`
 }
 
@@ -3130,6 +3130,12 @@ type ReadAIRunCVMultipartBody struct {
 	File openapi_types.File `json:"file"`
 }
 
+// ReadAIRunCVParams defines parameters for ReadAIRunCV.
+type ReadAIRunCVParams struct {
+	// Save `true` (default) saves the CV part and the CV content; `false` only returns them (onboarding), skipping the eligibility gate while onboarding is incomplete and counting against the per-user read cap.
+	Save *bool `form:"save,omitempty" json:"save,omitempty"`
+}
+
 // ListJobsParams defines parameters for ListJobs.
 type ListJobsParams struct {
 	// Cursor Opaque cursor for endless scrolling (F9).
@@ -3487,9 +3493,9 @@ type ServerInterface interface {
 	// GrantAIRunConsent Record the caller's consent to the AI run (one consent per purpose).
 	// (POST /v1/ai-run/consent)
 	GrantAIRunConsent(w http.ResponseWriter, r *http.Request)
-	// ReadAIRunCV Read a CV with AI and save its profile CV part (F12).
+	// ReadAIRunCV Read a CV with AI; save its profile CV part, or only return it (F12).
 	// (POST /v1/ai-run/cv)
-	ReadAIRunCV(w http.ResponseWriter, r *http.Request)
+	ReadAIRunCV(w http.ResponseWriter, r *http.Request, params ReadAIRunCVParams)
 	// GetAIRunResult A ranking's status and its two lists, regular and AI (F12).
 	// (GET /v1/ai-run/{id})
 	GetAIRunResult(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -4484,8 +4490,27 @@ func (siw *ServerInterfaceWrapper) GrantAIRunConsent(w http.ResponseWriter, r *h
 // ReadAIRunCV operation middleware
 func (siw *ServerInterfaceWrapper) ReadAIRunCV(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadAIRunCVParams
+
+	// ------------- Optional query parameter "save" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "save", r.URL.Query(), &params.Save, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "save"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "save", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReadAIRunCV(w, r)
+		siw.Handler.ReadAIRunCV(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10166,7 +10191,8 @@ func (response GrantAIRunConsent503JSONResponse) VisitGrantAIRunConsentResponse(
 }
 
 type ReadAIRunCVRequestObject struct {
-	Body *multipart.Reader
+	Params ReadAIRunCVParams
+	Body   *multipart.Reader
 }
 
 type ReadAIRunCVResponseObject interface {
@@ -14796,7 +14822,7 @@ type StrictServerInterface interface {
 	// GrantAIRunConsent Record the caller's consent to the AI run (one consent per purpose).
 	// (POST /v1/ai-run/consent)
 	GrantAIRunConsent(ctx context.Context, request GrantAIRunConsentRequestObject) (GrantAIRunConsentResponseObject, error)
-	// ReadAIRunCV Read a CV with AI and save its profile CV part (F12).
+	// ReadAIRunCV Read a CV with AI; save its profile CV part, or only return it (F12).
 	// (POST /v1/ai-run/cv)
 	ReadAIRunCV(ctx context.Context, request ReadAIRunCVRequestObject) (ReadAIRunCVResponseObject, error)
 	// GetAIRunResult A ranking's status and its two lists, regular and AI (F12).
@@ -15978,8 +16004,10 @@ func (sh *strictHandler) GrantAIRunConsent(w http.ResponseWriter, r *http.Reques
 }
 
 // ReadAIRunCV operation middleware
-func (sh *strictHandler) ReadAIRunCV(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ReadAIRunCV(w http.ResponseWriter, r *http.Request, params ReadAIRunCVParams) {
 	var request ReadAIRunCVRequestObject
+
+	request.Params = params
 
 	if reader, err := r.MultipartReader(); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))

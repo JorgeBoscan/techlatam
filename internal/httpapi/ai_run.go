@@ -176,14 +176,14 @@ func (s *Server) WithdrawAIRunConsent(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) ReadAIRunCV(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ReadAIRunCV(w http.ResponseWriter, r *http.Request, params ReadAIRunCVParams) {
 	if h := s.aiRunHandler(w, r); h != nil {
 		r.Body = http.MaxBytesReader(w, r.Body, maxCVBody)
 		if s.cvWrite > 0 {
 			// A writer without deadline support (a test recorder) keeps the server's limit, so the error is ignored.
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(s.cvWrite))
 		}
-		h.ReadAIRunCV(w, r)
+		h.ReadAIRunCV(w, r, params)
 	}
 }
 

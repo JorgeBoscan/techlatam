@@ -4,7 +4,7 @@ import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient, ApiError } from "@/lib/api-client";
-import { contactStore } from "@/lib/contact-store";
+import { type Contact, contactStore } from "@/lib/contact-store";
 import { consentKeys } from "@/lib/queries/consents";
 import type { components } from "@/types/api";
 
@@ -142,6 +142,35 @@ export function useReadCv(): UseMutationResult<void, Error, File> {
     },
     onSuccess: invalidate,
     onError: invalidate,
+  });
+}
+
+/** What a read that saves nothing answers with: the CV part of the profile and the contact details, kept by the caller. */
+export interface CvDraft {
+  cvPart: Record<string, unknown>;
+  contact: Contact;
+}
+
+/**
+ * Reads a CV without saving it (`POST /v1/ai-run/cv?save=false`, onboarding). The answer is the CV part and the contact
+ * details, handed to the caller and nowhere else: nothing is stored on the server, the result is not cached (`gcTime`
+ * 0; the caller resets the mutation once it has taken the answer) and the contact store is not touched here: the
+ * details are kept on the device only after the profile is saved. There is no client timeout (the server's CV read
+ * budget decides); the caller's `signal` is the only way to stop it.
+ */
+export function useReadCvDraft(): UseMutationResult<CvDraft, Error, { file: File; signal: AbortSignal }> {
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async ({ file, signal }) => {
+      const form = new FormData();
+      form.append("file", file);
+      const answer = await apiClient.request("/v1/ai-run/cv", "post", {
+        params: { query: { save: false } },
+        body: form,
+        signal,
+      });
+      return { cvPart: answer.profile_cv_part, contact: answer.contact };
+    },
   });
 }
 

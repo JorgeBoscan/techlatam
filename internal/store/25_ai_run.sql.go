@@ -29,6 +29,29 @@ func (q *Queries) CountAIRunsThisMonth(ctx context.Context, subjectKey []byte) (
 	return runs, err
 }
 
+const countCVReadsSince = `-- name: CountCVReadsSince :one
+SELECT count(*)::int AS reads
+FROM ai_usage
+WHERE subject_key = $1::bytea
+  AND purpose = 'cv_read'
+  AND succeeded
+  AND created_at >= $2::timestamptz
+`
+
+type CountCVReadsSinceParams struct {
+	SubjectKey []byte             `db:"subject_key" json:"subject_key"`
+	Since      pgtype.Timestamptz `db:"since" json:"since"`
+}
+
+// The onboarding read cap: successful CV reads of one person (any read purpose cv_read) at or after since, by subject
+// key so a deleted and recreated account counts the same. Served by ai_usage(subject_key, created_at).
+func (q *Queries) CountCVReadsSince(ctx context.Context, arg CountCVReadsSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countCVReadsSince, arg.SubjectKey, arg.Since)
+	var reads int32
+	err := row.Scan(&reads)
+	return reads, err
+}
+
 const deleteCVContents = `-- name: DeleteCVContents :exec
 DELETE FROM cv_contents WHERE user_id = $1
 `

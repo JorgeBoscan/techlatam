@@ -217,6 +217,21 @@ func (s *Service) PutCV(ctx context.Context, userID uuid.UUID, body json.RawMess
 		func(_ CV, pr Prefs) (CV, Prefs, error) { return doc.CV, pr.overlay(doc.Prefs, sent), nil })
 }
 
+// PreviewCV is the CV part a save of body would store: validated, in canonical form and with the role families and
+// seniority outside the vocabulary dropped, as for a model's answer (WithVocabularyDrop). It reads and writes nothing,
+// so a CV read that must not save (onboarding, F12) can answer with the part it would have saved.
+func (s *Service) PreviewCV(ctx context.Context, body json.RawMessage) (CV, error) {
+	doc, _, err := s.parse(body)
+	if err != nil {
+		return CV{}, err
+	}
+
+	cv, _ := canonicalizeClosedLists(doc.CV, doc.Prefs)
+	cv.Schema = SchemaVersion
+
+	return s.applyVocabulary(WithVocabularyDrop(ctx), stored{}, cv, identity)
+}
+
 // PutPreferences merges the body, in the preferences wire shape, over the stored profile. CV-part
 // fields it carries count as a CV change only when they differ from the stored ones; a blocked
 // change refuses the whole request.

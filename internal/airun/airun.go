@@ -19,6 +19,10 @@ const (
 	PurposeAIRank Purpose = "ai_rank"
 	// PurposeTailoring is CV tailoring (F22): its own consent, text version and monthly allowance.
 	PurposeTailoring Purpose = "tailoring"
+	// PurposeCVReadOnboarding is a CV read that saves nothing (POST /v1/ai-run/cv?save=false, onboarding): the AI run's
+	// guards, except that the eligibility gate and new-account cap apply only once the person's onboarding is complete,
+	// the monthly allowance does not count, and a per-user read cap applies. Ledger rows keep purpose PurposeCVRead.
+	PurposeCVReadOnboarding Purpose = "cv_read_onboarding"
 )
 
 var _ httpapi.AIRunService = Service{}
