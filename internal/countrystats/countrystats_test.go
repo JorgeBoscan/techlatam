@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -278,6 +279,41 @@ func TestAggregate_SalaryNeedsAPeriodItCanMakeMonthlyAndTakesTheCommonestCurrenc
 	want := countrystats.SalaryRanges{Currency: "USD", P25: 2000, P50: 3000, P75: 4333}
 	if c.SalaryRanges == nil || *c.SalaryRanges != want {
 		t.Errorf("salary_ranges = %+v, want %+v", c.SalaryRanges, want)
+	}
+}
+
+// FR-009: eligible jobs count per known role family; unknown (and a job stored before the field) is not counted. A
+// key reads in kebab case, the form countries.v1 and the website take (devops_sre is devops-sre).
+func TestAggregate_CountsKnownRoleFamiliesOnly(t *testing.T) {
+	job := func(features string) countrystats.Job {
+		var j countrystats.Job
+		j.Eligibility.Countries = []string{"MX"}
+		if err := json.Unmarshal([]byte(features), &j.Features); err != nil {
+			t.Fatal(err)
+		}
+
+		return j
+	}
+	family := func(v string) string { return `{"role_family":{"value":"` + v + `","origin":"api"}}` }
+	jobs := []countrystats.Job{
+		job(family("engineering")),
+		job(family("engineering")),
+		job(family("engineering")),
+		job(family("design")),
+		job(
+			family("devops_sre"),
+		),
+		job(`{"role_family":{"value":"unknown"}}`),
+		job(`{"role_family":{"value":"unknown"}}`),
+		job(`{}`), // stored before role families
+	}
+	f := countrystats.Aggregate(
+		[]countrystats.Place{{ISO2: "MX"}}, jobs, countrystats.Config{MinJobs: 1, MinSalariedJobs: 3}, today,
+	)
+
+	got, want := f.Countries[0].ByRoleFamily, map[string]int{"engineering": 3, "design": 1, "devops-sre": 1}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("by_role_family = %v, want %v", got, want)
 	}
 }
 

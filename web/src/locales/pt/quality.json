@@ -44,6 +44,7 @@
     "languages": "Idiomas",
     "hiring_model": "Modelo de contratação",
     "employment_type": "Tipo de emprego",
+    "role_family": "Família de função",
     "tz_window": "Faixa de fuso horário",
     "authorization_required": "Autorização de trabalho",
     "country": "Elegibilidade por país"

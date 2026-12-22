@@ -49,7 +49,10 @@ func TestSpeed_BadDataIsAnError(t *testing.T) {
 // The data comes from an fs.FS and nothing is written to disk: an in-memory set (a settings set's files) measures too.
 func TestSpeed_ReadsAnInMemoryFS(t *testing.T) {
 	m := fstest.MapFS{}
-	files := []string{"geo/aliases.yaml", "geo/regions.yaml", "parsing/rules.yaml", "parsing/red_flags.yaml"}
+	files := []string{
+		"geo/aliases.yaml", "geo/regions.yaml", "parsing/rules.yaml", "parsing/red_flags.yaml",
+		"taxonomy/role_families.yaml",
+	}
 	for _, rel := range files {
 		//nolint:gosec // a fixed sample path
 		raw, err := os.ReadFile(sampleData + "/" + rel)

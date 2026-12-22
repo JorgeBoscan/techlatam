@@ -22,6 +22,7 @@ func TestFactsOf_MapsEveryKnownFeature(t *testing.T) {
 		},
 		HiringModel:    parse.HiringModel{Engagement: "contractor", EOR: true, PayCurrency: "USD", Origin: "rule:d"},
 		EmploymentType: parse.Field{Value: "full_time", Origin: "api"},
+		RoleFamily:     parse.Field{Value: "design", Origin: "api"},
 	}
 	posted := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 
@@ -34,6 +35,7 @@ func TestFactsOf_MapsEveryKnownFeature(t *testing.T) {
 		Languages:        []Language{{Lang: "en", Level: "C1", Required: true}, {Lang: "es"}},
 		HiringModel:      HiringModel{Engagement: "contractor", EOR: true, PayCurrency: "USD"},
 		EmploymentType:   "full_time",
+		RoleFamily:       "design",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("FactsOf =\n%+v\nwant\n%+v", got, want)
@@ -47,6 +49,7 @@ func TestFactsOf_NothingKnownGivesUnknownsAndEmptyLists(t *testing.T) {
 	want := Facts{
 		SkillsRequired: []string{}, SkillsNiceToHave: []string{}, Languages: []Language{},
 		HiringModel: HiringModel{Engagement: "unknown", PayCurrency: "unknown"}, EmploymentType: "unknown",
+		RoleFamily: "unknown",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("FactsOf = %+v, want %+v", got, want)

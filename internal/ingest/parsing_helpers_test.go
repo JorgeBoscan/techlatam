@@ -100,7 +100,11 @@ var (
 
 // parsingDataFiles are the files the parser and the gazetteer read.
 var parsingDataFiles = []string{
-	"geo/aliases.yaml", "geo/regions.yaml", "parsing/rules.yaml", "parsing/red_flags.yaml",
+	"geo/aliases.yaml",
+	"geo/regions.yaml",
+	"parsing/rules.yaml",
+	"parsing/red_flags.yaml",
+	"taxonomy/role_families.yaml",
 }
 
 // parsingSampleOnce loads the real parser and gazetteer over /data-sample once per test binary: loading compiles

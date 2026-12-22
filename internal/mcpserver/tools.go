@@ -265,7 +265,8 @@ func (t *tools) defs() []toolDef {
 		{ToolListNewJobs, "mcp/list_new_jobs.input", "List open jobs the user has no status on yet, best match " +
 			"first, each with its analysis (score, breakdown, confidence, why)." + untrustedNote, t.listNewJobs, true},
 		{ToolSearchJobs, "mcp/search_jobs.input", "Search the user's open jobs with the website's filters (words, " +
-			"work mode, seniority, minimum yearly salary, new or saved), best match first, each with its analysis. " +
+			"work mode, seniority, role family, minimum yearly salary, new or saved), best match first, each with " +
+			"its analysis. " +
 			"Answers with a page and next_cursor for the next one." + untrustedNote, t.searchJobs, true},
 		{ToolGetJob, "mcp/get_job.input", "Return one job with its analysis, the same as the website shows." +
 			untrustedNote, t.getJob, true},

@@ -20,9 +20,9 @@ import (
 
 const (
 	// codeVersion changes when the parser's own logic changes, so that jobs
-	// are parsed again even when the data files did not change. 5: the source's
-	// employment type now reaches the parser, so stored jobs are parsed again.
-	codeVersion = "5"
+	// are parsed again even when the data files did not change. 6: the role family
+	// (v1-51), read from the source's department and the title, so stored jobs are parsed again.
+	codeVersion = "6"
 
 	rulesFile     = "parsing/rules.yaml"
 	redFlagsFile  = "parsing/red_flags.yaml"
@@ -31,6 +31,9 @@ const (
 	kindWorkMode  = "work_mode"
 	kindSeniority = "seniority"
 	idLength      = 12 // hex characters of a rule id
+
+	familiesFile   = "taxonomy/role_families.yaml"
+	familiesSchema = "data/taxonomy/role_families"
 
 	skillsFile    = "taxonomy/skills.yaml"
 	aliasesFile   = "taxonomy/skill_aliases.yaml"
@@ -51,11 +54,12 @@ const (
 	kindAuth       = "work_authorization"
 	kindYears      = "skill_years"
 	kindIgnore     = "skill_term_ignore"
+	kindFamily     = "role_family"
 )
 
 var readKinds = []string{
 	kindWorkMode, kindSeniority, kindLanguage, kindHiring, kindEOR, kindCurrency, kindEmployment, kindMarker,
-	kindTZWindow, kindAuth, kindYears, kindIgnore,
+	kindTZWindow, kindAuth, kindYears, kindIgnore, kindFamily,
 }
 
 // ruleEntry and flagEntry are one entry of their data file, as parsed.
@@ -196,14 +200,34 @@ func Load(fsys fs.FS) (*Parser, error) {
 	if err != nil {
 		return nil, err
 	}
+	families, err := readFamilies(fsys, v)
+	if err != nil {
+		return nil, err
+	}
 	c := &compiled{kinds: map[string][]rule{}, skills: newSkillIndex(vocab)}
-	if err := c.compileRules(rules); err != nil {
+	if err := c.compileRules(rules, families); err != nil {
 		return nil, err
 	}
 	if err := c.compileFlags(flags); err != nil {
 		return nil, err
 	}
 	return &Parser{version: version(rules, flags, vocab), rules: func() *compiled { return c }}, nil
+}
+
+// readFamilies reads the keys of the role-family taxonomy, which a role_family rule's output must be one of. The
+// file is optional here, like the skills vocabulary: without it only a role_family rule fails the load.
+func readFamilies(fsys fs.FS, v *schema.Validator) ([]string, error) {
+	if !exists(fsys, familiesFile) {
+		return nil, nil
+	}
+	entries, err := readList[struct {
+		Key string `yaml:"key"`
+	}](fsys, familiesFile, familiesSchema, v)
+	keys := make([]string, 0, len(entries))
+	for _, e := range entries {
+		keys = append(keys, e.Key)
+	}
+	return keys, err
 }
 
 // readList validates one data file, then reads its first YAML document.
@@ -224,12 +248,15 @@ func readList[T any](fsys fs.FS, rel, schemaName string, v *schema.Validator) ([
 
 // compileRules compiles the rules of the kinds the parser uses. A rule whose
 // output is "unknown" or only spaces can never give a value, so it is left out.
-func (c *compiled) compileRules(entries []ruleEntry) error {
+func (c *compiled) compileRules(entries []ruleEntry, families []string) error {
 	for i, e := range entries {
 		if !slices.Contains(readKinds, e.Kind) {
 			continue
 		}
 		r, err := newRule(e)
+		if err == nil {
+			err = e.checkFamily(families)
+		}
 		if err != nil {
 			return fmt.Errorf("%s: entry %d: %w", rulesFile, i+1, err)
 		}
@@ -244,6 +271,15 @@ func (c *compiled) compileRules(entries []ruleEntry) error {
 		default:
 			c.kinds[e.Kind] = append(c.kinds[e.Kind], r)
 		}
+	}
+	return nil
+}
+
+// checkFamily refuses a role_family rule whose output is not a key of the role-family taxonomy. The error never holds
+// the pattern or the output.
+func (e ruleEntry) checkFamily(families []string) error {
+	if e.Kind == kindFamily && !slices.Contains(families, e.Output) {
+		return errors.New("output is not a key in " + familiesFile)
 	}
 	return nil
 }

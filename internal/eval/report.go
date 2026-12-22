@@ -52,6 +52,7 @@ type Features struct {
 	Languages      FieldStats `json:"languages"`
 	HiringModel    FieldStats `json:"hiring_model"`
 	EmploymentType FieldStats `json:"employment_type"`
+	RoleFamily     FieldStats `json:"role_family"`
 }
 
 // Requirements is accuracy for what the eligibility records beyond the countries.
@@ -87,14 +88,14 @@ type RegionStats struct {
 
 // scorer collects one tally per field and per region.
 type scorer struct {
-	workMode, seniority, salary, redFlags, countries  tally
-	skills, niceToHave, langFacts, hiring, employment tally
-	skillYears                                        tally
-	tz, authorization                                 tally
-	restricted                                        Restricted
-	languages                                         map[string]int
-	regionCountries                                   map[string][]string // regions in the data, by name
-	regions                                           map[string]*RegionStats
+	workMode, seniority, salary, redFlags, countries              tally
+	skills, niceToHave, langFacts, hiring, employment, roleFamily tally
+	skillYears                                                    tally
+	tz, authorization                                             tally
+	restricted                                                    Restricted
+	languages                                                     map[string]int
+	regionCountries                                               map[string][]string // regions in the data, by name
+	regions                                                       map[string]*RegionStats
 }
 
 // outcome is what the real rules say about one job.
@@ -178,7 +179,7 @@ func buildReport(jobs []job, p *parse.Parser, g *geo.Gazetteer, ev geo.Evaluator
 			RedFlags: FieldStats{Accuracy: ratio(s.redFlags.correct, s.redFlags.total)},
 			Skills:   s.skills.stats(), NiceToHave: s.niceToHave.stats(), SkillYears: s.skillYears.stats(),
 			Languages:   s.langFacts.stats(),
-			HiringModel: s.hiring.stats(), EmploymentType: s.employment.stats(),
+			HiringModel: s.hiring.stats(), EmploymentType: s.employment.stats(), RoleFamily: s.roleFamily.stats(),
 		},
 		Requirements:    Requirements{TZWindow: s.tz.stats(), Authorization: s.authorization.stats()},
 		CountryAccuracy: ratio(s.countries.correct, s.countries.total),

@@ -21,14 +21,16 @@ var jobsYAML []byte
 
 // job is one invented job: what a source could send, and what is true about it.
 type job struct {
-	Lang         string       `yaml:"lang"`
-	Title        string       `yaml:"title"`
-	Text         string       `yaml:"text"`
-	Locations    []string     `yaml:"locations"`
-	CountryCodes []string     `yaml:"country_codes"`
-	WorkMode     string       `yaml:"work_mode"`
-	Salary       *salaryInput `yaml:"salary"`
-	Expect       expectation  `yaml:"expect"`
+	Lang         string   `yaml:"lang"`
+	Title        string   `yaml:"title"`
+	Text         string   `yaml:"text"`
+	Locations    []string `yaml:"locations"`
+	CountryCodes []string `yaml:"country_codes"`
+	WorkMode     string   `yaml:"work_mode"`
+	// Department is the source's own department or category; role-family rules read it before the title.
+	Department string       `yaml:"department"`
+	Salary     *salaryInput `yaml:"salary"`
+	Expect     expectation  `yaml:"expect"`
 }
 
 type salaryInput struct {
@@ -55,6 +57,7 @@ type expectation struct {
 	Languages      []languageLabel `yaml:"languages"`
 	HiringModel    hiringLabel     `yaml:"hiring_model"`
 	EmploymentType string          `yaml:"employment_type"`
+	RoleFamily     string          `yaml:"role_family"`
 	TZWindow       *tzLabel        `yaml:"tz_window"`
 	Authorization  []string        `yaml:"authorization"`
 }
@@ -126,7 +129,9 @@ func (j job) check() error {
 
 // parseInput is what the parser is given, built the way ingestion builds it.
 func (j job) parseInput() parse.Input {
-	in := parse.Input{Title: j.Title, Text: j.Text, WorkMode: j.WorkMode, Locations: j.Locations}
+	in := parse.Input{
+		Title: j.Title, Text: j.Text, WorkMode: j.WorkMode, Locations: j.Locations, Department: j.Department,
+	}
 	if s := j.Salary; s != nil {
 		in.Salary = &parse.SalaryFact{Min: s.Min, Max: s.Max, Currency: s.Currency, Interval: s.Interval}
 	}

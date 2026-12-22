@@ -252,7 +252,7 @@ func (p Parsing) safeParse(
 	}
 	return p.Parser.Parse(parse.Input{
 		Title: title, Text: text, Locations: facts.Locations, WorkMode: facts.WorkMode, Salary: salary,
-		EmploymentType: facts.EmploymentType, Settings: with,
+		EmploymentType: facts.EmploymentType, Department: facts.Department, Settings: with,
 	}), true
 }
 

@@ -400,7 +400,7 @@ export interface paths {
         };
         /**
          * The user's ranked list (Today). Tabs New / Saved / All matches are filters on this route, not separate routes. Every item carries a complete `source` object.
-         * @description v0 applies `work_mode`, `seniority`, `min_salary`, `q`, `status=saved` and `sort`; `status=new` returns jobs the user has not set a status on; `application_status` (only jobs whose stored status is listed; listing `discarded` returns discarded jobs, which the feed otherwise hides); `role_family`, `employment_type` and `language` are accepted and not applied yet.
+         * @description v0 applies `work_mode`, `seniority`, `role_family`, `min_salary`, `q`, `status=saved` and `sort`; `status=new` returns jobs the user has not set a status on; `application_status` (only jobs whose stored status is listed; listing `discarded` returns discarded jobs, which the feed otherwise hides); `employment_type` and `language` are accepted and not applied yet. A job whose role family is unknown is kept by a `role_family` filter, as by the other filters.
          */
         get: operations["listJobs"];
         put?: never;
@@ -2098,6 +2098,8 @@ export interface components {
             hiring_model?: components["schemas"]["JobHiringModel"];
             /** @enum {string} */
             employment_type?: "full_time" | "part_time" | "contract" | "internship" | "temporary" | "unknown";
+            /** @description The job's role family, a key of the role-family taxonomy; `unknown` when it is not known, as `employment_type` reads. */
+            role_family?: string;
         };
         JobLanguage: {
             /** @description ISO 639-1 code */

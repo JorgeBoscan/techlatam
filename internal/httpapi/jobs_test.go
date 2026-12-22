@@ -281,7 +281,7 @@ func TestJobs_PagesAndFilters(t *testing.T) {
 		got.Jobs,
 	) != 5 {
 		t.Errorf(
-			"role_family and language are not applied in v0, status=new keeps jobs with no row: got %d jobs",
+			"role_family keeps unknown, language is not applied, status=new keeps jobs with no row: got %d jobs",
 			len(got.Jobs),
 		)
 	}
@@ -608,6 +608,7 @@ func TestJobs_FullParsingFacts(t *testing.T) {
 		},
 		HiringModel:    parse.HiringModel{Engagement: "contractor", EOR: true, PayCurrency: "USD", Origin: "rule:h"},
 		EmploymentType: parse.Field{Value: "full_time", Origin: "api"},
+		RoleFamily:     parse.Field{Value: "engineering", Origin: "api"},
 	})
 	empty := f.seedJob("Senior Frontend Engineer", "React", "remote") // no facts, no posting date
 
@@ -645,6 +646,7 @@ func TestJobs_FullParsingFacts(t *testing.T) {
 		},
 		"hiring_model":         map[string]any{"engagement": "contractor", "eor": true, "pay_currency": "USD"},
 		"employment_type":      "full_time",
+		"role_family":          "engineering",
 		"seniority_from_title": true,
 	}
 	for k, want := range wantFull {
@@ -660,7 +662,7 @@ func TestJobs_FullParsingFacts(t *testing.T) {
 	wantEmpty := map[string]any{
 		"skills_required": []any{}, "skills_nice_to_have": []any{}, "languages": []any{},
 		"hiring_model":    map[string]any{"engagement": "unknown", "eor": false, "pay_currency": "unknown"},
-		"employment_type": "unknown", "seniority_from_title": false,
+		"employment_type": "unknown", "role_family": "unknown", "seniority_from_title": false,
 	}
 	for k, want := range wantEmpty {
 		if got := byID[empty][k]; !reflect.DeepEqual(got, want) {
@@ -879,5 +881,60 @@ func TestDiscardReasons_MatchTheContractEnum(t *testing.T) {
 	if len(declared) != len(jobs.DiscardReasons) {
 		t.Fatalf("the contract declares %d discard reasons, jobs.DiscardReasons has %d",
 			len(declared), len(jobs.DiscardReasons))
+	}
+}
+
+// The feed's role_family filter keeps the requested families and the jobs whose family is unknown; no filter lists all;
+// each job reads its family, or unknown (FR-005, FR-007).
+func TestJobs_RoleFamilyFilter(t *testing.T) {
+	f := newAPI(t, 0)
+
+	seed := func(title, family string) uuid.UUID {
+		field := parse.Field{Value: family}
+		if family != "unknown" {
+			field.Origin = "api"
+		}
+
+		return f.seedFeatures(title, "Go", nil, parse.Features{
+			WorkMode: parse.Field{Value: "remote"}, Seniority: parse.Field{Value: "senior"}, RoleFamily: field,
+		})
+	}
+	design, eng, unknown := seed(
+		"Product Designer",
+		"design",
+	), seed(
+		"Backend Engineer",
+		"engineering",
+	), seed(
+		"Wizard",
+		"unknown",
+	)
+
+	f.saveProfile()
+
+	listed := func(query string) map[uuid.UUID]string {
+		out := map[uuid.UUID]string{}
+		for _, raw := range decodeRaw(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs"+query, "").Body.Bytes()) {
+			out[uuid.MustParse(fmt.Sprint(raw["id"]))] = fmt.Sprint(raw["role_family"])
+		}
+
+		return out
+	}
+
+	tests := []struct {
+		query string
+		want  map[uuid.UUID]string
+	}{
+		{"", map[uuid.UUID]string{design: "design", eng: "engineering", unknown: "unknown"}},
+		{"?role_family=design", map[uuid.UUID]string{design: "design", unknown: "unknown"}},
+		{
+			"?role_family=design%2Cengineering",
+			map[uuid.UUID]string{design: "design", eng: "engineering", unknown: "unknown"},
+		},
+	}
+	for _, tc := range tests {
+		if got := listed(tc.query); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("GET /v1/jobs%s = %v, want %v", tc.query, got, tc.want)
+		}
 	}
 }

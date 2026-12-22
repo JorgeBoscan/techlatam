@@ -110,6 +110,31 @@ func TestReport_EveryFieldScoresTheAnswerNotTheLabel(t *testing.T) {
 
 func ptr(v float64) *float64 { return &v }
 
+// NFR-002's measure: one job right through the source's department, one with no answer though the label has a value,
+// and one known answer that is wrong. A report that ignores the department, copies the label over the answer, or
+// counts an unknown as right gives more or less than a third for both numbers.
+func TestReport_RoleFamilyScoresTheAnswerNotTheLabel(t *testing.T) {
+	mk := func(title, department, label string) job {
+		return job{Lang: "en", Title: title, Department: department, Locations: []string{"x"},
+			Expect: expectation{RoleFamily: label}}
+	}
+	r := smallReport(t, []job{
+		mk("Office Wizard", "Sales", "sales"),
+		mk("Office Wizard", "", "sales"),
+		mk("Backend Engineer", "", "design"),
+	}, lookup(nil))
+
+	const third = 1.0 / 3
+	if got := r.Features.RoleFamily; got.Accuracy == nil || *got.Accuracy != third ||
+		got.UnknownShare == nil || *got.UnknownShare != third {
+		t.Errorf(
+			"role family accuracy %s unknown share %s, want 1/3 and 1/3",
+			show(got.Accuracy),
+			show(got.UnknownShare),
+		)
+	}
+}
+
 // A phrase that matches "our US customers" must show up as wrong red flags.
 func TestReport_RedFlagLookAlikesAreMeasured(t *testing.T) {
 	before := accuracy(t, reportFor(t, sampleData, lookup(nil)).Features.RedFlags)
@@ -273,7 +298,7 @@ func TestReport_EveryFieldAndRegionAppears(t *testing.T) {
 	features, _ := m["features"].(map[string]any)
 	featureNames := []string{
 		"work_mode", "seniority", "salary", "red_flags",
-		"skills", "skills_nice_to_have", "skill_years", "languages", "hiring_model", "employment_type",
+		"skills", "skills_nice_to_have", "skill_years", "languages", "hiring_model", "employment_type", "role_family",
 	}
 	for _, name := range featureNames {
 		f, _ := features[name].(map[string]any)

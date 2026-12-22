@@ -44,6 +44,7 @@
     "languages": "Languages",
     "hiring_model": "Hiring model",
     "employment_type": "Employment type",
+    "role_family": "Role family",
     "tz_window": "Time-zone window",
     "authorization_required": "Work authorization",
     "country": "Country eligibility"

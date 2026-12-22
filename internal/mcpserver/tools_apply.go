@@ -44,21 +44,30 @@ func (t *tools) setPreferences(ctx context.Context, userID uuid.UUID, args json.
 // without a complete source is left out.
 func (t *tools) searchJobs(ctx context.Context, userID uuid.UUID, args json.RawMessage) (result, error) {
 	var in struct {
-		Q         string   `json:"q"`
-		WorkMode  []string `json:"work_mode"`
-		Seniority []string `json:"seniority"`
-		MinSalary *int     `json:"min_salary"`
-		Status    string   `json:"status"`
-		Limit     int      `json:"limit"`
-		Cursor    string   `json:"cursor"`
+		Q          string   `json:"q"`
+		WorkMode   []string `json:"work_mode"`
+		Seniority  []string `json:"seniority"`
+		RoleFamily []string `json:"role_family"`
+		MinSalary  *int     `json:"min_salary"`
+		Status     string   `json:"status"`
+		Limit      int      `json:"limit"`
+		Cursor     string   `json:"cursor"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return result{}, &toolError{invalidArgsMessage}
 	}
 
 	page, err := t.svc.Jobs.List(ctx, userID, jobs.Query{
-		Q: in.Q, WorkModes: in.WorkMode, Seniorities: in.Seniority, MinSalary: in.MinSalary, Status: in.Status,
-		Limit: in.Limit, Cursor: in.Cursor, Sort: jobs.SortMatch, Locale: jobs.ProfileLocale,
+		Q:            in.Q,
+		WorkModes:    in.WorkMode,
+		Seniorities:  in.Seniority,
+		RoleFamilies: in.RoleFamily,
+		MinSalary:    in.MinSalary,
+		Status:       in.Status,
+		Limit:        in.Limit,
+		Cursor:       in.Cursor,
+		Sort:         jobs.SortMatch,
+		Locale:       jobs.ProfileLocale,
 	})
 	if err != nil {
 		return result{}, jobsError(err)

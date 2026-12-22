@@ -15,7 +15,9 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/coverage"
@@ -37,6 +39,9 @@ const (
 	maxCompanyName         = 200 // countries.v1's limit, in characters
 	weeksPerMonth          = 52.0 / 12
 )
+
+// familyKey is countries.v1's by_role_family key.
+var familyKey = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 
 // Localized is one string per site language.
 type Localized struct {
@@ -93,7 +98,7 @@ type Country struct {
 	Updated              string          `json:"updated"`
 	EligibleJobs         int             `json:"eligible_jobs"`
 	ByWorkMode           WorkModes       `json:"by_work_mode"`
-	ByRoleFamily         map[string]int  `json:"by_role_family"` // empty: jobs carry no role family yet
+	ByRoleFamily         map[string]int  `json:"by_role_family"` // known role families only, in kebab case
 	TopCompanies         []Company       `json:"top_companies"`
 	SalariedJobs         int             `json:"salaried_jobs"`
 	SalaryRanges         *SalaryRanges   `json:"salary_ranges,omitempty"`
@@ -136,7 +141,10 @@ type Features struct {
 		Currency string   `json:"currency"`
 		Period   string   `json:"period"`
 	} `json:"salary"`
-	Languages   []Language `json:"languages"`
+	Languages  []Language `json:"languages"`
+	RoleFamily *struct {
+		Value string `json:"value"`
+	} `json:"role_family"`
 	HiringModel *struct {
 		Engagement string `json:"engagement"`
 	} `json:"hiring_model"`
@@ -232,6 +240,9 @@ func aggregateCountry(jobs []Job, cfg Config) Country {
 		if publishesSalary(j.Features) {
 			c.SalariedJobs++
 		}
+		if key, ok := roleFamilyKey(j.Features); ok {
+			c.ByRoleFamily[key]++
+		}
 		if requiresEnglish(j.Features) {
 			english++
 		}
@@ -250,6 +261,16 @@ func aggregateCountry(jobs []Job, cfg Config) Country {
 		c.EnglishRequiredShare = math.Round(float64(english)/float64(len(jobs))*100) / 100
 	}
 	return c
+}
+
+// roleFamilyKey is the job's known role family as countries.v1 spells a key (kebab case, at most 40 characters).
+// Unknown, none, and a key that cannot be written that way are not counted, so one odd key never fails the file.
+func roleFamilyKey(f Features) (string, bool) {
+	if f.RoleFamily == nil || f.RoleFamily.Value == "" || f.RoleFamily.Value == "unknown" {
+		return "", false
+	}
+	key := strings.ReplaceAll(f.RoleFamily.Value, "_", "-")
+	return key, familyKey.MatchString(key)
 }
 
 func countWorkMode(w *WorkModes, mode string) {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -477,5 +478,49 @@ func TestPrompts_ListedStaticAndJobTextOnlyInTheDataMessage(t *testing.T) {
 		Name: PromptDraftApplication, Arguments: map[string]string{"job_id": uuid.NewString()},
 	}); err == nil {
 		t.Error("a prompt for an unknown job was returned")
+	}
+}
+
+// search_jobs takes the website's role_family filter with the same keep rule: the requested families and the jobs
+// whose family is unknown stay; each returned job reads its family and keeps its complete source (FR-006, FR-008).
+func TestSearchJobs_RoleFamilyFilter(t *testing.T) {
+	r := newRig(t, time.Hour)
+	_, token := r.user()
+	s := r.as(token)
+	mustSetProfile(t, s)
+
+	design := r.seedJob("Senior Product Designer", "Figma")
+	eng := r.seedJob("Senior Backend Engineer", "Go")
+	unknown := r.seedJob("Senior Wizard", "Magic")
+
+	for id, family := range map[uuid.UUID]string{design: "design", eng: "engineering"} {
+		r.exec(`UPDATE job_features SET features_json = features_json || jsonb_build_object('role_family',
+			jsonb_build_object('value', $2::text, 'origin', 'api')) WHERE job_id = $1`, id, family)
+	}
+
+	got := map[string]string{}
+
+	for _, raw := range arr(r.object(ToolSearchJobs, callTool(t, s, ToolSearchJobs,
+		map[string]any{"role_family": []string{"design"}}))["jobs"]) {
+		job := obj(raw)
+		got[str(job["id"])] = str(job["role_family"])
+
+		if str(obj(job["source"])["attribution"]) == "" {
+			t.Errorf("job %v has no complete source", job["id"])
+		}
+	}
+
+	want := map[string]string{design.String(): "design", unknown.String(): "unknown"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("search_jobs role_family=[design] = %v, want %v", got, want)
+	}
+
+	if res := callTool(
+		t,
+		s,
+		ToolSearchJobs,
+		map[string]any{"role_family": []string{strings.Repeat("x", 101)}},
+	); !res.IsError {
+		t.Error("a role_family over 100 characters was accepted")
 	}
 }

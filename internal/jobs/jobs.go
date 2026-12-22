@@ -85,6 +85,7 @@ type Query struct {
 	// Filters. A job whose value is unknown is kept: an unknown value never excludes. (The profile's own filters in
 	// match.Rank differ: unknown eligibility excludes from the feed for a user with a country; v0-33.)
 	WorkModes, Seniorities []string
+	RoleFamilies           []string
 	MinSalary              *int // yearly, in the job's own currency
 	Q                      string
 	Status                 string // new, saved or all ("" = all)
@@ -509,7 +510,9 @@ func (s *Service) keep(r ranked, q Query) bool {
 		return false
 	}
 
-	return filterValue(r.features.WorkMode.Value, q.WorkModes) && filterValue(r.features.Seniority.Value, q.Seniorities)
+	return filterValue(r.features.WorkMode.Value, q.WorkModes) &&
+		filterValue(r.features.Seniority.Value, q.Seniorities) &&
+		filterValue(r.features.RoleFamily.Value, q.RoleFamilies)
 }
 
 // matchesStatus applies the Today tab: new (no status row yet), saved, or all.

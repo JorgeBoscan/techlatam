@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -224,6 +225,38 @@ func TestParsedUpsert_SourceEmploymentTypeReachesParser(t *testing.T) {
 
 	if f.EmploymentType.Value != "full_time" || f.EmploymentType.Origin != "api" {
 		t.Errorf("employment_type = %+v, want full_time from api", f.EmploymentType)
+	}
+}
+
+// v1-51 (FR-002): the source's department reaches the parser and decides the role family before the title; the
+// family is stored with the other features; a job whose source sends no department falls back to its title.
+func TestParsedUpsert_SourceDepartmentReachesParser(t *testing.T) {
+	family := func(department, title string) (value, origin string) {
+		t.Helper()
+
+		w := newUWorld(t)
+		p := parsingFrom(t, parsingData(t, nil), placesEvaluator())
+
+		raw := upsertGreenhouseJob(upsertJobURL, title)
+		raw.Facts.Department = department
+		w.upsert(raw, p)
+
+		var f struct {
+			RoleFamily struct{ Value, Origin string } `json:"role_family"`
+		}
+		if err := json.Unmarshal(w.row(upsertJobURL).Features, &f); err != nil {
+			t.Fatal(err)
+		}
+
+		return f.RoleFamily.Value, f.RoleFamily.Origin
+	}
+
+	if v, o := family("Sales", "Product Designer"); v != "sales" || o != "api" {
+		t.Errorf("department Sales, title Product Designer = %q from %q, want sales from api", v, o)
+	}
+
+	if v, o := family("", "Product Designer"); v != "design" || !strings.HasPrefix(o, "rule:") {
+		t.Errorf("no department, title Product Designer = %q from %q, want design from a rule", v, o)
 	}
 }
 

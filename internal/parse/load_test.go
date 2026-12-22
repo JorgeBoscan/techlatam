@@ -183,7 +183,7 @@ func TestSampleData(t *testing.T) {
 // Load reads through an fs.FS, so an in-memory set (a settings set's files) loads without a folder.
 func TestLoad_ReadsAnInMemoryFS(t *testing.T) {
 	m := fstest.MapFS{}
-	for _, rel := range []string{"parsing/rules.yaml", "parsing/red_flags.yaml"} {
+	for _, rel := range []string{"parsing/rules.yaml", "parsing/red_flags.yaml", "taxonomy/role_families.yaml"} {
 		raw, err := os.ReadFile("../../data-sample/" + rel) //nolint:gosec // a fixed sample path
 		if err != nil {
 			t.Fatal(err)

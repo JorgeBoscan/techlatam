@@ -76,6 +76,7 @@ func speedData(from fs.FS) (fstest.MapFS, error) {
 		{"geo/aliases.yaml", ""}, {"geo/regions.yaml", ""},
 		{"parsing/rules.yaml", extraRules()}, {"parsing/red_flags.yaml", extraPhrases()},
 		{"taxonomy/skills.yaml", extraSkills()}, {"taxonomy/skill_aliases.yaml", ""},
+		{"taxonomy/role_families.yaml", ""}, // the role_family rules' outputs are checked against it
 	}
 	out := fstest.MapFS{}
 	for _, f := range files {

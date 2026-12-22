@@ -30,6 +30,15 @@
         "maxLength": 50
       }
     },
+    "role_family": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      },
+      "description": "Keep jobs in these role families (keys of the role-family taxonomy). Jobs whose role family is unknown are kept."
+    },
     "min_salary": {
       "type": "integer",
       "minimum": 0,

@@ -66,16 +66,18 @@ func goldenInputs(t *testing.T) []parse.Input {
 		t.Fatal(err)
 	}
 	var jobs []struct {
-		Title, Text string
-		WorkMode    string `yaml:"work_mode"`
-		Locations   []string
+		Title, Text, Department string
+		WorkMode                string `yaml:"work_mode"`
+		Locations               []string
 	}
 	if err := yaml.Unmarshal(raw, &jobs); err != nil {
 		t.Fatal(err)
 	}
 	var out []parse.Input
 	for _, j := range jobs {
-		in := parse.Input{Title: j.Title, Text: j.Text, WorkMode: j.WorkMode, Locations: j.Locations}
+		in := parse.Input{
+			Title: j.Title, Text: j.Text, WorkMode: j.WorkMode, Locations: j.Locations, Department: j.Department,
+		}
 		long := in
 		long.Text = strings.Repeat(j.Text+" ", 20*1024/(len(j.Text)+1)+1)
 		out = append(out, in, long)

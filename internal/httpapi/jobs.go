@@ -183,6 +183,10 @@ func jobsQuery(p ListJobsParams) jobs.Query {
 		q.Seniorities = *p.Seniority
 	}
 
+	if p.RoleFamily != nil {
+		q.RoleFamilies = *p.RoleFamily
+	}
+
 	return q
 }
 
@@ -315,6 +319,7 @@ func addPosting(job *Job, facts jobs.Facts) {
 
 	employment := JobEmploymentType(facts.EmploymentType)
 	job.EmploymentType = &employment
+	job.RoleFamily = &facts.RoleFamily
 }
 
 func f32(v *float64) *float32 {

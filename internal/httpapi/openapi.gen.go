@@ -2254,6 +2254,9 @@ type Job struct {
 	// ReportedAt When the signed-in user reported this job (F14); absent when they have not. One report per user per job. Only `GET /v1/jobs/{id}` and the Apply kit's `job` fill it, never a list.
 	ReportedAt *time.Time `json:"reported_at,omitempty"`
 
+	// RoleFamily The job's role family, a key of the role-family taxonomy; `unknown` when it is not known, as `employment_type` reads.
+	RoleFamily *string `json:"role_family,omitempty"`
+
 	// Salary Present only when the posting publishes a minimum or a maximum.
 	Salary *struct {
 		// Basis Whether the published amount is before or after tax; `unknown` when the source does not say.

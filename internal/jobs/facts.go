@@ -22,6 +22,7 @@ type Facts struct {
 	Languages        []Language  `json:"languages"`
 	HiringModel      HiringModel `json:"hiring_model"`
 	EmploymentType   string      `json:"employment_type"`
+	RoleFamily       string      `json:"role_family"`
 }
 
 // Language is one language a posting names; Level is left out when it states none.
@@ -59,6 +60,7 @@ func FactsOf(f parse.Features, postedAt *time.Time) Facts {
 			PayCurrency: known(f.HiringModel.PayCurrency),
 		},
 		EmploymentType: known(f.EmploymentType.Value),
+		RoleFamily:     known(f.RoleFamily.Value),
 	}
 
 	for _, l := range f.Languages[:min(len(f.Languages), MaxFactItems)] {

@@ -78,6 +78,11 @@
         },
         "employment_type": {
           "enum": ["full_time", "part_time", "contract", "internship", "temporary", "unknown"]
+        },
+        "role_family": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "The job's role family: a key of the role-family taxonomy, or unknown."
         }
       },
       "required": ["id", "title", "company", "summary", "source"],

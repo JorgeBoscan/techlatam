@@ -44,6 +44,7 @@
     "languages": "Idiomas",
     "hiring_model": "Modelo de contratación",
     "employment_type": "Tipo de empleo",
+    "role_family": "Familia de rol",
     "tz_window": "Franja horaria",
     "authorization_required": "Autorización de trabajo",
     "country": "Elegibilidad por país"

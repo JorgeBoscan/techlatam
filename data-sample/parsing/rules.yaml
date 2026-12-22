@@ -337,3 +337,206 @@
   lang: en
   pattern: "(?i)bayer|rivian|unilever|mastercard"
   output: ignore
+
+# Role families (v1-51). `role_family` rules decide a job's family, with the output a key of taxonomy/role_families.yaml
+# (the loader refuses any other). The source's department or category is matched first, then the title; the
+# description is never read. Rules of any language match either text. Two different families within the deciding
+# stage give unknown, and a department conflict does not fall through to the title. So each phrase below belongs to
+# one family: "data engineer" is data (no rule here reads a bare "engineer"), "product designer" is design (the
+# product rules name manager, owner and lead). Anchored patterns (^...$) are department names. Invented and generic.
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(backend|back-end|frontend|front-end|full[- ]?stack|mobile|software|integration|billing|web)\\b"
+  output: engineering
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\bengineering manager\\b"
+  output: engineering
+- kind: role_family
+  lang: en
+  pattern: "(?i)^\\s*(engineering|technology)\\s*$"
+  output: engineering
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(desarrollador|desarrolladora|programador|programadora)\\b|\\bingenier[oa] de (software|aplicaciones)\\b"
+  output: engineering
+- kind: role_family
+  lang: es
+  pattern: "(?i)^\\s*(ingenier[ií]a|tecnolog[ií]a|programaci[oó]n|desarrollo)\\s*$"
+  output: engineering
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(desenvolvedor|desenvolvedora|programador|programadora)\\b|\\bengenheir[oa] de software\\b"
+  output: engineering
+- kind: role_family
+  lang: pt
+  pattern: "(?i)^\\s*(engenharia|tecnologia|programa[cç][aã]o|desenvolvimento)\\s*$"
+  output: engineering
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(data|analytics|machine learning|scientist)\\b"
+  output: data
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(datos|anal[ií]tica|aprendizaje autom[aá]tico)\\b"
+  output: data
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(dados|anal[ií]tica|aprendizado de m[aá]quina)\\b"
+  output: data
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\bproduct (manager|owner|lead|management|operations)\\b|^\\s*product\\s*$"
+  output: product
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(gerente|jefe|jefa|director|directora) de producto\\b|\\bdue[ñn][oa] de producto\\b|^\\s*producto\\s*$"
+  output: product
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(gerente|gestor|gestora|diretor|diretora) de produto\\b|\\bdon[oa] de produto\\b|^\\s*produto\\s*$"
+  output: product
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(designer|ux|ui|product design)\\b|^\\s*design\\s*$"
+  output: design
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\bdise[ñn]ador(a)?\\b|^\\s*dise[ñn]o\\s*$"
+  output: design
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\bdesigners?\\b|^\\s*design\\s*$"
+  output: design
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(devops|sre|site reliability|platform engineer|infrastructure engineer|release engineer|cloud engineer)\\b|^\\s*(infrastructure|platform)\\s*$"
+  output: devops_sre
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\bingenier[oa] de (plataforma|infraestructura|confiabilidad)\\b"
+  output: devops_sre
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\bengenheir[oa]\\b.{0,20}\\b(plataforma|infraestrutura)\\b"
+  output: devops_sre
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(security|infosec|cybersecurity|appsec)\\b"
+  output: security
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(seguridad|ciberseguridad)\\b"
+  output: security
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(seguran[cç]a|ciberseguran[cç]a)\\b"
+  output: security
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(qa|quality assurance|tester|sdet|quality engineer)\\b"
+  output: qa
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(aseguramiento de (la )?calidad|control de calidad|pruebas de software)\\b"
+  output: qa
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(garantia de qualidade|controle de qualidade|testes de software)\\b"
+  output: qa
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(sysadmin|system administrator|network administrator|help ?desk|it (analyst|specialist|manager|administrator|technician))\\b|^\\s*(it|information technology)\\s*$"
+  output: it
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\badministrador(a)? de (sistemas|redes)\\b|^\\s*(ti|tecnolog[ií]a de la informaci[oó]n)\\s*$"
+  output: it
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\badministrador(a)? de (sistemas|redes)\\b|^\\s*(ti|tecnologia da informa[cç][aã]o)\\s*$"
+  output: it
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(account executive|sales|business development|sdr|bdr)\\b"
+  output: sales
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(ventas|vendedor|vendedora|ejecutiv[oa] de cuentas|ejecutiv[oa] comercial)\\b|^\\s*comercial\\s*$"
+  output: sales
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(vendas|vendedor|vendedora|executiv[oa] de contas|executiv[oa] comercial)\\b|^\\s*comercial\\s*$"
+  output: sales
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(marketing|growth|seo|content writer|community manager)\\b"
+  output: marketing
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(mercadotecnia|redactor(a)? de contenido)\\b"
+  output: marketing
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(reda[cç][aã]o de conte[uú]do|redator(a)? de conte[uú]do)\\b"
+  output: marketing
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(support|customer success|customer service|customer experience)\\b"
+  output: customer_success
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(soporte|[eé]xito del cliente|atenci[oó]n al cliente|servicio al cliente)\\b"
+  output: customer_success
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(suporte|sucesso do cliente|atendimento ao cliente)\\b"
+  output: customer_success
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(operations|office manager|administrative)\\b"
+  output: operations
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(operaciones|administrativ[oa])\\b"
+  output: operations
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(opera[cç][oõ]es|administrativ[oa])\\b"
+  output: operations
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(accountant|accounting|finance|financial|controller|bookkeeper|treasury)\\b"
+  output: finance
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(contador|contadora|contabilidad|finanzas|financier[oa]|tesorer[ií]a)\\b"
+  output: finance
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(contabilidade|finan[cç]as|financeir[oa]|tesouraria)\\b"
+  output: finance
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(recruiter|recruiting|talent acquisition|human resources|hr|people partner|people manager)\\b|^\\s*people\\s*$"
+  output: people_hr
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(reclutador|reclutadora|recursos humanos|rrhh|selecci[oó]n de personal)\\b|^\\s*personas\\s*$"
+  output: people_hr
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(recrutador|recrutadora|recursos humanos|rh|recrutamento)\\b|^\\s*pessoas\\s*$"
+  output: people_hr
+- kind: role_family
+  lang: en
+  pattern: "(?i)\\b(lawyer|attorney|legal|paralegal|counsel)\\b"
+  output: legal
+- kind: role_family
+  lang: es
+  pattern: "(?i)\\b(abogad[oa]|jur[ií]dic[oa])\\b"
+  output: legal
+- kind: role_family
+  lang: pt
+  pattern: "(?i)\\b(advogad[oa]|jur[ií]dic[oa])\\b"
+  output: legal

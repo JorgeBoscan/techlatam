@@ -59,6 +59,9 @@ type Input struct {
 	Title    string
 	Text     string
 	WorkMode string
+	// Department is the source's own department or category (RawJob Facts.Department). Role-family rules read it
+	// before the title.
+	Department string
 	// EmploymentType is the source's own value (RawJob Facts.EmploymentType); a mapped one wins over the text rules.
 	EmploymentType string
 	Locations      []string
@@ -124,6 +127,7 @@ type Features struct {
 	Languages      []Language  `json:"languages"`
 	HiringModel    HiringModel `json:"hiring_model"`
 	EmploymentType Field       `json:"employment_type"`
+	RoleFamily     Field       `json:"role_family"`
 	TZWindow       *TZWindow   `json:"tz_window,omitempty"`
 	Authorization  []string    `json:"authorization,omitempty"`
 }
@@ -149,6 +153,7 @@ func (p *Parser) Parse(in Input) Features {
 		Languages:      p.languages(doc),
 		HiringModel:    p.hiringModel(doc),
 		EmploymentType: p.employmentType(in, doc),
+		RoleFamily:     p.roleFamily(in, doc.title),
 		TZWindow:       p.tzWindow(doc),
 		Authorization:  p.authorization(doc),
 	}

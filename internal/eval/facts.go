@@ -23,6 +23,7 @@ func (s *scorer) scoreFacts(o outcome, e expectation) {
 		h.Engagement == unknownValue && !h.EOR && h.PayCurrency == unknownValue,
 	)
 	s.employment.add(f.EmploymentType.Value == orUnknown(e.EmploymentType), f.EmploymentType.Value == unknownValue)
+	s.roleFamily.add(f.RoleFamily.Value == orUnknown(e.RoleFamily), f.RoleFamily.Value == unknownValue)
 	s.tz.add(sameWindow(r.TZWindow, e.TZWindow), r.TZWindow == nil)
 	s.authorization.add(
 		slices.Equal(r.AuthorizationRequired, sorted(e.Authorization)),

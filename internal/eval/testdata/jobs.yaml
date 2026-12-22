@@ -14,6 +14,9 @@
 # [{lang, level, required (default true)}], expect.hiring_model {engagement, eor, pay_currency},
 # expect.employment_type, expect.tz_window {min_utc_offset, max_utc_offset} and expect.authorization
 # (countries). Anything left out means the posting states nothing: unknown, or an empty list.
+#
+# v1-51: `department` is the source's own department or category, and expect.role_family is the family a careful
+# reader gives the job (a key of taxonomy/role_families.yaml; left out or "unknown" when a careful reader cannot say).
 
 # --- English -----------------------------------------------------------------
 - lang: en
@@ -21,6 +24,7 @@
   text: We are a small team. This is a fully remote role building billing tools.
   locations: ["Remote - LATAM"]
   expect:
+    role_family: engineering
     work_mode: remote
     seniority: senior
     regions: [LATAM]
@@ -31,6 +35,7 @@
   work_mode: remote
   salary: {min: 50000, max: 70000, currency: USD, interval: per-year-salary}
   expect:
+    role_family: engineering
     work_mode: remote
     seniority: junior
     salary: {min: 50000, max: 70000, currency: USD, period: year}
@@ -40,6 +45,7 @@
   text: Hybrid schedule, two days a week at the office. Candidates must reside in the United States.
   locations: ["Remote, United States", "Remote, Chile"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     red_flags: [en]
@@ -48,6 +54,7 @@
   text: Work from wherever you like. We build pipelines for small shops.
   locations: ["Remote"]
   expect:
+    role_family: data
     work_mode: remote
     seniority: unknown
 - lang: en
@@ -55,6 +62,7 @@
   text: Fully remote. We keep our servers running.
   locations: ["LATAM except Brazil"]
   expect:
+    role_family: devops_sre
     work_mode: remote
     seniority: unknown
     regions: [LATAM]
@@ -64,6 +72,7 @@
   text: On-site support for our office printers and badges.
   locations: ["San Francisco, CA"]
   expect:
+    role_family: customer_success
     work_mode: onsite
     seniority: unknown
 - lang: en
@@ -72,6 +81,7 @@
   locations: ["Santiago, Chile"]
   work_mode: hybrid
   expect:
+    role_family: design
     work_mode: hybrid
     seniority: unknown
     countries: [CL]
@@ -80,6 +90,7 @@
   text: You do not need to live in the US. Our US customers love the product.
   locations: ["Remote - LATAM"]
   expect:
+    role_family: qa
     work_mode: remote
     seniority: unknown
     regions: [LATAM]
@@ -88,6 +99,7 @@
   text: Applicants do not need to live in the United States, and we welcome anyone from the region.
   locations: ["Argentina", "Colombia"]
   expect:
+    role_family: devops_sre
     work_mode: unknown
     seniority: unknown
     countries: [AR, CO]
@@ -96,6 +108,7 @@
   text: You will guide a team of three analysts.
   locations: ["Brazil"]
   expect:
+    role_family: data
     work_mode: unknown
     seniority: lead
     countries: [BR]
@@ -104,6 +117,7 @@
   text: We want a senior person with a calm approach to planning.
   locations: ["Mexico City"]
   expect:
+    role_family: engineering
     countries: [MX]
     work_mode: unknown
     seniority: unknown
@@ -112,26 +126,31 @@
   text: Fully remote work with quarterly travel. Some weeks are in-office at headquarters.
   locations: ["Chile"]
   expect:
+    role_family: operations
     work_mode: unknown
     seniority: unknown
     countries: [CL]
 - lang: en
   title: Support Specialist
+  department: Customer Support
   text: Answer customer questions from home.
   locations: ["Chile", "Peru"]
   work_mode: remote_local
   salary: {min: 2000, max: 3500}
   expect:
+    role_family: customer_success
     work_mode: remote
     seniority: unknown
     salary: {min: 2000, max: 3500}
     countries: [CL, PE]
 - lang: en
   title: Billing Engineer
+  department: Engineering
   text: Keep invoices correct for small shops.
   locations: ["Argentina"]
   salary: {min: 90000, max: 40000, currency: USD, interval: per-year-salary}
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     countries: [AR]
@@ -140,14 +159,17 @@
   text: Compensation is USD 5000 per month. Fully remote.
   country_codes: [CA]
   expect:
+    role_family: devops_sre
     work_mode: remote
     seniority: unknown
     countries: [CA]
 - lang: en
   title: Integration Engineer
+  department: Engineering
   text: Connect small shops to payment tools.
   locations: ["Chile or Atlantis"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     countries: [CL]
@@ -156,6 +178,7 @@
   text: Carry the pager one week in four.
   locations: ["Atlanta, Georgia"]
   expect:
+    role_family: devops_sre
     work_mode: unknown
     seniority: unknown
 - lang: en
@@ -164,14 +187,17 @@
   locations: ["Global"]
   work_mode: remote
   expect:
+    role_family: engineering
     work_mode: remote
     seniority: unknown
     regions: [worldwide]
 - lang: en
   title: Developer Advocate
+  department: Engineering
   text: Write guides and talk at meetups.
   locations: ["Mexico", "Centroamérica"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     countries: [MX]
@@ -181,6 +207,7 @@
   text: Review code and train the team. Remote anywhere in the world.
   locations: ["Worldwide except United States"]
   expect:
+    role_family: security
     work_mode: remote
     seniority: unknown
     regions: [worldwide]
@@ -190,6 +217,7 @@
   text: Build the checkout service.
   locations: ["Remote, United States"]
   expect:
+    role_family: engineering
     work_mode: remote
     seniority: senior
     red_flags: [en]
@@ -198,6 +226,7 @@
   text: Sell to small shops across the region. Fully remote.
   locations: ["Remote - Worldwide"]
   expect:
+    role_family: sales
     work_mode: remote
     seniority: unknown
     regions: [worldwide]
@@ -208,6 +237,7 @@
   text: Trabajo remoto desde cualquier país de América Latina.
   locations: ["Remoto - América Latina"]
   expect:
+    role_family: engineering
     work_mode: remote
     seniority: senior
     regions: [LATAM]
@@ -216,6 +246,7 @@
   text: Equipo pequeño que construye herramientas de facturación.
   locations: ["Argentina"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: mid
     countries: [AR]
@@ -224,6 +255,7 @@
   text: Puesto híbrido con dos días en la oficina.
   locations: ["México"]
   expect:
+    role_family: data
     work_mode: hybrid
     seniority: junior
     countries: [MX]
@@ -232,6 +264,7 @@
   text: Debes residir en Estados Unidos para este puesto. Equipo remoto.
   locations: ["Estados Unidos"]
   expect:
+    role_family: engineering
     work_mode: remote
     seniority: unknown
     red_flags: [es]
@@ -241,6 +274,7 @@
   locations: ["Colombia"]
   work_mode: onsite
   expect:
+    role_family: data
     work_mode: onsite
     seniority: unknown
     countries: [CO]
@@ -249,6 +283,7 @@
   text: No necesitas vivir en Estados Unidos; atendemos clientes en Estados Unidos.
   locations: ["Argentina", "Chile"]
   expect:
+    role_family: design
     work_mode: unknown
     seniority: unknown
     countries: [AR, CL]
@@ -257,6 +292,7 @@
   text: Modalidad totalmente remoto, con algunos días de trabajo presencial en la oficina.
   locations: ["Colombia"]
   expect:
+    role_family: operations
     work_mode: unknown
     seniority: unknown
     countries: [CO]
@@ -265,6 +301,7 @@
   text: Puesto presencial en nuestras oficinas.
   locations: ["Santiago, Chile"]
   expect:
+    role_family: engineering
     work_mode: onsite
     seniority: unknown
     countries: [CL]
@@ -274,6 +311,7 @@
   text: Construimos herramientas de facturación para comercios pequeños. Trabajo totalmente remoto.
   locations: ["Remoto - El Caribe"]
   expect:
+    role_family: engineering
     work_mode: remote
     seniority: unknown
     regions: [caribbean]
@@ -282,6 +320,7 @@
   text: Atiende a clientes de tiendas pequeñas. Trabajo totalmente remoto.
   locations: ["Remoto, República Dominicana"]
   expect:
+    role_family: customer_success
     work_mode: remote
     seniority: unknown
     countries: [DO]
@@ -289,9 +328,11 @@
 # --- Português ----------------------------------------------------------------
 - lang: pt
   title: Engenheiro de Software Pleno
+  department: Tecnologia
   text: Trabalho remoto no Brasil, com equipe pequena.
   locations: ["Brasil"]
   expect:
+    role_family: engineering
     work_mode: remote
     seniority: mid
     countries: [BR]
@@ -300,6 +341,7 @@
   text: Vaga híbrida com um dia por semana no escritório.
   locations: ["Remoto - América Latina"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: junior
     regions: [LATAM]
@@ -308,6 +350,7 @@
   text: Você deve residir nos Estados Unidos para esta vaga.
   locations: ["Estados Unidos"]
   expect:
+    role_family: data
     work_mode: unknown
     seniority: unknown
     red_flags: [pt]
@@ -316,6 +359,7 @@
   text: Nossos clientes nos Estados Unidos recebem atendimento em português.
   locations: ["Brasil"]
   expect:
+    role_family: customer_success
     work_mode: unknown
     seniority: unknown
     countries: [BR]
@@ -324,6 +368,7 @@
   text: Totalmente remoto, com horário flexível.
   locations: ["Remote", "Brasil", "Argentina"]
   expect:
+    role_family: devops_sre
     work_mode: remote
     seniority: senior
     countries: [AR, BR]
@@ -332,6 +377,7 @@
   text: Vaga presencial em nosso escritório.
   locations: ["São Paulo, Brasil"]
   expect:
+    role_family: design
     work_mode: onsite
     seniority: unknown
     countries: [BR]
@@ -340,6 +386,7 @@
   text: Monte pipelines para pequenas lojas. Trabalho totalmente remoto.
   locations: ["Remoto - Caribe"]
   expect:
+    role_family: data
     work_mode: remote
     seniority: unknown
     regions: [caribbean]
@@ -353,6 +400,7 @@
     must be authorized to work in the United States.
   locations: ["Chile"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     countries: [CL]
@@ -369,6 +417,7 @@
     with overlap with US Eastern hours.
   country_codes: [MX]
   expect:
+    role_family: customer_success
     work_mode: unknown
     seniority: junior
     countries: [MX]
@@ -382,6 +431,7 @@
   text: A good team. Full-time or part-time, employee or contractor, paid in USD.
   country_codes: [AR]
   expect:
+    role_family: operations
     work_mode: unknown
     seniority: unknown
     countries: [AR]
@@ -394,6 +444,7 @@
     autorización para trabajar en Estados Unidos.
   country_codes: [CO]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: senior
     countries: [CO]
@@ -410,6 +461,7 @@
     dependencia, medio tiempo.
   country_codes: [CL]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: junior
     countries: [CL]
@@ -422,6 +474,7 @@
   text: Trabajo con SQL. Contratista o relación de dependencia, a través de un empleador de registro.
   country_codes: [UY]
   expect:
+    role_family: data
     work_mode: unknown
     seniority: unknown
     countries: [UY]
@@ -429,12 +482,14 @@
     hiring_model: {eor: true}
 - lang: pt
   title: Engenheiro de Software Pleno
+  department: Engenharia
   text: >-
     Requisitos: Java, Kotlin e Kubernetes. Diferencial: Terraform e Kafka. Inglês fluente; espanhol
     desejável. Contratação como pessoa jurídica, pagamento em reais. Tempo integral. Horário de
     Brasília. Autorização para trabalhar nos EUA.
   country_codes: [BR]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: mid
     countries: [BR]
@@ -449,6 +504,7 @@
   text: Python e Django. Vaga CLT, tempo integral.
   country_codes: [BR]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: junior
     countries: [BR]
@@ -457,9 +513,11 @@
     employment_type: full_time
 - lang: pt
   title: Assistente Administrativo
+  department: Operações
   text: Atendimento a clientes e organização de agenda.
   country_codes: [PE]
   expect:
+    role_family: operations
     work_mode: unknown
     seniority: unknown
     countries: [PE]
@@ -468,6 +526,7 @@
   text: We need 5+ years of experience with Go and 3 years in Kubernetes. Nice to have - 2 years of Terraform.
   locations: ["Chile"]
   expect:
+    role_family: devops_sre
     work_mode: unknown
     seniority: unknown
     countries: [CL]
@@ -477,6 +536,7 @@
   text: Buscamos 4 años de experiencia en Python y 2 años de React.
   locations: ["Argentina"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     countries: [AR]
@@ -486,6 +546,7 @@
   text: Exigimos 6 anos de experiência com Java. Conhecimento de PostgreSQL.
   locations: ["Brasil"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     countries: [BR]
@@ -493,9 +554,11 @@
 # The verb "go" is not the Go language (v1-08): the sample flags the Go alias case_sensitive.
 - lang: en
   title: Product Analyst
+  department: Product
   text: You go to every planning meeting, and the best people here go on to lead teams.
   locations: ["Chile"]
   expect:
+    role_family: product
     work_mode: unknown
     seniority: unknown
     countries: [CL]
@@ -504,6 +567,7 @@
   text: "Skills: Go, PostgreSQL."
   locations: ["Chile"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     countries: [CL]
@@ -513,6 +577,7 @@
   text: You write services in golang every day.
   locations: ["Chile"]
   expect:
+    role_family: engineering
     work_mode: unknown
     seniority: unknown
     countries: [CL]

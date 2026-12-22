@@ -1100,6 +1100,7 @@ func TestJobTools_FullParsingFacts(t *testing.T) {
 		Languages:      []parse.Language{{Lang: "en", Level: "C1", Required: true, Origin: "rule:l"}},
 		HiringModel:    parse.HiringModel{Engagement: "contractor", EOR: true, PayCurrency: "USD", Origin: "rule:h"},
 		EmploymentType: parse.Field{Value: "full_time", Origin: "api"},
+		RoleFamily:     parse.Field{Value: "engineering", Origin: "rule:r"},
 	})
 	r.exec(`UPDATE job_features SET features_json = $2 WHERE job_id = $1`, full, features)
 	r.exec(`UPDATE jobs SET posted_at = '2026-12-01T09:00:00Z' WHERE id = $1`, full)
@@ -1111,11 +1112,12 @@ func TestJobTools_FullParsingFacts(t *testing.T) {
 		"languages":           []any{map[string]any{"lang": "en", "level": "C1", "required": true}},
 		"hiring_model":        map[string]any{"engagement": "contractor", "eor": true, "pay_currency": "USD"},
 		"employment_type":     "full_time",
+		"role_family":         "engineering",
 	}
 	wantEmpty := map[string]any{
 		"skills_required": []any{}, "skills_nice_to_have": []any{}, "languages": []any{},
 		"hiring_model":    map[string]any{"engagement": "unknown", "eor": false, "pay_currency": "unknown"},
-		"employment_type": "unknown",
+		"employment_type": "unknown", "role_family": "unknown",
 	}
 
 	listed := map[string]map[string]any{}

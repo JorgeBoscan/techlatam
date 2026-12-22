@@ -66,6 +66,7 @@ func realisticSet(tb testing.TB) fstest.MapFS {
 		"parsing/red_flags.yaml":      {Data: []byte(flags.String())},
 		"taxonomy/skills.yaml":        {Data: []byte(skills.String())},
 		"taxonomy/skill_aliases.yaml": {Data: []byte(aliases.String())},
+		"taxonomy/role_families.yaml": {Data: readSample(tb, "taxonomy/role_families.yaml")},
 	}
 }
 
