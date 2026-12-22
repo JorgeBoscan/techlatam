@@ -19,20 +19,9 @@ export function tailoringConsentIsCurrent(state: TailoringState): boolean {
   return state.consent.granted && state.consent.text_version === state.consent.current_text_version;
 }
 
-/**
- * A 503 with a pause code is the paused card, not a read error to retry. Today neither pause answers `GET /v1/tailor`
- * with a pause code: the account pause and the service pause both allow the route (`internal/auth/middleware.go`,
- * `internal/httpapi/killswitch.go`), and the state read answers only 503 `unavailable` (`internal/airun/tailor/state.go`).
- * `paused` is the AI-features pause, sent by `POST /v1/tailor/{job_id}`. The check stays only for a stand-in that still
- * answers a pause code; removing it is a behaviour change, a follow-up.
- */
-export function pausedStateRead(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 503 && ["service_paused", "paused"].includes(error.code);
-}
-
 /** An answer from the server (a refusal) is final; only a network failure or a 5xx is worth one more try. */
 function retryState(failureCount: number, error: Error): boolean {
-  return !(error instanceof ApiError && error.status < 500) && !pausedStateRead(error) && failureCount < 2;
+  return !(error instanceof ApiError && error.status < 500) && failureCount < 2;
 }
 
 /** `GET /v1/tailor`: consent, this month's allowance and whether a CV is stored. Always fresh. */

@@ -8,13 +8,7 @@ import { PAGE_PRIMARY_BUTTON, PAGE_SECONDARY_BUTTON } from "@/components/ui/butt
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 import { useJob } from "@/lib/queries/jobs";
-import {
-  pausedStateRead,
-  type Tailoring,
-  type TailoringState,
-  useTailor,
-  useTailoringState,
-} from "@/lib/queries/tailor";
+import { type Tailoring, type TailoringState, useTailor, useTailoringState } from "@/lib/queries/tailor";
 
 import { Cards, ChangesCard, ContactNoteCard, LINK, OriginalCvCard, TailoredCvCard } from "./tailor-cards";
 import { downloadCv, type FileKind } from "./tailor-download";
@@ -183,17 +177,11 @@ function useAutoTailor(jobId: string, state: TailoringState | undefined): Return
   return tailor;
 }
 
-/** Until the state is read: a line saying so, the paused card (a pause code on this read; the service pause allows it since v1-46), or the error with a way to read it again. */
+/** Until the state is read: a line saying so, or the error with a way to read it again. */
 function StateRead({
   locale,
   state,
-  jobId,
-}: Readonly<{ locale: Locale; state: ReturnType<typeof useTailoringState>; jobId: string }>): ReactElement {
-  if (pausedStateRead(state.error)) {
-    return (
-      <TailorStateCard locale={locale} card="paused" action={actionFor(locale, "paused", jobId, () => undefined)} />
-    );
-  }
+}: Readonly<{ locale: Locale; state: ReturnType<typeof useTailoringState> }>): ReactElement {
   if (!state.isError) {
     return (
       <p role="status" className="m-0 text-sm text-muted">
@@ -244,7 +232,7 @@ function TailorForJob({ locale, jobId }: Readonly<{ locale: Locale; jobId: strin
     return (
       <Page>
         <Header {...header} />
-        <StateRead locale={locale} state={state} jobId={jobId} />
+        <StateRead locale={locale} state={state} />
       </Page>
     );
   }

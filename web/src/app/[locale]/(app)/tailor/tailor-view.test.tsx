@@ -121,18 +121,19 @@ describe("the tailoring page", () => {
     expect(runs()).toBe(count);
   });
 
-  it("a paused 503 on the state read is the paused card, not a read error, and is not retried", async () => {
+  it("a 503 `paused` on the state read is an ordinary read error, retried like any 5xx", async () => {
     const paused = new ApiError(503, "paused", "paused", { error: { code: "paused", message: "paused" } });
     const read = vi.fn((path: string) =>
       path === "/v1/tailor" ? Promise.reject(paused) : Promise.reject(new Error()),
     );
     request.mockImplementation(read);
     renderPage("ok");
-    expect(await screen.findByText("AI features are paused")).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(read.mock.calls.filter((c) => c[0] === "/v1/tailor")).toHaveLength(1);
+    // Two retries (1 s, then 2 s) before the read error shows.
+    expect(await screen.findByRole("alert", undefined, { timeout: 6000 })).toBeTruthy();
+    expect(screen.queryByText("AI features are paused")).toBeNull();
+    expect(read.mock.calls.filter((c) => c[0] === "/v1/tailor")).toHaveLength(3);
     expect(runs()).toBe(0);
-  });
+  }, 10_000);
 
   it("an error's Try again is the only way it runs again", async () => {
     renderPage("error");

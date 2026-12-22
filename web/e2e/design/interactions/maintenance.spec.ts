@@ -48,6 +48,8 @@ test.describe("maintenance", () => {
       await page.getByRole("button", { name: /Account menu/ }).click();
       const menu = page.getByRole("menu", { name: "Account" });
       await expect(menu.getByRole("menuitem")).toHaveText(["Settings", "Privacy center", "Sign out"]);
+      // Any other text in the menu (a name line, say) fails this.
+      await expect(menu).toHaveText(/^\s*Settings\s*Privacy center\s*Sign out\s*$/);
       await expect(menu.getByText(/FAQ|@/)).toHaveCount(0);
       await expect(menu.getByRole("menuitem").first()).toHaveAttribute("href", "/en/settings");
     });

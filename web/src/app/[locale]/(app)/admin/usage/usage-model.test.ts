@@ -150,7 +150,11 @@ describe("funnel", () => {
   });
   it('draws no filled bar at 0 sign-ups, "Signed up" included', () => {
     const rows = funnelRows({ signed_up: 0, onboarded: 0, first_saved: 0, first_applied: 0, first_mcp: 0 });
-    expect(rows.map((r) => r.bar ?? 0)).toEqual([0, 0, 0, 0, 0]);
+    expect(rows.map((r) => r.bar)).toEqual([0, null, null, null, null]);
+  });
+  it("gives a hidden Signed up no bar", () => {
+    const rows = funnelRows({ signed_up: { lt: 5 }, onboarded: 3, first_saved: 2, first_applied: 1, first_mcp: 1 });
+    expect(rows.find((r) => r.key === "signed_up")?.bar).toBeNull();
   });
   it("stepShare needs two shown numbers and a non-zero whole", () => {
     expect(stepShare(1, 0)).toBeNull();

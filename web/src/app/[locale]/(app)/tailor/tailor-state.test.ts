@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@/lib/api-client";
-import { pausedStateRead, type TailoringState } from "@/lib/queries/tailor";
+import type { TailoringState } from "@/lib/queries/tailor";
 
 import { screenForError, screenForState, tailoringsLeft, tailorScreen } from "./tailor-state";
 
@@ -29,16 +29,6 @@ describe("screenForState", () => {
     const admin = { used: 40, resets_at: allowance.resets_at };
     expect(tailoringsLeft(admin)).toBeUndefined();
     expect(screenForState({ ...ready, allowance: admin })).toBe("ready");
-  });
-});
-
-describe("pausedStateRead", () => {
-  it("is the kill switch's 503 on the state read, and nothing else", () => {
-    expect(pausedStateRead(refusal(503, "service_paused"))).toBe(true);
-    expect(pausedStateRead(refusal(503, "paused"))).toBe(true);
-    expect(pausedStateRead(refusal(503, "unavailable"))).toBe(false);
-    expect(pausedStateRead(refusal(500, "internal"))).toBe(false);
-    expect(pausedStateRead(new TypeError("network"))).toBe(false);
   });
 });
 
