@@ -99,6 +99,18 @@ describe("Companies and sources, list", () => {
     expect(within(await rowOf("Acme Labs")).getAllByRole("cell")[5]?.textContent).toBe("61 / 148");
   });
 
+  it("v1-58: below 641 px the board id is under the company name, and the Board column is hidden on phones", async () => {
+    renderPage();
+    const headers = within(await table()).getAllByRole("columnheader");
+    expect(headers[2]?.className).toContain("max-[640px]:hidden");
+    const cells = within(await rowOf("Acme Labs")).getAllByRole("cell");
+    expect(cells[2]?.className).toContain("max-[640px]:hidden");
+    const line = cells[0]?.querySelector("span.min-\\[641px\\]\\:hidden");
+    expect(line?.textContent).toBe(cells[2]?.textContent);
+    expect(line?.textContent).toBeTruthy();
+    expect(line?.className).toContain("text-[12px]");
+  });
+
   it("marks a pending row, and the Export button's count says how many changes wait", async () => {
     renderPage();
     expect(within(await rowOf("Umbrella Corp")).getByText("Not in the data repo yet")).toBeTruthy();

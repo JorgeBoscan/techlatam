@@ -205,11 +205,12 @@ func newRig(t *testing.T, answers ...string) *rig {
 		},
 		Profiles: profile.NewService(pool, v, 30*24*time.Hour, 24*time.Hour).
 			WithVocabulary(productionLikeVocabulary(t, v)),
-		Policy:    policy,
-		Contents:  store.New(pool),
-		Validator: v,
-		Now:       func() time.Time { return r.now },
-		Total:     25 * time.Second,
+		Policy:     policy,
+		Contents:   store.New(pool),
+		Validator:  v,
+		Vocabulary: productionLikeVocabulary(t, v),
+		Now:        func() time.Time { return r.now },
+		Total:      25 * time.Second,
 	}
 
 	return r
@@ -505,6 +506,115 @@ func TestReadCV_ValuesOutsideTheTaxonomyAreDroppedNotRefused(t *testing.T) {
 
 	if families != `["engineering"]` || seniority != "" {
 		t.Errorf("stored %s %q, want [\"engineering\"] and no seniority", families, seniority)
+	}
+}
+
+// fixedVocabulary is a Vocabulary that answers with the given lists, the way the active settings set does.
+func fixedVocabulary(families, levels []string) profile.Vocabulary {
+	return func(context.Context) ([]string, []string, error) { return families, levels, nil }
+}
+
+// readSystem reads the fixture CV with the given vocabulary and returns the one model request.
+func readSystem(t *testing.T, vocab profile.Vocabulary) airun.CompletionRequest {
+	t.Helper()
+
+	r := newRig(t, echoAnswer())
+	r.svc.Vocabulary = vocab
+
+	if code, body := r.read(false, "cv_fixture.txt", fixture(t, "cv_fixture.txt")); code != http.StatusOK {
+		t.Fatalf("status %d: %v", code, body)
+	}
+
+	if len(r.llm.reqs) != 1 {
+		t.Fatalf("%d model calls, want 1", len(r.llm.reqs))
+	}
+
+	return r.llm.reqs[0]
+}
+
+// v1-58: the allowed role families and seniority levels of the active set go into the system instructions, never into
+// the user turn that carries the CV.
+func TestReadCV_SystemPromptListsTheAllowedValues(t *testing.T) {
+	req := readSystem(t, fixedVocabulary([]string{"backend", "data"}, []string{"junior", "senior"}))
+
+	wants := []string{"Allowed role families: backend, data.", "Allowed seniority levels: junior, senior."}
+	for _, want := range wants {
+		if !strings.Contains(req.System, want) {
+			t.Errorf("system prompt lacks %q", want)
+		}
+	}
+
+	if strings.Contains(req.User, "Allowed") || strings.Contains(req.User, "backend, data") {
+		t.Error("the allowed lists must never reach the user turn that holds the CV")
+	}
+}
+
+// An empty list leaves no dangling label; with both empty the prompt is the embedded text unchanged.
+func TestReadCV_AnEmptyListLeavesNoAllowedLine(t *testing.T) {
+	families := readSystem(t, fixedVocabulary(nil, []string{"junior", "senior"}))
+	if strings.Contains(families.System, "Allowed role families") ||
+		!strings.Contains(families.System, "Allowed seniority levels: junior, senior.") {
+		t.Errorf("no families: %q", families.System)
+	}
+
+	levels := readSystem(t, fixedVocabulary([]string{"backend"}, nil))
+	if strings.Contains(levels.System, "Allowed seniority levels") ||
+		!strings.Contains(levels.System, "Allowed role families: backend.") {
+		t.Errorf("no levels: %q", levels.System)
+	}
+
+	none := readSystem(t, fixedVocabulary(nil, nil))
+	if none.System != systemPrompt || strings.Contains(none.System, "Allowed") {
+		t.Error("with no list the system prompt must be the embedded text, with no Allowed line")
+	}
+}
+
+// With no Vocabulary configured the system prompt is the embedded text exactly.
+func TestReadCV_NilVocabularyLeavesTheEmbeddedPrompt(t *testing.T) {
+	req := readSystem(t, nil)
+	if req.System != systemPrompt || strings.Contains(req.System, "Allowed") {
+		t.Error("with a nil Vocabulary the system prompt must be the embedded text, with no Allowed text")
+	}
+}
+
+// The instructions suggest no seniority outside the vocabulary (v1-58: "manager", "director" were never levels).
+func TestReadCV_SystemPromptSuggestsNoNonLevel(t *testing.T) {
+	req := readSystem(t, productionLikeVocabulary(t, mustValidator(t)))
+
+	low := strings.ToLower(req.System)
+	for _, bad := range []string{"manager", "director"} {
+		if strings.Contains(low, bad) {
+			t.Errorf("system prompt names %q", bad)
+		}
+	}
+}
+
+func mustValidator(t *testing.T) *schema.Validator {
+	t.Helper()
+
+	v, err := schema.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return v
+}
+
+// A vocabulary that cannot be loaded refuses the read before any model call: nothing is charged or saved, and the
+// profile write would have failed on the same lookup.
+func TestReadCV_AVocabularyErrorRefusesBeforeTheModel(t *testing.T) {
+	r := newRig(t, echoAnswer())
+	r.svc.Vocabulary = func(context.Context) ([]string, []string, error) {
+		return nil, nil, errors.New("no active set")
+	}
+
+	code, body := r.read(false, "cv_fixture.txt", fixture(t, "cv_fixture.txt"))
+	if code != http.StatusServiceUnavailable || errCode(body) != "unavailable" {
+		t.Fatalf("status %d %v, want the unavailable answer", code, body)
+	}
+
+	if len(r.llm.reqs) != 0 || len(r.ledger.entries) != 0 || r.count("profiles") != 0 {
+		t.Error("a refused read must make no model call, charge nothing and save nothing")
 	}
 }
 

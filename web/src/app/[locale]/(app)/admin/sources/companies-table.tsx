@@ -92,6 +92,9 @@ function ActionCell({
   );
 }
 
+/** v1-58: below 641 px the Board id moves under the company name (the table did not fit Status in 390 px). */
+const BOARD_PHONE_HIDDEN = "max-[640px]:hidden";
+
 function CompanyRow({
   locale,
   c,
@@ -111,6 +114,8 @@ function CompanyRow({
         {c.pending ? (
           <span className="block text-[12px] text-muted">{t(locale, "admin", "companies.pendingRow")}</span>
         ) : null}
+        {/* v1-58: below 641 px the Board column is hidden and its id sits here, in the pending line's muted 12 px. */}
+        <span className="block text-[12px] text-muted [overflow-wrap:anywhere] min-[641px]:hidden">{c.board}</span>
         {error ? (
           <p
             id={`err-${rowKey(c)}`}
@@ -124,7 +129,9 @@ function CompanyRow({
       </td>
       <td className={TD}>{sourceName(c.source)}</td>
       {/* At 1440 the Board id may wrap sooner (80 px): a Last OK date with wide digits ("Dec 20, 2026, 12:32 AM") no longer pushes the table 1 px past its card. */}
-      <td className={`${TD} min-w-24 min-[1200px]:min-w-20 [overflow-wrap:anywhere]`}>{c.board}</td>
+      <td className={`${TD} ${BOARD_PHONE_HIDDEN} min-w-24 min-[1200px]:min-w-20 [overflow-wrap:anywhere]`}>
+        {c.board}
+      </td>
       <td className={TD}>
         <StatusCell locale={locale} c={c} />
       </td>
@@ -180,7 +187,11 @@ export function CompaniesTable({
             <thead>
               <tr className="text-left text-[13px] text-muted">
                 {COLUMNS.map((column) => (
-                  <th key={column} scope="col" className={`${TH} whitespace-nowrap`}>
+                  <th
+                    key={column}
+                    scope="col"
+                    className={`${TH} whitespace-nowrap ${column === "board" ? BOARD_PHONE_HIDDEN : ""}`}
+                  >
                     {t(locale, "admin", `companies.table.${column}`)}
                   </th>
                 ))}

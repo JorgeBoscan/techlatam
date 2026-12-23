@@ -20,8 +20,10 @@ func init() {
 			Policy:    limitsPolicy(base.Config), // an admin has no CV cooldown (ARCHITECTURE §16, FR-008)
 			Contents:  base.Queries,
 			Validator: base.Validator,
-			Now:       time.Now,
-			Total:     budget,
+			// The same lists the profile write checks against, told to the model in the system instructions (v1-58).
+			Vocabulary: base.Vocabulary,
+			Now:        time.Now,
+			Total:      budget,
 		}, nil
 	}
 }

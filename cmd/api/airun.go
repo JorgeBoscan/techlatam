@@ -52,6 +52,9 @@ type Base struct {
 	Profiles  *profile.Service
 	Jobs      *jobs.Service
 	Settings  *settings.Store
+	// Vocabulary is the active settings set's role families and seniority levels: what the profile write checks against
+	// and what the CV read tells the model (v1-58).
+	Vocabulary profile.Vocabulary
 }
 
 // cvLimited gives the profile routes the caller's CV cooldown from the limits policy: an admin has none.
@@ -147,8 +150,18 @@ func newBase(cfg *config.Config, pool *pgxpool.Pool) (Base, error) {
 	).WithVocabulary(scoring.Vocabulary) // role families and seniority come from the active set (v1-46)
 
 	return Base{
-		Config: cfg, Pool: pool, Queries: store.New(pool), Validator: validator, Profiles: profiles,
-		Jobs: jobs.NewService(store.New(pool), profiles, ranker), Settings: settingsStore,
+		Config:    cfg,
+		Pool:      pool,
+		Queries:   store.New(pool),
+		Validator: validator,
+		Profiles:  profiles,
+		Jobs: jobs.NewService(
+			store.New(pool),
+			profiles,
+			ranker,
+		),
+		Settings:   settingsStore,
+		Vocabulary: scoring.Vocabulary,
 	}, nil
 }
 

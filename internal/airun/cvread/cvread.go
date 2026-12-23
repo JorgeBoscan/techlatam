@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"mime/multipart"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -65,7 +66,11 @@ type Service struct {
 	Policy    limits.Policy // the CV cooldown of each caller (ARCHITECTURE §16)
 	Contents  Contents
 	Validator *schema.Validator
-	Now       func() time.Time
+	// Vocabulary gives the role-family keys and seniority levels of the active settings set, the lists the profile
+	// write checks against (v1-58). They go into the system instructions only, never into the user turn that holds
+	// the CV text; an empty list is left out. An error refuses the read before any model call. Nil: no lists.
+	Vocabulary profile.Vocabulary
+	Now        func() time.Time
 	// Total is the time the whole reading, retry included, may take (httpapi.CVTimeouts, from the api function's
 	// timeout); a retry starts only if MinRetry is left. A zero Total refuses every read: there is no default in code.
 	Total, MinRetry time.Duration
@@ -100,7 +105,14 @@ func (s *Service) ReadAIRunCV(
 		return respond(http.StatusUnsupportedMediaType, "unreadable_cv", "No text could be read.", nil), nil
 	}
 
-	res, bad := s.ask(ctx, user, text)
+	system, err := s.systemFor(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "cv read: the allowed values could not be loaded")
+
+		return refused("unavailable", nil), nil
+	}
+
+	res, bad := s.ask(ctx, user, system, text)
 	if bad != nil {
 		return bad, nil
 	}
@@ -223,7 +235,9 @@ func (s *Service) cooldownEnds(ctx context.Context, user airun.User) (next time.
 
 // ask calls the model, validating its answer, and retries once while enough time is left. Every attempt is recorded in
 // the ledger. A failure here uses no run: the ledger rows carry succeeded=false.
-func (s *Service) ask(ctx context.Context, user airun.User, text string) (result, httpapi.ReadAIRunCVResponseObject) {
+func (s *Service) ask(
+	ctx context.Context, user airun.User, system, text string,
+) (result, httpapi.ReadAIRunCVResponseObject) {
 	total, minRetry := s.Total, s.MinRetry
 	if total <= 0 {
 		slog.ErrorContext(ctx, "cv read: no time budget is configured")
@@ -244,7 +258,7 @@ func (s *Service) ask(ctx context.Context, user airun.User, text string) (result
 			break
 		}
 
-		res, err := s.attempt(ctx, user, text, remaining)
+		res, err := s.attempt(ctx, user, system, text, remaining)
 		if err == nil {
 			return res, nil
 		}
@@ -261,6 +275,34 @@ func (s *Service) ask(ctx context.Context, user airun.User, text string) (result
 	slog.WarnContext(ctx, "cv read: no usable model answer", "class", class, "detail", detail)
 
 	return result{}, refused("unavailable", nil)
+}
+
+// systemFor is the embedded instructions plus one "Allowed …" line for each non-empty list of the active settings
+// set's vocabulary. The lists are our own curated data and go here only, never into the user turn that holds the CV.
+func (s *Service) systemFor(ctx context.Context) (string, error) {
+	if s.Vocabulary == nil {
+		return systemPrompt, nil
+	}
+
+	families, levels, err := s.Vocabulary(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	var b strings.Builder
+
+	b.WriteString(systemPrompt)
+
+	for _, l := range []struct {
+		label string
+		items []string
+	}{{"Allowed role families: ", families}, {"Allowed seniority levels: ", levels}} {
+		if len(l.items) > 0 {
+			b.WriteString("\n" + l.label + strings.Join(l.items, ", ") + ".\n")
+		}
+	}
+
+	return b.String(), nil
 }
 
 // failureClass says why a model call gave no usable answer, never what it said: the provider adapter's own class (an
@@ -292,11 +334,13 @@ func schemaDetail(err error) string {
 }
 
 // attempt is one model call, recorded whether or not its answer is usable.
-func (s *Service) attempt(ctx context.Context, user airun.User, text string, timeout time.Duration) (result, error) {
+func (s *Service) attempt(
+	ctx context.Context, user airun.User, system, text string, timeout time.Duration,
+) (result, error) {
 	model := s.Shared.Model()
 
 	out, err := s.Shared.LLM.Complete(ctx, airun.CompletionRequest{
-		Model: model.ID, Hosts: model.Hosts, System: systemPrompt, Schema: answerSchema,
+		Model: model.ID, Hosts: model.Hosts, System: system, Schema: answerSchema,
 		User: "<cv>\n" + cvTag.ReplaceAllString(text, " ") + "\n</cv>", Timeout: timeout,
 		ReasoningEffort: model.CVReadReasoningEffort,
 	})

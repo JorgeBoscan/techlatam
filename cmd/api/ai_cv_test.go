@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -18,7 +19,13 @@ func TestCVPartHookIsSetWithTheLimitsPolicy(t *testing.T) {
 	}
 
 	cfg := &config.Config{ProfileCVCooldownDays: 30, ProfileCorrectionWindowHours: 24}
-	base := Base{Config: cfg, Profiles: profile.NewService(nil, nil, 30*24*time.Hour, time.Hour)}
+	base := Base{
+		Config:   cfg,
+		Profiles: profile.NewService(nil, nil, 30*24*time.Hour, time.Hour),
+		Vocabulary: func(context.Context) ([]string, []string, error) {
+			return []string{"backend"}, []string{"senior"}, nil
+		},
+	}
 
 	part, err := newCVPart(base, airun.Shared{})
 	if err != nil {
@@ -32,6 +39,11 @@ func TestCVPartHookIsSetWithTheLimitsPolicy(t *testing.T) {
 
 	if svc.Profiles != cvread.Profiles(base.Profiles) {
 		t.Error("the CV is saved through the configured profile service")
+	}
+
+	if families, levels, err := svc.Vocabulary(context.Background()); err != nil ||
+		len(families) != 1 || len(levels) != 1 {
+		t.Error("the CV read is told the allowed values of the base's vocabulary")
 	}
 
 	if got := svc.Policy.For(false).CVCooldown; got != 30*24*time.Hour {

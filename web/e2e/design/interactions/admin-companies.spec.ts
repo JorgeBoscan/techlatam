@@ -169,10 +169,12 @@ test.describe("admin companies", () => {
     await expect(page.getByText("Active companies")).toBeVisible();
     await expect(page.getByText("waiting for review")).toBeVisible();
     await expect(page.getByText("2+ runs in a row")).toBeVisible();
+    // v1-58: below 641 px the Board column is hidden (its id sits under the name), so a phone has one column fewer.
+    const phone = (page.viewportSize()?.width ?? 0) <= 640;
     await expect(companies(page).getByRole("columnheader")).toHaveText([
       "Company",
       "Source",
-      "Board",
+      ...(phone ? [] : ["Board"]),
       "Status",
       "Last OK",
       "LATAM / total jobs",

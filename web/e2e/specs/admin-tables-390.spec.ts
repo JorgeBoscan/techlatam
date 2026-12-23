@@ -146,3 +146,44 @@ for (const [target, metrics] of [
     }
   });
 }
+
+// v1-58 FR-001, FR-002: the Companies table (Admin → Sources) at 390 px. The Board column is hidden below 641 px and the
+// board id sits under the company's name, so every Status chip is whole in the card's first view. Departs from
+// AdminCompanies.dc.html at 390 (approved by the maintainer 2026-12-23).
+const COMPANIES: Target = {
+  path: "/en/admin/sources",
+  table: 'table[aria-label="Companies"]',
+  statusColumn: 4,
+  lastRunColumn: 5,
+};
+test("/en/admin/sources Companies at 390: Status is whole in the card's first view, the board id is under the name", async ({
+  page,
+}, testInfo) => {
+  skipWhen(testInfo.project.name !== "phone", "this is the 390 px check");
+  await openAdmin(page, COMPANIES.path, COMPANIES.table);
+  const m = await measure(page, COMPANIES);
+  expect(m.header.right, "the Status header ends inside the card's first view").toBeLessThanOrEqual(
+    m.scroll.right + 0.5,
+  );
+  expect(m.chips.length, "chips were measured").toBeGreaterThan(0);
+  for (const chip of m.chips) expect(chip.right, `${chip.text} chip`).toBeLessThanOrEqual(m.scroll.right + 0.5);
+  const rows = await page.evaluate((selector) => {
+    const table = document.querySelector(selector);
+    if (!table) throw new Error("the table not found");
+    return [...table.querySelectorAll("tbody tr")].map((tr) => {
+      const [name, , board] = [...tr.querySelectorAll("td")];
+      const line = [...(name?.querySelectorAll("span") ?? [])].find((s) => s.textContent === board?.textContent);
+      return {
+        board: board?.textContent ?? "",
+        boardCellShown: board?.checkVisibility() ?? true,
+        shown: line?.checkVisibility(),
+      };
+    });
+  }, COMPANIES.table);
+  expect(rows.length, "rows were measured").toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row.boardCellShown, "the Board column is hidden").toBe(false);
+    expect(row.shown, `${row.board}: its id is shown under the name`).toBe(true);
+  }
+  await expectNoHorizontalPageScroll(page);
+});
