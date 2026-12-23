@@ -13,6 +13,7 @@ import {
 import {
   ADVERSARIAL_TEXT_JOB_ID,
   at,
+  EUR_SALARY_JOB_ID,
   jobRecords,
   LONG_TITLE_JOB_ID,
   NO_SUMMARY_NO_ANALYSIS_JOB_ID,
@@ -463,5 +464,47 @@ describe("the admin sources routes", () => {
       window.localStorage.removeItem("tl.e2eRerunFail");
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("min_salary is yearly USD and getJob converts (v1-59)", () => {
+  interface Listed {
+    total: number;
+    jobs: { salary?: { min?: number } }[];
+  }
+  interface Detail {
+    salary?: { converted?: { currency: string; min?: number; max?: number; rate_date: string } | null };
+  }
+  const list = (min_salary: number) =>
+    mockTransport.request("/v1/jobs", "get", { params: { query: { min_salary, limit: 100 } } }) as Promise<Listed>;
+  const detail = (id: string) =>
+    mockTransport.request("/v1/jobs/{id}", "get", { params: { path: { id } } }) as Promise<Detail>;
+
+  it("filters on 12 times the fixtures' monthly figure", async () => {
+    const all = await list(1);
+    // 36,000 a year is 3,000 a month: some fixtures pass, some do not (read as monthly it would leave none).
+    const some = await list(36000);
+    expect(some.total).toBeGreaterThan(0);
+    expect(some.total).toBeLessThan(all.total);
+    for (const job of some.jobs) expect((job.salary?.min ?? 0) * 12).toBeGreaterThanOrEqual(36000 * 0.9);
+  });
+
+  it("returns salary.converted on getJob only when the job's currency differs from the profile minimum's", async () => {
+    const eur = await detail(EUR_SALARY_JOB_ID); // the profile minimum is in USD
+    expect(eur.salary?.converted).toMatchObject({ currency: "USD", rate_date: "2026-12-22" });
+    expect(eur.salary?.converted?.min).toBeGreaterThan(0);
+
+    const same = await detail(jobRecords[9]?.job.id ?? "");
+    expect(same.salary?.converted ?? null).toBeNull();
+
+    await mockTransport.request("/v1/me/preferences", "put", {
+      body: { min_salary: { amount: 15000, currency: "BRL" } },
+    });
+    expect((await detail(jobRecords[9]?.job.id ?? "")).salary?.converted).toMatchObject({ currency: "BRL" });
+  });
+
+  it("never puts converted on a list item", async () => {
+    const listed = await list(1);
+    expect(JSON.stringify(listed.jobs)).not.toContain("converted");
   });
 });

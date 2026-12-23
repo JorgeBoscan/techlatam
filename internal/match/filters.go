@@ -75,16 +75,25 @@ func hasExcludedKeyword(p Profile, txt text) bool {
 // compareSalary compares the profile's minimum with the job's published pay
 // in yearly terms: yes (the job pays at least the minimum), near (the range
 // reaches it), no (the best the job pays is below it) or unknown (nothing to
-// compare: no minimum, no pay, another currency, an unknown or different
-// basis, a period without a factor). gross and net are never converted.
+// compare: no minimum, no pay, a different basis, a period without a factor, or
+// a currency pair the stored exchange rates cannot convert). gross and net are
+// never converted.
 func (c *Config) compareSalary(p Profile, j Job) string {
 	minimum, pay := p.MinSalary, j.Features.Salary
-	if minimum == nil || !sameKnown(minimum.Currency, pay.Currency) || !sameKnown(minimum.Basis, pay.Basis) {
+	if minimum == nil || !sameKnown(minimum.Basis, pay.Basis) {
 		return StateUnknown
 	}
 
 	wanted, okWanted := c.yearly(minimum.Amount, minimum.Period)
 	low, high, okPay := c.YearlyRange(pay)
+
+	if !sameKnown(minimum.Currency, pay.Currency) {
+		var okLow, okHigh bool
+
+		low, okLow = c.Rates.Convert(low, pay.Currency, minimum.Currency)
+		high, okHigh = c.Rates.Convert(high, pay.Currency, minimum.Currency)
+		okPay = okPay && okLow && okHigh
+	}
 
 	switch {
 	case !okWanted || !okPay:
@@ -96,6 +105,21 @@ func (c *Config) compareSalary(p Profile, j Job) string {
 	}
 
 	return StateNear
+}
+
+// YearlyHighUSD is the best the job pays in a year, in US dollars. ok is false when nothing is published, a period has
+// no factor, or the job's currency has no current rate; a job paid in USD needs no rate.
+func (c *Config) YearlyHighUSD(pay parse.Salary) (float64, bool) {
+	_, high, ok := c.YearlyRange(pay)
+	if !ok {
+		return 0, false
+	}
+
+	if normalize(pay.Currency) == "usd" {
+		return high, true
+	}
+
+	return c.Rates.Convert(high, pay.Currency, "USD")
 }
 
 // YearlyRange is the job's published pay as a yearly low and high, with the

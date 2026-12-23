@@ -2,6 +2,8 @@ import type { JobListFilters } from "@/lib/queries/keys";
 
 import type { TodayState } from "./types";
 
+const MONTHS_PER_YEAR = 12;
+
 /**
  * The only computed field: "only jobs that publish a salary" has no
  * parameter of its own on the contract (`listJobs`'s query only has
@@ -12,10 +14,12 @@ import type { TodayState } from "./types";
  * recorded here and in this WP's handover note.
  */
 function effectiveMinSalary(filters: TodayState["filters"]): number | undefined {
+  // The user types USD a month; the contract's `min_salary` is USD a year (2.0.0).
+  const yearly = filters.minSalary === undefined ? undefined : filters.minSalary * MONTHS_PER_YEAR;
   if (filters.onlySalaried) {
-    return Math.max(1, filters.minSalary ?? 0);
+    return Math.max(1, yearly ?? 0);
   }
-  return filters.minSalary;
+  return yearly;
 }
 
 /**

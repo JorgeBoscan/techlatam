@@ -196,5 +196,45 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
       expect(within(container).queryByText("Terraform")).toBeNull();
       expect(within(container).queryByText(/full.time/i)).toBeNull();
     });
+
+    describe("the converted line (v1-59: maintainer-approved 2026-12-23, no render shows it)", () => {
+      const converted = (extra: object = {}): Job => ({
+        ...FULL,
+        salary: {
+          ...SALARY,
+          basis: "gross",
+          converted: { currency: "BRL", min: 16500, max: 22000, period: "month", rate_date: "2026-12-22", ...extra },
+        },
+      });
+      /** The salary row's value; its label is the third row's ("Location", "Work mode", then the salary). */
+      const line = (job: Job, locale: "en" | "es" | "pt" = "en"): string => rows(job, locale)[2]?.split("|")[1] ?? "";
+
+      it("adds one muted line under the published salary, in the same row", () => {
+        const { container } = render(<JobFactRows job={converted()} locale="en" />);
+        const note = screen.getByText("≈ BRL 16,500–22,000 per month · ECB rate of Dec 22, 2026");
+        expect(note.className).toContain("text-muted");
+        expect(note.closest("div")).toBe(screen.getByText("Salary").parentElement);
+        expect(container.textContent).toContain("USD 3,000–4,000/mo · gross (as published)");
+      });
+
+      it("shows one number for a single bound, and no period words for an unknown period", () => {
+        expect(line(converted({ max: undefined }))).toContain("≈ BRL 16,500 per month · ECB rate of Dec 22, 2026");
+        expect(line(converted({ min: null, max: 22000 }))).toContain("≈ BRL 22,000 per month");
+        expect(line(converted({ period: "unknown" }))).toContain("≈ BRL 16,500–22,000 · ECB rate of");
+      });
+
+      it("is in the page locale, numbers and date included", () => {
+        expect(line(converted(), "es")).toContain("≈ BRL 16.500–22.000 al mes · tipo de cambio del BCE del");
+        expect(line(converted(), "pt")).toContain("≈ BRL 16.500–22.000 por mês · taxa do BCE de");
+      });
+
+      it("is absent without `converted`, with a null one, or when the job has no salary", () => {
+        const withoutSalary: Job = { ...FULL };
+        delete withoutSalary.salary;
+        expect(line(FULL)).not.toContain("≈");
+        expect(line({ ...FULL, salary: { ...SALARY, converted: null } })).not.toContain("≈");
+        expect(rows(withoutSalary).join("\n")).not.toContain("≈");
+      });
+    });
   });
 });

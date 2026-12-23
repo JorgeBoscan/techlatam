@@ -121,6 +121,17 @@
       "basis": {
         "gross": "bruto (según la oferta)",
         "net": "neto (según la oferta)"
+      },
+      "converted": {
+        "line": "≈ {currency} {amount} · tipo de cambio del BCE del {date}",
+        "linePeriod": "≈ {currency} {amount} {period} · tipo de cambio del BCE del {date}",
+        "period": {
+          "year": "al año",
+          "month": "al mes",
+          "week": "por semana",
+          "day": "por día",
+          "hour": "por hora"
+        }
       }
     },
     "eligibilityIn": {

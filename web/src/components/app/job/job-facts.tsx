@@ -100,6 +100,25 @@ function salaryRow(job: Job, locale: Locale): string | undefined {
   return `${text} · ${suffix}`;
 }
 
+/**
+ * The muted line under the published salary: "≈ BRL 16,500–22,000 per month · ECB rate of Dec 22, 2026" (no render shows
+ * it; maintainer 2026-12-23). One bound shows one number; an unknown period names none.
+ */
+function convertedNote(salary: Salary | undefined, locale: Locale): string | undefined {
+  const converted = salary?.converted;
+  if (!converted) return undefined;
+  const bounds = [bound(locale, converted.min), bound(locale, converted.max)].filter(Boolean);
+  if (bounds.length === 0) return undefined;
+  const params = {
+    currency: converted.currency,
+    amount: [...new Set(bounds)].join("–"),
+    date: formatDate(locale, new Date(converted.rate_date), { dateStyle: "medium", timeZone: "UTC" }),
+  };
+  if (converted.period === "unknown") return t(locale, "job", "facts.salary.converted.line", params);
+  const period = t(locale, "job", `facts.salary.converted.period.${converted.period}`);
+  return t(locale, "job", "facts.salary.converted.linePeriod", { ...params, period });
+}
+
 /** "Contractor through an employer of record · paid in USD": only the parts the posting states, no guessed engagement. */
 function hiringRow(model: HiringModel | undefined, locale: Locale): string | undefined {
   if (!model) return undefined;
@@ -139,18 +158,29 @@ function postedRow(job: Job, locale: Locale): string | undefined {
     : undefined;
 }
 
+interface FactRow {
+  label: string;
+  value: string;
+  /** A muted second line under the value, in the same row. */
+  note?: string | undefined;
+}
+
 /** The rows JobDetail.dc.html draws, in its order; a row whose value is unknown is left out. */
-function factRows(job: Job, locale: Locale): { label: string; value: string }[] {
+function factRows(job: Job, locale: Locale): FactRow[] {
   return [
     { label: t(locale, "job", "facts.rows.location"), value: job.location },
     { label: t(locale, "job", "facts.rows.workMode"), value: modeLabel(job, locale) },
-    { label: t(locale, "job", "facts.rows.salary"), value: salaryRow(job, locale) },
+    {
+      label: t(locale, "job", "facts.rows.salary"),
+      value: salaryRow(job, locale),
+      note: convertedNote(job.salary, locale),
+    },
     { label: t(locale, "job", "facts.rows.hiringModel"), value: hiringRow(job.hiring_model, locale) },
     { label: t(locale, "job", "facts.rows.languages"), value: languagesRow(job.languages, locale) },
     { label: t(locale, "job", "facts.rows.seniority"), value: seniorityRow(job, locale) },
     { label: t(locale, "job", "facts.rows.skills"), value: job.skills_required?.join(", ") },
     { label: t(locale, "job", "facts.rows.posted"), value: postedRow(job, locale) },
-  ].filter((row): row is { label: string; value: string } => Boolean(row.value));
+  ].filter((row): row is FactRow => Boolean(row.value));
 }
 
 /** The "From the posting" facts list (JobDetail.dc.html): label 170 px muted, value beside it, a rule under each row. */
@@ -162,7 +192,10 @@ export function JobFactRows({ job, locale }: { readonly job: Job; readonly local
       {rows.map((row) => (
         <div key={row.label} className={ROW}>
           <span className="shrink-0 basis-[110px] text-muted min-[421px]:basis-[170px]">{row.label}</span>
-          <span className="min-w-0 flex-auto wrap-anywhere first-letter:uppercase">{row.value}</span>
+          <span className="min-w-0 flex-auto wrap-anywhere first-letter:uppercase">
+            {row.value}
+            {row.note && <span className="block text-muted">{row.note}</span>}
+          </span>
         </div>
       ))}
     </div>

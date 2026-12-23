@@ -938,3 +938,74 @@ func TestJobs_RoleFamilyFilter(t *testing.T) {
 		}
 	}
 }
+
+// v1-59: getJob carries the converted salary (the minimum's currency, the ECB rate date); a list item never does.
+func TestJobs_ConvertedSalaryIsOnGetJobOnly(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	low, high := 3000.0, 4000.0
+	id := f.seedFeatures("Senior Backend Engineer", "Go", nil, parse.Features{
+		WorkMode: parse.Field{Value: "remote"}, Seniority: parse.Field{Value: "senior"},
+		Salary: parse.Salary{Min: &low, Max: &high, Currency: "USD", Period: "month", Basis: "gross"},
+	})
+
+	for code, rate := range map[string]float64{"USD": 1, "BRL": 5} {
+		if _, err := f.pool.Exec(
+			context.Background(),
+			"INSERT INTO fx_rates (date, currency, usd_rate) VALUES ((now() at time zone 'utc')::date, $1, $2)",
+			code,
+			rate,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	f.saveProfile()
+
+	type salaryBody struct {
+		Salary *struct {
+			Converted *struct {
+				Currency string   `json:"currency"`
+				Min      *float64 `json:"min"`
+				Max      *float64 `json:"max"`
+				Period   string   `json:"period"`
+				RateDate string   `json:"rate_date"`
+			} `json:"converted"`
+		} `json:"salary"`
+	}
+
+	get := func() salaryBody {
+		var b salaryBody
+		if err := json.Unmarshal(
+			f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs/"+id.String(), "").Body.Bytes(),
+			&b,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		return b
+	}
+
+	if b := get(); b.Salary == nil || b.Salary.Converted != nil {
+		t.Errorf("converted without a minimum salary: %+v", b.Salary)
+	}
+
+	f.mustSend(http.StatusOK, http.MethodPut, "/v1/me/preferences", `{"min_salary":{"amount":15000,"currency":"BRL"}}`)
+
+	c := get().Salary.Converted
+	if c == nil || c.Currency != "BRL" || *c.Min != 15000 || *c.Max != 20000 || c.Period != "month" ||
+		c.RateDate != time.Now().UTC().Format(time.DateOnly) {
+		t.Fatalf("converted = %+v, want BRL 15000-20000 per month at today's rate date", c)
+	}
+
+	if body := f.mustSend(
+		http.StatusOK,
+		http.MethodGet,
+		"/v1/jobs",
+		"",
+	).Body.String(); strings.Contains(
+		body,
+		"converted",
+	) {
+		t.Errorf("a list item carries a converted salary: %s", body)
+	}
+}

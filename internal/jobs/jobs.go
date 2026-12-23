@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/JorgeBoscan/techlatam/internal/fx"
 	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
@@ -86,7 +88,7 @@ type Query struct {
 	// match.Rank differ: unknown eligibility excludes from the feed for a user with a country; v0-33.)
 	WorkModes, Seniorities []string
 	RoleFamilies           []string
-	MinSalary              *int // yearly, in the job's own currency
+	MinSalary              *int // yearly, in USD (2.0.0), converted with the latest ECB rates; no pay or no rate: kept
 	Q                      string
 	Status                 string // new, saved or all ("" = all)
 	// ApplicationStatuses keeps only jobs whose stored status is listed; listing discarded returns discarded jobs.
@@ -120,6 +122,17 @@ type Item struct {
 	Questions []Question
 	// ReportedAt is when the user reported the job (F14), nil when they have not; only Get fills it.
 	ReportedAt *time.Time
+	// Converted is the job's published pay in the currency of the user's minimum salary, with the rate date; only Get
+	// fills it, and only when both currencies have a current rate. Computed per request, never stored.
+	Converted *Converted
+}
+
+// Converted is a published salary range in another currency, rounded to whole units, in the job's own period.
+type Converted struct {
+	Currency string
+	Min, Max *float64
+	Period   string
+	RateDate time.Time
 }
 
 // Question is one application question of a posting: plain text, at most MaxQuestionRunes, and whether the
@@ -150,6 +163,7 @@ type Service struct {
 	q        *store.Queries
 	profiles ProfileReader
 	scoring  ScoringSource
+	now      func() time.Time // a test moves it; the exchange rates' age is read against it
 }
 
 // ScoringSource returns the scoring configuration for a request: (*settings.Scoring).Config reads it from
@@ -163,7 +177,7 @@ type ranked struct {
 	postedAt    time.Time
 	hasUserRow  bool
 	added       bool    // one of the user's own added jobs (F18): never dropped by the feed's filters
-	salaryYear  float64 // yearly maximum, unknownSalaryKey when unknown
+	salaryYear  float64 // yearly maximum in USD, unknownSalaryKey when unknown (no pay, or no rate)
 	salaryKnown bool
 }
 
@@ -182,7 +196,7 @@ type cursor struct {
 
 // NewService builds a Service.
 func NewService(q *store.Queries, profiles ProfileReader, scoring ScoringSource) *Service {
-	return &Service{q: q, profiles: profiles, scoring: scoring}
+	return &Service{q: q, profiles: profiles, scoring: scoring, now: time.Now}
 }
 
 // FixedScoring is a ScoringSource that always returns cfg.
@@ -316,6 +330,7 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, jobID uuid.UUID, lo
 		return Item{}, fmt.Errorf("jobs: stored data of job %s is unreadable", jobID)
 	}
 
+	r.item.Converted = converted(cfg, prof, r.features.Salary)
 	r.item.Questions = decodeQuestions(extras.questions)
 	if extras.reportedAt.Valid {
 		r.item.ReportedAt = &extras.reportedAt.Time
@@ -361,6 +376,8 @@ func (s *Service) loadProfileAndConfig(
 		return match.Profile{}, nil, profile.Document{}, fmt.Errorf("%w: %w", ErrScoringUnavailable, err)
 	}
 
+	cfg = s.withRates(ctx, cfg)
+
 	prof := MatchProfile(res.Profile)
 	prof.Locale = locale
 
@@ -373,6 +390,58 @@ func (s *Service) loadProfileAndConfig(
 	}
 
 	return prof, cfg, res.Profile, nil
+}
+
+// withRates returns the scoring data with the stored exchange rates of this request. The shared Config is never
+// changed: a shallow copy carries them. With no usable rates (none stored, too old, or no fx_max_age_days in the
+// data) it returns cfg itself, so every cross-currency comparison stays unknown.
+func (s *Service) withRates(ctx context.Context, cfg *match.Config) *match.Config {
+	maxAge := 0
+	if cfg.Params.FxMaxAgeDays != nil {
+		maxAge = *cfg.Params.FxMaxAgeDays
+	}
+
+	rates, ok := fx.LoadRates(ctx, s.q, s.now(), maxAge)
+	if !ok {
+		return cfg
+	}
+
+	withRates := *cfg
+	withRates.Rates = rates
+
+	return &withRates
+}
+
+// converted is the job's published range in the currency of the profile's minimum salary. It is nil unless the user
+// has a minimum, the job publishes pay, the currencies differ and the current rates convert both.
+func converted(cfg *match.Config, p match.Profile, pay parse.Salary) *Converted {
+	minimum := p.MinSalary
+	if minimum == nil || (pay.Min == nil && pay.Max == nil) ||
+		strings.EqualFold(strings.TrimSpace(minimum.Currency), pay.Currency) {
+		return nil
+	}
+
+	out := Converted{
+		Currency: strings.ToUpper(strings.TrimSpace(minimum.Currency)),
+		Period:   pay.Period,
+		RateDate: cfg.Rates.Date,
+	}
+
+	for _, b := range []struct{ in, out **float64 }{{&pay.Min, &out.Min}, {&pay.Max, &out.Max}} {
+		if *b.in == nil {
+			continue
+		}
+
+		v, ok := cfg.Rates.Convert(**b.in, pay.Currency, minimum.Currency)
+		if !ok {
+			return nil
+		}
+
+		v = math.Round(v)
+		*b.out = &v
+	}
+
+	return &out
 }
 
 // profileLocale is the first of the profile's languages that the why templates cover other than English.
@@ -446,7 +515,7 @@ func rank(cfg *match.Config, prof match.Profile, row store.ListRankableJobsRow) 
 
 	r.item.Analysis = cfg.Rank(prof, job)
 
-	_, high, ok := cfg.YearlyRange(job.Features.Salary)
+	high, ok := cfg.YearlyHighUSD(job.Features.Salary)
 	r.salaryYear, r.salaryKnown = unknownSalaryKey, ok
 
 	if ok {

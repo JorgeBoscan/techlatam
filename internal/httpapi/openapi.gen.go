@@ -644,6 +644,36 @@ func (e JobSalaryBasis) Valid() bool {
 	}
 }
 
+// Defines values for JobSalaryConvertedPeriod.
+const (
+	JobSalaryConvertedPeriodDay     JobSalaryConvertedPeriod = "day"
+	JobSalaryConvertedPeriodHour    JobSalaryConvertedPeriod = "hour"
+	JobSalaryConvertedPeriodMonth   JobSalaryConvertedPeriod = "month"
+	JobSalaryConvertedPeriodUnknown JobSalaryConvertedPeriod = "unknown"
+	JobSalaryConvertedPeriodWeek    JobSalaryConvertedPeriod = "week"
+	JobSalaryConvertedPeriodYear    JobSalaryConvertedPeriod = "year"
+)
+
+// Valid indicates whether the value is a known member of the JobSalaryConvertedPeriod enum.
+func (e JobSalaryConvertedPeriod) Valid() bool {
+	switch e {
+	case JobSalaryConvertedPeriodDay:
+		return true
+	case JobSalaryConvertedPeriodHour:
+		return true
+	case JobSalaryConvertedPeriodMonth:
+		return true
+	case JobSalaryConvertedPeriodUnknown:
+		return true
+	case JobSalaryConvertedPeriodWeek:
+		return true
+	case JobSalaryConvertedPeriodYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobSalaryPeriod.
 const (
 	JobSalaryPeriodDay     JobSalaryPeriod = "day"
@@ -2260,7 +2290,16 @@ type Job struct {
 	// Salary Present only when the posting publishes a minimum or a maximum.
 	Salary *struct {
 		// Basis Whether the published amount is before or after tax; `unknown` when the source does not say.
-		Basis    *JobSalaryBasis `json:"basis,omitempty"`
+		Basis *JobSalaryBasis `json:"basis,omitempty"`
+
+		// Converted The published range in the user's currency (the profile minimum salary's), with the ECB reference rate date. `GET /v1/jobs/{id}` only, never a list item; absent when the user has no minimum salary, the currencies match, or either has no current rate. Computed per request, never stored.
+		Converted *struct {
+			Currency string                   `json:"currency"`
+			Max      *float32                 `json:"max,omitempty"`
+			Min      *float32                 `json:"min,omitempty"`
+			Period   JobSalaryConvertedPeriod `json:"period"`
+			RateDate openapi_types.Date       `json:"rate_date"`
+		} `json:"converted,omitempty"`
 		Currency string          `json:"currency"`
 		Max      *float32        `json:"max,omitempty"`
 		Min      *float32        `json:"min,omitempty"`
@@ -2295,6 +2334,9 @@ type JobEmploymentType string
 
 // JobSalaryBasis Whether the published amount is before or after tax; `unknown` when the source does not say.
 type JobSalaryBasis string
+
+// JobSalaryConvertedPeriod defines model for Job.Salary.Converted.Period.
+type JobSalaryConvertedPeriod string
 
 // JobSalaryPeriod defines model for Job.Salary.Period.
 type JobSalaryPeriod string
@@ -3162,7 +3204,9 @@ type ListJobsParams struct {
 	Seniority      *[]string           `form:"seniority,omitempty" json:"seniority,omitempty"`
 	EmploymentType *[]string           `form:"employment_type,omitempty" json:"employment_type,omitempty"`
 	Language       *[]string           `form:"language,omitempty" json:"language,omitempty"`
-	MinSalary      *int                `form:"min_salary,omitempty" json:"min_salary,omitempty"`
+
+	// MinSalary Minimum yearly salary in USD. Jobs whose best published pay, converted with the latest ECB rates, is below it are left out; jobs with no salary or no rate are kept. (2.0.0: was yearly in the job's own currency.)
+	MinSalary *int `form:"min_salary,omitempty" json:"min_salary,omitempty"`
 }
 
 // ListJobsParamsStatus defines parameters for ListJobs.

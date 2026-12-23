@@ -43,7 +43,7 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 10000000,
-      "description": "Yearly, in the job's own currency; jobs with no salary stay."
+      "description": "Minimum yearly salary in USD, converted with the ECB daily reference rates; jobs with no salary or no rate stay."
     },
     "status": {
       "enum": [

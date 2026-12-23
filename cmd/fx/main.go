@@ -1,15 +1,58 @@
-// Command fx fetches the daily reference exchange rates used to compare
-// salaries in a user's currency.
-// Not implemented in mission v0-01; see docs/ARCHITECTURE.md §4 (repository
-// layout) and docs/PRD.md (salary comparison).
+// Command fx reads the ECB daily reference rates into the local database: the same step the scheduled ingest run
+// makes (internal/fx), for a developer's machine. The address comes from FX_SOURCE_URL and the database from
+// DATABASE_URL.
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
+	"time"
+
+	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/fx"
+	"github.com/JorgeBoscan/techlatam/internal/platform/db"
+	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
 )
 
 func main() {
-	fmt.Fprintln(os.Stderr, "fx: not implemented (see docs/ARCHITECTURE.md §4)")
-	os.Exit(1)
+	if err := run(context.Background(), os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, out io.Writer) error {
+	url := os.Getenv("FX_SOURCE_URL")
+	if url == "" {
+		return errors.New("fx: FX_SOURCE_URL is not set")
+	}
+
+	cfg, err := config.Load(config.DatabaseSource)
+	if err != nil {
+		return fmt.Errorf("fx: %w", err)
+	}
+
+	if err = cfg.ResolveDatabaseURL(ctx, secrets.ReadParameter); err != nil {
+		return fmt.Errorf("fx: %w", err)
+	}
+
+	pool, closePool, err := db.New(ctx, cfg)
+	if err != nil {
+		return errors.New("fx: opening the database failed")
+	}
+	defer closePool()
+
+	ctx, cancel := context.WithTimeout(ctx, fx.Timeout)
+	defer cancel()
+
+	if err = fx.Refresh(ctx, url, pool, time.Now()); err != nil {
+		return err
+	}
+
+	_, _ = fmt.Fprintln(out, "fx: exchange rates stored")
+
+	return nil
 }

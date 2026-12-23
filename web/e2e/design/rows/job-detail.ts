@@ -8,6 +8,8 @@ import { skipWhen } from "../lib/skip";
 export const JOB_ROUTE = "/en/jobs?id=00000000-0000-4000-8000-000000000009";
 /** Fixture job 10: the stand-in gives questions to the odd fixture positions only (api-mock/reports.ts). */
 const NO_QUESTIONS_ROUTE = "/en/jobs?id=00000000-0000-4000-8000-000000000010";
+/** Fixture job 11 is quoted in EUR (api-mock/fixtures/jobs.ts); the profile minimum is USD, so getJob converts it. */
+const CONVERTED_ROUTE = "/en/jobs?id=00000000-0000-4000-8000-000000000011";
 const kitLoaded = async (page: Page): Promise<void> => {
   await page.getByText("You meet", { exact: true }).waitFor({ state: "attached" });
 };
@@ -25,6 +27,17 @@ const row: ScreenRow = {
       prepare: async (page: Page): Promise<void> => {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await kitLoaded(page);
+      },
+    },
+    {
+      // v1-59: the muted "≈ [currency] [min]–[max] per month · ECB rate of [date]" line under the published salary.
+      // Not drawn in the render (maintainer 2026-12-23). The phone's "From the posting" accordion is opened first.
+      name: "converted",
+      prepare: async (page: Page): Promise<void> => {
+        await page.goto(CONVERTED_ROUTE);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        if (isPhone(page)) await page.getByText("From the posting", { exact: true }).click();
+        await expect(page.getByText(/^≈ USD .+ per month · ECB rate of Dec 22, 2026$/)).toBeVisible();
       },
     },
     {

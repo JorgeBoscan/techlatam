@@ -24,7 +24,7 @@ import { aiRunRoutes, resetMockAiRun } from "@/lib/api-mock/ai-run";
 import { logMockRequest } from "@/lib/api-mock/ai-run-request-log";
 import { isE2eFlag, sessionDelayMs } from "@/lib/api-mock/e2e-flags";
 import { ApiError } from "@/lib/api-mock/errors";
-import { jobRecords } from "@/lib/api-mock/fixtures/jobs";
+import { jobRecords, withConverted } from "@/lib/api-mock/fixtures/jobs";
 import { isHangingOauthRequest, oauthRedirect, oauthRequest } from "@/lib/api-mock/fixtures/oauth";
 import {
   guardPausedAccount,
@@ -130,7 +130,7 @@ function matchesFacetFilters(record: JobRecord, query: ListJobsQuery | undefined
 }
 
 function matchesSalaryAndSearch(record: JobRecord, query: ListJobsQuery | undefined): boolean {
-  if (query?.min_salary !== undefined && (record.salary ?? 0) < query.min_salary) return false;
+  if (query?.min_salary !== undefined && (record.salary ?? 0) * 12 < query.min_salary) return false;
   return matchesSearch(record, query?.q?.toLowerCase());
 }
 
@@ -210,10 +210,10 @@ function withUserStatus(job: JobRecord["job"], state: ReturnType<typeof currentU
 
 function handleGetJob(id: string): operations["getJob"]["responses"][200]["content"]["application/json"] {
   const record = findRecord(id);
-  if (!record) {
-    throw new ApiError(404, "not_found", "Job not found.");
-  }
-  return withReportedAt(withUserStatus(record.job, currentUserState()));
+  if (!record) throw new ApiError(404, "not_found", "Job not found.");
+  const state = currentUserState();
+  const minimum = state.preferences.min_salary ?? state.profile.min_salary;
+  return withReportedAt(withConverted(withUserStatus(record.job, state), minimum?.currency));
 }
 
 type CreateReportBody = operations["createJobReport"]["requestBody"]["content"]["application/json"];

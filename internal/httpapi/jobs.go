@@ -103,6 +103,8 @@ func (s *Server) GetJob(w http.ResponseWriter, r *http.Request, jobID openapi_ty
 			return nil, errors.New("stored source is unreadable")
 		}
 
+		addConverted(&job, item.Converted)
+
 		return job, nil
 	})
 }
@@ -277,22 +279,38 @@ func addFacts(job *Job, it jobs.Item) {
 
 	if sal := it.Features.Salary; sal.Min != nil || sal.Max != nil {
 		basis := JobSalaryBasis(cmp.Or(sal.Basis, "unknown"))
-		job.Salary = &struct {
-			Basis    *JobSalaryBasis `json:"basis,omitempty"`
-			Currency string          `json:"currency"`
-			Max      *float32        `json:"max,omitempty"`
-			Min      *float32        `json:"min,omitempty"`
-			Period   JobSalaryPeriod `json:"period"`
-		}{
-			Basis: &basis, Currency: sal.Currency, Min: f32(sal.Min), Max: f32(sal.Max),
-			Period: JobSalaryPeriod(sal.Period),
-		}
+		job.Salary = zeroOf(job.Salary) // the generated type is anonymous, so it cannot be named here
+		job.Salary.Basis, job.Salary.Currency, job.Salary.Min, job.Salary.Max = &basis, sal.Currency, f32(
+			sal.Min,
+		), f32(
+			sal.Max,
+		)
+		job.Salary.Period = JobSalaryPeriod(sal.Period)
 	}
 
 	fromTitle := it.Features.SeniorityFromTitle()
 	job.SeniorityFromTitle = &fromTitle
 
 	addPosting(job, it.Facts())
+}
+
+// zeroOf is a pointer to a new zero value of the type p points to; it names the generated anonymous struct types.
+func zeroOf[T any](*T) *T { return new(T) }
+
+// addConverted adds the converted salary under the published one; getJob only, never a list item or an MCP output.
+func addConverted(job *Job, c *jobs.Converted) {
+	if c == nil || job.Salary == nil {
+		return
+	}
+
+	job.Salary.Converted = zeroOf(job.Salary.Converted)
+	job.Salary.Converted.Currency, job.Salary.Converted.Min, job.Salary.Converted.Max = c.Currency, f32(
+		c.Min,
+	), f32(
+		c.Max,
+	)
+	job.Salary.Converted.Period = JobSalaryConvertedPeriod(c.Period)
+	job.Salary.Converted.RateDate = openapi_types.Date{Time: c.RateDate}
 }
 
 // addPosting copies the facts both the API and the MCP tools return (jobs.Facts).

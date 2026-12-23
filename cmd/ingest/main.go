@@ -17,11 +17,13 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/ceiling"
 	"github.com/JorgeBoscan/techlatam/internal/config"
+	"github.com/JorgeBoscan/techlatam/internal/fx"
 	"github.com/JorgeBoscan/techlatam/internal/ingest/pass"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/lambdarun"
@@ -44,6 +46,9 @@ const (
 	exitStartupFailed = 2
 )
 
+// fxSourceURLKey names the one configured address of the ECB daily reference file (exception 9, AGENTS.md).
+const fxSourceURLKey = "FX_SOURCE_URL"
+
 // skipMessage is the one INFO line of a run skipped for a pause; the log is its only record.
 const skipMessage = "ingest: the service is paused; skipping this run"
 
@@ -53,6 +58,9 @@ var requiredSettings = []string{config.DatabaseSource, "LOG_LEVEL"}
 
 // passRun is pass.Run; a test swaps it to see what run hands the pass.
 var passRun = pass.Run
+
+// fxRefresh is fx.Refresh; a test swaps it to read the context the step runs under.
+var fxRefresh = fx.Refresh
 
 // logWriter is where the structured log goes; a test swaps it to read the lines.
 var logWriter io.Writer = os.Stdout
@@ -149,9 +157,35 @@ func run(ctx context.Context, readParameter parameterReader, opts pass.Options) 
 		return nil
 	}
 
+	refreshRates(ctx, pool, opts)
+
 	opts.ReceiptRetentionDays, opts.Tracer = cfg.ConsentReceiptRetentionDays, tracer
 
 	return passRun(ctx, pool, os.Stdout, opts)
+}
+
+// refreshRates is the first step of the scheduled run, after the pause check: it reads the ECB daily file and stores
+// its rates (internal/fx). An admin re-run (opts.Only or opts.Board set) makes no request. A failure is one WARN line
+// with no user data and never changes the run's outcome, its source runs or its exit code; the last stored rates stay
+// in use. An empty address skips the step.
+func refreshRates(ctx context.Context, pool *pgxpool.Pool, opts pass.Options) {
+	if opts.Only != "" || opts.Board != "" {
+		return
+	}
+
+	url := os.Getenv(fxSourceURLKey)
+	if url == "" {
+		slog.InfoContext(ctx, "ingest: "+fxSourceURLKey+" is not set; exchange rates are not refreshed")
+
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, fx.Timeout)
+	defer cancel()
+
+	if err := fxRefresh(ctx, url, pool, time.Now()); err != nil {
+		slog.WarnContext(ctx, "ingest: exchange rates not refreshed", "error", err.Error())
+	}
 }
 
 // skipForPause says whether this run must collect nothing because the service is paused (PRD §11, ARCHITECTURE §16):

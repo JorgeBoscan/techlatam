@@ -72,7 +72,9 @@ func testPool(t *testing.T) *pgxpool.Pool {
 
 	t.Cleanup(pool.Close)
 
-	for _, q := range []string{"TRUNCATE users CASCADE", "TRUNCATE jobs CASCADE", "TRUNCATE companies CASCADE"} {
+	for _, q := range []string{
+		"TRUNCATE users CASCADE", "TRUNCATE jobs CASCADE", "TRUNCATE companies CASCADE", "TRUNCATE fx_rates",
+	} {
 		if _, err := pool.Exec(ctx, q); err != nil {
 			t.Fatalf("%s: %v", q, err)
 		}

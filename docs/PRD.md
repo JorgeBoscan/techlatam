@@ -391,7 +391,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 | Area | In v0 | Later |
 |---|---|---|
 | Sources | Greenhouse, Lever, Ashby, Get on Board (Himalayas, Remote OK and Jobicy added in 0.7.0) | Recruitee, Personio, Workable, Pinpoint, other job boards, company discovery |
-| Job understanding | Work mode, published salary, seniority from the title, "US only"-type red flags | Full rules, exchange rates |
+| Job understanding | Work mode, published salary, seniority from the title, "US only"-type red flags | Full rules; exchange rates (built in v1-59, ECB only) |
 | Eligibility | Countries and regions (LATAM, worldwide) | A table of cities (bare LATAM city names already resolve to their country through geo alias data; onsite and hybrid matching stays country-level), time zones, work authorization details |
 | Profile | Target roles, seniority, skills, country, work modes, minimum salary; 30-day limit | Full profile, shared vocabulary |
 | Ranking | Filters + score with breakdown and "why" | Confidence, related skills, personalization |
@@ -405,7 +405,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 
 ### 12.2 After v0 (weekly updates, in this order)
 1. Full job understanding, eligibility and shared vocabulary (F4–F6), ranking confidence and personalization (F7).
-2. Remaining sources, company discovery, exchange rates (F3).
+2. Remaining sources, company discovery, exchange rates (F3; built in v1-59, ECB reference rates only).
 3. Apply kit, reports and privately added jobs (F13, F14, F18); URL-only MCP connection; full MCP toolset (F8).
 4. Coverage page (F9); country pages and country × job-type pages (F19).
 5. Monthly AI run with CV upload and service reviews (F12); Privacy center (F21); website admin area (F11), which brings its own second factor for admins (shipped in 1.4.0: server side, with the website screens in the same release).
@@ -417,7 +417,7 @@ Users' own AI assistants can still look at any site on the user's behalf. Users 
 **Status (2026-12-11, release 1.3.2):**
 - **Shipped:** items 1, 3, 4's Coverage page, and from item 5 the monthly AI run with reviews and its abuse controls (F12), the website admin area (F11) and, from F21, download, correct, consents, consent history, forget on this device and delete.
 - **Partly shipped:**
-  - item 2: the remaining sources are in. Employers seen on job boards are recorded as discovered but never fetched, and exchange rates are not built.
+  - item 2: the remaining sources are in. Employers seen on job boards are recorded as discovered but never fetched, and exchange rates were built later, in v1-59 (ECB daily reference rates only; currencies it does not publish stay `unknown`).
   - ~~F21: "Pause my account" is not built~~ shipped in 1.15.0: the Privacy center card pauses and resumes the account, and a paused account keeps only its data rights (ARCHITECTURE §16).
 - **Not built:**
   - ~~the admin second factor (item 5, the TOTP ACs above)~~ shipped in 1.4.0;

@@ -2082,6 +2082,16 @@ export interface components {
                  * @enum {string}
                  */
                 basis?: "gross" | "net" | "unknown";
+                /** @description The published range in the user's currency (the profile minimum salary's), with the ECB reference rate date. `GET /v1/jobs/{id}` only, never a list item; absent when the user has no minimum salary, the currencies match, or either has no current rate. Computed per request, never stored. */
+                converted?: {
+                    currency: string;
+                    min?: number;
+                    max?: number;
+                    /** @enum {string} */
+                    period: "year" | "month" | "week" | "day" | "hour" | "unknown";
+                    /** Format: date */
+                    rate_date: string;
+                } | null;
             };
             /** @description True when `seniority` was read from the job title by a rule (the page adds "(from title)"). */
             seniority_from_title?: boolean;
@@ -3549,6 +3559,7 @@ export interface operations {
                 seniority?: string[];
                 employment_type?: string[];
                 language?: string[];
+                /** @description Minimum yearly salary in USD. Jobs whose best published pay, converted with the latest ECB rates, is below it are left out; jobs with no salary or no rate are kept. (2.0.0: was yearly in the job's own currency.) */
                 min_salary?: number;
             };
             header?: never;

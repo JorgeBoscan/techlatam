@@ -17,6 +17,7 @@ import type { components } from "@/types/api";
 type Job = components["schemas"]["Job"];
 type Source = components["schemas"]["Source"];
 type Analysis = components["schemas"]["Analysis"];
+type Salary = NonNullable<Job["salary"]>;
 
 // The facet taxonomies moved to `@/lib/job-taxonomy` so the filter UI can
 // import them without pulling these fixtures into the production bundle.
@@ -260,7 +261,43 @@ at(records, 6).job = {
   employment_type: "full_time",
 };
 
+// v1-59: a job quoted in EUR, so a profile whose minimum is in another currency (the default one is USD) gets
+// `salary.converted` on getJob. `record.salary` stays the monthly USD figure the `min_salary` filter reads.
+export const EUR_SALARY_JOB_ID = jobId(11);
+const eurJob = at(records, 11);
+eurJob.salary = 3260;
+eurJob.job = { ...eurJob.job, salary: { min: 3000, max: 4000, currency: "EUR", period: "month", basis: "gross" } };
+
 export const jobRecords: JobRecord[] = records;
+
+/** Units of each currency per US dollar, as of `MOCK_RATE_DATE`: the stand-in's ECB table. */
+const MOCK_RATES: Record<string, number> = { USD: 1, EUR: 0.92, BRL: 5.5, MXN: 17.5 };
+const MOCK_RATE_DATE = "2026-12-22";
+
+function convertedRange(
+  salary: NonNullable<Job["salary"]>,
+  currency: string,
+): NonNullable<Salary["converted"]> | undefined {
+  // eslint-disable-next-line security/detect-object-injection -- currency codes from fixtures and the stand-in's profile.
+  const [from, to] = [MOCK_RATES[salary.currency], MOCK_RATES[currency]];
+  if (currency === salary.currency || !from || !to) return undefined;
+  const convert = (n: number | null | undefined): number | undefined =>
+    n === null || n === undefined ? undefined : Math.round((n / from) * to);
+  const [min, max] = [convert(salary.min), convert(salary.max)];
+  return {
+    currency,
+    ...(min !== undefined && { min }),
+    ...(max !== undefined && { max }),
+    period: salary.period,
+    rate_date: MOCK_RATE_DATE,
+  };
+}
+
+/** Like the API's getJob: the salary also in `currency` (the profile minimum's), nothing when they match or a rate is missing. */
+export function withConverted(job: Job, currency: string | undefined): Job {
+  const converted = job.salary && currency ? convertedRange(job.salary, currency) : undefined;
+  return job.salary && converted ? { ...job, salary: { ...job.salary, converted } } : job;
+}
 
 export function jobById(id: string): JobRecord | undefined {
   return jobRecords.find((record) => record.job.id === id);

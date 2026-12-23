@@ -121,6 +121,17 @@
       "basis": {
         "gross": "gross (as published)",
         "net": "net (as published)"
+      },
+      "converted": {
+        "line": "≈ {currency} {amount} · ECB rate of {date}",
+        "linePeriod": "≈ {currency} {amount} {period} · ECB rate of {date}",
+        "period": {
+          "year": "per year",
+          "month": "per month",
+          "week": "per week",
+          "day": "per day",
+          "hour": "per hour"
+        }
       }
     },
     "eligibilityIn": {

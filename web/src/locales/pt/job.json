@@ -121,6 +121,17 @@
       "basis": {
         "gross": "bruto (conforme a vaga)",
         "net": "líquido (conforme a vaga)"
+      },
+      "converted": {
+        "line": "≈ {currency} {amount} · taxa do BCE de {date}",
+        "linePeriod": "≈ {currency} {amount} {period} · taxa do BCE de {date}",
+        "period": {
+          "year": "por ano",
+          "month": "por mês",
+          "week": "por semana",
+          "day": "por dia",
+          "hour": "por hora"
+        }
       }
     },
     "eligibilityIn": {

@@ -16,6 +16,7 @@ params:
   salary_near_share: 0.5      # the published range reaches the minimum but starts below it
   period_factors: {year: 1, month: 12}
   seniority_max_distance: 1   # a job further than this many levels away is filtered
+  fx_max_age_days: 7          # stored ECB rates older than this convert nothing: a cross-currency salary check is unknown
   confidence: {high: 0.75, medium: 0.5}   # share of the six inputs that are known
   skills: {required_share: 0.8, nice_share: 0.2, years_step_share: 0.15}   # years_step_share: credit lost per year short of a required skill's years
   languages:

@@ -189,6 +189,8 @@ module "ingest" {
   environment_variables = {
     LOG_LEVEL              = "info"
     DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
+    # The ECB daily reference rates (v1-59, AGENTS.md exception 9): read only by the scheduled run, never an admin re-run.
+    FX_SOURCE_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
   }
   # The cost module's alerts topic is reused: a failed run emails the maintainer.
   alarm_topic_arn = module.cost.topic_arn

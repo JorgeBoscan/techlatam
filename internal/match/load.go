@@ -11,6 +11,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/JorgeBoscan/techlatam/internal/fx"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/taxonomy"
 )
@@ -66,6 +67,10 @@ type Config struct {
 	Personalization *Personalization `json:"personalization"`
 	// Vocab is the skills vocabulary (taxonomy/*.yaml); empty when the data has none. Never nil after Load.
 	Vocab *taxonomy.Vocabulary `json:"-"`
+	// Rates are the stored exchange rates a request loaded (internal/fx); the zero value has none, so a salary in
+	// another currency than the minimum is unknown. Load never sets it: a request takes a shallow copy of the shared
+	// Config and sets it there.
+	Rates fx.Rates `json:"-"`
 }
 
 // Personalization turns a user's discards into component multipliers (FR-009): each discard of a reason lowers
@@ -104,6 +109,8 @@ type Params struct {
 	SalaryNearShare      float64            `json:"salary_near_share"`
 	PeriodFactors        map[string]float64 `json:"period_factors"`
 	SeniorityMaxDistance int                `json:"seniority_max_distance"`
+	// FxMaxAgeDays is how old the stored exchange rates may be and still convert a salary; absent: none converts.
+	FxMaxAgeDays *int `json:"fx_max_age_days"`
 	// Skills, Languages and Employment are optional blocks; nil switches the feature off (today's behaviour).
 	Skills     *SkillsParams     `json:"skills"`
 	Languages  *LanguagesParams  `json:"languages"`
