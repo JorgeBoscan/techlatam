@@ -276,3 +276,54 @@ run "role_reads_only_this_bucket" {
     error_message = "no statement may use a wildcard resource"
   }
 }
+
+# --- v1-55: the one budget's month-to-date spend (AGENTS.md exception 4) ----
+run "budget_read_only_when_named" {
+  command = apply
+
+  variables {
+    budget_name = "tl-dev-budget-10-example"
+  }
+
+  assert {
+    condition     = length([for s in jsondecode(aws_iam_role_policy.sitestats.policy).Statement : s if s.Sid == "ReadOwnBudget"]) == 1
+    error_message = "exactly one ReadOwnBudget statement when a budget is named"
+  }
+  assert {
+    condition = (
+      [for s in jsondecode(aws_iam_role_policy.sitestats.policy).Statement : s.Action if s.Sid == "ReadOwnBudget"][0] == ["budgets:ViewBudget"]
+      && [for s in jsondecode(aws_iam_role_policy.sitestats.policy).Statement : s.Resource if s.Sid == "ReadOwnBudget"][0] == "arn:aws:budgets::000000000000:budget/tl-dev-budget-10-example"
+    )
+    error_message = "ReadOwnBudget must be budgets:ViewBudget on the one budget's ARN and nothing else"
+  }
+  assert {
+    condition = (
+      aws_lambda_function.sitestats.environment[0].variables["AWS_BUDGET_NAME"] == "tl-dev-budget-10-example"
+      && aws_lambda_function.sitestats.environment[0].variables["AWS_ACCOUNT_ID"] == "000000000000"
+    )
+    error_message = "the function must be told the budget name and the account id"
+  }
+}
+
+run "no_budget_statement_without_a_name" {
+  command = apply
+
+  assert {
+    condition     = length([for s in jsondecode(aws_iam_role_policy.sitestats.policy).Statement : s if s.Sid == "ReadOwnBudget"]) == 0
+    error_message = "no ReadOwnBudget statement without a budget name"
+  }
+  assert {
+    condition     = !contains(keys(aws_lambda_function.sitestats.environment[0].variables), "AWS_BUDGET_NAME") && !contains(keys(aws_lambda_function.sitestats.environment[0].variables), "AWS_ACCOUNT_ID")
+    error_message = "no budget env vars without a budget name"
+  }
+}
+
+run "budget_name_is_never_a_wildcard" {
+  command = plan
+
+  variables {
+    budget_name = "tl-*"
+  }
+
+  expect_failures = [var.budget_name]
+}

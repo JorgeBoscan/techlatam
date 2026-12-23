@@ -23,6 +23,11 @@ environment plus one daily Lambda, under US$1 a month each, raw logs kept 3 days
   module's alerts topic. It is told the bucket, prefix, site host and the expiry
   (`SITE_LOGS_EXPIRY_DAYS`) from the same variables the bucket uses; the module
   test fails if the function's number and the lifecycle's differ.
+  With `budget_name` set (the cost module's budget) the role also gets one
+  `ReadOwnBudget` statement, `budgets:ViewBudget` on that one budget's ARN, and the
+  function gets `AWS_BUDGET_NAME` and `AWS_ACCOUNT_ID`: the daily run records the
+  month-to-date AWS spend (v1-55, AGENTS.md outbound exception 4). Empty leaves
+  both out and no AWS row is recorded.
 
 ## Before the first apply (the maintainer applies; this module is never applied by an agent)
 

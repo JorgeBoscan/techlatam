@@ -134,6 +134,11 @@ override_data {
   target = module.api.data.aws_region.current
   values = { region = "us-east-2" }
 }
+# The sitelogs module's own account, so the budget ARN of the sitestats role is known at plan.
+override_data {
+  target = module.sitelogs.data.aws_caller_identity.current
+  values = { account_id = "111111111111" }
+}
 
 # A fake budget name, known at plan time: the real one is generated at apply (name_prefix), and an unknown value in
 # the api's environment would make every condition that reads it unreadable.
@@ -513,5 +518,23 @@ run "observability_switches_reach_the_modules" {
   assert {
     condition     = length(module.slo.alarm_names) == 3 && module.slo.dashboard_name != null
     error_message = "the SLO switches must create the 3 alarms and the dashboard"
+  }
+}
+
+# v1-55: the daily spend snapshot reads the one budget, like the API (AGENTS.md outbound exception 4): the sitestats
+# role gets one view-only statement on that budget's ARN, and nothing else widens.
+run "sitestats_reads_the_one_budget" {
+  command = plan
+
+  assert {
+    condition = jsonencode(module.sitelogs.sitestats_budget_statements) == jsonencode([
+      {
+        Sid      = "ReadOwnBudget"
+        Effect   = "Allow"
+        Action   = ["budgets:ViewBudget"]
+        Resource = "arn:aws:budgets::111111111111:budget/tl-prod-budget-10-example"
+      }
+    ])
+    error_message = "the sitestats role's policy must have exactly one ReadOwnBudget statement: budgets:ViewBudget on the one budget's ARN"
   }
 }

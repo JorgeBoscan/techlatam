@@ -38,7 +38,7 @@ the bottom of this document.
 | Cognito (one user pool per environment, Google federation only) | $0 at this scale | No native username/password sign-in, no advanced security features (C-007). |
 | Route 53 hosted zone | **$0.50/month** | The one paid resource this mission adds — see below. |
 | AWS Budgets (2 budgets + 1 SNS topic + 1 email subscription per environment) | $0 (confirm before relying on it) | No `aws_budgets_budget_action` anywhere (C-008) — see `infra/modules/cost/README.md`'s "Free-allowance arithmetic" section: AWS's published free-allowance wording is ambiguous about whether notification-only budgets count against it, confirmed un-settled at the time this module was written. Even in the worse reading, the per-day charge on a few notification-only budgets is a few cents at most — immaterial against this budget, but called out rather than assumed. |
-| AWS Budgets `DescribeBudget` (the admin overview's month total, read by the api function; v0-21) | $0 | A read-only call on a budget that already exists; no new resource and no Cost Explorer call (US$0.01 each), which was rejected for that reason. The api role gets `budgets:ViewBudget` on that one budget. Maintainer-approved 2026-12-05. |
+| AWS Budgets `DescribeBudget` (the admin overview's month total, read by the api function; v0-21) | $0 | A read-only call on a budget that already exists; no new resource and no Cost Explorer call (US$0.01 each), which was rejected for that reason. The api role and the sitestats role each get `budgets:ViewBudget` on that one budget (sitestats reads it once a day for the spend snapshot, v1-55). Maintainer-approved 2026-12-05; the sitestats read, 2026-12-22. |
 | IAM (roles and inline policies for every function and the deploy role) | $0 | IAM itself is always free. |
 | GitHub OIDC provider (account-wide, created once by prod) | $0 | No AWS cost; it is an identity-provider registration, not a billable resource. |
 | Neon (adopted project, two branches, pooled endpoints) | $0 (free plan) | `infra/modules/data` only `import`s and reads; it creates nothing Neon would charge for. |
@@ -52,6 +52,14 @@ environment root reads the same zone id as a variable rather than
 creating a second zone. That ownership split is why this mission's
 total carries US$0.50, not US$1.00 — a second zone was explicitly
 rejected (see "What was deliberately not added" below).
+
+## Measured figures (v1-55)
+
+The site records its own month-to-date spend once a day. The daily site-summary run (sitestats) stores, for the previous UTC day, `spend:aws_mtd_usd` (the one budget's actual spend, the `DescribeBudget` read above) and `spend:ai_mtd_usd` (the sum of `ai_usage` for that day's month) as `metrics_daily` rows. `go run ./cmd/admin spend-history [-months N]` prints the last row of each month for each source.
+
+- AWS Budgets only reports the current month, so the run on the 1st writes no AWS row for the month that just closed: **a closed month's AWS figure runs to its second-to-last day.** The AWS figure dated D is read when the run starts on D+1 (03:30 UTC by default, `sitestats_schedule_expression`), so it can include a few hours of D+1, and Budgets' own figure is updated only a few times a day, so it can trail the invoice. The AI figure is exact to the end of D.
+- Neon is the free plan (US$0, see the row above). It has no setting to read, so the command only points here.
+- A run with no budget configured, or a budget read that fails, leaves the AWS row out and the AI row is still written. No backfill: a day nobody recorded stays empty.
 
 ## Totals
 

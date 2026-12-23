@@ -15,6 +15,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/platform/blobstore"
+	"github.com/JorgeBoscan/techlatam/internal/platform/budgets"
 	"github.com/JorgeBoscan/techlatam/internal/sitestats"
 	"github.com/JorgeBoscan/techlatam/internal/testdb"
 )
@@ -161,7 +162,7 @@ func TestLogHasCountsOnly(t *testing.T) {
 	var out bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&out, nil))
 	sc := sitestats.Config{SiteHost: "techlatam.example"}
-	if err := summarise(context.Background(), log, pool, bs, sc, fixtureDay, noExcluded); err != nil {
+	if err := summarise(context.Background(), log, pool, bs, sc, fixtureDay, noExcluded, nil); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -187,7 +188,10 @@ func TestDailyRunSnapshotsThePreviousDayOnly(t *testing.T) {
 	sc := sitestats.Config{SiteHost: "techlatam.example"}
 	ctx := context.Background()
 	count := func() (n int, days []string) {
-		rows, err := pool.Query(ctx, "SELECT date::text FROM metrics_daily WHERE metric LIKE 'ops:%' ORDER BY date")
+		rows, err := pool.Query(
+			ctx,
+			"SELECT date::text FROM metrics_daily WHERE metric LIKE 'ops:%' OR metric LIKE 'spend:%' ORDER BY date",
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -203,17 +207,17 @@ func TestDailyRunSnapshotsThePreviousDayOnly(t *testing.T) {
 		return len(days), days
 	}
 	setClock(t, fixtureDay.Add(27*time.Hour)) // 2026-12-16 03:00
-	if err := summarise(ctx, log, pool, bs, sc, fixtureDay, noExcluded); err != nil {
+	if err := summarise(ctx, log, pool, bs, sc, fixtureDay, noExcluded, nil); err != nil {
 		t.Fatal(err)
 	}
 	if n, days := count(); n != 0 {
 		t.Fatalf("a run for one chosen day stored snapshots for %v, want none", days)
 	}
-	if err := summarise(ctx, log, pool, bs, sc, time.Time{}, noExcluded); err != nil {
+	if err := summarise(ctx, log, pool, bs, sc, time.Time{}, noExcluded, nil); err != nil {
 		t.Fatal(err)
 	}
-	if n, days := count(); n != 2 || days[0] != "2026-12-15" || days[1] != "2026-12-15" {
-		t.Errorf("the daily run stored snapshots on %v, want both on 2026-12-15 (not today)", days)
+	if n, days := count(); n != 3 || days[0] != "2026-12-15" || days[2] != "2026-12-15" {
+		t.Errorf("the daily run stored snapshots on %v, want all on 2026-12-15 (not today)", days)
 	}
 }
 
@@ -267,5 +271,110 @@ func TestBucketAndHostAreRequired(t *testing.T) {
 	_, _, err := logStore(context.Background(), options{}, func(string) string { return "" })
 	if err == nil {
 		t.Fatal("the S3 mode started without a bucket")
+	}
+}
+
+// spendRows is the stored spend snapshots by metric and day.
+func spendRows(t *testing.T, pool *pgxpool.Pool) map[string]float64 {
+	t.Helper()
+	rows, err := pool.Query(context.Background(),
+		"SELECT metric || ' ' || date::text, value::float8 FROM metrics_daily WHERE metric LIKE 'spend:%'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	out := map[string]float64{}
+	for rows.Next() {
+		var k string
+		var v float64
+		if err := rows.Scan(&k, &v); err != nil {
+			t.Fatal(err)
+		}
+		out[k] = v
+	}
+
+	return out
+}
+
+// The daily run stores the previous day's AI month-to-date spend. With no budget configured (no reader) it writes no
+// AWS row and does not fail; with a reader it writes the AWS row for the same day.
+func TestDailyRunStoresSpendSnapshots(t *testing.T) {
+	pool, _ := testPool(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "TRUNCATE users, ai_usage CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(
+		ctx,
+		`INSERT INTO users (id, email) VALUES ('00000000-0000-4000-8000-0000000000a1', 'p@e.test')`,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO ai_usage (id, user_id, purpose, model, cost_usd, created_at) VALUES
+		('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000a1', 'ai_rank', 'm', 0.5,
+		 '2026-12-03T10:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	bs, err := blobstore.NewLocalBlobStore(fixtureDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	sc := sitestats.Config{SiteHost: "techlatam.example"}
+	setClock(t, fixtureDay.Add(27*time.Hour))
+
+	if err = summarise(ctx, log, pool, bs, sc, time.Time{}, noExcluded, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := spendRows(t, pool); len(got) != 1 || got["spend:ai_mtd_usd 2026-12-15"] != 0.5 {
+		t.Errorf("no budget: spend rows = %v, want only the AI row 0.5 on 2026-12-15", got)
+	}
+
+	reader := func(context.Context) (float64, error) { return 3.41, nil }
+	if err = summarise(ctx, log, pool, bs, sc, time.Time{}, noExcluded, reader); err != nil {
+		t.Fatal(err)
+	}
+	if got := spendRows(t, pool); len(got) != 2 || got["spend:aws_mtd_usd 2026-12-15"] != 3.41 {
+		t.Errorf("with a budget: spend rows = %v, want the AWS row 3.41 on 2026-12-15 too", got)
+	}
+}
+
+// No budget in the settings means no reader (the AWS row is skipped); a budget gives one without any network call.
+func TestAWSSpendReader(t *testing.T) {
+	ctx := context.Background()
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	if r := awsSpendReader(ctx, log, &config.Config{}); r != nil {
+		t.Error("no budget: got a reader, want nil")
+	}
+	cfg := &config.Config{AWSBudgetName: "tl-dev-budget-10-abc", AWSAccountID: "123456789012"}
+	t.Setenv("AWS_REGION", "us-east-1")
+	if r := awsSpendReader(ctx, log, cfg); r == nil {
+		t.Error("a budget: got no reader, want one")
+	}
+}
+
+// A budget reader that cannot be built does not stop the run: one error line, no reader, and neither the provider's
+// text, the account id nor the budget name reaches the log.
+func TestAWSSpendReaderBuildFailureLogsAndGoesOn(t *testing.T) {
+	old := newBudgetSource
+	newBudgetSource = func(context.Context, string, string, time.Duration) (*budgets.Source, error) {
+		return nil, errors.New("provider says: account 123456789012 budget tl-dev-budget-10-abc")
+	}
+	t.Cleanup(func() { newBudgetSource = old })
+	var out bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&out, nil))
+	cfg := &config.Config{AWSBudgetName: "tl-dev-budget-10-abc", AWSAccountID: "123456789012"}
+
+	if r := awsSpendReader(context.Background(), log, cfg); r != nil {
+		t.Error("got a reader, want nil")
+	}
+	got := out.String()
+	if strings.Count(got, "\n") != 1 || !strings.Contains(got, `"level":"ERROR"`) {
+		t.Errorf("log = %q, want exactly one error line", got)
+	}
+	for _, leak := range []string{"provider says", "123456789012", "tl-dev-budget-10-abc"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("log leaks %q: %s", leak, got)
+		}
 	}
 }

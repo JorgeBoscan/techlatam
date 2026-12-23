@@ -189,3 +189,32 @@ WHERE created_at >= @since::timestamptz AND user_id NOT IN (SELECT id FROM ex);
 SELECT count(*)::bigint AS waitlisted
 FROM users
 WHERE status = 'waitlist' AND NOT (lower(email) = ANY(@excluded::text[]));
+
+-- name: AiSpendMonthToDay :one
+-- v1-55: the AI spend of @day's UTC month from its first instant up to the end of @day (the next midnight is out). It
+-- is the daily spend snapshot's AI figure and uses no clock. Whatever the role of the user who spent it.
+SELECT COALESCE(sum(cost_usd), 0)::float8 AS spent_usd
+FROM ai_usage
+WHERE created_at >= date_trunc('month', sqlc.arg(day)::date::timestamp) AT TIME ZONE 'UTC'
+  AND created_at < (sqlc.arg(day)::date + 1)::timestamp AT TIME ZONE 'UTC';
+
+-- name: SpendHistory :many
+-- v1-55: one row per UTC month, newest first, for the newest @months months that have any spend:% snapshot. Each source
+-- keeps its own last day of the month (so the AWS figure, which stops a day early, and the AI one can differ); a
+-- source with no row that month is NULL, never 0.
+WITH last_day AS (
+    SELECT DISTINCT ON (date_trunc('month', date::timestamp), metric)
+           date_trunc('month', date::timestamp)::date AS month, metric, date, value
+    FROM metrics_daily
+    WHERE metric IN ('spend:aws_mtd_usd', 'spend:ai_mtd_usd')
+    ORDER BY date_trunc('month', date::timestamp), metric, date DESC
+), months AS (
+    SELECT DISTINCT month FROM last_day ORDER BY month DESC LIMIT sqlc.arg(months)::int
+)
+SELECT m.month::date AS month,
+       aws.date AS aws_day, aws.value AS aws_usd,
+       ai.date AS ai_day, ai.value AS ai_usd
+FROM months m
+LEFT JOIN last_day aws ON aws.month = m.month AND aws.metric = 'spend:aws_mtd_usd'
+LEFT JOIN last_day ai ON ai.month = m.month AND ai.metric = 'spend:ai_mtd_usd'
+ORDER BY m.month DESC;

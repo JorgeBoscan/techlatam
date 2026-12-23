@@ -83,6 +83,8 @@ module "sitelogs" {
     DATABASE_URL_PARAMETER = module.data.database_url_parameter_arn
   }
   alarm_topic_arn = module.cost.topic_arn
+  # The daily spend snapshot reads the one budget (v1-55), as the API does.
+  budget_name = module.cost.spend_budget_name
 }
 
 module "deploy_identity" {

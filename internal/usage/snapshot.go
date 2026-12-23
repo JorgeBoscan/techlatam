@@ -7,21 +7,28 @@ import (
 	"maps"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/JorgeBoscan/techlatam/internal/metrics"
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 // The daily snapshots (v1-47): two levels with no history of their own, written once a day into metrics_daily by the
-// site-summary run and dated the UTC day they describe. Today's point is always live.
+// site-summary run and dated the UTC day they describe. Today's point is always live. v1-55 adds the two month-to-date
+// spend rows (AWS from the configured budget, AI from ai_usage); no usage tab reads the spend: prefix, it is read by
+// `admin spend-history`.
 const (
 	metricUnknownTermPct = "ops:unknown_term_pct"
 	metricWaitlist       = "ops:waitlist"
+	metricAWSMonthUSD    = "spend:aws_mtd_usd"
+	metricAIMonthUSD     = "spend:ai_mtd_usd"
 )
 
 // SnapshotStore is what WriteSnapshots reads and writes. *store.Queries implements it.
 type SnapshotStore interface {
 	AdminParseUnknown(ctx context.Context) (store.AdminParseUnknownRow, error)
 	UsageWaitlist(ctx context.Context, excluded []string) (int64, error)
+	AiSpendMonthToDay(ctx context.Context, day pgtype.Date) (float64, error)
 	SetDailyMetric(ctx context.Context, arg store.SetDailyMetricParams) error
 }
 
@@ -31,13 +38,36 @@ type snapshots struct {
 	first  map[string]*time.Time
 }
 
+// SnapshotOptions are the inputs of the spend rows. AWSSpend reads the configured budget's month-to-date actual spend;
+// nil means no budget is configured and no AWS row is written. Now is the run's clock: the budget only reports the
+// current month, so a day in an earlier UTC month than Now gets no AWS row (a month's last AWS value is its
+// second-to-last day).
+type SnapshotOptions struct {
+	AWSSpend func(context.Context) (float64, error)
+	Now      time.Time
+}
+
+// takesAWS reports whether day's AWS row is written: a reader is set and day is not in an earlier UTC month than Now.
+func (o SnapshotOptions) takesAWS(day time.Time) bool {
+	if o.AWSSpend == nil {
+		return false
+	}
+
+	d, n := day.UTC(), o.Now.UTC()
+
+	return d.Year() > n.Year() || (d.Year() == n.Year() && d.Month() >= n.Month())
+}
+
 // WriteSnapshots sets the unknown-term share and the waitlist size, as they are now, as the value of day (the previous
-// UTC day when the site-summary run calls it: the end-of-day value). A second call for the same day replaces the
-// values. Each snapshot is tried even when the other failed; the error names every metric that could not be written.
-// The waitlist leaves out the excluded accounts (admins and test accounts), like every usage figure; if the list cannot
-// be read, no waitlist snapshot is written for the day (nothing is counted without the list) and the error says so.
+// UTC day when the site-summary run calls it: the end-of-day value), and the two month-to-date spend rows (v1-55): the
+// AI spend of day's UTC month up to the end of day, and the AWS budget's spend (see SnapshotOptions). A second call for
+// the same day replaces the values. Each snapshot is tried even when another failed; the error names every metric that
+// could not be written. The waitlist leaves out the excluded accounts (admins and test accounts), like every usage
+// figure; if the list cannot be read, no waitlist snapshot is written for the day (nothing is counted without the
+// list) and the error says so.
 func WriteSnapshots(
 	ctx context.Context, st SnapshotStore, day time.Time, excluded func(context.Context) ([]string, error),
+	opts SnapshotOptions,
 ) error {
 	date := pgDate(day.UTC().Truncate(24 * time.Hour))
 	set := func(metric string, read func() (float64, error)) error {
@@ -53,27 +83,39 @@ func WriteSnapshots(
 		return nil
 	}
 
-	return errors.Join(
+	errs := []error{
 		set(metricUnknownTermPct, func() (float64, error) {
 			p, err := st.AdminParseUnknown(ctx)
 
 			return metrics.UnknownPct(p), err
 		}),
-		set(metricWaitlist, func() (float64, error) {
-			list, err := excluded(ctx)
-			if err != nil {
-				return 0, fmt.Errorf("the excluded accounts: %w", err)
-			}
+		set(metricWaitlist, func() (float64, error) { return waitlistSize(ctx, st, excluded) }),
+		set(metricAIMonthUSD, func() (float64, error) { return st.AiSpendMonthToDay(ctx, date) }),
+	}
 
-			if list == nil {
-				list = []string{} // a NULL array would make the filter drop every account
-			}
+	if opts.takesAWS(day) {
+		errs = append(errs, set(metricAWSMonthUSD, func() (float64, error) { return opts.AWSSpend(ctx) }))
+	}
 
-			n, err := st.UsageWaitlist(ctx, list)
+	return errors.Join(errs...)
+}
 
-			return float64(n), err
-		}),
-	)
+// waitlistSize is the number of waitlisted accounts outside the excluded list.
+func waitlistSize(
+	ctx context.Context, st SnapshotStore, excluded func(context.Context) ([]string, error),
+) (float64, error) {
+	list, err := excluded(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("the excluded accounts: %w", err)
+	}
+
+	if list == nil {
+		list = []string{} // a NULL array would make the filter drop every account
+	}
+
+	n, err := st.UsageWaitlist(ctx, list)
+
+	return float64(n), err
 }
 
 func (s *Service) snapshots(ctx context.Context, v view) (snapshots, error) {

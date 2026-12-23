@@ -10,8 +10,10 @@
 // skipped, visits; never an address, a user agent, a referrer or a path.
 //
 // The daily run (no -day) also stores the previous UTC day's end-of-day unknown-term share and waitlist size as
-// ops:unknown_term_pct and ops:waitlist (v1-47, usage.WriteSnapshots): database only, no outbound call, a failure is
-// logged and never fails the summary.
+// ops:unknown_term_pct and ops:waitlist (v1-47, usage.WriteSnapshots) and, since v1-55, the month-to-date AI and AWS
+// spend as spend:ai_mtd_usd and spend:aws_mtd_usd. The AWS figure is the one configured budget's actual spend
+// (AWS_BUDGET_NAME and AWS_ACCOUNT_ID, optional, both or neither; AGENTS.md outbound exception 4): the only outbound
+// call besides the log bucket, read-only. A failure of any snapshot is logged and never fails the summary.
 package main
 
 import (
@@ -32,6 +34,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/platform/blobstore"
+	"github.com/JorgeBoscan/techlatam/internal/platform/budgets"
 	"github.com/JorgeBoscan/techlatam/internal/platform/db"
 	"github.com/JorgeBoscan/techlatam/internal/platform/lambdarun"
 	"github.com/JorgeBoscan/techlatam/internal/platform/secrets"
@@ -52,6 +55,9 @@ const (
 
 // clock is the run's clock; tests replace it.
 var clock = time.Now
+
+// newBudgetSource builds the AWS budget client; tests replace it.
+var newBudgetSource = budgets.NewAWS
 
 // requiredSettings is what the shared configuration must hold; the SITE_* settings are read by siteSettings.
 var requiredSettings = []string{config.DatabaseSource, "LOG_LEVEL"}
@@ -125,7 +131,26 @@ func run(ctx context.Context, readParameter parameterReader, opts options, geten
 	}
 	defer closePool()
 
-	return summarise(ctx, log, pool, bs, sc, opts.day, excludedAccounts(cfg, pool))
+	return summarise(ctx, log, pool, bs, sc, opts.day, excludedAccounts(cfg, pool), awsSpendReader(ctx, log, cfg))
+}
+
+// awsSpendReader is the month-to-date spend of the one configured budget (AGENTS.md exception 4), or nil when no
+// budget is configured or its client cannot be built, so the AWS snapshot is skipped and the rest of the run goes on.
+// Building the client makes no network call; one run reads the budget once, so the cache time is short. The failure
+// is logged without its text: it could carry the account id or the budget name.
+func awsSpendReader(ctx context.Context, log *slog.Logger, cfg *config.Config) func(context.Context) (float64, error) {
+	if cfg.AWSBudgetName == "" {
+		return nil
+	}
+
+	src, err := newBudgetSource(ctx, cfg.AWSAccountID, cfg.AWSBudgetName, time.Minute)
+	if err != nil {
+		log.ErrorContext(ctx, "sitestats: the AWS budget reader could not be built; no AWS spend row today")
+
+		return nil
+	}
+
+	return src.MonthSpendUSD
 }
 
 // excludedAccounts is the list the waitlist snapshot leaves out (admins and test accounts), read from the active
@@ -195,18 +220,21 @@ func summarise(
 	sc sitestats.Config,
 	day time.Time,
 	excluded func(context.Context) ([]string, error),
+	awsSpend func(context.Context) (float64, error),
 ) error {
 	var (
 		results []sitestats.Totals
 		err     error
 	)
 	if day.IsZero() {
-		// The daily run also stores the previous day's end-of-day figures (unknown-term share, waitlist). A run for one
-		// chosen day does not: a snapshot is only ever of the day that just ended, never back-filled.
-		q := store.New(pool)
+		// The daily run also stores the previous day's end-of-day figures (unknown-term share, waitlist, month-to-date
+		// spend). A run for one chosen day does not: a snapshot is only of the day that just ended, never back-filled.
+		q, now := store.New(pool), clock().UTC()
 		sc.Log = log
-		sc.Snapshot = func(ctx context.Context, d time.Time) error { return usage.WriteSnapshots(ctx, q, d, excluded) }
-		results, err = sitestats.Run(ctx, bs, sc, pool, clock().UTC())
+		sc.Snapshot = func(ctx context.Context, d time.Time) error {
+			return usage.WriteSnapshots(ctx, q, d, excluded, usage.SnapshotOptions{AWSSpend: awsSpend, Now: now})
+		}
+		results, err = sitestats.Run(ctx, bs, sc, pool, now)
 	} else {
 		var t sitestats.Totals
 		t, err = sitestats.SummariseAndWrite(ctx, bs, sc, pool, day, clock().UTC())

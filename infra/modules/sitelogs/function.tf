@@ -62,13 +62,21 @@ resource "aws_lambda_function" "sitestats" {
   environment {
     # The module's own keys win over the caller's. SITE_LOGS_EXPIRY_DAYS is the
     # bucket lifecycle's number (main.tf): the function refuses a log day older
-    # than it, because those files are already gone.
-    variables = merge(var.environment_variables, {
-      SITE_LOGS_BUCKET      = aws_s3_bucket.logs.id
-      SITE_LOGS_PREFIX      = var.log_prefix
-      SITE_HOST             = var.site_host
-      SITE_LOGS_EXPIRY_DAYS = tostring(var.log_expiry_days)
-    })
+    # than it, because those files are already gone. The budget pair is for the
+    # daily spend snapshot (v1-55): both or neither, like the API's.
+    variables = merge(
+      var.environment_variables,
+      {
+        SITE_LOGS_BUCKET      = aws_s3_bucket.logs.id
+        SITE_LOGS_PREFIX      = var.log_prefix
+        SITE_HOST             = var.site_host
+        SITE_LOGS_EXPIRY_DAYS = tostring(var.log_expiry_days)
+      },
+      var.budget_name != "" ? {
+        AWS_BUDGET_NAME = var.budget_name
+        AWS_ACCOUNT_ID  = data.aws_caller_identity.current.account_id
+      } : {},
+    )
   }
 
   logging_config {
@@ -109,7 +117,8 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
 }
 
 # --- The function's own role: this bucket (read-only), its log group, the
-# database parameter. No wildcard resource, no write on the bucket. Plain
+# database parameter, and (v1-55) one read-only action on the one budget. No
+# wildcard resource, no write on the bucket. Plain
 # jsonencode, as in the other modules, so the tests see the real document.
 resource "aws_iam_role" "sitestats" {
   name_prefix = "${var.name_prefix}-sitestats-"
@@ -122,6 +131,17 @@ resource "aws_iam_role" "sitestats" {
     }]
   })
   tags = var.tags
+}
+
+locals {
+  # The daily spend snapshot (v1-55, AGENTS.md outbound exception 4): the same one read-only action on the one
+  # budget's ARN as the API role, and none without a budget name.
+  budget_statements = var.budget_name != "" ? [{
+    Sid      = "ReadOwnBudget"
+    Effect   = "Allow"
+    Action   = ["budgets:ViewBudget"]
+    Resource = "arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/${var.budget_name}"
+  }] : []
 }
 
 resource "aws_iam_role_policy" "sitestats" {
@@ -158,6 +178,7 @@ resource "aws_iam_role_policy" "sitestats" {
           Resource = "${aws_s3_bucket.logs.arn}/${var.log_prefix}*"
         },
       ],
+      local.budget_statements,
       var.kms_key_arn != null ? [{
         Sid      = "DecryptOwnParameters"
         Effect   = "Allow"

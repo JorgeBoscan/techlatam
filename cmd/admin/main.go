@@ -1,7 +1,8 @@
 // Command admin is the maintainer CLI. Its commands are load-data (validate a
 // local folder as a settings set and activate it), refresh-config (fetch the
-// configured private data repo and activate it) and skipped (list skipped
-// jobs). It connects to the database directly with no sign-in: whoever can run
+// configured private data repo and activate it), skipped (list skipped
+// jobs) and spend-history (the stored month-to-date AWS and AI spend, one line
+// a month, read-only). It connects to the database directly with no sign-in: whoever can run
 // it has admin rights, so it is for the maintainer's machine and the deploy
 // pipeline only. The two settings commands record an audit entry with the
 // operating-system user as actor (docs/ARCHITECTURE.md §16 roles and admin

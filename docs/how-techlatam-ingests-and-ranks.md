@@ -148,6 +148,8 @@ Outside the code are two more stops: OpenRouter's prepaid credit cap and the AWS
 
 The 2026-12-15 runs used invented data (DECISIONS 2026-12-15). All of these are measurements of the AI call, not of the service's monthly bill.
 
+Measured monthly AWS and AI spend is recorded daily by the service; `go run ./cmd/admin spend-history` prints it ([`infra/COSTS.md`](../infra/COSTS.md), "Measured figures").
+
 **Status:** no measured monthly spend is published yet. The measured monthly table follows once the service's own daily spend snapshots (a later mission, stored in the database) have a month of prod data. Until then this article shows expected costs and the measured AI cost per run, and it does not estimate the monthly bill.
 
 ## 6. How good it is

@@ -97,11 +97,21 @@ variable "kms_key_arn" {
 
 variable "environment_variables" {
   type        = map(string)
-  description = "Extra sitestats env vars (log level, the database parameter's name). Never a secret value. The module's own keys (SITE_LOGS_BUCKET, SITE_LOGS_PREFIX, SITE_HOST, SITE_LOGS_EXPIRY_DAYS) always win over these."
+  description = "Extra sitestats env vars (log level, the database parameter's name). Never a secret value. The module's own keys (SITE_LOGS_BUCKET, SITE_LOGS_PREFIX, SITE_HOST, SITE_LOGS_EXPIRY_DAYS, AWS_BUDGET_NAME, AWS_ACCOUNT_ID) always win over these."
   default     = {}
 }
 
 variable "alarm_topic_arn" {
   type        = string
   description = "SNS topic ARN the Errors alarm notifies when a summary run fails (the cost module's alerts topic, reused)."
+}
+
+variable "budget_name" {
+  type        = string
+  description = "Name of the one AWS budget the daily spend snapshot reads this month's spend from (DescribeBudget, read-only; AGENTS.md outbound exception 4), from the cost module's output. Empty leaves out the IAM statement and the two env vars, and no AWS spend row is recorded. Never a wildcard."
+  default     = ""
+  validation {
+    condition     = var.budget_name == "" || (!strcontains(var.budget_name, "*") && !strcontains(var.budget_name, ":") && !strcontains(var.budget_name, "\\"))
+    error_message = "budget_name must be one budget's literal name: no wildcard, colon or backslash."
+  }
 }

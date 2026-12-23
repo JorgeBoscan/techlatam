@@ -25,3 +25,8 @@ output "log_expiry_days" {
   description = "Days before a raw log object is deleted (the lifecycle rule's expiration)."
   value       = var.log_expiry_days
 }
+
+output "sitestats_budget_statements" {
+  description = "The budget statements the sitestats role's policy carries (one ReadOwnBudget, or none), as a list. Read by the environment roots' tests; contains ARNs only."
+  value       = local.budget_statements
+}
