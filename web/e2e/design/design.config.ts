@@ -39,10 +39,13 @@ export default defineConfig({
   projects: [
     {
       name: "phone",
+      // A test that turns JavaScript off runs once, on the project of its width (as in playwright.config.ts).
+      grepInvert: /@js-off-desktop/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
     {
       name: "desktop",
+      grepInvert: /@js-off-phone/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
   ],

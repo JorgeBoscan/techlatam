@@ -73,7 +73,7 @@ export function statusChip(locale: Locale, status: string, running: boolean, fai
     return failureChip(locale, t(locale, "admin", "ingestion.partial"), "bg-warning-soft text-warning", failures);
   }
   const label = status === "ok" ? t(locale, "admin", "ingestion.ok") : status;
-  return <span className={`${CHIP} bg-chip font-medium text-muted`}>{label}</span>;
+  return <span className={`${CHIP} bg-chip font-medium whitespace-nowrap text-muted`}>{label}</span>;
 }
 
 const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
@@ -143,7 +143,9 @@ function DisabledStatus({
 }: Pick<SourceStatusProps, "locale" | "note" | "wideNote">): ReactElement {
   return (
     <div>
-      <span className={`${CHIP} bg-chip font-medium text-muted`}>{t(locale, "admin", "sources.disabled")}</span>
+      <span className={`${CHIP} bg-chip font-medium whitespace-nowrap text-muted`}>
+        {t(locale, "admin", "sources.disabled")}
+      </span>
       {note ? (
         <span className={`mt-1 block ${wideNote ? "min-w-40" : "min-w-28"} text-[12px] break-words text-muted`}>
           {note}

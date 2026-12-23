@@ -348,7 +348,7 @@ test("signed out: the first-load scripts carry no sign-in or API code", async ({
 // With JavaScript off nothing marks the page, so the signed-out bar shows whatever is stored (v1-23 is unchanged).
 test.describe("scripts off", () => {
   test.use({ javaScriptEnabled: false });
-  test("a stored session changes nothing: the signed-out bar", async ({ page }) => {
+  test("a stored session changes nothing: the signed-out bar", { tag: "@js-off-desktop" }, async ({ page }) => {
     await page.goto("/en/sources");
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();

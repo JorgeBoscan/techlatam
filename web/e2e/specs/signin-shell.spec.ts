@@ -54,19 +54,21 @@ for (const locale of LOCALES) {
       await expect(mark).toBeVisible();
     });
 
-    test("is usable with JavaScript disabled (NFR-010): a real, clickable Continue-with-Google link", async ({
-      browser,
-    }) => {
-      const context = await browser.newContext({ javaScriptEnabled: false });
-      const page = await context.newPage();
-      await page.goto(signInUrl(locale));
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      const googleButton = page.getByRole("link", { name: /google/i });
-      await expect(googleButton).toBeVisible();
-      expect(await googleButton.getAttribute("href")).toBe(`/${locale}/today`);
-      // Followed before hydration it cannot mark the sign-in, so it is not the hydrated link tests wait for.
-      expect(await googleButton.getAttribute("data-signs-in")).toBeNull();
-      await context.close();
-    });
+    test(
+      "is usable with JavaScript disabled (NFR-010): a real, clickable Continue-with-Google link",
+      { tag: "@js-off-desktop" },
+      async ({ browser }) => {
+        const context = await browser.newContext({ javaScriptEnabled: false });
+        const page = await context.newPage();
+        await page.goto(signInUrl(locale));
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        const googleButton = page.getByRole("link", { name: /google/i });
+        await expect(googleButton).toBeVisible();
+        expect(await googleButton.getAttribute("href")).toBe(`/${locale}/today`);
+        // Followed before hydration it cannot mark the sign-in, so it is not the hydrated link tests wait for.
+        expect(await googleButton.getAttribute("data-signs-in")).toBeNull();
+        await context.close();
+      },
+    );
   });
 }

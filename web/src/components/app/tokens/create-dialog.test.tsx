@@ -182,8 +182,16 @@ describe("CreateTokenDialog — the token value never leaks (T092, data-model.md
   });
 
   it("while the request runs the button is aria-disabled (it keeps the focus) and a second press creates nothing", async () => {
-    setMockLatencyMs(60);
-    const request = vi.spyOn(apiClient, "request");
+    // The request is held on a gate the test opens itself, so the pending state is there to see however loaded the run is.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const real = apiClient.request.bind(apiClient);
+    const request = vi.spyOn(apiClient, "request").mockImplementation(async (...args: Parameters<typeof real>) => {
+      await gate;
+      return real(...args);
+    });
     const user = userEvent.setup();
     renderDialog();
     await user.click(screen.getByTestId("token-create-trigger"));
@@ -199,6 +207,8 @@ describe("CreateTokenDialog — the token value never leaks (T092, data-model.md
     expect(document.activeElement).toBe(submit);
     await user.click(submit);
     await user.click(submit);
+    expect(screen.queryByTestId("token-value")).toBeNull();
+    release();
     await waitFor(() => {
       screen.getByTestId("token-value");
     });

@@ -99,11 +99,10 @@ for (const { target, wholeColumn, maxLines } of [
     const headerEnd = wholeColumn ? m.header.right : m.header.left + 60; // the word "Status" is about 45 px wide
     expect(headerEnd, "the Status header ends inside the card's scroll box").toBeLessThanOrEqual(m.scroll.right + 0.5);
     expect(m.chips.length, "chips were measured").toBeGreaterThan(0);
-    // v1-41: the switch column (44 px control) pushes the longest chip, Disabled, about 20 px past the first view on
-    // Sources; its start is in view and the rest is reached by scrolling the table like the notes' right edge.
+    // v1-57: every chip, Disabled included, is whole in the card's first view on both tables (v1-41 had let Disabled run
+    // 40 px past it on Sources; the phone padding of Source, Last run and Status in job-boards-card.tsx brought it in).
     for (const chip of m.chips) {
-      const edge = chip.text === "Disabled" && target === SOURCES ? chip.left + 40 : chip.right;
-      expect(edge, `${chip.text} chip`).toBeLessThanOrEqual(m.scroll.right + 0.5);
+      expect(chip.right, `${chip.text} chip`).toBeLessThanOrEqual(m.scroll.right + 0.5);
     }
     // "Paused while the tenants' terms are reviewed." in a column of its own: a few lines, never one word each.
     expect(m.notes.length, "the Disabled note was measured").toBeGreaterThan(0);

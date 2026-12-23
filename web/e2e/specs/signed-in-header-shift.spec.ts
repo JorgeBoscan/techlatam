@@ -1,141 +1,179 @@
-// v1-23 FR-004 / NFR-001: the signed-in header lays out once. Signed in (the e2e build's in-memory stand-in API
-// resolves a session for a stored refresh token), Today, Settings and one public page are loaded with scripts arriving
-// late, so the server-rendered page is painted first and hydrates after; any layout shift whose moved nodes sit inside
-// the header is a header shift. Same measuring as public-shell.spec.ts's NFR-005 check, on the signed-in header.
-// v1-26 FR-014: a node React replaces at hydration produces no layout-shift entry, so the second test per page
-// measures the header's controls by box in the markup (before the scripts arrive) and after hydration.
+// v1-23 FR-004 / v1-26 FR-014 / v1-57 FR-002, FR-003: the signed-in header lays out once. Signed in (the e2e build's
+// in-memory stand-in API resolves a session for a stored refresh token) with every script arriving late, the page is
+// painted from its markup first and hydrates after. A node React replaces at hydration produces no layout-shift entry,
+// and a fixed collection window decides nothing, so the spec measures by box: an init script records every control of
+// the visible header in every animation frame from the start of the page (a frame is kept when a box changed), and the
+// first frame is compared with the boxes after hydration. Any control that moved by more than 1 px, went missing or
+// is new fails, and the failure lists the frames, so it shows which control moved and when.
 import { expect, type Page, test } from "@playwright/test";
 
-// /en/today and /en/settings build their header after sign-in is known, so its arrival is no shift; the test still
-// fails when the header's controls move once it is on screen (v1-27: a 30 px shift of the logo or the account group
-// injected after the header appears failed both pages at both widths).
-const PAGES = ["/en/today", "/en/settings", "/en/sources"];
+/** The pages that carry the signed-in header in the built markup since v1-28 (`app-shell.tsx`), and the public one. */
+const PAGES_WITH_MARKUP_HEADER = ["/en/today", "/en/settings", "/en/sources"];
+const REFRESH_KEY = "techlatam.refresh_token";
 
-interface HeaderShift {
-  readonly header: number;
-  readonly headerSources: string[];
+/** Control name to `x, y, width, height`, as entries (a Map does not cross from the page). */
+type Entries = [string, number[]][];
+type Boxes = Map<string, number[]>;
+
+interface Frame {
+  readonly boxes: Entries;
+  readonly dataJs: boolean;
+  readonly at: number;
 }
 
-interface LayoutShiftEntry extends PerformanceEntry {
-  readonly hadRecentInput: boolean;
-  readonly value: number;
-  readonly sources: readonly { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[];
+interface Measuring {
+  __headerBoxes: () => Entries;
+  __frames: Frame[];
 }
 
-for (const path of PAGES) {
-  test(`signed in, ${path}: the header does not shift while the page loads`, async ({ page }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem("techlatam.refresh_token", "e2e-refresh-token");
-    });
-    await page.route("**/*.js", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      await route.continue();
-    });
-    await page.goto(path);
-    await page.waitForLoadState("networkidle");
-    // The signed-in header is the one on screen (its avatar menu is in the markup at every width).
-    await expect(page.locator("header [data-account-menu]")).toHaveCount(1);
-    const shift = await page.evaluate(
-      () =>
-        new Promise<HeaderShift>((resolve) => {
-          const found: HeaderShift = { header: 0, headerSources: [] };
-          new PerformanceObserver((list) => {
-            for (const entry of list.getEntries() as unknown as LayoutShiftEntry[]) {
-              if (entry.hadRecentInput) continue;
-              // The visible header: a public page carries both variants (v1-27), one of them display:none.
-              const header = Array.from(document.querySelectorAll("header")).find((h) => h.checkVisibility());
-              const inHeader = entry.sources.filter((source) => source.node && header?.contains(source.node));
-              if (inHeader.length === 0) continue;
-              (found as { header: number }).header += entry.value;
-              for (const source of inHeader) {
-                found.headerSources.push(
-                  `at ${String(Math.round(entry.startTime))} ms ${(source.node as Element).outerHTML.slice(0, 60)} x ${String(source.previousRect.x)}->${String(source.currentRect.x)} w ${String(source.previousRect.width)}->${String(source.currentRect.width)} value ${String(entry.value)}`,
-                );
-              }
-            }
-          }).observe({ type: "layout-shift", buffered: true });
-          setTimeout(() => {
-            resolve(found);
-          }, 1000);
-        }),
-    );
-    test.info().annotations.push({ type: "header-shift", description: String(shift.header) });
-    expect(shift.header, shift.headerSources.join("\n")).toBe(0);
-  });
-}
-
-/** Every link and button of the header with a box, by its name, as `x, y, width, height`. */
-async function headerBoxes(page: Page): Promise<Map<string, number[]>> {
-  const found = await page.evaluate(() =>
-    Array.from(document.querySelectorAll("header a, header button")).flatMap((control) => {
+/**
+ * Runs in the page before any of its scripts: defines `window.__headerBoxes` (every link and button of the visible
+ * header with a box, by name, as `x, y, width, height`) and keeps `window.__frames`, the header's boxes in every
+ * animation frame from the start whose boxes differ from the frame before. A public page carries both headers (v1-27),
+ * one of them display:none.
+ */
+function installFrameRecorder(): void {
+  const w = window as unknown as Measuring;
+  w.__headerBoxes = () => {
+    const found: Entries = [];
+    const headers = Array.from(document.querySelectorAll("header")).filter((h) => h.checkVisibility());
+    for (const control of headers.flatMap((h) => Array.from(h.querySelectorAll("a, button")))) {
       const box = control.getBoundingClientRect();
       // The account button is named by its content (v1-32), which differs before and after hydration: key it by role.
       const name =
         control.getAttribute("aria-label") ??
         (control.hasAttribute("data-account-menu") ? "Account menu" : control.textContent.trim());
-      return box.width === 0 || name === "" ? [] : [[name, [box.x, box.y, box.width, box.height]] as const];
-    }),
-  );
-  return new Map(found.map(([name, box]) => [name, [...box]]));
+      if (box.width === 0 || box.height === 0 || name === "" || found.some(([known]) => known === name)) continue;
+      found.push([name, [box.x, box.y, box.width, box.height]]);
+    }
+    return found;
+  };
+  w.__frames = [];
+  const tick = (): void => {
+    const boxes = w.__headerBoxes();
+    const last = w.__frames.at(-1);
+    if (boxes.length > 0 && (!last || JSON.stringify(last.boxes) !== JSON.stringify(boxes))) {
+      const dataJs = document.documentElement.hasAttribute("data-js");
+      w.__frames.push({ boxes, dataJs, at: Math.round(performance.now()) });
+    }
+    if (performance.now() < 5000) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
-/** The controls (all, or the `only` names) the header has both in the markup and after hydration whose box moved by more than 1 px. */
-function moved(before: Map<string, number[]>, after: Map<string, number[]>, only?: readonly string[]): string[] {
-  return [...before].flatMap(([name, box]) => {
+/** The controls present in only one of the two sets, or whose box differs by more than 1 px, one line each. */
+function differences(first: Entries, last: Entries, labels: [string, string] = ["first paint", "after"]): string[] {
+  const before: Boxes = new Map(first);
+  const after: Boxes = new Map(last);
+  return [...new Set([...before.keys(), ...after.keys()])].flatMap((name) => {
+    const was = before.get(name);
     const now = after.get(name);
-    if (!now || (only && !only.includes(name))) return [];
-    return box.some((value, i) => Math.abs(value - (now.at(i) ?? 0)) > 1)
-      ? [`${name}: ${box.join(",")} -> ${now.join(",")}`]
+    if (!was) return [`${name}: new after (${labels[1]}) ${String(now)}`];
+    if (!now) return [`${name}: missing after (${labels[1]}); was ${was.join(",")}`];
+    return was.some((value, i) => Math.abs(value - (now.at(i) ?? 0)) > 1)
+      ? [`${name}: ${labels[0]} ${was.join(",")} -> ${labels[1]} ${now.join(",")}`]
       : [];
   });
 }
 
-/** Loads `path` signed in with scripts arriving late; the header's boxes in the markup, then after hydration. */
-async function loadBoxes(
-  page: Page,
-  path: string,
-): Promise<{ before: Map<string, number[]>; after: Map<string, number[]> }> {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("techlatam.refresh_token", "e2e-refresh-token");
-  });
+const describeFrames = (frames: readonly Frame[]): string =>
+  frames
+    .map((f) => `${String(f.at)} ms (data-js ${String(f.dataJs)}): ${JSON.stringify(Object.fromEntries(f.boxes))}`)
+    .join("\n");
+
+/** Every script arrives 800 ms late, so the markup is painted and sits there for a while before hydration. */
+async function delayScripts(page: Page): Promise<void> {
   await page.route("**/*.js", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 800));
     await route.continue();
   });
-  await page.goto(path, { waitUntil: "domcontentloaded" });
-  const before = await headerBoxes(page);
-  await page.waitForLoadState("networkidle");
-  await expect(page.locator("header [data-account-menu]")).toHaveCount(1);
-  return { before, after: await headerBoxes(page) };
 }
 
-// The signed-in app pages (/en/today, /en/settings) have no header in the markup (it is built after sign-in is known),
-// so there is nothing to compare there: a full-set test on them would pass with zero boxes. Only a page whose markup
-// has a header (the public shell, signed out) is measured, and it must have controls to compare.
-// v1-27: a public page's markup carries both headers and shows the signed-in one from first paint, so the full set of
-// controls keeps its place (before v1-27 Language and theme moved 32 px on desktop, 84 px on the phone).
-const PAGES_WITH_MARKUP_HEADER = ["/en/sources"];
+async function seed(page: Page, items: [string, string][]): Promise<void> {
+  await page.addInitScript((entries) => {
+    for (const [key, value] of entries) window.localStorage.setItem(key, value);
+  }, items);
+}
+
+interface Loaded {
+  /** The header's boxes the moment the page is fully parsed (DOMContentLoaded), with the scripts still arriving. */
+  readonly parsed: Entries;
+  readonly frames: Frame[];
+  readonly after: Entries;
+}
+
+/** Loads `path` with scripts arriving late; every frame, then the hydrated boxes. */
+async function load(page: Page, path: string): Promise<Loaded> {
+  await page.addInitScript(installFrameRecorder);
+  await delayScripts(page);
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  // Fully parsed, and the app's scripts are held (delayScripts): the header here is the markup's own.
+  const parsed = await page.evaluate(() => (window as unknown as Measuring).__headerBoxes());
+  await page.waitForLoadState("networkidle");
+  return {
+    parsed,
+    frames: await page.evaluate(() => (window as unknown as Measuring).__frames),
+    after: await page.evaluate(() => (window as unknown as Measuring).__headerBoxes()),
+  };
+}
+
+const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 641;
+/** The signed-in header's own controls: the logo, and the avatar (desktop) or the menu button (phone). */
+const signedInControls = (page: Page): string[] => ["techlatam home", isPhone(page) ? "Open menu" : "Account menu"];
+
+/**
+ * The header's boxes in the parsed markup (before hydration) against the hydrated header. The markup must carry the
+ * whole signed-in header itself: a control that only mounts later has no box here and fails.
+ */
+async function expectKeepsBoxes(page: Page, path: string): Promise<void> {
+  await seed(page, [[REFRESH_KEY, "e2e-refresh-token"]]);
+  const { parsed, frames, after } = await load(page, path);
+  const names = parsed.map(([name]) => name);
+  for (const control of signedInControls(page)) {
+    expect(names, `${control} is in the markup before hydration`).toContain(control);
+  }
+  expect(differences(parsed, after), `header controls that moved, frames:\n${describeFrames(frames)}`).toEqual([]);
+}
 
 for (const path of PAGES_WITH_MARKUP_HEADER) {
-  test(`signed in, ${path}: the header's controls keep their place from the markup to the hydrated page`, async ({
-    page,
-  }) => {
-    const { before, after } = await loadBoxes(page, path);
-    expect(before.has("techlatam home"), "the logo is in the markup").toBe(true);
-    expect(before.size, "controls in the markup").toBeGreaterThan(1);
-    expect(after.size, "controls after hydration").toBeGreaterThan(1);
-    expect(moved(before, after), "header controls that moved").toEqual([]);
+  test(`signed in, ${path}: the header's controls keep their first-paint boxes after hydration`, async ({ page }) => {
+    await expectKeepsBoxes(page, path);
   });
 }
 
-test("signed in, /en/sources: the logo (and on a phone the menu button) keep their place from the markup to the hydrated page", async ({
+test("signed in, /en: the public page shows the signed-in header from first paint and it keeps its boxes", async ({
   page,
-}, testInfo) => {
-  const must = testInfo.project.name === "phone" ? ["techlatam home", "Open menu"] : ["techlatam home"];
-  const { before, after } = await loadBoxes(page, "/en/sources");
-  for (const name of must) {
-    expect(before.has(name), `${name} is in the markup`).toBe(true);
-    expect(after.has(name), `${name} is in the hydrated header`).toBe(true);
-  }
-  expect(moved(before, after, must), "controls that moved").toEqual([]);
+}) => {
+  await expectKeepsBoxes(page, "/en");
+});
+
+test("expired session, /en: the page ends with the public header, in the boxes of a signed-out visit", async ({
+  browser,
+  page,
+}) => {
+  // The stand-in API refuses the refresh for this browser (`tl.e2eSignedOut`): the signed-in header shown from first
+  // paint gives way to the public one, which then sits where a signed-out visit's does.
+  await seed(page, [
+    [REFRESH_KEY, "e2e-refresh-token"],
+    ["tl.e2eSignedOut", "1"],
+  ]);
+  const { frames, after } = await load(page, "/en");
+  const own = signedInControls(page)[1];
+  expect(
+    frames[0]?.boxes.map(([name]) => name),
+    "the signed-in header is the one painted first",
+  ).toContain(own);
+  await expect(page.locator("html")).not.toHaveAttribute("data-session");
+
+  const context = await browser.newContext({ viewport: page.viewportSize() });
+  const out = await context.newPage();
+  await out.addInitScript(installFrameRecorder);
+  await out.goto("/en");
+  await out.waitForLoadState("networkidle");
+  const signedOut = await out.evaluate(() => (window as unknown as Measuring).__headerBoxes());
+  await context.close();
+  expect(signedOut.length, "controls in a signed-out visit's header").toBeGreaterThan(1);
+  expect(differences(signedOut, after, ["signed out", "expired session"]), "controls off their public place").toEqual(
+    [],
+  );
 });

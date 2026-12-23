@@ -290,6 +290,30 @@ func TestAggregate_UnknownIsNeverAType(t *testing.T) {
 	}
 }
 
+// A job whose role-family key the taxonomy lacks still counts in the country's totals but is in no type: its key is in
+// neither roles nor by_role_family, and the known keys keep their exact counts.
+func TestAggregate_DroppedRoleFamilyKeyIsLeftOut(t *testing.T) {
+	jobs := []countrystats.Job{
+		typed("engineering", "mid", "", 0),
+		typed("engineering", "senior", "", 0),
+		typed("data", "mid", "", 0),
+		typed("not_in_taxonomy", "mid", "", 0),
+	}
+	c := aggregateMX(t, jobs, 3)
+	if _, ok := c.Roles["not_in_taxonomy"]; ok {
+		t.Errorf("roles has the dropped key: %v", c.Roles)
+	}
+	if _, ok := c.ByRoleFamily["not_in_taxonomy"]; ok {
+		t.Errorf("by_role_family has the dropped key: %v", c.ByRoleFamily)
+	}
+	if want := map[string]int{"engineering": 2, "data": 1}; !reflect.DeepEqual(c.ByRoleFamily, want) {
+		t.Errorf("by_role_family = %v, want %v", c.ByRoleFamily, want)
+	}
+	if c.Roles["engineering"].EligibleJobs != 2 || c.Roles["data"].EligibleJobs != 1 || c.EligibleJobs != 4 {
+		t.Errorf("roles = %+v, country eligible_jobs = %d, want 2, 1 and 4", c.Roles, c.EligibleJobs)
+	}
+}
+
 // The website's fixture (the three page states WP02 screenshots) is a valid countries.v1 file by the producer's schema.
 func TestSchema_TheWebsiteFixtureIsValid(t *testing.T) {
 	raw, err := os.ReadFile("../../web/fixtures/countries.json")

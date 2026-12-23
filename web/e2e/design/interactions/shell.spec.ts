@@ -807,21 +807,25 @@ test.describe("text contrast", () => {
 
 // FR-008, NFR-010: with JavaScript off the menu button does nothing, so a phone
 // gets the language links in the header itself.
-test("with JavaScript off a phone still has the language links", async ({ browser, page }) => {
-  skipWhen(!phone(page), "one run is enough");
-  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
-  const bare = await context.newPage();
-  for (const route of ["/en", PUBLIC]) {
-    await bare.goto(route);
-    const nav = bare.getByRole("navigation", { name: "Language" });
-    await expect(nav).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Español" })).toBeVisible();
-    expect(await nav.getByRole("link", { name: "Español" }).getAttribute("href")).toBe(
-      route === "/en" ? "/es" : "/es/sources",
-    );
-  }
-  await context.close();
-});
+test(
+  "with JavaScript off a phone still has the language links",
+  { tag: "@js-off-phone" },
+  async ({ browser, page }) => {
+    skipWhen(!phone(page), "one run is enough");
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+    const bare = await context.newPage();
+    for (const route of ["/en", PUBLIC]) {
+      await bare.goto(route);
+      const nav = bare.getByRole("navigation", { name: "Language" });
+      await expect(nav).toBeVisible();
+      await expect(nav.getByRole("link", { name: "Español" })).toBeVisible();
+      expect(await nav.getByRole("link", { name: "Español" }).getAttribute("href")).toBe(
+        route === "/en" ? "/es" : "/es/sources",
+      );
+    }
+    await context.close();
+  },
+);
 
 // A paused account (v1-39): the stand-in starts paused through `tl.e2eAccountPaused`. The banner and the notice are not
 // drawn in any render; both are built from the design system (docs/design/checklists/Shell.md, section 9).

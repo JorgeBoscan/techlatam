@@ -136,16 +136,20 @@ test.describe("country", () => {
     await expect(page.getByText("Sales and other")).toHaveCount(0);
   });
 
-  test("the job type list opens with JavaScript off (a native details)", async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
-    await page.goto("/en/tech-jobs/mexico");
-    const chip = page.locator("details").getByRole("link", { name: "Marketing" });
-    await expect(chip).toBeHidden();
-    await page.getByText("11 more job types").click();
-    await expect(chip).toBeVisible();
-    await context.close();
-  });
+  test(
+    "the job type list opens with JavaScript off (a native details)",
+    { tag: "@js-off-desktop" },
+    async ({ browser }) => {
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      const page = await context.newPage();
+      await page.goto("/en/tech-jobs/mexico");
+      const chip = page.locator("details").getByRole("link", { name: "Marketing" });
+      await expect(chip).toBeHidden();
+      await page.getByText("11 more job types").click();
+      await expect(chip).toBeVisible();
+      await context.close();
+    },
+  );
 
   test("the CTA buttons go to sign in and to Connect your AI", async ({ page }) => {
     await page.getByRole("link", { name: "Sign in with Google" }).click();

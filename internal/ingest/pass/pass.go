@@ -47,8 +47,9 @@ type Options struct {
 	// ReceiptRetentionDays is how long a consent receipt is kept (CONSENT_RECEIPT_RETENTION_DAYS); the pass purges the
 	// older ones at its end. Zero purges nothing: a caller that did not read the configuration must not purge all.
 	ReceiptRetentionDays int
-	// Now is the pass's clock, read once at the start; nil is time.Now. Only a test sets it, to fix the moment the
-	// receipt retention is measured from.
+	// Now is the pass's clock, read once at the start; nil is time.Now. It replaces deps.Now for the whole run:
+	// RunIngestion, CloseMissed's absence judgement, the receipt purge and purgeRateCounters all read it. Only a test
+	// sets it.
 	Now func() time.Time
 	// Tracer makes the run's spans (cmd/ingest sets it from TRACING_ENABLED); nil is no tracing.
 	Tracer tracing.Tracer

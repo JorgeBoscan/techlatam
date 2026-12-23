@@ -361,12 +361,23 @@ test("a refused row action shows its sentence on screen, even when the table was
   expect(box && view && box.x >= 0 && box.x + box.width <= view.width).toBe(true);
 });
 
+/**
+ * The 1440 viewport, with the browser's clock set (it keeps running, so the mock's timers work) to the time that once
+ * made the table 1 px too wide: the stand-in's "Last OK" times are hours before now, and just after midnight they read
+ * "Dec 20, 2026, 12:32 AM", the widest text the column gets (v1-57). Without the pin, whether the widest digits are
+ * exercised depends on the hour the suite runs.
+ */
+async function at1440(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install({ time: new Date("2026-12-23T00:32:00") });
+}
+
 // The render's table (AdminCompanies.dc.html line 46) fits its card at 1440: nothing is clipped and nothing scrolls.
 for (const scenario of [undefined, "checking", "cooldown"]) {
   test(`at 1440 every Action button is inside the card and every Last OK is one line (${scenario ?? "default"})`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await at1440(page);
     await open(page, undefined, scenario);
     const card = await companies(page).locator("xpath=ancestor::div[contains(@class,'rounded')][1]").boundingBox();
     expect(card).not.toBeNull();
@@ -393,7 +404,7 @@ for (const scenario of [undefined, "checking", "cooldown"]) {
 }
 
 test("at 1440 a refused row action keeps the table inside its card", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await at1440(page);
   await open(page);
   await rowOf(page, "Twin Entry Inc")
     .getByRole("button", { name: /^Disable/ })
@@ -418,7 +429,7 @@ const fitsItsCard = async (table: Locator): Promise<void> => {
 
 test.describe("at 1440 the dropped and multi-match states", () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await at1440(page);
   });
 
   test("a check the queue dropped reads Not run with its line, and the row can be checked again", async ({ page }) => {

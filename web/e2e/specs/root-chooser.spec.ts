@@ -32,7 +32,7 @@ test.describe("with JavaScript", () => {
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the three language links are visible and work", async ({ page }) => {
+  test("the three language links are visible and work", { tag: "@js-off-desktop" }, async ({ page }) => {
     await page.goto("/");
     // Playwright's text and role engines skip everything under <noscript>, so these are CSS locators.
     await expect(page.locator("noscript p", { hasText: CHOOSER_TEXT })).toBeVisible();

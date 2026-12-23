@@ -123,7 +123,8 @@ function CompanyRow({
         ) : null}
       </td>
       <td className={TD}>{sourceName(c.source)}</td>
-      <td className={`${TD} min-w-24 [overflow-wrap:anywhere]`}>{c.board}</td>
+      {/* At 1440 the Board id may wrap sooner (80 px): a Last OK date with wide digits ("Dec 20, 2026, 12:32 AM") no longer pushes the table 1 px past its card. */}
+      <td className={`${TD} min-w-24 min-[1200px]:min-w-20 [overflow-wrap:anywhere]`}>{c.board}</td>
       <td className={TD}>
         <StatusCell locale={locale} c={c} />
       </td>

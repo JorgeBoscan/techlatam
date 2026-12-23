@@ -128,26 +128,31 @@ interface RowProps {
   readonly onFailures: (source: string, trigger: HTMLElement) => void;
 }
 
-// The switch column is as narrow as its control: at 390 the Status column stays in the card's first view (v1-25).
+// The switch column is as narrow as its control: at 390 the Status column stays in the card's first view (v1-25). v1-57:
+// on a phone Source, Last run and Status give up 6 px of padding each (24 px in all) so the Disabled chip, the widest,
+// ends inside the card's first view instead of 21 px past it; the table still scrolls inside its card for the rest.
 const SWITCH_TH = `${TH} px-1.5!`;
 const SWITCH_TD = `${TD} px-1.5!`;
+const SOURCE_PAD = "max-[640px]:pr-1.5!";
+const LAST_RUN_PAD = "max-[640px]:px-1.5!";
+const STATUS_PAD = "max-[640px]:pl-1.5!";
 
 /** The Overview card's table (same `TH` / `TD`) with a switch and an Actions column; at 390 it scrolls inside its card. */
 function SourcesTable({ locale, data, flow, change, onFailures }: RowProps): ReactElement {
   const heads = [
-    "ingestion.source",
-    "boards.switch",
-    "ingestion.lastRun",
-    "ingestion.status",
-    "ingestion.jobs",
+    ["ingestion.source", `${TH} ${SOURCE_PAD}`],
+    ["boards.switch", SWITCH_TH],
+    ["ingestion.lastRun", `${TH} ${LAST_RUN_PAD}`],
+    ["ingestion.status", `${TH} ${STATUS_PAD}`],
+    ["ingestion.jobs", TH],
   ] as const;
   return (
     <div className="relative overflow-x-auto">
       <table className="w-full border-collapse" aria-label={t(locale, "admin", "boards.tableLabel")}>
         <thead>
           <tr className="text-left text-[13px] text-muted">
-            {heads.map((head) => (
-              <th key={head} scope="col" className={head === "boards.switch" ? SWITCH_TH : TH}>
+            {heads.map(([head, className]) => (
+              <th key={head} scope="col" className={className}>
                 {t(locale, "admin", head)}
               </th>
             ))}
@@ -159,14 +164,14 @@ function SourcesTable({ locale, data, flow, change, onFailures }: RowProps): Rea
         <tbody>
           {data.sources.map((s) => (
             <tr key={s.source}>
-              <td className={TD}>{sourceName(s.source)}</td>
+              <td className={`${TD} ${SOURCE_PAD}`}>{sourceName(s.source)}</td>
               <td className={SWITCH_TD}>
                 <SwitchCell locale={locale} s={s} change={change} />
               </td>
-              <td className={TD}>
+              <td className={`${TD} ${LAST_RUN_PAD}`}>
                 <LastRun locale={locale} s={s} now={data.generated_at} />
               </td>
-              <td className={TD}>
+              <td className={`${TD} ${STATUS_PAD}`}>
                 <SourceStatus
                   locale={locale}
                   source={s.source}
