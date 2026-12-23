@@ -46,7 +46,7 @@ const read = (path: string): string =>
   readFileSync(path, "utf8");
 
 // What would let a CV or its text be kept or sent from the UI: reading the bytes, building the upload by hand, browser
-// storage, the saving read, or a CV API path. The one request is `useReadCvDraft` (lib/queries), the file chooser is
+// storage, the saving read, or a CV API path. The one request is `readCvDraft` (lib/queries), the file chooser is
 // the AI run page's `FilePicker`; neither is in these directories.
 const FORBIDDEN: readonly [string, RegExp][] = [
   ["FormData", /\bFormData\b/],

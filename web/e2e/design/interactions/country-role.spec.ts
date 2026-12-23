@@ -85,4 +85,14 @@ test.describe("country-role", () => {
     const lefts = await bars.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
     expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
   });
+
+  test("the salary scale's minimum and maximum labels are at least 8 px apart", async ({ page }) => {
+    const labels = page.locator('div[aria-hidden="true"].justify-between > span');
+    await expect(labels).toHaveCount(2);
+    await labels.first().scrollIntoViewIfNeeded();
+    const first = await labels.first().boundingBox();
+    const second = await labels.last().boundingBox();
+    if (!first || !second) throw new Error("the scale labels have no box");
+    expect(second.x - (first.x + first.width)).toBeGreaterThanOrEqual(8);
+  });
 });

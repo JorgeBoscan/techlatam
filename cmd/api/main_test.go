@@ -28,6 +28,12 @@ const (
 	paramARN  = "arn:aws:ssm:us-east-2:000000000000:parameter/techlatam/dev/database_url"
 )
 
+// healthWaitFallback bounds waitForHealth when the test has no deadline of its own.
+const healthWaitFallback = 2 * time.Minute
+
+// healthDeadlineMargin is how long before the test deadline waitForHealth gives up, so its message appears first.
+const healthDeadlineMargin = 5 * time.Second
+
 // Each part of the fetched address has its own marker.
 const (
 	markUser  = "MARKUSER"
@@ -41,7 +47,17 @@ const (
 
 var allMarkers = []string{markUser, markPass, markHost, closedHost, markDB, markQuery}
 
+// apiExits holds the apiExit of every API a test started with startAPIWith, by port.
+var apiExits sync.Map
+
 type recordingDeleter struct{ usernames []string }
+
+// apiExit tells waitForHealth that the API started on a port has stopped, with what it logged.
+type apiExit struct {
+	exited chan struct{} // closed when run returns; err is set before that
+	err    error
+	logs   *syncBuffer
+}
 
 // syncBuffer is a log sink the server goroutine and the test can share.
 type syncBuffer struct {
@@ -211,7 +227,14 @@ func startAPIWith(
 	logs = &syncBuffer{}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, logs, param) }()
+	exit := &apiExit{exited: make(chan struct{}), logs: logs}
+	apiExits.Store(port, exit)
+	t.Cleanup(func() { apiExits.Delete(port) })
+	go func() {
+		exit.err = run(ctx, logs, param)
+		close(exit.exited)
+		done <- exit.err
+	}()
 	stop = func() error {
 		cancel()
 		select {
@@ -226,20 +249,56 @@ func startAPIWith(
 	return port, logs, console, stop
 }
 
+// waitForHealth returns the first answer of /healthz. It waits for that condition, not for a fixed time: it fails at
+// once when the API's process has exited (with its logs), and otherwise gives up shortly before the test's deadline.
 func waitForHealth(t *testing.T, port int) *http.Response {
 	t.Helper()
+	resp, err := awaitHealth(t, port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+// awaitHealth is waitForHealth that returns its failure instead of failing the test. It stops healthDeadlineMargin
+// (or a tenth of the time left, if that is smaller) before the test deadline, so its own message comes out before
+// the test binary's timeout panic.
+func awaitHealth(t *testing.T, port int) (*http.Response, error) {
+	t.Helper()
 	url := fmt.Sprintf("http://127.0.0.1:%d/healthz", port)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline, ok := t.Deadline()
+	if ok {
+		left := time.Until(deadline)
+		deadline = deadline.Add(-min(healthDeadlineMargin, left/10))
+	} else {
+		deadline = time.Now().Add(healthWaitFallback)
+	}
+	var exit *apiExit
+	if v, found := apiExits.Load(port); found {
+		exit, _ = v.(*apiExit)
+	}
 	for time.Now().Before(deadline) {
 		//nolint:gosec,noctx // test request to a loopback URL built from a test-chosen port
 		resp, err := http.Get(url)
 		if err == nil {
-			return resp
+			return resp, nil
 		}
-		time.Sleep(25 * time.Millisecond)
+		if exit != nil {
+			select {
+			case <-exit.exited:
+				return nil, fmt.Errorf(
+					"process exited before answering %s: %w\nlogs:\n%s",
+					url,
+					exit.err,
+					exit.logs.String(),
+				)
+			case <-time.After(25 * time.Millisecond):
+			}
+		} else {
+			time.Sleep(25 * time.Millisecond)
+		}
 	}
-	t.Fatalf("nothing answered %s within 5 seconds", url)
-	return nil
+	return nil, fmt.Errorf("no answer from %s before the test deadline", url)
 }
 
 // The API starts with only the AWS settings and a stand-in parameter store,
@@ -521,5 +580,48 @@ func TestAIGrant_IsWiredToTheRealService(t *testing.T) {
 
 	if code, _ := w.do(http.MethodDelete, path, ``); code != http.StatusNoContent {
 		t.Fatalf("an admin DELETE: %d, want 204", code)
+	}
+}
+
+// A start that takes longer than a few seconds (a loaded machine, a slow parameter store) is still waited for: the
+// wait ends when /healthz answers, not at a fixed time.
+func TestWaitForHealth_WaitsForASlowStart(t *testing.T) {
+	const slow = 5500 * time.Millisecond
+	read := func(ctx context.Context, name string) (string, error) {
+		select {
+		case <-time.After(slow):
+		case <-ctx.Done():
+		}
+		return fakeParameter(paramName, closedAddress(t, ""), nil)(ctx, name)
+	}
+	port, _, _, stop := startAPI(t, paramName, read)
+
+	resp := waitForHealth(t, port)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /healthz = %d, want 200", resp.StatusCode)
+	}
+	if err := stop(); err != nil {
+		t.Fatalf("run returned %v on a clean stop", err)
+	}
+}
+
+// When the API's process exits before answering, the wait fails at once with the exit error, not at the deadline.
+func TestWaitForHealth_FailsAtOnceWhenTheProcessExits(t *testing.T) {
+	readErr := errors.New("parameter store down")
+	port, _, _, _ := startAPI(t, paramName, fakeParameter(paramName, "", readErr))
+
+	start := time.Now()
+	resp, err := awaitHealth(t, port)
+	if err == nil {
+		_ = resp.Body.Close()
+		t.Fatal("awaitHealth answered although the API could not start")
+	}
+	if !strings.Contains(err.Error(), "process exited before answering") ||
+		!strings.Contains(err.Error(), readErr.Error()) {
+		t.Fatalf("awaitHealth error = %q, want the exit and its cause", err)
+	}
+	if took := time.Since(start); took > 30*time.Second {
+		t.Fatalf("awaitHealth took %v, want it to fail at once", took)
 	}
 }

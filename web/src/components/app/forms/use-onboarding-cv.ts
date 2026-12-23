@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { FileProblem } from "@/app/[locale]/(app)/ai-run/ai-run-upload";
 import type { Contact } from "@/lib/contact-store";
-import { type AIRunState, useAIRunState, useGrantConsent, useReadCvDraft } from "@/lib/queries/ai-run";
+import { type AIRunState, readCvDraft, useAIRunState, useGrantConsent } from "@/lib/queries/ai-run";
 
 import { type CvOutcome, type CvStep, initialStep, mergeCvIntoForm, outcomeOf } from "./onboarding-cv-state";
 import { type Profile, type ProfileFormValues, profileToForm, validateProfileDocument } from "./profile-document";
@@ -56,10 +56,9 @@ interface Pieces {
 
 /**
  * The read itself: one request, stopped by `cancel`, by leaving the method or the page. Its answer fills the form and
- * waits in `setFill`; it is never kept in the mutation's own state (reset in `finally`) or anywhere else.
+ * waits in `setFill`; it is a plain request, never kept in the client's request-state cache or anywhere else.
  */
 function useCvRead({ setValues, setFill }: Args, { setStep, show, setBadName }: Pieces) {
-  const readDraft = useReadCvDraft();
   const request = useRef<AbortController | undefined>(undefined);
 
   useEffect(() => () => request.current?.abort(), []);
@@ -70,7 +69,7 @@ function useCvRead({ setValues, setFill }: Args, { setStep, show, setBadName }: 
     request.current = controller;
     setStep("reading");
     try {
-      const answer = await readDraft.mutateAsync({ file, signal: controller.signal });
+      const answer = await readCvDraft({ file, signal: controller.signal });
       if (controller.signal.aborted) return;
       const parsed = validateProfileDocument({ schema: "profile.v1", ...answer.cvPart });
       if (!parsed.ok) {
@@ -85,8 +84,6 @@ function useCvRead({ setValues, setFill }: Args, { setStep, show, setBadName }: 
       const outcome = outcomeOf(error);
       if (outcome.step === "badfile") setBadName(file.name);
       show(outcome);
-    } finally {
-      readDraft.reset();
     }
   }
 

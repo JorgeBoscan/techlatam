@@ -202,6 +202,20 @@ test.describe("never hidden without the client", () => {
   }) => {
     await openLanding(page, DESKTOP, "/en#countries");
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+    // The observer marks what is above in its own task after the jump: wait for that, then read at once, so a block
+    // that came in with a transition (not at once) still fails the check below.
+    // Poll faster than the 0.6 s transition (the default intervals grow to 1 s), so a fading block cannot slip past.
+    await expect
+      .poll(
+        () =>
+          page.$$eval(
+            TARGETS,
+            (els) =>
+              els.filter((el) => el.getBoundingClientRect().bottom <= 0 && !el.classList.contains("rv-in")).length,
+          ),
+        { intervals: [50] },
+      )
+      .toBe(0);
     const above = await page.$$eval(TARGETS, (els) =>
       els
         .filter((el) => el.getBoundingClientRect().bottom <= 0)
@@ -273,18 +287,20 @@ test.describe("scroll reveal", () => {
   test("at 390 px no reveal delay is above 150 ms, although some are declared longer (FR-007)", async ({ page }) => {
     await openLanding(page, PHONE);
     // The computed delay is a list ("0.15s, 0.15s": one per transitioned property); the declared one is the custom property.
-    const { declared, computed } = await page.evaluate((selector) => {
-      const ms = (value: string): number[] =>
-        value.split(",").map((part) => (part.includes("ms") ? parseFloat(part) : parseFloat(part) * 1000));
-      const targets = [...document.querySelectorAll<HTMLElement>(selector)];
-      return {
-        declared: targets.map((el) => parseFloat(getComputedStyle(el).getPropertyValue("--reveal-delay"))),
-        computed: targets.flatMap((el) => ms(getComputedStyle(el).transitionDelay)),
-      };
-    }, TARGETS);
-    // Not vacuous: the cap, and not the markup, is what keeps the phone at 150 ms.
-    expect(Math.max(...declared)).toBeGreaterThan(150);
-    expect(Math.max(...computed)).toBeLessThanOrEqual(150);
+    // Polled, not read once: the page's styles and the reveal's own class settle after the load.
+    await expect
+      .poll(() =>
+        page.evaluate((selector) => {
+          const ms = (value: string): number[] =>
+            value.split(",").map((part) => (part.includes("ms") ? parseFloat(part) : parseFloat(part) * 1000));
+          const targets = [...document.querySelectorAll<HTMLElement>(selector)];
+          const declared = targets.map((el) => parseFloat(getComputedStyle(el).getPropertyValue("--reveal-delay")));
+          const computed = targets.flatMap((el) => ms(getComputedStyle(el).transitionDelay));
+          // Not vacuous: the cap, and not the markup, is what keeps the phone at 150 ms.
+          return { declaredAbove150: Math.max(...declared) > 150, computedAtMost150: Math.max(...computed) <= 150 };
+        }, TARGETS),
+      )
+      .toEqual({ declaredAbove150: true, computedAtMost150: true });
   });
 
   test("the sticky header keeps sticking after a long scroll (FR-010)", async ({ page }) => {

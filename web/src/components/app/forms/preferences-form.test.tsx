@@ -129,15 +129,18 @@ describe("PreferencesForm (T066, OnboardingPrefs.dc.html)", () => {
   });
 
   it("surfaces the cap in the UI before any submission, not only once the API rejects it", async () => {
-    const user = userEvent.setup();
+    // One typing call for all 31 values and no per-call delay: the work does not grow with the machine's load.
+    const user = userEvent.setup({ delay: null });
     renderForm();
 
     const excluded = screen.getByLabelText("Exclude jobs mentioning (optional)");
-    for (let i = 0; i < 31; i += 1) {
-      await user.type(excluded, `word${String(i)}{Enter}`);
-    }
-    const feedback = screen.getAllByRole("status").find((node) => node.textContent !== "");
-    expect(feedback?.textContent).toBe("You can add up to 30 values.");
+    await user.type(excluded, Array.from({ length: 31 }, (_, i) => `word${String(i)}{Enter}`).join(""));
+    // Scoped to the status region: the same text elsewhere on the page would not announce the cap.
+    await waitFor(() => {
+      expect(screen.getAllByRole("status").find((n) => n.textContent !== "")?.textContent).toBe(
+        "You can add up to 30 values.",
+      );
+    });
   });
 
   it("rejects an amount that is not a number, explaining why, and does not save", async () => {

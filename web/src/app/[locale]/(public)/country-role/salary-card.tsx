@@ -100,7 +100,7 @@ function Shown({
           </span>
         </div>
       ))}
-      <div aria-hidden="true" className="flex justify-between pr-[144px] pl-[122px] text-[12px] text-muted">
+      <div aria-hidden="true" className="flex justify-between gap-2 pr-[144px] pl-[122px] text-[12px] text-muted">
         <span>{usd(scale.min)}</span>
         <span>{usd(scale.max)}</span>
       </div>

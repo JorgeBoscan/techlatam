@@ -142,6 +142,9 @@ func TestSampleRules_AccentedExitoIsCustomerSuccess(t *testing.T) {
 		"Especialista de éxito del cliente": "customer_success",
 		"Gerente de Atención al cliente":    "customer_success",
 		"Analista inéxito del cliente":      "unknown",
+		"Analista TI/soporte":               "customer_success",
+		"Técnico (Soporte)":                 "customer_success",
+		"Autosoporte Ninja":                 "unknown",
 	} {
 		got := p.Parse(parse.Input{Title: title}).RoleFamily
 		if got.Value != want || (want != "unknown" && !strings.HasPrefix(got.Origin, "rule:")) {

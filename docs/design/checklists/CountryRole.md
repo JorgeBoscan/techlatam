@@ -28,6 +28,7 @@ The page shows aggregates only (C-001): counts, shares, US$ ranges and company n
 | 11 | Tile label 12 px 700 uppercase .08em `accentText`; number Space Grotesk 700 34 px; note 13 px / 1.6 `muted` | tile `span`s, `p` | d390 | d1440 | d390D, dDark | pass |
 | 12 | Card titles "By work mode", "Typical salary ranges", "Companies hiring the most", chip headings: Space Grotesk 700 18 px, 1.2, -0.01em; CTA title 20 px | `h2` | d390 | d1440 | d390D, dDark | pass |
 | 13 | Salary explanation 13 px / 1.6 `muted`; row text 14 px; scale labels 12 px `muted` | `p`, row `div`s | d390 | d1440 | d390D, dDark | pass |
+| 14 | Scale labels: `gap: 8px` between min and max. **Departs from the render, by maintainer decision (2026-12-22)**: at 390 px the render's labels touch ("US$800US$7,000") | scale `div`, `gap-2` | d390 | d1440 | d390D | pass |
 
 ## Components
 

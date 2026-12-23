@@ -51,16 +51,27 @@ describe.each(LOCALES)("the Pause my account card (Privacy.dc.html:49), %s", (lo
 
   it("pauses at once, with no dialog, and asks the endpoint exactly once", async () => {
     const user = userEvent.setup();
-    setMockLatencyMs(30);
-    const spy = vi.spyOn(mockTransport, "request");
+    // The pause answer is held until the test lets it go, so "pending" lasts exactly as long as the assertions need.
+    const real = mockTransport.request.bind(mockTransport);
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const spy = vi.spyOn(mockTransport, "request").mockImplementation(async (path, method, init) => {
+      if (`${method.toUpperCase()} ${path}` === "POST /v1/me/pause") await gate;
+      return real(path, method, init);
+    });
     renderCard(locale);
-    await user.click(screen.getByRole("button", { name: pause(locale, "button") }));
+    await user.click(await screen.findByRole("button", { name: pause(locale, "button") }));
     // Pending: the label is unchanged, the button is aria-disabled, a second press asks nothing.
     const pending = screen.getByRole("button", { name: pause(locale, "button") });
-    expect(pending.getAttribute("aria-disabled")).toBe("true");
+    await waitFor(() => {
+      expect(pending.getAttribute("aria-disabled")).toBe("true");
+    });
     await user.click(pending);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();
+    release();
     await screen.findByRole("button", { name: resume(locale) });
     expect(paths(spy, "POST /v1/me/pause")).toBe(1);
   });

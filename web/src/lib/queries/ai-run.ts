@@ -153,25 +153,20 @@ export interface CvDraft {
 
 /**
  * Reads a CV without saving it (`POST /v1/ai-run/cv?save=false`, onboarding). The answer is the CV part and the contact
- * details, handed to the caller and nowhere else: nothing is stored on the server, the result is not cached (`gcTime`
- * 0; the caller resets the mutation once it has taken the answer) and the contact store is not touched here: the
- * details are kept on the device only after the profile is saved. There is no client timeout (the server's CV read
- * budget decides); the caller's `signal` is the only way to stop it.
+ * details, handed to the caller and nowhere else: a plain request, not a mutation, so nothing is cached by the client,
+ * nothing is stored on the server, and the contact store is not touched here (the details are kept on the device only
+ * after the profile is saved). There is no client timeout (the server's CV read budget decides); `signal` is the only
+ * way to stop it.
  */
-export function useReadCvDraft(): UseMutationResult<CvDraft, Error, { file: File; signal: AbortSignal }> {
-  return useMutation({
-    gcTime: 0,
-    mutationFn: async ({ file, signal }) => {
-      const form = new FormData();
-      form.append("file", file);
-      const answer = await apiClient.request("/v1/ai-run/cv", "post", {
-        params: { query: { save: false } },
-        body: form,
-        signal,
-      });
-      return { cvPart: answer.profile_cv_part, contact: answer.contact };
-    },
+export async function readCvDraft({ file, signal }: { file: File; signal: AbortSignal }): Promise<CvDraft> {
+  const form = new FormData();
+  form.append("file", file);
+  const answer = await apiClient.request("/v1/ai-run/cv", "post", {
+    params: { query: { save: false } },
+    body: form,
+    signal,
   });
+  return { cvPart: answer.profile_cv_part, contact: answer.contact };
 }
 
 /** `POST /v1/ai-run`: no body, ever; the CV part was saved by `useReadCv` and the server reads it from the profile. */

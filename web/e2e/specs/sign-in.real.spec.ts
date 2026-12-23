@@ -190,14 +190,13 @@ test("a button shows the pointer cursor, and a disabled one does not (the render
   // A touch device has no cursor: Chromium's phone emulation reports none.
   test.skip(testInfo.project.name === "phone", "a phone has no mouse cursor");
   await page.goto("/en/sign-in");
-  const cursor = (locator: ReturnType<Page["locator"]>): Promise<string> =>
-    locator.evaluate((el) => getComputedStyle(el).cursor);
-  expect(await cursor(page.getByRole("button", { name: "Continue with Google" }))).toBe("pointer");
-  expect(
-    await cursor(
-      page.getByRole("banner").getByRole("button", { name: "Switch light or dark theme" }).locator("visible=true"),
-    ),
-  ).toBe("pointer");
+  // A computed style read once, right after navigation, can come back empty before the page is styled: wait for the
+  // value itself. The pointer on the enabled buttons also shows the stylesheet applied, so the disabled check below
+  // cannot pass only because no rule had arrived yet.
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCSS("cursor", "pointer");
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Switch light or dark theme" }).locator("visible=true"),
+  ).toHaveCSS("cursor", "pointer");
   const disabled = await page.evaluate(() => {
     const b = document.createElement("button");
     b.disabled = true;

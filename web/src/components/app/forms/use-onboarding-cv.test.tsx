@@ -32,20 +32,22 @@ afterEach(() => {
 });
 
 /**
- * The contact sits in the mutation's in-memory state from the moment the read resolves until the collector's next tick
- * after `reset()` (`gcTime: 0`). This pins that the entry is gone; a text check on an empty cache would be redundant,
- * so there is none.
+ * The read never goes through the client's request-state cache: no mutation entry is added at any point (the listener
+ * is attached before the read starts, so timing cannot hide one), and none is there when the card shows the contact.
  */
-async function expectCacheEmpties(client: QueryClient): Promise<void> {
-  await waitFor(() => {
-    expect(client.getMutationCache().getAll()).toHaveLength(0);
-  });
+function expectNoMutationEver(client: QueryClient, added: string[]): void {
+  expect(added).toEqual([]);
+  expect(client.getMutationCache().getAll()).toHaveLength(0);
 }
 
 async function readOnce(answer: () => Promise<unknown>) {
   requests.mockImplementation((path) => (path === "/v1/ai-run/cv" ? answer() : new Promise(() => undefined)));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const setFill = vi.fn();
+  const added: string[] = [];
+  client.getMutationCache().subscribe((event) => {
+    if (event.type === "added") added.push(String(event.mutation.options.mutationKey ?? "mutation"));
+  });
   const { result } = renderHook(() => useOnboardingCv({ setValues: vi.fn(), setFill, leave: vi.fn() }), {
     wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
   });
@@ -58,25 +60,27 @@ async function readOnce(answer: () => Promise<unknown>) {
   act(() => {
     result.current.read();
   });
-  return { client, result, setFill };
+  return { client, result, setFill, added };
 }
 
-describe("useOnboardingCv: the read leaves no contact details in the mutation cache", () => {
+describe("useOnboardingCv: the read puts nothing in the mutation cache", () => {
   it("after a successful read the card has the contact and the cache holds none of it", async () => {
-    const { client, setFill } = await readOnce(() =>
+    const { client, setFill, added } = await readOnce(() =>
       Promise.resolve({ profile_cv_part: { skills: [{ name: "Go" }] }, contact: CONTACT }),
     );
     await waitFor(() => {
       expect(setFill).toHaveBeenCalledWith(expect.objectContaining({ contact: CONTACT }));
     });
-    await expectCacheEmpties(client);
+    expectNoMutationEver(client, added);
   });
 
   it("after a failed read the cache holds none either", async () => {
-    const { client, result } = await readOnce(() => Promise.reject(new ApiError(500, "internal", "x", undefined)));
+    const { client, result, added } = await readOnce(() =>
+      Promise.reject(new ApiError(500, "internal", "x", undefined)),
+    );
     await waitFor(() => {
       expect(result.current.step).toBe("failed");
     });
-    await expectCacheEmpties(client);
+    expectNoMutationEver(client, added);
   });
 });
