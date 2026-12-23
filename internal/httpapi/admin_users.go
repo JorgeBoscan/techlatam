@@ -40,6 +40,12 @@ type AdminUsersService interface {
 	Unban(ctx context.Context, actor auth.Identity, target uuid.UUID, reason string) (store.AdminGetUserRow, error)
 	Reset(ctx context.Context, actor auth.Identity, target uuid.UUID) (account.ResetResult, error)
 	LetIn(ctx context.Context, actor auth.Identity, target uuid.UUID, note string) (store.AdminGetUserRow, error)
+	OpenProfile(
+		ctx context.Context,
+		actor auth.Identity,
+		target uuid.UUID,
+		reason string,
+	) (account.OpenProfileResult, error)
 }
 
 // AdminUsersLimits are the email suggestion limits: results per request and requests per admin per minute.
@@ -211,6 +217,43 @@ func (s *Server) AdminBanUser(w http.ResponseWriter, r *http.Request, target uui
 		w,
 		AdminBanResult{User: adminUserRowBody(res.User), TokensRevoked: res.TokensRevoked, SignedOut: res.SignedOut},
 	)
+}
+
+// AdminOpenUserProfile returns a user's stored profile for support (F11): a reason is required and the open is
+// audited in the same transaction as the read. The answer is never cached.
+func (s *Server) AdminOpenUserProfile(w http.ResponseWriter, r *http.Request, target uuid.UUID) {
+	w.Header().Set("Cache-Control", "no-store") // the success holds the person's profile; errors carry it too
+
+	if s.users == nil {
+		notImplemented(w)
+
+		return
+	}
+
+	reason, ok := readReason(w, r)
+	if !ok {
+		return
+	}
+
+	actor, _ := auth.FromContext(r.Context())
+
+	res, err := s.users.svc.OpenProfile(r.Context(), actor, target, reason)
+	if err != nil {
+		writeUsersError(w, r, err)
+
+		return
+	}
+
+	body := AdminUserProfile{} // a nil Profile is written as null
+	if res.Profile != nil {
+		if body.Profile, err = json.Marshal(res.Profile); err != nil {
+			writeUsersError(w, r, err)
+
+			return
+		}
+	}
+
+	writeJSON(w, body)
 }
 
 // AdminUnbanUser returns a banned account to its previous status.

@@ -461,7 +461,7 @@ func TestAdminUsers_EveryActionIsAudited(t *testing.T) {
 	}
 }
 
-// The five routes are admin routes the authorization sweep covers, and they stay open while the service is paused.
+// The routes are admin routes the authorization sweep covers, and they stay open while the service is paused.
 func TestAdminUsers_RoutesAreInTheSweepAndOpenWhilePaused(t *testing.T) {
 	_, routes := NewHandler(NewServer(nil))
 	admin := adminRoutes(t, routes)
@@ -469,6 +469,7 @@ func TestAdminUsers_RoutesAreInTheSweepAndOpenWhilePaused(t *testing.T) {
 	want := []string{
 		"GET /v1/admin/users", "GET /v1/admin/users/suggest", "POST /v1/admin/users/{id}/ban",
 		"POST /v1/admin/users/{id}/unban", "POST /v1/admin/users/{id}/reset", "POST /v1/admin/users/{id}/let-in",
+		"POST /v1/admin/users/{id}/profile",
 	}
 	for _, w := range want {
 		if !routeExists(admin, w) {

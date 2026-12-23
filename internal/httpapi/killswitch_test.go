@@ -54,6 +54,7 @@ var wantAllowed = map[string]bool{
 	"POST /v1/admin/users/{id}/unban":         true,
 	"POST /v1/admin/users/{id}/reset":         true,
 	"POST /v1/admin/users/{id}/let-in":        true,
+	"POST /v1/admin/users/{id}/profile":       true,
 	"POST /v1/admin/second-factor/enrol":      true,
 	"POST /v1/admin/second-factor/confirm":    true,
 	"POST /v1/admin/second-factor/verify":     true,

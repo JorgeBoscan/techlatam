@@ -2063,6 +2063,12 @@ type AdminUserList struct {
 	NextCursor *string `json:"next_cursor"`
 }
 
+// AdminUserProfile defines model for AdminUserProfile.
+type AdminUserProfile struct {
+	// Profile The stored profile.v1 (the CV part and the preferences, nothing else); null when the user has none.
+	Profile Profile `json:"profile"`
+}
+
 // AdminUserReason defines model for AdminUserReason.
 type AdminUserReason struct {
 	// Reason Why. Required, 1 to 500 characters after trimming. Written to admin_audit.
@@ -3320,6 +3326,9 @@ type AdminBanUserJSONRequestBody = AdminUserReason
 // AdminLetInUserJSONRequestBody defines body for AdminLetInUser for application/json ContentType.
 type AdminLetInUserJSONRequestBody = AdminAIGrantRequest
 
+// AdminOpenUserProfileJSONRequestBody defines body for AdminOpenUserProfile for application/json ContentType.
+type AdminOpenUserProfileJSONRequestBody = AdminUserReason
+
 // AdminUnbanUserJSONRequestBody defines body for AdminUnbanUser for application/json ContentType.
 type AdminUnbanUserJSONRequestBody = AdminUserReason
 
@@ -3522,6 +3531,9 @@ type ServerInterface interface {
 	// AdminLetInUser Let a waitlisted account in: its status becomes active. Only waitlist accounts; any other status is a 409. Not limited by the user cap (the cap only places new sign-ups). Writes admin_audit (`user.let_in`) with the note. It stays open while the service is paused, as ban and unban do.
 	// (POST /v1/admin/users/{id}/let-in)
 	AdminLetInUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AdminOpenUserProfile Open a user's stored profile for support (F11), with a reason of 1 to 500 characters after trimming. Returns the profile.v1 (`null` when the user has none) and nothing else: no email, contact details or CV text. Writes admin_audit (`user.open_profile`) with the reason in the same transaction as the read; if the row cannot be written no profile is returned. Never cached. It stays open while the service is paused.
+	// (POST /v1/admin/users/{id}/profile)
+	AdminOpenUserProfile(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AdminResetUser Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences, consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts, personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call. Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/reset)
 	AdminResetUser(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -4417,6 +4429,32 @@ func (siw *ServerInterfaceWrapper) AdminLetInUser(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminLetInUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminOpenUserProfile operation middleware
+func (siw *ServerInterfaceWrapper) AdminOpenUserProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminOpenUserProfile(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5833,6 +5871,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users", wrapper.AdminListUsers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/users/suggest", wrapper.AdminSuggestUserEmails)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/ban", wrapper.AdminBanUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/profile", wrapper.AdminOpenUserProfile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/unban", wrapper.AdminUnbanUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/let-in", wrapper.AdminLetInUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/users/{id}/reset", wrapper.AdminResetUser)
@@ -9570,6 +9609,133 @@ func (response AdminLetInUser429JSONResponse) VisitAdminLetInUserResponse(w http
 type AdminLetInUser503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response AdminLetInUser503JSONResponse) VisitAdminLetInUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminOpenUserProfileRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminOpenUserProfileJSONRequestBody
+}
+
+type AdminOpenUserProfileResponseObject interface {
+	VisitAdminOpenUserProfileResponse(w http.ResponseWriter) error
+}
+
+type AdminOpenUserProfile200JSONResponse AdminUserProfile
+
+func (response AdminOpenUserProfile200JSONResponse) VisitAdminOpenUserProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminOpenUserProfile400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminOpenUserProfile400JSONResponse) VisitAdminOpenUserProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminOpenUserProfile401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminOpenUserProfile401JSONResponse) VisitAdminOpenUserProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminOpenUserProfile403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminOpenUserProfile403JSONResponse) VisitAdminOpenUserProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminOpenUserProfile404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminOpenUserProfile404JSONResponse) VisitAdminOpenUserProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminOpenUserProfile429JSONResponse struct {
+	TooManyRequestsRetryAfterJSONResponse
+}
+
+func (response AdminOpenUserProfile429JSONResponse) VisitAdminOpenUserProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminOpenUserProfile503JSONResponse struct{ AuthUnavailableJSONResponse }
+
+func (response AdminOpenUserProfile503JSONResponse) VisitAdminOpenUserProfileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -14851,6 +15017,9 @@ type StrictServerInterface interface {
 	// AdminLetInUser Let a waitlisted account in: its status becomes active. Only waitlist accounts; any other status is a 409. Not limited by the user cap (the cap only places new sign-ups). Writes admin_audit (`user.let_in`) with the note. It stays open while the service is paused, as ban and unban do.
 	// (POST /v1/admin/users/{id}/let-in)
 	AdminLetInUser(ctx context.Context, request AdminLetInUserRequestObject) (AdminLetInUserResponseObject, error)
+	// AdminOpenUserProfile Open a user's stored profile for support (F11), with a reason of 1 to 500 characters after trimming. Returns the profile.v1 (`null` when the user has none) and nothing else: no email, contact details or CV text. Writes admin_audit (`user.open_profile`) with the reason in the same transaction as the read; if the row cannot be written no profile is returned. Never cached. It stays open while the service is paused.
+	// (POST /v1/admin/users/{id}/profile)
+	AdminOpenUserProfile(ctx context.Context, request AdminOpenUserProfileRequestObject) (AdminOpenUserProfileResponseObject, error)
 	// AdminResetUser Reset an account to a fresh start: deletes every piece of data it holds (profile and history, preferences, consents, tracked jobs, added jobs, reports, AI rankings, CV content, tailorings, reviews, review prompts, personal tokens, OAuth connections and requests) and sets language and theme back to their defaults, in one transaction. Keeps the account, its sign-in identity, role, status and AI usage. No identity-provider call. Allowed on any account, the acting admin's own included. Writes admin_audit (`user.reset`). It stays open while the service is paused.
 	// (POST /v1/admin/users/{id}/reset)
 	AdminResetUser(ctx context.Context, request AdminResetUserRequestObject) (AdminResetUserResponseObject, error)
@@ -15888,6 +16057,39 @@ func (sh *strictHandler) AdminLetInUser(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminLetInUserResponseObject); ok {
 		if err := validResponse.VisitAdminLetInUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminOpenUserProfile operation middleware
+func (sh *strictHandler) AdminOpenUserProfile(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AdminOpenUserProfileRequestObject
+
+	request.Id = id
+
+	var body AdminOpenUserProfileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdminOpenUserProfile(ctx, request.(AdminOpenUserProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminOpenUserProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminOpenUserProfileResponseObject); ok {
+		if err := validResponse.VisitAdminOpenUserProfileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

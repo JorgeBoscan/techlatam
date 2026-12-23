@@ -15,9 +15,11 @@ import { useSession } from "@/lib/queries/me";
 import { CARD, H1 } from "../admin-card";
 import { AdminFrame } from "../admin-frame";
 import { GrantDialog } from "./grant-dialog";
+import { ProfileSection } from "./profile-card";
 import { ReasonDialog } from "./reason-dialog";
 import { ResetDialog } from "./reset-dialog";
 import { type GrantFlow, useGrantFlow } from "./use-grant-flow";
+import { type ProfileFlow, useProfileFlow } from "./use-profile-flow";
 import { type ResetFlow, useResetFlow } from "./use-reset-flow";
 import { type Outcome, type UserActions, useUserActions } from "./use-user-actions";
 import { UserActionsCard } from "./user-actions-card";
@@ -166,6 +168,7 @@ function SelectedCard({
   onAction,
   onReset,
   onGrant,
+  onOpenProfile,
 }: {
   readonly locale: Locale;
   readonly rows: readonly AdminUserRow[] | undefined;
@@ -175,6 +178,7 @@ function SelectedCard({
   readonly onAction: UserActions["open"];
   readonly onReset: ResetFlow["open"];
   readonly onGrant: GrantFlow["open"];
+  readonly onOpenProfile: ProfileFlow["open"];
 }): ReactElement | null {
   const row = rows?.find((candidate) => candidate.id === selectedId);
   if (!row) return null;
@@ -187,6 +191,7 @@ function SelectedCard({
       onAction={onAction}
       onReset={onReset}
       onGrant={onGrant}
+      onOpenProfile={onOpenProfile}
     />
   );
 }
@@ -284,7 +289,7 @@ function useCreatedTodayParam(): boolean {
  * Users and waitlist (F11, `docs/design/pages/AdminUsers.dc.html`): search by email with suggestions, the status tabs,
  * the status tabs, the created-today filter, the table (an "AI granted" pill on a granted account) and, per row, an Actions button that picks the user for the "User actions" card (Ban, Unban, Grant or Revoke AI access, Reset account) and its dialogs. The page is a convenience, never the
  * guard: the server answers a user session and every personal token with 403, and a 403 here shows the not-found page.
- * A waitlisted row has Let in (a confirm dialog with an optional note) in place of Actions. Not built here: User cap, Reset CV limit, Open profile, Pause, Revoke all tokens.
+ * A waitlisted row has Let in (a confirm dialog with an optional note) in place of Actions. Open profile (reason required) asks for a reason in the Ban dialog's frame and shows the user's profile read-only in a card below, audited by the server and dropped on close, on picking another user or tab, and on leaving the page. Not built here: User cap, Reset CV limit, Pause, Revoke all tokens.
  */
 export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElement | null {
   const session = useSession();
@@ -299,6 +304,7 @@ export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElemen
   const rows = users.data?.pages.flatMap((page) => page.items);
   const sentinelRef = useEndOfListSentinel(users);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const profile = useProfileFlow(selectedId, tab);
   const [focusCard, setFocusCard] = useState(false);
 
   if (session.isPending) return null;
@@ -351,6 +357,15 @@ export function AdminUsers({ locale }: { readonly locale: Locale }): ReactElemen
         onAction={actions.open}
         onReset={reset.open}
         onGrant={grant.open}
+        onOpenProfile={profile.open}
+      />
+      <ProfileSection
+        locale={locale}
+        flow={profile}
+        rows={rows}
+        selectedId={selectedId}
+        failureMessage={(code) => failureMessage(locale, code)}
+        returnFocusTo={returnFocusTo}
       />
       <ActionDialog locale={locale} actions={actions} />
       <ResetAccountDialog locale={locale} flow={reset} />

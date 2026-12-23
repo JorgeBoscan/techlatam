@@ -807,6 +807,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a user's stored profile for support (F11), with a reason of 1 to 500 characters after trimming. Returns the profile.v1 (`null` when the user has none) and nothing else: no email, contact details or CV text. Writes admin_audit (`user.open_profile`) with the reason in the same transaction as the read; if the row cannot be written no profile is returned. Never cached. It stays open while the service is paused. */
+        post: operations["adminOpenUserProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}/unban": {
         parameters: {
             query?: never;
@@ -1288,6 +1305,10 @@ export interface components {
             tokens_revoked: number;
             /** @description False when the identity provider sign-out did not happen (no user name recorded yet, or the provider failed). The ban holds either way: the server-side check refuses every request from the account. */
             signed_out: boolean;
+        };
+        AdminUserProfile: {
+            /** @description The stored profile.v1 (the CV part and the preferences, nothing else); null when the user has none. */
+            profile: components["schemas"]["profile.v1"] | null;
         };
         AdminUnbanResult: {
             user: components["schemas"]["AdminUserRow"];
@@ -4502,6 +4523,38 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequestsRetryAfter"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    adminOpenUserProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserReason"];
+            };
+        };
+        responses: {
+            /** @description The user's stored profile, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserProfile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequestsRetryAfter"];
             503: components["responses"]["AuthUnavailable"];
         };

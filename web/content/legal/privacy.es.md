@@ -1,11 +1,11 @@
 ---
 title: Política de privacidad
-updated: "2026-12-20"
+updated: "2026-12-23"
 ---
 
 # Política de privacidad de techlatam
 
-**Última actualización:** 2026-12-20
+**Última actualización:** 2026-12-23
 
 techlatam (`techlatam.dev`) es un servicio gratuito que muestra ofertas de trabajo en tecnología a personas de Latinoamérica y las ordena según su perfil. Esta política explica qué datos tratamos, para qué, con quién los compartimos, cuánto tiempo los guardamos y cómo ejercer tus derechos.
 
@@ -41,6 +41,8 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 | Conteos agregados de uso | Medir si el producto funciona, sin identificarte | Interés legítimo |
 | Datos de tu cuenta y actividad: cuándo te registraste y completaste tu perfil, los empleos que guardaste y a los que postulaste, y los días en que usaste el sitio o una app de IA | Estadísticas de uso que muestran cómo se usa el servicio. Solo se ven totales, nunca la actividad de una persona | Interés legítimo en mejorar el servicio |
 | Visitas al sitio público: la página, la hora, tu dirección IP, tu navegador y el sitio de origen | Contar visitas por página, visitantes únicos por día y su país. Tu dirección IP y tu navegador se convierten en un código de un solo sentido con una clave que cambia y se elimina cada día; el código nunca se guarda. Tu país se obtiene de tu dirección IP, que no guardamos. De la dirección de origen solo guardamos el sitio (por ejemplo `google.com`). Solo se guardan totales diarios | Interés legítimo en saber cómo se usa el sitio |
+
+Un administrador puede abrir tu perfil para ayudarte con una solicitud de soporte, solo después de registrar un motivo, y cada apertura queda registrada.
 
 **Por favor, no incluyas datos sensibles en tu CV** (salud, religión, opiniones políticas, origen étnico, vida sexual, números de identificación, foto). No los necesitamos ni los guardamos, pero el proveedor de IA los verá mientras lee el archivo.
 

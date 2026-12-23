@@ -218,7 +218,10 @@
         "cannotBanAdmin": "Las cuentas de administrador, incluida la tuya, no se pueden bloquear.",
         "conflict": "El estado de esta cuenta cambió. La lista se actualizó; revísala e inténtalo de nuevo.",
         "generic": "No funcionó. Inténtalo de nuevo en un momento."
-      }
+      },
+      "openProfileTitle": "¿Abrir este perfil?",
+      "openProfileBody": "Verás el perfil y las preferencias guardados de {email}, solo de lectura. El motivo se escribe en el registro de auditoría y cada apertura queda registrada.",
+      "confirmOpenProfile": "Abrir perfil"
     },
     "result": {
       "banned": "{email} está bloqueado.",
@@ -259,6 +262,17 @@
       "body": "Tendrá acceso completo la próxima vez que inicie sesión. Esto puede dejar el número de activos por encima del límite de usuarios.",
       "confirm": "Dejar entrar",
       "done": "{email} ya puede iniciar sesión."
+    },
+    "openProfile": "Abrir perfil (requiere motivo)",
+    "profile": {
+      "title": "Perfil: {email}",
+      "notice": "Abierto para soporte. Esta vista queda registrada en el registro de auditoría.",
+      "cvHeading": "De tu CV",
+      "empty": "Este usuario aún no tiene perfil.",
+      "close": "Cerrar perfil",
+      "noSalary": "Empleos sin salario publicado",
+      "shown": "Se muestran",
+      "hidden": "Ocultos"
     }
   },
   "navReports": "Reportes de empleos",

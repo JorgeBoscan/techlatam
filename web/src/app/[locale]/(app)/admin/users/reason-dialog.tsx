@@ -20,6 +20,33 @@ import type { Locale } from "@/i18n/locales";
 
 import type { RowAction } from "./users-table";
 
+/** What the dialog is for: Ban and Unban, or opening a user's profile for support (v1-61); not a table row action. */
+export type ReasonAction = RowAction | "openProfile";
+
+/** The dialog's strings per action (admin namespace keys). */
+function copyOf(action: ReasonAction) {
+  switch (action) {
+    case "ban":
+      return {
+        title: "users.dialog.banTitle",
+        body: "users.dialog.banBody",
+        confirm: "users.dialog.confirmBan",
+      } as const;
+    case "unban":
+      return {
+        title: "users.dialog.unbanTitle",
+        body: "users.dialog.unbanBody",
+        confirm: "users.dialog.confirmUnban",
+      } as const;
+    case "openProfile":
+      return {
+        title: "users.dialog.openProfileTitle",
+        body: "users.dialog.openProfileBody",
+        confirm: "users.dialog.confirmOpenProfile",
+      } as const;
+  }
+}
+
 /** The API takes 1 to 500 characters after trimming (`AdminUserReason`). */
 export const MAX_REASON_CHARS = 500;
 
@@ -31,7 +58,7 @@ function ReasonForm({
   onSubmit,
 }: {
   readonly locale: Locale;
-  readonly action: RowAction;
+  readonly action: ReasonAction;
   readonly pending: boolean;
   readonly error: string | undefined;
   readonly onSubmit: (reason: string) => void;
@@ -82,7 +109,7 @@ function ReasonForm({
           aria-disabled={pending}
           className={action === "ban" ? DIALOG_DANGER_BUTTON : DIALOG_PRIMARY_BUTTON}
         >
-          {t(locale, "admin", action === "ban" ? "users.dialog.confirmBan" : "users.dialog.confirmUnban")}
+          {t(locale, "admin", copyOf(action).confirm)}
         </button>
       </DialogFooter>
     </form>
@@ -90,9 +117,9 @@ function ReasonForm({
 }
 
 /**
- * The reason dialog for Ban and Unban. No render shows it, so it is the design system's own dialog (the discard
+ * The reason dialog for Ban, Unban and Open profile. No render shows it, so it is the design system's own dialog (the discard
  * dialog's frame: 480 px card, full screen on a phone, title with the 44 px close button, Cancel then the action;
- * danger-filled for Ban, accent-filled for Unban). The reason is required: an empty one shows an inline error and moves focus to the
+ * danger-filled for Ban, accent-filled for Unban and Open profile). The reason is required: an empty one shows an inline error and moves focus to the
  * field, nothing is sent. While a request is in flight the button is `aria-disabled`, never `disabled`, so the
  * keyboard never loses its place.
  *
@@ -113,7 +140,7 @@ export function ReasonDialog({
   readonly locale: Locale;
   readonly open: boolean;
   readonly email: string;
-  readonly action: RowAction;
+  readonly action: ReasonAction;
   readonly pending: boolean;
   readonly error: string | undefined;
   readonly onSubmit: (reason: string) => void;
@@ -134,13 +161,11 @@ export function ReasonDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>
-            {t(locale, "admin", action === "ban" ? "users.dialog.banTitle" : "users.dialog.unbanTitle")}
-          </DialogTitle>
+          <DialogTitle>{t(locale, "admin", copyOf(action).title)}</DialogTitle>
           <DialogCloseButton label={t(locale, "admin", "users.dialog.close")} />
         </DialogHeader>
         <DialogDescription className="text-[14px]!">
-          {t(locale, "admin", action === "ban" ? "users.dialog.banBody" : "users.dialog.unbanBody", { email })}
+          {t(locale, "admin", copyOf(action).body, { email })}
         </DialogDescription>
         <ReasonForm locale={locale} action={action} pending={pending} error={error} onSubmit={onSubmit} />
       </DialogContent>

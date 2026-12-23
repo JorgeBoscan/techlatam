@@ -218,7 +218,10 @@
         "cannotBanAdmin": "Admin accounts, including your own, can't be banned.",
         "conflict": "This account's status changed. The list was refreshed; check it and try again.",
         "generic": "That didn't work. Try again in a moment."
-      }
+      },
+      "openProfileTitle": "Open this profile?",
+      "openProfileBody": "You will see the stored profile and preferences of {email}, read-only. The reason is written to the audit log, and every opening is logged.",
+      "confirmOpenProfile": "Open profile"
     },
     "result": {
       "banned": "{email} is banned.",
@@ -259,6 +262,17 @@
       "body": "They get full access the next time they sign in. This can take the active count over the user cap.",
       "confirm": "Let in",
       "done": "{email} can now sign in."
+    },
+    "openProfile": "Open profile (reason required)",
+    "profile": {
+      "title": "Profile: {email}",
+      "notice": "Opened for support. This view is recorded in the audit log.",
+      "cvHeading": "From your CV",
+      "empty": "This user has no profile yet.",
+      "close": "Close profile",
+      "noSalary": "Jobs with no published salary",
+      "shown": "Shown",
+      "hidden": "Hidden"
     }
   },
   "navReports": "Job reports",

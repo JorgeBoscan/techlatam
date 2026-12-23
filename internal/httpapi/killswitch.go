@@ -57,6 +57,8 @@ var pauseAllowlist = map[string]bool{
 	"POST /v1/admin/users/{id}/unban":  true,
 	"POST /v1/admin/users/{id}/reset":  true,
 	"POST /v1/admin/users/{id}/let-in": true,
+	// Support reads a profile for a reason and audits it (v1-61, F11); a pause does not stop that.
+	"POST /v1/admin/users/{id}/profile": true,
 	// The admin routes above need a verified second factor, so the way to present one stays open too: an unverified
 	// admin could otherwise not reach the overview or the settings refresh that clear a pause.
 	"POST /v1/admin/second-factor/enrol":   true,

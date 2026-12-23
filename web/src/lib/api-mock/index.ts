@@ -19,6 +19,7 @@ import {
   resetMockAdminUsers,
 } from "@/lib/api-mock/admin";
 import { adminCompaniesRoutes, resetMockAdminCompanies } from "@/lib/api-mock/admin-companies";
+import { adminProfileRoutes } from "@/lib/api-mock/admin-profile";
 import { adminUsageRoutes } from "@/lib/api-mock/admin-usage";
 import { aiRunRoutes, resetMockAiRun } from "@/lib/api-mock/ai-run";
 import { logMockRequest } from "@/lib/api-mock/ai-run-request-log";
@@ -55,12 +56,12 @@ import {
 } from "@/lib/api-mock/store";
 import type { operations } from "@/types/api";
 
-export type { RouteFailure } from "@/lib/api-mock/store";
 export {
   clearAllMockRouteFailures,
   clearMockRouteFailure,
   getMockLatencyMs,
   getMockRole,
+  type RouteFailure,
   setMockLatencyMs,
   setMockRole,
   setMockRouteFailure,
@@ -368,11 +369,10 @@ function handleGetMyPreferences(): operations["getMyPreferences"]["responses"][2
 type AdminReason = operations["adminBanUser"]["requestBody"]["content"]["application/json"];
 type PutPreferencesBody = operations["putMyPreferences"]["requestBody"]["content"]["application/json"];
 
-function handlePutMyPreferences(
+const handlePutMyPreferences = (
   body: PutPreferencesBody,
-): operations["putMyPreferences"]["responses"][200]["content"]["application/json"] {
-  return savePreferences(currentUserState(), body);
-}
+): operations["putMyPreferences"]["responses"][200]["content"]["application/json"] =>
+  savePreferences(currentUserState(), body);
 
 interface DispatchInit {
   params?: { path?: Record<string, unknown>; query?: Record<string, unknown> };
@@ -442,6 +442,7 @@ const routes: Record<string, (init: DispatchInit | undefined) => unknown> = {
   ...aiRunRoutes,
   ...adminCompaniesRoutes,
   ...adminUsageRoutes,
+  ...adminProfileRoutes,
   ...pauseRoutes,
   ...reviewRoutes,
   ...secondFactorRoutes,

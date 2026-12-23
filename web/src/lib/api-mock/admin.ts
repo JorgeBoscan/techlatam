@@ -143,7 +143,7 @@ export function resetMockAdminUsers(): void {
   users = seedUsers();
 }
 
-function requireAdmin(): void {
+export function requireAdmin(): void {
   if (getMockRole() !== "admin") throw new ApiError(403, "forbidden", "Admins only.");
 }
 
@@ -196,14 +196,14 @@ export function handleSuggestAdminUsers(
   return { items };
 }
 
-function validReason(body: Reason | undefined): void {
+export function validReason(body: Reason | undefined): void {
   const reason = body?.reason.trim() ?? "";
   if (reason.length < 1 || reason.length > MAX_REASON) {
     throw new ApiError(400, "bad_request", "A reason of 1 to 500 characters is required.");
   }
 }
 
-function findUser(id: string): MockUser {
+export function findUser(id: string): MockUser {
   const user = users.find((u) => u.row.id === id);
   if (!user) throw new ApiError(404, "not_found", "User not found.");
   return user;

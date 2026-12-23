@@ -183,6 +183,27 @@ export function useResetAction(): UseMutationResult<{ user: AdminUserRow }, Erro
   });
 }
 
+/** What the support view of a profile sends: the user and the reason (1 to 500 characters, trimmed by the dialog). */
+export interface OpenProfileVariables {
+  readonly id: string;
+  readonly reason: string;
+}
+
+export type AdminUserProfile = operations["adminOpenUserProfile"]["responses"][200]["content"]["application/json"];
+
+/**
+ * `POST /v1/admin/users/{id}/profile` (F11): the stored profile, for a reason, audited by the server. A mutation, never
+ * a query, with `gcTime: 0` and no cache write, so neither the profile (`data`) nor the reason (`variables`) outlives
+ * the flow: the caller reads `data` from `mutate`'s callback and calls `reset()` when the view closes.
+ */
+export function useOpenUserProfile(): UseMutationResult<AdminUserProfile, Error, OpenProfileVariables> {
+  return useMutation({
+    gcTime: 0,
+    mutationFn: ({ id, reason }: OpenProfileVariables) =>
+      apiClient.request("/v1/admin/users/{id}/profile", "post", { params: { path: { id } }, body: { reason } }),
+  });
+}
+
 export type AdminReportList = operations["adminListReports"]["responses"][200]["content"]["application/json"];
 export type AdminReportGroup = AdminReportList["groups"][number];
 export type ReportsTab = "open" | "resolved";

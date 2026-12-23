@@ -218,7 +218,10 @@
         "cannotBanAdmin": "Contas de administrador, inclusive a sua, não podem ser banidas.",
         "conflict": "O status desta conta mudou. A lista foi atualizada; confira e tente de novo.",
         "generic": "Não funcionou. Tente de novo em instantes."
-      }
+      },
+      "openProfileTitle": "Abrir este perfil?",
+      "openProfileBody": "Você verá o perfil e as preferências salvos de {email}, somente leitura. O motivo é gravado no registro de auditoria e cada abertura fica registrada.",
+      "confirmOpenProfile": "Abrir perfil"
     },
     "result": {
       "banned": "{email} foi banido.",
@@ -259,6 +262,17 @@
       "body": "Terá acesso completo na próxima vez que entrar. Isso pode deixar o número de ativos acima do limite de usuários.",
       "confirm": "Liberar entrada",
       "done": "{email} já pode entrar."
+    },
+    "openProfile": "Abrir perfil (exige motivo)",
+    "profile": {
+      "title": "Perfil: {email}",
+      "notice": "Aberto para suporte. Esta visualização fica registrada no registro de auditoria.",
+      "cvHeading": "Do seu currículo",
+      "empty": "Este usuário ainda não tem perfil.",
+      "close": "Fechar perfil",
+      "noSalary": "Vagas sem salário publicado",
+      "shown": "Exibidas",
+      "hidden": "Ocultas"
     }
   },
   "navReports": "Denúncias de vagas",

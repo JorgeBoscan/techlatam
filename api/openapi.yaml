@@ -145,6 +145,16 @@ components:
           description: >-
             False when the identity provider sign-out did not happen (no user name recorded yet, or the provider
             failed). The ban holds either way: the server-side check refuses every request from the account.
+    AdminUserProfile:
+      type: object
+      additionalProperties: false
+      required: [profile]
+      properties:
+        profile:
+          allOf: [{ $ref: '#/components/schemas/Profile' }]
+          nullable: true
+          x-omitempty: false
+          description: The stored profile.v1 (the CV part and the preferences, nothing else); null when the user has none.
     AdminUnbanResult:
       type: object
       additionalProperties: false
@@ -3618,6 +3628,36 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
+
+  /v1/admin/users/{id}/profile:
+    post:
+      tags: [admin]
+      operationId: adminOpenUserProfile
+      summary: >-
+        Open a user's stored profile for support (F11), with a reason of 1 to 500 characters after trimming. Returns
+        the profile.v1 (`null` when the user has none) and nothing else: no email, contact details or CV text. Writes
+        admin_audit (`user.open_profile`) with the reason in the same transaction as the read; if the row cannot be
+        written no profile is returned. Never cached. It stays open while the service is paused.
+      security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserReason' }
+      responses:
+        '200':
+          description: The user's stored profile, or null.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserProfile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
         '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 

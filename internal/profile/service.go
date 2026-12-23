@@ -183,6 +183,17 @@ func load(ctx context.Context, q *store.Queries, userID uuid.UUID, forUpdate boo
 	return readRow(row)
 }
 
+// Read returns the stored profile of one user, and false when there is none (an empty document then). It is the
+// read the admin support view runs inside its own transaction (v1-61); it locks nothing.
+func Read(ctx context.Context, q *store.Queries, userID uuid.UUID) (Document, bool, error) {
+	st, err := load(ctx, q, userID, false)
+	if err != nil {
+		return Document{}, false, err
+	}
+
+	return st.result().Profile, st.hasRow, nil
+}
+
 func (st stored) result() Result {
 	return Result{Profile: Document{CV: st.cv, Prefs: st.prefs}, Dates: st.dates}
 }

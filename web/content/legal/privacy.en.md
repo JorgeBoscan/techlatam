@@ -1,11 +1,11 @@
 ---
 title: Privacy policy
-updated: "2026-12-20"
+updated: "2026-12-23"
 ---
 
 # techlatam privacy policy
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-23
 
 techlatam (`techlatam.dev`) is a free service that shows tech job openings to people in Latin America and ranks them against their profile. This policy explains what data we process, why, who we share it with, how long we keep it and how to use your rights.
 
@@ -41,6 +41,8 @@ We process data under Chile's Law No. 19,628 and are designed to the standard of
 | Aggregate usage counts | Measure whether the product works, without identifying you | Legitimate interest |
 | Account and activity data: when you signed up and finished your profile, jobs you saved and applied to, and the days you used the website or an AI app | Usage statistics that show how the service is used. Only totals are seen, never one person's activity | Legitimate interest in improving the service |
 | Visits to the public site: the page, time, your IP address, your browser and the referring site | Count visits per page, daily unique visitors and their country. Your IP address and browser are turned into a one-way code with a key that changes and is deleted every day; the code is never stored. Your country is derived from your IP address, which we don't store. From the referring address we keep only the site (for example `google.com`). Only daily totals are kept | Legitimate interest in knowing how the site is used |
+
+An admin may open your profile to help with a support request, only after recording a reason, and every opening is logged.
 
 **Please don't include sensitive data in your CV** (health, religion, political opinions, ethnic origin, sex life, ID numbers, photo). We don't need it and we don't keep it, but the AI provider will see it while reading the file.
 

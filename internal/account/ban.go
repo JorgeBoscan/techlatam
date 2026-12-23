@@ -75,8 +75,9 @@ type AdminUsersConfig struct {
 	Log           *slog.Logger
 }
 
-// AdminUsers is what admins do with accounts: list, search by email, ban and unban. It returns emails, statuses,
-// dates and counts only, never a profile (F11), and audits every action.
+// AdminUsers is what admins do with accounts: list, search by email, ban and unban. Lists return emails, statuses,
+// dates and counts only; a profile is returned only by OpenProfile, with a reason and an audit row (F11). Every action
+// is audited.
 type AdminUsers struct {
 	cfg AdminUsersConfig
 }
