@@ -99,7 +99,7 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
       expect(rows(FULL)).toEqual([
         "Location|Buenos Aires, Argentina",
         "Work mode|Remote",
-        "Salary|USD 3,000–4,000/mo · gross (as published)",
+        "Salary|USD 3,000–4,000 per month · gross (as published)",
         "Hiring model|Contractor through an employer of record · paid in USD",
         "Languages|English C1 required",
         "Seniority|senior (from title)",
@@ -108,9 +108,20 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
       ]);
     });
 
+    it("the detail row spells the period out like the render ('per month'); the card pill keeps '/mo'", () => {
+      const row = rows(FULL).find((r) => r.startsWith("Salary|")) ?? "";
+      expect(row).toContain("per month");
+      expect(row).not.toContain("/mo");
+      expect(salaryLabel(SALARY, "en")).toBe("USD 3,000–4,000/mo");
+      expect(salaryLabel(SALARY, "en", { longPeriod: true })).toBe("USD 3,000–4,000 per month");
+      expect(salaryLabel({ ...SALARY, period: "year" }, "es", { longPeriod: true })).toBe("USD 3000–4000 al año");
+      expect(salaryLabel({ ...SALARY, period: "hour" }, "pt", { longPeriod: true })).toBe("USD 3.000–4.000 por hora");
+      expect(salaryLabel({ ...SALARY, period: "unknown" }, "en", { longPeriod: true })).toBe("USD 3,000–4,000");
+    });
+
     it("adds the net suffix, and nothing for an unknown basis or an origin that is not a title rule", () => {
       expect(rows({ ...FULL, salary: { ...SALARY, basis: "net" } })).toContain(
-        "Salary|USD 3,000–4,000/mo · net (as published)",
+        "Salary|USD 3,000–4,000 per month · net (as published)",
       );
       const { unmount } = render(
         <JobFactRows
@@ -118,7 +129,7 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
           locale="en"
         />,
       );
-      expect(screen.getByText("USD 3,000–4,000/mo")).toBeTruthy();
+      expect(screen.getByText("USD 3,000–4,000 per month")).toBeTruthy();
       expect(screen.getByText("senior")).toBeTruthy();
       unmount();
     });
@@ -135,7 +146,7 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
       expect(rows(unknown)).toEqual([
         "Location|Buenos Aires, Argentina",
         "Work mode|Remote",
-        "Salary|USD 3,000–4,000/mo",
+        "Salary|USD 3,000–4,000 per month",
         "Seniority|senior",
       ]);
     });
@@ -214,11 +225,13 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
         const note = screen.getByText("≈ BRL 16,500–22,000 per month · ECB rate of Dec 22, 2026");
         expect(note.className).toContain("text-muted");
         expect(note.closest("div")).toBe(screen.getByText("Salary").parentElement);
-        expect(container.textContent).toContain("USD 3,000–4,000/mo · gross (as published)");
+        expect(container.textContent).toContain("USD 3,000–4,000 per month · gross (as published)");
       });
 
       it("shows one number for a single bound, and no period words for an unknown period", () => {
-        expect(line(converted({ max: undefined }))).toContain("≈ BRL 16,500 per month · ECB rate of Dec 22, 2026");
+        expect(line(converted({ max: undefined }))).toContain(
+          "≈ BRL 16,500 per month · ECB rate of Dec\u00a022,\u00a02026",
+        );
         expect(line(converted({ min: null, max: 22000 }))).toContain("≈ BRL 22,000 per month");
         expect(line(converted({ period: "unknown" }))).toContain("≈ BRL 16,500–22,000 · ECB rate of");
       });
@@ -226,6 +239,15 @@ describe("job facts (Today.dc.html pills, JobDetail.dc.html facts list)", () => 
       it("is in the page locale, numbers and date included", () => {
         expect(line(converted(), "es")).toContain("≈ BRL 16.500–22.000 al mes · tipo de cambio del BCE del");
         expect(line(converted(), "pt")).toContain("≈ BRL 16.500–22.000 por mês · taxa do BCE de");
+      });
+
+      it("never splits the rate date: its spaces are non-breaking, in every locale", () => {
+        for (const locale of ["en", "es", "pt"] as const) {
+          const [, date = ""] = line(converted(), locale).split(/BCE del |ECB rate of |BCE de /);
+          expect(date.length, locale).toBeGreaterThan(6);
+          expect(date, locale).not.toMatch(/ /);
+          expect(date, locale).toMatch(/\u00a0/);
+        }
       });
 
       it("is absent without `converted`, with a null one, or when the job has no salary", () => {

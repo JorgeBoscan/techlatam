@@ -17,11 +17,18 @@ describe("toListFilters: the Today minimum (USD / month) reaches the API as year
     expect(toListFilters(withFilters({})).min_salary).toBeUndefined();
   });
 
-  it("leaves 'only jobs that publish a salary' at 1 (known mismatch, out of scope)", () => {
-    expect(toListFilters(withFilters({ onlySalaried: true })).min_salary).toBe(1);
+  it("sends has_salary for 'only jobs that publish a salary', and no min_salary of its own", () => {
+    const filters = toListFilters(withFilters({ onlySalaried: true }));
+    expect(filters.has_salary).toBe(true);
+    expect(filters.min_salary).toBeUndefined();
   });
 
-  it("with both, the typed minimum times 12 wins over the toggle's 1", () => {
-    expect(toListFilters(withFilters({ onlySalaried: true, minSalary: 500 })).min_salary).toBe(6000);
+  it("sends no has_salary with the toggle off", () => {
+    expect(toListFilters(withFilters({})).has_salary).toBeUndefined();
+  });
+
+  it("with both, sends has_salary and the typed minimum times 12", () => {
+    const filters = toListFilters(withFilters({ onlySalaried: true, minSalary: 500 }));
+    expect(filters).toMatchObject({ has_salary: true, min_salary: 6000 });
   });
 });

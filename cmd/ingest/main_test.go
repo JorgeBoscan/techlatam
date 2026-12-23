@@ -25,8 +25,6 @@ func setEnv(t *testing.T, vars map[string]string) {
 	for _, k := range config.Keys() {
 		t.Setenv(k, "")
 	}
-	// The exchange-rate address is not a config key; a developer's .env must never make a test reach the ECB.
-	t.Setenv(fxSourceURLKey, "")
 
 	for k, v := range vars {
 		t.Setenv(k, v)

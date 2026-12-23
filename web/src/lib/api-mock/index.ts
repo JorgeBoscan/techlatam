@@ -105,8 +105,7 @@ function matchesArrayFilter(value: string, filter: string[] | undefined): boolea
 }
 
 function matchesLanguageFilter(record: JobRecord, filter: string[] | undefined): boolean {
-  if (!filter || filter.length === 0) return true;
-  return record.languages.some((language) => filter.includes(language));
+  return !filter || filter.length === 0 || record.languages.some((language) => filter.includes(language));
 }
 
 function matchesStatusTab(status: "new" | "saved" | "all", jobStatus: string | undefined): boolean {
@@ -131,7 +130,9 @@ function matchesFacetFilters(record: JobRecord, query: ListJobsQuery | undefined
 }
 
 function matchesSalaryAndSearch(record: JobRecord, query: ListJobsQuery | undefined): boolean {
-  if (query?.min_salary !== undefined && (record.salary ?? 0) * 12 < query.min_salary) return false;
+  // No salary: kept under min_salary (the contract), dropped by has_salary.
+  if (query?.has_salary && record.job.salary === undefined) return false;
+  if (record.salary !== undefined && record.salary * 12 < (query?.min_salary ?? 0)) return false;
   return matchesSearch(record, query?.q?.toLowerCase());
 }
 

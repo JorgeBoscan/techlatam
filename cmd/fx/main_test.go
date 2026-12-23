@@ -42,10 +42,14 @@ func TestRun_StoresTheRatesInTheLocalDatabase(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dsn := testdb.Fresh(t)
-	setEnv(t, map[string]string{"DATABASE_URL": dsn, "FX_SOURCE_URL": srv.URL})
+	setEnv(t, map[string]string{"DATABASE_URL": dsn})
+
+	// Config refuses a plain-http address, which is all an httptest server has; its https rule is tested there.
+	cfg := loadTestConfig(t)
+	cfg.FXSourceURL = srv.URL
 
 	var out bytes.Buffer
-	if err = run(context.Background(), &out); err != nil {
+	if err = run(context.Background(), &out, cfg); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 
@@ -66,7 +70,28 @@ func TestRun_NeedsTheAddress(t *testing.T) {
 	//nolint:gosec // fake fixture credentials for a test, never real (C-010)
 	setEnv(t, map[string]string{"DATABASE_URL": "postgres://u:p@localhost:5432/db"})
 
-	if err := run(context.Background(), io.Discard); err == nil {
-		t.Error("run without FX_SOURCE_URL succeeded")
+	err := run(context.Background(), io.Discard, loadTestConfig(t))
+	if err == nil || !strings.Contains(err.Error(), "FX_SOURCE_URL is not set") {
+		t.Errorf("run without FX_SOURCE_URL = %v, want the not-set error", err)
 	}
+}
+
+func TestLoadConfig_RefusesAPlainHTTPAddress(t *testing.T) {
+	//nolint:gosec // fake fixture credentials for a test, never real (C-010)
+	setEnv(t, map[string]string{"DATABASE_URL": "postgres://u:p@localhost:5432/db", "FX_SOURCE_URL": "http://x"})
+
+	if _, err := config.Load(config.DatabaseSource); err == nil || !strings.Contains(err.Error(), "FX_SOURCE_URL") {
+		t.Errorf("Load = %v, want an error naming FX_SOURCE_URL", err)
+	}
+}
+
+func loadTestConfig(t *testing.T) *config.Config {
+	t.Helper()
+
+	cfg, err := config.Load(config.DatabaseSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return cfg
 }

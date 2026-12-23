@@ -37,7 +37,8 @@ const row: ScreenRow = {
         await page.goto(CONVERTED_ROUTE);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (isPhone(page)) await page.getByText("From the posting", { exact: true }).click();
-        await expect(page.getByText(/^≈ USD .+ per month · ECB rate of Dec 22, 2026$/)).toBeVisible();
+        // The date's spaces are non-breaking (v1-62), which a regex's literal space does not match.
+        await expect(page.getByText(/^≈ USD .+ per month · ECB rate of Dec\s22,\s2026$/)).toBeVisible();
       },
     },
     {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JorgeBoscan/techlatam/internal/config"
 	"github.com/JorgeBoscan/techlatam/internal/ingest/pass"
 )
 
@@ -41,6 +42,24 @@ func fxServer(t *testing.T, status int, hits *atomic.Int32) *httptest.Server {
 	return srv
 }
 
+// setFXURL makes the next runs read url as FX_SOURCE_URL. Config refuses a plain-http address, which is all an
+// httptest server has, so the value is set after the config is loaded; the https rule is tested in internal/config.
+func setFXURL(t *testing.T, url string) {
+	t.Helper()
+
+	previous := loadConfig
+	loadConfig = func() (*config.Config, error) {
+		cfg, err := previous()
+		if err == nil {
+			cfg.FXSourceURL = url
+		}
+
+		return cfg, err
+	}
+
+	t.Cleanup(func() { loadConfig = previous })
+}
+
 func (p *pauseRun) fxRows(t *testing.T) int {
 	t.Helper()
 
@@ -57,7 +76,7 @@ func TestRun_ScheduledRunStoresTheRatesBeforeTheSources(t *testing.T) {
 
 	srv := fxServer(t, http.StatusOK, &hits)
 	p := newPauseRun(t)
-	t.Setenv(fxSourceURLKey, srv.URL)
+	setFXURL(t, srv.URL)
 
 	var hitsAtPass int32
 
@@ -85,7 +104,7 @@ func TestRun_AnAdminRerunMakesNoRateRequest(t *testing.T) {
 
 	srv := fxServer(t, http.StatusOK, &hits)
 	p := newPauseRun(t)
-	t.Setenv(fxSourceURLKey, srv.URL)
+	setFXURL(t, srv.URL)
 
 	for _, opts := range []pass.Options{{Only: "lever"}, {Only: "lever", Board: "acme"}, {Board: "acme"}} {
 		if err := run(context.Background(), noParameter, opts); err != nil {
@@ -103,7 +122,7 @@ func TestRun_APausedRunMakesNoRateRequest(t *testing.T) {
 
 	srv := fxServer(t, http.StatusOK, &hits)
 	p := newPauseRun(t)
-	t.Setenv(fxSourceURLKey, srv.URL)
+	setFXURL(t, srv.URL)
 	p.openTrip(t)
 	p.run(t)
 
@@ -117,7 +136,7 @@ func TestRun_AFailingRateFetchChangesNothingElse(t *testing.T) {
 
 	srv := fxServer(t, http.StatusInternalServerError, &hits)
 	p := newPauseRun(t)
-	t.Setenv(fxSourceURLKey, srv.URL)
+	setFXURL(t, srv.URL)
 
 	p.run(t) // run fails the test on any error: the outcome is the pass's alone
 
@@ -149,7 +168,7 @@ func TestRun_NoRateAddressSkipsTheStep(t *testing.T) {
 
 func TestRun_TheRateStepHasItsOwnTenSecondLimit(t *testing.T) {
 	p := newPauseRun(t)
-	t.Setenv(fxSourceURLKey, "https://rates.example.test/daily.xml")
+	setFXURL(t, "https://rates.example.test/daily.xml")
 
 	var left time.Duration
 
@@ -171,5 +190,22 @@ func TestRun_TheRateStepHasItsOwnTenSecondLimit(t *testing.T) {
 
 	if left <= 0 || left > 10*time.Second {
 		t.Errorf("time left for the rate step = %v, want up to 10s", left)
+	}
+}
+
+func TestRun_APlainHTTPRateAddressIsAStartupError(t *testing.T) {
+	var hits atomic.Int32
+
+	srv := fxServer(t, http.StatusOK, &hits)
+	p := newPauseRun(t)
+	t.Setenv("FX_SOURCE_URL", srv.URL) // http://127.0.0.1:port
+
+	err := run(context.Background(), noParameter, pass.Options{})
+
+	var startErr *pass.StartupError
+	named := err != nil && strings.Contains(err.Error(), "FX_SOURCE_URL")
+	if !errors.As(err, &startErr) || !named || hits.Load() != 0 || p.passes != 0 {
+		t.Errorf("run = %v, requests = %d, passes = %d; want a start-up error naming FX_SOURCE_URL and nothing run",
+			err, hits.Load(), p.passes)
 	}
 }

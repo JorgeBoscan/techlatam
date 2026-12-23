@@ -29,21 +29,28 @@ test.describe("with JavaScript", () => {
   });
 });
 
-test.describe("without JavaScript", () => {
-  test.use({ javaScriptEnabled: false });
+// The chooser's links are checked at each width: a test with scripts off builds its own context and runs once, on the
+// project of its width (v1-26 FR-015).
+for (const { name, viewport, tag } of [
+  { name: "desktop", viewport: { width: 1440, height: 900 }, tag: "@js-off-desktop" },
+  { name: "phone", viewport: { width: 390, height: 844 }, tag: "@js-off-phone" },
+]) {
+  test.describe(`without JavaScript, ${name}`, () => {
+    test.use({ javaScriptEnabled: false, viewport });
 
-  test("the three language links are visible and work", { tag: "@js-off-desktop" }, async ({ page }) => {
-    await page.goto("/");
-    // Playwright's text and role engines skip everything under <noscript>, so these are CSS locators.
-    await expect(page.locator("noscript p", { hasText: CHOOSER_TEXT })).toBeVisible();
-    const links = page.locator('nav[aria-label="Languages"] a');
-    await expect(links).toHaveCount(3);
-    await expect(links).toHaveText(["Continue in English", "Continue in Español", "Continue in Português"]);
-    for (const link of await links.all()) await expect(link).toBeVisible();
-    await links.filter({ hasText: "Português" }).click();
-    await expect(page).toHaveURL(/\/pt$/);
+    test(`the three language links are visible and work (${name})`, { tag }, async ({ page }) => {
+      await page.goto("/");
+      // Playwright's text and role engines skip everything under <noscript>, so these are CSS locators.
+      await expect(page.locator("noscript p", { hasText: CHOOSER_TEXT })).toBeVisible();
+      const links = page.locator('nav[aria-label="Languages"] a');
+      await expect(links).toHaveCount(3);
+      await expect(links).toHaveText(["Continue in English", "Continue in Español", "Continue in Português"]);
+      for (const link of await links.all()) await expect(link).toBeVisible();
+      await links.filter({ hasText: "Português" }).click();
+      await expect(page).toHaveURL(/\/pt$/);
+    });
   });
-});
+}
 
 test("the root page names every language in a link rel=alternate hreflang, plus x-default", async ({ request }) => {
   const html = await (await request.get("/")).text();

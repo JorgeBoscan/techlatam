@@ -497,6 +497,49 @@ func TestJobs_FactsCountsAndNoSalaryPreference(t *testing.T) {
 	}
 }
 
+func TestJobs_HasSalaryOnlyKeepsJobsThatPublishOne(t *testing.T) {
+	f := newAPI(t, 24*time.Hour)
+	paid := f.seedJob("Senior Backend Engineer", "Go and Postgres on AWS", "remote")
+	unpaid := f.seedJob("Senior Backend Engineer", "Go", "remote")
+	f.saveProfile()
+
+	const setSalary = `UPDATE job_features SET features_json = jsonb_set(features_json, '{salary}',
+		'{"min":100000,"max":null,"currency":"USD","period":"year","basis":"gross"}') WHERE job_id = $1`
+	if _, err := f.pool.Exec(context.Background(), setSalary, paid); err != nil {
+		t.Fatal(err)
+	}
+
+	list := func(query string) []string {
+		jobs := decodeList(t, f.mustSend(http.StatusOK, http.MethodGet, "/v1/jobs"+query, "").Body).Jobs
+		out := make([]string, 0, len(jobs))
+
+		for _, j := range jobs {
+			out = append(out, j.Id.String())
+		}
+
+		slices.Sort(out)
+
+		return out
+	}
+
+	both := []string{paid.String(), unpaid.String()}
+	slices.Sort(both)
+
+	if got := list("?min_salary=50000"); !slices.Equal(got, both) {
+		t.Errorf("min_salary alone = %v, want both (unknown pay is kept)", got)
+	}
+
+	for _, q := range []string{"?has_salary=true", "?has_salary=true&min_salary=50000"} {
+		if got := list(q); !slices.Equal(got, []string{paid.String()}) {
+			t.Errorf("%s = %v, want only the job that publishes a salary", q, got)
+		}
+	}
+
+	if got := list("?has_salary=false"); !slices.Equal(got, both) {
+		t.Errorf("has_salary=false = %v, want both", got)
+	}
+}
+
 func TestJobs_ApplicationStatusFilter(t *testing.T) {
 	f := newAPI(t, 24*time.Hour)
 	saved := f.seedJob("Senior Backend Engineer", "Go and Postgres", "remote")

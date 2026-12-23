@@ -443,6 +443,8 @@ func TestList_Filters(t *testing.T) {
 		{"work mode keeps unknown", Query{WorkModes: []string{"hybrid"}}, []uuid.UUID{hybrid, unknown}},
 		{"seniority keeps unknown", Query{Seniorities: []string{"staff"}}, []uuid.UUID{unknown, staff}},
 		{"min salary keeps unknown", Query{MinSalary: intp(50000)}, []uuid.UUID{remote, unknown, staff}},
+		{"has salary drops unknown", Query{HasSalary: true}, []uuid.UUID{remote, hybrid}},
+		{"has salary with a minimum", Query{HasSalary: true, MinSalary: intp(50000)}, []uuid.UUID{remote}},
 		{"q matches whole words", Query{Q: "go"}, []uuid.UUID{remote, staff}},
 		{"q needs every word", Query{Q: "go platform"}, []uuid.UUID{staff}},
 		{"q is not a substring match", Query{Q: "goo"}, nil},

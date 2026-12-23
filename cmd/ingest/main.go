@@ -46,9 +46,6 @@ const (
 	exitStartupFailed = 2
 )
 
-// fxSourceURLKey names the one configured address of the ECB daily reference file (exception 9, AGENTS.md).
-const fxSourceURLKey = "FX_SOURCE_URL"
-
 // skipMessage is the one INFO line of a run skipped for a pause; the log is its only record.
 const skipMessage = "ingest: the service is paused; skipping this run"
 
@@ -62,6 +59,10 @@ var passRun = pass.Run
 // fxRefresh is fx.Refresh; a test swaps it to read the context the step runs under.
 var fxRefresh = fx.Refresh
 
+// loadConfig reads ingest's settings; tests call it to pin the list above and swap it to point the rate step at
+// an httptest server (config refuses http).
+var loadConfig = func() (*config.Config, error) { return config.Load(requiredSettings...) }
+
 // logWriter is where the structured log goes; a test swaps it to read the lines.
 var logWriter io.Writer = os.Stdout
 
@@ -70,9 +71,6 @@ type parameterReader func(ctx context.Context, name string) (string, error)
 
 // openFunc has db.New's shape.
 type openFunc func(context.Context, *config.Config) (*pgxpool.Pool, func(), error)
-
-// loadConfig reads ingest's settings; tests call it to pin the list above.
-func loadConfig() (*config.Config, error) { return config.Load(requiredSettings...) }
 
 func main() {
 	// On AWS one invocation is one ingest; its error ends the invocation as a function error, never the process.
@@ -157,7 +155,7 @@ func run(ctx context.Context, readParameter parameterReader, opts pass.Options) 
 		return nil
 	}
 
-	refreshRates(ctx, pool, opts)
+	refreshRates(ctx, pool, opts, cfg.FXSourceURL)
 
 	opts.ReceiptRetentionDays, opts.Tracer = cfg.ConsentReceiptRetentionDays, tracer
 
@@ -167,15 +165,14 @@ func run(ctx context.Context, readParameter parameterReader, opts pass.Options) 
 // refreshRates is the first step of the scheduled run, after the pause check: it reads the ECB daily file and stores
 // its rates (internal/fx). An admin re-run (opts.Only or opts.Board set) makes no request. A failure is one WARN line
 // with no user data and never changes the run's outcome, its source runs or its exit code; the last stored rates stay
-// in use. An empty address skips the step.
-func refreshRates(ctx context.Context, pool *pgxpool.Pool, opts pass.Options) {
+// in use. An empty address (FX_SOURCE_URL, validated by internal/config) skips the step.
+func refreshRates(ctx context.Context, pool *pgxpool.Pool, opts pass.Options, url string) {
 	if opts.Only != "" || opts.Board != "" {
 		return
 	}
 
-	url := os.Getenv(fxSourceURLKey)
 	if url == "" {
-		slog.InfoContext(ctx, "ingest: "+fxSourceURLKey+" is not set; exchange rates are not refreshed")
+		slog.InfoContext(ctx, "ingest: FX_SOURCE_URL is not set; exchange rates are not refreshed")
 
 		return
 	}

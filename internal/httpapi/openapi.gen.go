@@ -3213,6 +3213,9 @@ type ListJobsParams struct {
 
 	// MinSalary Minimum yearly salary in USD. Jobs whose best published pay, converted with the latest ECB rates, is below it are left out; jobs with no salary or no rate are kept. (2.0.0: was yearly in the job's own currency.)
 	MinSalary *int `form:"min_salary,omitempty" json:"min_salary,omitempty"`
+
+	// HasSalary true: only jobs that publish a salary. Without it (or false) jobs with no salary are kept, also under `min_salary`.
+	HasSalary *bool `form:"has_salary,omitempty" json:"has_salary,omitempty"`
 }
 
 // ListJobsParamsStatus defines parameters for ListJobs.
@@ -4951,6 +4954,19 @@ func (siw *ServerInterfaceWrapper) ListJobs(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "min_salary"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "min_salary", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "has_salary" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "has_salary", r.URL.Query(), &params.HasSalary, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "has_salary"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "has_salary", Err: err})
 		}
 		return
 	}

@@ -35,6 +35,7 @@ export interface JobListFilters {
   employment_type?: string[];
   language?: string[];
   min_salary?: number;
+  has_salary?: boolean;
 }
 
 const JOB_LIST_ARRAY_FILTERS = ["work_mode", "role_family", "seniority", "employment_type", "language"] as const;
@@ -46,6 +47,7 @@ function normalizeJobListFilters(filters: JobListFilters): Record<string, unknow
   };
   if (filters.q) normalized["q"] = filters.q;
   if (filters.min_salary !== undefined) normalized["min_salary"] = filters.min_salary;
+  if (filters.has_salary) normalized["has_salary"] = true;
   for (const key of JOB_LIST_ARRAY_FILTERS) {
     // eslint-disable-next-line security/detect-object-injection -- `key` comes from the fixed `JOB_LIST_ARRAY_FILTERS` list above, never request input.
     const value = filters[key];

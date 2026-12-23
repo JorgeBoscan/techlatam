@@ -854,6 +854,32 @@ func TestLoad_SettingsValid(t *testing.T) {
 	}
 }
 
+func TestLoad_FXSourceURLMustBeHTTPSWithAHost(t *testing.T) {
+	const ecb = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+
+	for value, ok := range map[string]bool{
+		"": true, ecb: true, "http://x": false, "ftp://x": false, "https://": false, "not a url": false,
+	} {
+		t.Run(value, func(t *testing.T) {
+			m := validEnv()
+			m["FX_SOURCE_URL"] = value
+
+			cfg, err := load(getenvFrom(m), alwaysExists)
+			if ok {
+				if err != nil || cfg.FXSourceURL != value {
+					t.Fatalf("load() = %v, FXSourceURL %q; want nil and the value", err, cfg.FXSourceURL)
+				}
+
+				return
+			}
+
+			if err == nil || !strings.Contains(err.Error(), "FX_SOURCE_URL") {
+				t.Fatalf("load() = %v, want an error naming FX_SOURCE_URL", err)
+			}
+		})
+	}
+}
+
 func TestLoad_SettingsInvalidNamesTheKeyNotTheValue(t *testing.T) {
 	const marker = "MARKER VALUE"
 	for key, bad := range map[string]string{

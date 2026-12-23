@@ -89,6 +89,7 @@ type Query struct {
 	WorkModes, Seniorities []string
 	RoleFamilies           []string
 	MinSalary              *int // yearly, in USD (2.0.0), converted with the latest ECB rates; no pay or no rate: kept
+	HasSalary              bool // only jobs that publish a salary (has_salary=true); MinSalary alone keeps unknown pay
 	Q                      string
 	Status                 string // new, saved or all ("" = all)
 	// ApplicationStatuses keeps only jobs whose stored status is listed; listing discarded returns discarded jobs.
@@ -571,7 +572,7 @@ func (s *Service) keep(r ranked, q Query) bool {
 		return false
 	}
 
-	if q.MinSalary != nil && r.salaryKnown && r.salaryYear < float64(*q.MinSalary) {
+	if !salaryKept(r, q) {
 		return false
 	}
 
@@ -582,6 +583,16 @@ func (s *Service) keep(r ranked, q Query) bool {
 	return filterValue(r.features.WorkMode.Value, q.WorkModes) &&
 		filterValue(r.features.Seniority.Value, q.Seniorities) &&
 		filterValue(r.features.RoleFamily.Value, q.RoleFamilies)
+}
+
+// salaryKept applies has_salary (drops a job that publishes none) and min_salary (keeps a job with no salary or no
+// rate).
+func salaryKept(r ranked, q Query) bool {
+	if q.HasSalary && !hasSalary(r.features) {
+		return false
+	}
+
+	return q.MinSalary == nil || !r.salaryKnown || r.salaryYear >= float64(*q.MinSalary)
 }
 
 // matchesStatus applies the Today tab: new (no status row yet), saved, or all.

@@ -20,8 +20,15 @@ function bound(locale: Locale, value: number | null | undefined): string {
   return value === null || value === undefined ? "" : formatNumber(locale, value);
 }
 
-/** "USD 3,000–4,000/mo"; one missing bound reads "USD 3,000+" or "Up to USD 4,000"; no bound at all draws nothing. */
-export function salaryLabel(salary: Salary | undefined, locale: Locale): string | undefined {
+/**
+ * "USD 3,000–4,000/mo" (cards); the detail row passes `longPeriod` for "USD 3,000–4,000 per month" (JobDetail.dc.html).
+ * One missing bound reads "USD 3,000+" or "Up to USD 4,000"; no bound at all draws nothing.
+ */
+export function salaryLabel(
+  salary: Salary | undefined,
+  locale: Locale,
+  { longPeriod = false }: { readonly longPeriod?: boolean } = {},
+): string | undefined {
   if (!salary) return undefined;
   const { currency, period } = salary;
   const min = bound(locale, salary.min);
@@ -31,7 +38,9 @@ export function salaryLabel(salary: Salary | undefined, locale: Locale): string 
   else if (min) text = t(locale, "job", "facts.salary.from", { currency, min });
   else if (max) text = t(locale, "job", "facts.salary.upTo", { currency, max });
   else return undefined;
-  return period === "unknown" ? text : text + t(locale, "job", `facts.salary.period.${period}`);
+  if (period === "unknown") return text;
+  if (longPeriod) return text + " " + t(locale, "job", `facts.salary.converted.period.${period}`);
+  return text + t(locale, "job", `facts.salary.period.${period}`);
 }
 
 /** The "Company · mode · location" line (JobDetail.dc.html); a fact the job lacks is left out, never a placeholder. */
@@ -93,7 +102,7 @@ function capitalize(text: string, locale: Locale): string {
 
 /** The salary row: the pill's text plus how the amount is quoted, only when the posting says (gross or net). */
 function salaryRow(job: Job, locale: Locale): string | undefined {
-  const text = salaryLabel(job.salary, locale);
+  const text = salaryLabel(job.salary, locale, { longPeriod: true });
   const basis = job.salary?.basis;
   if (!text || (basis !== "gross" && basis !== "net")) return text;
   const suffix = t(locale, "job", `facts.salary.basis.${basis}`);
@@ -112,7 +121,11 @@ function convertedNote(salary: Salary | undefined, locale: Locale): string | und
   const params = {
     currency: converted.currency,
     amount: [...new Set(bounds)].join("–"),
-    date: formatDate(locale, new Date(converted.rate_date), { dateStyle: "medium", timeZone: "UTC" }),
+    // Non-breaking spaces keep "Dec 22, 2026" on one line: the year never wraps alone.
+    date: formatDate(locale, new Date(converted.rate_date), { dateStyle: "medium", timeZone: "UTC" }).replace(
+      /\s/g,
+      "\u00a0",
+    ),
   };
   if (converted.period === "unknown") return t(locale, "job", "facts.salary.converted.line", params);
   const period = t(locale, "job", `facts.salary.converted.period.${converted.period}`);

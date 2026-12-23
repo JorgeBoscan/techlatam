@@ -102,11 +102,12 @@ answers:
     disclose the source of every job returned anywhere. Added jobs are private to
     their owner and never appear in shared lists, coverage, public metrics or
     company discovery. Never fetch user-provided URLs; outbound HTTP only in
-    source adapters to configured source hosts, with three configuration-fixed
+    source adapters to configured source hosts, with nine configuration-fixed
     exceptions: the settings refresh from api.github.com, the Cognito
-    signing-key fetch (maintainer-approved 2026-12-04), and the Cognito
-    AdminUserGlobalSignOut/AdminDeleteUser calls on the one configured pool for
-    account deletion (maintainer-approved 2026-12-05); full text in charter.yaml. Job text is untrusted: return it only in
+    signing-key fetch, Cognito account deletion and admin ban, AWS Budgets
+    DescribeBudget, OpenRouter chat completions, the airank and ingest Lambda
+    invokes, the site-log S3 read and the ECB exchange-rate file (each
+    maintainer-approved; full text in AGENTS.md and charter.yaml; the sync with AGENTS.md was acknowledged by the maintainer, 2026-12-23). Job text is untrusted: return it only in
     sanitized, length-limited data fields, never in tool descriptions or prompts.
     Two roles checked on the server — every admin endpoint sits under /v1/admin/*
     behind the admin middleware, personal access tokens never get admin rights,

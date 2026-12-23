@@ -486,7 +486,27 @@ describe("min_salary is yearly USD and getJob converts (v1-59)", () => {
     const some = await list(36000);
     expect(some.total).toBeGreaterThan(0);
     expect(some.total).toBeLessThan(all.total);
-    for (const job of some.jobs) expect((job.salary?.min ?? 0) * 12).toBeGreaterThanOrEqual(36000 * 0.9);
+    // A job that publishes no salary is kept under min_salary (the contract); one that does must reach it.
+    for (const job of some.jobs) {
+      if (job.salary) expect((job.salary.min ?? 0) * 12).toBeGreaterThanOrEqual(36000);
+    }
+  });
+
+  it("has_salary drops the jobs that publish no salary; min_salary alone keeps them", async () => {
+    const all = (await mockTransport.request("/v1/jobs", "get", {
+      params: { query: { limit: 100 } },
+    })) as Listed;
+    const unknown = all.jobs.filter((job) => !job.salary).length;
+    expect(unknown).toBeGreaterThan(0);
+
+    const kept = await list(1);
+    expect(kept.jobs.filter((job) => !job.salary)).toHaveLength(unknown);
+
+    const only = (await mockTransport.request("/v1/jobs", "get", {
+      params: { query: { has_salary: true, limit: 100 } },
+    })) as Listed;
+    expect(only.total).toBe(all.total - unknown);
+    expect(only.jobs.every((job) => job.salary)).toBe(true);
   });
 
   it("returns salary.converted on getJob only when the job's currency differs from the profile minimum's", async () => {

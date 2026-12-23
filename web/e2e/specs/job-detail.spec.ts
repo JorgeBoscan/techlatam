@@ -56,7 +56,7 @@ const FACT_ROWS: Record<(typeof LOCALES)[number], readonly (readonly [string, st
   en: [
     ["Location", /\S/],
     ["Work mode", /\S/],
-    ["Salary", /^USD 3,000–4,000\/mo · gross \(as published\)$/],
+    ["Salary", /^USD 3,000–4,000 per month · gross \(as published\)$/],
     ["Hiring model", "Contractor through an employer of record · paid in USD"],
     ["Languages", "English C1 required"],
     ["Seniority", "senior (from title)"],

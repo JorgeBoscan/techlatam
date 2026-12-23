@@ -3582,6 +3582,8 @@ export interface operations {
                 language?: string[];
                 /** @description Minimum yearly salary in USD. Jobs whose best published pay, converted with the latest ECB rates, is below it are left out; jobs with no salary or no rate are kept. (2.0.0: was yearly in the job's own currency.) */
                 min_salary?: number;
+                /** @description true: only jobs that publish a salary. Without it (or false) jobs with no salary are kept, also under `min_salary`. */
+                has_salary?: boolean;
             };
             header?: never;
             path?: never;

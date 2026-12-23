@@ -24,6 +24,9 @@ interface Frame {
 interface Measuring {
   __headerBoxes: () => Entries;
   __frames: Frame[];
+  /** When the last animation frame was looked at; the recorder keeps going until the test sets `__tlStopFrames`. */
+  __lastTick: number;
+  __tlStopFrames?: boolean;
 }
 
 /**
@@ -56,7 +59,9 @@ function installFrameRecorder(): void {
       const dataJs = document.documentElement.hasAttribute("data-js");
       w.__frames.push({ boxes, dataJs, at: Math.round(performance.now()) });
     }
-    if (performance.now() < 5000) requestAnimationFrame(tick);
+    w.__lastTick = performance.now();
+    // Runs until the test has reached its own condition and says so (`stopFrames`); the test's timeout bounds it.
+    if (!w.__tlStopFrames) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
@@ -82,9 +87,9 @@ const describeFrames = (frames: readonly Frame[]): string =>
     .join("\n");
 
 /** Every script arrives 800 ms late, so the markup is painted and sits there for a while before hydration. */
-async function delayScripts(page: Page): Promise<void> {
+async function delayScripts(page: Page, ms = 800): Promise<void> {
   await page.route("**/*.js", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await new Promise((resolve) => setTimeout(resolve, ms));
     await route.continue();
   });
 }
@@ -102,14 +107,32 @@ interface Loaded {
   readonly after: Entries;
 }
 
-/** Loads `path` with scripts arriving late; every frame, then the hydrated boxes. */
-async function load(page: Page, path: string): Promise<Loaded> {
+/** Stops the recorder once the page is in the state the test waited for, after its last frame has been looked at. */
+async function stopFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        (window as unknown as Measuring).__tlStopFrames = true;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            done();
+          });
+        });
+      }),
+  );
+}
+
+/** Loads `path` with scripts arriving late; every frame until the page is hydrated, then the hydrated boxes. */
+async function load(page: Page, path: string, scriptDelayMs = 800): Promise<Loaded> {
   await page.addInitScript(installFrameRecorder);
-  await delayScripts(page);
+  await delayScripts(page, scriptDelayMs);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   // Fully parsed, and the app's scripts are held (delayScripts): the header here is the markup's own.
   const parsed = await page.evaluate(() => (window as unknown as Measuring).__headerBoxes());
   await page.waitForLoadState("networkidle");
+  // The scripts have arrived and run: hydration marks the page (`data-js`).
+  await page.waitForFunction(() => document.documentElement.hasAttribute("data-js"));
+  await stopFrames(page);
   return {
     parsed,
     frames: await page.evaluate(() => (window as unknown as Measuring).__frames),
@@ -141,6 +164,19 @@ for (const path of PAGES_WITH_MARKUP_HEADER) {
   });
 }
 
+test("the frame recorder keeps recording until the test stops it, however late the scripts arrive", async ({
+  page,
+}) => {
+  await seed(page, [[REFRESH_KEY, "e2e-refresh-token"]]);
+  // The page paints nothing until its scripts arrive, later than the fixed 5 s the recorder used to stop at.
+  await load(page, "/en/today", 5600);
+  const { lastTick, now } = await page.evaluate(() => ({
+    lastTick: (window as unknown as Measuring).__lastTick,
+    now: performance.now(),
+  }));
+  expect(now - lastTick, "ms between the recorder's last frame and the end of the test's wait").toBeLessThan(500);
+});
+
 test("signed in, /en: the public page shows the signed-in header from first paint and it keeps its boxes", async ({
   page,
 }) => {
@@ -170,6 +206,7 @@ test("expired session, /en: the page ends with the public header, in the boxes o
   await out.addInitScript(installFrameRecorder);
   await out.goto("/en");
   await out.waitForLoadState("networkidle");
+  await stopFrames(out);
   const signedOut = await out.evaluate(() => (window as unknown as Measuring).__headerBoxes());
   await context.close();
   expect(signedOut.length, "controls in a signed-out visit's header").toBeGreaterThan(1);

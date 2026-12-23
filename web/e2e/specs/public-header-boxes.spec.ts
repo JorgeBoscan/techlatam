@@ -346,15 +346,22 @@ test("signed out: the first-load scripts carry no sign-in or API code", async ({
 });
 
 // With JavaScript off nothing marks the page, so the signed-out bar shows whatever is stored (v1-23 is unchanged).
-test.describe("scripts off", () => {
-  test.use({ javaScriptEnabled: false });
-  test("a stored session changes nothing: the signed-out bar", { tag: "@js-off-desktop" }, async ({ page }) => {
-    await page.goto("/en/sources");
-    const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
-    await expect(header.getByRole("link", { name: "Today", exact: true })).toBeHidden();
+// Each width is its own test (a test with scripts off builds its own context and runs once, on the project of its
+// width; v1-26 FR-015). The phone one is the <noscript> menu row's width.
+for (const { name, viewport, tag } of [
+  { name: "desktop", viewport: { width: 1440, height: 900 }, tag: "@js-off-desktop" },
+  { name: "phone", viewport: { width: 390, height: 844 }, tag: "@js-off-phone" },
+]) {
+  test.describe(`scripts off, ${name}`, () => {
+    test.use({ javaScriptEnabled: false, viewport });
+    test(`a stored session changes nothing: the signed-out bar (${name})`, { tag }, async ({ page }) => {
+      await page.goto("/en/sources");
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+      await expect(header.getByRole("link", { name: "Today", exact: true })).toBeHidden();
+    });
   });
-});
+}
 
 test("signed in, desktop: switching language keeps the bar still and Sign in unseen", async ({ page }, testInfo) => {
   skipWhen(testInfo.project.name !== "desktop", "the bar's language control is the desktop one");

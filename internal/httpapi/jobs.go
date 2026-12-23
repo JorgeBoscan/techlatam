@@ -151,7 +151,7 @@ func writeJobsError(w http.ResponseWriter, r *http.Request, err error) {
 
 // jobsQuery maps the request's parameters to the filters the service applies.
 func jobsQuery(p ListJobsParams) jobs.Query {
-	q := jobs.Query{MinSalary: p.MinSalary, Locale: deref(p.Locale)}
+	q := jobs.Query{MinSalary: p.MinSalary, HasSalary: deref(p.HasSalary), Locale: deref(p.Locale)}
 
 	if p.Limit != nil {
 		q.Limit = *p.Limit
@@ -414,12 +414,13 @@ func truncateRunes(s string, limit int) string {
 	return s
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
+func deref[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
 	}
 
-	return *s
+	return *p
 }
 
 func deref2[T any](s *[]T) []T {

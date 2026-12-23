@@ -205,6 +205,8 @@ var settings = []setting{
 	{"SITE_URL", true, func(v *validator, c *Config, k string) { c.SiteURL = v.url(k, notSensitive) }},
 	{"API_URL", true, func(v *validator, c *Config, k string) { c.APIURL = v.url(k, notSensitive) }},
 	{"MCP_URL", true, func(v *validator, c *Config, k string) { c.MCPURL = v.url(k, notSensitive) }},
+	// Optional: empty means "no exchange-rate refresh" (exception 9, AGENTS.md); a value must be https.
+	{"FX_SOURCE_URL", false, func(v *validator, c *Config, k string) { c.FXSourceURL = v.httpsURL(k) }},
 	{"API_PORT", true, func(v *validator, c *Config, k string) { c.APIPort = v.port(k) }},
 	{"MCP_PORT", true, func(v *validator, c *Config, k string) { c.MCPPort = v.port(k) }},
 	{"AUTH_MODE", true, func(v *validator, c *Config, k string) { c.AuthMode = v.enum(k, validAuthModes) }},
@@ -490,6 +492,7 @@ type Config struct {
 	SiteURL              string
 	APIURL               string
 	MCPURL               string
+	FXSourceURL          string // the one ECB daily reference file; empty = no refresh
 	APIPort              int
 	MCPPort              int
 	AuthMode             string
@@ -1034,6 +1037,22 @@ func AmbiguousDatabaseAddress(raw string) bool {
 func validURL(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && u.Scheme != "" && u.Host != ""
+}
+
+// httpsURL is url for an address that must use https. Checking the text makes no request.
+func (v *validator) httpsURL(key string) string {
+	raw := v.url(key, notSensitive)
+	if raw == "" {
+		return ""
+	}
+
+	if u, err := url.Parse(raw); err != nil || u.Scheme != "https" {
+		v.errs = append(v.errs, key+" must be an https URL")
+
+		return ""
+	}
+
+	return raw
 }
 
 func (v *validator) url(key string, isSensitive bool) string {

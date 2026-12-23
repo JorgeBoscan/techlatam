@@ -1,6 +1,6 @@
 // Command fx reads the ECB daily reference rates into the local database: the same step the scheduled ingest run
 // makes (internal/fx), for a developer's machine. The address comes from FX_SOURCE_URL and the database from
-// DATABASE_URL.
+// DATABASE_URL, both read by internal/config.
 package main
 
 import (
@@ -18,24 +18,28 @@ import (
 )
 
 func main() {
-	if err := run(context.Background(), os.Stdout); err != nil {
+	if err := load(context.Background(), os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, out io.Writer) error {
-	url := os.Getenv("FX_SOURCE_URL")
-	if url == "" {
-		return errors.New("fx: FX_SOURCE_URL is not set")
-	}
-
+func load(ctx context.Context, out io.Writer) error {
 	cfg, err := config.Load(config.DatabaseSource)
 	if err != nil {
 		return fmt.Errorf("fx: %w", err)
 	}
 
-	if err = cfg.ResolveDatabaseURL(ctx, secrets.ReadParameter); err != nil {
+	return run(ctx, out, cfg)
+}
+
+func run(ctx context.Context, out io.Writer, cfg *config.Config) error {
+	url := cfg.FXSourceURL
+	if url == "" {
+		return errors.New("fx: FX_SOURCE_URL is not set")
+	}
+
+	if err := cfg.ResolveDatabaseURL(ctx, secrets.ReadParameter); err != nil {
 		return fmt.Errorf("fx: %w", err)
 	}
 

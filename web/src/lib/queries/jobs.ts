@@ -27,6 +27,7 @@ const JOB_LIST_QUERY_FIELDS = [
   "employment_type",
   "language",
   "min_salary",
+  "has_salary",
 ] as const satisfies readonly (keyof JobListFilters)[];
 
 /**

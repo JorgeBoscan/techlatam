@@ -4,22 +4,9 @@ import type { TodayState } from "./types";
 
 const MONTHS_PER_YEAR = 12;
 
-/**
- * The only computed field: "only jobs that publish a salary" has no
- * parameter of its own on the contract (`listJobs`'s query only has
- * `min_salary`). The mock's own filter (`api-mock/index.ts`,
- * `matchesSalaryAndSearch`) treats a job with no salary as `0`, so any
- * positive `min_salary` already excludes it — the toggle is "at least
- * $1" when the user hasn't typed a higher number of their own. Decision
- * recorded here and in this WP's handover note.
- */
-function effectiveMinSalary(filters: TodayState["filters"]): number | undefined {
-  // The user types USD a month; the contract's `min_salary` is USD a year (2.0.0).
-  const yearly = filters.minSalary === undefined ? undefined : filters.minSalary * MONTHS_PER_YEAR;
-  if (filters.onlySalaried) {
-    return Math.max(1, yearly ?? 0);
-  }
-  return yearly;
+/** The user types USD a month; the contract's `min_salary` is USD a year (2.0.0). */
+function yearlyMinSalary(filters: TodayState["filters"]): number | undefined {
+  return filters.minSalary === undefined ? undefined : filters.minSalary * MONTHS_PER_YEAR;
 }
 
 /**
@@ -29,7 +16,7 @@ function effectiveMinSalary(filters: TodayState["filters"]): number | undefined 
  * filters object `keys.ts` expects.
  */
 export function toListFilters(state: TodayState): JobListFilters {
-  const minSalary = effectiveMinSalary(state.filters);
+  const minSalary = yearlyMinSalary(state.filters);
   return {
     status: state.tab,
     sort: state.sort,
@@ -39,6 +26,7 @@ export function toListFilters(state: TodayState): JobListFilters {
     employment_type: state.filters.employmentType as string[],
     language: state.filters.language as string[],
     ...(minSalary !== undefined && { min_salary: minSalary }),
+    ...(state.filters.onlySalaried && { has_salary: true }),
   };
 }
 

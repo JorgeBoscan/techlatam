@@ -374,7 +374,10 @@ test.describe("Contact details on this device", () => {
     await page.getByRole("button", { name: "Forget on this device" }).click();
     await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("");
     const everything = seen.join("\n");
-    for (const value of ["Ana", "Quispe", "ana.quispe", "999", "Arequipa", "anaquispe"]) {
+    // The phone with any separator (space, %20, +, -, ., none). A bare "999" also matches content-hashed
+    // asset names (/_next/static/inline/<sha256>.js), so it is not used on its own.
+    expect(everything).not.toMatch(/999\D{0,3}888\D{0,3}777/);
+    for (const value of ["Ana", "Quispe", "ana.quispe", "Arequipa", "anaquispe"]) {
       expect(everything).not.toContain(value);
     }
     const mock = await page.evaluate(() => JSON.stringify(window.__tlMockRequests ?? []));

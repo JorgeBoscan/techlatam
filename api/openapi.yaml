@@ -2825,6 +2825,12 @@ paths:
             with no salary or no rate are kept. (2.0.0: was yearly in the job's
             own currency.)
           schema: { type: integer, minimum: 0 }
+        - name: has_salary
+          in: query
+          description: >-
+            true: only jobs that publish a salary. Without it (or false) jobs
+            with no salary are kept, also under `min_salary`.
+          schema: { type: boolean }
       responses:
         '200':
           description: >-

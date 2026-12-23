@@ -147,6 +147,36 @@ for (const [target, metrics] of [
   });
 }
 
+// v1-62 FR-007: the Sources table's "Disabled" chip stays on one line at 390 px, also when its column is squeezed (the
+// chip's whitespace-nowrap in admin-sources.tsx, v1-57). "Disabled" is one word, so it only breaks where letters may
+// break: the second pass puts `overflow-wrap: anywhere` on the cells (as the Companies table's Board cell has) and
+// narrows the chip's box, which wraps it letter by letter unless it is nowrap. Lines are counted the way the Last run
+// date's are.
+test("/en/admin/sources at 390: the Disabled chip is on one line, squeezed too", async ({ page }, testInfo) => {
+  skipWhen(testInfo.project.name !== "phone", "this is the 390 px check");
+  await openAdmin(page, SOURCES.path, SOURCES.table, "disabled");
+  const chipLines = (): Promise<number[]> =>
+    page.evaluate(
+      ({ table, statusColumn }) =>
+        [...document.querySelectorAll(`${table} tbody td:nth-child(${String(statusColumn)}) span`)]
+          .filter((span) => span.className.includes("rounded-full") && span.textContent.trim() === "Disabled")
+          .map((span) => {
+            const range = document.createRange();
+            range.selectNodeContents(span);
+            return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+          }),
+      SOURCES,
+    );
+  const rest = await chipLines();
+  expect(rest.length, "a Disabled chip was measured").toBeGreaterThan(0);
+  expect(rest, "lines of each Disabled chip").toEqual(rest.map(() => 1));
+  await page.addStyleTag({
+    content: `${SOURCES.table} tbody td:nth-child(${String(SOURCES.statusColumn)}) { overflow-wrap: anywhere; }
+      ${SOURCES.table} tbody td:nth-child(${String(SOURCES.statusColumn)}) > div { max-width: 28px; }`,
+  });
+  expect(await chipLines(), "lines of each Disabled chip, squeezed").toEqual(rest);
+});
+
 // v1-58 FR-001, FR-002: the Companies table (Admin → Sources) at 390 px. The Board column is hidden below 641 px and the
 // board id sits under the company's name, so every Status chip is whole in the card's first view. Departs from
 // AdminCompanies.dc.html at 390 (approved by the maintainer 2026-12-23).
