@@ -13,7 +13,7 @@ import { FOCUS_MARGIN, focusClear } from "./ai-run-focus";
 import { dateTime, dayOf, longDate } from "./ai-run-format";
 import type { HoldStage } from "./ai-run-hold";
 import { AiRunProgress } from "./ai-run-progress";
-import type { ProgressSteps, StateCard } from "./ai-run-state";
+import { inCooldown, type ProgressSteps, type StateCard } from "./ai-run-state";
 
 /** What a card's button does; the page decides, the card only draws. */
 export interface CardActions {
@@ -58,17 +58,19 @@ function resetTime(locale: Locale, instant: string | undefined): string {
   return instant ? formatDate(locale, new Date(instant), { timeStyle: "short" }) : "";
 }
 
-/** The title and the sentence under it; three of them carry a date the server named. */
-function textFor(locale: Locale, card: StateCard, state: AIRunState): { title: string; body: string } {
+/** The "used" card's sentence: the date the month resets, and when the ranking in hand was made, if there is one. */
+function usedBody(locale: Locale, state: AIRunState): string {
+  const latest = state.latest_ranking;
+  const date = longDate(locale, state.resets_on);
+  return latest
+    ? t(locale, "ai-run", "states.used.body", { date, rankedOn: dayOf(locale, latest.created_at) })
+    : t(locale, "ai-run", "states.used.bodyNoRanking", { date });
+}
+
+/** The title and the sentence under it; four of them carry a date the server named. */
+function textFor(locale: Locale, card: StateCard, state: AIRunState, now: Date): { title: string; body: string } {
   const text = (name: "title" | "body"): string => t(locale, "ai-run", `states.${card}.${name}` as Key);
-  if (card === "used") {
-    const latest = state.latest_ranking;
-    const date = longDate(locale, state.resets_on);
-    const body = latest
-      ? t(locale, "ai-run", "states.used.body", { date, rankedOn: dayOf(locale, latest.created_at) })
-      : t(locale, "ai-run", "states.used.bodyNoRanking", { date });
-    return { title: text("title"), body };
-  }
+  if (card === "used") return { title: text("title"), body: usedBody(locale, state) };
   if (card === "cooldown") {
     const date = longDate(locale, state.cv.next_upload_on ?? "");
     return { title: t(locale, "ai-run", "states.cooldown.title", { date }), body: text("body") };
@@ -83,6 +85,11 @@ function textFor(locale: Locale, card: StateCard, state: AIRunState): { title: s
   if (card === "correction") {
     const until = dateTime(locale, state.cv.correction_until ?? "");
     return { title: text("title"), body: t(locale, "ai-run", "states.correction.body", { until }) };
+  }
+  if (card === "noMatches" && inCooldown(state, now)) {
+    // The upload is hidden while the CV part can't be replaced: say when it opens, not "upload below" (v1-63).
+    const date = longDate(locale, state.cv.next_upload_on ?? "");
+    return { title: text("title"), body: t(locale, "ai-run", "states.noMatches.bodyCooldown", { date }) };
   }
   return { title: text("title"), body: text("body") };
 }
@@ -174,10 +181,13 @@ export function StateCardView({
   actions,
   progress,
   focusTitle,
+  now,
 }: Readonly<{
   locale: Locale;
   card: StateCard;
   state: AIRunState;
+  /** The page's clock, the one `pageCards` used, so a card and the choice of cards cannot disagree on cooldown. */
+  now: Date;
   actions: CardActions;
   progress?: ProgressView | undefined;
   /** This card is the answer to the person's own request just now (a refusal): focus moves to its title. */
@@ -187,7 +197,7 @@ export function StateCardView({
   useEffect(() => {
     if (focusTitle) focusClear(title.current);
   }, [focusTitle]);
-  const copy = textFor(locale, card, state);
+  const copy = textFor(locale, card, state, now);
   // A run with no CV read on this page (a run without a file, or a reload mid-run) is titled without the CV (v1-28).
   const titleText =
     progress !== undefined && card === "running" && progress.steps.reading === undefined

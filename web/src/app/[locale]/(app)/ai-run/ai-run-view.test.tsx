@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api-client";
-import { resetMockState, setMockLatencyMs } from "@/lib/api-mock";
+import { resetMockState, setMockLatencyMs, setMockRouteFailure } from "@/lib/api-mock";
 import {
   type AiRunScenario,
   MOCK_AI_RUN_CONSENT_AT,
@@ -18,7 +18,7 @@ import en from "@/locales/en/ai-run.json";
 import es from "@/locales/es/ai-run.json";
 import pt from "@/locales/pt/ai-run.json";
 
-import { dayOf } from "./ai-run-format";
+import { dayOf, longDate } from "./ai-run-format";
 import { watchLateRequests } from "./ai-run-late-requests";
 import { AiRunView } from "./ai-run-view";
 
@@ -45,6 +45,13 @@ function renderPage(scenario: AiRunScenario) {
       <AiRunView locale="en" />
     </QueryClientProvider>,
   );
+}
+
+/** The server's state for a scenario, with the day the next CV upload opens set to a fixed one. */
+async function readState(scenario: AiRunScenario, nextUploadOn: string): Promise<unknown> {
+  setMockAiRunScenario(scenario);
+  const state = (await apiClient.request("/v1/ai-run", "get")) as { cv: object };
+  return { ...state, cv: { ...state.cv, next_upload_on: nextUploadOn } };
 }
 
 beforeEach(() => {
@@ -216,6 +223,46 @@ describe("every state the server reports shows its card", () => {
     expect(within(tracker).queryByText("Reading CV")).toBeNull();
     expect(within(tracker).getByText("Ranking matches").closest("li")?.getAttribute("data-state")).toBe("active");
     expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+  });
+
+  // v1-63 FR-013: the upload is hidden while the CV part can't be replaced, so the card says when it opens. Only then:
+  // a no-matches card with no cooldown date (nothing to rank, or a 409 refusal) keeps the text that points at the upload.
+  describe("the no-matches card's sentence", () => {
+    const UPLOAD_TEXT = /Upload your CV below to build your profile/;
+    const NEXT_UPLOAD = "2099-03-05";
+
+    it("in a CV cooldown names the date the next upload opens, and no longer points at the upload", async () => {
+      pinnedState = await readState("noMatchesCooldown", NEXT_UPLOAD);
+      renderPage("noMatchesCooldown");
+      const card = (await screen.findByText("No matches to rank yet")).closest("[data-testid^='ai-run-card-']");
+      expect(card?.textContent).toContain(`Edit your profile, or upload a new CV from ${longDate("en", NEXT_UPLOAD)}.`);
+      expect(card?.textContent).not.toMatch(UPLOAD_TEXT);
+      expect(screen.queryByTestId("ai-run-upload")).toBeNull();
+    });
+
+    it("with no cooldown keeps the sentence that points at the upload below, and no date", async () => {
+      renderPage("noMatches");
+      const card = (await screen.findByText("No matches to rank yet")).closest("[data-testid^='ai-run-card-']");
+      expect(card?.textContent).toMatch(UPLOAD_TEXT);
+      expect(card?.textContent).not.toContain("upload a new CV from");
+    });
+
+    it("on a 409 no_matches refusal (no cooldown date) keeps the current sentence", async () => {
+      const user = userEvent.setup();
+      setMockRouteFailure("POST /v1/ai-run", { status: 409, code: "no_matches" });
+      renderPage("available");
+      await user.click(await screen.findByRole("button", { name: "Run this month's AI ranking" }));
+      const card = (await screen.findByText("No matches to rank yet")).closest("[data-testid^='ai-run-card-']");
+      expect(card?.textContent).toMatch(UPLOAD_TEXT);
+      expect(card?.textContent).not.toContain("upload a new CV from");
+    });
+
+    it.each([
+      ["es", es.states.noMatches.bodyCooldown],
+      ["pt", pt.states.noMatches.bodyCooldown],
+    ])("%s has the cooldown sentence, with the date in it", (_locale, sentence) => {
+      expect(sentence).toContain("{date}");
+    });
   });
 
   it("the cooldown card runs on the current profile, with no file", async () => {

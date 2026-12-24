@@ -15,6 +15,7 @@ import {
   scaleToLargest,
   sortSkills,
   vsAverage,
+  wholePercent,
 } from "./usage-cv-model";
 import { percent } from "./usage-format";
 import type { SortDirection } from "./usage-model";
@@ -23,7 +24,7 @@ import { SortButton } from "./usage-sort";
 import { DataTable, Td, Th } from "./usage-table";
 
 /** The CV statistics tab's tables (AdminUsage.dc.html, `tabCv`): tailored against untailored, skills, role by seniority. */
-const pct = (locale: Locale, rate: number): string => percent(locale, Math.round(rate * 100));
+const pct = (locale: Locale, rate: number): string => percent(locale, wholePercent(rate));
 
 /** A figure that is not drawn, in muted: "—", with the reason as its title when a row's job figures are hidden. */
 function Dash({ title }: { readonly title?: string | undefined }): ReactElement {

@@ -103,6 +103,7 @@
       "label": "No matches yet",
       "title": "No matches to rank yet",
       "body": "There are no jobs matching your profile to rank yet. Upload your CV below to build your profile, or edit it yourself.",
+      "bodyCooldown": "Edit your profile, or upload a new CV from {date}.",
       "action": "Edit profile"
     },
     "notYet": {

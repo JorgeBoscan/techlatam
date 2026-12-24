@@ -92,8 +92,28 @@ describe("CV statistics, the figures", () => {
 
   it("shows vs average as the points above or below the overall rate", async () => {
     await openCv();
-    expect(within(rowOf("Go")).getByText("▲10.6 pts")).toBeTruthy();
-    expect(within(rowOf("PostgreSQL")).getByText("▼4.8 pts")).toBeTruthy();
+    expect(within(rowOf("Go")).getByText("▲11 pts")).toBeTruthy();
+    expect(within(rowOf("PostgreSQL")).getByText("▼5 pts")).toBeTruthy();
+  });
+
+  it("every vs average chip is the row's shown rate minus the Interview rate tile's shown rate, in whole points", async () => {
+    await openCv();
+    const shownRate = (el: HTMLElement): number =>
+      Number(
+        Array.from(el.querySelectorAll("td"))
+          .map((td) => /^(\d+) %$/.exec(td.textContent)?.[1])
+          .find((n) => n !== undefined),
+      );
+    const overall = Number(/Interview rate(\d+) %/.exec(panel().textContent)?.[1]); // the tile
+    const chips = within(skillsCard()).getAllByText(/^[▲▼] ?\d+ pts$|^0 pts$/);
+    expect(chips.length).toBeGreaterThan(0);
+    for (const chip of chips) {
+      const row = chip.closest("tr") as HTMLElement;
+      const diff = shownRate(row) - overall;
+      const arrow = diff > 0 ? "▲" : "▼";
+      const expected = diff === 0 ? "0 pts" : `${arrow}${String(Math.abs(diff))} pts`;
+      expect(chip.textContent, row.textContent).toBe(expected);
+    }
   });
 
   it("keeps the range when it switches to the tab, and asks for it", async () => {

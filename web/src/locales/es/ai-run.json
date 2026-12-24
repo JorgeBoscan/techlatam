@@ -103,6 +103,7 @@
       "label": "Aún sin coincidencias",
       "title": "Todavía no hay coincidencias para ordenar",
       "body": "Todavía no hay empleos que coincidan con tu perfil para ordenar. Sube tu CV abajo para crear tu perfil, o edítalo tú mismo.",
+      "bodyCooldown": "Edita tu perfil, o sube un CV nuevo a partir del {date}.",
       "action": "Editar perfil"
     },
     "notYet": {

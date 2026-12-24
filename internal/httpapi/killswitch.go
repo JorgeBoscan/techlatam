@@ -9,11 +9,12 @@ import (
 const pauseRetryAfter = "3600"
 
 // pauseAllowlist is what still works while the service is paused (ARCHITECTURE §16 "Spend ceiling"): health, the
-// user's own data rights (see, change, export, delete, pause their account, withdraw a consent and read where each
-// stands) and the three admin routes that are the way
-// back (the settings refresh clears the manual flag, the service resume ends the automatic pause at the cost ceiling;
-// the overview and the sources list show both) and the admin Users routes
-// (find, ban, unban and let in an account), and the admin second-factor routes that let an admin through to those.
+// user's own data rights (see, change, export, delete, pause and resume their account, withdraw a consent and read
+// where each stands) and the admin routes: the two ways back (the settings refresh clears the manual flag, the
+// service resume ends the automatic pause at the cost ceiling), the read-only views (the overview, the usage tabs
+// including CV statistics, the sources list with its failures, the companies list and export; each audited), the
+// Users routes (find, ban, unban, reset and let in an account, and a support profile read for a reason) and the admin
+// second-factor routes that let an admin through to those.
 // Keys are mux patterns, "METHOD /path".
 var pauseAllowlist = map[string]bool{
 	"GET /healthz":          true,

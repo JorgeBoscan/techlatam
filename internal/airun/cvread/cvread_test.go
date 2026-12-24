@@ -509,6 +509,42 @@ func TestReadCV_ValuesOutsideTheTaxonomyAreDroppedNotRefused(t *testing.T) {
 	}
 }
 
+// v1-63 FR-014 (data loss): a CV never wipes the seniority the person has. A later read whose seniority is outside the
+// taxonomy, or blank, saves the profile with the stored one, and the 200 response's CV part carries it too.
+// Mutation: clearing the seniority again in profile.applyVocabulary fails both reads.
+func TestReadCV_KeepsTheStoredSeniorityOnAnUnlistedOrBlankAnswer(t *testing.T) {
+	for name, second := range map[string]string{"outside the taxonomy": "manager", "blank": ""} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, answerWith("senior", "engineering"), answerWith(second, "engineering"))
+
+			for i := range 2 {
+				code, body := r.read(true, "cv_fixture.txt", fixture(t, "cv_fixture.txt"))
+				if code != http.StatusOK {
+					t.Fatalf("read %d: status %d: %v", i+1, code, body)
+				}
+
+				part, _ := body["profile_cv_part"].(map[string]any)
+				if part["seniority"] != "senior" {
+					t.Errorf("read %d: the response carries seniority %v, want senior", i+1, part["seniority"])
+				}
+			}
+
+			var seniority string
+			if err := r.pool.QueryRow(
+				context.Background(),
+				"SELECT coalesce(cv_json ->> 'seniority', '') FROM profiles WHERE user_id = $1",
+				r.user,
+			).Scan(&seniority); err != nil {
+				t.Fatal(err)
+			}
+
+			if seniority != "senior" {
+				t.Errorf("stored seniority %q, want senior", seniority)
+			}
+		})
+	}
+}
+
 // fixedVocabulary is a Vocabulary that answers with the given lists, the way the active settings set does.
 func fixedVocabulary(families, levels []string) profile.Vocabulary {
 	return func(context.Context) ([]string, []string, error) { return families, levels, nil }

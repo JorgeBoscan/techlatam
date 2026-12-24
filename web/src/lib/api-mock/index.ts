@@ -129,9 +129,12 @@ function matchesFacetFilters(record: JobRecord, query: ListJobsQuery | undefined
   );
 }
 
+/** The API's `hasSalary` (`internal/jobs/jobs.go`): a minimum or a maximum, never a currency alone. */
+const publishesSalary = ({ salary: s }: JobRecord["job"]) => Number.isFinite(s?.min) || Number.isFinite(s?.max);
+
 function matchesSalaryAndSearch(record: JobRecord, query: ListJobsQuery | undefined): boolean {
   // No salary: kept under min_salary (the contract), dropped by has_salary.
-  if (query?.has_salary && record.job.salary === undefined) return false;
+  if (query?.has_salary && !publishesSalary(record.job)) return false;
   if (record.salary !== undefined && record.salary * 12 < (query?.min_salary ?? 0)) return false;
   return matchesSearch(record, query?.q?.toLowerCase());
 }
@@ -169,9 +172,8 @@ function sortMatches(matches: JobRecord[], sort: ListJobsQuery["sort"] | undefin
 function handleListJobs(query: ListJobsQuery | undefined): ListJobsResponse {
   const state = currentUserState();
   // Preferences.include_no_salary off hides the jobs that publish no salary (DECISIONS 2026-12-05).
-  const hideUnsalaried = state.preferences.include_no_salary === false;
   const inScope = allRecords()
-    .filter((record) => !hideUnsalaried || record.job.salary !== undefined)
+    .filter((record) => state.preferences.include_no_salary !== false || publishesSalary(record.job))
     .filter((record) => !isHiddenByReport(record.job.id))
     .filter((record) => matchesWithoutTab(record, query, state.statuses.get(record.job.id)));
   const counts = {

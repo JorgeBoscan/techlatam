@@ -10,6 +10,7 @@ import {
   scaleToLargest,
   sortSkills,
   vsAverage,
+  wholePercent,
 } from "./usage-cv-model";
 
 const world = cvStatisticsUsageFixture(30, null);
@@ -21,6 +22,13 @@ describe("vs average", () => {
     expect(vsAverage(0.22, 0.27)).toBeCloseTo(-5, 6);
     expect(vsAverage(undefined, 0.27)).toBeNull();
     expect(vsAverage(0.3, undefined)).toBeNull();
+  });
+
+  it("is the difference of the two whole percents the page shows, so equal shown rates give no change", () => {
+    expect(wholePercent(0.124)).toBe(12);
+    expect(wholePercent(0.116)).toBe(12);
+    expect(vsAverage(0.124, 0.116)).toBe(0); // unrounded it would read +0.8 points beside two rates that both show 12%
+    expect(vsAverage(0.14, 0.12)).toBe(2);
   });
 });
 

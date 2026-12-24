@@ -116,12 +116,13 @@ function useRunPage(
   state: AIRunState,
   flow: ReturnType<typeof useRunFlow>,
   ranking: ReturnType<typeof useFollowedRanking>,
-): { page: PageCards; progress: ProgressView; showResults: boolean } {
+): { page: PageCards; progress: ProgressView; showResults: boolean; now: Date } {
   const { phase, rankingStatus } = runPhase(flow, ranking);
   const running = phase !== undefined || rankingStatus === "running" || state.state === "running";
   const stage = useFinishHold(running && rankingStatus !== "done", rankingStatus === "done");
   const finishing = stage === "finished" || stage === "fading";
-  const page = pageCards({ state, now: new Date(), rankingStatus, refusal: flow.outcome.card, phase, finishing });
+  const now = new Date();
+  const page = pageCards({ state, now, rankingStatus, refusal: flow.outcome.card, phase, finishing });
   const steps = progressSteps({
     phase,
     rankingStatus,
@@ -132,6 +133,7 @@ function useRunPage(
     page,
     progress: { steps, stage: finishing ? stage : "waiting" },
     showResults: rankingStatus === "done" && stage === "results",
+    now,
   };
 }
 
@@ -140,7 +142,7 @@ function Loaded({ locale, state }: Readonly<{ locale: Locale; state: AIRunState 
   const grant = useGrantConsent();
   const flow = useRunFlow();
   const ranking = useFollowedRanking(state, flow.rankingId);
-  const { page, progress, showResults } = useRunPage(state, flow, ranking);
+  const { page, progress, showResults, now } = useRunPage(state, flow, ranking);
   const consentGiven = consentIsCurrent(state);
   const actions: CardActions = {
     onRunCurrent: () => void flow.run(undefined),
@@ -162,6 +164,7 @@ function Loaded({ locale, state }: Readonly<{ locale: Locale; state: AIRunState 
           locale={locale}
           card={card}
           state={state}
+          now={now}
           actions={actions}
           progress={card === "running" ? progress : undefined}
           focusTitle={card === flow.outcome.card}

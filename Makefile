@@ -14,7 +14,7 @@ endif
 # Go test binaries `make test` runs at once (go test -p). Why this number: DECISIONS, v0-32.
 GO_TEST_PARALLEL ?= 8
 
-.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp load e2e lighthouse eval eval-gate eval-live ingest spec-kitty-patch
+.PHONY: help fmt lint test generate up down migrate migrate-status run-api run-mcp load e2e lighthouse eval eval-gate eval-live ingest
 
 help: ## List every target with its one-line description
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -47,7 +47,6 @@ test: ## Reset the test databases, then run Go (-race), integration and website 
 	scripts/dev/testdb.sh
 	scripts/dev/env-parity_test.sh
 	scripts/dev/preflight_test.sh
-	scripts/dev/spec-kitty-patch_test.sh
 	.claude/hooks/orchestrator-output-guard_test.sh
 	# -count=1 is load-bearing, not hygiene: Go's test cache does not key on
 	# database state, so a cached pass would be a pass against a database that
@@ -177,6 +176,3 @@ lighthouse: ## Run Lighthouse CI (mobile default + desktop) against a built stat
 
 ingest: ## Run one full collection pass against local services and the sample data
 	go run ./cmd/ingest
-
-spec-kitty-patch: ## Apply our local fixes to the installed Spec Kitty; rerun after every install or upgrade
-	scripts/dev/spec-kitty-patch.sh

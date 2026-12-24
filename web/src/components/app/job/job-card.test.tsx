@@ -3,7 +3,7 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Locale } from "@/i18n/locales";
 import {
@@ -20,8 +20,12 @@ import { JobCard } from "./job-card";
 
 type Job = components["schemas"]["Job"];
 
+// Every card's client, so afterEach can wait for the status request a test started (see there).
+const clients: QueryClient[] = [];
+
 function renderCard(job: Job, phone = false, locale: Locale = "en") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  clients.push(client);
   return render(
     <QueryClientProvider client={client}>
       <LiveJob job={job}>{(live) => <JobCard job={live} locale={locale} phone={phone} />}</LiveJob>
@@ -42,6 +46,17 @@ const NO_SUMMARY_JOB = fixture(NO_SUMMARY_NO_ANALYSIS_JOB_ID);
 beforeEach(() => {
   resetMockState();
   setMockLatencyMs(0);
+});
+
+// A Save click is "done" for the test as soon as the button shows Saved, but the PATCH reaches the mock a moment later,
+// after the test has ended. Under load that moment lands in the NEXT test, after its resetMockState(), so the next
+// card starts as Saved and its "Save" button is gone (the keyboard and discard tests failed this way). Waiting for
+// every mutation of the test to settle keeps each test's requests inside the test.
+afterEach(async () => {
+  const started = clients.splice(0);
+  await waitFor(() => {
+    expect(started.reduce((n, client) => n + client.isMutating(), 0)).toBe(0);
+  });
 });
 
 describe("JobCard (T077)", () => {

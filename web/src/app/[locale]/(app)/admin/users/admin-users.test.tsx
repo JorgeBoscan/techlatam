@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type * as NextNavigation from "next/navigation";
-import { act } from "react";
+import { act, Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api-client";
@@ -34,6 +34,29 @@ function renderUsers(locale: "en" | "es" | "pt" = "en", client = new QueryClient
   return render(
     <QueryClientProvider client={client}>
       <AdminUsers locale={locale} />
+    </QueryClientProvider>,
+  );
+}
+
+/** Next's `notFound()` throws; a boundary lets the test see what was thrown. */
+class Caught extends Component<{ children: ReactNode }, { error: Error | undefined }> {
+  override state = { error: undefined as Error | undefined };
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error };
+  }
+  override render(): ReactNode {
+    return this.state.error ? <p>caught: {this.state.error.message}</p> : this.props.children;
+  }
+}
+
+const NOT_FOUND = /caught: .*(NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND)/;
+
+function renderBoundary() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Caught>
+        <AdminUsers locale="en" />
+      </Caught>
     </QueryClientProvider>,
   );
 }
@@ -608,10 +631,19 @@ describe("AdminUsers, the User actions card and the reason dialog", () => {
 
   it("a user session gets the not-found page and never asks for the list", async () => {
     setMockRole("user");
-    renderUsers();
-    await waitFor(() => {
-      expect(screen.queryByRole("table")).toBeNull();
-    });
+    const request = vi.spyOn(apiClient, "request");
+    renderBoundary();
+    expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(request.mock.calls.filter(([path]) => path.includes("/v1/admin/users"))).toEqual([]);
+  });
+
+  it("an admin session sees the list, not the not-found page (positive control for the spy above)", async () => {
+    const request = vi.spyOn(apiClient, "request");
+    renderBoundary();
+    await loaded();
+    expect(screen.queryByText(NOT_FOUND)).toBeNull();
+    expect(request.mock.calls.some(([path]) => path.includes("/v1/admin/users"))).toBe(true);
   });
 });
 

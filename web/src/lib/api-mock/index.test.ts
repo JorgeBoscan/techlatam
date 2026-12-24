@@ -470,7 +470,7 @@ describe("the admin sources routes", () => {
 describe("min_salary is yearly USD and getJob converts (v1-59)", () => {
   interface Listed {
     total: number;
-    jobs: { salary?: { min?: number } }[];
+    jobs: { id: string; salary?: { min?: number } }[];
   }
   interface Detail {
     salary?: { converted?: { currency: string; min?: number; max?: number; rate_date: string } | null };
@@ -507,6 +507,32 @@ describe("min_salary is yearly USD and getJob converts (v1-59)", () => {
     })) as Listed;
     expect(only.total).toBe(all.total - unknown);
     expect(only.jobs.every((job) => job.salary)).toBe(true);
+  });
+
+  it("has_salary keeps a minimum-only or maximum-only salary and drops one with no amount, as the API does", async () => {
+    const [none, currencyOnly, minOnly, maxOnly] = jobRecords.filter((record) => !record.job.salary);
+    if (!none || !currencyOnly || !minOnly || !maxOnly) throw new Error("fixtures: need four jobs with no salary");
+    const base = { currency: "USD", period: "month" } as const;
+    currencyOnly.job.salary = { ...base };
+    minOnly.job.salary = { ...base, min: 1000 };
+    maxOnly.job.salary = { ...base, max: 2000, min: null };
+    try {
+      const only = (await mockTransport.request("/v1/jobs", "get", {
+        params: { query: { has_salary: true, limit: 100 } },
+      })) as Listed;
+      const ids = only.jobs.map((job) => job.id);
+      expect(ids).toContain(minOnly.job.id);
+      expect(ids).toContain(maxOnly.job.id);
+      expect(ids).not.toContain(currencyOnly.job.id);
+      expect(ids).not.toContain(none.job.id);
+      // "Show jobs without a salary" off hides the same jobs, by the same rule.
+      await mockTransport.request("/v1/me/preferences", "put", { body: { include_no_salary: false } });
+      const shown = (await mockTransport.request("/v1/jobs", "get", { params: { query: { limit: 100 } } })) as Listed;
+      expect(shown.jobs.map((job) => job.id)).not.toContain(currencyOnly.job.id);
+      expect(shown.jobs.map((job) => job.id)).toContain(minOnly.job.id);
+    } finally {
+      for (const record of [currencyOnly, minOnly, maxOnly]) delete record.job.salary;
+    }
   });
 
   it("returns salary.converted on getJob only when the job's currency differs from the profile minimum's", async () => {

@@ -11,6 +11,7 @@ import {
   notEnoughPeople,
   peopleCell,
   scaleToLargest,
+  wholePercent,
 } from "./usage-cv-model";
 import { CvFooter, RolesCard, SkillsCard, TailoredTable } from "./usage-cv-tables";
 import { dayLabel, percent } from "./usage-format";
@@ -25,7 +26,7 @@ const LOCK = (
   </>
 );
 
-const pct = (locale: Locale, rate: number): string => percent(locale, Math.round(rate * 100));
+const pct = (locale: Locale, rate: number): string => percent(locale, wholePercent(rate));
 
 /** "[N] people have agreed to CV statistics · last update [date] · jobs applied to in the last [range]". */
 function HeaderLine({ locale, data }: { readonly locale: Locale; readonly data: CVStatistics }): ReactElement {

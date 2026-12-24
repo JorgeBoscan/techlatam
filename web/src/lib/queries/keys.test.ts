@@ -28,6 +28,12 @@ describe("query keys", () => {
     expect(keys.jobs.list({ language: [] })).toEqual(keys.jobs.list({}));
   });
 
+  it("has_salary: true changes the jobs.list key; false and absent are the same key as none", () => {
+    const none = hashKey(keys.jobs.list({}));
+    expect(hashKey(keys.jobs.list({ has_salary: true }))).not.toBe(none);
+    expect(hashKey(keys.jobs.list({ has_salary: false }))).toBe(none);
+  });
+
   it("produces a different key for a genuinely different filter set", () => {
     expect(keys.jobs.list({ status: "new" })).not.toEqual(keys.jobs.list({ status: "saved" }));
     expect(keys.jobs.list({ work_mode: ["remote"] })).not.toEqual(keys.jobs.list({ work_mode: ["hybrid"] }));

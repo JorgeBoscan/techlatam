@@ -103,6 +103,7 @@
       "label": "Ainda sem correspondências",
       "title": "Ainda não há correspondências para ordenar",
       "body": "Ainda não há vagas compatíveis com o seu perfil para ordenar. Envie seu currículo abaixo para criar seu perfil, ou edite-o você mesmo.",
+      "bodyCooldown": "Edite seu perfil ou envie um novo currículo a partir de {date}.",
       "action": "Editar perfil"
     },
     "notYet": {

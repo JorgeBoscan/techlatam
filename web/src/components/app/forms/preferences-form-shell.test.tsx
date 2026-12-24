@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMockState, setMockRole } from "@/lib/api-mock";
 import { currentUserState } from "@/lib/api-mock/store";
+import { keys } from "@/lib/queries/keys";
+import type { components } from "@/types/api";
 
 import { OnboardingShell } from "./onboarding-shell";
 import { PreferencesForm } from "./preferences-form";
@@ -52,10 +54,6 @@ function shellAroundPreferencesForm(client: QueryClient): ReactElement {
   );
 }
 
-function renderShellAroundPreferencesForm(): void {
-  render(shellAroundPreferencesForm(new QueryClient()));
-}
-
 beforeEach(() => {
   resetMockState();
   setMockRole("admin"); // the admin seed starts blank (T027); see onboarding.spec.ts's header comment.
@@ -80,22 +78,29 @@ beforeEach(() => {
 
 describe("PreferencesForm inside OnboardingShell (review cycle 2, finding 1) — step 3 must be reachable", () => {
   it("pushes to step 3 and never replaces to Today, even once the session refetch this mutation triggers resolves", async () => {
-    renderShellAroundPreferencesForm();
+    const client = new QueryClient();
+    render(shellAroundPreferencesForm(client));
     const user = userEvent.setup();
 
     await user.selectOptions(await screen.findByLabelText("Country you live in"), "CL");
     await user.click(screen.getByRole("checkbox", { name: "Remote" }));
+    expect(client.getQueryData<components["schemas"]["Session"]>(keys.me.session())?.onboarding.profile_complete).toBe(
+      false,
+    );
     await user.click(screen.getByTestId("preferences-submit"));
 
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/en/onboarding/list");
     });
 
-    // Give the session-query refetch every chance to resolve and
-    // re-render the shell before asserting the negative — this is the
-    // exact window `DEFAULT_LATENCY_MS` (src/lib/api-mock/store.ts)
-    // occupies in production.
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // Wait for the session refetch this mutation triggers to land with both halves done (profile_complete flips from
+    // false to true) and settle, then assert the negative: the exact window the shell's redirect rule 1 would fire in.
+    await waitFor(() => {
+      expect(
+        client.getQueryData<components["schemas"]["Session"]>(keys.me.session())?.onboarding.profile_complete,
+      ).toBe(true);
+      expect(client.isFetching()).toBe(0);
+    });
     expect(replaceMock).not.toHaveBeenCalledWith("/en/today");
   });
 });

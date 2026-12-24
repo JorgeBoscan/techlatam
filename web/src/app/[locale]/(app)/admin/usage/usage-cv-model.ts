@@ -38,9 +38,15 @@ export function scaleToLargest(rates: readonly (number | undefined)[]): number[]
   return rates.map((r) => (r === undefined || peak === 0 ? 0 : (r / peak) * 100));
 }
 
-/** A row's interview rate minus the overall one, in points; null when either side is missing. */
+/** A rate (0..1) as the whole percent the page draws. The one place it is rounded, so a figure and a change between two figures cannot disagree. */
+export const wholePercent = (rate: number): number => Math.round(rate * 100);
+
+/** A row's interview rate minus the overall one, in points, between the two whole percents shown; null when either side is missing. */
 export function vsAverage(rate: number | undefined, overall: number | undefined): number | null {
-  return pointsChange(rate === undefined ? null : rate * 100, overall === undefined ? null : overall * 100);
+  return pointsChange(
+    rate === undefined ? null : wholePercent(rate),
+    overall === undefined ? null : wholePercent(overall),
+  );
 }
 
 export interface FunnelStep {

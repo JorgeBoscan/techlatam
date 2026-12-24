@@ -146,7 +146,7 @@ Before consolidating, run `spec-kitty consolidate --dry-run --target <feature br
 - Keep each message short; lead with the WP id; one WP per message unless summarizing.
 - Questions are numbered and answerable in one line (yes/no or a choice), with your recommendation.
 - Review message: `✅ WPxx <title> ready for review` + the implementer's SUMMARY + the reviewer's verdict in one line + anything in NOTES + `Approve / changes?`.
-- On **approve:** move the WP to `approved`, follow the Spec Kitty accept/merge flow, then remove the worktree as in AGENTS.md "Worktrees", including dropping its test database.
+- On **approve:** move the WP to `approved`, follow the Spec Kitty accept/merge flow (rc9's `accept` refuses until the acceptance matrix, `kitty-specs/<mission>/acceptance-matrix.json`, is filled: record each criterion's verdict with `spec-kitty agent mission acceptance-verdict --mission <slug> --criterion <id> --result pass`), then remove the worktree as in AGENTS.md "Worktrees", including dropping its test database.
 - On **changes requested:** pass the feedback to a new `wp-implementer` in the same worktree; the WP goes back through the loop.
 - Never merge to `main`, push, or open a PR without the maintainer's approval in this session.
 

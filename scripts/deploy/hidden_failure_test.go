@@ -140,7 +140,7 @@ func TestCIE2EStepsFailTheJobWhenTheirCommandFails(t *testing.T) {
 // ---- make test, run with stubs.
 
 // playMakeTest runs `make test` from the real Makefile with stubs for go, npm
-// and the five scripts it calls, failing the logged line failLine. The sandbox
+// and the four scripts it calls, failing the logged line failLine. The sandbox
 // has a VERSION and, when withEval is true, its evals/<VERSION>.json.
 func playMakeTest(t testing.TB, failLine string, withEval bool) (calls []string, r result) {
 	t.Helper()
@@ -148,7 +148,6 @@ func playMakeTest(t testing.TB, failLine string, withEval bool) (calls []string,
 		t.Skip("make is not installed")
 	}
 	sb := newSandbox(t, "scripts/dev/testdb.sh", "scripts/dev/env-parity_test.sh", "scripts/dev/preflight_test.sh",
-		"scripts/dev/spec-kitty-patch_test.sh",
 		".claude/hooks/orchestrator-output-guard_test.sh")
 	sb.shim("npm")
 	writeFile(t, filepath.Join(sb.bin, "go"), strings.Replace(goShim, "@LOG@", sb.log, 1), 0o700)

@@ -208,14 +208,90 @@ func TestVocabulary_DropContextDropsNewValuesAndKeepsStoredOnes(t *testing.T) {
 		t.Errorf("stored %q %q, want the stored values and data kept, pilot dropped", got, res.Profile.Seniority)
 	}
 
+	// An unlisted new seniority keeps the stored one, raw: a CV never wipes it (v1-63).
 	res, err = f.svc.PutCV(ctx, f.user, cvWith("manager", "data"), SourceForm)
 	if err != nil {
 		t.Fatalf("PutCV: %v", err)
 	}
 
-	if res.Profile.Seniority != "" || strings.Join(res.Profile.RoleFamilies, ",") != "data" {
-		t.Errorf("stored %q %v, want the new seniority dropped", res.Profile.Seniority, res.Profile.RoleFamilies)
+	if res.Profile.Seniority != "principal wizard" || strings.Join(res.Profile.RoleFamilies, ",") != "data" {
+		t.Errorf("stored %q %v, want the stored seniority kept", res.Profile.Seniority, res.Profile.RoleFamilies)
 	}
+}
+
+// Keeping the seniority is exact (FULL, data loss): unlisted and blank answers keep the stored value as it was stored
+// (not canonicalized), a listed answer replaces it, a profile with no seniority stays without, and a write without
+// the drop still refuses. Mutation: restoring the empty-drop fails the "unlisted" case; removing the blank branch
+// fails the "blank" case.
+func TestVocabulary_DropKeepsTheStoredSeniority(t *testing.T) {
+	cases := []struct {
+		name, stored, sent, want string
+	}{
+		{"unlisted answer", "principal wizard", "manager", "principal wizard"},
+		{"blank answer", "principal wizard", "", "principal wizard"},
+		{"listed answer replaces", "principal wizard", "Senior", "senior"},
+		{"listed stored, unlisted answer", "mid", "manager", "mid"},
+		{"empty profile, unlisted answer", "", "manager", ""},
+		{"empty profile, blank answer", "", "", ""},
+		// A row an older write left in its raw spelling is kept as it is, so the save sees no change at all.
+		{"raw stored, unlisted answer", "Principal  Wizard", "manager", "Principal  Wizard"},
+		{"raw stored, blank answer", "Principal  Wizard", "", "Principal  Wizard"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.mustPutCV(cvWith(c.stored, "data"))
+			if _, err := f.pool.Exec(
+				context.Background(),
+				"UPDATE profiles SET cv_json = jsonb_set(cv_json, '{seniority}', to_jsonb($2::text)) "+
+					"WHERE user_id = $1",
+				f.user,
+				c.stored,
+			); err != nil {
+				t.Fatalf("setting the stored spelling: %v", err)
+			}
+
+			f.svc.WithVocabulary(testVocabulary)
+
+			res, err := f.svc.PutCV(
+				WithVocabularyDrop(context.Background()),
+				f.user,
+				cvWith(c.sent, "data"),
+				SourceForm,
+			)
+			if err != nil {
+				t.Fatalf("PutCV: %v", err)
+			}
+
+			if res.Profile.Seniority != c.want || f.stored().Seniority != c.want {
+				t.Errorf("returned %q, stored %q, want %q", res.Profile.Seniority, f.stored().Seniority, c.want)
+			}
+		})
+	}
+
+	t.Run("a write without the drop and a blank seniority clears it", func(t *testing.T) {
+		f := newFixture(t)
+		f.mustPutCV(cvWith("senior", "data"))
+		f.svc.WithVocabulary(testVocabulary)
+
+		if _, err := f.svc.PutCV(context.Background(), f.user, cvWith("", "data"), SourceForm); err != nil {
+			t.Fatalf("PutCV: %v", err)
+		}
+
+		if got := f.stored().Seniority; got != "" {
+			t.Errorf("stored seniority %q, want it cleared", got)
+		}
+	})
+
+	t.Run("a write without the drop still refuses", func(t *testing.T) {
+		f := newFixture(t)
+		f.mustPutCV(cvWith("mid", "data"))
+		f.svc.WithVocabulary(testVocabulary)
+
+		_, err := f.svc.PutCV(context.Background(), f.user, cvWith("manager", "data"), SourceForm)
+		wantRefused(t, err, "junior, mid, senior", "/seniority")
+	})
 }
 
 // PreviewCV is what a CV read that must not save (onboarding) returns: the CV part a save would store, values
