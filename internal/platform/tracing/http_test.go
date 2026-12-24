@@ -12,12 +12,8 @@ import (
 )
 
 func TestMiddleware_RecordsMethodRouteStatusOnly(t *testing.T) {
-	var seenHeader string
-
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/things/{id}", func(w http.ResponseWriter, r *http.Request) {
-		seenHeader = tracing.TraceHeader(r.Context())
-
 		w.WriteHeader(http.StatusCreated)
 	})
 
@@ -56,10 +52,6 @@ func TestMiddleware_RecordsMethodRouteStatusOnly(t *testing.T) {
 				t.Errorf("span carries %q in %q", secret, v)
 			}
 		}
-	}
-
-	if !strings.Contains(seenHeader, "Parent=53995c3f42cd8ad8") {
-		t.Errorf("the handler did not get the trace header in its context: %q", seenHeader)
 	}
 }
 

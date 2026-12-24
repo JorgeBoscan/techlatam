@@ -1,9 +1,10 @@
 # infra/modules/slo
 
 The three service level objectives of `docs/SLO.md`, measured from the logs
-and alarmed by email: three log metric filters, three CloudWatch alarms and
-one dashboard. **Everything is off by default** and pending the maintainer's
-approval of its cost (`infra/COSTS.md`).
+and alarmed by email: three log metric filters and three CloudWatch alarms.
+**Everything is off by default**, there is no dashboard (v1-65), and dev never
+switches the alarms on (its root refuses `slo_alarms_enabled = true`); see
+`infra/COSTS.md`.
 
 ## What this module manages
 
@@ -25,10 +26,6 @@ approval of its cost (`infra/COSTS.md`).
   (p95 over 1 h, missing data not breaching) and `sources_failed` (Maximum
   over 24 h, missing data not breaching). None watches CPU, memory or any
   `AWS/Lambda` metric.
-- **One dashboard** (`aws_cloudwatch_dashboard.slo`, its own switch
-  `dashboard_enabled`): one widget per SLO with its threshold drawn as a line.
-  Separate from the alarms because a dashboard is up to US$3 a month once the
-  3 free ones in the account are used.
 
 ## Metric namespace
 
@@ -36,7 +33,7 @@ A metric filter dimension has to take its value from a field of the log line;
 a fixed value such as `Environment = tl-dev` is not accepted. So the
 environment is carried in the namespace instead: `TechLatam/SLO/<name_prefix>`
 (for example `TechLatam/SLO/tl-dev`). Dev and prod therefore never mix when
-they share an AWS account. The alarm, dashboard and filter all use the
+they share an AWS account. The alarm and filter both use the
 `namespace` local.
 
 ## Thresholds are provisional
@@ -49,7 +46,6 @@ environments' tfvars.
 ## Tests
 
 `slo.tftest.hcl` (mocked provider): the defaults create nothing; alarms on gives
-3 filters and 3 alarms and no dashboard; the dashboard switch gives exactly one
-dashboard and nothing else; every alarm notifies the topic and watches only
+3 filters and 3 alarms; every alarm notifies the topic and watches only
 `TechLatam/SLO*`; the on-time alarm treats missing data as breaching; both
 ingest filters carry `sources_total > 0`; each threshold reaches its alarm.

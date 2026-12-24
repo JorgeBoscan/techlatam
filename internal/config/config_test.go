@@ -1741,3 +1741,31 @@ func TestLoad_BudgetPairIsAllOrNothing(t *testing.T) {
 		}
 	}
 }
+
+// v1-65: the monthly trace cap defaults to, and can never exceed, 40,000; 0 switches roots off.
+func TestLoad_TraceMonthlyCap(t *testing.T) {
+	for raw, want := range map[string]int{"": 40000, "0": 0, "123": 123, "40000": 40000} {
+		m := validEnv()
+		if raw != "" {
+			m["TRACE_MONTHLY_CAP"] = raw
+		}
+
+		cfg, err := load(getenvFrom(m), alwaysExists)
+		if err != nil || cfg.TraceMonthlyCap != want {
+			t.Errorf("TRACE_MONTHLY_CAP=%q: got %d, %v; want %d", raw, cfg.TraceMonthlyCap, err, want)
+		}
+	}
+
+	for _, raw := range []string{"40001", "-1", "many"} {
+		m := validEnv()
+		m["TRACE_MONTHLY_CAP"] = raw
+
+		if _, err := load(
+			getenvFrom(m),
+			alwaysExists,
+		); err == nil ||
+			!strings.Contains(err.Error(), "TRACE_MONTHLY_CAP") {
+			t.Errorf("TRACE_MONTHLY_CAP=%s: load() = %v, want an error naming the key", raw, err)
+		}
+	}
+}

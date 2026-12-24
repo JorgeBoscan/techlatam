@@ -37,7 +37,7 @@ func TestQueryTracer_RecordsTheNameNeverTheSQLOrArgs(t *testing.T) {
 	rec := &tracingtest.Recorder{}
 	qt := queryTracer{t: rec}
 
-	ctx, parent := rec.Start(context.Background(), "tool")
+	ctx, parent := rec.StartRoot(context.Background(), "tool")
 	ctx = qt.TraceQueryStart(ctx, nil, pgx.TraceQueryStartData{
 		SQL:  "-- name: FindUser :one\nSELECT * FROM users WHERE email = 'SECRETSQL' AND id = $1",
 		Args: []any{"SECRETARG"},

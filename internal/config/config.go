@@ -150,6 +150,10 @@ const (
 // GetParameter accepts in its Name field. Either is passed on unchanged.
 const maxParameterNameLen = 1011
 
+// maxTraceMonthlyCap is both the default and the ceiling of TRACE_MONTHLY_CAP: two environments at this cap stay
+// inside X-Ray's free 100,000 recorded traces a month (infra/COSTS.md).
+const maxTraceMonthlyCap = 40000
+
 // defaultSettingsRef is SETTINGS_REF when it is unset.
 const defaultSettingsRef = "main"
 
@@ -361,6 +365,10 @@ var settings = []setting{
 	{"TRACING_ENABLED", false, func(v *validator, c *Config, k string) {
 		c.TracingEnabled = v.enum(k, []string{"true", "false"}) == "true"
 	}},
+	// The hard monthly cap on trace roots (v1-65): 0 means none; above maxTraceMonthlyCap is a configuration error.
+	{"TRACE_MONTHLY_CAP", false, func(v *validator, c *Config, k string) {
+		c.TraceMonthlyCap = v.intRangeDefault(k, 0, maxTraceMonthlyCap, maxTraceMonthlyCap)
+	}},
 	// Profile limits (ARCHITECTURE §5). Not required by default: only the API names them.
 	{
 		keyProfileCVCooldownDays,
@@ -503,6 +511,7 @@ type Config struct {
 	BlobstoreDir         string
 	LogLevel             string
 	TracingEnabled       bool
+	TraceMonthlyCap      int // roots a month for this environment; at most maxTraceMonthlyCap
 
 	// ProfileCVCooldownDays is how long a CV-part change blocks the next one; ProfileCorrectionWindowHours is the
 	// time after a change in which it can still be corrected. Zero when the program did not require them.

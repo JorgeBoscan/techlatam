@@ -6,7 +6,7 @@ Never run it in prod. It uses the settings the maintainer already keeps in the p
 
 ## Before you start
 
-1. **Switches on in dev** (a Terraform apply by the maintainer; the cost is in `infra/COSTS.md`): `tracing_enabled`, `slo_alarms_enabled` and, to watch the dashboard, `slo_dashboard_enabled`, in dev's tfvars. Confirm `/healthz` shows the new version.
+1. **Switch on in dev** (a Terraform apply by the maintainer; the cost is in `infra/COSTS.md`): `tracing_enabled` in dev's tfvars. Dev has no SLO alarms or metrics (its root refuses `slo_alarms_enabled`), so the rehearsal checks the **log lines the metric filters match** (`mcp tool call`, `ingest run finished`) in dev's log groups. Each prod alarm is proven once with `aws cloudwatch set-alarm-state` (run by the maintainer, never part of this rehearsal). Confirm `/healthz` shows the new version.
 2. **The alerts email subscription is confirmed**, or no alarm email will arrive.
 3. **Which settings ref does dev read?** It is dev's `SETTINGS_REF` (Terraform `settings_ref`, default `main`). If prod reads the same ref, a broken setting is one prod refresh away from prod: use a throwaway branch and point dev's `settings_ref` at it first (another apply), or do not refresh prod until you have reverted.
 4. **Re-run waiting time.** A source can be re-run only after `admin.source_rerun_cooldown_hours` (settings `global.yaml`, `admin` block; 6 by default, 0 = no wait). Set it to 0 in the same dev settings change if the source was re-run recently.
@@ -26,15 +26,15 @@ Never run it in prod. It uses the settings the maintainer already keeps in the p
 
 - **Trace:** with tracing on, one trace for the run, a task span for that source tagged `outcome=failed`.
 - **Log:** in the ingest log group, a line `ingest run finished` with `sources_total` 1 and `sources_failed_pct` 100. A one-source re-run always reads this way when its source is broken. That is expected here, and it is why the sources-failing alarm can fire on a re-run. The scheduled full run with the same break would read about one source in N, which stays under the provisional 25 percent threshold when N is more than 4.
-- **Alarms and email:** the existing `<prefix>-ingest-errors` alarm (the run ends with an error when a source failed) and, for a one-source re-run, `<prefix>-slo-sources-failed` (100 is above the provisional 25). Expect a few minutes of CloudWatch delay.
+- **Alarm and email:** the existing `<prefix>-ingest-errors` alarm (the run ends with an error when a source failed). Dev has no SLO alarm: the log line above, which the prod `<prefix>-slo-sources-failed` filter matches (100 is above the provisional 25), is what proves the SLO side. Expect a few minutes of CloudWatch delay.
 - **Admin Sources page:** the source's last run shows the failure, and its failure list (`GET /v1/admin/sources/{source}/failures`, opened from the row) names it.
-- **Dashboard:** the third widget of `<prefix>-slo` shows 100.
+- **Log line:** the `ingest run finished` line in dev's ingest log group shows `sources_failed_pct` 100.
 
-**Detected at:** the first of the above that told you, and by what (alarm email, dashboard, trace, Sources page).
+**Detected at:** the first of the above that told you, and by what (log line, trace, Sources page).
 
 **Mitigation.** Revert the `host` change in the settings ref, refresh settings (precondition 5), re-run the source. **Mitigated at:** the time the refresh finishes.
 
-**Recovery.** The re-run (or the next scheduled run) ends with the source `ok`: a trace with `outcome=ok`, an `ingest run finished` line with `sources_failed_pct` 0, the Sources page clean. **Recovered at:** the time of that clean line. The alarm emails are slower: the two daily alarms use a 24-hour Maximum, so they return to OK up to a day later, once the bad datapoint is outside the window. Record the OK email time as a separate row, not as the recovery.
+**Recovery.** The re-run (or the next scheduled run) ends with the source `ok`: a trace with `outcome=ok`, an `ingest run finished` line with `sources_failed_pct` 0, the Sources page clean. **Recovered at:** the time of that clean line. The `ingest-errors` alarm email may be slower to return to OK; record that time as a separate row, not as the recovery.
 
 | Scenario A | Time (UTC) | Evidence |
 |---|---|---|

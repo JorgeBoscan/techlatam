@@ -185,13 +185,13 @@ run "settings" {
   }
 
   assert {
-    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "INGEST_FUNCTION_NAME", "SITE_SUMMARY_SCHEDULE", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER", "ADMIN_TOTP_KEY_PARAMETER", "API_TIMEOUT_SECONDS", "TRACING_ENABLED"]))
-    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and the optional keys SETTINGS_REPO, SETTINGS_REF, SETTINGS_TOKEN_PARAM, the budget pair (AWS_BUDGET_NAME, AWS_ACCOUNT_ID), AIRANK_FUNCTION_NAME, INGEST_FUNCTION_NAME, SITE_SUMMARY_SCHEDULE, the AI and admin TOTP parameters, API_TIMEOUT_SECONDS and TRACING_ENABLED: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "INGEST_FUNCTION_NAME", "SITE_SUMMARY_SCHEDULE", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER", "ADMIN_TOTP_KEY_PARAMETER", "API_TIMEOUT_SECONDS", "TRACING_ENABLED"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))))}"
+    condition     = toset(keys(module.api.api_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "INGEST_FUNCTION_NAME", "SITE_SUMMARY_SCHEDULE", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER", "ADMIN_TOTP_KEY_PARAMETER", "API_TIMEOUT_SECONDS", "TRACING_ENABLED", "TRACE_MONTHLY_CAP"]))
+    error_message = "the api function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and the optional keys SETTINGS_REPO, SETTINGS_REF, SETTINGS_TOKEN_PARAM, the budget pair (AWS_BUDGET_NAME, AWS_ACCOUNT_ID), AIRANK_FUNCTION_NAME, INGEST_FUNCTION_NAME, SITE_SUMMARY_SCHEDULE, the AI and admin TOTP parameters, API_TIMEOUT_SECONDS and TRACING_ENABLED: missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "INGEST_FUNCTION_NAME", "SITE_SUMMARY_SCHEDULE", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER", "ADMIN_TOTP_KEY_PARAMETER", "API_TIMEOUT_SECONDS", "TRACING_ENABLED", "TRACE_MONTHLY_CAP"])), keys(module.api.api_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.api_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID"]))))}"
   }
 
   assert {
-    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "INGEST_FUNCTION_NAME", "SITE_SUMMARY_SCHEDULE", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER", "ADMIN_TOTP_KEY_PARAMETER", "API_TIMEOUT_SECONDS", "TRACING_ENABLED"])) : k == "AI_PROVIDER_API_KEY_PARAMETER" || trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
-    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "INGEST_FUNCTION_NAME", "SITE_SUMMARY_SCHEDULE", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER", "ADMIN_TOTP_KEY_PARAMETER", "API_TIMEOUT_SECONDS", "TRACING_ENABLED"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
+    condition     = alltrue([for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "INGEST_FUNCTION_NAME", "SITE_SUMMARY_SCHEDULE", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER", "ADMIN_TOTP_KEY_PARAMETER", "API_TIMEOUT_SECONDS", "TRACING_ENABLED", "TRACE_MONTHLY_CAP"])) : k == "AI_PROVIDER_API_KEY_PARAMETER" || trimspace(lookup(module.api.api_environment_variables, k, "")) != ""])
+    error_message = "every required api setting must have a non-blank value; blank or missing: ${join(",", [for k in toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/api/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "SETTINGS_REPO", "SETTINGS_REF", "SETTINGS_TOKEN_PARAM", "AWS_BUDGET_NAME", "AWS_ACCOUNT_ID", "AIRANK_FUNCTION_NAME", "INGEST_FUNCTION_NAME", "SITE_SUMMARY_SCHEDULE", "AI_SUBJECT_KEY_SECRET_PARAMETER", "AI_PROVIDER_API_KEY_PARAMETER", "ADMIN_TOTP_KEY_PARAMETER", "API_TIMEOUT_SECONDS", "TRACING_ENABLED", "TRACE_MONTHLY_CAP"])) : k if trimspace(lookup(module.api.api_environment_variables, k, "")) == ""])}"
   }
 
   assert {
@@ -228,8 +228,8 @@ run "settings" {
   }
 
   assert {
-    condition     = toset(keys(module.api.mcp_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "TRACING_ENABLED"]))
-    error_message = "the mcp function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and TRACING_ENABLED (v1-34, not required by Go): missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "TRACING_ENABLED"])), keys(module.api.mcp_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.mcp_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "TRACING_ENABLED"]))))}"
+    condition     = toset(keys(module.api.mcp_environment_variables)) == toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "TRACING_ENABLED", "TRACE_MONTHLY_CAP"]))
+    error_message = "the mcp function must have exactly the settings its Go list names (DATABASE_URL_PARAMETER for config.DatabaseSource) plus AWS_LWA_PORT and TRACING_ENABLED (v1-34, not required by Go): missing ${join(",", setsubtract(toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "TRACING_ENABLED", "TRACE_MONTHLY_CAP"])), keys(module.api.mcp_environment_variables)))}, extra ${join(",", setsubtract(keys(module.api.mcp_environment_variables), toset(concat([for m in regexall("\"([A-Z][A-Z0-9_]*)\"", try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], "")) : m[0]], strcontains(try(regexall("var requiredSettings = \\[\\]string\\{([^}]*)\\}", file("../../../cmd/mcp/main.go"))[0][0], ""), "config.DatabaseSource") ? ["DATABASE_URL_PARAMETER"] : [], ["AWS_LWA_PORT", "TRACING_ENABLED"]))))}"
   }
 
   assert {
@@ -493,8 +493,8 @@ run "observability_off_by_default" {
   command = plan
 
   assert {
-    condition     = length(module.slo.alarm_names) == 0 && module.slo.dashboard_name == null
-    error_message = "no SLO alarm or dashboard may exist with the defaults"
+    condition     = length(module.slo.alarm_names) == 0 && length(module.slo.metric_filter_names) == 0
+    error_message = "no SLO alarm or metric filter may exist with the defaults"
   }
   assert {
     condition = (
@@ -514,9 +514,7 @@ run "observability_switches_reach_the_modules" {
   command = plan
 
   variables {
-    tracing_enabled       = true
-    slo_alarms_enabled    = true
-    slo_dashboard_enabled = true
+    tracing_enabled = true
   }
 
   assert {
@@ -528,9 +526,40 @@ run "observability_switches_reach_the_modules" {
     error_message = "tracing_enabled must reach api, mcp and ingest"
   }
   assert {
-    condition     = length(module.slo.alarm_names) == 3 && module.slo.dashboard_name != null
-    error_message = "the SLO switches must create the 3 alarms and the dashboard"
+    condition = (
+      module.api.api_environment_variables["TRACE_MONTHLY_CAP"] == "40000" &&
+      module.api.mcp_environment_variables["TRACE_MONTHLY_CAP"] == "40000" &&
+      module.ingest.environment_variables["TRACE_MONTHLY_CAP"] == "40000"
+    )
+    error_message = "trace_monthly_cap (default 40000) must reach api, mcp and ingest"
   }
+  assert {
+    condition     = length(module.slo.alarm_names) == 0 && length(module.slo.metric_filter_names) == 0
+    error_message = "dev with tracing on must plan no SLO alarm and no metric filter"
+  }
+}
+
+# v1-65: dev never has SLO alarms, whatever is set.
+run "dev_refuses_slo_alarms" {
+  command = plan
+
+  variables {
+    slo_alarms_enabled = true
+  }
+
+  expect_failures = [var.slo_alarms_enabled]
+}
+
+# v1-65: the trace cap is at most 40,000 a month per environment.
+run "trace_cap_above_40000_is_refused" {
+  command = plan
+
+  variables {
+    tracing_enabled   = true
+    trace_monthly_cap = 40001
+  }
+
+  expect_failures = [var.trace_monthly_cap]
 }
 
 # v1-55: the daily spend snapshot reads the one budget, like the API (AGENTS.md outbound exception 4): the sitestats

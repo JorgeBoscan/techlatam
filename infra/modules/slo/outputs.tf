@@ -10,7 +10,7 @@ output "metric_namespace" {
   value       = local.namespace
 }
 
-output "dashboard_name" {
-  description = "Name of the SLO dashboard, or null when dashboard_enabled is false."
-  value       = one(aws_cloudwatch_dashboard.slo[*].dashboard_name)
+output "metric_filter_names" {
+  description = "Names of the SLO log metric filters (three, free). Empty when alarms_enabled is false."
+  value       = [for f in aws_cloudwatch_log_metric_filter.slo : f.name]
 }

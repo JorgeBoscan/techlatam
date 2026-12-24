@@ -48,7 +48,7 @@ resource "aws_cloudwatch_log_group" "api" {
 }
 
 resource "aws_lambda_function" "api" {
-  # checkov:skip=CKV_AWS_50:X-Ray is switched by var.tracing_enabled (v1-34), which checkov cannot resolve; it is off by default because it is a cost pending the maintainer's approval (infra/COSTS.md). Review by 2027-05-30.
+  # checkov:skip=CKV_AWS_50:Lambda tracing stays PassThrough on purpose (v1-65): Active mode records 1 request a second plus 5% and cannot be capped, so tracing is done by the Go tracer (var.tracing_enabled, capped at var.trace_monthly_cap roots a month in the database) and checkov sees no X-Ray config. See infra/COSTS.md. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_117:No VPC anywhere in this module, by design (C-004, ARCHITECTURE §1) — not deferred, structural. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_116:A dead-letter queue needs SQS/SNS; message queueing is explicitly out of scope for this mission (C-008). Review by 2027-05-30.
   # checkov:skip=CKV_AWS_173:Lambda environment variables are already encrypted at rest with an AWS-managed key, and never carry a secret value (C-006) — no customer-managed KMS key is provisioned in this mission. Review by 2027-05-30.
@@ -92,15 +92,17 @@ resource "aws_lambda_function" "api" {
         AIRANK_FUNCTION_NAME = aws_lambda_function.airank.function_name
         # The ingest function an admin's one-source re-run starts (v1-21): the name, never a URL.
         INGEST_FUNCTION_NAME = var.ingest_function_name
-        # The Go tracer switch (v1-34), one value with the Lambda tracing mode below so they cannot desync.
-        TRACING_ENABLED = tostring(var.tracing_enabled)
+        # The Go tracer switch (v1-34) and its hard monthly cap on trace roots (v1-65).
+        TRACING_ENABLED   = tostring(var.tracing_enabled)
+        TRACE_MONTHLY_CAP = tostring(var.trace_monthly_cap)
       },
     )
   }
 
-  # Active: Lambda runs the X-Ray daemon and records the function segment; the Go exporter sends its subsegments to it.
+  # PassThrough always (v1-65): Lambda records nothing itself. Active mode samples 1 request a second plus 5%, which
+  # cannot be configured, so it could not be capped. The Go tracer sends its own segments, within TRACE_MONTHLY_CAP.
   tracing_config {
-    mode = var.tracing_enabled ? "Active" : "PassThrough"
+    mode = "PassThrough"
   }
 
   logging_config {
@@ -168,15 +170,16 @@ resource "aws_lambda_function" "mcp" {
       # only its hostname), so the environment root passes it.
       var.mcp_environment_variables,
       {
-        AWS_LWA_PORT    = tostring(var.mcp_port)
-        MCP_PORT        = tostring(var.mcp_port)
-        TRACING_ENABLED = tostring(var.tracing_enabled)
+        AWS_LWA_PORT      = tostring(var.mcp_port)
+        MCP_PORT          = tostring(var.mcp_port)
+        TRACING_ENABLED   = tostring(var.tracing_enabled)
+        TRACE_MONTHLY_CAP = tostring(var.trace_monthly_cap)
       },
     )
   }
 
   tracing_config {
-    mode = var.tracing_enabled ? "Active" : "PassThrough"
+    mode = "PassThrough" # see the api function's comment above
   }
 
   logging_config {

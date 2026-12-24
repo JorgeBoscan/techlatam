@@ -718,6 +718,31 @@ Terraform never creates or reads the parameter. **The API refuses to start witho
    with `--overwrite`, restart the functions, then run `admin reset-totp <email>` for each admin. Rotate only on suspicion
    of a leak.
 
+### v1-65: switch on tracing and prod SLO alarms (US$0, capped)
+
+Tracing is capped in code at 40,000 trace roots a month per environment (`trace_monthly_cap`, counted in each
+environment's database by the migration `trace_budget`), Lambda stays in `PassThrough`, there are no dashboards, and dev
+has no alarms (`infra/COSTS.md`). Migrations run first, as in any release.
+
+1. **Check Transaction Search is off:** `aws xray get-trace-segment-destination` must answer `Destination: XRay`. If it
+   says `CloudWatchLogs`, stop: that path is billed.
+2. **Apply dev with `tracing_enabled = true`** (leave `trace_monthly_cap` at its default 40000), with `tf-apply.sh`. The
+   plan may change only the api, mcp and ingest functions' environment (`TRACING_ENABLED`, `TRACE_MONTHLY_CAP`) and
+   the three roles' policies (X-Ray write statement). Any replacement (`-/+`) or other resource means stop.
+3. **Dev test, with the HTTP status of each request and screenshots of the X-Ray console:** make one MCP call and run
+   one ingest. Both appear in X-Ray as one trace each. Every annotation key is one of method, route, status, tool,
+   source, outcome, query. There are no `AWS::Lambda` segments (Lambda records nothing itself). A request carrying a
+   forged `X-Amzn-Trace-Id: Root=...;Sampled=1` header does **not** create a trace with that Root.
+4. **If no trace arrives at all,** check two things before suspecting the code, because neither is verified yet:
+   whether a function in `PassThrough` mode still gets `AWS_XRAY_DAEMON_ADDRESS` and can send its own segments to the
+   daemon, and whether the account's Free plan includes X-Ray.
+5. **Prod:** apply with `tracing_enabled = true`, then, with the maintainer's OK, `slo_alarms_enabled = true` (prod only:
+   the dev root refuses it). Prove each of the three prod alarms once with
+   `aws cloudwatch set-alarm-state --alarm-name <name> --state-value ALARM --state-reason "proof"` (run by the
+   maintainer); the state returns on the alarm's next evaluation.
+6. **Evidence** is the HTTP status of each request and screenshots, per the dev-before-prod rule. A trace count near the
+   cap shows in `SELECT roots FROM trace_budget` for the current month.
+
 ## Undo
 
 | Step | How to undo |

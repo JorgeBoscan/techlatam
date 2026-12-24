@@ -46,8 +46,8 @@ settings_ref  = "main"
 # Off until the maintainer approves the cost in infra/COSTS.md. The three
 # thresholds are provisional: set them from 14 days of data (docs/SLO.md).
 tracing_enabled           = false
+trace_monthly_cap         = 40000 # at most 40000 a month per environment (infra/COSTS.md)
 slo_alarms_enabled        = false
-slo_dashboard_enabled     = false # up to US$3 a month once the free dashboards are used
 slo_ingest_max_duration_s = 3600
 slo_list_new_jobs_p95_ms  = 2000
 slo_sources_failed_pct    = 25

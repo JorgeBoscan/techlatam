@@ -39,7 +39,7 @@ resource "aws_cloudwatch_log_group" "airank" {
 }
 
 resource "aws_lambda_function" "airank" {
-  # checkov:skip=CKV_AWS_50:see the api function's comment in functions.tf. Review by 2027-05-30.
+  # checkov:skip=CKV_AWS_50:no tracing at all on this function; see the api function's comment in functions.tf (PassThrough on purpose, v1-65). Review by 2027-05-30.
   # checkov:skip=CKV_AWS_117:see the api function's comment in functions.tf. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_116:see the api function's comment in functions.tf; an async invoke that fails is marked failed by the poll (FR-010), so no dead-letter queue is needed. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_173:see the api function's comment in functions.tf. Review by 2027-05-30.

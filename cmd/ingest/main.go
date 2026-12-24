@@ -31,6 +31,7 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/platform/tracing"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 // Exit codes (T063 step 2). exitStartupFailed names a problem that
@@ -134,7 +135,9 @@ func run(ctx context.Context, readParameter parameterReader, opts pass.Options) 
 	}
 
 	// One tracer for the pool (a span per query) and the run (a span per run and per source task); Noop when off.
-	tracer := tracing.FromConfig(cfg.TracingEnabled)
+	// Each run asks the monthly trace budget first (cfg.TraceMonthlyCap), admin re-runs included.
+	grants := &tracing.LateBudget{}
+	tracer := tracing.FromConfig(cfg.TracingEnabled, grants)
 	pool, closePool, err := openPool(
 		ctx,
 		cfg,
@@ -146,6 +149,7 @@ func run(ctx context.Context, readParameter parameterReader, opts pass.Options) 
 		return err
 	}
 	defer closePool()
+	grants.Set(store.NewTraceGrants(pool, cfg.TraceMonthlyCap, time.Now))
 
 	skip, err := skipForPause(ctx, pool)
 	if err != nil {

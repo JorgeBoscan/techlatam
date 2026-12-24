@@ -99,7 +99,7 @@ resource "aws_cloudwatch_log_group" "ingest" {
 }
 
 resource "aws_lambda_function" "ingest" {
-  # checkov:skip=CKV_AWS_50:X-Ray is switched by var.tracing_enabled (v1-34), which checkov cannot resolve; it is off by default because it is a cost pending the maintainer's approval (infra/COSTS.md). Review by 2027-05-30.
+  # checkov:skip=CKV_AWS_50:Lambda tracing stays PassThrough on purpose (v1-65): Active mode records 1 request a second plus 5% and cannot be capped, so tracing is done by the Go tracer (var.tracing_enabled, capped at var.trace_monthly_cap roots a month in the database) and checkov sees no X-Ray config. See infra/COSTS.md. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_117:No VPC, by design (C-004, ARCHITECTURE §1, §6.2) — not deferred, structural; see the comment on the resource below. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_116:A dead-letter queue needs SQS/SNS; message queueing is explicitly out of scope for this mission (C-008) — a failed run is visible in cmd/ingest's own Postgres progress tracking (ARCHITECTURE §6.2), not a DLQ. Review by 2027-05-30.
   # checkov:skip=CKV_AWS_173:Lambda environment variables are already encrypted at rest with an AWS-managed key, and never carry a secret value (C-006) — no customer-managed KMS key is provisioned in this mission. Review by 2027-05-30.
@@ -158,13 +158,17 @@ resource "aws_lambda_function" "ingest" {
     # is ever added here, follow functions.tf's pattern exactly:
     # merge(var.environment_variables, { <module keys> }) so the
     # module's own keys win, never the caller's.
-    # The module's own key goes last so a caller's value cannot desync it from tracing_config below.
-    variables = merge(var.environment_variables, { TRACING_ENABLED = tostring(var.tracing_enabled) })
+    # The module's own keys go last so a caller's value cannot override them.
+    variables = merge(var.environment_variables, {
+      TRACING_ENABLED   = tostring(var.tracing_enabled)
+      TRACE_MONTHLY_CAP = tostring(var.trace_monthly_cap)
+    })
   }
 
-  # Active: Lambda runs the X-Ray daemon and records the function segment; the Go exporter sends its subsegments to it.
+  # PassThrough always (v1-65): Lambda records nothing itself. Active mode samples 1 request a second plus 5%, which
+  # cannot be configured, so it could not be capped. The Go tracer sends its own segments, within TRACE_MONTHLY_CAP.
   tracing_config {
-    mode = var.tracing_enabled ? "Active" : "PassThrough"
+    mode = "PassThrough"
   }
 
   logging_config {

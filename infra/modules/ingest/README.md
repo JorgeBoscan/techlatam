@@ -170,12 +170,12 @@ string, a host, or an `insecure_value` (C-006).
 
 ## Tracing switch (v1-34)
 
-`tracing_enabled` (default false, pending the maintainer's approval, see
-`infra/COSTS.md`) sets the function's tracing mode to `Active`, sets the
-module-owned env var `TRACING_ENABLED` (so the Go tracer and the Lambda mode
-cannot desync) and adds an `xray:PutTraceSegments` / `xray:PutTelemetryRecords`
-statement to the role (resource `*`: X-Ray has no resource-level permission
-for them). Off, the mode is `PassThrough` and the statement does not exist.
+The Lambda tracing mode is **always `PassThrough`** (v1-65): Active mode samples a fixed 1 request a second plus 5%,
+which cannot be capped, so Lambda records nothing itself. `tracing_enabled` (default false) sets the module-owned env
+var `TRACING_ENABLED` for the Go tracer and adds an `xray:PutTraceSegments` / `xray:PutTelemetryRecords` statement to
+the role (resource `*`: X-Ray has no resource-level permission for them); off, the statement does not exist.
+`trace_monthly_cap` (default and maximum 40000, whole number) is passed as `TRACE_MONTHLY_CAP`: the tracer opens at
+most that many trace roots a month, counted in the environment's database (`infra/COSTS.md`).
 The `log_group_name` output feeds `infra/modules/slo`.
 
 ## Suppressed checkov findings
@@ -184,8 +184,8 @@ The `log_group_name` output feeds `infra/modules/slo`.
 a review date, for findings that are either structural (no VPC, no DLQ —
 both forbidden by spec) or out of this mission's scope and budget (a
 customer-managed KMS key for log/environment encryption,
-Lambda code signing). `CKV_AWS_50` (X-Ray) is skipped because checkov cannot
-resolve the `tracing_enabled` switch. None of these are silently accepted: `checkov -d
+Lambda code signing). `CKV_AWS_50` (X-Ray) is skipped because tracing is
+`PassThrough` on purpose (the capped Go tracer does the work). None of these are silently accepted: `checkov -d
 infra/modules/ingest --compact` reports zero `FAILED` checks, and every
 skip is listed in its `SKIPPED` output with the same reason.
 

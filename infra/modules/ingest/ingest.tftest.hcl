@@ -365,6 +365,31 @@ run "tracing_off_by_default" {
   }
 }
 
+run "trace_cap_reaches_the_env" {
+  command = plan
+
+  variables {
+    tracing_enabled   = true
+    trace_monthly_cap = 123
+  }
+
+  assert {
+    condition     = aws_lambda_function.ingest.environment[0].variables["TRACE_MONTHLY_CAP"] == "123"
+    error_message = "trace_monthly_cap must be passed to TRACE_MONTHLY_CAP."
+  }
+}
+
+run "trace_cap_above_40000_is_refused" {
+  command = plan
+
+  variables {
+    tracing_enabled   = true
+    trace_monthly_cap = 40001
+  }
+
+  expect_failures = [var.trace_monthly_cap]
+}
+
 run "tracing_on" {
   command = plan
 
@@ -373,8 +398,12 @@ run "tracing_on" {
   }
 
   assert {
-    condition     = aws_lambda_function.ingest.tracing_config[0].mode == "Active"
-    error_message = "tracing must be Active when switched on."
+    condition     = aws_lambda_function.ingest.tracing_config[0].mode == "PassThrough"
+    error_message = "Lambda tracing must stay PassThrough even when the tracer is switched on (v1-65: Active cannot be capped)."
+  }
+  assert {
+    condition     = aws_lambda_function.ingest.environment[0].variables["TRACE_MONTHLY_CAP"] == "40000"
+    error_message = "TRACE_MONTHLY_CAP must reach the function, default 40000."
   }
   assert {
     condition     = aws_lambda_function.ingest.environment[0].variables["TRACING_ENABLED"] == "true"

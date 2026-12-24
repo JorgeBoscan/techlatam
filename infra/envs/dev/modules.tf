@@ -147,8 +147,9 @@ module "api" {
   ingest_function_arn  = module.ingest.function_arn
   ingest_function_name = module.ingest.function_name
 
-  # X-Ray active tracing on api and mcp (v1-34); off by default.
-  tracing_enabled = var.tracing_enabled
+  # The Go tracer on api and mcp (v1-34), off by default, capped per month (v1-65).
+  tracing_enabled   = var.tracing_enabled
+  trace_monthly_cap = var.trace_monthly_cap
 
   access_log_retention_in_days = var.log_retention_in_days
   cors_allowed_origins         = ["https://${var.public_hostname}"]
@@ -200,19 +201,18 @@ module "ingest" {
     FX_SOURCE_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
   }
   # The cost module's alerts topic is reused: a failed run emails the maintainer.
-  alarm_topic_arn = module.cost.topic_arn
-  tracing_enabled = var.tracing_enabled
+  alarm_topic_arn   = module.cost.topic_arn
+  tracing_enabled   = var.tracing_enabled
+  trace_monthly_cap = var.trace_monthly_cap
 }
 
-# SLO filters, alarms and dashboard (v1-34): every resource is off by default.
+# SLO filters and alarms (v1-34): off by default, never on in dev, no dashboard (v1-65).
 module "slo" {
   source = "../../modules/slo"
 
   name_prefix           = local.name_prefix
   tags                  = local.tags
-  region                = var.aws_region
   alarms_enabled        = var.slo_alarms_enabled
-  dashboard_enabled     = var.slo_dashboard_enabled
   alarm_topic_arn       = module.cost.topic_arn
   mcp_log_group_name    = module.api.mcp_log_group_name
   ingest_log_group_name = module.ingest.log_group_name

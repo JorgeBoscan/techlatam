@@ -194,6 +194,16 @@ variable "ingest_function_name" {
 
 variable "tracing_enabled" {
   type        = bool
-  description = "Switches X-Ray active tracing on the api and mcp functions (not airank): Lambda tracing mode Active, TRACING_ENABLED=true, and the xray:Put* statement on the two roles. Default false: traces beyond 100,000 a month are US$5 per million, expected US$0, pending the maintainer's approval (infra/COSTS.md)."
+  description = "Switches the Go tracer on the api and mcp functions (not airank): TRACING_ENABLED=true and the xray:Put* statement on the two roles. The Lambda tracing mode is always PassThrough (v1-65). Default false; with it on, trace roots are capped by trace_monthly_cap (infra/COSTS.md)."
   default     = false
+}
+
+variable "trace_monthly_cap" {
+  type        = number
+  description = "TRACE_MONTHLY_CAP on the api and mcp functions: the hard cap on trace roots a month for this environment, counted in its database (v1-65). 40,000 in each of two environments stays inside X-Ray's free 100,000 recorded traces a month (infra/COSTS.md). 0 means no traces."
+  default     = 40000
+  validation {
+    condition     = var.trace_monthly_cap >= 0 && var.trace_monthly_cap <= 40000 && var.trace_monthly_cap == floor(var.trace_monthly_cap)
+    error_message = "trace_monthly_cap must be a whole number from 0 to 40000 (the free X-Ray allowance split over two environments, infra/COSTS.md)."
+  }
 }

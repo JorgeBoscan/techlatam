@@ -4,19 +4,23 @@
 
 variable "tracing_enabled" {
   type        = bool
-  description = "Switches X-Ray active tracing on the api, mcp and ingest functions (Lambda tracing mode, TRACING_ENABLED, and the trace-writing permission). Default false: expected US$0 inside the 100,000 free traces a month, pending the maintainer's approval (infra/COSTS.md)."
+  description = "Switches the Go tracer on the api, mcp and ingest functions (TRACING_ENABLED and the trace-writing permission); the Lambda tracing mode is always PassThrough. Default false. With it on, trace roots are capped by trace_monthly_cap, so the cost stays US$0 (infra/COSTS.md)."
   default     = false
+}
+
+variable "trace_monthly_cap" {
+  type        = number
+  description = "The hard cap on trace roots a month for this environment, counted in its database (TRACE_MONTHLY_CAP on api, mcp and ingest). 40,000 in each of two environments stays inside X-Ray's free 100,000 recorded traces a month (infra/COSTS.md); 0 means no traces."
+  default     = 40000
+  validation {
+    condition     = var.trace_monthly_cap >= 0 && var.trace_monthly_cap <= 40000 && var.trace_monthly_cap == floor(var.trace_monthly_cap)
+    error_message = "trace_monthly_cap must be a whole number from 0 to 40000 (the free X-Ray allowance split over two environments, infra/COSTS.md)."
+  }
 }
 
 variable "slo_alarms_enabled" {
   type        = bool
-  description = "Creates the three SLO log metric filters and the three SLO alarms (docs/SLO.md). Default false: expected US$0 inside the free tiers, pending the maintainer's approval (infra/COSTS.md)."
-  default     = false
-}
-
-variable "slo_dashboard_enabled" {
-  type        = bool
-  description = "Creates the one SLO dashboard. Its own switch because it is up to US$3 a month once the 3 free dashboards in the account are used. Default false, pending the maintainer's approval (infra/COSTS.md)."
+  description = "Creates the three SLO log metric filters and the three SLO alarms (docs/SLO.md). Default false: expected US$0 inside the free tiers, switched on only with the maintainer's OK (infra/COSTS.md)."
   default     = false
 }
 

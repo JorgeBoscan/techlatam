@@ -261,15 +261,14 @@ without a budget.
 
 ## Tracing switch (v1-34)
 
-`tracing_enabled` (default false, pending the maintainer's approval, see
-`infra/COSTS.md`) sets the **api and mcp** functions' tracing mode to `Active`,
-sets the module-owned env var `TRACING_ENABLED` on each, and adds an
-`xray:PutTraceSegments` / `xray:PutTelemetryRecords` statement (resource `*`) to
-their two roles. Off, the mode is `PassThrough` and the statements do not
-exist. The airank function is not traced in this mission: it gets neither the
-mode, the env var nor the statement. The `mcp_log_group_name` output feeds
-`infra/modules/slo`. `CKV_AWS_50` (X-Ray) stays skipped because checkov cannot
-resolve the switch.
+The Lambda tracing mode is **always `PassThrough`** (v1-65): Active mode samples a fixed 1 request a second plus 5%,
+which cannot be capped, so Lambda records nothing itself. `tracing_enabled` (default false) sets the module-owned env
+var `TRACING_ENABLED` on the **api and mcp** functions for the Go tracer and adds an `xray:PutTraceSegments` /
+`xray:PutTelemetryRecords` statement (resource `*`) to their two roles; off, the statements do not exist.
+`trace_monthly_cap` (default and maximum 40000, whole number) is passed as `TRACE_MONTHLY_CAP`: the tracer opens at
+most that many trace roots a month, counted in the environment's database (`infra/COSTS.md`). The airank function is
+not traced: it gets neither the env var nor the statement. The `mcp_log_group_name` output feeds `infra/modules/slo`.
+`CKV_AWS_50` (X-Ray) stays skipped because tracing is `PassThrough` on purpose.
 
 ## Suppressed checkov findings
 

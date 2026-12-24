@@ -101,12 +101,15 @@ func run(ctx context.Context, logOut io.Writer, readParameter parameterReader) e
 	// db.New opens the pool lazily, so a database that is down does not stop
 	// the API from starting or from answering /healthz.
 	// Noop unless TRACING_ENABLED and the X-Ray daemon address are set; one tracer for the pool and the handler.
-	tracer := tracing.FromConfig(cfg.TracingEnabled)
+	// Each trace root asks the monthly budget first (cfg.TraceMonthlyCap); the budget reads the pool made below.
+	grants := &tracing.LateBudget{}
+	tracer := tracing.FromConfig(cfg.TracingEnabled, grants)
 	pool, closePool, err := db.NewWithTracer(ctx, cfg, tracer)
 	if err != nil {
 		return fmt.Errorf("api: %w", err)
 	}
 	defer closePool()
+	grants.Set(store.NewTraceGrants(pool, cfg.TraceMonthlyCap, time.Now))
 
 	if isAIRankMode() {
 		return serveAIRank(cfg, pool, logger)

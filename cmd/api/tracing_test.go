@@ -103,10 +103,11 @@ func post(t *testing.T, url, contentType, body string) int {
 // credential header) appear in no byte that reaches the daemon, while the request itself is traced (the positive
 // control: without it the absence below would prove nothing).
 func TestTracing_CVAndAIRoutesLeakNothingToTheDaemon(t *testing.T) {
+	dsn := migratedTestDB(t) // a root asks the monthly budget in the database, so the database must answer
 	daemon, addr := startXRayDaemon(t)
 	port, _, _, stop := startAPIWith(t, map[string]string{
 		"DATABASE_URL_PARAMETER": paramName, "TRACING_ENABLED": "true", "AWS_XRAY_DAEMON_ADDRESS": addr,
-	}, fakeParameter(paramName, closedAddress(t, ""), nil))
+	}, fakeParameter(paramName, dsn, nil))
 
 	resp := waitForHealth(t, port)
 	_ = resp.Body.Close()
@@ -173,5 +174,37 @@ func TestTracing_OffSendsNothing(t *testing.T) {
 
 	if got := daemon.all(); len(got) != 0 {
 		t.Errorf("tracing is off but %d datagrams were sent: %q", len(got), got)
+	}
+}
+
+// v1-65: tracing on but the monthly cap is 0, or the budget's database cannot be reached: no trace is opened and
+// nothing is sent (fail closed), and the request is served all the same.
+func TestTracing_NoGrantSendsNothing(t *testing.T) {
+	for name, tc := range map[string]struct{ dsn, cap string }{
+		"cap zero":          {migratedTestDB(t), "0"},
+		"budget unreadable": {closedAddress(t, ""), "40000"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			daemon, addr := startXRayDaemon(t)
+			port, _, _, stop := startAPIWith(t, map[string]string{
+				"DATABASE_URL_PARAMETER": paramName, "TRACING_ENABLED": "true", "AWS_XRAY_DAEMON_ADDRESS": addr,
+				"TRACE_MONTHLY_CAP": tc.cap,
+			}, fakeParameter(paramName, tc.dsn, nil))
+
+			resp := waitForHealth(t, port)
+			_ = resp.Body.Close()
+
+			post(t, fmt.Sprintf("http://127.0.0.1:%d/v1/ai-run/cv", port), "application/json", "{}")
+
+			if err := stop(); err != nil {
+				t.Fatalf("run() = %v after a clean stop", err)
+			}
+
+			time.Sleep(200 * time.Millisecond)
+
+			if got := daemon.all(); len(got) != 0 {
+				t.Errorf("no grant but %d datagrams were sent: %q", len(got), got)
+			}
+		})
 	}
 }

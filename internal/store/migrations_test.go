@@ -60,7 +60,7 @@ var expectedTables = []string{
 	// M33 -- the fixed-window counters of the rate limits (mission v1-38).
 	"rate_counters",
 	// M35 -- the automatic cost pause: one trip per UTC month (mission v1-39).
-	"cost_ceiling_trips",
+	"cost_ceiling_trips", "trace_budget",
 	// M36 -- the admin pending-changes overlay (mission v1-41).
 	"company_overrides", "source_overrides",
 }

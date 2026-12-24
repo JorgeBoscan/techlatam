@@ -1,4 +1,4 @@
-# main.tf — SLO measurements, alarms and dashboard (v1-34, FR-008).
+# main.tf — SLO measurements and alarms (v1-34, FR-008). No dashboard (v1-65): a dashboard can cost money.
 #
 # Everything is measured from two JSON log lines (plan.md "Log contract"):
 # no PutMetricData, no EMF, no SDK. One alarm per SLO, all notifying the
@@ -78,12 +78,6 @@ locals {
       description = "SLO 3 (docs/SLO.md): the share of sources that failed in an ingest run is above its target."
     }
   }
-
-  dashboard_titles = {
-    on_time        = "Ingest run duration, daily max (seconds)"
-    latency        = "list_new_jobs p95 latency, hourly (ms)"
-    sources_failed = "Sources failed per run, daily max (%)"
-  }
 }
 
 resource "aws_cloudwatch_log_metric_filter" "slo" {
@@ -120,35 +114,4 @@ resource "aws_cloudwatch_metric_alarm" "slo" {
   tags                = var.tags
 
   depends_on = [aws_cloudwatch_log_metric_filter.slo]
-}
-
-# One dashboard, three widgets, each with its alarm threshold as a line.
-resource "aws_cloudwatch_dashboard" "slo" {
-  count = var.dashboard_enabled ? 1 : 0
-
-  dashboard_name = "${var.name_prefix}-slo"
-  dashboard_body = jsonencode({
-    widgets = [
-      for i, key in ["on_time", "latency", "sources_failed"] : {
-        type   = "metric"
-        x      = i * 8
-        y      = 0
-        width  = 8
-        height = 6
-        properties = {
-          title  = local.dashboard_titles[key]
-          region = var.region
-          view   = "timeSeries"
-          stat   = coalesce(local.alarms[key].extended, local.alarms[key].statistic)
-          period = local.alarms[key].period
-          metrics = [
-            [local.namespace, local.alarms[key].metric]
-          ]
-          annotations = {
-            horizontal = [{ label = "alarm threshold", value = local.alarms[key].threshold }]
-          }
-        }
-      }
-    ]
-  })
 }

@@ -183,7 +183,11 @@ func TestTracing_OutcomeOfAToolCall(t *testing.T) {
 
 	tl := &tools{svc: Services{Tracer: rec, Schemas: v}, now: time.Now}
 	args := json.RawMessage(`{"id":"` + uuid.NewString() + `"}`)
-	ctx := auth.WithIdentity(context.Background(), auth.Identity{UserID: uuid.New(), Status: auth.StatusActive})
+	// The tool span is a child of the request's root: without one it opens nothing.
+	rootCtx, root := rec.StartRoot(context.Background(), "http")
+	defer root.End(nil)
+
+	ctx := auth.WithIdentity(rootCtx, auth.Identity{UserID: uuid.New(), Status: auth.StatusActive})
 	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: args}}
 
 	for outcome, run := range map[string]handler{

@@ -1639,6 +1639,31 @@ run "tracing_off_by_default" {
   }
 }
 
+run "trace_cap_reaches_the_env" {
+  command = plan
+
+  variables {
+    tracing_enabled   = true
+    trace_monthly_cap = 123
+  }
+
+  assert {
+    condition     = aws_lambda_function.api.environment[0].variables["TRACE_MONTHLY_CAP"] == "123" && aws_lambda_function.mcp.environment[0].variables["TRACE_MONTHLY_CAP"] == "123"
+    error_message = "trace_monthly_cap must be passed to TRACE_MONTHLY_CAP on api and mcp."
+  }
+}
+
+run "trace_cap_above_40000_is_refused" {
+  command = plan
+
+  variables {
+    tracing_enabled   = true
+    trace_monthly_cap = 40001
+  }
+
+  expect_failures = [var.trace_monthly_cap]
+}
+
 run "tracing_on" {
   command = plan
 
@@ -1647,8 +1672,12 @@ run "tracing_on" {
   }
 
   assert {
-    condition     = aws_lambda_function.api.tracing_config[0].mode == "Active" && aws_lambda_function.mcp.tracing_config[0].mode == "Active"
-    error_message = "tracing must be Active on api and mcp when switched on."
+    condition     = aws_lambda_function.api.tracing_config[0].mode == "PassThrough" && aws_lambda_function.mcp.tracing_config[0].mode == "PassThrough"
+    error_message = "Lambda tracing must stay PassThrough on api and mcp even when the tracer is switched on (v1-65: Active cannot be capped)."
+  }
+  assert {
+    condition     = aws_lambda_function.api.environment[0].variables["TRACE_MONTHLY_CAP"] == "40000" && aws_lambda_function.mcp.environment[0].variables["TRACE_MONTHLY_CAP"] == "40000"
+    error_message = "TRACE_MONTHLY_CAP must reach api and mcp, default 40000."
   }
   assert {
     condition     = aws_lambda_function.api.environment[0].variables["TRACING_ENABLED"] == "true" && aws_lambda_function.mcp.environment[0].variables["TRACING_ENABLED"] == "true"

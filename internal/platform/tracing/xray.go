@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net"
 	"regexp"
-	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -21,15 +20,20 @@ const (
 	warnEvery      = time.Minute
 )
 
-// A trace header is only trusted when it has the documented shape: its ids are copied into our documents.
-var (
-	rootPattern   = regexp.MustCompile(`^1-[0-9a-f]{8}-[0-9a-f]{24}$`)
-	parentPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
-)
+// valuePattern is the one shape an attribute value may have: route patterns, tool and source names, sqlc query names,
+// status codes. Anything else (an address, a newline, free text, a long string) is dropped, never sent.
+var valuePattern = regexp.MustCompile(`^[A-Za-z0-9_./{}+ -]{1,128}$`)
+
+// httpVerbs are the only values the method attribute may have.
+var httpVerbs = map[string]bool{
+	"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true,
+	"CONNECT": true, "TRACE": true,
+}
 
 // XRay sends finished spans to the X-Ray daemon over UDP, fire-and-forget: a failed send is dropped (NFR-002).
 type XRay struct {
 	conn     net.Conn
+	budget   Budget       // grants each root; nil grants none
 	lastWarn atomic.Int64 // unix seconds of the last warning, to log at most one a minute
 }
 
@@ -58,16 +62,25 @@ type document struct {
 	Annotations map[Key]string `json:"annotations,omitempty"`
 }
 
+// validValue reports whether a value for key may leave the process.
+func validValue(k Key, v string) bool {
+	if k == KeyMethod {
+		return httpVerbs[v]
+	}
+
+	return valuePattern.MatchString(v)
+}
+
 // NewXRay connects to the daemon at addr (host:port). UDP does not connect to anything, so an unreachable daemon is
-// found, and ignored, at send time.
-func NewXRay(addr string) (*XRay, error) {
+// found, and ignored, at send time. Every root asks budget first; a nil budget grants none.
+func NewXRay(addr string, budget Budget) (*XRay, error) {
 	// The address is the Lambda runtime's own (AWS_XRAY_DAEMON_ADDRESS), never a request value.
 	conn, err := net.Dial("udp", addr) //nolint:gosec,noctx // fixed by configuration; UDP dial makes no connection
 	if err != nil {
 		return nil, fmt.Errorf("tracing: dial the daemon: %w", err)
 	}
 
-	return &XRay{conn: conn}, nil
+	return &XRay{conn: conn, budget: budget}, nil
 }
 
 func contextWithSpan(ctx context.Context, s *xraySpan) context.Context {
@@ -80,60 +93,45 @@ func spanFromContext(ctx context.Context) *xraySpan {
 	return s
 }
 
-// Start implements Tracer. The parent is, in order: a span in ctx; the trace header in ctx (a subsegment of the
-// Lambda's own segment; "not sampled" means no span at all); otherwise a new root segment.
+// Start implements Tracer: a child of the span in ctx, and nothing at all without one (so nothing outside an entry
+// point's trace ever opens a trace of its own).
 func (x *XRay) Start(ctx context.Context, name string, attrs ...Attr) (context.Context, Span) {
-	s := &xraySpan{x: x, name: name, id: randomHex(8), start: time.Now(), attrs: map[Key]string{}}
-
-	switch parent := spanFromContext(ctx); {
-	case parent != nil:
-		s.traceID, s.parentID = parent.traceID, parent.id
-	default:
-		root, parentID, sampled := parseHeader(TraceHeader(ctx))
-		if !sampled {
-			return ctx, Noop{}
-		}
-
-		s.traceID, s.parentID = root, parentID
-		if root == "" {
-			s.traceID = fmt.Sprintf("1-%08x-%s", s.start.Unix(), randomHex(12))
-		}
+	parent := spanFromContext(ctx)
+	if parent == nil {
+		return ctx, Noop{}
 	}
 
+	s := &xraySpan{x: x, name: name, id: randomHex(8), start: time.Now(), attrs: map[Key]string{}}
+	s.traceID, s.parentID = parent.traceID, parent.id
 	s.SetAttr(attrs...)
 
 	return contextWithSpan(ctx, s), s
 }
 
-// parseHeader reads a trace header. A header that is missing or malformed gives no ids (the caller starts a root) and
-// sampled; only an explicit Sampled=0 turns a request off.
-func parseHeader(h string) (root, parent string, sampled bool) {
-	sampled = true
-
-	for _, part := range strings.Split(h, ";") {
-		k, v, _ := strings.Cut(strings.TrimSpace(part), "=")
-
-		switch k {
-		case "Root":
-			root = v
-		case "Parent":
-			parent = v
-		case "Sampled":
-			sampled = v != "0"
-		}
+// StartRoot implements Tracer: with a span in ctx it is Start; otherwise it opens a new trace, with an id of its own
+// (an incoming trace header is never read), only if the budget grants one. The grant runs on ctx as it is, which has
+// no span, so the grant's own query opens nothing.
+func (x *XRay) StartRoot(ctx context.Context, name string, attrs ...Attr) (context.Context, Span) {
+	if spanFromContext(ctx) != nil {
+		return x.Start(ctx, name, attrs...)
 	}
 
-	if !rootPattern.MatchString(root) || !parentPattern.MatchString(parent) {
-		return "", "", sampled
+	if x.budget == nil || !x.budget.Grant(ctx) {
+		return ctx, Noop{}
 	}
 
-	return root, parent, sampled
+	s := &xraySpan{x: x, name: name, id: randomHex(8), start: time.Now(), attrs: map[Key]string{}}
+	s.traceID = fmt.Sprintf("1-%08x-%s", s.start.Unix(), randomHex(12))
+	s.SetAttr(attrs...)
+
+	return contextWithSpan(ctx, s), s
 }
 
-// SetAttr implements Span: keys outside the allowlist are dropped here, whatever the caller converted to a Key.
+// SetAttr implements Span: keys outside the allowlist, and values that do not match the fixed pattern, are dropped
+// here, whatever the caller converted to a Key or passed as a value.
 func (s *xraySpan) SetAttr(attrs ...Attr) {
 	for _, a := range attrs {
-		if allowed[a.Key] {
+		if allowed[a.Key] && validValue(a.Key, a.Value) {
 			s.attrs[a.Key] = a.Value
 		}
 	}

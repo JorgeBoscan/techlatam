@@ -170,7 +170,8 @@ type Deps struct {
 	// run's failures and counts. The caller has checked it is an enabled target of Only.
 	Board string
 
-	// Tracer makes the run's spans: one for the run and one per source task. Nil is no tracing.
+	// Tracer makes the run's spans: the run is a root (StartRoot, within the monthly budget) with one child per source
+	// task. Nil is no tracing.
 	Tracer tracing.Tracer
 }
 
@@ -360,7 +361,7 @@ func buildAdapters(deps Deps) (adapterSet, error) {
 // caller's exit status reflects it without reading the record (FR-017).
 func RunIngestion(ctx context.Context, tasks []Task, deps Deps) (RunResult, error) {
 	start := time.Now()
-	ctx, span := deps.tracer().Start(ctx, "ingest run")
+	ctx, span := deps.tracer().StartRoot(ctx, "ingest run")
 	result, err := runIngestion(ctx, tasks, deps)
 	span.End(err)
 	logRunFinished(start, result)

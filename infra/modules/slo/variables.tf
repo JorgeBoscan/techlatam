@@ -1,6 +1,6 @@
-# variables.tf — inputs for the SLO metric filters, alarms and dashboard
-# (v1-34). The two switches default to false: nothing here exists, or costs
-# anything, until the maintainer approves it (infra/COSTS.md).
+# variables.tf — inputs for the SLO metric filters and alarms
+# (v1-34). The switch defaults to false: nothing here exists, or costs
+# anything, until the maintainer approves it (infra/COSTS.md). Dev never turns it on (v1-65).
 
 variable "alarms_enabled" {
   type        = bool
@@ -8,20 +8,9 @@ variable "alarms_enabled" {
   default     = false
 }
 
-variable "dashboard_enabled" {
-  type        = bool
-  description = "Creates the one SLO dashboard. Separate from alarms_enabled because a dashboard is up to US$3 a month once the 3 free ones in the account are used. Default false, pending the maintainer's approval (infra/COSTS.md)."
-  default     = false
-}
-
 variable "name_prefix" {
   type        = string
   description = "Resource name prefix for this environment, no trailing separator (\"tl-dev\" or \"tl-prod\"). Also the last part of the metric namespace, so dev and prod stay apart when they share an AWS account."
-}
-
-variable "region" {
-  type        = string
-  description = "AWS region the dashboard's widgets read metrics from (the region of the log groups)."
 }
 
 variable "alarm_topic_arn" {

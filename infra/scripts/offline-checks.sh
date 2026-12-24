@@ -355,6 +355,15 @@ if [[ -z "$INFRA_ROOT_ARG" ]]; then
 fi
 record "secret reads" "PASS"
 
+# --- 10b. no dashboards (v1-65) ---------------------------------------------
+# `terraform test` cannot assert that a resource type appears nowhere, so this is a plain search: a CloudWatch
+# dashboard can cost money (US$3 a month beyond the account's free ones; infra/COSTS.md), so none is ever declared.
+if dashboards="$(grep -rIl --include='*.tf' --exclude-dir=.terraform 'aws_cloudwatch_dashboard' \
+  "$INFRA_ROOT/envs" "$INFRA_ROOT/modules" 2>/dev/null)" && [[ -n "$dashboards" ]]; then
+  die "no dashboards" "aws_cloudwatch_dashboard is declared in: $(tr '\n' ' ' <<<"$dashboards")"
+fi
+record "no dashboards" "PASS"
+
 # --- 11. environment roots' own tests -------------------------------------
 # What each environment hands the API and MCP, from mock providers and
 # `command = plan` only. The tests read cmd/*/main.go, so the real tree only.

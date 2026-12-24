@@ -6,15 +6,19 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
 const (
 	wantHeaderLine = `{"format":"json","version":1}`
-	sampledHeader  = "Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1"
+	forgedHeader   = "Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1"
+	forgedRoot     = "1-5759e988-bd862e3fe1be46a994272793"
 )
 
 type doc struct {
@@ -27,6 +31,29 @@ type doc struct {
 	EndTime     float64           `json:"end_time"`
 	Fault       bool              `json:"fault"`
 	Annotations map[string]string `json:"annotations"`
+}
+
+// budgetStub grants `left` roots and counts every ask. A negative left grants every ask.
+type budgetStub struct {
+	left  atomic.Int64
+	calls atomic.Int64
+}
+
+func (b *budgetStub) Grant(context.Context) bool {
+	b.calls.Add(1)
+
+	if b.left.Load() < 0 {
+		return true
+	}
+
+	return b.left.Add(-1) >= 0
+}
+
+func grants(n int64) *budgetStub {
+	b := &budgetStub{}
+	b.left.Store(n)
+
+	return b
 }
 
 // daemon is a local UDP listener standing in for the X-Ray daemon: every datagram it gets is kept raw.
@@ -70,23 +97,43 @@ func parse(t *testing.T, datagram []byte) doc {
 	return d
 }
 
+func xrayAt(t *testing.T, addr string, b Budget) *XRay {
+	t.Helper()
+
+	x, err := NewXRay(addr, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return x
+}
+
+// newXRay is an exporter whose budget grants every root.
 func newXRay(t *testing.T) (*XRay, func() []byte) {
 	t.Helper()
 
 	addr, next := daemon(t)
 
-	x, err := NewXRay(addr)
-	if err != nil {
-		t.Fatal(err)
-	}
+	return xrayAt(t, addr, grants(-1)), next
+}
 
-	return x, next
+// onlyControlArrives ends a granted control span on the same daemon and checks it is the first datagram: whatever the
+// test did before sent nothing.
+func onlyControlArrives(t *testing.T, addr string, next func() []byte) {
+	t.Helper()
+
+	_, control := xrayAt(t, addr, grants(-1)).StartRoot(context.Background(), "control")
+	control.End(nil)
+
+	if d := parse(t, next()); d.Name != "control" {
+		t.Errorf("first datagram is %q, want only the control span: something else was sent", d.Name)
+	}
 }
 
 func TestXRay_RootSegment(t *testing.T) {
 	x, next := newXRay(t)
 
-	_, span := x.Start(context.Background(), "http", Attr{Key: KeyMethod, Value: "GET"})
+	_, span := x.StartRoot(context.Background(), "http", Attr{Key: KeyMethod, Value: "GET"})
 	span.End(nil)
 
 	d := parse(t, next())
@@ -112,7 +159,7 @@ func TestXRay_RootSegment(t *testing.T) {
 func TestXRay_ChildLinksToItsParent(t *testing.T) {
 	x, next := newXRay(t)
 
-	ctx, root := x.Start(context.Background(), "http")
+	ctx, root := x.StartRoot(context.Background(), "http")
 	ctx, child := x.Start(ctx, "tool", Attr{Key: KeyTool, Value: "list_new_jobs"})
 	_, grand := x.Start(ctx, "db", Attr{Key: KeyQuery, Value: "ListJobs"})
 
@@ -135,48 +182,182 @@ func TestXRay_ChildLinksToItsParent(t *testing.T) {
 	}
 }
 
-func TestXRay_ParentFromTraceHeader(t *testing.T) {
-	x, next := newXRay(t)
+// Falsifier (a): Start never opens a trace; only a span in ctx makes a parent.
+func TestXRay_StartWithoutAParentSendsNothing(t *testing.T) {
+	addr, next := daemon(t)
+	b := grants(-1)
+	x := xrayAt(t, addr, b)
 
-	ctx := WithTraceHeader(context.Background(), sampledHeader)
-	_, span := x.Start(ctx, "ingest run")
-	span.End(nil)
-
-	d := parse(t, next())
-
-	if d.TraceID != "1-5759e988-bd862e3fe1be46a994272793" || d.ParentID != "53995c3f42cd8ad8" ||
-		d.Type != "subsegment" {
-		t.Errorf("doc = %+v, want a subsegment of the Lambda segment", d)
-	}
-}
-
-func TestXRay_NotSampledSendsNothing(t *testing.T) {
-	x, next := newXRay(t)
-
-	ctx := WithTraceHeader(context.Background(), strings.Replace(sampledHeader, "Sampled=1", "Sampled=0", 1))
-	ctx, span := x.Start(ctx, "http")
+	ctx, span := x.Start(context.Background(), "db", Attr{Key: KeyQuery, Value: "ListJobs"})
 	_, child := x.Start(ctx, "db")
 	child.End(nil)
 	span.End(nil)
 
-	// A sampled span after the unsampled ones: if anything had been sent for them, it would arrive first.
-	_, control := x.Start(context.Background(), "control")
-	control.End(nil)
+	onlyControlArrives(t, addr, next)
 
-	if d := parse(t, next()); d.Name != "control" {
-		t.Errorf("first datagram is %q, want only the control span", d.Name)
+	if b.calls.Load() != 0 {
+		t.Errorf("Start asked the budget %d times, want 0", b.calls.Load())
 	}
 }
 
-func TestXRay_BadHeaderStartsItsOwnRoot(t *testing.T) {
+// A root already in ctx is the parent: StartRoot is never a second root (I1).
+func TestXRay_StartRootUnderASpanIsItsChild(t *testing.T) {
 	x, next := newXRay(t)
 
-	ctx := WithTraceHeader(context.Background(), `Root=1-5759e988-bd862e3fe1be46a994272793"x;Parent=zz;Sampled=1`)
-	_, span := x.Start(ctx, "http")
+	ctx, root := x.StartRoot(context.Background(), "http")
+	_, tool := x.StartRoot(ctx, "tool")
+	tool.End(nil)
+	root.End(nil)
+
+	tl, r := parse(t, next()), parse(t, next())
+	if tl.ParentID != r.ID || tl.TraceID != r.TraceID {
+		t.Errorf("tool = %+v, want a child of the http root %+v", tl, r)
+	}
+}
+
+// Falsifier (b), part one: a root never takes its trace id, or a parent, from an incoming header or the Lambda
+// context; at the cap no datagram is sent at all.
+func TestMiddleware_IgnoresAForgedTraceHeaderAndStopsAtTheCap(t *testing.T) {
+	addr, next := daemon(t)
+	x := xrayAt(t, addr, grants(1))
+	h := Middleware(x, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+
+	serve := func() {
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
+		req.Header.Set("X-Amzn-Trace-Id", forgedHeader)
+		// aws-lambda-go keeps the invocation's header under this plain string key.
+		req = req.WithContext(forgedLambdaContext(req.Context()))
+		h.ServeHTTP(httptest.NewRecorder(), req)
+	}
+
+	serve() // granted
+	serve() // at the cap
+
+	d := parse(t, next())
+	if d.TraceID == forgedRoot || d.ParentID != "" || d.Type != "" ||
+		strings.Contains(string(mustJSON(t, d)), "5759e988") {
+		t.Errorf("a forged header leaked into the document: %+v", d)
+	}
+
+	onlyControlArrives(t, addr, next) // the second request, at the cap, sent nothing
+}
+
+// A liveness probe and a CORS preflight are never traced: the budget is not asked and no root is opened.
+func TestMiddleware_SkipsHealthzAndOptions(t *testing.T) {
+	addr, next := daemon(t)
+	b := grants(-1)
+	x := xrayAt(t, addr, b)
+	served := 0
+	h := Middleware(x, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served++ }))
+
+	for _, c := range []struct{ method, path string }{
+		{http.MethodGet, "/healthz"}, {http.MethodOptions, "/v1/jobs"}, {http.MethodOptions, "/healthz"},
+	} {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), c.method, c.path, nil))
+	}
+
+	if served != 3 {
+		t.Errorf("handler served %d requests, want 3", served)
+	}
+
+	if got := b.calls.Load(); got != 0 {
+		t.Errorf("budget asked %d times, want 0", got)
+	}
+
+	onlyControlArrives(t, addr, next)
+}
+
+// forgedLambdaContext carries the header under aws-lambda-go's own plain string key.
+func forgedLambdaContext(ctx context.Context) context.Context {
+	return context.WithValue(ctx, "x-amzn-trace-id", forgedHeader) //nolint:staticcheck // the runtime's own key
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return b
+}
+
+// A refused root opens nothing, and so neither do its would-be children.
+func TestXRay_RefusedRootSendsNothingBelowIt(t *testing.T) {
+	addr, next := daemon(t)
+	x := xrayAt(t, addr, grants(0))
+
+	ctx, root := x.StartRoot(context.Background(), "http")
+	_, child := x.Start(ctx, "db")
+	child.End(nil)
+	root.End(nil)
+
+	onlyControlArrives(t, addr, next)
+
+	// A nil budget grants none either.
+	_, none := xrayAt(t, addr, nil).StartRoot(context.Background(), "http")
+	none.End(nil)
+
+	onlyControlArrives(t, addr, next)
+}
+
+// Falsifier (g): a value outside the fixed pattern never leaves the process.
+func TestXRay_DropsValuesOutsideThePattern(t *testing.T) {
+	x, next := newXRay(t)
+
+	bad := map[Key]string{
+		KeyRoute:   "GET /v1/jobs/alice@example.com",
+		KeyTool:    "list\nnew",
+		KeySource:  strings.Repeat("a", 200),
+		KeyQuery:   "SELECT * FROM users",
+		KeyOutcome: "ok\r\n",
+		KeyStatus:  "",
+	}
+
+	_, span := x.StartRoot(context.Background(), "http", Attr{Key: KeyMethod, Value: "FOO"})
+
+	for k, v := range bad {
+		span.SetAttr(Attr{Key: k, Value: v})
+	}
+
 	span.End(nil)
 
-	if d := parse(t, next()); d.ParentID != "" || strings.Contains(d.TraceID, `"`) || d.Type != "" {
-		t.Errorf("a malformed header must not be copied into the document: %+v", d)
+	raw := next()
+
+	for _, secret := range []string{"alice", "@", "\\n", "\\r", "SELECT", strings.Repeat("a", 129), "FOO"} {
+		if bytes.Contains(raw, []byte(secret)) {
+			t.Errorf("datagram carries %q: %s", secret, raw)
+		}
+	}
+
+	if d := parse(t, raw); len(d.Annotations) != 0 {
+		t.Errorf("annotations = %v, want none", d.Annotations)
+	}
+}
+
+// The values the code really sets still pass the pattern.
+func TestXRay_KeepsTheValuesTheCodeSets(t *testing.T) {
+	x, next := newXRay(t)
+
+	want := map[Key]string{
+		KeyMethod: "DELETE", KeyRoute: "GET /v1/jobs/{id}", KeyStatus: "404", KeyTool: "list_new_jobs",
+		KeySource: "greenhouse", KeyOutcome: "tool_error", KeyQuery: "GetUserByID",
+	}
+
+	_, span := x.StartRoot(context.Background(), "http")
+
+	for k, v := range want {
+		span.SetAttr(Attr{Key: k, Value: v})
+	}
+
+	span.End(nil)
+
+	got := parse(t, next()).Annotations
+	for k, v := range want {
+		if got[string(k)] != v {
+			t.Errorf("annotation %s = %q, want %q", k, got[string(k)], v)
+		}
 	}
 }
 
@@ -184,7 +365,7 @@ func TestXRay_BadHeaderStartsItsOwnRoot(t *testing.T) {
 func TestXRay_DropsKeysOutsideTheAllowlist(t *testing.T) {
 	x, next := newXRay(t)
 
-	_, span := x.Start(context.Background(), "http",
+	_, span := x.StartRoot(context.Background(), "http",
 		Attr{Key: Key("body"), Value: "BODYMARK456"}, Attr{Key: KeyRoute, Value: "GET /v1/jobs"})
 	span.SetAttr(Attr{Key: Key("query_string"), Value: "QSMARK123"}, Attr{Key: KeyStatus, Value: "200"})
 	span.End(nil)
@@ -207,7 +388,7 @@ func TestXRay_DropsKeysOutsideTheAllowlist(t *testing.T) {
 func TestXRay_ErrorIsAFlagNeverItsText(t *testing.T) {
 	x, next := newXRay(t)
 
-	_, span := x.Start(context.Background(), "db")
+	_, span := x.StartRoot(context.Background(), "db")
 	span.End(errors.New("duplicate key value: SECRETERR"))
 
 	raw := next()
@@ -221,7 +402,7 @@ func TestXRay_ErrorIsAFlagNeverItsText(t *testing.T) {
 func TestXRay_ErrorKeepsAnOutcomeTheCallerSet(t *testing.T) {
 	x, next := newXRay(t)
 
-	_, span := x.Start(context.Background(), "ingest task", Attr{Key: KeyOutcome, Value: "failed"})
+	_, span := x.StartRoot(context.Background(), "ingest task", Attr{Key: KeyOutcome, Value: "failed"})
 	span.End(errors.New("x"))
 
 	if d := parse(t, next()); !d.Fault || d.Annotations["outcome"] != "failed" {
@@ -239,10 +420,7 @@ func TestXRay_UnreachableDaemonIsHarmless(t *testing.T) {
 	addr := pc.LocalAddr().String()
 	_ = pc.Close() // nothing listens there now
 
-	x, err := NewXRay(addr)
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := xrayAt(t, addr, grants(-1))
 
 	done := make(chan struct{})
 

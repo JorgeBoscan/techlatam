@@ -55,8 +55,18 @@ func (s *Span) End(err error) {
 	s.Err, s.Ended = err, true
 }
 
-// Start implements tracing.Tracer: the span in ctx, if any, is the parent.
+// Start implements tracing.Tracer like the exporter: a child of the span in ctx, and nothing without one.
 func (r *Recorder) Start(ctx context.Context, name string, attrs ...tracing.Attr) (context.Context, tracing.Span) {
+	if _, ok := ctx.Value(ctxKey{}).(*Span); !ok {
+		return ctx, tracing.Noop{}
+	}
+
+	return r.StartRoot(ctx, name, attrs...)
+}
+
+// StartRoot implements tracing.Tracer: it records a span, a child of the one in ctx if there is one. The recorder has
+// no budget: every root is granted.
+func (r *Recorder) StartRoot(ctx context.Context, name string, attrs ...tracing.Attr) (context.Context, tracing.Span) {
 	parent, _ := ctx.Value(ctxKey{}).(*Span)
 	s := &Span{Name: name, Attrs: map[tracing.Key]string{}, Parent: parent}
 	s.SetAttr(attrs...)

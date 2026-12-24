@@ -460,6 +460,13 @@ type TaxonomySkill struct {
 	Name string      `db:"name" json:"name"`
 }
 
+// Trace roots granted in one UTC month; the cap is TRACE_MONTHLY_CAP.
+type TraceBudget struct {
+	// First day of the UTC month.
+	Month pgtype.Date `db:"month" json:"month"`
+	Roots int32       `db:"roots" json:"roots"`
+}
+
 // Runtime findings, not curated data: terms the parser or taxonomy could not resolve. Stays in the database until promoted by hand via `admin export-data` (ARCHITECTURE §19).
 type UnknownTerm struct {
 	Term       string             `db:"term" json:"term"`

@@ -1,12 +1,13 @@
 # slo.tftest.hcl — behavioural assertions with no credential and no real AWS
-# state: every SLO resource is off by default, the alarms and the dashboard
-# have separate switches, and the alarms watch only the SLO metrics.
+# state: every SLO resource is off by default, one switch makes the three
+# filters and the three alarms, and the alarms watch only the SLO metrics.
+# There is no dashboard (v1-65); offline-checks.sh stage "no dashboards"
+# refuses the resource type anywhere in the tree.
 
 mock_provider "aws" {}
 
 variables {
   name_prefix           = "tl-dev"
-  region                = "us-east-2"
   alarm_topic_arn       = "arn:aws:sns:us-east-2:000000000000:tl-dev-budget-alerts"
   mcp_log_group_name    = "/aws/lambda/tl-dev-mcp"
   ingest_log_group_name = "/aws/lambda/tl-dev-ingest"
@@ -23,13 +24,9 @@ run "defaults_create_nothing" {
     condition     = length(aws_cloudwatch_metric_alarm.slo) == 0
     error_message = "alarms must not exist with the defaults."
   }
-  assert {
-    condition     = length(aws_cloudwatch_dashboard.slo) == 0
-    error_message = "the dashboard must not exist with the defaults."
-  }
 }
 
-run "alarms_on_dashboard_off" {
+run "alarms_on_makes_three_filters_and_three_alarms" {
   command = plan
 
   variables {
@@ -45,8 +42,8 @@ run "alarms_on_dashboard_off" {
     error_message = "alarms on must create exactly 3 alarms."
   }
   assert {
-    condition     = length(aws_cloudwatch_dashboard.slo) == 0
-    error_message = "the dashboard has its own switch: alarms on must not create it."
+    condition     = length(output.metric_filter_names) == 3
+    error_message = "alarms on must name exactly 3 metric filters."
   }
   assert {
     condition = alltrue([
@@ -85,35 +82,6 @@ run "alarms_on_dashboard_off" {
   assert {
     condition     = aws_cloudwatch_log_metric_filter.slo["ListNewJobsLatencyMs"].log_group_name == var.mcp_log_group_name
     error_message = "the latency filter must read the mcp log group."
-  }
-}
-
-run "dashboard_on_alarms_off" {
-  command = plan
-
-  variables {
-    dashboard_enabled = true
-  }
-
-  assert {
-    condition     = length(aws_cloudwatch_dashboard.slo) == 1
-    error_message = "the dashboard switch must create exactly 1 dashboard."
-  }
-  assert {
-    condition     = length(aws_cloudwatch_metric_alarm.slo) == 0 && length(aws_cloudwatch_log_metric_filter.slo) == 0
-    error_message = "the dashboard switch must not create alarms or filters."
-  }
-  assert {
-    condition = (
-      length(jsondecode(aws_cloudwatch_dashboard.slo[0].dashboard_body).widgets) == 3 &&
-      alltrue([
-        for w in jsondecode(aws_cloudwatch_dashboard.slo[0].dashboard_body).widgets :
-        length(w.properties.annotations.horizontal) == 1 && startswith(w.properties.metrics[0][0], "TechLatam/SLO")
-      ]) &&
-      [for w in jsondecode(aws_cloudwatch_dashboard.slo[0].dashboard_body).widgets : w.properties.annotations.horizontal[0].value]
-      == [var.ingest_max_duration_s, var.list_new_jobs_p95_ms, var.sources_failed_pct]
-    )
-    error_message = "the dashboard must have 3 SLO widgets, each drawing its own alarm threshold."
   }
 }
 
