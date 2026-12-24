@@ -45,8 +45,10 @@ export async function expectTileHeight(tile: Locator, expected: number): Promise
 const USAGE_KEY = "tl.mockAdminUsage";
 const METRICS_KEY = "tl.mockAdminMetrics";
 
-export type UsageVariant = "alerts" | "noAws" | "empty" | "small" | "loading" | "error";
-export type UsageTab = "Operations" | "Traffic" | "Product";
+export type UsageVariant = "alerts" | "noAws" | "empty" | "small" | "loading" | "error" | CvVariant;
+/** The CV statistics tab's own worlds (`api-mock/cv-statistics.ts`); the Operations tab shows its normal figures for them. */
+export type CvVariant = "few" | "applicantsUnderK" | "dominated" | "paired";
+export type UsageTab = "Operations" | "Traffic" | "Product" | "CV statistics";
 export type UsageRangeDays = 7 | 30 | 90;
 
 /**
@@ -73,6 +75,8 @@ export async function openUsage(
   if (range !== 7) await page.getByRole("button", { name: `${String(range)} days`, exact: true }).click();
   if (variant === "loading") await expect(page.getByRole("status")).toHaveText("Loading figures…");
   else if (variant === "error") await expect(page.getByText("Couldn’t load the figures")).toBeVisible();
+  else if (tab === "CV statistics")
+    await expect(page.getByText(/people have agreed to CV statistics/).first()).toBeVisible();
   else await expect(page.getByText(/^Generated at /)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

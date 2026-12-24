@@ -43,15 +43,37 @@ export function Td({
   return <td className={`${CELL} text-[14px] ${right ? "text-right whitespace-nowrap" : "text-left"}`}>{children}</td>;
 }
 
-/** A table with its header cells and rows; no rows is one muted line across the table. */
+function NoRows({
+  locale,
+  span,
+  bare,
+}: {
+  readonly locale: Locale;
+  readonly span: number;
+  readonly bare: boolean;
+}): ReactElement | null {
+  if (bare) return null;
+  return (
+    <tr>
+      <td colSpan={span} className={`${CELL} text-[13px] text-muted`}>
+        {t(locale, "admin", "usage.noData")}
+      </td>
+    </tr>
+  );
+}
+
+/** A table with its header cells and rows; no rows is one muted line across the table (unless `bare`). */
 export function DataTable({
   locale,
   head,
   rows,
+  bare = false,
 }: {
   readonly locale: Locale;
   readonly head: readonly ReactNode[];
   readonly rows: readonly ReactNode[];
+  /** No rows draws nothing in the body, not the "No data yet" line (a table whose rows are all left out). */
+  readonly bare?: boolean;
 }): ReactElement {
   return (
     <div className="-mx-1 overflow-x-auto px-1">
@@ -59,17 +81,7 @@ export function DataTable({
         <thead>
           <tr>{head}</tr>
         </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={head.length} className={`${CELL} text-[13px] text-muted`}>
-                {t(locale, "admin", "usage.noData")}
-              </td>
-            </tr>
-          ) : (
-            rows
-          )}
-        </tbody>
+        <tbody>{rows.length === 0 ? <NoRows locale={locale} span={head.length} bare={bare} /> : rows}</tbody>
       </table>
     </div>
   );

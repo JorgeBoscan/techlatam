@@ -6,11 +6,19 @@ import { type KeyboardEvent, type ReactElement, useRef, useState } from "react";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { ApiError } from "@/lib/api-client";
-import { type UsageRange, useUsageOperations, useUsageProduct, useUsageTraffic } from "@/lib/queries/admin-usage";
+import {
+  type UsageRange,
+  useUsageCVStatistics,
+  useUsageOperations,
+  useUsageProduct,
+  useUsageTraffic,
+} from "@/lib/queries/admin-usage";
 import { useSession } from "@/lib/queries/me";
 
 import { H1 } from "../admin-card";
 import { AdminFrame } from "../admin-frame";
+import { CvTab } from "./usage-cv";
+import type { CVStatistics } from "./usage-cv-model";
 import { utcStamp } from "./usage-format";
 import {
   noPrevious,
@@ -27,9 +35,9 @@ import { ProductTab } from "./usage-product";
 import { LoadFailed, Loading, NoPreviousNote } from "./usage-states";
 import { TrafficTab } from "./usage-traffic";
 
-/** Admin › Usage (F15, `docs/design/pages/AdminUsage.dc.html`): three tabs, one range, totals only. */
-type Tab = "ops" | "traffic" | "product";
-const TABS: readonly Tab[] = ["ops", "traffic", "product"];
+/** Admin › Usage (F15, `docs/design/pages/AdminUsage.dc.html`): four tabs, one range, totals only. */
+type Tab = "ops" | "traffic" | "product" | "cv";
+const TABS: readonly Tab[] = ["ops", "traffic", "product", "cv"];
 const RANGES: readonly UsageRange[] = [7, 30, 90];
 const tabId = (tab: Tab): string => `tu-tab-${tab}`;
 
@@ -96,7 +104,7 @@ function Tabs({
     <div
       role="tablist"
       aria-label={t(locale, "admin", "usage.tabs.label")}
-      className="flex gap-1 border-b border-border"
+      className="flex gap-1 border-b border-border max-[640px]:overflow-x-auto max-[640px]:[scrollbar-width:none] max-[640px]:[&::-webkit-scrollbar]:hidden"
     >
       {TABS.map((id) => (
         <button
@@ -116,7 +124,7 @@ function Tabs({
           onKeyDown={(e) => {
             move(e, id);
           }}
-          className={`-mb-px min-h-11 cursor-pointer border-0 border-b-2 bg-transparent px-3.5 py-2.5 font-[inherit] text-[15px] font-semibold max-[640px]:flex-[1_1_0] max-[640px]:px-2 ${id === tab ? "border-accent text-text" : "border-transparent text-muted"}`}
+          className={`-mb-px min-h-11 cursor-pointer border-0 border-b-2 bg-transparent px-3.5 py-2.5 font-[inherit] text-[15px] font-semibold max-[640px]:flex-none max-[640px]:px-2 max-[640px]:text-[14px] max-[640px]:whitespace-nowrap ${id === tab ? "border-accent text-text" : "border-transparent text-muted"}`}
         >
           {t(locale, "admin", `usage.tabs.${id}`)}
         </button>
@@ -205,14 +213,19 @@ function Gate<T>({
 
 function Body({ locale, tab, range }: TabProps & { readonly tab: Tab }): ReactElement {
   const admin = useSession().data?.role === "admin";
-  const ops = useUsageOperations(range, admin && tab !== "product");
+  const ops = useUsageOperations(range, admin && (tab === "ops" || tab === "traffic"));
   const traffic = useUsageTraffic(range, admin && tab === "traffic");
   const product = useUsageProduct(range, admin && tab === "product");
+  const cv = useUsageCVStatistics(range, admin && tab === "cv");
   if (tab === "traffic") {
     const render = (data: UsageTraffic): ReactElement => (
       <TrafficBody locale={locale} range={range} data={data} ops={ops.data} />
     );
     return <Gate locale={locale} query={traffic} render={render} />;
+  }
+  if (tab === "cv") {
+    const render = (data: CVStatistics): ReactElement => <CvTab locale={locale} data={data} />;
+    return <Gate locale={locale} query={cv} render={render} />;
   }
   if (tab === "product") {
     const render = (data: UsageProduct): ReactElement => <ProductBody locale={locale} range={range} data={data} />;

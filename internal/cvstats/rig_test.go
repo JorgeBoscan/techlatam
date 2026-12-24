@@ -1,6 +1,7 @@
 package cvstats_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -57,6 +58,7 @@ type rig struct {
 	n    int       // makes emails unique
 	ver  string    // the consent text version in force; empty means unavailable
 	k    int
+	x    int // the most one person may make up of a group's applications, in percent
 }
 
 // person is one account: its consent history, profile and applications.
@@ -68,7 +70,11 @@ type person struct {
 	seniority   string
 	statuses    []string // user_jobs statuses, one job each (the first on the shared job)
 	tailored    bool     // a tailorings row on the first job
+	tailorN     int      // a tailorings row on the first n jobs, instead
 	addedStatus string   // an added_jobs row with this status, never to be read
+	ago         time.Duration
+	noDate      bool            // the jobs were tracked before applied_at existed: no date, so in no window
+	consentAgo  []time.Duration // when each consent row was written, before now; default 10 h, 9 h, ... earlier first
 }
 
 func (r *recordingStore) CreateAdminAuditEntry(
@@ -82,18 +88,26 @@ func (r *recordingStore) CreateAdminAuditEntry(
 	return r.Queries.CreateAdminAuditEntry(ctx, arg)
 }
 
-func (r *recordingStore) CVStatisticsConsentingUsers(ctx context.Context, excluded []string) (int64, error) {
+func (r *recordingStore) CVStatisticsConsentingAt(
+	ctx context.Context, arg store.CVStatisticsConsentingAtParams,
+) (int64, error) {
 	r.reads++
 
-	return r.Queries.CVStatisticsConsentingUsers(ctx, excluded)
+	return r.Queries.CVStatisticsConsentingAt(ctx, arg)
 }
 
-func (r *recordingStore) CVStatisticsGroups(
-	ctx context.Context, arg store.CVStatisticsGroupsParams,
-) ([]store.CVStatisticsGroupsRow, error) {
+func (r *recordingStore) CVStatisticsUsers(ctx context.Context, excluded []string) (int64, error) {
 	r.reads++
 
-	return r.Queries.CVStatisticsGroups(ctx, arg)
+	return r.Queries.CVStatisticsUsers(ctx, excluded)
+}
+
+func (r *recordingStore) CVStatisticsApplications(
+	ctx context.Context, arg store.CVStatisticsApplicationsParams,
+) ([]store.CVStatisticsApplicationsRow, error) {
+	r.reads++
+
+	return r.Queries.CVStatisticsApplications(ctx, arg)
 }
 
 func newRig(t *testing.T) *rig {
@@ -106,7 +120,7 @@ func newRig(t *testing.T) *rig {
 
 	t.Cleanup(pool.Close)
 
-	r := &rig{pool: pool, rec: &recordingStore{Queries: store.New(pool)}, ver: version, k: 20}
+	r := &rig{pool: pool, rec: &recordingStore{Queries: store.New(pool)}, ver: version, k: 20, x: 50}
 	r.exec(t, "TRUNCATE users, jobs CASCADE")
 	r.job = r.newJob(t)
 
@@ -122,10 +136,11 @@ func newRig(t *testing.T) *rig {
 	}
 
 	r.svc, err = cvstats.New(cvstats.Config{
-		Store:    r.rec,
-		Version:  func(context.Context) string { return r.ver },
-		Excluded: func(context.Context) ([]string, error) { return []string{adminEmail, testerEmail}, nil },
-		MinGroup: func(context.Context) int { return r.k },
+		Store:          r.rec,
+		Version:        func(context.Context) string { return r.ver },
+		Excluded:       func(context.Context) ([]string, error) { return []string{adminEmail, testerEmail}, nil },
+		MinGroup:       func(context.Context) int { return r.k },
+		MaxPersonShare: func(context.Context) int { return r.x },
 		Vocabulary: func(context.Context) ([]string, []string, error) {
 			families, levels := settings.VocabularyOf(scoring)
 
@@ -187,8 +202,13 @@ func (r *rig) addOne(t *testing.T, p person) uuid.UUID {
 	r.exec(t, "INSERT INTO users (id, email) VALUES ($1, $2)", id, email)
 
 	for i, g := range p.consent {
+		at := now.Add(time.Duration(i-10) * time.Hour)
+		if i < len(p.consentAgo) {
+			at = now.Add(-p.consentAgo[i])
+		}
+
 		r.exec(t, `INSERT INTO consents (id, user_id, purpose, granted, text_version, created_at)
-			VALUES ($1, $2, 'cv_statistics', $3, 'v', $4)`, uuid.New(), id, g, now.Add(time.Duration(i-10)*time.Hour))
+			VALUES ($1, $2, 'cv_statistics', $3, 'v', $4)`, uuid.New(), id, g, at)
 	}
 
 	skills := make([]map[string]any, len(p.skills))
@@ -199,22 +219,33 @@ func (r *rig) addOne(t *testing.T, p person) uuid.UUID {
 	cv, _ := json.Marshal(map[string]any{"skills": skills, "role_families": p.roles, "seniority": p.seniority})
 	r.exec(t, "INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version) VALUES ($1, $2, '{}', 'x')", id, cv)
 
+	jobs := make([]uuid.UUID, len(p.statuses))
+
 	for i, st := range p.statuses {
 		job := r.job
 		if i > 0 {
 			job = r.newJob(t)
 		}
 
-		r.exec(t, "INSERT INTO user_jobs (user_id, job_id, status) VALUES ($1, $2, $3)", id, job, st)
+		jobs[i] = job
+
+		// A job that was applied to has a date, whatever became of it since; one only saved has none.
+		var appliedAt any
+		if st != "saved" && !p.noDate {
+			appliedAt = now.Add(-cmp.Or(p.ago, 24*time.Hour))
+		}
+
+		r.exec(t, "INSERT INTO user_jobs (user_id, job_id, status, applied_at, updated_at) VALUES ($1, $2, $3, $4, $5)",
+			id, job, st, appliedAt, now.Add(-day))
 	}
 
-	if p.tailored {
+	for _, job := range jobs[:min(len(jobs), cmp.Or(p.tailorN, btoi(p.tailored)))] {
 		r.exec(
 			t,
 			"INSERT INTO tailorings (id, user_id, job_id, content_hash) VALUES ($1, $2, $3, 'h')",
 			uuid.New(),
 			id,
-			r.job,
+			job,
 		)
 	}
 
@@ -226,10 +257,21 @@ func (r *rig) addOne(t *testing.T, p person) uuid.UUID {
 	return id
 }
 
-func (r *rig) compute(t *testing.T) cvstats.Statistics {
+// compute is the figures for a range of days ending at the rig's clock.
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+
+	return 0
+}
+
+func (r *rig) compute(t *testing.T, days int) cvstats.Statistics {
 	t.Helper()
 
-	got, err := r.svc.Compute(context.Background(), []string{adminEmail, testerEmail}, r.k, now)
+	got, err := r.svc.Compute(context.Background(), cvstats.Query{
+		Excluded: []string{adminEmail, testerEmail}, K: r.k, MaxShare: r.x, Days: days, Now: now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

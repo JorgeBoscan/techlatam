@@ -32,7 +32,7 @@ We process data under Chile's Law No. 19,628 and are designed to the standard of
 | Profile: target roles, seniority, years of experience, skills, languages, country, work modes, employment types, minimum salary and preferences | Filter and rank jobs for you, and (only if you allow it) group statistics | Providing the service; your consent for group statistics |
 | CV content without personal details: job titles, companies, industries, durations, start years, descriptions of your work, education, certifications | Build your profile, tailor your CV for a job, and (only if you allow it) group statistics | Your consent |
 | Your CV file, while it's being read (monthly AI run) | Extract your profile and CV content; then discarded | Your consent |
-| Job statuses (saved, applied, interview, offer, discarded and reason) | Make your list and history work | Providing the service |
+| Job statuses (saved, applied, interview, offer, discarded and reason) and the date you first marked a job applied | Make your list and history work | Providing the service |
 | Jobs you add yourself (link, company, title and notes) | Show them in your list; only you see them | Providing the service |
 | Reports about wrong jobs | Fix data | Legitimate interest in service quality |
 | Service review (1–5 stars and an optional comment), if you leave one | Improve the service; only admins see it | Legitimate interest |
@@ -47,7 +47,7 @@ An admin may open your profile to help with a support request, only after record
 **Please don't include sensitive data in your CV** (health, religion, political opinions, ethnic origin, sex life, ID numbers, photo). We don't need it and we don't keep it, but the AI provider will see it while reading the file.
 
 ### Optional: CV statistics
-If you turn it on, your CV content, the target roles, seniority and skills in your profile, and your job results (applied, interview, offer), without personal details, are used for **group statistics**, for example which skills get interviews or whether tailored CVs do better. Results are only shown for groups of at least 20 people. It's off by default, the service works fully without it, and you can turn it off at any time.
+If you turn it on, your CV content, the target roles, seniority and skills in your profile, and your job results (applied, interview, offer) with the date you first marked each job applied, without personal details, are used for **group statistics**, for example which skills get interviews or whether tailored CVs do better. Results are only shown for groups of at least 20 people. It's off by default, the service works fully without it, and you can turn it off at any time.
 
 ## 4. How the ranking works (profiling)
 

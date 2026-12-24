@@ -94,13 +94,19 @@ export function ChangeChip({
   locale,
   change,
   unit = "pct",
+  title,
 }: {
   readonly locale: Locale;
   readonly change: number | null | undefined;
   readonly unit?: ChangeUnit;
+  /** What the change is against, when it is not the previous period. */
+  readonly title?: string;
 }): ReactElement {
   return (
-    <span title={t(locale, "admin", "usage.change.title")} className={`${CHIP_BASE} gap-1.5 bg-chip text-text`}>
+    <span
+      title={title ?? t(locale, "admin", "usage.change.title")}
+      className={`${CHIP_BASE} gap-1.5 bg-chip text-text`}
+    >
       {changeText(locale, change, unit)}
     </span>
   );

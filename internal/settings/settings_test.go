@@ -504,6 +504,36 @@ func TestCVStatisticsSettings(t *testing.T) {
 	}
 }
 
+// cv_statistics_max_person_share: absent or 0 is 50, a tighter value is kept, a looser one is clamped to 50, and the
+// schema refuses a value outside 1..100. The sample sets 50.
+func TestCVStatisticsMaxPersonShare(t *testing.T) {
+	if got := mustLoad(t, os.DirFS(sampleDir)).CVStatisticsMaxPersonShare(); got != 50 {
+		t.Errorf("the sample gives %d, want 50", got)
+	}
+
+	for _, c := range []struct{ in, want int }{{0, 50}, {30, 30}, {50, 50}, {80, 50}, {100, 50}, {-5, 1}} {
+		set := &settings.Set{Global: settings.Global{CVStatisticsMaxPersonShare: c.in}}
+		if got := set.CVStatisticsMaxPersonShare(); got != c.want {
+			t.Errorf("share %d gives %d, want %d (a file can tighten the share, never loosen it)", c.in, got, c.want)
+		}
+	}
+
+	const anchor = "admin_emails: [dev-admin@example.test]\n"
+
+	if set := mustLoad(
+		t,
+		edit(t, globalRel, anchor, anchor+"cv_statistics_max_person_share: 30\n"),
+	); set.CVStatisticsMaxPersonShare() != 30 {
+		t.Errorf("a file with 30 gives %d, want 30", set.CVStatisticsMaxPersonShare())
+	}
+
+	for _, line := range []string{"cv_statistics_max_person_share: 0\n", "cv_statistics_max_person_share: 101\n"} {
+		if _, err := load(t, edit(t, globalRel, anchor, anchor+line)); err == nil {
+			t.Errorf("%q loaded, want the schema to refuse it", line)
+		}
+	}
+}
+
 // ai.onboarding_cv_reads_per_day is optional: absent means 3; the sample sets it; a value under 1 is refused.
 func TestOnboardingCVReadsPerDay_DefaultSampleAndRange(t *testing.T) {
 	if got := (settings.AI{}).OnboardingCVReads(); got != 3 {

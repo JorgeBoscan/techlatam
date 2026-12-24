@@ -3,12 +3,13 @@ process.env.NEXT_PUBLIC_API_MOCK = "1";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { apiClient } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 import { MOCK_ADMIN_USAGE_KEY } from "@/lib/api-mock/admin-usage";
 
-import { useUsageOperations, useUsageProduct, useUsageTraffic } from "./admin-usage";
+import { useUsageCVStatistics, useUsageOperations, useUsageProduct, useUsageTraffic } from "./admin-usage";
 
 function wrapper({ children }: { readonly children: ReactNode }) {
   return createElement(QueryClientProvider, { client: new QueryClient() }, children);
@@ -80,5 +81,28 @@ describe("the usage hooks", () => {
       expect(result.current.isError).toBe(true);
     });
     expect(result.current.error).toMatchObject({ status: 403 });
+  });
+
+  it("ask the CV statistics route for the chosen range, and not while their tab is hidden", async () => {
+    const request = vi.spyOn(apiClient, "request");
+    const hidden = renderHook(() => useUsageCVStatistics(30, false), { wrapper });
+    expect(hidden.result.current.fetchStatus).toBe("idle");
+    const { result, rerender } = renderHook(({ days }: { days: 7 | 30 | 90 }) => useUsageCVStatistics(days), {
+      wrapper,
+      initialProps: { days: 7 },
+    });
+    await waitFor(() => {
+      expect(result.current.data?.days).toBe(7);
+    });
+    rerender({ days: 90 });
+    await waitFor(() => {
+      expect(result.current.data?.days).toBe(90);
+    });
+    const asked = request.mock.calls.map(([path, method, init]) => [path, method, init?.params?.query]);
+    expect(asked).toEqual([
+      ["/v1/admin/usage/cv-statistics", "get", { days: 7 }],
+      ["/v1/admin/usage/cv-statistics", "get", { days: 90 }],
+    ]);
+    request.mockRestore();
   });
 });

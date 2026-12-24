@@ -18,7 +18,7 @@ type CVStatisticsService interface {
 	State(ctx context.Context, userID uuid.UUID) (cvstats.ConsentState, error)
 	Grant(ctx context.Context, userID uuid.UUID) error
 	Withdraw(ctx context.Context, userID uuid.UUID) error
-	Report(ctx context.Context, admin uuid.UUID) (cvstats.Statistics, error)
+	Report(ctx context.Context, admin uuid.UUID, days int) (cvstats.Statistics, error)
 }
 
 // WithCVStatistics turns on the /v1/cv-statistics/consent routes and GET /v1/admin/usage/cv-statistics.

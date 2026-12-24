@@ -6,7 +6,7 @@ import { lowContrast } from "../lib/contrast";
 
 // Interactions of docs/design/pages/AdminUsage.dc.html on the built page, at 390 and 1440 (docs/design/checklists/
 // AdminUsage.md). The stand-in API picks the state (`sessionStorage.tl.mockAdminUsage`).
-const TABS: UsageTab[] = ["Operations", "Traffic", "Product"];
+const TABS: UsageTab[] = ["Operations", "Traffic", "Product", "CV statistics"];
 const WIDTHS = [360, 390, 768, 1280, 1440];
 
 test.describe("admin usage: the menu, the tabs and the range", () => {
@@ -27,6 +27,7 @@ test.describe("admin usage: the menu, the tabs and the range", () => {
     for (const [tab, heading] of [
       ["Traffic", "Visits per page"],
       ["Product", "Sign-up funnel"],
+      ["CV statistics", "Skills that get interviews"],
       ["Operations", "Spend this month"],
     ] as const) {
       await tabs.getByRole("tab", { name: tab }).click();
@@ -44,11 +45,12 @@ test.describe("admin usage: the menu, the tabs and the range", () => {
     await expect(tabs.nth(1)).toBeFocused();
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("End");
-    await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.nth(3)).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.nth(3)).toHaveText("CV statistics");
     await page.keyboard.press("ArrowRight");
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("ArrowLeft");
-    await expect(tabs.nth(2)).toBeFocused();
+    await expect(tabs.nth(3)).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
   });
@@ -192,6 +194,97 @@ test.describe("admin usage: Source value", () => {
     await openUsage(page, { tab: "Product" });
     await expectTouchTargets(page, "[data-testid='usage-source-value'] button");
   });
+});
+
+test.describe("admin usage: CV statistics", () => {
+  test("a range pick on the tab asks again and the header line follows it", async ({ page }) => {
+    await openUsage(page, { tab: "CV statistics", range: 30 });
+    await expect(page.getByText(/jobs applied to in the last 30 days/)).toBeVisible();
+    await page.getByRole("button", { name: "7 days", exact: true }).click();
+    await expect(page.getByText(/jobs applied to in the last 7 days/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("the skills open on interview rate, high to low, and each column sorts on a click and reverses on the next", async ({
+    page,
+  }) => {
+    await openUsage(page, { tab: "CV statistics" });
+    const card = page.getByTestId("usage-cv-skills");
+    const head = (name: string): Locator => card.getByRole("columnheader", { name });
+    const first = async (): Promise<string> => (await card.getByRole("rowheader").first().textContent()) ?? "";
+    await expect(head("Interview rate")).toHaveAttribute("aria-sort", "descending");
+    await expect(card.getByRole("button", { name: "Interview rate, sorted high to low" })).toBeVisible();
+    expect(await first()).toBe("Go");
+    for (const [name, firstClick, firstRow, secondClick, secondRow] of [
+      ["Skill", "ascending", "AWS", "descending", "TypeScript"],
+      ["People", "descending", "Python", "ascending", "Kubernetes"],
+      ["Applied", "descending", "Python", "ascending", "Kubernetes"],
+      ["vs average", "descending", "Go", "ascending", "PostgreSQL"],
+      ["Interview rate", "descending", "Go", "ascending", "PostgreSQL"],
+    ] as const) {
+      await head(name).getByRole("button").click();
+      await expect(head(name)).toHaveAttribute("aria-sort", firstClick);
+      await expect(card.getByRole("columnheader", { name: /./ }).and(page.locator("[aria-sort]"))).toHaveCount(1);
+      expect(await first()).toBe(firstRow);
+      await head(name).getByRole("button").click();
+      await expect(head(name)).toHaveAttribute("aria-sort", secondClick);
+      expect(await first()).toBe(secondRow);
+    }
+  });
+
+  test("the sort buttons are 44 px targets", async ({ page }) => {
+    await openUsage(page, { tab: "CV statistics" });
+    await expectTouchTargets(page, "[data-testid='usage-cv-skills'] button");
+  });
+
+  test("fewer than k people: the card says so, with the chip, and shows no exact count and no figures", async ({
+    page,
+  }) => {
+    await openUsage(page, { tab: "CV statistics", variant: "few" });
+    const panel = page.getByRole("tabpanel");
+    await expect(panel.getByRole("status")).toContainText(
+      "people have agreed to CV statistics. Figures show once at least 20 have",
+    );
+    await expect(panel.locator("[title^='Hidden to protect privacy']").first()).toHaveText(/fewer than 20/);
+    await expect(page.getByTestId("usage-cv-skills")).toHaveCount(0);
+    expect(await panel.innerText()).not.toMatch(/\b142\b|\b1,860\b/);
+  });
+
+  test("a hidden row shows dashes with the reason as a title", async ({ page }) => {
+    await openUsage(page, { tab: "CV statistics", variant: "dominated" });
+    const row = page.getByTestId("usage-cv-skills").getByRole("row", { name: /React/ });
+    await expect(row.locator("[title^='Hidden: one person makes up most']")).toHaveCount(3);
+  });
+
+  test("the funnel's figures drop under their bar on a phone and sit beside it on a desktop", async ({ page }) => {
+    await openUsage(page, { tab: "CV statistics" });
+    const row = page.getByTestId("usage-cv-results").locator("div.text-\\[14px\\]").first();
+    const [bar, value] = [row.locator("div").first(), row.locator("span").nth(1)];
+    const [barBox, valueBox] = [await bar.boundingBox(), await value.boundingBox()];
+    const phone = (page.viewportSize()?.width ?? 0) <= 640;
+    expect(valueBox && barBox && valueBox.y > barBox.y + barBox.height - 1).toBe(phone);
+  });
+
+  test("the four tabs fit a phone or scroll in their strip, with no page scroll and no scrollbar", async ({ page }) => {
+    await openUsage(page, { tab: "CV statistics" });
+    await expectNoHorizontalPageScroll(page);
+    const strip = page.getByRole("tablist", { name: "Usage" });
+    if ((page.viewportSize()?.width ?? 0) <= 640) {
+      expect(await strip.evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe("none");
+      expect(await strip.evaluate((el) => getComputedStyle(el).overflowX)).toBe("auto");
+    }
+    await expect(strip.getByRole("tab", { name: "CV statistics" })).toBeVisible();
+  });
+
+  for (const variant of ["few", "applicantsUnderK", "dominated", "paired"] as const) {
+    test(`${variant}: no horizontal page scroll at ${WIDTHS.join(", ")} px`, async ({ page }) => {
+      await openUsage(page, { tab: "CV statistics", variant, range: 90 });
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectNoHorizontalPageScroll(page);
+      }
+    });
+  }
 });
 
 test.describe("admin usage: layout, motion and contrast", () => {

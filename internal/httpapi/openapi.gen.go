@@ -515,6 +515,45 @@ func (e ApplicationStatus) Valid() bool {
 	}
 }
 
+// Defines values for CVStatisticsDays.
+const (
+	CVStatisticsDaysN30 CVStatisticsDays = 30
+	CVStatisticsDaysN7  CVStatisticsDays = 7
+	CVStatisticsDaysN90 CVStatisticsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the CVStatisticsDays enum.
+func (e CVStatisticsDays) Valid() bool {
+	switch e {
+	case CVStatisticsDaysN30:
+		return true
+	case CVStatisticsDaysN7:
+		return true
+	case CVStatisticsDaysN90:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CVStatisticsRowHiddenReason.
+const (
+	Dominated CVStatisticsRowHiddenReason = "dominated"
+	Paired    CVStatisticsRowHiddenReason = "paired"
+)
+
+// Valid indicates whether the value is a known member of the CVStatisticsRowHiddenReason enum.
+func (e CVStatisticsRowHiddenReason) Valid() bool {
+	switch e {
+	case Dominated:
+		return true
+	case Paired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConsentRecordPurpose.
 const (
 	ConsentRecordPurposeAiRun        ConsentRecordPurpose = "ai_run"
@@ -1244,6 +1283,27 @@ func (e AdminListReportsParamsStatus) Valid() bool {
 	case AdminListReportsParamsStatusOpen:
 		return true
 	case AdminListReportsParamsStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAdminUsageCVStatisticsParamsDays.
+const (
+	GetAdminUsageCVStatisticsParamsDaysN30 GetAdminUsageCVStatisticsParamsDays = 30
+	GetAdminUsageCVStatisticsParamsDaysN7  GetAdminUsageCVStatisticsParamsDays = 7
+	GetAdminUsageCVStatisticsParamsDaysN90 GetAdminUsageCVStatisticsParamsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the GetAdminUsageCVStatisticsParamsDays enum.
+func (e GetAdminUsageCVStatisticsParamsDays) Valid() bool {
+	switch e {
+	case GetAdminUsageCVStatisticsParamsDaysN30:
+		return true
+	case GetAdminUsageCVStatisticsParamsDaysN7:
+		return true
+	case GetAdminUsageCVStatisticsParamsDaysN90:
 		return true
 	default:
 		return false
@@ -2177,40 +2237,77 @@ type CVContent struct {
 	Summary *string `json:"summary,omitempty"`
 }
 
-// CVStatistics Interview and offer rates over the people who consented to CV statistics, computed on request. Groups count people who applied, interviewed or got an offer. A count under `min_group` is `{lt: min_group}` and has no rates.
+// CVStatistics Job results of the people who consented to CV statistics, over a range of 7, 30 or 90 days ending now and the range before it (F15). Applications count in the window of the time their status first became applied, interview or offer, whatever the status is now; rates are per application. A count of people is `{lt: min_group}` when it is under `min_group`. The applicants are never sent. A window's job figures are shown only when at least `min_group` people applied in it and no one person makes up more than the configured share (at most 50 %) of its applications. Otherwise the counts are `{lt: min_group}` and the rates are absent.
 type CVStatistics struct {
-	// Applicants A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
-	Applicants UsageCohortCell `json:"applicants"`
+	// ByRoleSeniority Key `family|level`. Only rows of at least `min_group` people, and the smallest rows are also left out while 1 to `min_group` - 1 applicants are in no listed row.
+	ByRoleSeniority []CVStatisticsRow `json:"by_role_seniority"`
 
-	// ByRoleFamily Only groups of at least `min_group` people; a smaller role family is left out.
-	ByRoleFamily []CVStatisticsGroup `json:"by_role_family"`
-
-	// BySeniority Only groups of at least `min_group` people; a smaller seniority is left out.
-	BySeniority []CVStatisticsGroup `json:"by_seniority"`
-
-	// BySkill Only groups of at least `min_group` people; a smaller skill group is left out.
-	BySkill []CVStatisticsGroup `json:"by_skill"`
+	// BySkill Only skills of at least `min_group` people. A row where one person makes up too much has no job figures.
+	BySkill []CVStatisticsRow `json:"by_skill"`
 
 	// ConsentingUsers A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
-	ConsentingUsers UsageCohortCell   `json:"consenting_users"`
-	GeneratedAt     time.Time         `json:"generated_at"`
-	MinGroup        int               `json:"min_group"`
-	NotTailored     CVStatisticsGroup `json:"not_tailored"`
-	Tailored        CVStatisticsGroup `json:"tailored"`
+	ConsentingUsers UsageCohortCell `json:"consenting_users"`
+
+	// Current One window's job figures; hidden as a whole as described on `CVStatistics`.
+	Current     CVStatisticsJobs `json:"current"`
+	Days        CVStatisticsDays `json:"days"`
+	GeneratedAt time.Time        `json:"generated_at"`
+	MinGroup    int              `json:"min_group"`
+	NotTailored CVStatisticsRow  `json:"not_tailored"`
+
+	// Previous One window's job figures; hidden as a whole as described on `CVStatistics`.
+	Previous CVStatisticsJobs `json:"previous"`
+
+	// PreviousConsentingUsers The consenting people at the start of the range. `{lt: min_group}` also when it differs from `consenting_users` by 1 to `min_group` - 1.
+	PreviousConsentingUsers *UsageCohortCell `json:"previous_consenting_users,omitempty"`
+	Tailored                CVStatisticsRow  `json:"tailored"`
+
+	// Users Signed-up accounts now, an exact stock; admin and test accounts are left out.
+	Users int `json:"users"`
 }
 
-// CVStatisticsGroup defines model for CVStatisticsGroup.
-type CVStatisticsGroup struct {
-	// InterviewRate Absent when people is {lt: k}.
+// CVStatisticsDays defines model for CVStatistics.Days.
+type CVStatisticsDays int
+
+// CVStatisticsJobs One window's job figures; hidden as a whole as described on `CVStatistics`.
+type CVStatisticsJobs struct {
+	// Applied A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	Applied UsageCohortCell `json:"applied"`
+
+	// Interview A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	Interview UsageCohortCell `json:"interview"`
+
+	// InterviewRate Interviews per application; absent when hidden.
+	InterviewRate *float32 `json:"interview_rate,omitempty"`
+
+	// Offer A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	Offer UsageCohortCell `json:"offer"`
+
+	// OfferRate Offers per application; absent when hidden.
+	OfferRate *float32 `json:"offer_rate,omitempty"`
+}
+
+// CVStatisticsRow defines model for CVStatisticsRow.
+type CVStatisticsRow struct {
+	// Applied A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
+	Applied UsageCohortCell `json:"applied"`
+
+	// HiddenReason Present only when `people` is shown and the job figures are not: `dominated` when one person makes up too much of the row, `paired` when its figures are hidden so that another hidden figure cannot be derived (the other tailored row's, or the applicants a pair of rows leave, in any table: outside one row, in neither of two rows that share no one, or in the bigger of two nested rows only; for role rows also outside every role row showing its figures).
+	HiddenReason *CVStatisticsRowHiddenReason `json:"hidden_reason,omitempty"`
+
+	// InterviewRate Absent when the row's job figures are hidden.
 	InterviewRate *float32 `json:"interview_rate,omitempty"`
 	Key           string   `json:"key"`
 
-	// OfferRate Absent when people is {lt: k}.
+	// OfferRate Absent when the row's job figures are hidden, and on skill rows.
 	OfferRate *float32 `json:"offer_rate,omitempty"`
 
 	// People A count of people, or {lt: k} (fewer than k) when it is under the small-group threshold.
 	People UsageCohortCell `json:"people"`
 }
+
+// CVStatisticsRowHiddenReason Present only when `people` is shown and the job figures are not: `dominated` when one person makes up too much of the row, `paired` when its figures are hidden so that another hidden figure cannot be derived (the other tailored row's, or the applicants a pair of rows leave, in any table: outside one row, in neither of two rows that share no one, or in the bigger of two nested rows only; for role rows also outside every role row showing its figures).
+type CVStatisticsRowHiddenReason string
 
 // ConsentRecord defines model for ConsentRecord.
 type ConsentRecord struct {
@@ -3122,6 +3219,15 @@ type AdminListReportsParams struct {
 // AdminListReportsParamsStatus defines parameters for AdminListReports.
 type AdminListReportsParamsStatus string
 
+// GetAdminUsageCVStatisticsParams defines parameters for GetAdminUsageCVStatistics.
+type GetAdminUsageCVStatisticsParams struct {
+	// Days The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`.
+	Days *GetAdminUsageCVStatisticsParamsDays `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// GetAdminUsageCVStatisticsParamsDays defines parameters for GetAdminUsageCVStatistics.
+type GetAdminUsageCVStatisticsParamsDays int
+
 // GetAdminUsageOperationsParams defines parameters for GetAdminUsageOperations.
 type GetAdminUsageOperationsParams struct {
 	// Days The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`.
@@ -3504,9 +3610,9 @@ type ServerInterface interface {
 	// RerunAdminSource Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection.
 	// (POST /v1/admin/sources/{source}/rerun)
 	RerunAdminSource(w http.ResponseWriter, r *http.Request, source string)
-	// GetAdminUsageCVStatistics Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+	// GetAdminUsageCVStatistics Job results over 7, 30 or 90 days, and the range before, of the people who consented to CV statistics (F15): the funnel, tailored against untailored, skills, and role by seniority. Counts of people under the minimum are `{lt: k}`, rows under it are left out, and every privacy rule of `CVStatistics` applies. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
 	// (GET /v1/admin/usage/cv-statistics)
-	GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request)
+	GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request, params GetAdminUsageCVStatisticsParams)
 	// GetAdminUsageOperations Operations figures per day over 7, 30 or 90 days, each with its change against the previous range (F15). Totals only. Admins only; every call writes admin_audit (`usage.view`) before any figure is read, and a failed audit is a 500. It stays open while the service is paused.
 	// (GET /v1/admin/usage/operations)
 	GetAdminUsageOperations(w http.ResponseWriter, r *http.Request, params GetAdminUsageOperationsParams)
@@ -4122,8 +4228,27 @@ func (siw *ServerInterfaceWrapper) RerunAdminSource(w http.ResponseWriter, r *ht
 // GetAdminUsageCVStatistics operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminUsageCVStatisticsParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAdminUsageCVStatistics(w, r)
+		siw.Handler.GetAdminUsageCVStatistics(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8405,6 +8530,7 @@ func (response RerunAdminSource503JSONResponse) VisitRerunAdminSourceResponse(w 
 }
 
 type GetAdminUsageCVStatisticsRequestObject struct {
+	Params GetAdminUsageCVStatisticsParams
 }
 
 type GetAdminUsageCVStatisticsResponseObject interface {
@@ -8421,6 +8547,20 @@ func (response GetAdminUsageCVStatistics200JSONResponse) VisitGetAdminUsageCVSta
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUsageCVStatistics400JSONResponse struct{ InvalidRangeJSONResponse }
+
+func (response GetAdminUsageCVStatistics400JSONResponse) VisitGetAdminUsageCVStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRangeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -15003,7 +15143,7 @@ type StrictServerInterface interface {
 	// RerunAdminSource Start collection for one configured, enabled source now. The source must be in the active settings set; the wait since that source's last re-run must be over (`admin.source_rerun_cooldown_hours`); and the source must not be running. Starts the one ingest function asynchronously and returns at once; the run begins within the hour at most. Writes admin_audit (`source.rerun`) only for a re-run that started. Refused while the service is paused, because a pause stops collection.
 	// (POST /v1/admin/sources/{source}/rerun)
 	RerunAdminSource(ctx context.Context, request RerunAdminSourceRequestObject) (RerunAdminSourceResponseObject, error)
-	// GetAdminUsageCVStatistics Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
+	// GetAdminUsageCVStatistics Job results over 7, 30 or 90 days, and the range before, of the people who consented to CV statistics (F15): the funnel, tailored against untailored, skills, and role by seniority. Counts of people under the minimum are `{lt: k}`, rows under it are left out, and every privacy rule of `CVStatistics` applies. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused.
 	// (GET /v1/admin/usage/cv-statistics)
 	GetAdminUsageCVStatistics(ctx context.Context, request GetAdminUsageCVStatisticsRequestObject) (GetAdminUsageCVStatisticsResponseObject, error)
 	// GetAdminUsageOperations Operations figures per day over 7, 30 or 90 days, each with its change against the previous range (F15). Totals only. Admins only; every call writes admin_audit (`usage.view`) before any figure is read, and a failed audit is a 500. It stays open while the service is paused.
@@ -15786,8 +15926,10 @@ func (sh *strictHandler) RerunAdminSource(w http.ResponseWriter, r *http.Request
 }
 
 // GetAdminUsageCVStatistics operation middleware
-func (sh *strictHandler) GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request, params GetAdminUsageCVStatisticsParams) {
 	var request GetAdminUsageCVStatisticsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetAdminUsageCVStatistics(ctx, request.(GetAdminUsageCVStatisticsRequestObject))

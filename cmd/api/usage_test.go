@@ -94,11 +94,11 @@ func TestRun_UsageCountsAndServesTheTabs(t *testing.T) {
 	}
 
 	// CV statistics (F15) is wired from the active settings: the sample sets a consent text version.
-	if got := get(t, port, "/v1/admin/usage/cv-statistics", "dev-admin"); got != http.StatusOK {
+	if got := get(t, port, "/v1/admin/usage/cv-statistics?days=30", "dev-admin"); got != http.StatusOK {
 		t.Errorf("GET cv-statistics as an admin = %d, want 200", got)
 	}
 
-	if got := get(t, port, "/v1/admin/usage/cv-statistics", "dev-user"); got != http.StatusForbidden {
+	if got := get(t, port, "/v1/admin/usage/cv-statistics?days=30", "dev-user"); got != http.StatusForbidden {
 		t.Errorf("GET cv-statistics as a user = %d, want 403", got)
 	}
 

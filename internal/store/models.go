@@ -518,6 +518,8 @@ type UserJob struct {
 	Status        pgtype.Text        `db:"status" json:"status"`
 	DiscardReason pgtype.Text        `db:"discard_reason" json:"discard_reason"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	// When the job first reached applied, interview or offer; set once, never changed. NULL for jobs tracked before this column existed (no backfill, v1-60). Product data, not consent-scoped; deleted with the row.
+	AppliedAt pgtype.Timestamptz `db:"applied_at" json:"applied_at"`
 }
 
 type UserPref struct {

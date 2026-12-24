@@ -32,7 +32,7 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 | Perfil: roles buscados, seniority, años de experiencia, habilidades, idiomas, país, modalidades, tipos de contratación, salario mínimo y preferencias | Filtrar y ordenar ofertas para ti y (solo si lo autorizas) estadísticas agregadas | Ejecución del servicio; tu consentimiento para las estadísticas agregadas |
 | Contenido del CV sin datos personales: cargos, empresas, industrias, duraciones, años de inicio, descripción de tu trabajo, estudios, certificaciones | Crear tu perfil, adaptar tu CV a una oferta y (solo si lo autorizas) estadísticas agregadas | Tu consentimiento |
 | Tu archivo de CV, mientras se lee (ejecución mensual con IA) | Extraer tu perfil y el contenido del CV; luego se descarta | Tu consentimiento |
-| Estado de las ofertas (guardada, postulé, entrevista, oferta, descartada y motivo) | Que tu lista y tu historial funcionen | Ejecución del servicio |
+| Estado de las ofertas (guardada, postulé, entrevista, oferta, descartada y motivo) y la fecha en que marcaste por primera vez una oferta como postulada | Que tu lista y tu historial funcionen | Ejecución del servicio |
 | Ofertas que agregas tú (enlace, empresa, título y notas) | Mostrarlas en tu lista; solo tú las ves | Ejecución del servicio |
 | Reportes de ofertas erróneas | Corregir datos | Interés legítimo en la calidad del servicio |
 | Reseña del servicio (estrellas de 1 a 5 y comentario opcional), si decides dejarla | Mejorar el servicio; solo la ve el equipo de administración | Interés legítimo |
@@ -47,7 +47,7 @@ Un administrador puede abrir tu perfil para ayudarte con una solicitud de soport
 **Por favor, no incluyas datos sensibles en tu CV** (salud, religión, opiniones políticas, origen étnico, vida sexual, números de identificación, foto). No los necesitamos ni los guardamos, pero el proveedor de IA los verá mientras lee el archivo.
 
 ### Opcional: estadísticas de CV
-Si lo activas, el contenido de tu CV, los roles buscados, el seniority y las habilidades de tu perfil, y los resultados de tus postulaciones (postulé, entrevista, oferta), sin datos personales, se usan para **estadísticas agregadas**, por ejemplo qué habilidades consiguen entrevistas o si los CV adaptados funcionan mejor. Solo se muestran resultados de grupos de al menos 20 personas. Viene desactivado, el servicio funciona completo sin él y puedes desactivarlo cuando quieras.
+Si lo activas, el contenido de tu CV, los roles buscados, el seniority y las habilidades de tu perfil, y los resultados de tus postulaciones (postulé, entrevista, oferta) con la fecha en que marcaste cada oferta como postulada por primera vez, sin datos personales, se usan para **estadísticas agregadas**, por ejemplo qué habilidades consiguen entrevistas o si los CV adaptados funcionan mejor. Solo se muestran resultados de grupos de al menos 20 personas. Viene desactivado, el servicio funciona completo sin él y puedes desactivarlo cuando quieras.
 
 ## 4. Cómo funciona el ranking (perfilamiento)
 

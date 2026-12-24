@@ -9,6 +9,7 @@ import type { Locale } from "@/i18n/locales";
 import { sourceName } from "../admin-table";
 import { per100, type SortDirection, sortSourceValue, type SourceSortKey, type UsageProduct } from "./usage-model";
 import { CardHead, CellValue, NOTE, UsageCard } from "./usage-parts";
+import { SortButton } from "./usage-sort";
 import { DataTable, Td, Th } from "./usage-table";
 
 /** Source value: open, saved and applied jobs per source, sortable (default: applied per 100 open, high to low). */
@@ -23,50 +24,9 @@ const COLUMNS: readonly {
   { key: "per100", label: "per100", width: "22%" },
 ];
 
-const ARROWS = {
-  none: "M8 9l4-4 4 4M8 15l4 4 4-4",
-  desc: "M12 5v14M6 13l6 6 6-6",
-  asc: "M12 19V5M6 11l6-6 6 6",
-} as const;
-
-function SortButton({
-  locale,
-  label,
-  active,
-  onSort,
-}: {
-  readonly locale: Locale;
-  readonly label: string;
-  readonly active: SortDirection | null;
-  readonly onSort: () => void;
-}): ReactElement {
+function sortName(locale: Locale, label: string, active: SortDirection | null): string {
   const sortedKey = active === "desc" ? "usage.product.sourceValue.sortedDesc" : "usage.product.sourceValue.sortedAsc";
-  const key = active ? sortedKey : "usage.product.sourceValue.sortBy";
-  const name = t(locale, "admin", key, { column: label });
-  return (
-    <button
-      type="button"
-      aria-label={name}
-      onClick={onSort}
-      className={`relative inline-flex min-h-8 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] text-[12px] font-semibold after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] ${active ? "text-text" : "text-muted"}`}
-    >
-      {label}
-      <svg
-        aria-hidden="true"
-        width="12"
-        height="12"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={active ? 2.6 : 2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={active ? "" : "opacity-50"}
-      >
-        <path d={ARROWS[active ?? "none"]} />
-      </svg>
-    </button>
-  );
+  return t(locale, "admin", active ? sortedKey : "usage.product.sourceValue.sortBy", { column: label });
 }
 
 export function SourceValueCard({
@@ -98,6 +58,7 @@ export function SourceValueCard({
           </Th>,
           ...COLUMNS.map((c) => {
             const active = sort.key === c.key ? sort.direction : null;
+            const label = t(locale, "admin", `usage.product.sourceValue.${c.label}`);
             return (
               <Th
                 key={c.key}
@@ -106,8 +67,8 @@ export function SourceValueCard({
                 {...(active ? { sort: active === "desc" ? "descending" : "ascending" } : {})}
               >
                 <SortButton
-                  locale={locale}
-                  label={t(locale, "admin", `usage.product.sourceValue.${c.label}`)}
+                  label={label}
+                  name={sortName(locale, label, active)}
                   active={active}
                   onSort={() => {
                     pick(c.key);

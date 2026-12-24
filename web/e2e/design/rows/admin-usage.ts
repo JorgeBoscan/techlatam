@@ -9,10 +9,12 @@ import {
 } from "../lib/admin";
 import type { ScreenRow, ScreenState } from "../lib/rows";
 
-// docs/design/pages/AdminUsage.dc.html: three tabs (Operations, Traffic, Product), a range of 7, 30 or 90 days, and the
-// states the source draws (loading, error, empty, warnings). The reference shots are the 7-day Operations tab. States no
+// docs/design/pages/AdminUsage.dc.html: four tabs (Operations, Traffic, Product, CV statistics), a range of 7, 30 or 90
+// days, and the states the source draws (loading, error, empty, warnings; the CV tab's not-enough card). The reference shots are the 7-day Operations tab. States no
 // render draws are built from the same tokens: spend with no AWS figure, every people count under k, the Overview with
-// its weekly figures under k. The stand-in API picks the state (`sessionStorage.tl.mockAdminUsage`).
+// its weekly figures under k, and the CV tab with fewer than k applicants, a dominated row and paired rows. The stand-in API picks the state (`sessionStorage.tl.mockAdminUsage`).
+const CV: UsageTab = "CV statistics";
+
 const state = (
   name: string,
   options: { variant?: UsageVariant; tab?: UsageTab; range?: UsageRangeDays } = {},
@@ -48,6 +50,16 @@ const row: ScreenRow = {
     state("product-90", { tab: "Product", range: 90 }),
     state("product-small", { tab: "Product", variant: "small" }),
     state("product-empty", { tab: "Product", variant: "empty" }),
+    state("cv-range7", { tab: CV }),
+    state("cv-data", { tab: CV, range: 30 }),
+    state("cv-90", { tab: CV, range: 90 }),
+    state("cv-loading", { tab: CV, variant: "loading" }),
+    state("cv-error", { tab: CV, variant: "error" }),
+    state("cv-few", { tab: CV, variant: "few" }),
+    state("cv-empty", { tab: CV, variant: "empty" }),
+    state("cv-applicants-under-k", { tab: CV, variant: "applicantsUnderK" }),
+    state("cv-dominated", { tab: CV, variant: "dominated", range: 30 }),
+    state("cv-paired", { tab: CV, variant: "paired", range: 30 }),
     {
       name: "overview-hidden-weekly",
       prepare: async (page: Page): Promise<void> => {

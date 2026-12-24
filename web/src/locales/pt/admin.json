@@ -524,7 +524,8 @@
       "label": "Uso",
       "ops": "Operação",
       "traffic": "Tráfego",
-      "product": "Produto"
+      "product": "Produto",
+      "cv": "Estatísticas de CV"
     },
     "loading": "Carregando os números…",
     "error": {
@@ -774,6 +775,73 @@
         "sortedAsc": "{column}, do menor para o maior",
         "sortBy": "Ordenar por {column}"
       }
+    },
+    "cv": {
+      "headerRest": "pessoas aceitaram as estatísticas de CV · última atualização {date} · vagas candidatadas nos últimos {days} dias",
+      "notEnough": {
+        "title": "Ainda não há pessoas suficientes",
+        "body": "pessoas aceitaram as estatísticas de CV. Os números aparecem quando pelo menos {k} aceitarem, para que ninguém seja identificado."
+      },
+      "note": {
+        "lead": "Só totais de grupo.",
+        "body": "Vêm dos CVs e dos resultados das vagas de quem aceitou o consentimento separado de “estatísticas de CV”. Sem dados pessoais. Todo grupo com menos de {k} pessoas mostra “menos de {k}”."
+      },
+      "tiles": {
+        "people": "Pessoas que aceitaram",
+        "peopleNote": "de {users} usuários cadastrados",
+        "applied": "Vagas candidatadas",
+        "appliedNote": "marcadas como “candidatada” neste período",
+        "interview": "Taxa de entrevistas",
+        "interviewNote": "candidatura → entrevista",
+        "offer": "Taxa de ofertas",
+        "offerNote": "candidatura → oferta"
+      },
+      "cols": {
+        "cv": "CV",
+        "skill": "Habilidade",
+        "role": "Função e senioridade",
+        "people": "Pessoas",
+        "applied": "Candidaturas",
+        "interview": "Taxa de entrevistas",
+        "offer": "Taxa de ofertas",
+        "vsAverage": "vs média"
+      },
+      "results": {
+        "title": "Resultados das candidaturas",
+        "subtitle": "os status que as pessoas definem nas vagas a que se candidataram",
+        "applied": "Candidaturas",
+        "interview": "Entrevista",
+        "offer": "Oferta",
+        "ofApplied": "{pct} das candidaturas"
+      },
+      "tailored": {
+        "title": "CVs adaptados e não adaptados",
+        "subtitle": "um CV conta como adaptado quando foi adaptado para aquela vaga",
+        "tailored": "Adaptado",
+        "untailored": "Não adaptado",
+        "tailoredRow": "Adaptado com a techlatam",
+        "notTailoredRow": "Não adaptado"
+      },
+      "skills": {
+        "title": "Habilidades que levam a entrevistas",
+        "subtitle": "pessoas cujo CV lista a habilidade · ordenado pela taxa de entrevistas",
+        "vsTitle": "Taxa de entrevistas menos a taxa geral de entrevistas, em pontos"
+      },
+      "roles": {
+        "title": "Resultados por função e senioridade",
+        "subtitle": "família de função e senioridade do perfil de cada pessoa",
+        "level": " · {level}"
+      },
+      "sort": {
+        "by": "Ordenar por {column}",
+        "desc": "{column}, do maior para o menor",
+        "asc": "{column}, do menor para o maior"
+      },
+      "hiddenReason": {
+        "dominated": "Oculto: uma só pessoa responde por quase todas as candidaturas deste grupo",
+        "paired": "Oculto para que um grupo menor não possa ser deduzido a partir dos outros números"
+      },
+      "footer": "Grupos com menos de {k} pessoas ficam ocultos, para que ninguém seja identificado a partir do seu CV."
     }
   }
 }

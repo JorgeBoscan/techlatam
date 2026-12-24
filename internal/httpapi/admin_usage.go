@@ -73,7 +73,9 @@ func (s *Server) serveUsage(
 // GetAdminUsageCVStatistics serves the CV statistics figures (F15). The route sits under /v1/admin/, so AdminGuard has
 // already let only an admin session through. The service audits the view first and a failed audit is a 500 without a
 // figure.
-func (s *Server) GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetAdminUsageCVStatistics(
+	w http.ResponseWriter, r *http.Request, p GetAdminUsageCVStatisticsParams,
+) {
 	if s.cvstats == nil {
 		notImplemented(w)
 
@@ -82,15 +84,17 @@ func (s *Server) GetAdminUsageCVStatistics(w http.ResponseWriter, r *http.Reques
 
 	id, _ := auth.FromContext(r.Context())
 
-	body, err := s.cvstats.Report(r.Context(), id.UserID)
-	if err != nil {
+	body, err := s.cvstats.Report(r.Context(), id.UserID, daysOf(p.Days))
+
+	switch {
+	case errors.Is(err, usage.ErrInvalidRange):
+		writeError(w, http.StatusBadRequest, "invalid_range", "days must be 7, 30 or 90.")
+	case err != nil:
 		slog.ErrorContext(r.Context(), "admin cv statistics failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
-
-		return
+	default:
+		writeJSON(w, body)
 	}
-
-	writeJSON(w, body)
 }
 
 // daysOf is the asked range, 0 (refused by the service as an invalid range) when the parameter is missing.

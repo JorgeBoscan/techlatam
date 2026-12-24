@@ -524,7 +524,8 @@
       "label": "Usage",
       "ops": "Operations",
       "traffic": "Traffic",
-      "product": "Product"
+      "product": "Product",
+      "cv": "CV statistics"
     },
     "loading": "Loading figures…",
     "error": {
@@ -774,6 +775,73 @@
         "sortedAsc": "{column}, sorted low to high",
         "sortBy": "Sort by {column}"
       }
+    },
+    "cv": {
+      "headerRest": "people have agreed to CV statistics · last update {date} · jobs applied to in the last {days} days",
+      "notEnough": {
+        "title": "Not enough people yet",
+        "body": "people have agreed to CV statistics. Figures show once at least {k} have, so no one can be singled out."
+      },
+      "note": {
+        "lead": "Group totals only.",
+        "body": "From the CVs and job results of people who agreed to the separate “CV statistics” consent. No personal details. Any group under {k} people shows “fewer than {k}”."
+      },
+      "tiles": {
+        "people": "People who agreed",
+        "peopleNote": "of {users} signed-up users",
+        "applied": "Jobs applied to",
+        "appliedNote": "marked “applied” in this range",
+        "interview": "Interview rate",
+        "interviewNote": "applied → interview",
+        "offer": "Offer rate",
+        "offerNote": "applied → offer"
+      },
+      "cols": {
+        "cv": "CV",
+        "skill": "Skill",
+        "role": "Role and seniority",
+        "people": "People",
+        "applied": "Applied",
+        "interview": "Interview rate",
+        "offer": "Offer rate",
+        "vsAverage": "vs average"
+      },
+      "results": {
+        "title": "Job results",
+        "subtitle": "the statuses people set on jobs they applied to",
+        "applied": "Applied",
+        "interview": "Interview",
+        "offer": "Offer",
+        "ofApplied": "{pct} of applied"
+      },
+      "tailored": {
+        "title": "Tailored vs untailored CVs",
+        "subtitle": "a CV counts as tailored when it was tailored for that job",
+        "tailored": "Tailored",
+        "untailored": "Untailored",
+        "tailoredRow": "Tailored with techlatam",
+        "notTailoredRow": "Not tailored"
+      },
+      "skills": {
+        "title": "Skills that get interviews",
+        "subtitle": "people whose CV lists the skill · sorted by interview rate",
+        "vsTitle": "Interview rate minus the overall interview rate, in points"
+      },
+      "roles": {
+        "title": "Results by role and seniority",
+        "subtitle": "role family and seniority from each person’s profile",
+        "level": " · {level}"
+      },
+      "sort": {
+        "by": "Sort by {column}",
+        "desc": "{column}, sorted high to low",
+        "asc": "{column}, sorted low to high"
+      },
+      "hiddenReason": {
+        "dominated": "Hidden: one person makes up most of this group’s applications",
+        "paired": "Hidden so a smaller group can’t be worked out from the other figures"
+      },
+      "footer": "Groups under {k} people are hidden, so no one can be singled out from their CV."
     }
   }
 }

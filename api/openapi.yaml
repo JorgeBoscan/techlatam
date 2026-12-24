@@ -212,40 +212,72 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        Interview and offer rates over the people who consented to CV statistics, computed on request. Groups count
-        people who applied, interviewed or got an offer. A count under `min_group` is `{lt: min_group}` and has no rates.
-      required: [generated_at, min_group, consenting_users, applicants, by_skill, by_role_family, by_seniority, tailored, not_tailored]
+        Job results of the people who consented to CV statistics, over a range of 7, 30 or 90 days ending now and the
+        range before it (F15). Applications count in the window of the time their status first became applied, interview
+        or offer, whatever the status is now; rates are per application. A count of people is `{lt: min_group}` when it is
+        under `min_group`. The applicants are never sent. A window's job figures are shown only when at least `min_group`
+        people applied in it and no one person makes up more than the configured share (at most 50 %) of its applications.
+        Otherwise the counts are `{lt: min_group}` and the rates are absent.
+      required: [generated_at, days, min_group, consenting_users, users, current, previous, tailored, not_tailored,
+                 by_skill, by_role_seniority]
       properties:
         generated_at: { type: string, format: date-time }
+        days: { type: integer, enum: [7, 30, 90] }
         min_group: { type: integer, minimum: 20 }
         consenting_users: { $ref: '#/components/schemas/UsageCohortCell' }
-        applicants: { $ref: '#/components/schemas/UsageCohortCell' }
+        previous_consenting_users:
+          description: >-
+            The consenting people at the start of the range. `{lt: min_group}` also when it differs from
+            `consenting_users` by 1 to `min_group` - 1.
+          allOf:
+            - $ref: '#/components/schemas/UsageCohortCell'
+        users: { type: integer, minimum: 0, description: 'Signed-up accounts now, an exact stock; admin and test accounts are left out.' }
+        current: { $ref: '#/components/schemas/CVStatisticsJobs' }
+        previous: { $ref: '#/components/schemas/CVStatisticsJobs' }
+        tailored: { $ref: '#/components/schemas/CVStatisticsRow' }
+        not_tailored: { $ref: '#/components/schemas/CVStatisticsRow' }
         by_skill:
           type: array
           maxItems: 1000
-          description: Only groups of at least `min_group` people; a smaller skill group is left out.
-          items: { $ref: '#/components/schemas/CVStatisticsGroup' }
-        by_role_family:
+          description: Only skills of at least `min_group` people. A row where one person makes up too much has no job figures.
+          items: { $ref: '#/components/schemas/CVStatisticsRow' }
+        by_role_seniority:
           type: array
           maxItems: 1000
-          description: Only groups of at least `min_group` people; a smaller role family is left out.
-          items: { $ref: '#/components/schemas/CVStatisticsGroup' }
-        by_seniority:
-          type: array
-          maxItems: 1000
-          description: Only groups of at least `min_group` people; a smaller seniority is left out.
-          items: { $ref: '#/components/schemas/CVStatisticsGroup' }
-        tailored: { $ref: '#/components/schemas/CVStatisticsGroup' }
-        not_tailored: { $ref: '#/components/schemas/CVStatisticsGroup' }
-    CVStatisticsGroup:
+          description: >-
+            Key `family|level`. Only rows of at least `min_group` people, and the smallest rows are also left out while 1 to
+            `min_group` - 1 applicants are in no listed row.
+          items: { $ref: '#/components/schemas/CVStatisticsRow' }
+    CVStatisticsJobs:
       type: object
       additionalProperties: false
-      required: [key, people]
+      description: One window's job figures; hidden as a whole as described on `CVStatistics`.
+      required: [applied, interview, offer]
       properties:
-        key: { type: string, maxLength: 100 }
+        applied: { $ref: '#/components/schemas/UsageCohortCell' }
+        interview: { $ref: '#/components/schemas/UsageCohortCell' }
+        offer: { $ref: '#/components/schemas/UsageCohortCell' }
+        interview_rate: { type: number, minimum: 0, maximum: 1, description: 'Interviews per application; absent when hidden.' }
+        offer_rate: { type: number, minimum: 0, maximum: 1, description: 'Offers per application; absent when hidden.' }
+    CVStatisticsRow:
+      type: object
+      additionalProperties: false
+      required: [key, people, applied]
+      properties:
+        key: { type: string, maxLength: 200 }
         people: { $ref: '#/components/schemas/UsageCohortCell' }
-        interview_rate: { type: number, minimum: 0, maximum: 1, description: 'Absent when people is {lt: k}.' }
-        offer_rate: { type: number, minimum: 0, maximum: 1, description: 'Absent when people is {lt: k}.' }
+        applied: { $ref: '#/components/schemas/UsageCohortCell' }
+        interview_rate: { type: number, minimum: 0, maximum: 1, description: 'Absent when the row''s job figures are hidden.' }
+        offer_rate: { type: number, minimum: 0, maximum: 1, description: 'Absent when the row''s job figures are hidden, and on skill rows.' }
+        hidden_reason:
+          type: string
+          enum: [dominated, paired]
+          description: >-
+            Present only when `people` is shown and the job figures are not: `dominated` when one person makes up too much
+            of the row, `paired` when its figures are hidden so that another hidden figure cannot be derived (the other
+            tailored row's, or the applicants a pair of rows leave, in any table: outside one row, in neither of two rows
+            that share no one, or in the bigger of two nested rows only; for role rows also outside every role row
+            showing its figures).
     UsageScreen:
       type: string
       description: The signed-in screens counted by `POST /v1/usage/screen`.
@@ -3939,17 +3971,20 @@ paths:
       tags: [admin]
       operationId: getAdminUsageCVStatistics
       summary: >-
-        Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented
-        to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and
-        the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is
-        read. It stays open while the service is paused.
+        Job results over 7, 30 or 90 days, and the range before, of the people who consented to CV statistics (F15): the
+        funnel, tailored against untailored, skills, and role by seniority. Counts of people under the minimum are
+        `{lt: k}`, rows under it are left out, and every privacy rule of `CVStatistics` applies. Admins only; audited
+        (`usage.view`) before any figure is read. It stays open while the service is paused.
       security: [{ cognitoSession: [] }]   # personalToken deliberately absent
+      parameters:
+        - $ref: '#/components/parameters/UsageDays'
       responses:
         '200':
           description: The CV statistics.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CVStatistics' }
+        '400': { $ref: '#/components/responses/InvalidRange' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }

@@ -43,6 +43,10 @@ const defaultMinGroup = 5
 // MinCVStatisticsGroup is the floor of cv_statistics_min_group: a file can raise the threshold, never lower it.
 const MinCVStatisticsGroup = 20
 
+// MaxCVStatisticsPersonShare is the ceiling of cv_statistics_max_person_share, in percent, and its default: a file can
+// tighten the share, never loosen it.
+const MaxCVStatisticsPersonShare = 50
+
 // Layer says where a value came from. The strings are the spec's wording and
 // are stored in skip_reason.layer.
 type Layer string
@@ -234,6 +238,9 @@ type Global struct {
 	CVStatisticsConsentTextVersion string `yaml:"cv_statistics_consent_text_version"`
 	// CVStatisticsMinGroup is the fewest people a CV statistics group may show; read it through CVStatisticsMinGroup.
 	CVStatisticsMinGroup int `yaml:"cv_statistics_min_group"`
+	// CVStatisticsMaxPersonShare is the most one person may make up of a group's applications, in percent; read it
+	// through CVStatisticsMaxPersonShare.
+	CVStatisticsMaxPersonShare int `yaml:"cv_statistics_max_person_share"`
 }
 
 // Rate is a job site's request budget: Requests per Per.
@@ -474,6 +481,17 @@ func (s *Set) CVStatisticsConsentTextVersion() string { return s.Global.CVStatis
 // CVStatisticsMinGroup is the fewest people a CV statistics group may show: cv_statistics_min_group, never below 20.
 func (s *Set) CVStatisticsMinGroup() int {
 	return max(s.Global.CVStatisticsMinGroup, MinCVStatisticsGroup)
+}
+
+// CVStatisticsMaxPersonShare is the most one person may make up of a group's applications before its job figures are
+// hidden, in percent: cv_statistics_max_person_share, 50 when absent, and never above 50 or below 1.
+func (s *Set) CVStatisticsMaxPersonShare() int {
+	share := s.Global.CVStatisticsMaxPersonShare
+	if share == 0 {
+		return MaxCVStatisticsPersonShare
+	}
+
+	return min(max(share, 1), MaxCVStatisticsPersonShare)
 }
 
 // Checklist returns the apply steps in a language (en, es or pt); a missing translation or any other language

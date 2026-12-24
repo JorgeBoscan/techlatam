@@ -20,7 +20,7 @@ import (
 
 const (
 	cvStatsPath  = "/v1/cv-statistics/consent"
-	cvStatsAdmin = "/v1/admin/usage/cv-statistics"
+	cvStatsAdmin = "/v1/admin/usage/cv-statistics?days=30"
 	cvStatsText  = "2026-12-stats-1"
 )
 
@@ -52,18 +52,20 @@ func (a *auditFailingStore) CreateAdminAuditEntry(
 	return a.Queries.CreateAdminAuditEntry(ctx, arg)
 }
 
-func (a *auditFailingStore) CVStatisticsConsentingUsers(ctx context.Context, excluded []string) (int64, error) {
+func (a *auditFailingStore) CVStatisticsConsentingAt(
+	ctx context.Context, arg store.CVStatisticsConsentingAtParams,
+) (int64, error) {
 	a.reads++
 
-	return a.Queries.CVStatisticsConsentingUsers(ctx, excluded)
+	return a.Queries.CVStatisticsConsentingAt(ctx, arg)
 }
 
-func (a *auditFailingStore) CVStatisticsGroups(
-	ctx context.Context, arg store.CVStatisticsGroupsParams,
-) ([]store.CVStatisticsGroupsRow, error) {
+func (a *auditFailingStore) CVStatisticsApplications(
+	ctx context.Context, arg store.CVStatisticsApplicationsParams,
+) ([]store.CVStatisticsApplicationsRow, error) {
 	a.reads++
 
-	return a.Queries.CVStatisticsGroups(ctx, arg)
+	return a.Queries.CVStatisticsApplications(ctx, arg)
 }
 
 func newCVStatsRig(t *testing.T) *cvStatsRig {
@@ -77,10 +79,11 @@ func newCVStatsRig(t *testing.T) *cvStatsRig {
 	r := &cvStatsRig{pool: pool, rec: &auditFailingStore{Queries: queries(pool)}, version: cvStatsText}
 
 	svc, err := cvstats.New(cvstats.Config{
-		Store:    r.rec,
-		Version:  func(context.Context) string { return r.version },
-		Excluded: func(context.Context) ([]string, error) { return []string{auth.DevAdminEmail}, nil },
-		MinGroup: func(context.Context) int { return 20 },
+		Store:          r.rec,
+		Version:        func(context.Context) string { return r.version },
+		Excluded:       func(context.Context) ([]string, error) { return []string{auth.DevAdminEmail}, nil },
+		MinGroup:       func(context.Context) int { return 20 },
+		MaxPersonShare: func(context.Context) int { return 50 },
 		Vocabulary: func(context.Context) ([]string, []string, error) {
 			return []string{"data", "design"}, []string{"junior", "senior"}, nil
 		},
@@ -309,8 +312,8 @@ func TestAdminCVStatistics_RefusesEveryoneButAnAdminSession(t *testing.T) {
 	}
 }
 
-// The admin body is the contract's: its keys are exactly the schema's, the cut cells are {lt: 20}, and the lists are
-// arrays.
+// The admin body is the contract's: its keys are exactly the schema's, the cut cells are {lt: 20}, the lists are
+// arrays, and the old applicants and role lists are gone.
 func TestAdminCVStatistics_BodyMatchesTheContract(t *testing.T) {
 	r := newCVStatsRig(t)
 
@@ -325,21 +328,54 @@ func TestAdminCVStatistics_BodyMatchesTheContract(t *testing.T) {
 	}
 
 	for _, k := range []string{
-		"generated_at", "min_group", "consenting_users", "applicants", "by_skill", "by_role_family", "by_seniority",
-		"tailored", "not_tailored",
+		"generated_at", "days", "min_group", "consenting_users", "previous_consenting_users", "users", "current",
+		"previous", "tailored", "not_tailored", "by_skill", "by_role_seniority",
 	} {
 		if _, ok := got[k]; !ok {
 			t.Errorf("the body lacks %q: %s", k, rec.Body)
 		}
 	}
 
-	if len(got) != 9 || string(got["consenting_users"]) != `{"lt":20}` || string(got["by_skill"]) != "[]" ||
-		!strings.Contains(string(got["tailored"]), `"people":{"lt":20}`) || string(got["min_group"]) != "20" {
+	for _, k := range []string{"applicants", "by_role_family", "by_seniority"} {
+		if _, ok := got[k]; ok {
+			t.Errorf("the body still has %q: %s", k, rec.Body)
+		}
+	}
+
+	if len(got) != 12 || string(got["consenting_users"]) != `{"lt":20}` || string(got["by_skill"]) != "[]" ||
+		!strings.Contains(string(got["tailored"]), `"people":{"lt":20}`) || string(got["days"]) != "30" ||
+		string(got["current"]) != `{"applied":{"lt":20},"interview":{"lt":20},"offer":{"lt":20}}` {
 		t.Errorf("unexpected body: %s", rec.Body)
 	}
 
+	validateContract(t, "CVStatistics", rec.Body.Bytes())
+
 	if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
 		t.Errorf("Content-Type = %q", got)
+	}
+}
+
+// days is the usage routes' range: 7, 30 or 90, and anything else (or nothing) is a 400 invalid_range that audits and
+// reads nothing.
+func TestAdminCVStatistics_RangeIsChecked(t *testing.T) {
+	r := newCVStatsRig(t)
+
+	for _, q := range []string{"", "?days=", "?days=0", "?days=14", "?days=91", "?days=abc"} {
+		rec := send(r.session, "GET", "/v1/admin/usage/cv-statistics"+q, "dev-admin", "")
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%q = %d %s, want 400", q, rec.Code, rec.Body)
+		}
+	}
+
+	if n, reads := r.auditRows(t), r.rec.reads; n != 0 || reads != 0 {
+		t.Errorf("refused ranges wrote %d audit rows and read %d times, want 0 and 0", n, reads)
+	}
+
+	for _, days := range []string{"7", "30", "90"} {
+		rec := send(r.session, "GET", "/v1/admin/usage/cv-statistics?days="+days, "dev-admin", "")
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"days":`+days+",") {
+			t.Errorf("days=%s = %d %s, want 200 for that range", days, rec.Code, rec.Body)
+		}
 	}
 }
 
@@ -401,7 +437,8 @@ func (r *cvStatsRig) addConsentingApplicants(t *testing.T, n int, status string)
 			 VALUES (gen_random_uuid(), $1, 'cv_statistics', true, 'v')`,
 			`INSERT INTO profiles (user_id, cv_json, prefs_json, schema_version)
 			 VALUES ($1, '{"skills":[{"name":"Go"}],"role_families":["Data"],"seniority":"senior"}', '{}', 'x')`,
-			"INSERT INTO user_jobs (user_id, job_id, status) VALUES ($1, '" + job.String() + "', '" + status + "')",
+			"INSERT INTO user_jobs (user_id, job_id, status, applied_at) " +
+				"VALUES ($1, '" + job.String() + "', '" + status + "', now() - interval '1 day')",
 		}
 
 		for j, q := range steps {
@@ -428,14 +465,14 @@ func TestAdminCVStatistics_PopulatedBodyMatchesTheContract(t *testing.T) {
 	}
 
 	var got struct {
-		BySkill      []struct{ Key string } `json:"by_skill"`
-		ByRoleFamily []struct{ Key string } `json:"by_role_family"`
+		BySkill         []struct{ Key string } `json:"by_skill"`
+		ByRoleSeniority []struct{ Key string } `json:"by_role_seniority"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
 
-	if len(got.BySkill) != 1 || len(got.ByRoleFamily) != 1 || got.ByRoleFamily[0].Key != "data" {
+	if len(got.BySkill) != 1 || len(got.ByRoleSeniority) != 1 || got.ByRoleSeniority[0].Key != "data|senior" {
 		t.Errorf("the populated case has no groups at k: %s", rec.Body)
 	}
 

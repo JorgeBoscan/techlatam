@@ -17,7 +17,7 @@ techlatam collects open jobs at tech companies (all roles: engineering, product,
 How well the rules read a fixed set of invented jobs, release by release. The same numbers are on the website at [/en/quality](https://techlatam.dev/en/quality). `make eval` writes this section and `evals/<version>.json`; `make eval-gate` fails a PR when a number gets worse than on `main` (tolerances in `evals/tolerances.yaml`).
 
 <!-- quality:start -->
-Release 2.2.0, change in points since 2.1.0. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
+Release 2.3.0, change in points since 2.2.0. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
 
 | Parser field | Accuracy | Unknown share |
 |---|---|---|

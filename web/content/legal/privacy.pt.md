@@ -32,7 +32,7 @@ Tratamos dados de acordo com a Lei nº 19.628 do Chile e seguimos o padrão da L
 | Perfil: cargos desejados, senioridade, anos de experiência, habilidades, idiomas, país, modalidades de trabalho, tipos de contratação, salário mínimo e preferências | Filtrar e ordenar vagas para você e (só se você permitir) estatísticas de grupo | Prestação do serviço; seu consentimento para as estatísticas de grupo |
 | Conteúdo do currículo sem dados pessoais: cargos, empresas, setores, durações, anos de início, descrições do seu trabalho, formação, certificações | Montar o seu perfil, adaptar o seu currículo a uma vaga e (só se você permitir) estatísticas de grupo | Seu consentimento |
 | O arquivo do seu currículo, enquanto é lido (análise mensal com IA) | Extrair o seu perfil e o conteúdo do currículo; depois é descartado | Seu consentimento |
-| Status das vagas (salva, candidatura enviada, entrevista, oferta, descartada e motivo) | Fazer a sua lista e o seu histórico funcionarem | Prestação do serviço |
+| Status das vagas (salva, candidatura enviada, entrevista, oferta, descartada e motivo) e a data em que você marcou uma vaga como candidatura enviada pela primeira vez | Fazer a sua lista e o seu histórico funcionarem | Prestação do serviço |
 | Vagas que você mesmo adiciona (link, empresa, cargo e notas) | Mostrá-las na sua lista; só você as vê | Prestação do serviço |
 | Denúncias de vagas incorretas | Corrigir os dados | Interesse legítimo na qualidade do serviço |
 | Avaliação do serviço (1 a 5 estrelas e um comentário opcional), se você deixar uma | Melhorar o serviço; só os administradores a veem | Interesse legítimo |
@@ -47,7 +47,7 @@ Um administrador pode abrir o seu perfil para ajudar com uma solicitação de su
 **Por favor, não inclua dados sensíveis no seu currículo** (saúde, religião, opiniões políticas, origem étnica, vida sexual, números de documentos, foto). Não precisamos deles e não os guardamos, mas o provedor de IA vai vê-los enquanto lê o arquivo.
 
 ### Opcional: estatísticas de currículo
-Se você ativar, o conteúdo do seu currículo, os cargos desejados, a senioridade e as habilidades do seu perfil, e os resultados das vagas (candidatura, entrevista, oferta), sem dados pessoais, são usados para **estatísticas de grupo**, por exemplo quais habilidades conseguem entrevistas ou se currículos adaptados têm melhor resultado. Os resultados só são mostrados para grupos de pelo menos 20 pessoas. Vem desativado, o serviço funciona por completo sem isso, e você pode desativar a qualquer momento.
+Se você ativar, o conteúdo do seu currículo, os cargos desejados, a senioridade e as habilidades do seu perfil, e os resultados das vagas (candidatura, entrevista, oferta) com a data em que você marcou cada vaga como candidatura enviada pela primeira vez, sem dados pessoais, são usados para **estatísticas de grupo**, por exemplo quais habilidades conseguem entrevistas ou se currículos adaptados têm melhor resultado. Os resultados só são mostrados para grupos de pelo menos 20 pessoas. Vem desativado, o serviço funciona por completo sem isso, e você pode desativar a qualquer momento.
 
 ## 4. Como funciona a ordenação (criação de perfil)
 

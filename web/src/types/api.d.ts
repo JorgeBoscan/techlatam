@@ -1002,7 +1002,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Interview and offer rates by skill, role family, seniority and tailored or not, over the people who consented to CV statistics (F15). Skill, role family and seniority groups under the minimum are left out; the totals and the tailored split under it are `{lt: k}` without rates. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused. */
+        /** Job results over 7, 30 or 90 days, and the range before, of the people who consented to CV statistics (F15): the funnel, tailored against untailored, skills, and role by seniority. Counts of people under the minimum are `{lt: k}`, rows under it are left out, and every privacy rule of `CVStatistics` applies. Admins only; audited (`usage.view`) before any figure is read. It stays open while the service is paused. */
         get: operations["getAdminUsageCVStatistics"];
         put?: never;
         post?: never;
@@ -1342,29 +1342,50 @@ export interface components {
         UsageCohortCell: number | {
             lt: number;
         };
-        /** @description Interview and offer rates over the people who consented to CV statistics, computed on request. Groups count people who applied, interviewed or got an offer. A count under `min_group` is `{lt: min_group}` and has no rates. */
+        /** @description Job results of the people who consented to CV statistics, over a range of 7, 30 or 90 days ending now and the range before it (F15). Applications count in the window of the time their status first became applied, interview or offer, whatever the status is now; rates are per application. A count of people is `{lt: min_group}` when it is under `min_group`. The applicants are never sent. A window's job figures are shown only when at least `min_group` people applied in it and no one person makes up more than the configured share (at most 50 %) of its applications. Otherwise the counts are `{lt: min_group}` and the rates are absent. */
         CVStatistics: {
             /** Format: date-time */
             generated_at: string;
+            /** @enum {integer} */
+            days: 7 | 30 | 90;
             min_group: number;
             consenting_users: components["schemas"]["UsageCohortCell"];
-            applicants: components["schemas"]["UsageCohortCell"];
-            /** @description Only groups of at least `min_group` people; a smaller skill group is left out. */
-            by_skill: components["schemas"]["CVStatisticsGroup"][];
-            /** @description Only groups of at least `min_group` people; a smaller role family is left out. */
-            by_role_family: components["schemas"]["CVStatisticsGroup"][];
-            /** @description Only groups of at least `min_group` people; a smaller seniority is left out. */
-            by_seniority: components["schemas"]["CVStatisticsGroup"][];
-            tailored: components["schemas"]["CVStatisticsGroup"];
-            not_tailored: components["schemas"]["CVStatisticsGroup"];
+            /** @description The consenting people at the start of the range. `{lt: min_group}` also when it differs from `consenting_users` by 1 to `min_group` - 1. */
+            previous_consenting_users?: components["schemas"]["UsageCohortCell"];
+            /** @description Signed-up accounts now, an exact stock; admin and test accounts are left out. */
+            users: number;
+            current: components["schemas"]["CVStatisticsJobs"];
+            previous: components["schemas"]["CVStatisticsJobs"];
+            tailored: components["schemas"]["CVStatisticsRow"];
+            not_tailored: components["schemas"]["CVStatisticsRow"];
+            /** @description Only skills of at least `min_group` people. A row where one person makes up too much has no job figures. */
+            by_skill: components["schemas"]["CVStatisticsRow"][];
+            /** @description Key `family|level`. Only rows of at least `min_group` people, and the smallest rows are also left out while 1 to `min_group` - 1 applicants are in no listed row. */
+            by_role_seniority: components["schemas"]["CVStatisticsRow"][];
         };
-        CVStatisticsGroup: {
+        /** @description One window's job figures; hidden as a whole as described on `CVStatistics`. */
+        CVStatisticsJobs: {
+            applied: components["schemas"]["UsageCohortCell"];
+            interview: components["schemas"]["UsageCohortCell"];
+            offer: components["schemas"]["UsageCohortCell"];
+            /** @description Interviews per application; absent when hidden. */
+            interview_rate?: number;
+            /** @description Offers per application; absent when hidden. */
+            offer_rate?: number;
+        };
+        CVStatisticsRow: {
             key: string;
             people: components["schemas"]["UsageCohortCell"];
-            /** @description Absent when people is {lt: k}. */
+            applied: components["schemas"]["UsageCohortCell"];
+            /** @description Absent when the row's job figures are hidden. */
             interview_rate?: number;
-            /** @description Absent when people is {lt: k}. */
+            /** @description Absent when the row's job figures are hidden, and on skill rows. */
             offer_rate?: number;
+            /**
+             * @description Present only when `people` is shown and the job figures are not: `dominated` when one person makes up too much of the row, `paired` when its figures are hidden so that another hidden figure cannot be derived (the other tailored row's, or the applicants a pair of rows leave, in any table: outside one row, in neither of two rows that share no one, or in the bigger of two nested rows only; for role rows also outside every role row showing its figures).
+             * @enum {string}
+             */
+            hidden_reason?: "dominated" | "paired";
         };
         /**
          * @description The signed-in screens counted by `POST /v1/usage/screen`.
@@ -4887,7 +4908,10 @@ export interface operations {
     };
     getAdminUsageCVStatistics: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The range in days ending today (UTC), 7, 30 or 90. A missing or other value is a 400 `invalid_range`. */
+                days?: components["parameters"]["UsageDays"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4903,6 +4927,7 @@ export interface operations {
                     "application/json": components["schemas"]["CVStatistics"];
                 };
             };
+            400: components["responses"]["InvalidRange"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequestsRetryAfter"];

@@ -1,4 +1,5 @@
 import { handleGetAdminMetrics } from "@/lib/api-mock/admin";
+import { cvStatisticsUsageFixture } from "@/lib/api-mock/cv-statistics";
 import { ApiError } from "@/lib/api-mock/errors";
 import {
   operationsFixture,
@@ -12,7 +13,8 @@ import type { components } from "@/types/api";
 
 /**
  * The e2e and design runs pick the Usage page's state through this sessionStorage key, written before the first load:
- * `alerts`, `noAws`, `empty` and `small` are the fixtures' shapes; `error` answers 500 and `loading` never answers.
+ * `alerts`, `noAws`, `empty` and `small` are the fixtures' shapes; `error` answers 500 and `loading` never answers. The
+ * CV statistics tab also answers `few`, `empty`, `applicantsUnderK`, `dominated` and `paired` (`api-mock/cv-statistics.ts`).
  */
 export const MOCK_ADMIN_USAGE_KEY = "tl.mockAdminUsage";
 
@@ -54,6 +56,7 @@ export const adminUsageRoutes: Record<string, (init: Init) => unknown> = {
   "GET /v1/admin/usage/operations": (init) => answer(init, operationsFixture),
   "GET /v1/admin/usage/traffic": (init) => answer(init, trafficFixture),
   "GET /v1/admin/usage/product": (init) => answer(init, productFixture),
+  "GET /v1/admin/usage/cv-statistics": (init) => answer(init, (days) => cvStatisticsUsageFixture(days, variantName())),
   // The Overview's answer goes through `withHiddenWeekly`, its one state that lives here.
   "GET /v1/admin/metrics": () => withHiddenWeekly(handleGetAdminMetrics()),
 };

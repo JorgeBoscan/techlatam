@@ -197,12 +197,15 @@ WITH m AS (
           OR (first_applied_at IS NULL AND $3::text IN ('applied', 'interview', 'offer'))
       )
 )
-INSERT INTO user_jobs (user_id, job_id, status, discard_reason, updated_at)
-VALUES ($1, $2, $3, $4, now())
+INSERT INTO user_jobs (user_id, job_id, status, discard_reason, updated_at, applied_at)
+VALUES ($1, $2, $3, $4, now(), CASE WHEN $3::text IN ('applied', 'interview', 'offer') THEN now() END)
 ON CONFLICT (user_id, job_id) DO UPDATE
 SET status = EXCLUDED.status,
     discard_reason = EXCLUDED.discard_reason,
-    updated_at = now()
+    updated_at = now(),
+    applied_at = COALESCE(
+        user_jobs.applied_at, CASE WHEN EXCLUDED.status IN ('applied', 'interview', 'offer') THEN now() END
+    )
 `
 
 type UpsertUserJobStatusParams struct {
@@ -215,7 +218,8 @@ type UpsertUserJobStatusParams struct {
 // UpsertUserJobStatus sets the user's application status for a job. It writes status, discard_reason and
 // updated_at only; a score column is never named here (spec C-003). The first time the status is saved or any later
 // step (saved, applied, interview, offer), or applied or later, the user's funnel milestone is stamped (v1-24); a later
-// discard never erases it.
+// discard never erases it. The row's applied_at is stamped the first time the status is applied, interview or offer
+// (insert or update) and then kept, so a later rejection never moves it (v1-60).
 func (q *Queries) UpsertUserJobStatus(ctx context.Context, arg UpsertUserJobStatusParams) error {
 	_, err := q.db.Exec(ctx, upsertUserJobStatus,
 		arg.UserID,
