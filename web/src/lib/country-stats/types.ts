@@ -85,3 +85,6 @@ export interface CountriesFile {
   readonly seniority_bands: readonly SeniorityBand[];
   readonly countries: readonly CountryStats[];
 }
+
+/** A countries file that passed `validateConfig`: its publication thresholds are present. */
+export type ValidCountriesFile = CountriesFile & { readonly config: CountriesConfig };

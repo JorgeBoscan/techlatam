@@ -2,6 +2,7 @@
 // the build's countries file. "Published" is not decided here; see `isRolePublished` in ../index.ts.
 import type { Locale } from "../../../i18n/locales";
 import { countriesFile } from "../countries-source";
+import { type CountryRole, rolesByCount as rolesInFile } from "../page-data";
 import type { CountryStats, RoleFamily, RoleStats } from "../types";
 
 /** Every job type, in the file's (taxonomy) order. */
@@ -15,20 +16,11 @@ export function roleOf(country: CountryStats, key: string): RoleStats | undefine
   return country.roles[key];
 }
 
-/** A job type with one country's figures for it. */
-export interface CountryRole {
-  readonly family: RoleFamily;
-  readonly stats: RoleStats;
-}
+export type { CountryRole } from "../page-data";
 
 /** The country's job types by `eligible_jobs`, most first; ties keep the taxonomy order. */
 export function rolesByCount(country: CountryStats): readonly CountryRole[] {
-  return roleFamilies()
-    .flatMap((family) => {
-      const stats = roleOf(country, family.key);
-      return stats === undefined ? [] : [{ family, stats }];
-    })
-    .sort((a, b) => b.stats.eligible_jobs - a.stats.eligible_jobs);
+  return rolesInFile(countriesFile(), country);
 }
 
 /** Looks a job type up by its slug in one locale (route generation and the 404 path). */

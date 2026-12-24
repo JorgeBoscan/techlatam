@@ -1,14 +1,7 @@
-# cloudfront.tf — the site's own certificate (T025) and the distribution
-# itself (T026). The response-headers policy carrying the CSP (T027)
-# lives in headers.tf, split out once this file reached NFR-008's
-# 200-line ceiling. Every resource below uses the aws.us_east_1 alias
-# main.tf's terraform block declares a configuration_aliases entry for:
-# a distribution can only use a certificate issued in us-east-1, and
-# infra/modules/README.md's Region section reserves that same alias for
-# CloudFront itself and for Route 53 (dns.tf). This is the one place in
-# this module where the edge region is mandatory rather than incidental
-# — see main.tf's terraform block for the SCP reason the split matters
-# at all.
+# cloudfront.tf — the site's own certificate (T025) and the distribution (T026). The response-headers policy
+# (T027) is in headers.tf. Every resource uses the aws.us_east_1 alias main.tf declares: a distribution can only use a
+# certificate issued in us-east-1, and infra/modules/README.md's Region section reserves that alias for CloudFront and
+# Route 53 (dns.tf).
 
 # --- The site's own certificate (T025) --------------------------------------
 #
@@ -32,48 +25,32 @@ resource "aws_acm_certificate" "site" {
   }
 }
 
-# This module both creates these validation records (dns.tf) and waits
-# on them (below) in the same module, so Terraform's own graph orders
-# them correctly — unlike WP03's and WP05's certificates, whose waits
-# this module's records race against (see README.md's "WP03's
-# certificate wait" section for why that is a WP09 wiring problem, not
-# one this module can fix for another module's resource).
+# This module both creates these validation records (dns.tf) and waits on them (below), so Terraform's graph orders
+# them correctly (README.md's "WP03's certificate wait" explains the other certificates' race).
 resource "aws_acm_certificate_validation" "site" {
   provider = aws.us_east_1
 
   certificate_arn         = aws_acm_certificate.site.arn
   validation_record_fqdns = [for r in aws_route53_record.site_certificate_validation : r.fqdn]
 
-  # Nameservers not yet delegated to var.hosted_zone_id (dev, before the
-  # domain's registrar points at Route 53): these records cannot resolve
-  # yet, so this wait legitimately times out rather than hanging forever
-  # — the apply WAITS here, which looks like a stall, not a failure.
-  # README.md's "Day 6" section states this for WP12 to lift into the
-  # runbook; this comment is not a short-timeout workaround, it is the
-  # explanation for the timeout already set below.
+  # Nameservers not yet delegated to var.hosted_zone_id (dev, before the registrar points at Route 53): the records
+  # cannot resolve yet, so this wait legitimately times out; the apply WAITS here, which looks like a stall
+  # (README.md's "Day 6" section).
   timeouts {
     create = "10m"
   }
 }
 
-# The response-headers policy carrying the CSP (T027) lives in
-# headers.tf, split out once this file reached NFR-008's 200-line
-# ceiling (infra/modules/README.md's Size section sanctions the split).
-# It is attached below as aws_cloudfront_response_headers_policy.site.
+# The response-headers policy carrying the CSP (T027) is in headers.tf.
 
-# --- The distribution: one origin, the bucket (T026, research R5 rewrite) --
+# --- The distribution: the bucket, and one API path (T026, research R5 rewrite; v1-64) --
 #
-# CloudFront is not in front of the API or MCP surfaces. The original
-# design here path-routed /v1/* and /mcp to the gateway through this
-# same distribution; the maintainer superseded that on 2026-11-30
-# because disable_execute_api_endpoint makes API Gateway reject any
-# request whose Host is the execute-api hostname, and that is exactly
-# the Host CloudFront sends to a custom origin with no way to override
-# it — the distribution would have received 403 on every API request
-# (research.md R5; infra/modules/api/README.md tells the same story from
-# WP03's side). This distribution exists for the static site only, with
-# exactly one origin: the bucket, reached only through the origin access
-# control main.tf declares.
+# CloudFront is not in front of the API or MCP surfaces. The original design here path-routed /v1/* and /mcp to the
+# gateway through this same distribution; the maintainer superseded that on 2026-11-30 because the default execute-api
+# endpoint is disabled, and a custom origin got that hostname as Host (research.md R5). The one exception (v1-64) is
+# api_origin.tf: GET /v1/public/countries, cached for hours, reaches the API's custom domain api.<domain>, whose own
+# name CloudFront sends as Host. The static site is still the default behavior, from the bucket, reached only through
+# the origin access control main.tf declares.
 resource "aws_cloudfront_distribution" "site" {
   provider = aws.us_east_1
 
@@ -97,6 +74,42 @@ resource "aws_cloudfront_distribution" "site" {
     domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
     origin_id                = "site-bucket"
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
+  }
+
+  dynamic "origin" {
+    for_each = local.api_origins
+    content {
+      domain_name = origin.value
+      origin_id   = origin.key
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
+  }
+
+  # The public countries figures: GET and HEAD only, cached per the origin's max-age, no origin request policy. The
+  # viewer-request function is the one the default behavior uses, so on dev the password gate covers this path too.
+  dynamic "ordered_cache_behavior" {
+    for_each = local.api_origins
+    content {
+      path_pattern               = local.api_public_path
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      target_origin_id           = ordered_cache_behavior.key
+      viewer_protocol_policy     = "redirect-to-https"
+      compress                   = true
+      cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.trailing_slash.arn
+      }
+    }
   }
 
   default_cache_behavior {
@@ -123,32 +136,33 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  # The static export's own 404 page (web/AGENTS.md: this module serves
-  # files, it does not build them). Scoped to this distribution's only
-  # behaviour, which is the bucket — there is no gateway behaviour for a
-  # custom_error_response to accidentally also cover, so the old concern
-  # ("a 401 from the API rewritten into an HTML page") cannot arise in
-  # this module's shape at all (research R5 rewrite, see above).
+  # The static export's own 404 page (web/AGENTS.md: this module serves files, it does not build them). It also covers
+  # the API path, where a 403 or 404 from the API becomes this HTML page: the browser treats a non-JSON answer as a
+  # failure and keeps the numbers the page was built with (v1-64).
   #
-  # response_code stays 404, not rewritten to 200: this is a Next.js
-  # static export, which emits a real page per route, not an SPA where
-  # every path needs the same index shell. Rewriting to 200 here would
-  # be a soft 404 — search engines and uptime/broken-link monitoring
-  # would stop seeing the error — for a case (SPA client-side routing)
-  # that does not apply to this module's content.
+  # response_code stays 404, not rewritten to 200: this is a Next.js static export, which emits a real page per route,
+  # not an SPA, and rewriting to 200 would be a soft 404 for search engines and broken-link monitoring.
   custom_error_response {
     error_code         = 404
     response_code      = 404
     response_page_path = "/404.html"
   }
 
-  # Behind origin access control S3 answers 403, not 404, for a missing
-  # object (research R-05), so map it too. Same safety as above: only the
-  # bucket sits behind this distribution, so no API error can become HTML.
+  # Behind origin access control S3 answers 403, not 404, for a missing object (research R-05), so map it too.
   custom_error_response {
     error_code         = 403
     response_code      = 404
     response_page_path = "/404.html"
+  }
+
+  # An API failure is never kept: with no response page the error passes through and its caching time is 0 (the site's
+  # own pages come from S3 and answer none of these).
+  dynamic "custom_error_response" {
+    for_each = local.api_error_codes
+    content {
+      error_code            = custom_error_response.value
+      error_caching_min_ttl = 0
+    }
   }
 
   restrictions {

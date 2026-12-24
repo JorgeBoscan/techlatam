@@ -9,10 +9,10 @@
 import { readFileSync } from "node:fs";
 
 import countriesData from "../../../fixtures/countries.json";
-import type { CountriesFile } from "./types";
+import type { CountriesFile, ValidCountriesFile } from "./types";
 import { formatViolations, validateConfig, validateCountriesFile } from "./validate";
 
-export type ValidCountriesFile = CountriesFile & { readonly config: NonNullable<CountriesFile["config"]> };
+export type { ValidCountriesFile };
 
 const loaded = new Map<string, ValidCountriesFile>();
 

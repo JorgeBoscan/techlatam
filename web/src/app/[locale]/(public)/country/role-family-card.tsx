@@ -2,42 +2,57 @@ import { ChevronDownIcon } from "@/components/shell/icons";
 import { t, tPlural } from "@/i18n/dictionaries";
 import { formatNumber } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
-import type { CountryStats } from "@/lib/country-stats";
-import { type CountryRole, rolesByCount } from "@/lib/country-stats/roles";
+import { builtRolePath } from "@/lib/country-stats/country-routes";
+import { share } from "@/lib/country-stats/page-data";
 
 import { CARD_HEADING_CLASS } from "../content-page";
 import { ChipLink } from "../country-role/chip-link";
 import { ChevronRightIcon } from "../country-role/icons";
-import { rolePath } from "../country-role/role-path";
 
 // Country.dc.html: the first four job types are link rows, the rest sit in a `<details>` as chips.
 const ROW_COUNT = 4;
 
+const ROW_CLASS = "flex min-h-11 items-center gap-3 text-[14px] text-text no-underline";
+
+/** One link row; a job type this build has no page for is the same row as text (nothing to follow, nothing to underline). */
+/** A job type's row: its key (the row's identity), its label and its eligible jobs in the country. */
+interface RoleRowData {
+  readonly key: string;
+  readonly label: string;
+  readonly jobs: number;
+}
+
 function RoleRow({
   locale,
-  country,
+  href,
   role,
-  share,
+  total,
 }: {
   readonly locale: Locale;
-  readonly country: CountryStats;
-  readonly role: CountryRole;
-  readonly share: number;
+  readonly href: string | undefined;
+  readonly role: RoleRowData;
+  readonly total: number;
 }): React.ReactElement {
-  return (
-    <a
-      href={rolePath(locale, country, role.family)}
-      className="flex min-h-11 items-center gap-3 text-[14px] text-text no-underline"
-    >
-      <span className="flex-[0_0_160px] font-medium text-accent-text underline underline-offset-[3px]">
-        {/* eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input. */}
-        {role.family.labels[locale]}
+  const jobs = role.jobs;
+  const content = (
+    <>
+      <span
+        className={`flex-[0_0_160px] ${href === undefined ? "font-medium" : "font-medium text-accent-text underline underline-offset-[3px]"}`}
+      >
+        {role.label}
       </span>
       <div aria-hidden="true" className="h-3.5 flex-auto rounded-[4px] bg-panel">
-        <div className="h-3.5 rounded-[4px] bg-accent" style={{ width: `${String(share)}%` }} />
+        <div className="h-3.5 rounded-[4px] bg-accent" style={{ width: `${String(share(jobs, total))}%` }} />
       </div>
-      <span className="flex-[0_0_60px] text-right text-muted">{formatNumber(locale, role.stats.eligible_jobs)}</span>
-      <ChevronRightIcon className="flex-none text-muted" />
+      <span className="flex-[0_0_60px] text-right text-muted">{formatNumber(locale, jobs)}</span>
+      <ChevronRightIcon className={`flex-none text-muted${href === undefined ? " invisible" : ""}`} />
+    </>
+  );
+  return href === undefined ? (
+    <div className={ROW_CLASS}>{content}</div>
+  ) : (
+    <a href={href} className={ROW_CLASS}>
+      {content}
     </a>
   );
 }
@@ -45,34 +60,29 @@ function RoleRow({
 /**
  * "By role family" (Country.dc.html): the four biggest job types as link rows (the whole row links to that country by
  * job type page), then the others behind a native `<details>` titled with their count, as link chips. No script: the
- * disclosure works with JavaScript off.
+ * disclosure works with JavaScript off. A job type this build has no page for is text, not a link.
  */
 export function RoleFamilyCard({
   locale,
-  country,
+  iso2,
+  roles,
 }: {
   readonly locale: Locale;
-  readonly country: CountryStats;
+  readonly iso2: string;
+  /** The country's job types, most jobs first. */
+  readonly roles: readonly RoleRowData[];
 }): React.ReactElement {
-  const roles = rolesByCount(country);
-  const total = roles.reduce((sum, r) => sum + r.stats.eligible_jobs, 0);
+  const total = roles.reduce((sum, r) => sum + r.jobs, 0);
   const rows = roles.slice(0, ROW_COUNT);
   const more = roles.slice(ROW_COUNT);
+  const href = (role: RoleRowData): string | undefined => builtRolePath(locale, iso2, role.key);
   return (
     <div className="box-border flex flex-[1_1_460px] flex-col gap-3 rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-6">
       <h2 className={CARD_HEADING_CLASS}>{t(locale, "countries", "roleFamily.heading")}</h2>
       {total === 0 ? (
         <p className="m-0 text-[14px] text-muted">{t(locale, "countries", "roleFamily.empty")}</p>
       ) : (
-        rows.map((role) => (
-          <RoleRow
-            key={role.family.key}
-            locale={locale}
-            country={country}
-            role={role}
-            share={Math.round((role.stats.eligible_jobs / total) * 1000) / 10}
-          />
-        ))
+        rows.map((role) => <RoleRow key={role.key} locale={locale} href={href(role)} role={role} total={total} />)
       )}
       {total > 0 && more.length > 0 && (
         <details className="border-t border-border pt-2">
@@ -82,9 +92,8 @@ export function RoleFamilyCard({
           </summary>
           <div className="flex flex-wrap gap-2 pt-2">
             {more.map((role) => (
-              <ChipLink key={role.family.key} href={rolePath(locale, country, role.family)}>
-                {/* eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input. */}
-                {role.family.labels[locale]}
+              <ChipLink key={role.key} href={href(role)}>
+                {role.label}
               </ChipLink>
             ))}
           </div>

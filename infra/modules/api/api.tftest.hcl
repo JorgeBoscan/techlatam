@@ -222,7 +222,7 @@ run "healthz_reaches_api" {
     error_message = "the healthz permission must be on the api function"
   }
   assert {
-    condition     = length(aws_apigatewayv2_stage.this.route_settings) == 0
+    condition     = length([for rs in aws_apigatewayv2_stage.this.route_settings : rs if rs.route_key == "GET /healthz"]) == 0
     error_message = "healthz must have no route override, so the stage's default throttling applies to it"
   }
 }
@@ -319,17 +319,17 @@ run "mcp_route_throttling_renders" {
   }
 
   assert {
-    condition     = length(aws_apigatewayv2_stage.this.route_settings) == 1
-    error_message = "setting both mcp_route_throttling_* inputs must render exactly one route_settings block (the dynamic block in main.tf) — it rendered none"
+    condition     = length([for rs in aws_apigatewayv2_stage.this.route_settings : rs if rs.route_key == "ANY /mcp"]) == 1
+    error_message = "setting both mcp_route_throttling_* inputs must render exactly one mcp route_settings block (the dynamic block in main.tf)"
   }
   assert {
     # route_settings is a set of objects (no addressable index) — pull the
-    # single element out with a for expression instead.
-    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_rate_limit]) == 3
+    # mcp element out with a for expression instead.
+    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_rate_limit if rs.route_key == "ANY /mcp"]) == 3
     error_message = "the rendered route_settings block must carry mcp_route_throttling_rate_limit's value"
   }
   assert {
-    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_burst_limit]) == 2
+    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_burst_limit if rs.route_key == "ANY /mcp"]) == 2
     error_message = "the rendered route_settings block must carry mcp_route_throttling_burst_limit's value"
   }
 }
@@ -338,9 +338,71 @@ run "mcp_route_throttling_absent_by_default" {
   command = plan
 
   assert {
-    condition     = length(aws_apigatewayv2_stage.this.route_settings) == 0
-    error_message = "positive control: with both mcp_route_throttling_* inputs left null (the base fixture), the dynamic block must render nothing — otherwise the run above is not actually testing the conditional"
+    condition     = length([for rs in aws_apigatewayv2_stage.this.route_settings : rs if rs.route_key == "ANY /mcp"]) == 0
+    error_message = "positive control: with both mcp_route_throttling_* inputs left null (the base fixture), the dynamic block must render no mcp block — otherwise the run above is not actually testing the conditional"
   }
+}
+
+# --- ANY /v1/public/countries has its own route and its own throttle (v1-64) ---
+# The route is more specific than ANY /v1/{proxy+}, so it wins, and the stage throttles it alone. Removing the
+# route_settings block in main.tf, or the route, makes this run go red.
+
+run "public_countries_route_has_its_own_throttle" {
+  command = plan
+
+  assert {
+    condition     = aws_apigatewayv2_route.public_countries.route_key == "ANY /v1/public/countries"
+    error_message = "the public countries route must be ANY /v1/public/countries, so no method falls to ANY /v1/{proxy+}"
+  }
+  assert {
+    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_rate_limit if rs.route_key == "ANY /v1/public/countries"]) == 1
+    error_message = "the countries route must carry its own rate limit (default 1 req/s), not the stage default"
+  }
+  assert {
+    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_burst_limit if rs.route_key == "ANY /v1/public/countries"]) == 5
+    error_message = "the countries route must carry its own burst limit (default 5)"
+  }
+  assert {
+    condition     = split(" ", aws_apigatewayv2_route.public_countries.route_key)[0] == "ANY"
+    error_message = "the countries route's method must be ANY: HEAD, POST and the rest must not reach the 10/20 proxy route"
+  }
+  assert {
+    condition = length([for k in [
+      aws_apigatewayv2_route.public_countries.route_key,
+      aws_apigatewayv2_route.api.route_key,
+      aws_apigatewayv2_route.mcp.route_key,
+      aws_apigatewayv2_route.healthz.route_key,
+      aws_apigatewayv2_route.oauth_authorization_server.route_key,
+      aws_apigatewayv2_route.oauth_protected_resource.route_key,
+      aws_apigatewayv2_route.oauth_protected_resource_path.route_key,
+      ] : k if endswith(k, " /v1/public/countries")
+    ]) == 1
+    error_message = "no other route may match /v1/public/countries"
+  }
+}
+
+run "public_countries_throttle_comes_from_the_variables" {
+  command = plan
+
+  variables {
+    countries_route_throttling_rate_limit  = 2
+    countries_route_throttling_burst_limit = 9
+  }
+
+  assert {
+    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_rate_limit if rs.route_key == "ANY /v1/public/countries"]) == 2 && one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_burst_limit if rs.route_key == "ANY /v1/public/countries"]) == 9
+    error_message = "the countries route's throttle must follow its two variables"
+  }
+}
+
+run "public_countries_throttle_must_be_positive" {
+  command = plan
+
+  variables {
+    countries_route_throttling_rate_limit = 0
+  }
+
+  expect_failures = [var.countries_route_throttling_rate_limit]
 }
 
 # --- Environment variable precedence (functions.tf merge()) ----------------

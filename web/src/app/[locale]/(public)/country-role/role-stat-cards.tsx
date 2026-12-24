@@ -1,10 +1,10 @@
 import { t } from "@/i18n/dictionaries";
 import { formatNumber, formatPercent } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
-import type { RoleStats } from "@/lib/country-stats/types";
+import type { RoleView } from "@/lib/country-stats/page-data";
 
 import { StatCard } from "../country/stat-card";
-import { employeeShare, hasEmploymentSplit } from "../country/stat-cards-row";
+import { EmploymentCard } from "../country/stat-cards-row";
 
 /**
  * The four tiles of a country by job type page (CountryRole.dc.html): open jobs of the type eligible from the country
@@ -14,24 +14,23 @@ import { employeeShare, hasEmploymentSplit } from "../country/stat-cards-row";
  */
 export function RoleStatCards({
   locale,
-  role,
+  view,
   typeName,
   description,
   countryName,
 }: {
   readonly locale: Locale;
-  readonly role: RoleStats;
+  readonly view: RoleView;
   readonly typeName: string;
   /** The job type's short description; a type the locale files do not describe yet falls back to the country page's note. */
   readonly description: string | undefined;
   readonly countryName: string;
 }): React.ReactElement {
-  const range = role.usd_salary_range;
-  const showRange = range !== undefined && Object.keys(role.usd_salary_bands ?? {}).length > 0;
+  const { range, jobs } = view;
   return (
     <div className="flex flex-wrap gap-4">
       <StatCard
-        value={formatNumber(locale, role.eligible_jobs)}
+        value={formatNumber(locale, jobs)}
         label={t(locale, "countries", "role.stats.eligibleJobs.label", { type: typeName, country: countryName })}
         note={
           description === undefined
@@ -40,34 +39,23 @@ export function RoleStatCards({
         }
       />
       <StatCard
-        value={formatPercent(locale, role.eligible_jobs === 0 ? 0 : role.salaried_jobs / role.eligible_jobs)}
+        value={formatPercent(locale, jobs === 0 ? 0 : view.salariedJobs / jobs)}
         label={t(locale, "countries", "stats.publishSalary.label")}
         note={
-          showRange
-            ? t(locale, "countries", "role.stats.publishSalaryNote", {
+          range === null
+            ? t(locale, "countries", "role.stats.noSalaryNote")
+            : t(locale, "countries", "role.stats.publishSalaryNote", {
                 min: formatNumber(locale, range.p25),
                 max: formatNumber(locale, range.p75),
               })
-            : t(locale, "countries", "role.stats.noSalaryNote")
         }
       />
       <StatCard
-        value={formatPercent(locale, role.english_required_share)}
+        value={formatPercent(locale, view.english)}
         label={t(locale, "countries", "stats.requireEnglish.label")}
         note={t(locale, "countries", "stats.requireEnglish.note")}
       />
-      {hasEmploymentSplit(role) ? (
-        <StatCard
-          value={`${formatPercent(locale, employeeShare(role))} / ${formatPercent(locale, 1 - employeeShare(role))}`}
-          label={t(locale, "countries", "stats.employment.label")}
-          note={t(locale, "countries", "stats.employment.note")}
-        />
-      ) : (
-        <StatCard
-          label={t(locale, "countries", "stats.noEmploymentData.label")}
-          note={t(locale, "countries", "stats.noEmploymentData.note")}
-        />
-      )}
+      <EmploymentCard locale={locale} split={view.split} />
     </div>
   );
 }

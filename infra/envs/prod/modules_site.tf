@@ -38,7 +38,9 @@ module "site" {
   public_hostname = var.public_hostname
   hosted_zone_id  = aws_route53_zone.shared.zone_id
 
-  api_domain_name                    = local.api_domain_name
+  api_domain_name = local.api_domain_name
+  # The one public API path the site serves from its own address (modules/site/api_origin.tf, v1-64).
+  api_origin_domain                  = local.api_domain_name
   api_target_domain_name             = module.api.api_domain_target_domain_name
   api_target_hosted_zone_id          = module.api.api_domain_hosted_zone_id
   api_certificate_validation_records = module.api.certificate_validation_records

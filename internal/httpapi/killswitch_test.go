@@ -25,14 +25,15 @@ var consentRoutes = []struct{ purpose, base, state string }{
 // wantAllowed is the allowlist written out again, from ARCHITECTURE §16 and the maintainer's 2026-12-05 decision
 // (Q1 a) plus the way back, so that adding a route to pauseAllowlist is a change this test must also be told about.
 var wantAllowed = map[string]bool{
-	"GET /healthz":          true,
-	"GET /v1/me":            true,
-	"DELETE /v1/me":         true,
-	"GET /v1/me/settings":   true,
-	"PATCH /v1/me/settings": true,
-	"GET /v1/me/export":     true,
-	"GET /v1/me/consents":   true,
-	"POST /v1/me/pause":     true,
+	"GET /healthz":             true,
+	"GET /v1/public/countries": true, // v1-64: public aggregates, a cached read
+	"GET /v1/me":               true,
+	"DELETE /v1/me":            true,
+	"GET /v1/me/settings":      true,
+	"PATCH /v1/me/settings":    true,
+	"GET /v1/me/export":        true,
+	"GET /v1/me/consents":      true,
+	"POST /v1/me/pause":        true,
 	// v1-46: privacy only while paused (maintainer, 2026-12-18): withdraw a consent, read where each stands.
 	"DELETE /v1/ai-run/consent":               true,
 	"DELETE /v1/tailor/consent":               true,

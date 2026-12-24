@@ -12,11 +12,15 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
+	"os"
 	"slices"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/coverage"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
@@ -155,6 +159,11 @@ type Features struct {
 	HiringModel *struct {
 		Engagement string `json:"engagement"`
 	} `json:"hiring_model"`
+}
+
+// ActiveSets reads the active settings set. *settings.Store implements it.
+type ActiveSets interface {
+	Active(ctx context.Context) (*settings.Set, pgtype.UUID, error)
 }
 
 // ConfigOf reads the thresholds from the settings, with PRD F19's examples for any not set.
@@ -395,11 +404,48 @@ func truncate(s string, n int) string {
 	return string(r[:min(n, len(r))])
 }
 
+// Current builds the countries file the public pages show, for both the deploy's `cmd/stats countries` and the API's
+// GET /v1/public/countries, so they cannot differ. It reads the active settings set, or an empty one when none has been
+// loaded yet (a fresh environment: the empty states ship), and dates the file by the UTC day the last ingest run that
+// went well finished, or by now when there has never been one (maintainer, 2026-12-24).
+func Current(ctx context.Context, q *store.Queries, active ActiveSets, now time.Time) (File, error) {
+	set, _, err := active.Active(ctx)
+	if errors.Is(err, settings.ErrNoActiveSet) {
+		set, err = &settings.Set{}, nil
+	}
+	if err != nil {
+		return File{}, fmt.Errorf("countrystats: reading the active settings set: %w", err)
+	}
+	day := now
+	last, err := q.LastJobsRefresh(ctx)
+	if err != nil {
+		return File{}, fmt.Errorf("countrystats: reading the last ingest run: %w", err)
+	}
+	if last.Valid {
+		day = last.Time
+	}
+	return Build(ctx, q, set, day)
+}
+
+// Marshal validates f against countries.v1 and returns the exact bytes Write puts in the file. An invalid file is an
+// error and nothing is returned.
+func Marshal(f File, v *schema.Validator) ([]byte, error) {
+	raw, err := v.Encode(SchemaName, f)
+	if err != nil {
+		return nil, fmt.Errorf("countrystats: %w", err)
+	}
+	return raw, nil
+}
+
 // Write validates f against countries.v1 and only then writes it to path. An invalid file is an error and nothing is
 // written.
 func Write(path string, f File, v *schema.Validator) error {
-	if err := v.WriteJSON(path, SchemaName, f); err != nil {
-		return fmt.Errorf("countrystats: %w", err)
+	raw, err := Marshal(f, v)
+	if err != nil {
+		return err
+	}
+	if err = os.WriteFile(path, raw, 0o600); err != nil {
+		return fmt.Errorf("countrystats: writing %s: %w", path, err)
 	}
 	return nil
 }

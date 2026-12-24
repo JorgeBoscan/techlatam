@@ -873,3 +873,188 @@ run "gate_username_with_colon_rejected" {
     var.basic_auth,
   ]
 }
+
+# --- The one API path on the distribution (v1-64) ---------------------------
+# GET /v1/public/countries reaches api.<domain> through one origin and one ordered behavior, cached per the origin's
+# max-age, GET and HEAD only, with the same viewer-request function as the default behavior (the dev gate when
+# basic_auth is set), no origin request policy (Host is the origin's own name, no viewer header is forwarded) and no
+# origin shield. With api_origin_domain null there is neither origin nor behavior, and API errors are never cached.
+
+run "api_path_has_its_origin_and_behavior" {
+  command = plan
+
+  variables {
+    name_prefix     = "tl-dev"
+    public_hostname = "dev.techlatam.dev"
+    hosted_zone_id  = "Z1EXAMPLE00000A"
+
+    api_domain_name           = "api.dev.techlatam.dev"
+    api_origin_domain         = "api.dev.techlatam.dev"
+    api_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    api_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+    mcp_domain_name           = "mcp.dev.techlatam.dev"
+    cognito_domain_name       = "tl-dev-auth.auth.us-east-2.amazoncognito.com"
+    mcp_target_domain_name    = "d-devfixture.execute-api.us-east-2.amazonaws.com"
+    mcp_target_hosted_zone_id = "Z1EXAMPLEREGIONAL1"
+
+    api_certificate_validation_records = {}
+  }
+
+  override_resource {
+    target          = aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/88888888-8888-8888-8888-888888888888"
+      domain_validation_options = [{
+        domain_name           = "dev.techlatam.dev"
+        resource_record_name  = "_fixture-site.dev.techlatam.dev."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  override_resource {
+    target          = aws_cloudfront_function.trailing_slash
+    override_during = plan
+    values          = { arn = "arn:aws:cloudfront::000000000000:function/tl-dev-trailing-slash" }
+  }
+
+  assert {
+    condition     = length(aws_cloudfront_distribution.site.ordered_cache_behavior) == 1
+    error_message = "exactly one ordered cache behavior must exist: the public countries path"
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.site.ordered_cache_behavior[0].path_pattern == "/v1/public/countries"
+    error_message = "the ordered behavior must be for /v1/public/countries only, never a wider /v1/* path"
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.site.ordered_cache_behavior[0].target_origin_id == "api"
+    error_message = "the behavior must go to the api origin"
+  }
+  assert {
+    condition     = one([for o in aws_cloudfront_distribution.site.origin : o.domain_name if o.origin_id == "api"]) == "api.dev.techlatam.dev"
+    error_message = "the api origin must be the API's custom domain, not the default execute-api endpoint"
+  }
+  assert {
+    condition     = one([for o in aws_cloudfront_distribution.site.origin : one(o.custom_origin_config).origin_protocol_policy if o.origin_id == "api"]) == "https-only"
+    error_message = "the api origin must be https-only"
+  }
+  assert {
+    condition     = one([for o in aws_cloudfront_distribution.site.origin : one(o.custom_origin_config).origin_ssl_protocols if o.origin_id == "api"]) == toset(["TLSv1.2"])
+    error_message = "the api origin must speak TLSv1.2 only"
+  }
+  assert {
+    condition     = toset([for o in aws_cloudfront_distribution.site.origin : o.origin_id]) == toset(["site-bucket", "api"])
+    error_message = "the distribution must have exactly two origins: the bucket and the api"
+  }
+  assert {
+    condition     = data.aws_cloudfront_cache_policy.caching_optimized.name == "Managed-CachingOptimized" && aws_cloudfront_distribution.site.ordered_cache_behavior[0].cache_policy_id == data.aws_cloudfront_cache_policy.caching_optimized.id
+    error_message = "the behavior must use AWS's managed CachingOptimized policy"
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.site.ordered_cache_behavior[0].allowed_methods == toset(["GET", "HEAD"]) && aws_cloudfront_distribution.site.ordered_cache_behavior[0].viewer_protocol_policy == "redirect-to-https"
+    error_message = "the behavior must allow GET and HEAD only and redirect to https"
+  }
+  assert {
+    condition     = try(aws_cloudfront_distribution.site.ordered_cache_behavior[0].origin_request_policy_id, null) == null
+    error_message = "no origin request policy: forwarding viewer headers would send the dev gate's Authorization to the API and break Host"
+  }
+  assert {
+    condition     = length(flatten([for o in aws_cloudfront_distribution.site.origin : o.origin_shield if o.origin_id == "api"])) == 0
+    error_message = "no origin shield: it is a paid feature"
+  }
+  assert {
+    condition     = one(aws_cloudfront_distribution.site.ordered_cache_behavior[0].function_association).function_arn == aws_cloudfront_function.trailing_slash.arn
+    error_message = "the behavior must carry the same viewer-request function as the site (the dev gate when basic_auth is set)"
+  }
+  assert {
+    condition     = toset([for e in aws_cloudfront_distribution.site.custom_error_response : tostring(e.error_code) if e.error_caching_min_ttl == 0]) == toset(["500", "502", "503", "504"])
+    error_message = "500, 502, 503 and 504 must have an error caching time of 0, so a failed API answer is never kept"
+  }
+  assert {
+    condition     = length(regexall("connect-src 'self' https://api.dev.techlatam.dev https://mcp.dev.techlatam.dev https://tl-dev-auth.auth.us-east-2.amazoncognito.com;", aws_cloudfront_response_headers_policy.site.security_headers_config[0].content_security_policy[0].content_security_policy)) == 1
+    error_message = "the CSP connect-src must be unchanged: the page calls its own address, so no new origin is allowed"
+  }
+}
+
+run "no_api_origin_means_no_behavior_and_no_origin" {
+  command = plan
+
+  variables {
+    name_prefix     = "tl-prod"
+    public_hostname = "techlatam.dev"
+    hosted_zone_id  = "Z2EXAMPLE00000B"
+
+    api_domain_name           = "api.techlatam.dev"
+    api_origin_domain         = null
+    api_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
+    api_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
+    mcp_domain_name           = "mcp.techlatam.dev"
+    cognito_domain_name       = "auth.techlatam.dev"
+    mcp_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
+    mcp_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
+
+    api_certificate_validation_records = {}
+  }
+
+  override_resource {
+    target          = aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/99999999-9999-9999-9999-999999999999"
+      domain_validation_options = [{
+        domain_name           = "techlatam.dev"
+        resource_record_name  = "_fixture-site.techlatam.dev."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  assert {
+    condition     = length(aws_cloudfront_distribution.site.ordered_cache_behavior) == 0 && toset([for o in aws_cloudfront_distribution.site.origin : o.origin_id]) == toset(["site-bucket"])
+    error_message = "with api_origin_domain null the distribution must be the bucket alone: no ordered behavior, one origin"
+  }
+  assert {
+    condition     = length([for e in aws_cloudfront_distribution.site.custom_error_response : e if e.error_code >= 500]) == 0
+    error_message = "with no api origin there are no 5xx error responses"
+  }
+}
+
+run "api_origin_must_be_a_hostname" {
+  command = plan
+
+  variables {
+    name_prefix     = "tl-prod"
+    public_hostname = "techlatam.dev"
+    hosted_zone_id  = "Z2EXAMPLE00000B"
+
+    api_domain_name           = "api.techlatam.dev"
+    api_origin_domain         = "https://api.techlatam.dev/v1"
+    api_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
+    api_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
+    mcp_domain_name           = "mcp.techlatam.dev"
+    cognito_domain_name       = "auth.techlatam.dev"
+    mcp_target_domain_name    = "d-prodfixture.execute-api.us-east-2.amazonaws.com"
+    mcp_target_hosted_zone_id = "Z2EXAMPLEREGIONAL2"
+
+    api_certificate_validation_records = {}
+  }
+
+  override_resource {
+    target          = aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn = "arn:aws:acm:us-east-1:000000000000:certificate/66666666-6666-6666-6666-666666666666"
+      domain_validation_options = [{
+        domain_name           = "techlatam.dev"
+        resource_record_name  = "_fixture-site.techlatam.dev."
+        resource_record_type  = "CNAME"
+        resource_record_value = "_fixture-target.acm-validations.aws."
+      }]
+    }
+  }
+
+  expect_failures = [var.api_origin_domain]
+}

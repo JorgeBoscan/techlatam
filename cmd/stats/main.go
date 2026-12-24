@@ -27,15 +27,21 @@ import (
 )
 
 var commands = map[string]writer{
-	"coverage": func(ctx context.Context, q *store.Queries, set *settings.Set, v *schema.Validator, out string) error {
+	"coverage": func(ctx context.Context, q *store.Queries, st *settings.Store, v *schema.Validator, out string) error {
+		set, _, err := st.Active(ctx)
+		if set, err = activeSet(set, err); err != nil {
+			return err
+		}
 		f, err := coverage.Build(ctx, q, set, time.Now())
 		if err != nil {
 			return err
 		}
 		return coverage.Write(out, f, v)
 	},
-	"countries": func(ctx context.Context, q *store.Queries, set *settings.Set, v *schema.Validator, out string) error {
-		f, err := countrystats.Build(ctx, q, set, time.Now())
+	"countries": func(
+		ctx context.Context, q *store.Queries, st *settings.Store, v *schema.Validator, out string,
+	) error {
+		f, err := countrystats.Current(ctx, q, st, time.Now())
 		if err != nil {
 			return err
 		}
@@ -44,7 +50,7 @@ var commands = map[string]writer{
 }
 
 // writer computes one aggregate against the database and the active settings set, and writes it to out.
-type writer func(ctx context.Context, q *store.Queries, set *settings.Set, v *schema.Validator, out string) error
+type writer func(ctx context.Context, q *store.Queries, st *settings.Store, v *schema.Validator, out string) error
 
 // say writes a line of output; a failed write to a terminal has nowhere to be reported.
 func say(w io.Writer, format string, a ...any) { _, _ = fmt.Fprintf(w, format+"\n", a...) }
@@ -98,17 +104,12 @@ func writeFile(ctx context.Context, write writer, out string) error {
 	if err != nil {
 		return err
 	}
-	set, _, err := settings.NewStore(pool, v).Active(ctx)
-	if set, err = activeSet(set, err); err != nil {
-		return err
-	}
-	return write(ctx, store.New(pool), set, v, out)
+	return write(ctx, store.New(pool), settings.NewStore(pool, v), v, out)
 }
 
 // activeSet treats "no settings set has been loaded yet" (a fresh environment) as a set with no enabled
-// board and no country list, so the deploy writes empty coverage and countries files and the pages' empty
-// states ship. Any other error
-// still stops the run.
+// board and no country list, so the deploy writes an empty coverage file and the page's empty state ships.
+// (countrystats.Current does the same for the countries file.) Any other error still stops the run.
 func activeSet(set *settings.Set, err error) (*settings.Set, error) {
 	if errors.Is(err, settings.ErrNoActiveSet) {
 		return &settings.Set{}, nil

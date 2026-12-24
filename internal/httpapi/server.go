@@ -48,6 +48,7 @@ type Server struct {
 	grants    AIGrantService
 	factor    SecondFactorService
 	resumer   ServiceResumer
+	countries *countries // GET /v1/public/countries behind WithCountries; nil answers 501
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -221,6 +222,8 @@ func AdminGuard(states auth.FactorStates) MiddlewareFunc {
 func PublicRoutes() map[string]bool {
 	return map[string]bool{
 		"GET /healthz": true,
+		// The country page figures (F19): aggregates only, the same for everyone.
+		"GET /v1/public/countries": true,
 		// OAuth for MCP clients: the client has no website session, so these carry their own checks.
 		"GET /.well-known/oauth-authorization-server": true,
 		"POST /v1/oauth/register":                     true,

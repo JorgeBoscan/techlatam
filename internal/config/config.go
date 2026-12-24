@@ -116,11 +116,19 @@ const (
 	defaultAPITimeoutSeconds = 29
 	minAPITimeoutSeconds     = 10
 	maxAPITimeoutSeconds     = 29
-	keyAWSBudgetName         = "AWS_BUDGET_NAME"
-	keyAWSAccountID          = "AWS_ACCOUNT_ID"
-	defaultIDTokenTTLMinutes = 60
-	minIDTokenTTLMinutes     = 5
-	maxIDTokenTTLMinutes     = 1440 // Cognito allows ID tokens up to one day
+	// The public countries figures (v1-64): how long the API keeps the built document in memory, and the max-age it
+	// tells the edge cache to keep it.
+	keyCountriesMemorySeconds  = "COUNTRIES_MEMORY_SECONDS"
+	keyCountriesCacheSeconds   = "COUNTRIES_CACHE_SECONDS"
+	defaultCountriesMemorySecs = 300
+	maxCountriesMemorySeconds  = 3600
+	defaultCountriesCacheSecs  = 21600
+	maxCountriesCacheSeconds   = 604800
+	keyAWSBudgetName           = "AWS_BUDGET_NAME"
+	keyAWSAccountID            = "AWS_ACCOUNT_ID"
+	defaultIDTokenTTLMinutes   = 60
+	minIDTokenTTLMinutes       = 5
+	maxIDTokenTTLMinutes       = 1440 // Cognito allows ID tokens up to one day
 
 	// How long a consent receipt is kept after its account is deleted or reset (v1-26): 3 years, at most 10.
 	keyConsentReceiptRetentionDays     = "CONSENT_RECEIPT_RETENTION_DAYS"
@@ -335,6 +343,14 @@ var settings = []setting{
 		c.APITimeout = time.Duration(
 			v.intRangeDefault(k, minAPITimeoutSeconds, maxAPITimeoutSeconds, defaultAPITimeoutSeconds),
 		) * time.Second
+	}},
+	{keyCountriesMemorySeconds, false, func(v *validator, c *Config, k string) {
+		c.CountriesMemory = time.Duration(
+			v.intRangeDefault(k, 1, maxCountriesMemorySeconds, defaultCountriesMemorySecs),
+		) * time.Second
+	}},
+	{keyCountriesCacheSeconds, false, func(v *validator, c *Config, k string) {
+		c.CountriesCacheSeconds = v.intRangeDefault(k, 1, maxCountriesCacheSeconds, defaultCountriesCacheSecs)
 	}},
 	{keyCostAlertUSD, false, func(v *validator, c *Config, k string) { c.CostAlertUSD = v.positiveFloat(k) }},
 	{
@@ -553,7 +569,11 @@ type Config struct {
 	// the re-run in the API process (local).
 	IngestFunctionName string
 	// APITimeout is the api function's timeout (API_TIMEOUT_SECONDS, Terraform api_timeout); 29 s when unset.
-	APITimeout                  time.Duration
+	APITimeout time.Duration
+	// CountriesMemory is how long the API keeps the public countries document it built (COUNTRIES_MEMORY_SECONDS, 300);
+	// CountriesCacheSeconds is the max-age it sends with it (COUNTRIES_CACHE_SECONDS, 21600).
+	CountriesMemory             time.Duration
+	CountriesCacheSeconds       int
 	AWSBudgetName, AWSAccountID string
 	// The monthly AI run (v0-42). AIProviderAPIKeyParameter and AISubjectKeySecretParameter are SSM parameter names
 	// (AWS); AIProviderAPIKey and AISubjectKeySecret are the values for local runs. Exactly one of each pair, and the

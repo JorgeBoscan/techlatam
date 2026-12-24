@@ -183,7 +183,8 @@ export default tseslint.config(
               group: ["@/lib/queries", "@/lib/queries/*", "**/lib/queries", "**/lib/queries/*"],
               message:
                 "A public page or component must not reach job data: src/lib/queries/ is signed-in-only. " +
-                "Public pages may only read aggregates, from src/lib/country-stats/ (C-004).",
+                "Public pages may only read aggregates, from src/lib/country-stats/ (C-004). Country numbers reach the browser only " +
+                "through live.ts, live-figures.ts and live-merge.ts (v1-64); company names and job text never do.",
             },
           ],
         },

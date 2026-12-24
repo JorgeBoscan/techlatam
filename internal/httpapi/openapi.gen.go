@@ -2339,6 +2339,9 @@ type CostCeilingTrip struct {
 	TrippedAt time.Time `json:"tripped_at"`
 }
 
+// CountriesDocument Aggregates per country that the public country pages are generated from (PRD F19, ARCHITECTURE §12.2). Produced by cmd/stats from gazetteer_countries and the jobs tables; consumed at build time by the website, which fails the build on a mismatch. Contains aggregates only: no job title, description or URL may appear anywhere in this document.
+type CountriesDocument = json.RawMessage
+
 // DiscardReason Why the user discards a job (DECISIONS 2026-12-09). Required when the status is `discarded`, otherwise 400; ignored for any other status. The response `discard_reason` stays a free string so older stored text keeps reading.
 type DiscardReason string
 
@@ -3775,6 +3778,9 @@ type ServerInterface interface {
 	// OauthToken Exchange a code or a refresh token for tokens.
 	// (POST /v1/oauth/token)
 	OauthToken(w http.ResponseWriter, r *http.Request)
+	// GetPublicCountries The current country figures (countries.v1), public.
+	// (GET /v1/public/countries)
+	GetPublicCountries(w http.ResponseWriter, r *http.Request)
 	// GetTailoringState The caller's tailoring consent, monthly allowance and whether a CV is stored (F22).
 	// (GET /v1/tailor)
 	GetTailoringState(w http.ResponseWriter, r *http.Request)
@@ -5756,6 +5762,20 @@ func (siw *ServerInterfaceWrapper) OauthToken(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetPublicCountries operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicCountries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicCountries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTailoringState operation middleware
 func (siw *ServerInterfaceWrapper) GetTailoringState(w http.ResponseWriter, r *http.Request) {
 
@@ -5959,6 +5979,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/healthz", wrapper.GetHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/public/countries", wrapper.GetPublicCountries)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me", wrapper.DeleteMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/settings", wrapper.GetMySettings)
@@ -14547,6 +14568,71 @@ func (response OauthToken503JSONResponse) VisitOauthTokenResponse(w http.Respons
 	return err
 }
 
+type GetPublicCountriesRequestObject struct {
+}
+
+type GetPublicCountriesResponseObject interface {
+	VisitGetPublicCountriesResponse(w http.ResponseWriter) error
+}
+
+type GetPublicCountries200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPublicCountries200JSONResponse struct {
+	Body    CountriesDocument
+	Headers GetPublicCountries200ResponseHeaders
+}
+
+func (response GetPublicCountries200JSONResponse) VisitGetPublicCountriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicCountries500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetPublicCountries500JSONResponse) VisitGetPublicCountriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicCountries501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetPublicCountries501JSONResponse) VisitGetPublicCountriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTailoringStateRequestObject struct {
 }
 
@@ -15308,6 +15394,9 @@ type StrictServerInterface interface {
 	// OauthToken Exchange a code or a refresh token for tokens.
 	// (POST /v1/oauth/token)
 	OauthToken(ctx context.Context, request OauthTokenRequestObject) (OauthTokenResponseObject, error)
+	// GetPublicCountries The current country figures (countries.v1), public.
+	// (GET /v1/public/countries)
+	GetPublicCountries(ctx context.Context, request GetPublicCountriesRequestObject) (GetPublicCountriesResponseObject, error)
 	// GetTailoringState The caller's tailoring consent, monthly allowance and whether a CV is stored (F22).
 	// (GET /v1/tailor)
 	GetTailoringState(ctx context.Context, request GetTailoringStateRequestObject) (GetTailoringStateResponseObject, error)
@@ -17450,6 +17539,30 @@ func (sh *strictHandler) OauthToken(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(OauthTokenResponseObject); ok {
 		if err := validResponse.VisitOauthTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicCountries operation middleware
+func (sh *strictHandler) GetPublicCountries(w http.ResponseWriter, r *http.Request) {
+	var request GetPublicCountriesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicCountries(ctx, request.(GetPublicCountriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicCountries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicCountriesResponseObject); ok {
+		if err := validResponse.VisitGetPublicCountriesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

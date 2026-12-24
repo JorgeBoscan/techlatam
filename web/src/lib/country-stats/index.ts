@@ -15,13 +15,17 @@
 
 import type { Locale } from "../../i18n/locales";
 import { countriesFile } from "./countries-source";
+import { hasNumbers, showsSalary } from "./page-data";
 import type { CountryStats } from "./types";
 import { hasIntro, hasRoleIntro } from "./validate-intro";
 
 // Server-only, and build-time: the countries file is read from disk in a deploy build (countries-source.ts).
-// Client components import `country-routes.ts` instead (slugs only), so the country numbers and company names
-// never reach a client bundle; don't import this module from a "use client" file. It reads the country
-// introductions from disk too (validate-intro.ts), since they are part of publication.
+// Don't import this module from a "use client" file: it holds every name, link and company name, and reads the
+// country introductions from disk too (validate-intro.ts), since they are part of publication. Client components
+// import `country-routes.ts` (slugs only). The live swap (v1-64, maintainer 2026-12-24) draws the page in the
+// browser from the answer of `/v1/public/countries`: the page components and `page-data.ts` take a countries file as
+// an argument and import nothing from here, so the build's numbers and company names never reach a client bundle;
+// names come only from the answer at run time.
 
 export { COUNTRY_PATH_SEGMENT } from "./country-routes";
 export type { CountryStats, TopCompany } from "./types";
@@ -33,7 +37,7 @@ export type { CountryStats, TopCompany } from "./types";
  * landing drops its countries band (maintainer, 2026-12-05). Local, test and e2e builds use the fixture.
  */
 export function hasCountryNumbers(): boolean {
-  return countriesFile().countries.some((c) => c.eligible_jobs > 0);
+  return hasNumbers(countriesFile());
 }
 
 /** Every country, published and unpublished (routes must still be generated for both — F19). */
@@ -67,7 +71,7 @@ export function isRolePublished(country: Pick<CountryStats, "iso2" | "roles">, k
 
 /** data-model.md invariant 3: salary ranges render only when salaried_jobs >= config.min_salaried_jobs. */
 export function hasSalaryRanges(country: Pick<CountryStats, "salaried_jobs" | "salary_ranges">): boolean {
-  return country.salaried_jobs >= countriesFile().config.min_salaried_jobs && country.salary_ranges !== undefined;
+  return showsSalary(countriesFile(), country);
 }
 
 /** Published countries only (the index listing, the sitemap). */

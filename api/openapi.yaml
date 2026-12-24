@@ -1214,6 +1214,13 @@ components:
         vote: { type: string, enum: [regular, ai, same] }
     Analysis:
       $ref: '../schemas/analysis.v1.json'
+    CountriesDocument:
+      # countries.v1.json uses `$defs`, which oapi-codegen cannot resolve (see Profile). The service validates the
+      # document against the schema before it sends it.
+      $ref: '../schemas/countries.v1.json'
+      x-go-type: json.RawMessage
+      x-go-type-import:
+        path: encoding/json
     Profile:
       # profile.v1.json uses JSON Schema `$defs` internally, which
       # oapi-codegen cannot resolve into a Go type (local $ref depth limit).
@@ -2128,6 +2135,36 @@ paths:
                       Short commit the binary was built from, with "-dirty" when the
                       checkout had uncommitted changes; "unknown" when the build
                       carries no VCS stamp.
+
+  /v1/public/countries:
+    get:
+      tags: [ops]
+      operationId: getPublicCountries
+      summary: The current country figures (countries.v1), public.
+      description: >-
+        The countries.v1 document, built from the database by the same code as
+        the build-time `countries.json` (`cmd/stats countries`): aggregates only,
+        never a job title, link, description or anything about a user (F19). Its
+        `generated` date is the UTC day the last ingest run finished. Public, and
+        it still answers while the service is paused. The service keeps the built
+        document in memory for a few minutes (one build at a time). A 200 carries
+        `Cache-Control: public, max-age=<COUNTRIES_CACHE_SECONDS>` (6 hours by
+        default) so the site's CloudFront behavior caches it; every error this route
+        declares (500 and 501) carries `Cache-Control: no-store`. The gateway throttles this route on its own
+        (429 from the gateway, not from the service).
+      security: []
+      responses:
+        '200':
+          description: The countries document.
+          headers:
+            Cache-Control:
+              description: '`public, max-age=<seconds>`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountriesDocument' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
 
   # ─── 2. account (F1, F21) ─────────────────────────────────────────────────
   /v1/me:

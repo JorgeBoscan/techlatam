@@ -21,6 +21,7 @@ import countriesFixture from "../../../fixtures/countries.json";
 import coverageFixture from "../../../fixtures/coverage.json";
 import countrySlugs from "./country-slugs.json";
 import { allCountries, findBySlug, hasCountryNumbers, publishedCountries } from "./index";
+import { hasIntro } from "./validate-intro";
 
 const inventedCompanies = countriesFixture.countries.flatMap((c) => c.top_companies.map((t) => t.name));
 
@@ -59,8 +60,10 @@ const noJobsYet = countriesFixture.countries.map((c) => ({
 }));
 
 describe("country-slugs.json (the client-side slug table)", () => {
-  it("matches the countries file's iso2 and slugs exactly", () => {
-    expect(countrySlugs).toEqual(countriesFixture.countries.map((c) => ({ iso2: c.iso2, slugs: c.slugs })));
+  it("matches the countries file's iso2 and slugs exactly, with whether each has its introduction (isPublished's)", () => {
+    expect(countrySlugs).toEqual(
+      countriesFixture.countries.map((c) => ({ iso2: c.iso2, slugs: c.slugs, intro: hasIntro(c.iso2) })),
+    );
   });
 });
 

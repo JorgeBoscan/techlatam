@@ -1,8 +1,11 @@
 import { t, tPlural } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { TopCompany } from "@/lib/country-stats";
+import type { TopCompany } from "@/lib/country-stats/types";
 
 import { CARD_HEADING_CLASS } from "../content-page";
+
+const CARD =
+  "box-border flex flex-[1_1_420px] flex-col gap-1.5 rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-6";
 
 /**
  * Company name is third-party free text (data-model.md): rendered as
@@ -22,7 +25,7 @@ export function CompaniesCard({
   readonly companies: readonly TopCompany[];
 }): React.ReactElement {
   return (
-    <div className="box-border flex flex-[1_1_420px] flex-col gap-1.5 rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-6">
+    <div className={CARD}>
       <h2 className={CARD_HEADING_CLASS}>{t(locale, "countries", "topCompanies.heading")}</h2>
       {companies.length === 0 ? (
         <p className="m-0 text-[14px] text-muted">{t(locale, "countries", "topCompanies.empty")}</p>

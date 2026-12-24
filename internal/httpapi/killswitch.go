@@ -65,6 +65,8 @@ var pauseAllowlist = map[string]bool{
 	"POST /v1/admin/second-factor/enrol":   true,
 	"POST /v1/admin/second-factor/confirm": true,
 	"POST /v1/admin/second-factor/verify":  true,
+	// The country page figures (v1-64): public aggregates and a cached read, with no account behind them.
+	"GET /v1/public/countries": true,
 }
 
 // KillSwitch answers 503 service_paused to every route outside pauseAllowlist while paused reports true. It never

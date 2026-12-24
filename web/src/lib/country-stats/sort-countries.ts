@@ -1,5 +1,9 @@
 import type { Locale } from "@/i18n/locales";
-import type { CountryStats } from "@/lib/country-stats";
+
+import type { CountryStats } from "./types";
+
+/** Country chips the country page shows (Country.dc.html shows seven). */
+export const CHIP_COUNT = 7;
 
 /**
  * Ordering (T046): eligible jobs descending — more useful to a visitor

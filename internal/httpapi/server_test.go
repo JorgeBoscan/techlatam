@@ -84,13 +84,15 @@ const openAPIPath = "../../api/openapi.yaml"
 //     session only.
 //   - 81 — POST /v1/admin/users/{id}/profile, the audited support read of a profile, mission v1-61 (PRD F11),
 //     approved with that mission's spec and its route in PRD F11; admin session only.
-const approvedV0Operations = 81
+//   - 82 — GET /v1/public/countries, the live country-page figures, mission v1-64 (PRD F19), public, aggregates only,
+//     approved with that mission's spec (maintainer, 2026-12-24).
+const approvedV0Operations = 82
 
-// publicOperations are the operations that need no sign-in: the health check, and the OAuth endpoints an MCP client
-// calls before it has any token (each carries its own checks).
+// publicOperations are the operations that need no sign-in: the health check, the public country figures (aggregates
+// only), and the OAuth endpoints an MCP client calls before it has any token (each carries its own checks).
 var publicOperations = []string{
 	"get /.well-known/oauth-authorization-server", "get /healthz", "get /v1/oauth/authorize",
-	"post /v1/oauth/register", "post /v1/oauth/revoke", "post /v1/oauth/token",
+	"get /v1/public/countries", "post /v1/oauth/register", "post /v1/oauth/revoke", "post /v1/oauth/token",
 }
 
 // pathParamPattern matches an OpenAPI path-template segment such as "{id}".

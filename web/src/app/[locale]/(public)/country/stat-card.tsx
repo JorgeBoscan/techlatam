@@ -8,9 +8,9 @@ export function StatCard({
   label,
   note,
 }: {
-  readonly value?: string;
+  readonly value?: React.ReactNode;
   readonly label: string;
-  readonly note: string;
+  readonly note: React.ReactNode;
 }): React.ReactElement {
   return (
     <div className="box-border flex flex-[1_1_220px] flex-col gap-1.5 rounded-[18px] border border-border bg-surface p-4 min-[641px]:p-6">

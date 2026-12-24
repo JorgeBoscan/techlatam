@@ -14,9 +14,8 @@ import { webApplicationJsonLd } from "@/components/seo/structured-data";
 import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale } from "@/i18n/locales";
 import { allCountries, publishedCountries } from "@/lib/country-stats";
+import { sortCountriesForIndex } from "@/lib/country-stats/sort-countries";
 import { pageMetadata } from "@/lib/seo/metadata";
-
-import { sortCountriesForIndex } from "./countries/sort-countries";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = assertSupportedLocale((await params).locale);

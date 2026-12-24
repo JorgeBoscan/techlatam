@@ -2,9 +2,12 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { findBySlug } from "@/lib/country-stats";
+import { countriesFile } from "@/lib/country-stats/countries-source";
+import { roleView } from "@/lib/country-stats/page-data";
 import { roleBySlug } from "@/lib/country-stats/roles";
 import type { BandRange, CountryStats, RoleStats } from "@/lib/country-stats/types";
 
+import { CountryRolePageBody } from "./body";
 import { CountryRolePageContent } from "./content";
 
 // Numbers asserted against web/fixtures/countries.json directly (MX x design: four salary bands; BR x design: 6 US$
@@ -25,7 +28,15 @@ function page(locale: "en" | "es" | "pt", slug: string, role: string, edit?: (c:
   const found = findBySlug("en", slug);
   const family = roleBySlug("en", role);
   if (found === undefined || family === undefined) throw new Error("fixture missing");
-  return render(<CountryRolePageContent locale={locale} country={edit ? edit(found) : found} family={family} />);
+  if (edit === undefined) {
+    return render(<CountryRolePageContent locale={locale} country={found} family={family} />);
+  }
+  // An edited country is a different file: the body draws whatever file it is given (the live answer's, in the browser).
+  const file = countriesFile();
+  const edited = { ...file, countries: file.countries.map((c) => (c.iso2 === found.iso2 ? edit(c) : c)) };
+  const view = roleView(edited, role, { iso2: found.iso2, locale, intro: { text: [], built: false } });
+  if (view === undefined) throw new Error("fixture missing");
+  return render(<CountryRolePageBody locale={locale} view={view} />);
 }
 
 describe("CountryRolePageContent: Mexico x design", () => {

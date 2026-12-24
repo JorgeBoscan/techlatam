@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current country figures (countries.v1), public.
+         * @description The countries.v1 document, built from the database by the same code as the build-time `countries.json` (`cmd/stats countries`): aggregates only, never a job title, link, description or anything about a user (F19). Its `generated` date is the UTC day the last ingest run finished. Public, and it still answers while the service is paused. The service keeps the built document in memory for a few minutes (one build at a time). A 200 carries `Cache-Control: public, max-age=<COUNTRIES_CACHE_SECONDS>` (6 hours by default) so the site's CloudFront behavior caches it; every error this route declares (500 and 501) carries `Cache-Control: no-store`. The gateway throttles this route on its own (429 from the gateway, not from the service).
+         */
+        get: operations["getPublicCountries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -2071,6 +2091,7 @@ export interface components {
             vote: "regular" | "ai" | "same";
         };
         Analysis: components["schemas"]["analysis.v1"];
+        CountriesDocument: components["schemas"]["countries.v1"];
         Profile: components["schemas"]["profile.v1"];
         AddJobRequest: {
             url: string;
@@ -2417,6 +2438,213 @@ export interface components {
             refresh_token: string;
             /** @enum {string} */
             scope: "mcp";
+        };
+        localizedText: {
+            en: string;
+            es: string;
+            pt: string;
+        };
+        slug: string;
+        localizedSlug: {
+            en: components["schemas"]["slug"];
+            es: components["schemas"]["slug"];
+            pt: components["schemas"]["slug"];
+        };
+        roleKey: string;
+        percentiles: {
+            p25: number;
+            p50: number;
+            p75: number;
+        };
+        role: {
+            eligible_jobs: number;
+            by_work_mode: {
+                remote?: number;
+                hybrid?: number;
+                onsite?: number;
+            };
+            top_companies: {
+                name: string;
+                count: number;
+            }[];
+            /** @description Jobs stating a salary in any currency. */
+            salaried_jobs: number;
+            english_required_share: number;
+            employment_split: {
+                employee: number;
+                contractor: number;
+            };
+            /** @description Jobs stating a salary in US$ that can be made monthly (a yearly, monthly or weekly amount). Other currencies are not converted. */
+            usd_salaried_jobs: number;
+            /** @description Monthly US$ percentiles over all the type's US$ jobs. Present only when usd_salaried_jobs >= config.min_salaried_jobs and at least one band is present. */
+            usd_salary_range?: components["schemas"]["percentiles"];
+            /** @description Monthly US$ percentiles per seniority band (a key of seniority_bands), only for bands with at least config.min_salaried_jobs US$ jobs of their own. */
+            usd_salary_bands?: {
+                [key: string]: {
+                    jobs: number;
+                    p25: number;
+                    p50: number;
+                    p75: number;
+                };
+            };
+        };
+        country: {
+            iso2: string;
+            names: components["schemas"]["localizedText"];
+            slugs: components["schemas"]["localizedSlug"];
+            /** Format: date */
+            updated: string;
+            eligible_jobs: number;
+            by_work_mode: {
+                remote?: number;
+                hybrid?: number;
+                onsite?: number;
+            };
+            /** @description Role-family key from the taxonomy to a count. Keys are data, not a fixed set. */
+            by_role_family: {
+                [key: string]: number;
+            };
+            /** @description One entry per job type of role_families (zeros when the country has no such jobs), keyed by role-family key. roles[k].eligible_jobs equals by_role_family[k] (0 when absent); the sum is at most eligible_jobs because jobs of unknown type belong to none. */
+            roles: {
+                [key: string]: components["schemas"]["role"];
+            };
+            top_companies: {
+                name: string;
+                count: number;
+            }[];
+            salaried_jobs: number;
+            /** @description Present only when salaried_jobs >= config.min_salaried_jobs. */
+            salary_ranges?: {
+                currency: string;
+                p25: number;
+                p50: number;
+                p75: number;
+            };
+            english_required_share: number;
+            employment_split: {
+                employee: number;
+                contractor: number;
+            };
+        };
+        /**
+         * Country stats file (countries.v1)
+         * @description Aggregates per country that the public country pages are generated from (PRD F19, ARCHITECTURE §12.2). Produced by cmd/stats from gazetteer_countries and the jobs tables; consumed at build time by the website, which fails the build on a mismatch. Contains aggregates only: no job title, description or URL may appear anywhere in this document.
+         */
+        "countries.v1": {
+            /** @constant */
+            version: 1;
+            /**
+             * Format: date
+             * @description The day the aggregates were computed.
+             */
+            generated: string;
+            /** @description Thresholds the producer applied, echoed so the build can assert agreement. */
+            config?: {
+                min_jobs?: number;
+                min_salaried_jobs?: number;
+            };
+            /** @description The job types (taxonomy/role_families.yaml) in the order the pages show them, with their names and URL slugs. Slugs are made from the names, so they are unique within one language. */
+            role_families: {
+                key: components["schemas"]["roleKey"];
+                labels: components["schemas"]["localizedText"];
+                slugs: components["schemas"]["localizedSlug"];
+            }[];
+            /** @description The seniority bands of the US$ salary ranges (settings country_pages.seniority_bands), in display order. */
+            seniority_bands: {
+                key: components["schemas"]["roleKey"];
+                labels: components["schemas"]["localizedText"];
+            }[];
+            /** @description The countries listed in the data's geo/countries.yaml, published or not; empty when the environment has no active settings or no country list. */
+            countries: components["schemas"]["country"][];
+            $defs: {
+                country: {
+                    iso2: string;
+                    names: components["schemas"]["localizedText"];
+                    slugs: components["schemas"]["localizedSlug"];
+                    /** Format: date */
+                    updated: string;
+                    eligible_jobs: number;
+                    by_work_mode: {
+                        remote?: number;
+                        hybrid?: number;
+                        onsite?: number;
+                    };
+                    /** @description Role-family key from the taxonomy to a count. Keys are data, not a fixed set. */
+                    by_role_family: {
+                        [key: string]: number;
+                    };
+                    /** @description One entry per job type of role_families (zeros when the country has no such jobs), keyed by role-family key. roles[k].eligible_jobs equals by_role_family[k] (0 when absent); the sum is at most eligible_jobs because jobs of unknown type belong to none. */
+                    roles: {
+                        [key: string]: components["schemas"]["role"];
+                    };
+                    top_companies: {
+                        name: string;
+                        count: number;
+                    }[];
+                    salaried_jobs: number;
+                    /** @description Present only when salaried_jobs >= config.min_salaried_jobs. */
+                    salary_ranges?: {
+                        currency: string;
+                        p25: number;
+                        p50: number;
+                        p75: number;
+                    };
+                    english_required_share: number;
+                    employment_split: {
+                        employee: number;
+                        contractor: number;
+                    };
+                };
+                roleKey: string;
+                percentiles: {
+                    p25: number;
+                    p50: number;
+                    p75: number;
+                };
+                role: {
+                    eligible_jobs: number;
+                    by_work_mode: {
+                        remote?: number;
+                        hybrid?: number;
+                        onsite?: number;
+                    };
+                    top_companies: {
+                        name: string;
+                        count: number;
+                    }[];
+                    /** @description Jobs stating a salary in any currency. */
+                    salaried_jobs: number;
+                    english_required_share: number;
+                    employment_split: {
+                        employee: number;
+                        contractor: number;
+                    };
+                    /** @description Jobs stating a salary in US$ that can be made monthly (a yearly, monthly or weekly amount). Other currencies are not converted. */
+                    usd_salaried_jobs: number;
+                    /** @description Monthly US$ percentiles over all the type's US$ jobs. Present only when usd_salaried_jobs >= config.min_salaried_jobs and at least one band is present. */
+                    usd_salary_range?: components["schemas"]["percentiles"];
+                    /** @description Monthly US$ percentiles per seniority band (a key of seniority_bands), only for bands with at least config.min_salaried_jobs US$ jobs of their own. */
+                    usd_salary_bands?: {
+                        [key: string]: {
+                            jobs: number;
+                            p25: number;
+                            p50: number;
+                            p75: number;
+                        };
+                    };
+                };
+                localizedText: {
+                    en: string;
+                    es: string;
+                    pt: string;
+                };
+                localizedSlug: {
+                    en: components["schemas"]["slug"];
+                    es: components["schemas"]["slug"];
+                    pt: components["schemas"]["slug"];
+                };
+                slug: string;
+            };
         };
         /**
          * error.v1
@@ -2869,6 +3097,30 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    getPublicCountries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The countries document. */
+            200: {
+                headers: {
+                    /** @description `public, max-age=<seconds>`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["countries.v1"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            501: components["responses"]["NotImplemented"];
         };
     };
     getMe: {

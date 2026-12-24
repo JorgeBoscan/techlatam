@@ -3,6 +3,7 @@ package countrystats_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/countrystats"
@@ -32,6 +34,12 @@ const (
 )
 
 var today = time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+
+// fakeActive stands in for the settings store: the set, or the error when none is loaded.
+type fakeActive struct {
+	set *settings.Set
+	err error
+}
 
 type seeder struct {
 	t    *testing.T
@@ -387,5 +395,78 @@ func TestBuild_AnATSSourceOrCompanySwitchedOffByAnAdminIsNotCounted(t *testing.T
 				t.Errorf("after the change MX counts %d jobs, want 0", got)
 			}
 		})
+	}
+}
+
+func (a fakeActive) Active(context.Context) (*settings.Set, pgtype.UUID, error) {
+	return a.set, pgtype.UUID{}, a.err
+}
+
+// Current dates the file by the UTC day the last ingest run that went well finished (maintainer, 2026-12-24), so a
+// figure never claims to be fresher than its data; with no run it is the day of now.
+func TestCurrent_IsDatedByTheLastIngestRunNotByNow(t *testing.T) {
+	pool := migratedPool(t)
+	seed(t, pool)
+	now := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	q, active := store.New(pool), fakeActive{set: sampleSet(t)}
+
+	f, err := countrystats.Current(context.Background(), q, active, now)
+	if err != nil || f.Generated != "2026-12-24" {
+		t.Fatalf("no run yet: generated %q, %v; want today, 2026-12-24", f.Generated, err)
+	}
+
+	// A failed run does not count; the ok one finished on the 20th at 23:30 UTC (the 21st in UTC+2).
+	for _, run := range [][2]string{{"lever", "failed"}, {"greenhouse", "ok"}} {
+		finished, outcome := "2026-12-22T10:00:00Z", run[1]
+		if outcome == "ok" {
+			finished = "2026-12-20T23:30:00Z"
+		}
+		_, err = pool.Exec(
+			context.Background(),
+			`INSERT INTO source_runs (source, started_at, finished_at, outcome, error)
+			VALUES ($1, $2::timestamptz - interval '5 minutes', $2::timestamptz, $3,
+			        CASE WHEN $3 = 'ok' THEN NULL ELSE 'x' END)`,
+			run[0],
+			finished,
+			outcome,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	f, err = countrystats.Current(context.Background(), q, active, now)
+	if err != nil || f.Generated != "2026-12-20" {
+		t.Fatalf("after a run: generated %q, %v; want the run's UTC day, 2026-12-20", f.Generated, err)
+	}
+	if f.Countries[0].Updated != "2026-12-20" {
+		t.Errorf("country updated = %q, want the same day", f.Countries[0].Updated)
+	}
+}
+
+// With no settings set loaded yet, the answer is the valid empty document, not an error.
+func TestCurrent_WithoutASettingsSetIsTheValidEmptyDocument(t *testing.T) {
+	pool := migratedPool(t)
+	now := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+
+	f, err := countrystats.Current(context.Background(), store.New(pool), fakeActive{err: settings.ErrNoActiveSet}, now)
+	if err != nil || len(f.Countries) != 0 {
+		t.Fatalf("Current = %+v, %v; want an empty document", f, err)
+	}
+	if _, err = countrystats.Marshal(f, validator(t)); err != nil {
+		t.Fatalf("the empty document must be valid: %v", err)
+	}
+
+	boom := errors.New("database down")
+	if _, err = countrystats.Current(
+		context.Background(),
+		store.New(pool),
+		fakeActive{err: boom},
+		now,
+	); !errors.Is(
+		err,
+		boom,
+	) {
+		t.Errorf("another error must stop the build, got %v", err)
 	}
 }

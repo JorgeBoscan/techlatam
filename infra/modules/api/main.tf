@@ -41,9 +41,10 @@ resource "aws_apigatewayv2_api" "this" {
   # Day-6 sequence (research R5, superseded on 2026-11-30): this gateway is
   # reached directly through its own regional custom domains (domain.tf),
   # not through CloudFront — an authenticated JSON API gains nothing from
-  # edge caching, and disabling this endpoint behind a CloudFront origin
-  # would 403 every request (CloudFront's Host header to a custom origin is
-  # always the execute-api hostname, with no way to override it). The
+  # edge caching, and an origin on the default execute-api endpoint would be
+  # refused once it is disabled. The one exception (v1-64) is the public
+  # GET /v1/public/countries, which the site distribution reaches through
+  # the custom domain api.<domain> (modules/site/api_origin.tf). The
   # default endpoint stays ENABLED (var.disable_default_endpoint defaults
   # to false) until the custom domains are applied and DNS-verified, at
   # which point the maintainer flips this input to true — exactly the
@@ -121,6 +122,14 @@ resource "aws_apigatewayv2_stage" "this" {
       throttling_rate_limit  = var.mcp_route_throttling_rate_limit
       throttling_burst_limit = var.mcp_route_throttling_burst_limit
     }
+  }
+
+  # The public country figures get their own throttle (v1-64): a call that skips the CloudFront cache is bounded here,
+  # in the gateway, since the service stores no client address (PRD privacy). A gateway 429 is not cached by the site.
+  route_settings {
+    route_key              = aws_apigatewayv2_route.public_countries.route_key
+    throttling_rate_limit  = var.countries_route_throttling_rate_limit
+    throttling_burst_limit = var.countries_route_throttling_burst_limit
   }
 
   tags = var.tags
