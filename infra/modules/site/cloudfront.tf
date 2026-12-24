@@ -48,8 +48,8 @@ resource "aws_acm_certificate_validation" "site" {
 # CloudFront is not in front of the API or MCP surfaces. The original design here path-routed /v1/* and /mcp to the
 # gateway through this same distribution; the maintainer superseded that on 2026-11-30 because the default execute-api
 # endpoint is disabled, and a custom origin got that hostname as Host (research.md R5). The one exception (v1-64) is
-# api_origin.tf: GET /v1/public/countries, cached for hours, reaches the API's custom domain api.<domain>, whose own
-# name CloudFront sends as Host. The static site is still the default behavior, from the bucket, reached only through
+# api_origin.tf: GET /v1/public/countries and /v1/public/coverage, cached for hours, reaches the API's custom domain
+# api.<domain>, whose own name CloudFront sends as Host. The static site is still the default behavior, from the bucket, reached only through
 # the origin access control main.tf declares.
 resource "aws_cloudfront_distribution" "site" {
   provider = aws.us_east_1
@@ -91,15 +91,16 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  # The public countries figures: GET and HEAD only, cached per the origin's max-age, no origin request policy. The
-  # viewer-request function is the one the default behavior uses, so on dev the password gate covers this path too.
+  # The public countries and coverage figures, one behavior per exact path: GET and HEAD only, cached per the origin's
+  # max-age, no origin request policy. The viewer-request function is the one the default behavior uses, so on dev the
+  # password gate covers these paths too.
   dynamic "ordered_cache_behavior" {
-    for_each = local.api_origins
+    for_each = local.api_behaviors
     content {
-      path_pattern               = local.api_public_path
+      path_pattern               = ordered_cache_behavior.key
       allowed_methods            = ["GET", "HEAD"]
       cached_methods             = ["GET", "HEAD"]
-      target_origin_id           = ordered_cache_behavior.key
+      target_origin_id           = ordered_cache_behavior.value
       viewer_protocol_policy     = "redirect-to-https"
       compress                   = true
       cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id

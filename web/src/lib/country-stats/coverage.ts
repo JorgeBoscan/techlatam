@@ -45,6 +45,11 @@ function sourceName(key: string): string | undefined {
   return JOB_SOURCES.find((s) => s.key === key)?.name;
 }
 
+/** The public name of a board, from the Sources page's list: never a link, never a logo. */
+export function boardName(key: string): string {
+  return sourceName(key) ?? key;
+}
+
 // What a file's objects may hold before validation: every field unknown, so dot access type-checks.
 interface RawBoard {
   readonly key?: unknown;
@@ -147,7 +152,7 @@ export function validateCoverageFile(data: unknown): Violation[] {
 }
 
 export interface Coverage extends CoverageFile {
-  /** The public name of a board, from the Sources page's list: never a link, never a logo. */
+  /** See `boardName`. */
   boardName(key: string): string;
 }
 
@@ -160,7 +165,7 @@ export function loadCoverage(data: unknown): Coverage {
   const file = data as CoverageFile;
   return {
     ...file,
-    boardName: (key) => sourceName(key) ?? key,
+    boardName,
   };
 }
 

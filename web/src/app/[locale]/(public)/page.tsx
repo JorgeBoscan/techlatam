@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { LandingConnectAi } from "@/components/public/landing-connect-ai";
-import { LandingCountriesTeaser } from "@/components/public/landing-countries";
+import { LiveLandingCountries } from "@/components/public/landing-countries";
 import { LandingFaq } from "@/components/public/landing-faq";
 import { LandingFinalCta } from "@/components/public/landing-final-cta";
 import { LandingHero } from "@/components/public/landing-hero";
@@ -13,8 +13,9 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { webApplicationJsonLd } from "@/components/seo/structured-data";
 import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale } from "@/i18n/locales";
-import { allCountries, publishedCountries } from "@/lib/country-stats";
-import { sortCountriesForIndex } from "@/lib/country-stats/sort-countries";
+import { generatedDate } from "@/lib/country-stats";
+import { countriesFile } from "@/lib/country-stats/countries-source";
+import { landingStripView } from "@/lib/country-stats/live-views";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -59,13 +60,11 @@ export default async function LandingPage({
       <LandingConnectAi locale={locale} />
       <LandingWhy locale={locale} />
       {/* No published country (a deploy build has no country numbers yet): no empty band on the landing. */}
-      {publishedCountries().length > 0 ? (
-        <LandingCountriesTeaser
-          locale={locale}
-          countries={sortCountriesForIndex(locale, publishedCountries())}
-          total={allCountries().length}
-        />
-      ) : null}
+      <LiveLandingCountries
+        locale={locale}
+        build={landingStripView(countriesFile(), locale)}
+        generated={generatedDate()}
+      />
       <LandingFaq locale={locale} />
       <LandingFinalCta locale={locale} />
       <RevealObserver />

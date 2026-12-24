@@ -64,6 +64,8 @@ module "api" {
 
   countries_route_throttling_rate_limit  = var.countries_route_throttling_rate_limit
   countries_route_throttling_burst_limit = var.countries_route_throttling_burst_limit
+  coverage_route_throttling_rate_limit   = var.coverage_route_throttling_rate_limit
+  coverage_route_throttling_burst_limit  = var.coverage_route_throttling_burst_limit
 
   api_domain_name                    = local.api_domain_name
   api_memory_size                    = var.api_memory_size

@@ -14,10 +14,12 @@ import (
 )
 
 // The paths CountRequests never counts: the platform's liveness probe, and the public country figures, which the
-// site's edge cache fetches on behalf of every visitor and so say nothing about use of the API.
+// site's edge cache fetches on behalf of every visitor and so say nothing about use of the API. The coverage figures
+// (v1-67) are the same.
 const (
 	healthPath    = "/healthz"
 	countriesPath = "/v1/public/countries"
+	coveragePath  = "/v1/public/coverage"
 )
 
 // RequestCounter adds to the daily counters, for a request or a screen view. *usage.Counter implements it.
@@ -34,13 +36,14 @@ type statusRecorder struct {
 // CountRequests counts each request on channel ("api" or "mcp") after the handler has answered: the channel total, its
 // 4xx or 5xx error key and, for an MCP tool call, the tool's key and the call total, all in one write that carries
 // no path, query or account (the account id only lets the write skip an excluded account). OPTIONS, /healthz and
-// /v1/public/countries are not counted. It wraps the sign-in middleware, so a request sign-in refuses is counted too,
-// with no account; the account comes from NoteIdentity, which sits just inside sign-in. Counting never changes the
-// response.
+// /v1/public/countries and /v1/public/coverage are not counted. It wraps the sign-in middleware, so a request sign-in
+// refuses is counted too, with no account; the account comes from NoteIdentity, which sits just inside sign-in.
+// Counting never changes the response.
 func CountRequests(c RequestCounter, channel string) MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodOptions || r.URL.Path == healthPath || r.URL.Path == countriesPath {
+			if r.Method == http.MethodOptions || r.URL.Path == healthPath ||
+				r.URL.Path == countriesPath || r.URL.Path == coveragePath {
 				next.ServeHTTP(w, r)
 
 				return

@@ -269,6 +269,7 @@ func serviceOptions(cfg *config.Config, pool *pgxpool.Pool) ([]httpapi.ServerOpt
 		httpapi.WithOAuth(newOAuth(cfg, pool)),
 		httpapi.WithApplyKit(applykit.NewService(jobsSvc, global)),
 		countriesOption(cfg, base),
+		coverageOption(cfg, base),
 		httpapi.WithReports(
 			reports.NewService(pool, jobsSvc, global), reports.RulesURL(cfg.SettingsRepo, cfg.SettingsRef),
 		),

@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current coverage figures (coverage.v1), public.
+         * @description The coverage.v1 document, built from the database by the same code as the build-time `coverage.json` (`cmd/stats coverage`): open-job counts per source and per active company, aggregates only, never a job title, link, description or anything about a user (F19), never an added job (F18). Its `generated` date is the UTC day the last ingest run finished, or today when none has. Public, and it still answers while the service is paused. The service keeps the built document in memory for a few minutes (one build at a time). A 200 carries `Cache-Control: public, max-age=<COVERAGE_CACHE_SECONDS>` (6 hours by default) so the site's CloudFront behavior caches it; every error this route declares (500 and 501) carries `Cache-Control: no-store`. The gateway throttles this route on its own (429 from the gateway, not from the service).
+         */
+        get: operations["getPublicCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -2092,6 +2112,7 @@ export interface components {
         };
         Analysis: components["schemas"]["analysis.v1"];
         CountriesDocument: components["schemas"]["countries.v1"];
+        CoverageDocument: components["schemas"]["coverage.v1"];
         Profile: components["schemas"]["profile.v1"];
         AddJobRequest: {
             url: string;
@@ -2670,6 +2691,25 @@ export interface components {
                 }[];
             };
         };
+        /**
+         * coverage.v1
+         * @description Public coverage aggregate for the Coverage page (PRD F9). Aggregates only: open-job counts per source (an ATS site or a job board, listed under `boards` for compatibility) and per active company, never job text, ids, URLs or anything about a user (F19), never user-added jobs (F18). additionalProperties is false at every level so no such field can be added without a schema change.
+         */
+        "coverage.v1": {
+            /** @constant */
+            version: 1;
+            /** Format: date */
+            generated: string;
+            total_open_jobs: number;
+            boards: {
+                key: string;
+                open_jobs: number;
+            }[];
+            companies: {
+                name: string;
+                open_jobs: number;
+            }[];
+        };
         skill: {
             name?: string;
             years?: number;
@@ -3117,6 +3157,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["countries.v1"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getPublicCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coverage document. */
+            200: {
+                headers: {
+                    /** @description `public, max-age=<seconds>`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["coverage.v1"];
                 };
             };
             500: components["responses"]["InternalError"];

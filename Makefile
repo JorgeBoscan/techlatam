@@ -36,6 +36,8 @@ lint: ## Run every linter with zero warnings: Go, website and Terraform
 			echo "  terraform validate $$env"; \
 			( cd "$$env" && terraform init -backend=false -input=false >/dev/null && terraform validate ); \
 		done; \
+		python3 -I infra/scripts/check-api-routes.py; \
+		infra/scripts/check-api-routes_test.sh; \
 		( cd infra && tflint --init --config "$$PWD/.tflint.hcl" && \
 		  for sub in envs modules; do [ -d "$$sub" ] || continue; \
 		    tflint --recursive --chdir "$$sub" --config "$$PWD/.tflint.hcl" || exit 1; \

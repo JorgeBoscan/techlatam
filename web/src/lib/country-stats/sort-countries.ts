@@ -24,3 +24,9 @@ export function sortCountriesForIndex(locale: Locale, countries: readonly Countr
     return collator.compare(a.names[locale], b.names[locale]);
   });
 }
+
+/** Highest count first; equal counts by name in the page's language (the Coverage page's countries card). */
+export function byCount(locale: Locale): (a: CountryStats, b: CountryStats) => number {
+  // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
+  return (a, b) => b.eligible_jobs - a.eligible_jobs || a.names[locale].localeCompare(b.names[locale], locale);
+}

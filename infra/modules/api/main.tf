@@ -132,6 +132,13 @@ resource "aws_apigatewayv2_stage" "this" {
     throttling_burst_limit = var.countries_route_throttling_burst_limit
   }
 
+  # The public coverage figures get their own throttle on the same grounds (v1-67).
+  route_settings {
+    route_key              = aws_apigatewayv2_route.public_coverage.route_key
+    throttling_rate_limit  = var.coverage_route_throttling_rate_limit
+    throttling_burst_limit = var.coverage_route_throttling_burst_limit
+  }
+
   tags = var.tags
 }
 

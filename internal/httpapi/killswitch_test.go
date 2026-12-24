@@ -27,6 +27,7 @@ var consentRoutes = []struct{ purpose, base, state string }{
 var wantAllowed = map[string]bool{
 	"GET /healthz":             true,
 	"GET /v1/public/countries": true, // v1-64: public aggregates, a cached read
+	"GET /v1/public/coverage":  true, // v1-67: the same
 	"GET /v1/me":               true,
 	"DELETE /v1/me":            true,
 	"GET /v1/me/settings":      true,

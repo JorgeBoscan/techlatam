@@ -78,7 +78,7 @@ func sql(t *testing.T, pool *pgxpool.Pool, query string, args ...any) {
 
 // seedCountries loads the settings, one company with four counted Mexican jobs whose every text field carries a
 // marker, a finished ingest run, and a user with a profile, an email and an added job.
-func seedCountries(t *testing.T, pool *pgxpool.Pool, withRun bool) {
+func seedCountries(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 
 	v, err := schema.New()
@@ -117,22 +117,27 @@ func seedCountries(t *testing.T, pool *pgxpool.Pool, withRun bool) {
 		VALUES (gen_random_uuid(), $1::uuid, $2, $3, $3, $4::jsonb)`,
 		uid, "https://"+markAdded+".example.test", markAdded, elig)
 
-	if withRun {
-		sql(t, pool, `INSERT INTO source_runs (source, started_at, finished_at, outcome)
-			VALUES ('greenhouse', $1::timestamptz, $1::timestamptz + interval '10 minutes', 'ok')`,
-			lastRunDay+"T03:00:00Z")
-	}
+	sql(t, pool, `INSERT INTO source_runs (source, started_at, finished_at, outcome)
+		VALUES ('greenhouse', $1::timestamptz, $1::timestamptz + interval '10 minutes', 'ok')`,
+		lastRunDay+"T03:00:00Z")
 }
 
-// fetchCountries starts the real API on the test database and reads the public route: status, headers and body.
+// fetchCountries starts the real API on the test database and reads the public countries route.
 func fetchCountries(t *testing.T, dsn string) (status int, cacheControl string, body []byte) {
+	t.Helper()
+
+	return fetchPublic(t, dsn, "/v1/public/countries")
+}
+
+// fetchPublic starts the real API on the test database and reads a public route: status, headers and body.
+func fetchPublic(t *testing.T, dsn, path string) (status int, cacheControl string, body []byte) {
 	t.Helper()
 
 	port, _, _ := startForAuth(t, map[string]string{"DATABASE_URL": dsn})
 	_ = waitForHealth(t, port).Body.Close()
 
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet,
-		fmt.Sprintf("http://127.0.0.1:%d/v1/public/countries", port), nil)
+		fmt.Sprintf("http://127.0.0.1:%d%s", port, path), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +172,7 @@ func openPool(t *testing.T, dsn string) *pgxpool.Pool {
 func TestPublicCountries_AnswersTheBytesStatsCountriesWritesDatedByTheLastRun(t *testing.T) {
 	dsn := migratedTestDB(t)
 	pool := openPool(t, dsn)
-	seedCountries(t, pool, true)
+	seedCountries(t, pool)
 
 	status, cacheControl, body := fetchCountries(t, dsn)
 	if status != http.StatusOK {
@@ -213,7 +218,7 @@ func TestPublicCountries_AnswersTheBytesStatsCountriesWritesDatedByTheLastRun(t 
 // The fixture's jobs and user carry unique markers in every such field; none may appear in the bytes.
 func TestPublicCountries_CarriesNoUserDataAndNoJobText(t *testing.T) {
 	dsn := migratedTestDB(t)
-	seedCountries(t, openPool(t, dsn), true)
+	seedCountries(t, openPool(t, dsn))
 
 	status, _, body := fetchCountries(t, dsn)
 	if status != http.StatusOK {

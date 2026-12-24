@@ -344,6 +344,8 @@ run "mcp_route_throttling_absent_by_default" {
 }
 
 # --- ANY /v1/public/countries has its own route and its own throttle (v1-64) ---
+# That no other route in the module matches this path (or the coverage one) is checked over every route resource by
+# scripts/check-api-routes.py, run by offline-checks.sh; a test run here cannot list resources.
 # The route is more specific than ANY /v1/{proxy+}, so it wins, and the stage throttles it alone. Removing the
 # route_settings block in main.tf, or the route, makes this run go red.
 
@@ -366,19 +368,6 @@ run "public_countries_route_has_its_own_throttle" {
     condition     = split(" ", aws_apigatewayv2_route.public_countries.route_key)[0] == "ANY"
     error_message = "the countries route's method must be ANY: HEAD, POST and the rest must not reach the 10/20 proxy route"
   }
-  assert {
-    condition = length([for k in [
-      aws_apigatewayv2_route.public_countries.route_key,
-      aws_apigatewayv2_route.api.route_key,
-      aws_apigatewayv2_route.mcp.route_key,
-      aws_apigatewayv2_route.healthz.route_key,
-      aws_apigatewayv2_route.oauth_authorization_server.route_key,
-      aws_apigatewayv2_route.oauth_protected_resource.route_key,
-      aws_apigatewayv2_route.oauth_protected_resource_path.route_key,
-      ] : k if endswith(k, " /v1/public/countries")
-    ]) == 1
-    error_message = "no other route may match /v1/public/countries"
-  }
 }
 
 run "public_countries_throttle_comes_from_the_variables" {
@@ -393,6 +382,50 @@ run "public_countries_throttle_comes_from_the_variables" {
     condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_rate_limit if rs.route_key == "ANY /v1/public/countries"]) == 2 && one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_burst_limit if rs.route_key == "ANY /v1/public/countries"]) == 9
     error_message = "the countries route's throttle must follow its two variables"
   }
+}
+
+# --- ANY /v1/public/coverage has its own route and its own throttle (v1-67) ---
+# The same shape as the countries route. Removing the route_settings block in main.tf, or the route, makes this run red.
+
+run "public_coverage_route_has_its_own_throttle" {
+  command = plan
+
+  assert {
+    condition     = aws_apigatewayv2_route.public_coverage.route_key == "ANY /v1/public/coverage"
+    error_message = "the public coverage route must be ANY /v1/public/coverage, so no method falls to ANY /v1/{proxy+}"
+  }
+  assert {
+    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_rate_limit if rs.route_key == "ANY /v1/public/coverage"]) == 1
+    error_message = "the coverage route must carry its own rate limit (default 1 req/s), not the stage default"
+  }
+  assert {
+    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_burst_limit if rs.route_key == "ANY /v1/public/coverage"]) == 5
+    error_message = "the coverage route must carry its own burst limit (default 5)"
+  }
+}
+
+run "public_coverage_throttle_comes_from_the_variables" {
+  command = plan
+
+  variables {
+    coverage_route_throttling_rate_limit  = 2
+    coverage_route_throttling_burst_limit = 9
+  }
+
+  assert {
+    condition     = one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_rate_limit if rs.route_key == "ANY /v1/public/coverage"]) == 2 && one([for rs in aws_apigatewayv2_stage.this.route_settings : rs.throttling_burst_limit if rs.route_key == "ANY /v1/public/coverage"]) == 9
+    error_message = "the coverage route's throttle must follow its two variables"
+  }
+}
+
+run "public_coverage_throttle_must_be_positive" {
+  command = plan
+
+  variables {
+    coverage_route_throttling_rate_limit = 0
+  }
+
+  expect_failures = [var.coverage_route_throttling_rate_limit]
 }
 
 run "public_countries_throttle_must_be_positive" {

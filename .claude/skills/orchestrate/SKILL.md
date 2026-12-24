@@ -123,7 +123,7 @@ Before consolidating, run `spec-kitty consolidate --dry-run --target <feature br
 ## Acting on reports
 - **DONE:**
   1. Check the worktree has the commit, and run `make lint` and `make test` there (use `log-reader` on failures).
-  2. Move the WP to `for_review` (`spec-kitty agent tasks move-task WPxx --to for_review --note "<summary>"`).
+  2. Move the WP to `for_review` (`spec-kitty agent tasks move-task WPxx --to for_review --note "<summary>"`). First run `spec-kitty agent tasks mark-status <Txxx> --status done` for each of the WP's subtasks (`--wp WPxx --mission <slug>`), or the move is refused.
   3. Spawn a fresh `wp-reviewer` with the WP id, WP file path and worktree path.
   4. Reviewer says **APPROVE** → check the verdict actually establishes what it claims before relaying it: a full-rigour item must be re-established by execution, and a new test must have been watched failing. An approval whose evidence is "reviewed and looks correct" on a full-rigour property is not an approval; send it back. Then send the maintainer the review message (below).
   5. Reviewer says **CHANGES** → move the WP back to `planned` with the feedback (`--review-feedback-file`), and send a new `wp-implementer` to the same worktree with the brief plus the feedback. After **2** review rounds without approval, stop and ask the maintainer.
@@ -146,7 +146,7 @@ Before consolidating, run `spec-kitty consolidate --dry-run --target <feature br
 - Keep each message short; lead with the WP id; one WP per message unless summarizing.
 - Questions are numbered and answerable in one line (yes/no or a choice), with your recommendation.
 - Review message: `✅ WPxx <title> ready for review` + the implementer's SUMMARY + the reviewer's verdict in one line + anything in NOTES + `Approve / changes?`.
-- On **approve:** move the WP to `approved`, follow the Spec Kitty accept/merge flow (rc9's `accept` refuses until the acceptance matrix, `kitty-specs/<mission>/acceptance-matrix.json`, is filled: record each criterion's verdict with `spec-kitty agent mission acceptance-verdict --mission <slug> --criterion <id> --result pass`), then remove the worktree as in AGENTS.md "Worktrees", including dropping its test database.
+- On **approve:** move the WP to `approved`, follow the Spec Kitty accept/merge flow (rc9's `accept` refuses until the acceptance matrix, `kitty-specs/<mission>/acceptance-matrix.json`, is filled: record each criterion's verdict with `spec-kitty agent mission acceptance-verdict --mission <slug> --criterion <id> --result pass`), then remove the worktree as in AGENTS.md "Worktrees", including dropping its test database. rc9's accept path check also wants a `contracts/` folder in the mission; a mission with no contracts records `"contracts": "none"` plus `contracts_rationale` in its `meta.json`, which satisfies it (the waive flag does not).
 - On **changes requested:** pass the feedback to a new `wp-implementer` in the same worktree; the WP goes back through the loop.
 - Never merge to `main`, push, or open a PR without the maintainer's approval in this session.
 

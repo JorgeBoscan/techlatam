@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 
-import { t, tPlural } from "@/i18n/dictionaries";
-import { formatPercent } from "@/i18n/format";
+import { t } from "@/i18n/dictionaries";
 import { assertSupportedLocale, localePath } from "@/i18n/locales";
-import { COUNTRY_PATH_SEGMENT, hasCountryNumbers, publishedCountries } from "@/lib/country-stats";
-import { sortCountriesForIndex } from "@/lib/country-stats/sort-countries";
+import { generatedDate } from "@/lib/country-stats";
+import { countriesFile } from "@/lib/country-stats/countries-source";
+import { indexView } from "@/lib/country-stats/live-views";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 import { PageMain, pageTitleClass } from "../content-page";
-import { NoNumbersCard } from "../no-numbers-card";
+import { LiveCountriesIndex } from "./live-index";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = assertSupportedLocale((await params).locale);
@@ -21,16 +21,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /**
- * The countries index (T046/F19): one per language, listing published
- * countries only (`publishedCountries()` — the single derivation,
- * T044). No client-side fetch: every number is rendered at build time.
+ * The countries index (T046/F19): one per language, listing published countries only. The title, intro and links are
+ * built here; the cards are built into the HTML and, after hydration, follow a newer live answer (live-index.tsx).
  */
 export default async function CountriesIndexPage({
   params,
 }: Readonly<{ params: Promise<{ locale: string }> }>): Promise<React.ReactElement> {
   const { locale: rawLocale } = await params;
   const locale = assertSupportedLocale(rawLocale);
-  const countries = sortCountriesForIndex(locale, publishedCountries());
 
   return (
     <PageMain gap="gap-5">
@@ -42,34 +40,7 @@ export default async function CountriesIndexPage({
       >
         {t(locale, "coverage", "links.fromCountries")}
       </a>
-      {hasCountryNumbers() ? null : (
-        <NoNumbersCard
-          heading={t(locale, "countries", "noNumbers.heading")}
-          body={t(locale, "countries", "noNumbers.indexBody")}
-        />
-      )}
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]">
-        {countries.map((country) => (
-          <a
-            key={country.iso2}
-            // eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input.
-            href={`${localePath(locale)}/${COUNTRY_PATH_SEGMENT[locale]}/${country.slugs[locale]}`}
-            className="box-border flex flex-col gap-1.5 rounded-[12px] border border-border p-4 text-text"
-          >
-            {/* eslint-disable-next-line security/detect-object-injection -- locale: Locale is a closed three-member union, never external input. */}
-            <strong className="text-[16px]">{country.names[locale]}</strong>
-            <span className="text-[13px] text-muted">
-              {tPlural(locale, "countries", "index.jobsCount", country.eligible_jobs)} ·{" "}
-              {t(locale, "countries", "index.publishSalary", {
-                percent: formatPercent(
-                  locale,
-                  country.eligible_jobs === 0 ? 0 : country.salaried_jobs / country.eligible_jobs,
-                ),
-              })}
-            </span>
-          </a>
-        ))}
-      </div>
+      <LiveCountriesIndex locale={locale} build={indexView(countriesFile(), locale)} generated={generatedDate()} />
     </PageMain>
   );
 }

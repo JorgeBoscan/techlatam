@@ -55,13 +55,16 @@ export function rolesByCount(file: ValidCountriesFile, country: CountryStats): r
 }
 
 /**
- * The "Other countries" chips: the other countries with at least `min_jobs` eligible jobs, except those this build knows
- * have no introduction (unpublished), the biggest first, at most `CHIP_COUNT`.
+ * Whether a country is listed (a chip, an index card, a landing card): at least `min_jobs` eligible jobs, and not a
+ * country this build knows to have no introduction (unpublished). The one rule for every live list.
  */
+export function isListed(file: ValidCountriesFile, country: Pick<CountryStats, "iso2" | "eligible_jobs">): boolean {
+  return country.eligible_jobs >= file.config.min_jobs && !builtCountryLacksIntro(country.iso2);
+}
+
+/** The "Other countries" chips: the other listed countries, the biggest first, at most `CHIP_COUNT`. */
 export function otherCountries(locale: Locale, file: ValidCountriesFile, iso2: string): CountryStats[] {
-  const shown = file.countries.filter(
-    (c) => c.iso2 !== iso2 && c.eligible_jobs >= file.config.min_jobs && !builtCountryLacksIntro(c.iso2),
-  );
+  const shown = file.countries.filter((c) => c.iso2 !== iso2 && isListed(file, c));
   return sortCountriesForIndex(locale, shown).slice(0, CHIP_COUNT);
 }
 

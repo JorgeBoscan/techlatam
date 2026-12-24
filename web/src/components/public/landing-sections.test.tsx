@@ -13,10 +13,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { type Locale, SUPPORTED_LOCALES as LOCALES } from "@/i18n/locales";
-import { allCountries, publishedCountries } from "@/lib/country-stats";
+import { generatedDate } from "@/lib/country-stats";
+import { countriesFile } from "@/lib/country-stats/countries-source";
+import { LANDING_COUNTRY_COUNT, landingStripView } from "@/lib/country-stats/live-views";
 
 import { LandingConnectAi } from "./landing-connect-ai";
-import { LANDING_COUNTRY_COUNT, LandingCountriesTeaser } from "./landing-countries";
+import { LiveLandingCountries } from "./landing-countries";
 import { LandingFaq } from "./landing-faq";
 import { LandingFinalCta } from "./landing-final-cta";
 import { LandingHero } from "./landing-hero";
@@ -38,7 +40,11 @@ function landingMarkup(locale: Locale): string {
       <LandingHowItWorks locale={locale} />
       <LandingConnectAi locale={locale} />
       <LandingWhy locale={locale} />
-      <LandingCountriesTeaser locale={locale} countries={publishedCountries()} total={allCountries().length} />
+      <LiveLandingCountries
+        locale={locale}
+        build={landingStripView(countriesFile(), locale)}
+        generated={generatedDate()}
+      />
       <LandingFaq locale={locale} />
       <LandingFinalCta locale={locale} />
     </>,
@@ -78,7 +84,7 @@ function fullLandingMarkup(locale: Locale): string {
 // FR-004 / FR-005: every marked block, in document order, as "section index:type:delay".
 // Sections: 0 hero, 1 sources, 2 how it works, 3 AI assistant, 4 why, 5 countries, 6 FAQ, 7 final CTA.
 function expectedReveals(): string[] {
-  const shown = Math.min(publishedCountries().length, LANDING_COUNTRY_COUNT);
+  const shown = Math.min(landingStripView(countriesFile(), "en").cards.length, LANDING_COUNTRY_COUNT);
   return [
     ...[0, 100, 200, 300, 400].map((d) => `0:up:${String(d)}`),
     "0:fade:250",

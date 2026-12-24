@@ -91,9 +91,16 @@
   "countries": {
     "heading": "Tech jobs by country",
     "jobs": "{count} jobs →",
+    "jobsPlain": "{count} jobs",
     "subtitle": "Every country in Latin America is covered. These have the most open jobs today.",
-    "more": "+ {count} more countries",
-    "moreAria": "See all {count} more countries",
+    "more": {
+      "one": "+ {count} more country",
+      "other": "+ {count} more countries"
+    },
+    "moreAria": {
+      "one": "See {count} more country",
+      "other": "See all {count} more countries"
+    },
     "allCountries": "See all countries"
   },
   "faq": {

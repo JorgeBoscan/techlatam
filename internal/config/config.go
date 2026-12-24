@@ -124,11 +124,14 @@ const (
 	maxCountriesMemorySeconds  = 3600
 	defaultCountriesCacheSecs  = 21600
 	maxCountriesCacheSeconds   = 604800
-	keyAWSBudgetName           = "AWS_BUDGET_NAME"
-	keyAWSAccountID            = "AWS_ACCOUNT_ID"
-	defaultIDTokenTTLMinutes   = 60
-	minIDTokenTTLMinutes       = 5
-	maxIDTokenTTLMinutes       = 1440 // Cognito allows ID tokens up to one day
+	// The public coverage figures (v1-67): the same two settings, under their own names, with the same limits.
+	keyCoverageMemorySeconds = "COVERAGE_MEMORY_SECONDS"
+	keyCoverageCacheSeconds  = "COVERAGE_CACHE_SECONDS"
+	keyAWSBudgetName         = "AWS_BUDGET_NAME"
+	keyAWSAccountID          = "AWS_ACCOUNT_ID"
+	defaultIDTokenTTLMinutes = 60
+	minIDTokenTTLMinutes     = 5
+	maxIDTokenTTLMinutes     = 1440 // Cognito allows ID tokens up to one day
 
 	// How long a consent receipt is kept after its account is deleted or reset (v1-26): 3 years, at most 10.
 	keyConsentReceiptRetentionDays     = "CONSENT_RECEIPT_RETENTION_DAYS"
@@ -352,6 +355,14 @@ var settings = []setting{
 	{keyCountriesCacheSeconds, false, func(v *validator, c *Config, k string) {
 		c.CountriesCacheSeconds = v.intRangeDefault(k, 1, maxCountriesCacheSeconds, defaultCountriesCacheSecs)
 	}},
+	{keyCoverageMemorySeconds, false, func(v *validator, c *Config, k string) {
+		c.CoverageMemory = time.Duration(
+			v.intRangeDefault(k, 1, maxCountriesMemorySeconds, defaultCountriesMemorySecs),
+		) * time.Second
+	}},
+	{keyCoverageCacheSeconds, false, func(v *validator, c *Config, k string) {
+		c.CoverageCacheSeconds = v.intRangeDefault(k, 1, maxCountriesCacheSeconds, defaultCountriesCacheSecs)
+	}},
 	{keyCostAlertUSD, false, func(v *validator, c *Config, k string) { c.CostAlertUSD = v.positiveFloat(k) }},
 	{
 		keyAWSBudgetName,
@@ -572,8 +583,12 @@ type Config struct {
 	APITimeout time.Duration
 	// CountriesMemory is how long the API keeps the public countries document it built (COUNTRIES_MEMORY_SECONDS, 300);
 	// CountriesCacheSeconds is the max-age it sends with it (COUNTRIES_CACHE_SECONDS, 21600).
-	CountriesMemory             time.Duration
-	CountriesCacheSeconds       int
+	CountriesMemory       time.Duration
+	CountriesCacheSeconds int
+	// CoverageMemory and CoverageCacheSeconds are the same two for the public coverage document
+	// (COVERAGE_MEMORY_SECONDS, COVERAGE_CACHE_SECONDS; 300 and 21600).
+	CoverageMemory              time.Duration
+	CoverageCacheSeconds        int
 	AWSBudgetName, AWSAccountID string
 	// The monthly AI run (v0-42). AIProviderAPIKeyParameter and AISubjectKeySecretParameter are SSM parameter names
 	// (AWS); AIProviderAPIKey and AISubjectKeySecret are the values for local runs. Exactly one of each pair, and the

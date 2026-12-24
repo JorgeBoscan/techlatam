@@ -9,6 +9,24 @@ import { defineConfig, devices } from "@playwright/test";
 // run both without sharing a server. Same two viewports.
 const PORT = Number(process.env["E2E_DESIGN_PORT"] ?? 4320);
 
+// The landing and landing-hero rows (screenshots.spec.ts) and interactions (landing*.spec.ts).
+// A test's title path starts with its project's name, so the pattern anchors on the file and the row's own name.
+const LANDING = /landing(-hero)?\.spec\.ts|screenshots\.spec\.ts landing(-hero)? /;
+
+const DEVICES = [
+  {
+    name: "phone",
+    // A test that turns JavaScript off runs once, on the project of its width (as in playwright.config.ts).
+    grepInvert: /@js-off-desktop/,
+    use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  },
+  {
+    name: "desktop",
+    grepInvert: /@js-off-phone/,
+    use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+  },
+];
+
 export default defineConfig({
   testDir: ".",
   testMatch: ["screenshots.spec.ts", "interactions/**/*.spec.ts", "lib/**/*.spec.ts"],
@@ -37,16 +55,11 @@ export default defineConfig({
     },
   },
   projects: [
-    {
-      name: "phone",
-      // A test that turns JavaScript off runs once, on the project of its width (as in playwright.config.ts).
-      grepInvert: /@js-off-desktop/,
-      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
-    },
-    {
-      name: "desktop",
-      grepInvert: /@js-off-phone/,
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
-    },
+    ...DEVICES.flatMap(({ name, grepInvert, use }) => [
+      { name, grepInvert: [grepInvert, LANDING], use },
+      // The landing page's rows and interactions in their own projects, two workers each (v1-67): the hero's globe
+      // draws on the CPU in headless Chromium, and more parallel globe pages than that starve each other of frames.
+      { name: `${name}-landing`, grep: LANDING, grepInvert, workers: 2, use },
+    ]),
   ],
 });

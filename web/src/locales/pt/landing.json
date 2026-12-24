@@ -91,9 +91,16 @@
   "countries": {
     "heading": "Vagas de tech por país",
     "jobs": "{count} vagas →",
+    "jobsPlain": "{count} vagas",
     "subtitle": "Cobrimos todos os países da América Latina. Estes têm mais vagas abertas hoje.",
-    "more": "+ {count} países a mais",
-    "moreAria": "Ver os outros {count} países",
+    "more": {
+      "one": "+ {count} país a mais",
+      "other": "+ {count} países a mais"
+    },
+    "moreAria": {
+      "one": "Ver {count} país a mais",
+      "other": "Ver os outros {count} países"
+    },
     "allCountries": "Ver todos os países"
   },
   "faq": {

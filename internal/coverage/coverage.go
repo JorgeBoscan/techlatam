@@ -7,8 +7,12 @@ package coverage
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
@@ -46,6 +50,12 @@ type Scope struct {
 	BoardKeys    []string
 	OffSources   []string // sources switched off
 	OffCompanies []string // "source/board" of companies disabled
+}
+
+// ActiveSets reads the active settings set. *settings.Store implements it. (countrystats has the same interface;
+// it imports this package, so this one cannot import it.)
+type ActiveSets interface {
+	Active(ctx context.Context) (*settings.Set, pgtype.UUID, error)
 }
 
 // BoardKeys lists the enabled sites of kind board: the only sources whose
@@ -119,11 +129,48 @@ func Build(ctx context.Context, q *store.Queries, set *settings.Set, today time.
 	return f, nil
 }
 
-// Write validates f against coverage.v1 and only then writes it to path. An
-// invalid file is an error and nothing is written.
+// Current builds the coverage file the public page shows, for both the deploy's `cmd/stats coverage` and the API's
+// GET /v1/public/coverage, so they cannot differ. It reads the active settings set, or an empty one when none has been
+// loaded yet (a fresh environment: the empty state ships), and dates the file by the UTC day the last ingest run that
+// went well finished, or by now when there has never been one (maintainer, 2026-12-24).
+func Current(ctx context.Context, q *store.Queries, active ActiveSets, now time.Time) (File, error) {
+	set, _, err := active.Active(ctx)
+	if errors.Is(err, settings.ErrNoActiveSet) {
+		set, err = &settings.Set{}, nil
+	}
+	if err != nil {
+		return File{}, fmt.Errorf("coverage: reading the active settings set: %w", err)
+	}
+	day := now
+	last, err := q.LastJobsRefresh(ctx)
+	if err != nil {
+		return File{}, fmt.Errorf("coverage: reading the last ingest run: %w", err)
+	}
+	if last.Valid {
+		day = last.Time
+	}
+	return Build(ctx, q, set, day)
+}
+
+// Marshal validates f against coverage.v1 and returns the exact bytes Write puts in the file. An invalid file is an
+// error and nothing is returned.
+func Marshal(f File, v *schema.Validator) ([]byte, error) {
+	raw, err := v.Encode(SchemaName, f)
+	if err != nil {
+		return nil, fmt.Errorf("coverage: %w", err)
+	}
+	return raw, nil
+}
+
+// Write validates f against coverage.v1 and only then writes it to path. An invalid file is an error and nothing is
+// written.
 func Write(path string, f File, v *schema.Validator) error {
-	if err := v.WriteJSON(path, SchemaName, f); err != nil {
-		return fmt.Errorf("coverage: %w", err)
+	raw, err := Marshal(f, v)
+	if err != nil {
+		return err
+	}
+	if err = os.WriteFile(path, raw, 0o600); err != nil {
+		return fmt.Errorf("coverage: writing %s: %w", path, err)
 	}
 	return nil
 }

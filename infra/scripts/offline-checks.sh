@@ -364,6 +364,17 @@ if dashboards="$(grep -rIl --include='*.tf' --exclude-dir=.terraform 'aws_cloudw
 fi
 record "no dashboards" "PASS"
 
+# --- 10c. public countries and coverage routes (v1-67) ---------------------
+# `terraform test` cannot list every aws_apigatewayv2_route resource, so the "no other route matches" guarantee is
+# read from the .tf files of modules/api: see the script's header for the rule. Real tree only.
+if [[ -z "$INFRA_ROOT_ARG" ]]; then
+  routes_out="$(python3 -I "$REPO_ROOT/infra/scripts/check-api-routes.py" "$INFRA_ROOT" 2>&1)" \
+    || { echo "$routes_out" >&2; die "api routes" "a route other than the dedicated ANY one matches /v1/public/countries or /v1/public/coverage"; }
+  record "api routes" "PASS (${routes_out##*: })"
+  "$REPO_ROOT/infra/scripts/check-api-routes_test.sh" \
+    || die "api routes fixtures" "check-api-routes.py does not fail on every route shape it should"
+fi
+
 # --- 11. environment roots' own tests -------------------------------------
 # What each environment hands the API and MCP, from mock providers and
 # `command = plan` only. The tests read cmd/*/main.go, so the real tree only.

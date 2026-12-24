@@ -874,10 +874,10 @@ run "gate_username_with_colon_rejected" {
   ]
 }
 
-# --- The one API path on the distribution (v1-64) ---------------------------
-# GET /v1/public/countries reaches api.<domain> through one origin and one ordered behavior, cached per the origin's
-# max-age, GET and HEAD only, with the same viewer-request function as the default behavior (the dev gate when
-# basic_auth is set), no origin request policy (Host is the origin's own name, no viewer header is forwarded) and no
+# --- The two API paths on the distribution (v1-64, v1-67) -------------------
+# GET /v1/public/countries and GET /v1/public/coverage reach api.<domain> through one origin and one ordered behavior
+# each (exact paths only), cached per the origin's max-age, GET and HEAD only, with the same viewer-request function as
+# the default behavior (the dev gate when basic_auth is set), no origin request policy (Host is the origin's own name, no viewer header is forwarded) and no
 # origin shield. With api_origin_domain null there is neither origin nor behavior, and API errors are never cached.
 
 run "api_path_has_its_origin_and_behavior" {
@@ -921,16 +921,16 @@ run "api_path_has_its_origin_and_behavior" {
   }
 
   assert {
-    condition     = length(aws_cloudfront_distribution.site.ordered_cache_behavior) == 1
-    error_message = "exactly one ordered cache behavior must exist: the public countries path"
+    condition     = length(aws_cloudfront_distribution.site.ordered_cache_behavior) == 2
+    error_message = "exactly two ordered cache behaviors must exist: the public countries path and the public coverage path"
   }
   assert {
-    condition     = aws_cloudfront_distribution.site.ordered_cache_behavior[0].path_pattern == "/v1/public/countries"
-    error_message = "the ordered behavior must be for /v1/public/countries only, never a wider /v1/* path"
+    condition     = toset([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.path_pattern]) == toset(["/v1/public/countries", "/v1/public/coverage"])
+    error_message = "the ordered behaviors must be for exactly /v1/public/countries and /v1/public/coverage, never a wildcard or a wider /v1/* path"
   }
   assert {
-    condition     = aws_cloudfront_distribution.site.ordered_cache_behavior[0].target_origin_id == "api"
-    error_message = "the behavior must go to the api origin"
+    condition     = alltrue([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.target_origin_id == "api"])
+    error_message = "both behaviors must go to the api origin"
   }
   assert {
     condition     = one([for o in aws_cloudfront_distribution.site.origin : o.domain_name if o.origin_id == "api"]) == "api.dev.techlatam.dev"
@@ -949,15 +949,15 @@ run "api_path_has_its_origin_and_behavior" {
     error_message = "the distribution must have exactly two origins: the bucket and the api"
   }
   assert {
-    condition     = data.aws_cloudfront_cache_policy.caching_optimized.name == "Managed-CachingOptimized" && aws_cloudfront_distribution.site.ordered_cache_behavior[0].cache_policy_id == data.aws_cloudfront_cache_policy.caching_optimized.id
+    condition     = data.aws_cloudfront_cache_policy.caching_optimized.name == "Managed-CachingOptimized" && alltrue([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.cache_policy_id == data.aws_cloudfront_cache_policy.caching_optimized.id])
     error_message = "the behavior must use AWS's managed CachingOptimized policy"
   }
   assert {
-    condition     = aws_cloudfront_distribution.site.ordered_cache_behavior[0].allowed_methods == toset(["GET", "HEAD"]) && aws_cloudfront_distribution.site.ordered_cache_behavior[0].viewer_protocol_policy == "redirect-to-https"
+    condition     = alltrue([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.allowed_methods == toset(["GET", "HEAD"]) && b.viewer_protocol_policy == "redirect-to-https"])
     error_message = "the behavior must allow GET and HEAD only and redirect to https"
   }
   assert {
-    condition     = try(aws_cloudfront_distribution.site.ordered_cache_behavior[0].origin_request_policy_id, null) == null
+    condition     = alltrue([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : try(b.origin_request_policy_id, null) == null])
     error_message = "no origin request policy: forwarding viewer headers would send the dev gate's Authorization to the API and break Host"
   }
   assert {
@@ -965,7 +965,7 @@ run "api_path_has_its_origin_and_behavior" {
     error_message = "no origin shield: it is a paid feature"
   }
   assert {
-    condition     = one(aws_cloudfront_distribution.site.ordered_cache_behavior[0].function_association).function_arn == aws_cloudfront_function.trailing_slash.arn
+    condition     = alltrue([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : one(b.function_association).function_arn == aws_cloudfront_function.trailing_slash.arn])
     error_message = "the behavior must carry the same viewer-request function as the site (the dev gate when basic_auth is set)"
   }
   assert {

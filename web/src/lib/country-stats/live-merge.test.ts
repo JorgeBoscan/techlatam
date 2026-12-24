@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { countriesFile } from "./countries-source";
-import { usableLive } from "./live-merge";
+import { usableLive, usableLiveList } from "./live-merge";
 import type { ValidCountriesFile } from "./types";
 
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
@@ -48,5 +48,27 @@ describe("usableLive", () => {
     });
     expect(usableLive(live, build.generated, "MX", "design")).toBeNull();
     expect(usableLive(live, build.generated, "MX")).toBe(live);
+  });
+});
+
+describe("usableLiveList", () => {
+  it("takes a strictly newer answer, with no country check", () => {
+    const live = answer("2026-12-01", (d) => {
+      d.countries = [];
+    });
+    expect(usableLiveList(live, build.generated)).toBe(live);
+  });
+
+  it.each([
+    ["an equal date", build.generated],
+    ["an older date", "2026-10-01"],
+    ["no date", ""],
+  ])("keeps the build for %s", (_name, generated) => {
+    expect(usableLiveList(answer(generated), build.generated)).toBeNull();
+  });
+
+  it("gates a coverage answer by its own date", () => {
+    expect(usableLiveList({ generated: "2026-12-02" }, "2026-12-01")).not.toBeNull();
+    expect(usableLiveList({ generated: "2026-12-01" }, "2026-12-01")).toBeNull();
   });
 });

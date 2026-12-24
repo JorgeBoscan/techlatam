@@ -2342,6 +2342,21 @@ type CostCeilingTrip struct {
 // CountriesDocument Aggregates per country that the public country pages are generated from (PRD F19, ARCHITECTURE §12.2). Produced by cmd/stats from gazetteer_countries and the jobs tables; consumed at build time by the website, which fails the build on a mismatch. Contains aggregates only: no job title, description or URL may appear anywhere in this document.
 type CountriesDocument = json.RawMessage
 
+// CoverageDocument Public coverage aggregate for the Coverage page (PRD F9). Aggregates only: open-job counts per source (an ATS site or a job board, listed under `boards` for compatibility) and per active company, never job text, ids, URLs or anything about a user (F19), never user-added jobs (F18). additionalProperties is false at every level so no such field can be added without a schema change.
+type CoverageDocument struct {
+	Boards []struct {
+		Key      string `json:"key"`
+		OpenJobs int    `json:"open_jobs"`
+	} `json:"boards"`
+	Companies []struct {
+		Name     string `json:"name"`
+		OpenJobs int    `json:"open_jobs"`
+	} `json:"companies"`
+	Generated     openapi_types.Date `json:"generated"`
+	TotalOpenJobs int                `json:"total_open_jobs"`
+	Version       any                `json:"version"`
+}
+
 // DiscardReason Why the user discards a job (DECISIONS 2026-12-09). Required when the status is `discarded`, otherwise 400; ignored for any other status. The response `discard_reason` stays a free string so older stored text keeps reading.
 type DiscardReason string
 
@@ -3781,6 +3796,9 @@ type ServerInterface interface {
 	// GetPublicCountries The current country figures (countries.v1), public.
 	// (GET /v1/public/countries)
 	GetPublicCountries(w http.ResponseWriter, r *http.Request)
+	// GetPublicCoverage The current coverage figures (coverage.v1), public.
+	// (GET /v1/public/coverage)
+	GetPublicCoverage(w http.ResponseWriter, r *http.Request)
 	// GetTailoringState The caller's tailoring consent, monthly allowance and whether a CV is stored (F22).
 	// (GET /v1/tailor)
 	GetTailoringState(w http.ResponseWriter, r *http.Request)
@@ -5776,6 +5794,20 @@ func (siw *ServerInterfaceWrapper) GetPublicCountries(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetPublicCoverage operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicCoverage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicCoverage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTailoringState operation middleware
 func (siw *ServerInterfaceWrapper) GetTailoringState(w http.ResponseWriter, r *http.Request) {
 
@@ -5980,6 +6012,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/healthz", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/public/countries", wrapper.GetPublicCountries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/public/coverage", wrapper.GetPublicCoverage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me", wrapper.DeleteMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/settings", wrapper.GetMySettings)
@@ -14633,6 +14666,71 @@ func (response GetPublicCountries501JSONResponse) VisitGetPublicCountriesRespons
 	return err
 }
 
+type GetPublicCoverageRequestObject struct {
+}
+
+type GetPublicCoverageResponseObject interface {
+	VisitGetPublicCoverageResponse(w http.ResponseWriter) error
+}
+
+type GetPublicCoverage200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetPublicCoverage200JSONResponse struct {
+	Body    CoverageDocument
+	Headers GetPublicCoverage200ResponseHeaders
+}
+
+func (response GetPublicCoverage200JSONResponse) VisitGetPublicCoverageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicCoverage500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetPublicCoverage500JSONResponse) VisitGetPublicCoverageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicCoverage501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetPublicCoverage501JSONResponse) VisitGetPublicCoverageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTailoringStateRequestObject struct {
 }
 
@@ -15397,6 +15495,9 @@ type StrictServerInterface interface {
 	// GetPublicCountries The current country figures (countries.v1), public.
 	// (GET /v1/public/countries)
 	GetPublicCountries(ctx context.Context, request GetPublicCountriesRequestObject) (GetPublicCountriesResponseObject, error)
+	// GetPublicCoverage The current coverage figures (coverage.v1), public.
+	// (GET /v1/public/coverage)
+	GetPublicCoverage(ctx context.Context, request GetPublicCoverageRequestObject) (GetPublicCoverageResponseObject, error)
 	// GetTailoringState The caller's tailoring consent, monthly allowance and whether a CV is stored (F22).
 	// (GET /v1/tailor)
 	GetTailoringState(ctx context.Context, request GetTailoringStateRequestObject) (GetTailoringStateResponseObject, error)
@@ -17563,6 +17664,30 @@ func (sh *strictHandler) GetPublicCountries(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPublicCountriesResponseObject); ok {
 		if err := validResponse.VisitGetPublicCountriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicCoverage operation middleware
+func (sh *strictHandler) GetPublicCoverage(w http.ResponseWriter, r *http.Request) {
+	var request GetPublicCoverageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicCoverage(ctx, request.(GetPublicCoverageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicCoverage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicCoverageResponseObject); ok {
+		if err := validResponse.VisitGetPublicCoverageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

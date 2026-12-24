@@ -48,7 +48,8 @@ type Server struct {
 	grants    AIGrantService
 	factor    SecondFactorService
 	resumer   ServiceResumer
-	countries *countries // GET /v1/public/countries behind WithCountries; nil answers 501
+	countries *publicDocument // GET /v1/public/countries behind WithCountries; nil answers 501
+	coverage  *publicDocument // GET /v1/public/coverage behind WithCoverage; nil answers 501
 }
 
 // Route is one declared (method, path) pair, as registered by the
@@ -224,6 +225,8 @@ func PublicRoutes() map[string]bool {
 		"GET /healthz": true,
 		// The country page figures (F19): aggregates only, the same for everyone.
 		"GET /v1/public/countries": true,
+		// The coverage page figures (F9, v1-67): the same kind of answer.
+		"GET /v1/public/coverage": true,
 		// OAuth for MCP clients: the client has no website session, so these carry their own checks.
 		"GET /.well-known/oauth-authorization-server": true,
 		"POST /v1/oauth/register":                     true,

@@ -116,7 +116,17 @@ async function revealDone(page: Page): Promise<void> {
     .toBe(0);
 }
 
-async function open(page: Page): Promise<void> {
+/**
+ * Opens the landing page with its clock paused. The tests that do not look at the globe get no WebGL context (`globe`
+ * false, the default): headless Chromium draws the globe's 14,000 antialiased points on the CPU (SwiftShader), and with
+ * many such pages in parallel each goes seconds without a frame, so its CSS transitions stall and 25 s of fake clock
+ * (about 1,500 software draws) overruns the 30 s timeout (v1-67). The tests that start the globe or read its context
+ * pass `globe: true` and keep WebGL.
+ */
+async function open(page: Page, { globe = false }: { globe?: boolean } = {}): Promise<void> {
+  if (!globe) {
+    await blockWebGL(page);
+  }
   // The clock is paused before the page loads, so every scene starts at its first second.
   // A paused clock also freezes requestAnimationFrame, so the hero's stage may sit at opacity 0 until the clock runs.
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
@@ -241,7 +251,7 @@ test.describe("reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
   test("shows scene 4 still: not playing, nothing animates, two shots 6 s apart are identical", async ({ page }) => {
-    await open(page);
+    await open(page, { globe: true });
     await expect(counter(page, 4)).toBeVisible();
     await expect(toggleButton(page)).toHaveAttribute("aria-pressed", "false");
     expect(await stage(page).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
@@ -257,7 +267,6 @@ test.describe("reduced motion", () => {
 });
 
 test("without WebGL the static globe shows and the scenes still play", async ({ page }) => {
-  await blockWebGL(page);
   await open(page);
   await startGlobe(page); // never replaced: the browser has been idle for 40 s
   await expect(staticGlobe(page)).toHaveCount(1);
@@ -267,7 +276,7 @@ test("without WebGL the static globe shows and the scenes still play", async ({ 
 });
 
 test("with WebGL the static globe does not show", async ({ page }) => {
-  await open(page);
+  await open(page, { globe: true });
   await startGlobe(page);
   await expect(stage(page).locator("canvas")).toHaveCount(1);
   await expect(staticGlobe(page)).toHaveCount(0);
@@ -277,7 +286,7 @@ test("with WebGL the static globe does not show", async ({ page }) => {
 test("until the browser is idle the static globe fills the stage, and the globe replaces it without a shift", async ({
   page,
 }) => {
-  await open(page);
+  await open(page, { globe: true });
   // Time stands still, so the idle moment has not come: the picture is there and no WebGL context exists yet.
   await expect(staticGlobe(page)).toHaveCount(1);
   await revealDone(page);
@@ -353,7 +362,7 @@ test("the layout follows the source: h1 size and tracking, order, grid, 44 px co
 });
 
 test("the globe and the scenes recolour with the theme", async ({ page }) => {
-  await open(page);
+  await open(page, { globe: true });
   await toggleButton(page).click();
   await startGlobe(page);
   const light = await stage(page).screenshot();

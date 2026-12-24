@@ -3,6 +3,15 @@ import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import {
+  COUNTRIES_PATH,
+  COVERAGE_PATH,
+  newerCountries,
+  newerCoverage,
+  noNumbers,
+  numbersOnly,
+  serve,
+} from "../helpers/live-answers";
 import { loadRows, OUT_DIR, type ScreenRow, type ScreenState } from "./lib/rows";
 import { skipWhen } from "./lib/skip";
 
@@ -72,7 +81,69 @@ async function openResetDialog(page: Page): Promise<void> {
   await expect(page.getByRole("dialog", { name: `Reset ${RESET_EMAIL}?` })).toBeVisible();
 }
 
+/**
+ * The Coverage page has no render (DECISIONS 2026-12-05, 404 and 405: built from the Sources, Countries and Country
+ * renders and the design system). `answers` are served before the page reloads and `shows` is what proves it drew them.
+ */
+const coverageState = (
+  name: string,
+  answers: [string, string][],
+  shows?: (page: Page) => Promise<void>,
+): ScreenState => ({
+  name,
+  prepare: async (page: Page): Promise<void> => {
+    for (const [path, body] of answers) {
+      await serve(page, path, body);
+    }
+    await page.goto("/en/coverage");
+    await shows?.(page);
+    await page.evaluate(() => document.fonts.ready);
+  },
+});
+
+const text = (page: Page, value: string): Promise<void> => expect(page.locator("main")).toContainText(value);
+
 const NO_RENDER: Shot[] = [
+  {
+    screen: "coverage",
+    route: "/en/coverage",
+    states: [
+      { name: "default" },
+      // Both answers newer: the date, the total, a new first company, the countries figures.
+      coverageState(
+        "live",
+        [
+          [
+            COVERAGE_PATH,
+            newerCoverage((f) => {
+              f.total_open_jobs += 9;
+              f.companies.unshift({ name: "Zephyr Test Co", open_jobs: 99 });
+            }),
+          ],
+          [COUNTRIES_PATH, newerCountries(numbersOnly)],
+        ],
+        (page) => text(page, "Zephyr Test Co"),
+      ),
+      // A countries answer with no numbers: the countries stat and card are gone.
+      coverageState("liveNoCountries", [[COUNTRIES_PATH, newerCountries(noNumbers)]], async (page) =>
+        expect(page.locator("main")).not.toContainText("By country"),
+      ),
+      // An empty coverage answer: the "No numbers yet" card and the call to action.
+      coverageState(
+        "liveEmpty",
+        [
+          [
+            COVERAGE_PATH,
+            newerCoverage((f) => {
+              Object.assign(f, { total_open_jobs: 0, boards: [], companies: [] });
+            }),
+          ],
+        ],
+        (page) => text(page, "We're still gathering coverage"),
+      ),
+    ],
+    dark: true,
+  },
   ...Object.entries(CONSENT_IDS).map(([name, id]) => ({
     screen: "oauth-consent",
     route: `/en/oauth?request=${id}`,

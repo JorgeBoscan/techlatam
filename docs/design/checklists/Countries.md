@@ -2,7 +2,7 @@
 
 Source: `docs/design/pages/Countries.dc.html`. Built route: `/en/countries` (states `es` and `pt` for the longer text). Evidence: `web/e2e/design/out/countries/`. Reference images: `docs/design/screenshots/{desktop,phone}-{light,dark}/Countries.png` (row field `reference`); the built `default` images were compared with them side by side at 390 and 1440, light and dark.
 
-Evidence names: `d390` = `default-390.png`, `d1440` = `default-1440.png`, `d390D` = `default-390-dark.png`, `dDark` = `default-1440-dark.png`; `e…` and `p…` are the same for the `es` and `pt` states.
+Evidence names: `d390` = `default-390.png`, `d1440` = `default-1440.png`, `d390D` = `default-390-dark.png`, `dDark` = `default-1440-dark.png`; `e…` and `p…` are the same for the `es` and `pt` states; `l…` and `n…` are the same for the `live` (`live-390.png`…) and `liveNoNumbers` states (v1-67).
 
 The shell (header, footer) is WP02's and reaches this lane only at consolidate; the evidence shows the old shell. Shell rows are `closed (WP15): WP02's shell is in the integrated build`. Fonts fall back until v0-10 merges: typography rows are marked `closed (WP15): fonts load, v0-10 merged` where a size or line height depends on the face.
 
@@ -51,6 +51,8 @@ The shell (header, footer) is WP02's and reaches this lane only at consolidate; 
 |---|------|---------------------------------|-----|------|------|--------|
 | 15 | `menuOpen`, `langOpen`: the shell's drawer and language list | `sc-if {{menuOpen}}`, `{{langOpen}}` | n/a | n/a | n/a | closed (WP15): WP02's shell is in the integrated build; covered by rows/shell.ts and rows/not-found.ts |
 | 16 | Spanish and Portuguese: longer names and stats lines wrap, no overflow, no page scroll | `es`, `pt` states | e390, p390 | e1440, p1440 | e390D, pDark | pass |
+| 16a | `live`: a newer live answer redraws the same tile grid in place (Chile in, Brazil out, order by eligible jobs); a country this build has no page for is the same tile as plain text (no link, no tab stop), same border, radius, padding and colours; no spinner, banner or reserved height | `a style="border:1px solid {{line}}; ..."` repeated; the render has no live state, so tiles are the render's own | l390 | l1440 | l390D, lDark | pass (opened at 390 and 1440, light and dark; `live-lists.spec.ts` measures the text tile against a linked tile) |
+| 16b | `liveNoNumbers`: an answer with no country figures swaps the tiles for the "No numbers yet" card, built from the same border, radius and type as a tile; the lead and the coverage link stay | the "No numbers yet" card (built-state card, no render of its own: DECISIONS 2026-12-05) | n390 | n1440 | n390D, nDark | pass (opened at 390 and 1440, light and dark; layout shift 0 measured) |
 
 ## Interactions
 
