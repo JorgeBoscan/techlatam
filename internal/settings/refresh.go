@@ -26,9 +26,10 @@ import (
 const (
 	// RefreshTimeout is the whole refresh's limit (NFR-002); the fetch has its own, shorter one.
 	RefreshTimeout = 30 * time.Second
-	// auditTimeout bounds the write of a failure row, which must happen after the refresh's own deadline passed.
-	auditTimeout  = 5 * time.Second
-	refreshAction = "settings.refresh"
+	// FailureAuditTimeout bounds the write of a failure row, which must happen after the refresh's own deadline
+	// passed. A caller that sets Refresher.Timeout leaves room for it.
+	FailureAuditTimeout = 5 * time.Second
+	refreshAction       = "settings.refresh"
 )
 
 var (
@@ -138,7 +139,7 @@ func fetchClass(ctx context.Context, err error) error {
 // the store's rows it carries the actor text only: an HTTP actor reads "user:<id>".
 func (r *Refresher) fail(ctx context.Context, actor Actor, cause error) (Result, error) {
 	res := Result{Outcome: OutcomeFailed, Origin: "github:" + r.Ref, UnusedJobIDs: []string{}}
-	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditTimeout)
+	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), FailureAuditTimeout)
 	defer cancel()
 	if err := r.writeFailure(actx, actor, res, cause.Error()); err != nil {
 		return res, fmt.Errorf("%w\nthe refresh also failed: %w", err, cause)

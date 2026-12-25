@@ -4381,7 +4381,7 @@ paths:
         validate all of them and, only if every file passes, make them the
         active settings set (FR-017, FR-021). Takes no request body: the repo
         and ref come from server configuration, never from the request. Every
-        attempt writes admin_audit, whatever the outcome.
+        attempt past the 60 s cooldown writes admin_audit, whatever the outcome.
       security: [{ cognitoSession: [] }]   # personalToken deliberately absent
       responses:
         '200':
@@ -4393,6 +4393,18 @@ paths:
               schema: { $ref: '#/components/schemas/SettingsRefreshResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: >-
+            A settings refresh by anyone (this website or the CLI) ran less than
+            60 seconds ago (`error.code` `rate_limited`). `Retry-After` gives the
+            seconds to wait. The attempt is not audited and nothing was read.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying (at least 1).
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '422':
           description: >-
             A file broke its schema or a cross-file rule. The old set stays
@@ -4420,7 +4432,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '429': { $ref: '#/components/responses/TooManyRequestsRetryAfter' }
 
   /v1/admin/service/resume:
     post:

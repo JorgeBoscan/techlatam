@@ -1,6 +1,8 @@
+import { MOCK_ADMIN_VARIANT_KEY } from "@/lib/api-mock/admin";
 import { e2eValue, isE2eFlag } from "@/lib/api-mock/e2e-flags";
 import { ApiError } from "@/lib/api-mock/errors";
 import { getMockRole } from "@/lib/api-mock/role";
+import { handleRefreshSettings, isManualPauseCleared, resetMockSettingsRefresh } from "@/lib/api-mock/settings-refresh";
 import { currentUserState } from "@/lib/api-mock/store";
 import type { components, operations } from "@/types/api";
 
@@ -41,6 +43,52 @@ let serviceResumed = false;
 export function resetMockPause(): void {
   e2eSeeded = false;
   serviceResumed = false;
+  resetMockSettingsRefresh();
+}
+
+/**
+ * The admin routes the server lets through a service pause: `pauseAllowlist` in `internal/httpapi/killswitch.go`, written
+ * out again on purpose (`refresh-config.test.tsx` compares the two), so a route the pause refuses fails the stand-in too.
+ */
+export const SERVICE_PAUSE_ALLOWED: readonly string[] = [
+  "POST /v1/admin/settings/refresh",
+  "POST /v1/admin/service/resume",
+  "GET /v1/admin/metrics",
+  "GET /v1/admin/usage/operations",
+  "GET /v1/admin/usage/traffic",
+  "GET /v1/admin/usage/product",
+  "GET /v1/admin/usage/cv-statistics",
+  "GET /v1/admin/sources",
+  "GET /v1/admin/companies",
+  "GET /v1/admin/companies/export",
+  "GET /v1/admin/sources/{source}/failures",
+  "GET /v1/admin/users",
+  "GET /v1/admin/users/suggest",
+  "POST /v1/admin/users/{id}/ban",
+  "POST /v1/admin/users/{id}/unban",
+  "POST /v1/admin/users/{id}/reset",
+  "POST /v1/admin/users/{id}/let-in",
+  "POST /v1/admin/users/{id}/profile",
+  "POST /v1/admin/second-factor/enrol",
+  "POST /v1/admin/second-factor/confirm",
+  "POST /v1/admin/second-factor/verify",
+];
+
+/** The manual pause is on: the paused overview variant (the e2e and design runs pick it), until a refresh clears it. */
+function isManualPauseOn(): boolean {
+  if (isManualPauseCleared()) return false;
+  try {
+    return window.sessionStorage.getItem(MOCK_ADMIN_VARIANT_KEY) === "paused";
+  } catch {
+    return false;
+  }
+}
+
+/** While the manual pause is on, an admin route off the allowlist answers 503 `service_paused`. */
+function guardServicePause(method: string, path: string): void {
+  if (!path.startsWith("/v1/admin/") || !isManualPauseOn()) return;
+  if (SERVICE_PAUSE_ALLOWED.includes(`${method.toUpperCase()} ${path}`)) return;
+  throw new ApiError(503, "service_paused", "The service is paused.");
 }
 
 /** `localStorage.tl.e2eAccountPaused = "1"` (e2e build only): the account starts paused, once per page load. */
@@ -55,8 +103,9 @@ export function isMockAccountPaused(): boolean {
   return currentUserState().session.status === "paused";
 }
 
-/** Called before every route: a paused account is refused outside `PAUSED_ALLOWED`, as the server's middleware does. */
+/** Called before every route: a paused account is refused outside `PAUSED_ALLOWED`, as the server's middleware does, and a paused service refuses the admin routes off its allowlist. */
 export function guardPausedAccount(method: string, path: string): void {
+  guardServicePause(method, path);
   if (!isMockAccountPaused() || PAUSED_ALLOWED.includes(`${method.toUpperCase()} ${path}`)) return;
   throw new ApiError(403, "account_inactive", "This account is paused.");
 }
@@ -87,16 +136,14 @@ function isCeilingTripOpen(): boolean {
   return !serviceResumed && ceilingFlag() !== null;
 }
 
-/** The metrics as the pause leaves them: the flagged trip while open; once resumed no trip, and the manual flag still pauses. */
+/** The metrics as the pause leaves them: the flagged trip while open; once resumed no trip; once refreshed no manual flag. */
 export function servicePauseMetrics(base: AdminMetrics): AdminMetrics {
   const flag = ceilingFlag();
   const metrics = flag === null ? base : ceilingTripMetrics(flag === "both");
-  if (!serviceResumed) return metrics;
-  return {
-    ...metrics,
-    status: metrics.pause.manual ? "paused" : "running",
-    pause: { ...metrics.pause, ceiling: null },
-  };
+  if (!serviceResumed && !isManualPauseCleared()) return metrics;
+  const manual = isManualPauseCleared() ? false : metrics.pause.manual;
+  const ceiling = serviceResumed ? null : metrics.pause.ceiling;
+  return { ...metrics, status: manual || ceiling ? "paused" : "running", pause: { manual, ceiling } };
 }
 
 /** `POST /v1/admin/service/resume`: admins only; says whether a trip was open. */
@@ -111,6 +158,7 @@ export const pauseRoutes: Record<string, () => unknown> = {
   "POST /v1/me/pause": () => changeMockAccountStatus("paused"),
   "POST /v1/me/resume": () => changeMockAccountStatus("active"),
   "POST /v1/admin/service/resume": () => handleResumeService(),
+  "POST /v1/admin/settings/refresh": () => handleRefreshSettings(),
 };
 
 // The data rights a paused account keeps (`PAUSED_ALLOWED`): deleting the account and the export.

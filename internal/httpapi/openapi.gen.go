@@ -3616,7 +3616,7 @@ type ServerInterface interface {
 	// ResumeService End the automatic pause at the cost ceiling.
 	// (POST /v1/admin/service/resume)
 	ResumeService(w http.ResponseWriter, r *http.Request)
-	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
+	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt past the 60 s cooldown writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(w http.ResponseWriter, r *http.Request)
 	// ListAdminSources Every configured source with its last run and when a manual re-run is next allowed. Admins only; every call writes admin_audit (`sources.view`). It stays open while the service is paused (the read-only twin of the metrics view).
@@ -8016,8 +8016,13 @@ func (response RefreshSettings422JSONResponse) VisitRefreshSettingsResponse(w ht
 	return err
 }
 
+type RefreshSettings429ResponseHeaders struct {
+	RetryAfter *int
+}
+
 type RefreshSettings429JSONResponse struct {
-	TooManyRequestsRetryAfterJSONResponse
+	Body    Error
+	Headers RefreshSettings429ResponseHeaders
 }
 
 func (response RefreshSettings429JSONResponse) VisitRefreshSettingsResponse(w http.ResponseWriter) error {
@@ -15315,7 +15320,7 @@ type StrictServerInterface interface {
 	// ResumeService End the automatic pause at the cost ceiling.
 	// (POST /v1/admin/service/resume)
 	ResumeService(ctx context.Context, request ResumeServiceRequestObject) (ResumeServiceResponseObject, error)
-	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome.
+	// RefreshSettings Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt past the 60 s cooldown writes admin_audit, whatever the outcome.
 	// (POST /v1/admin/settings/refresh)
 	RefreshSettings(ctx context.Context, request RefreshSettingsRequestObject) (RefreshSettingsResponseObject, error)
 	// ListAdminSources Every configured source with its last run and when a manual re-run is next allowed. Admins only; every call writes admin_audit (`sources.view`). It stays open while the service is paused (the read-only twin of the metrics view).

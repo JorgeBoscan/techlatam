@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -24,6 +25,17 @@ var adminSession = auth.Identity{
 	Method: auth.MethodSession, Admin: true, Status: auth.StatusActive,
 }
 
+var refreshClock = time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+
+// blockingRefresher waits for its context, as a refresh stuck on a slow repo does until its own timeout.
+type blockingRefresher struct{ timeout time.Duration }
+
+// deadlineRecorder records the write deadline a handler asks for, as net/http's response writer would honour it.
+type deadlineRecorder struct {
+	*httptest.ResponseRecorder
+	deadline time.Time
+}
+
 type fakeRefresher struct {
 	res   settings.Result
 	err   error
@@ -37,10 +49,19 @@ func (f *fakeRefresher) Run(_ context.Context, a settings.Actor) (settings.Resul
 	return f.res, f.err
 }
 
+// neverRefreshed is the lookup of a database with no settings refresh yet.
+func neverRefreshed(context.Context) (time.Time, bool, error) { return time.Time{}, false, nil }
+
 func refreshHandler(f SettingsRefresher) http.Handler {
-	h, _ := NewHandler(
-		NewServer(nil, WithSettingsRefresh(f)),
-		MiddlewaresWithPause(identityAuth(adminSession), nil, verifiedStates{})...)
+	return refreshHandlerWith(f, neverRefreshed, 0, time.Now)
+}
+
+func refreshHandlerWith(
+	f SettingsRefresher, last LastRefreshFunc, write time.Duration, now func() time.Time,
+) http.Handler {
+	srv := NewServer(nil, WithSettingsRefresh(f, last, write))
+	srv.rgate.now = now
+	h, _ := NewHandler(srv, MiddlewaresWithPause(identityAuth(adminSession), nil, verifiedStates{})...)
 	return h
 }
 
@@ -145,7 +166,7 @@ func TestRefreshSettings_OnlyAnAdminSessionReachesTheRefresher(t *testing.T) {
 	token.Method = auth.MethodPersonalToken
 	for name, id := range map[string]auth.Identity{"user": user, "token": token} {
 		h, _ := NewHandler(
-			NewServer(nil, WithSettingsRefresh(f)),
+			NewServer(nil, WithSettingsRefresh(f, neverRefreshed, 0)),
 			MiddlewaresWithPause(identityAuth(id), nil, verifiedStates{})...)
 		if rec := post(h); rec.Code != http.StatusForbidden {
 			t.Errorf("%s: status %d, want 403", name, rec.Code)
@@ -161,4 +182,109 @@ func TestRefreshSettings_WithoutARefresherIsNotImplemented(t *testing.T) {
 	if rec := post(h); rec.Code != http.StatusNotImplemented {
 		t.Errorf("status %d, want 501", rec.Code)
 	}
+}
+
+func refreshedAgo(d time.Duration) LastRefreshFunc {
+	return func(context.Context) (time.Time, bool, error) { return refreshClock.Add(-d), true, nil }
+}
+
+func TestRefreshSettings_CooldownRefusesWithRetryAfterAndRunsNothing(t *testing.T) {
+	tests := []struct {
+		ago        time.Duration
+		retryAfter string
+	}{
+		{10 * time.Second, "50"},
+		{59200 * time.Millisecond, "1"}, // rounded up, never 0
+		{0, "60"},
+		{-5 * time.Second, "60"}, // a clock behind the audit row never waits more than the cooldown
+	}
+	for _, tc := range tests {
+		f := &fakeRefresher{res: settings.Result{Outcome: settings.OutcomeActivated}}
+		rec := post(refreshHandlerWith(f, refreshedAgo(tc.ago), 0, func() time.Time { return refreshClock }))
+		if rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("%v ago: status %d, body %s", tc.ago, rec.Code, rec.Body)
+		}
+		if got := rec.Header().Get("Retry-After"); got != tc.retryAfter {
+			t.Errorf("%v ago: Retry-After %q, want %q", tc.ago, got, tc.retryAfter)
+		}
+		if e := decodeError(t, rec.Body.Bytes()); e.Error.Code != "rate_limited" {
+			t.Errorf("%v ago: code %q, want rate_limited", tc.ago, e.Error.Code)
+		}
+		if f.calls != 0 {
+			t.Errorf(
+				"%v ago: Run was called %d times inside the cooldown (it would write an audit row)",
+				tc.ago,
+				f.calls,
+			)
+		}
+	}
+}
+
+func TestRefreshSettings_RunsOnceTheCooldownPassedOrThereIsNoPriorAttempt(t *testing.T) {
+	for name, last := range map[string]LastRefreshFunc{
+		"60 s ago":   refreshedAgo(60 * time.Second),
+		"an hour":    refreshedAgo(time.Hour),
+		"no attempt": neverRefreshed,
+	} {
+		f := &fakeRefresher{res: settings.Result{Outcome: settings.OutcomeUnchanged}}
+		rec := post(refreshHandlerWith(f, last, 0, func() time.Time { return refreshClock }))
+		if rec.Code != http.StatusOK || f.calls != 1 {
+			t.Errorf("%s: status %d, Run calls %d; want 200 and 1", name, rec.Code, f.calls)
+		}
+	}
+}
+
+func TestRefreshSettings_ALookupFailureFailsClosedAndSaysNothingAboutIt(t *testing.T) {
+	f := &fakeRefresher{}
+	last := func(context.Context) (time.Time, bool, error) {
+		return time.Time{}, false, errors.New("db said tok_SECRET")
+	}
+	rec := post(refreshHandlerWith(f, last, 0, time.Now))
+	if rec.Code != http.StatusInternalServerError || f.calls != 0 {
+		t.Fatalf("status %d, Run calls %d; want 500 and 0", rec.Code, f.calls)
+	}
+	if e := decodeError(
+		t,
+		rec.Body.Bytes(),
+	); e.Error.Code != "internal" ||
+		strings.Contains(rec.Body.String(), "tok_SECRET") {
+		t.Errorf("body %s, want code internal and no error text", rec.Body)
+	}
+}
+
+func (b blockingRefresher) Run(ctx context.Context, _ settings.Actor) (settings.Result, error) {
+	ctx, cancel := context.WithTimeout(ctx, b.timeout)
+	defer cancel()
+	<-ctx.Done()
+	return settings.Result{}, ctx.Err()
+}
+
+func TestRefreshSettings_ATimedOutRefreshAnswers504(t *testing.T) {
+	rec := post(refreshHandlerWith(blockingRefresher{20 * time.Millisecond}, neverRefreshed, time.Second, time.Now))
+	if rec.Code != http.StatusGatewayTimeout {
+		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
+	}
+	if e := decodeError(t, rec.Body.Bytes()); e.Error.Code != "refresh_timeout" {
+		t.Errorf("code %q, want refresh_timeout", e.Error.Code)
+	}
+}
+
+func (d *deadlineRecorder) SetWriteDeadline(t time.Time) error { d.deadline = t; return nil }
+
+func TestRefreshSettings_TheRouteSetsItsOwnWriteDeadline(t *testing.T) {
+	h := refreshHandlerWith(&fakeRefresher{}, neverRefreshed, 20*time.Second, time.Now)
+	rec := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodPost, refreshPath, nil))
+	if d := time.Until(rec.deadline); d < 19*time.Second || d > 20*time.Second {
+		t.Errorf("write deadline in %v, want about 20s", d)
+	}
+}
+
+func TestWithSettingsRefresh_ANilLookupPanicsWhenTheServerIsBuilt(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("NewServer with a nil last-refresh lookup did not panic")
+		}
+	}()
+	NewServer(nil, WithSettingsRefresh(&fakeRefresher{}, nil, 0))
 }

@@ -400,10 +400,31 @@
   },
   "pause": {
     "ceiling": "En pausa por el tope de gasto: US${spend} de US${ceiling}, {date}",
-    "manual": "En pausa por configuración",
+    "manual": "En pausa por configuración. «Actualizar la configuración» la quita cuando el repositorio de datos dice paused: false.",
     "resume": "Reanudar el servicio",
     "error": "No pudimos reanudar el servicio. Inténtalo de nuevo.",
     "also": "También en pausa por configuración: reanudar solo el tope no reinicia el servicio."
+  },
+  "refresh": {
+    "button": "Actualizar la configuración",
+    "pending": "Actualizando…",
+    "dialog": {
+      "title": "¿Actualizar la configuración?",
+      "body": "Lee los ajustes del repositorio de datos, revisa cada archivo y los activa solo si todos son válidos. Se aplica en un minuto y queda en el registro de auditoría.",
+      "close": "Cerrar",
+      "cancel": "Cancelar",
+      "confirm": "Actualizar"
+    },
+    "activated": "Ajustes activados: {sha}, {files} archivos. Se aplican en un minuto.",
+    "unchanged": "Ya estaban activos: {sha}, {files} archivos.",
+    "error": {
+      "invalid": "Los archivos de ajustes no son válidos. Los ajustes activos no cambiaron.",
+      "detail": "{file} · {path} · {rule}",
+      "rateLimited": "Hubo una actualización hace menos de un minuto. Inténtalo de nuevo en un minuto.",
+      "notConfigured": "La actualización de ajustes no está configurada en este servidor.",
+      "forbidden": "No tienes permiso para actualizar la configuración.",
+      "noAnswer": "El servidor no respondió. Puede que la actualización se haya hecho: mira el estado de pausa de arriba, o actualiza de nuevo («Ya estaban activos» lo confirma)."
+    }
   },
   "boards": {
     "heading": "Tableros de empleo",

@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { DocsNav } from "@/app/[locale]/(app)/connect/docs-nav";
 import { t } from "@/i18n/dictionaries";
@@ -13,17 +13,20 @@ export function LoadingBody({
   locale,
   title,
   titleClassName,
+  header,
   className = "flex flex-col gap-1.5",
 }: {
   readonly locale: Locale;
   readonly title: string | undefined;
   readonly titleClassName: string;
+  /** A header row to draw in place of the bare title, where the settled page's title shares its row (admin Overview). */
+  readonly header?: ReactNode;
   /** The wrapper's own layout, where the settled page's column is not a plain stack (Today, Connect). */
   readonly className?: string;
 }): ReactElement {
   return (
     <div aria-busy="true" className={className}>
-      {title !== undefined && <h1 className={titleClassName}>{title}</h1>}
+      {header ?? (title !== undefined && <h1 className={titleClassName}>{title}</h1>)}
       <p role="status" className="m-0 text-sm text-muted">
         {t(locale, "account", "loading")}
       </p>

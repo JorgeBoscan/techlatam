@@ -11,11 +11,12 @@ import { ApiError } from "@/lib/api-client";
 import { type AdminMetrics, useAdminMetrics, useResumeService } from "@/lib/queries/admin";
 import { useSession } from "@/lib/queries/me";
 
-import { CARD, H1 } from "./admin-card";
+import { CARD, H1, HEADER_PAIR, HEADER_ROW, HeaderPairSpace, PILL } from "./admin-card";
 import { CostChart, UsageChart } from "./admin-charts";
 import { AdminFrame } from "./admin-frame";
 import { SourcesCard } from "./admin-sources";
 import { BottomTiles, TopTiles } from "./admin-tiles";
+import { RefreshConfig, RefreshResult } from "./refresh-config";
 
 /** The trip's time, in UTC and 24 h, e.g. "Dec 6, 2026, 14:05 UTC", in the locale's own order. */
 const UTC_DATE_TIME: Intl.DateTimeFormatOptions = {
@@ -29,21 +30,29 @@ const UTC_DATE_TIME: Intl.DateTimeFormatOptions = {
   timeZoneName: "short",
 };
 
-const PILL = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold";
-
+/**
+ * The header row of the render (`flex-wrap`, 12 px gap, space-between, aligned to the end): the title, and on the right
+ * the status chip with the "Refresh configuration" button after it (the maintainer's placement, 2026-12-25; no render
+ * draws the button). At 390 px the pair wraps below the title. The row is 44 px tall, the button's touch target, and the
+ * loading frame (`AdminLoading`) reserves the same row, so the title never moves.
+ */
 function Heading({ locale, data }: { readonly locale: Locale; readonly data?: AdminMetrics }): ReactElement {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className={HEADER_ROW}>
       <h1 className={H1}>{t(locale, "admin", "title")}</h1>
+      {!data && <HeaderPairSpace locale={locale} />}
       {data && (
-        <span
-          className={`${PILL} ${data.status === "paused" ? "bg-warning-soft text-warning" : "bg-accent-soft text-accent-text"}`}
-        >
-          {t(locale, "admin", "status.line", {
-            status: t(locale, "admin", data.status === "paused" ? "status.paused" : "status.running"),
-            ceiling: formatNumber(locale, data.aws_spend.ceiling_usd),
-          })}
-        </span>
+        <div className={HEADER_PAIR}>
+          <span
+            className={`${PILL} ${data.status === "paused" ? "bg-warning-soft text-warning" : "bg-accent-soft text-accent-text"}`}
+          >
+            {t(locale, "admin", "status.line", {
+              status: t(locale, "admin", data.status === "paused" ? "status.paused" : "status.running"),
+              ceiling: formatNumber(locale, data.aws_spend.ceiling_usd),
+            })}
+          </span>
+          <RefreshConfig locale={locale} />
+        </div>
       )}
     </div>
   );
@@ -84,8 +93,9 @@ function BurstNotice({ locale, data }: { readonly locale: Locale; readonly data:
 /**
  * Why the service is paused, when it is, in the overview's warning look (the burst notice's). The cost-ceiling trip
  * (F21) comes with "Resume service", which ends it (with the manual flag on too, a second line says the service stays paused) (audited; the server refuses a user session with 403, shown as the
- * inline error). The manual pause has no button: refreshing the configuration clears that one. No render draws either,
- * so both are built from the design system (button: the page secondary button).
+ * inline error). The manual pause has no button here: "Refresh configuration" in the header row clears it, once the data
+ * repository says `paused: false`. No render draws either, so both are built from the design system (button: the page
+ * secondary button).
  */
 function PauseCause({ locale, data }: { readonly locale: Locale; readonly data: AdminMetrics }): ReactElement | null {
   const resume = useResumeService();
@@ -167,6 +177,7 @@ export function AdminOverview({ locale }: { readonly locale: Locale }): ReactEle
     body = (
       <>
         <Heading locale={locale} data={metrics.data} />
+        <RefreshResult locale={locale} />
         <PauseCause locale={locale} data={metrics.data} />
         {signupBurst(metrics.data) && <BurstNotice locale={locale} data={metrics.data} />}
         <TopTiles locale={locale} data={metrics.data} />

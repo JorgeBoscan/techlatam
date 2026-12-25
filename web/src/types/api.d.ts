@@ -1215,7 +1215,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt writes admin_audit, whatever the outcome. */
+        /** Fetch the settings files from the one configured private data repo, validate all of them and, only if every file passes, make them the active settings set (FR-017, FR-021). Takes no request body: the repo and ref come from server configuration, never from the request. Every attempt past the 60 s cooldown writes admin_audit, whatever the outcome. */
         post: operations["refreshSettings"];
         delete?: never;
         options?: never;
@@ -5642,7 +5642,17 @@ export interface operations {
                     "application/json": components["schemas"]["error.v1"];
                 };
             };
-            429: components["responses"]["TooManyRequestsRetryAfter"];
+            /** @description A settings refresh by anyone (this website or the CLI) ran less than 60 seconds ago (`error.code` `rate_limited`). `Retry-After` gives the seconds to wait. The attempt is not audited and nothing was read. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (at least 1). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["error.v1"];
+                };
+            };
             /** @description Any other failure. The old set stays active; no detail is given. */
             500: {
                 headers: {

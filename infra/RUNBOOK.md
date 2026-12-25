@@ -803,21 +803,23 @@ NEON_DATABASE=<database name>
    or `printf` on a variable that holds one.
 4. **How you will refresh the settings** (steps 2, 8 and 12 set the pause and lift it by activating a settings set, so
    this must work before you start). Two ways; a refresh is audited either way.
-   - **Primary: the admin site's settings refresh,** `POST /v1/admin/settings/refresh`, made as an admin signed in to
-     the environment's website. It needs no shell secrets: the repository, ref and token come from the function's own
-     configuration. **The website has no "Refresh configuration" button today** (`docs/runbooks/failure-rehearsal.md`,
-     item 5): until one ships, the call is made from the admin session as that page describes, and the CLI below is
-     the practical way. Facts to rely on:
+   - **Primary: the admin Overview's "Refresh configuration" button** (`POST /v1/admin/settings/refresh`). Sign in to
+     the environment's website as an admin with the second factor verified, press the button and confirm. It needs no
+     shell secrets: the repository, ref and token come from the function's own configuration. Success reads "Settings
+     activated: <sha7>, N files" or "Already active: ...". A refresh within 60 seconds of the previous one (by anyone,
+     the CLI included) is refused with "A refresh ran less than a minute ago. Try again in a minute". If there is no
+     answer, the copy says the refresh may have gone through: check the Overview pause state, or press again ("Already
+     active" confirms it). Facts to rely on:
      - The route stays open while the service is paused: `"POST /v1/admin/settings/refresh"` is in `pauseAllowlist`
        (`internal/httpapi/killswitch.go`), because refreshing is how the manual pause is cleared.
      - **Success** is HTTP 200 with `outcome` `activated` or `unchanged` (`SettingsRefreshResult`, `api/openapi.yaml`).
-       Anything else (401, 403, 422, 500) means the pause is **not** applied: do not go on. After the 200, the admin
-       Overview must show the service as paused ("Paused by configuration") within 60 seconds when you are setting the
+       Anything else (401, 403, 422, 429, 500) means the pause is **not** applied: do not go on. After the 200, the
+       admin Overview must show the service as paused ("Paused by configuration") within 60 seconds when you are setting the
        pause, and not paused when you are lifting it.
      - After a restore the admin signs in against the **restored data**, so their second factor is the one from `T`.
        If it was reset after `T` (the check's "admin audit rows" count and a `second_factor.reset` row in the backup
        branch show it), that admin cannot pass the second factor: use the CLI.
-   - **Alternative: the CLI,** `go run ./cmd/admin refresh-config`, from a shell with these set (placeholders: the three
+   - **Fallback: the CLI,** `go run ./cmd/admin refresh-config`, from a shell with these set (placeholders: the three
      `SETTINGS_` values are the ones the api function gets, `var.settings_repo`, `var.settings_ref` and
      `var.settings_token_parameter_name` in `infra/modules/api/functions.tf`, taken from your tfvars; the token itself
      is read from the parameter, never set here). `DATABASE_URL` must be unset, because the command refuses to run with
@@ -833,7 +835,8 @@ export SETTINGS_TOKEN_PARAM=<settings_token_parameter_name from your tfvars>
 
      **Success** is exit 0 and a first output word of `activated` or `unchanged` (`activated: github:<commit>, N files
      ...`). Exit 2 (the set is invalid) or 3 (the repository could not be read) or 1 means the pause is **not**
-     applied: do not go on.
+     applied: do not go on. The CLI is not held back by the 60 second cooldown, but its run counts toward it: the
+     button is refused for a minute after a CLI run.
 
 ### The procedure
 
@@ -944,8 +947,8 @@ OLD_URL=$(neon connection-string "${BRANCH}_old_$TS" --project-id "$PROJECT" --r
 go tool goose -dir internal/store/migrations postgres "$NEW_URL" up
 ```
 
-   - **Re-activate the settings with the pause on:** do the settings refresh of Prerequisites 4 (the admin site's
-     refresh, or the CLI if the admin's second factor was reset after `T`). It re-reads the data repository, where
+   - **Re-activate the settings with the pause on:** do the settings refresh of Prerequisites 4 (the Overview's
+     "Refresh configuration" button, or the CLI if the admin's second factor was reset after `T`). It re-reads the data repository, where
      `paused: true` is still set from step 2, and activates it (`internal/settings/refresh.go`). **Do not go on until
      it reports success** (HTTP 200 with `activated` or `unchanged`, or exit 0 with that word) **and the admin Overview
      shows the service paused.** The pause takes effect within 60 seconds, as the functions re-read the active set

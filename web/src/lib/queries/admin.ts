@@ -33,6 +33,29 @@ export function useResumeService(): UseMutationResult<{ resumed: boolean }, Erro
   });
 }
 
+export type SettingsRefreshResult = operations["refreshSettings"]["responses"][200]["content"]["application/json"];
+
+/** The one key every refresh press shares, so the result line can read the latest press without a prop. */
+export const REFRESH_KEY = ["admin", "settings-refresh"] as const;
+
+/**
+ * `POST /v1/admin/settings/refresh`: reads the settings from the data repository and activates them if every file
+ * passes (audited server side). The overview is read again afterwards, success or an answer that may have gone
+ * through (5xx, no answer): the metrics say whether the manual pause is still on. A POST is never retried.
+ */
+export function useRefreshSettings(): UseMutationResult<SettingsRefreshResult, Error, void> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: REFRESH_KEY,
+    mutationFn: () => apiClient.request("/v1/admin/settings/refresh", "post"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "metrics"] }),
+    onError: (error) =>
+      error instanceof ApiError && error.status < 500
+        ? undefined
+        : queryClient.invalidateQueries({ queryKey: ["admin", "metrics"] }),
+  });
+}
+
 export type AdminUserList = operations["adminListUsers"]["responses"][200]["content"]["application/json"];
 export type AdminUserRow = AdminUserList["items"][number];
 export type AdminUserSuggestions =

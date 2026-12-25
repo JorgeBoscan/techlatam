@@ -36,3 +36,7 @@ INSERT INTO admin_audit (id, admin_user_id, actor, action, target_type, target_i
 VALUES (gen_random_uuid(), sqlc.narg('admin_user_id'), sqlc.arg('actor'), sqlc.arg('action'), 'settings_set',
         sqlc.arg('target_id'), sqlc.arg('reason'), sqlc.arg('details_json'))
 RETURNING id;
+
+-- name: LastSettingsRefreshAt :one
+-- The newest settings refresh attempt by anyone (website or CLI), for the route's global cooldown; NULL when none.
+SELECT max(created_at)::timestamptz AS last_at FROM admin_audit WHERE action = 'settings.refresh';

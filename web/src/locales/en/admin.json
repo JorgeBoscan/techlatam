@@ -400,10 +400,31 @@
   },
   "pause": {
     "ceiling": "Paused at the cost ceiling: US${spend} of US${ceiling}, {date}",
-    "manual": "Paused by configuration",
+    "manual": "Paused by configuration. Refresh configuration clears it once the data repository says paused: false.",
     "resume": "Resume service",
     "error": "We couldn’t resume the service. Try again.",
     "also": "Also paused by configuration: resuming the trip alone will not restart the service."
+  },
+  "refresh": {
+    "button": "Refresh configuration",
+    "pending": "Refreshing…",
+    "dialog": {
+      "title": "Refresh configuration?",
+      "body": "Reads the settings from the data repository, checks every file and makes them active only if all pass. It takes effect within a minute and is written to the audit log.",
+      "close": "Close",
+      "cancel": "Cancel",
+      "confirm": "Refresh"
+    },
+    "activated": "Settings activated: {sha}, {files} files. Takes effect within a minute.",
+    "unchanged": "Already active: {sha}, {files} files.",
+    "error": {
+      "invalid": "The settings files are not valid. The active settings are unchanged.",
+      "detail": "{file} · {path} · {rule}",
+      "rateLimited": "A refresh ran less than a minute ago. Try again in a minute.",
+      "notConfigured": "Settings refresh is not configured on this server.",
+      "forbidden": "You are not allowed to refresh the configuration.",
+      "noAnswer": "No answer from the server. The refresh may have gone through: check the pause state above, or refresh again (\"Already active\" confirms it)."
+    }
   },
   "boards": {
     "heading": "Job boards",

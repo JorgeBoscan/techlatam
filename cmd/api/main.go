@@ -46,6 +46,9 @@ const (
 	writeTimeout      = 10 * time.Second
 	idleTimeout       = 60 * time.Second
 	shutdownTimeout   = 10 * time.Second
+	// refreshWriteMargin is what the settings refresh route leaves for the JSON write after the refresh and its
+	// failure audit.
+	refreshWriteMargin = 3 * time.Second
 )
 
 // requiredSettings is everything the API reads: its log level, its port, a
@@ -398,11 +401,36 @@ func settingsOptions(
 	if err != nil {
 		return nil, errors.New("the settings schemas cannot be loaded")
 	}
+	write, run, err := refreshTimeouts(cfg.APITimeout)
+	if err != nil {
+		return nil, err
+	}
 	r := &settings.Refresher{
 		Store: settings.NewStore(pool, v), Pool: pool, Repo: cfg.SettingsRepo, Ref: cfg.SettingsRef,
-		Token: cfg.SettingsToken, TokenParam: cfg.SettingsTokenParam, ReadParam: readParameter,
+		Token: cfg.SettingsToken, TokenParam: cfg.SettingsTokenParam, ReadParam: readParameter, Timeout: run,
 	}
-	return []httpapi.ServerOption{httpapi.WithSettingsRefresh(r)}, nil
+	return []httpapi.ServerOption{httpapi.WithSettingsRefresh(r, lastRefreshAt(pool), write)}, nil
+}
+
+// refreshTimeouts derives the settings refresh route's write deadline and the refresher's own time limit from the api
+// function's timeout, so the answer always reaches the browser before the function is cut: run + failure audit +
+// margin = write < apiTimeout. A timeout that leaves no room fails at startup, never on a request.
+func refreshTimeouts(apiTimeout time.Duration) (write, run time.Duration, err error) {
+	write = apiTimeout - time.Second
+	run = write - refreshWriteMargin - settings.FailureAuditTimeout
+	if run <= 0 {
+		return 0, 0, fmt.Errorf("the settings refresh needs an API timeout over %v; got %v",
+			time.Second+refreshWriteMargin+settings.FailureAuditTimeout, apiTimeout)
+	}
+	return write, run, nil
+}
+
+// lastRefreshAt reads the newest settings refresh attempt from the audit trail, so a CLI refresh counts too.
+func lastRefreshAt(pool *pgxpool.Pool) httpapi.LastRefreshFunc {
+	return func(ctx context.Context) (time.Time, bool, error) {
+		at, err := store.New(pool).LastSettingsRefreshAt(ctx)
+		return at.Time, at.Valid, err
+	}
 }
 
 // newAuthn builds the sign-in middleware for the configured mode. It fails at startup, never on a request.

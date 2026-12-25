@@ -133,6 +133,18 @@ func (q *Queries) InsertSettingsSet(ctx context.Context, arg InsertSettingsSetPa
 	return id, err
 }
 
+const lastSettingsRefreshAt = `-- name: LastSettingsRefreshAt :one
+SELECT max(created_at)::timestamptz AS last_at FROM admin_audit WHERE action = 'settings.refresh'
+`
+
+// The newest settings refresh attempt by anyone (website or CLI), for the route's global cooldown; NULL when none.
+func (q *Queries) LastSettingsRefreshAt(ctx context.Context) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, lastSettingsRefreshAt)
+	var last_at pgtype.Timestamptz
+	err := row.Scan(&last_at)
+	return last_at, err
+}
+
 const lockSettingsActivation = `-- name: LockSettingsActivation :exec
 SELECT pg_advisory_xact_lock(7210009)
 `

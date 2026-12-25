@@ -400,10 +400,31 @@
   },
   "pause": {
     "ceiling": "Pausado pelo teto de gastos: US${spend} de US${ceiling}, {date}",
-    "manual": "Pausado por configuração",
+    "manual": "Pausado por configuração. «Atualizar a configuração» remove a pausa quando o repositório de dados disser paused: false.",
     "resume": "Retomar o serviço",
     "error": "Não foi possível retomar o serviço. Tente novamente.",
     "also": "Também pausado por configuração: retomar apenas o teto não reinicia o serviço."
+  },
+  "refresh": {
+    "button": "Atualizar a configuração",
+    "pending": "Atualizando…",
+    "dialog": {
+      "title": "Atualizar a configuração?",
+      "body": "Lê os ajustes do repositório de dados, verifica cada arquivo e só os ativa se todos forem válidos. Vale em até um minuto e fica no registro de auditoria.",
+      "close": "Fechar",
+      "cancel": "Cancelar",
+      "confirm": "Atualizar"
+    },
+    "activated": "Ajustes ativados: {sha}, {files} arquivos. Valem em até um minuto.",
+    "unchanged": "Já estavam ativos: {sha}, {files} arquivos.",
+    "error": {
+      "invalid": "Os arquivos de ajustes não são válidos. Os ajustes ativos não mudaram.",
+      "detail": "{file} · {path} · {rule}",
+      "rateLimited": "Houve uma atualização há menos de um minuto. Tente novamente em um minuto.",
+      "notConfigured": "A atualização de ajustes não está configurada neste servidor.",
+      "forbidden": "Você não tem permissão para atualizar a configuração.",
+      "noAnswer": "O servidor não respondeu. A atualização pode ter sido feita: veja o estado de pausa acima, ou atualize de novo («Já estavam ativos» confirma)."
+    }
   },
   "boards": {
     "heading": "Quadros de vagas",

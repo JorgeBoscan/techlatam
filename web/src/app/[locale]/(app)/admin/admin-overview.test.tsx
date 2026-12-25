@@ -265,7 +265,9 @@ describe("AdminOverview, other states", () => {
       await user.click(within(cause).getByRole("button", { name: "Resume service" }));
       // The trip ends, the manual pause stays: the service is still paused, by configuration, with no button.
       await waitFor(() => {
-        expect(screen.getByTestId("pause-cause").textContent).toBe("Paused by configuration");
+        expect(screen.getByTestId("pause-cause").textContent).toBe(
+          "Paused by configuration. Refresh configuration clears it once the data repository says paused: false.",
+        );
       });
       expect(screen.queryByRole("button", { name: "Resume service" })).toBeNull();
       expect(screen.getByText("Service status: paused · kill switch at US$10")).toBeTruthy();
@@ -274,8 +276,35 @@ describe("AdminOverview, other states", () => {
     it("a manual pause says so and has no button", async () => {
       window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "paused");
       renderOverview();
-      expect((await screen.findByTestId("pause-cause")).textContent).toBe("Paused by configuration");
+      expect((await screen.findByTestId("pause-cause")).textContent).toBe(
+        "Paused by configuration. Refresh configuration clears it once the data repository says paused: false.",
+      );
       expect(screen.queryByRole("button", { name: "Resume service" })).toBeNull();
+    });
+
+    it("the Refresh configuration button sits in the header row, after the status chip", async () => {
+      renderOverview();
+      await loaded();
+      const chip = screen.getByText("Service status: running · kill switch at US$10");
+      const button = screen.getByRole("button", { name: "Refresh configuration" });
+      expect(chip.parentElement).toBe(button.parentElement);
+      expect(chip.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(chip.parentElement?.parentElement?.className).toContain("justify-between");
+      expect(chip.parentElement?.parentElement?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
+    });
+
+    it("a manual pause: refreshing activates the settings, the notice goes and the status line reads running", async () => {
+      window.sessionStorage.setItem(MOCK_ADMIN_VARIANT_KEY, "paused");
+      const user = userEvent.setup();
+      renderOverview();
+      expect((await screen.findByTestId("pause-cause")).textContent).toContain("Refresh configuration clears it");
+      await user.click(screen.getByRole("button", { name: "Refresh configuration" }));
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Refresh" }));
+      await waitFor(() => {
+        expect(screen.queryByTestId("pause-cause")).toBeNull();
+      });
+      expect(screen.getByText("Service status: running · kill switch at US$10")).toBeTruthy();
+      expect(screen.getByText(/Settings activated: 3f9c2b1, 14 files/)).toBeTruthy();
     });
 
     it("a running service shows neither", async () => {

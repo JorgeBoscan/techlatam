@@ -190,6 +190,7 @@ test.describe("admin: keyboard, touch and contrast", () => {
           .map((el) => el.textContent.trim()),
       );
     // v1-25: the Partial chip of Get on Board is a button now (it opens the failures), after the menu.
+    // v1-71: the header row's "Refresh configuration" button comes between the menu and the table.
     expect(stops).toStrictEqual([
       "Overview",
       "Usage",
@@ -197,6 +198,7 @@ test.describe("admin: keyboard, touch and contrast", () => {
       "Companies and sources",
       "Job reports",
       "Service reviews",
+      "Refresh configuration",
       "Partial",
     ]);
   });
@@ -335,13 +337,17 @@ test.describe("Pause cause and Resume service", () => {
     );
     await expectNoHorizontalPageScroll(page);
     await cause.getByRole("button", { name: "Resume service" }).click();
-    await expect(page.getByTestId("pause-cause")).toHaveText("Paused by configuration");
+    await expect(page.getByTestId("pause-cause")).toHaveText(
+      "Paused by configuration. Refresh configuration clears it once the data repository says paused: false.",
+    );
     await expect(page.getByText("Service status: paused")).toBeVisible();
   });
 
   test("a manual pause says so and has no button", async ({ page }) => {
     await openAdmin(page, "paused");
-    await expect(page.getByTestId("pause-cause")).toHaveText("Paused by configuration");
+    await expect(page.getByTestId("pause-cause")).toHaveText(
+      "Paused by configuration. Refresh configuration clears it once the data repository says paused: false.",
+    );
     await expect(page.getByRole("button", { name: "Resume service" })).toHaveCount(0);
   });
 

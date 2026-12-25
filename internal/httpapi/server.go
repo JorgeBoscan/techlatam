@@ -24,6 +24,7 @@ const adminPrefix = "/v1/admin/"
 type Server struct {
 	me        MeStore
 	refresh   SettingsRefresher
+	rgate     refreshGate // the refresh route's cooldown lookup, clock and write deadline (WithSettingsRefresh)
 	profiles  ProfileService
 	jobs      JobsService
 	tokens    TokenService

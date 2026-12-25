@@ -97,7 +97,9 @@ const row: ScreenRow = {
       name: "paused",
       prepare: async (page: Page): Promise<void> => {
         await openAdmin(page, "paused");
-        await expect(page.getByTestId("pause-cause")).toHaveText("Paused by configuration");
+        await expect(page.getByTestId("pause-cause")).toHaveText(
+          "Paused by configuration. Refresh configuration clears it once the data repository says paused: false.",
+        );
       },
     },
     variant("error", "error"),

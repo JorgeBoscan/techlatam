@@ -4,7 +4,7 @@ import { LoadingBody } from "@/components/app/shell/page-loading";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 
-import { H1 } from "./admin-card";
+import { H1, HEADER_ROW, HeaderPairSpace } from "./admin-card";
 
 type AdminPage = "overview" | "usage" | "users" | "sources" | "reports" | "reviews";
 
@@ -88,9 +88,18 @@ export function AdminLoading({
   readonly pathname: string;
 }): ReactElement {
   const found = pageAt(locale, pathname);
+  const title = found ? t(locale, "admin", found.label) : undefined;
+  // The Overview's title shares its row with the status pair: the loading frame draws that row, the pair hidden.
+  const header =
+    found?.page === "overview" ? (
+      <div className={HEADER_ROW}>
+        <h1 className={H1}>{title}</h1>
+        <HeaderPairSpace locale={locale} />
+      </div>
+    ) : undefined;
   return (
     <AdminFrame locale={locale} {...(found ? { current: found.page } : {})}>
-      <LoadingBody locale={locale} title={found ? t(locale, "admin", found.label) : undefined} titleClassName={H1} />
+      <LoadingBody locale={locale} title={title} titleClassName={H1} header={header} />
     </AdminFrame>
   );
 }
