@@ -1,0 +1,199 @@
+{
+  "job_ids": [
+    "j025",
+    "j024",
+    "j001",
+    "j019",
+    "j018",
+    "j021",
+    "j015",
+    "j010",
+    "j002",
+    "j007",
+    "j006",
+    "j026",
+    "j014",
+    "j004",
+    "j016",
+    "j090",
+    "j017",
+    "j091",
+    "j073",
+    "j079",
+    "j008",
+    "j023",
+    "j005",
+    "j028",
+    "j078",
+    "j077",
+    "j083",
+    "j085",
+    "j080",
+    "j032"
+  ],
+  "attempts": [
+    {
+      "json": {
+        "items": [
+          {
+            "job_id": "cd0315d2-2e25-5a31-a7e3-82252c2adbe8",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "6d162f54-1c68-5c34-9aa9-cc748cf98a65",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "59941797-826b-5a95-ac6b-e4955a981f55",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "059c4fd4-ae4c-5d3a-b277-f108c276d7e0",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "e0660108-4722-5e83-88a9-b968f4dee6ae",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "1836c771-a183-54be-adee-5c04b9e25115",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "5a2aa792-a89c-5719-956f-1d9fc4d34996",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "9aa7258d-ef43-5dd6-b6ad-525e7ae1cbe5",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "78d6b7ac-426f-583b-a5fa-8a8f44418873",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "ae21d5c5-84a7-55f5-920b-f1cb9fd91481",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "df71c18a-bbb2-58bd-acd1-539d807c5f7d",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "f7a2c3d1-465c-5eb3-af31-50c06238ee99",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "e40badc6-a2ee-5805-a768-08d376bece95",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "9ab0af0f-ee68-56c2-878b-8ea64b830c95",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "366ba7e6-ef38-5fb2-b046-03a27e04e989",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "47b076d4-1209-5247-88ed-7be602e2abe5",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "64702f11-097b-5e80-98fc-87425fc8b997",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "0e5db090-ca08-5a95-a8b3-483ad9622863",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "8d376802-6e8b-5eaf-9b26-bad15353e904",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "b1cebd9f-35fb-5993-909b-46ad912aa692",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "f2795cbc-f3a9-571e-8e02-b016a6e709c3",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "2ff6a92e-d4fb-5833-b4c7-89218d818c11",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "3178d3de-f72e-5d6b-972e-cce48c63d39d",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "d796c0bb-74f2-57c7-8e8c-bbfc6a1b08e5",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "4f8586df-11e2-5e5d-9eac-627e252125b7",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "ebc1910a-9799-5b86-bc20-63db8f962668",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "a6a814f3-7a49-5180-ac2c-ad6bed1106b3",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "7379dce3-9bdf-5683-a3f7-8955c22d2223",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "0d5bf19d-9f86-523a-8d28-8a9230cfc64e",
+            "reason": "r",
+            "confidence": 0.8
+          },
+          {
+            "job_id": "37557290-19e9-5b90-84ec-2ff0e2cc43ed",
+            "reason": "r",
+            "confidence": 0.8
+          }
+        ]
+      },
+      "usage": {
+        "InputTokens": 6500,
+        "OutputTokens": 2100,
+        "CostUSD": 0.0004,
+        "ReasoningTokens": 0
+      },
+      "latency_ms": 900
+    }
+  ]
+}

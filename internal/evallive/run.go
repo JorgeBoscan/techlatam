@@ -4,19 +4,16 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/JorgeBoscan/techlatam/internal/airun"
 	"github.com/JorgeBoscan/techlatam/internal/airun/rank"
+	"github.com/JorgeBoscan/techlatam/internal/evallive/recording"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
@@ -26,10 +23,7 @@ const (
 	charsPerToken    = 3.0
 	outputTokensEach = 70.0 // per ranked job
 	callTimeout      = 45 * time.Second
-	maxAttempts      = 2 // the first call and one retry, as the service does
 )
-
-var errNoRecording = errors.New("evallive: the recording has no more answers")
 
 // The caps the system prompt gives the reason and the concern; -short-caps halves them.
 var (
@@ -42,19 +36,6 @@ type spec struct {
 	ID    string
 	Hosts []string
 	Price settings.AIPrice
-}
-
-// attempt is one model call as recorded: the raw answer, its cost and how long it took. Nothing here is personal: the
-// fixtures are invented.
-type attempt struct {
-	JSON      json.RawMessage `json:"json,omitempty"`
-	Usage     airun.Usage     `json:"usage"`
-	LatencyMS float64         `json:"latency_ms"`
-	Error     string          `json:"error,omitempty"`
-}
-
-type recording struct {
-	Attempts []attempt `json:"attempts"`
 }
 
 // Factory gives the model client for one (model, persona): the live client, or a replay of a recording.
@@ -116,6 +97,10 @@ type Options struct {
 	Repeats int
 	// Log, when set, gets one line per model call.
 	Log io.Writer
+	// Pool is the recorded pool: recording.PoolRules (F12's candidate list, with the localized prompt) or
+	// recording.PoolLabelled (empty means this, the model comparison's pool). FixturesName names the fixture set in
+	// the manifest ("frozen" for the committed ranking set).
+	Pool, FixturesName string
 }
 
 // samples are what each call measured, in call order.
@@ -124,10 +109,9 @@ type samples struct{ latency, reasoning []float64 }
 // latencyReporter is a client that knows the latency of its last call itself (a replay gives the recorded one).
 type latencyReporter interface{ LastLatencyMS() float64 }
 
-// replay answers from a recording, in order, and reports each attempt's recorded latency.
+// replay answers from one recorded run, in order, and reports each attempt's recorded latency.
 type replay struct {
-	atts []attempt
-	next int
+	r    *recording.Replay
 	last float64
 }
 
@@ -152,7 +136,11 @@ func Run(ctx context.Context, o Options) (Report, error) {
 			}
 		}
 
-		err := runModel(ctx, o, sp, &mr, &rep)
+		err := o.writeManifest(sp.ID)
+		if err == nil {
+			err = runModel(ctx, o, sp, &mr, &rep)
+		}
+
 		rep.Models = append(rep.Models, mr)
 
 		if err != nil || rep.Stopped != "" {
@@ -193,7 +181,7 @@ func runModel(ctx context.Context, o Options, sp spec, mr *ModelReport, rep *Rep
 	return nil
 }
 
-func (m *ModelReport) add(pr PersonaResult, atts []attempt, s *samples) {
+func (m *ModelReport) add(pr PersonaResult, atts []recording.Attempt, s *samples) {
 	m.Runs++
 	m.TotalUSD += pr.CostUSD
 	m.Retries += pr.Retries
@@ -245,10 +233,15 @@ func repeated(fx []fixture, n int) []fixture {
 }
 
 // systemPrompt is the service's system prompt; with shortCaps the reason cap is 150 and the concern cap 100 instead of
-// 300 and 200, to measure what shorter text would save. The service itself never does this.
-func systemPrompt(shortCaps bool) string {
+// 300 and 200, to measure what shorter text would save. The service itself never does this. The rules pool asks in
+// the person's language, as the service does (rank.SystemPromptFor); the labelled pool keeps the English prompt.
+func (o Options) systemPrompt(fx fixture) string {
 	s := rank.SystemPrompt()
-	if shortCaps {
+	if o.Pool == recording.PoolRules {
+		s = rank.SystemPromptFor(fx.Language)
+	}
+
+	if o.ShortCaps {
 		s = reasonCap.ReplaceAllString(s, "at most 150$1")
 		s = concernCap.ReplaceAllString(s, "at most 100$1")
 	}
@@ -265,8 +258,9 @@ func estimate(sp spec, fx fixture) float64 {
 	return (in*sp.Price.Input + out*sp.Price.Output) / 1e6
 }
 
-// runOne is the service's own sequence: one call, one retry when the answer is not a valid ranking.
-func runOne(ctx context.Context, o Options, sp spec, fx fixture) (PersonaResult, []attempt, error) {
+// runOne is the service's own sequence (recording.Sequence): one call, one retry when the answer is not a valid
+// ranking; a provider error or timeout ends the run as failed.
+func runOne(ctx context.Context, o Options, sp spec, fx fixture) (PersonaResult, []recording.Attempt, error) {
 	user, err := rank.BuildPrompt(fx.Doc, fx.Items, fx.Language)
 	if err != nil {
 		return PersonaResult{}, nil, err
@@ -280,7 +274,7 @@ func runOne(ctx context.Context, o Options, sp spec, fx fixture) (PersonaResult,
 	req := airun.CompletionRequest{
 		Model:   sp.ID,
 		Hosts:   sp.Hosts,
-		System:  systemPrompt(o.ShortCaps),
+		System:  o.systemPrompt(fx),
 		User:    user,
 		Schema:  rank.ProviderSchema(),
 		Timeout: callTimeout,
@@ -288,32 +282,28 @@ func runOne(ctx context.Context, o Options, sp spec, fx fixture) (PersonaResult,
 		ReasoningEffort: o.Effort,
 	}
 	llm := o.NewLLM(sp.ID, fx.ID)
-	pr := PersonaResult{Persona: fx.ID}
-
-	var atts []attempt
-
-	for n := 0; n < maxAttempts; n++ {
-		a, stored := callOnce(ctx, llm, req, o.Validator, ids)
-		atts = append(atts, a)
-		logCall(o.Log, a, len(ids))
-		pr.CostUSD += a.Usage.CostUSD
-
-		if stored != nil {
-			pr.FirstValid = n == 0
-			pr.Retries = n
-			pr.Overlap, pr.Spearman = scoreStored(stored, ids, fx.Relevant)
-
-			return pr, atts, o.save(sp.ID, fx.ID, atts)
-		}
+	out := recording.Sequence(func() (recording.Attempt, error) { return callOnce(ctx, llm, req) }, o.Validator, ids)
+	pr := PersonaResult{
+		Persona:    fx.ID,
+		FirstValid: out.FirstValid,
+		Retries:    len(out.Attempts) - 1,
+		Failed:     out.Failed(),
 	}
 
-	pr.Failed, pr.Retries = true, maxAttempts-1
+	for _, a := range out.Attempts {
+		logCall(o.Log, a, len(ids))
+		pr.CostUSD += a.Usage.CostUSD
+	}
 
-	return pr, atts, o.save(sp.ID, fx.ID, atts)
+	if !out.Failed() {
+		pr.Overlap, pr.Spearman = scoreStored(out.Stored, ids, fx.Relevant)
+	}
+
+	return pr, out.Attempts, o.save(sp.ID, fx, out.Attempts)
 }
 
 // logCall writes one line for a call: its time, tokens, and the items the model returned against the ones sent.
-func logCall(w io.Writer, a attempt, sent int) {
+func logCall(w io.Writer, a recording.Attempt, sent int) {
 	if w == nil {
 		return
 	}
@@ -329,30 +319,23 @@ func logCall(w io.Writer, a attempt, sent int) {
 		a.Usage.CostUSD, cmp.Or(a.Error, "ok"))
 }
 
-func callOnce(ctx context.Context, llm airun.LLM, req airun.CompletionRequest, v *schema.Validator, ids []uuid.UUID,
-) (attempt, json.RawMessage) {
+// callOnce makes one model call. Only the answer, its usage, its time and an error class are kept: never the request.
+func callOnce(ctx context.Context, llm airun.LLM, req airun.CompletionRequest) (recording.Attempt, error) {
 	start := time.Now()
 	res, err := llm.Complete(ctx, req)
-	a := attempt{JSON: res.JSON, Usage: res.Usage, LatencyMS: float64(time.Since(start)) / float64(time.Millisecond)}
+	a := recording.Attempt{
+		JSON: res.JSON, LatencyMS: float64(time.Since(start)) / float64(time.Millisecond),
+		Usage: recording.Usage{
+			InputTokens: res.Usage.InputTokens, OutputTokens: res.Usage.OutputTokens, CostUSD: res.Usage.CostUSD,
+			ReasoningTokens: res.Usage.ReasoningTokens,
+		},
+	}
 
 	if lr, ok := llm.(latencyReporter); ok {
 		a.LatencyMS = lr.LastLatencyMS()
 	}
 
-	if err != nil {
-		a.Error = err.Error()
-
-		return a, nil
-	}
-
-	stored, verr := rank.ValidateOutput(v, res.JSON, ids)
-	if verr != nil {
-		a.Error = "invalid output"
-
-		return a, nil
-	}
-
-	return a, stored
+	return a, err
 }
 
 func scoreStored(stored json.RawMessage, pool []uuid.UUID, relevant map[uuid.UUID]bool) (overlap, rho float64) {
@@ -372,41 +355,38 @@ func scoreStored(stored json.RawMessage, pool []uuid.UUID, relevant map[uuid.UUI
 	return overlapAtN(ranked, relevant, topN), spearman(ranked, pool, relevant)
 }
 
-func (o Options) save(model, persona string, atts []attempt) error {
+// writeManifest writes a model's manifest once, before its first run, when answers are being recorded.
+func (o Options) writeManifest(model string) error {
 	if o.RecordDir == "" {
 		return nil
 	}
 
-	dir := filepath.Join(o.RecordDir, modelDir(model))
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return err
-	}
-
-	raw, err := json.MarshalIndent(recording{Attempts: atts}, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(filepath.Join(dir, persona+".json"), raw, 0o600)
+	return recording.WriteManifest(o.RecordDir, recording.Manifest{
+		Model: model, Recorded: o.Now().UTC().Format("2006-01-02"), Effort: o.Effort, Repeats: max(o.Repeats, 1),
+		Pool: cmp.Or(o.Pool, recording.PoolLabelled), Fixtures: cmp.Or(o.FixturesName, "frozen"),
+	})
 }
 
-// modelDir is the folder of a model's recordings: its id with the slash made safe.
-func modelDir(model string) string { return strings.ReplaceAll(model, "/", "__") }
+// save records one run: the ids of the jobs sent and every attempt. Never the prompt, a profile, a key or a header.
+func (o Options) save(model string, fx fixture, atts []recording.Attempt) error {
+	if o.RecordDir == "" {
+		return nil
+	}
+
+	return recording.WriteRun(o.RecordDir, model, fx.ID, recording.Run{JobIDs: fx.JobIDs, Attempts: atts})
+}
 
 func (r *replay) Complete(context.Context, airun.CompletionRequest) (airun.CompletionResult, error) {
-	if r.next >= len(r.atts) {
-		return airun.CompletionResult{}, errNoRecording
-	}
-
-	a := r.atts[r.next]
-	r.next++
+	a, err := r.r.Next()
 	r.last = a.LatencyMS
 
-	if a.Error != "" && a.JSON == nil {
-		return airun.CompletionResult{Usage: a.Usage}, errors.New(a.Error)
-	}
-
-	return airun.CompletionResult{JSON: a.JSON, Usage: a.Usage}, nil
+	return airun.CompletionResult{
+		JSON: a.JSON,
+		Usage: airun.Usage{
+			InputTokens: a.Usage.InputTokens, OutputTokens: a.Usage.OutputTokens, CostUSD: a.Usage.CostUSD,
+			ReasoningTokens: a.Usage.ReasoningTokens,
+		},
+	}, err
 }
 
 func (r *replay) LastLatencyMS() float64 { return r.last }
@@ -414,19 +394,12 @@ func (r *replay) LastLatencyMS() float64 { return r.last }
 // ReplayFactory serves the answers recorded under dir; a missing recording is an error at the first call.
 func ReplayFactory(dir string) Factory {
 	return func(model, persona string) airun.LLM {
-		path := filepath.Join(dir, modelDir(model), persona+".json")
-
-		raw, err := os.ReadFile(path) //nolint:gosec // dir is the operator's own flag, never a request value
+		run, err := recording.ReadRun(dir, model, persona)
 		if err != nil {
 			return failing{err}
 		}
 
-		var rec recording
-		if err = json.Unmarshal(raw, &rec); err != nil {
-			return failing{err}
-		}
-
-		return &replay{atts: rec.Attempts}
+		return &replay{r: recording.NewReplay(run.Attempts)}
 	}
 }
 

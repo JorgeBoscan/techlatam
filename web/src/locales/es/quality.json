@@ -72,6 +72,19 @@
   "history": {
     "label": "{name}, {metric}: {points}, hasta {version}"
   },
+  "ai": {
+    "heading": "Reordenamiento con IA frente a las reglas",
+    "note": "La ejecución mensual de IA reordena las 30 mejores coincidencias de las reglas de cada persona. Son respuestas grabadas sobre los empleos de prueba inventados, puntuadas igual que el ranking de las reglas; aquí no se llama al modelo.",
+    "columns": {
+      "rules": "Reglas",
+      "ai": "IA",
+      "difference": "Diferencia"
+    },
+    "empty": "Aún no hay una comparación con IA grabada.",
+    "footer": "US${cost} por solicitud de ranking, incluidas las llamadas fallidas · {model} · grabado el {date}",
+    "footerTestSet": "US${cost} por solicitud de ranking en el conjunto de prueba, incluidas las llamadas fallidas · {model} · grabado el {date}",
+    "earlier": "Grabado con reglas anteriores."
+  },
   "measured": "Medido con los datos de muestra guardados en la versión {version}. Se reproduce con {command}.",
   "releases": {
     "heading": "Versiones",

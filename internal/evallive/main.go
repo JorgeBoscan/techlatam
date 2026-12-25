@@ -12,21 +12,37 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/JorgeBoscan/techlatam/internal/airun"
+	"github.com/JorgeBoscan/techlatam/internal/evallive/recording"
+	"github.com/JorgeBoscan/techlatam/internal/geo"
+	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 	"github.com/JorgeBoscan/techlatam/internal/platform/openrouter"
 	"github.com/JorgeBoscan/techlatam/internal/schema"
 	"github.com/JorgeBoscan/techlatam/internal/settings"
 )
 
+// defaultFixtures is the committed frozen ranking set.
+const defaultFixtures = "internal/eval/testdata/ranking"
+
 // providerBaseURL is the API the live client calls; a test points it at an address nothing answers on, so a refusal
 // that stops working cannot spend real money.
 var providerBaseURL = openrouter.DefaultBaseURL
+
+// cli is the command line.
+type cli struct {
+	models, data, fixtures, out, record, replay, effort, pool string
+
+	budget    float64
+	shortCaps bool
+	repeats   int
+}
 
 func main() {
 	if err := run(context.Background(), os.Args[1:], os.Stdout, os.Getenv); err != nil {
@@ -35,39 +51,64 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, args []string, stdout io.Writer, env func(string) string) error {
+func parseCLI(args []string) (cli, error) {
+	var c cli
+
 	fs := flag.NewFlagSet("evallive", flag.ContinueOnError)
-	models := fs.String("models", "", "comma-separated model ids from the settings' ai.models")
-	budget := fs.Float64("budget", 0, "most US$ to spend (required for a live run)")
-	data := fs.String("data", "data-sample", "settings folder")
-	fixtures := fs.String("fixtures", "internal/eval/testdata/ranking", "the frozen ranking fixtures")
-	out := fs.String("out", ".eval", "folder for live-<date>.json")
-	record := fs.String("record", "", "write each model's answers here (default <out>/recorded-<date>)")
-	replayDir := fs.String("replay", "", "score recorded answers from this folder instead of calling the provider")
-	effort := fs.String(
+	fs.StringVar(&c.models, "models", "", "comma-separated model ids from the settings' ai.models")
+	fs.Float64Var(&c.budget, "budget", 0, "most US$ to spend (required for a live run)")
+	fs.StringVar(&c.data, "data", "data-sample", "settings folder")
+	fs.StringVar(
+		&c.fixtures,
+		"fixtures",
+		defaultFixtures,
+		"the ranking fixtures (the frozen set, or e.g. testdata/realsize)",
+	)
+	fs.StringVar(&c.out, "out", ".eval", "folder for live-<date>.json")
+	fs.StringVar(&c.record, "record", "", "write each model's answers here (default <out>/recorded-<date>)")
+	fs.StringVar(&c.replay, "replay", "", "score recorded answers from this folder instead of calling the provider")
+	fs.StringVar(
+		&c.effort,
 		"effort",
 		"",
 		"reasoning effort of every call (none, minimal, low, medium, high); empty sends none",
 	)
-	shortCaps := fs.Bool("short-caps", false, "measure only: halve the reason and concern caps in the system prompt")
-	repeats := fs.Int("repeats", 1, "how many times each persona is ranked")
+	fs.BoolVar(
+		&c.shortCaps,
+		"short-caps",
+		false,
+		"measure only: halve the reason and concern caps in the system prompt",
+	)
+	fs.IntVar(&c.repeats, "repeats", 1, "how many times each persona is ranked")
+	fs.StringVar(
+		&c.pool,
+		"pool",
+		recording.PoolLabelled,
+		"what each persona is ranked against: labelled (every relevant job plus filler, the model comparison) "+
+			"or rules (the person's best 30 rules matches, as the monthly AI run sends them)",
+	)
 
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
+	return c, fs.Parse(args)
+}
 
-	o, err := options(*data, *fixtures, *models)
+func run(ctx context.Context, args []string, stdout io.Writer, env func(string) string) error {
+	c, err := parseCLI(args)
 	if err != nil {
 		return err
 	}
 
-	o.Effort, o.ShortCaps, o.Repeats, o.Log = *effort, *shortCaps, *repeats, os.Stderr
-	o.Budget, o.RecordDir = *budget, *record
-	if o.RecordDir == "" && *replayDir == "" {
-		o.RecordDir = filepath.Join(*out, "recorded-"+time.Now().UTC().Format("2006-01-02"))
+	o, err := options(c.data, c.fixtures, c.models, c.pool)
+	if err != nil {
+		return err
 	}
 
-	if err = chooseClient(&o, *replayDir, env); err != nil {
+	o.Effort, o.ShortCaps, o.Repeats, o.Log = c.effort, c.shortCaps, c.repeats, os.Stderr
+	o.Budget, o.RecordDir = c.budget, c.record
+	if o.RecordDir == "" && c.replay == "" {
+		o.RecordDir = filepath.Join(c.out, "recorded-"+time.Now().UTC().Format("2006-01-02"))
+	}
+
+	if err = chooseClient(&o, c.replay, env); err != nil {
 		return err
 	}
 
@@ -80,7 +121,7 @@ func run(ctx context.Context, args []string, stdout io.Writer, env func(string) 
 		return err
 	}
 
-	return writeJSON(*out, rep)
+	return writeJSON(c.out, rep)
 }
 
 // chooseClient picks the provider (a live run, which needs a key and a budget and never runs in CI) or a replay of
@@ -113,7 +154,7 @@ func chooseClient(o *Options, replayDir string, env func(string) string) error {
 	return nil
 }
 
-func options(data, fixtures, models string) (Options, error) {
+func options(data, fixtures, models, pool string) (Options, error) {
 	v, err := schema.New()
 	if err != nil {
 		return Options{}, err
@@ -134,6 +175,10 @@ func options(data, fixtures, models string) (Options, error) {
 		return Options{}, err
 	}
 
+	if err = choosePool(pool, fx, os.DirFS(fixtures), os.DirFS(data), parser, v); err != nil {
+		return Options{}, err
+	}
+
 	var specs []spec
 
 	for _, id := range strings.Split(models, ",") {
@@ -145,7 +190,41 @@ func options(data, fixtures, models string) (Options, error) {
 		specs = append(specs, sp)
 	}
 
-	return Options{Specs: specs, Fixtures: fx, Validator: v, Now: time.Now}, nil
+	return Options{
+		Specs: specs, Fixtures: fx, Validator: v, Now: time.Now, Pool: pool, FixturesName: fixturesName(fixtures),
+	}, nil
+}
+
+// choosePool leaves the labelled pool as loaded, or swaps in F12's own candidate list (-pool rules).
+func choosePool(pool string, fx []fixture, fixtures, data fs.FS, parser *parse.Parser, v *schema.Validator) error {
+	switch pool {
+	case recording.PoolLabelled:
+		return nil
+	case recording.PoolRules:
+	default:
+		return fmt.Errorf("-pool %q is not labelled or rules", pool)
+	}
+
+	cfg, err := match.Load(data, v)
+	if err != nil {
+		return fmt.Errorf("scoring rules: %w", err)
+	}
+
+	g, err := geo.Load(data)
+	if err != nil {
+		return fmt.Errorf("geo data: %w", err)
+	}
+
+	return useRulesPool(fx, fixtures, cfg, parser, g, v, os.Stderr)
+}
+
+// fixturesName names the fixture set in a manifest: "frozen" for the committed ranking set, else the folder's name.
+func fixturesName(dir string) string {
+	if strings.HasSuffix(filepath.ToSlash(filepath.Clean(dir)), "eval/testdata/ranking") {
+		return "frozen"
+	}
+
+	return filepath.Base(dir)
 }
 
 func specOf(ai settings.AI, id string) (spec, bool) {

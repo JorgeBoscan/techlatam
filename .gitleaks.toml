@@ -61,7 +61,8 @@ useDefault = true
 #                        localStorage entry the e2e build reads to make the next mocked admin write
 #                        fail. It grants and authenticates nothing. Verified 2026-12-19 by reading
 #                        the value in the committed blob (v1-41). EXPIRES 2027-12-19, same rule.
-[allowlist]
+# [[allowlists]], not the deprecated [allowlist]: gitleaks refuses the two together, and the entry below needs a path AND a value.
+[[allowlists]]
 description = "spec-kitty decision slot name mistaken for a generic API key (see the comment above; expires 2027-06-03) and known fake test values (expires 2027-06-05; tl.e2eCompaniesFail 2027-12-19)"
 regexes = [
   '''^plan\.i18n\.mechanism$''',
@@ -71,3 +72,26 @@ regexes = [
   '''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''',
   '''^tl\.e2eCompaniesFail$''',
 ]
+
+# ---------------------------------------------------------------------------
+# One fake test key in two already-made commits, scoped to the PATH AND the VALUE together.
+#
+# What fires: rule `generic-api-key` on the string `sk-SENTINEL-KEY-9f3a` at internal/evallive/rules_test.go:197, in
+# commits ce1fbbc and 285c65b (v1-66). The current code uses `TEST-SENTINEL-NOT-A-KEY` there, so new history is clean;
+# these two commits are history and stay as they are.
+#
+# Why it is not a secret: TestRecord_HoldsNoRequestKeyOrHeader hands it to the code as AI_PROVIDER_API_KEY, against a
+# local test server, and then checks that no recording file holds it. It belongs to no account and authenticates
+# nothing. Verified 2026-12-25 by reading the value in the committed blobs.
+#
+# Why `condition = "AND"`: the finding must be in that exact file AND be that exact string. The same string anywhere
+# else, or any other value in that file, still fires. (The value-only `regexes` above would exempt the string in every
+# file; a path-only entry would exempt every finding in this test file.) Keyed to content and path, not to a commit,
+# for the reason given above.
+#
+# EXPIRES 2027-12-25. At expiry, re-run `gitleaks git . --redact --verbose` and delete this block if it no longer fires.
+[[allowlists]]
+description = "fake test key in internal/evallive/rules_test.go, commits ce1fbbc and 285c65b (expires 2027-12-25)"
+condition = "AND"
+paths = ['''^internal/evallive/rules_test\.go$''']
+regexes = ['''^sk-SENTINEL-KEY-9f3a$''']

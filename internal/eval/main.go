@@ -3,7 +3,7 @@
 // no job text. The numbers show regressions between rule versions, not real-world accuracy (spec FR-018).
 //
 // Usage: go run ./internal/eval -data ./data-sample [-out .eval/latest.json] [-release evals/<version>.json]
-// [-readme README.md -evals evals] (-out defaults to that path;
+// [-readme README.md -evals evals] [-ai-recordings dir [-ai-cost-recordings dir]] (-out defaults to that path;
 // the data folder is read as an fs.FS; the same code reads a settings set's files in memory)
 package main
 
@@ -43,6 +43,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 	release := flags.String("release", "", "also write the release file here (no speed; empty means off)")
 	readme := flags.String("readme", "", "README to regenerate the quality section in, from the files in -evals")
 	evals := flags.String("evals", "evals", "folder with the release files, for -readme")
+	var dirs aiDirs
+	flags.StringVar(
+		&dirs.frozen,
+		"ai-recordings",
+		"",
+		"folder with the recorded AI re-ranking of the frozen set (empty: none)",
+	)
+	flags.StringVar(
+		&dirs.realsize,
+		"ai-cost-recordings",
+		"",
+		"folder with the real-size recording the cost is read from",
+	)
 	if err := flags.Parse(args); err != nil {
 		return exitBadStart
 	}
@@ -50,7 +63,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "eval: -data is required")
 		return exitBadStart
 	}
-	rep, err := measure(os.DirFS(*data))
+	rep, err := measure(os.DirFS(*data), dirs)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "eval:", err)
 		return exitBadStart
@@ -69,7 +82,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 // measure loads the data and the test set and builds the whole report, speed included. Errors come from the
 // loaders, which name a file and an entry number and never its contents.
-func measure(data fs.FS) (Report, error) {
+func measure(data fs.FS, dirs aiDirs) (Report, error) {
 	p, err := parse.Load(data)
 	if err != nil {
 		return Report{}, err
@@ -88,10 +101,15 @@ func measure(data fs.FS) (Report, error) {
 		return Report{}, err
 	}
 	rep.Speed = &speed
-	if rep.Ranking, err = measureRanking(data, p, g); err != nil {
+	rs, err := loadRankingSet(data, p, g)
+	if err != nil {
 		return Report{}, err
 	}
-	return rep, nil
+	if rep.Ranking, err = rs.measureRanking(); err != nil {
+		return Report{}, err
+	}
+	rep.AIRanking, rep.AIRankingAbsent, err = rs.measureAI(data, dirs)
+	return rep, err
 }
 
 // writeOutputs writes the full report, then the release file and the README section when they were asked for. The

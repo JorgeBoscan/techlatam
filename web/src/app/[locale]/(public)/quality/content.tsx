@@ -4,6 +4,7 @@ import { type Locale, localePath } from "@/i18n/locales";
 import type { QualityView } from "@/lib/quality/quality-source";
 
 import { CARD_CLASS, PageMain, PageTitleBlock } from "../content-page";
+import { AiCard } from "./ai-card";
 import { QualityCard } from "./quality-card";
 
 // The README's "Quality numbers" section, on the public code mirror the footer already links.
@@ -49,6 +50,7 @@ export function QualityPageContent({
       <QualityCard locale={locale} group="parser" rows={data.parser} releases={data.releases} />
       <QualityCard locale={locale} group="eligibility" rows={data.eligibility} releases={data.releases} />
       <QualityCard locale={locale} group="ranking" rows={data.ranking} releases={data.releases} />
+      <AiCard locale={locale} ai={data.ai} />
       <section className="flex flex-col gap-3">
         <Measured locale={locale} version={data.current} />
         <h2 className="m-0 font-display text-[18px] leading-[1.2] font-bold text-text">

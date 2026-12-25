@@ -1,0 +1,223 @@
+{
+  "job_ids": [
+    "j032",
+    "j052",
+    "j034",
+    "j051",
+    "j030",
+    "j040",
+    "j031",
+    "j044",
+    "j043",
+    "j045",
+    "j041",
+    "j049",
+    "j097",
+    "j028",
+    "j036",
+    "j048",
+    "j008",
+    "j023",
+    "j026",
+    "j006",
+    "j021",
+    "j079",
+    "j010",
+    "j019",
+    "j094",
+    "j056",
+    "j038",
+    "j096",
+    "j086",
+    "j061"
+  ],
+  "attempts": [
+    {
+      "json": {
+        "items": [
+          {
+            "job_id": "533338f0-038f-5ef7-8503-3852820632cd",
+            "reason": "Excelente aderência: Product Designer sênior em fintech, com pesquisa e testes de usabilidade; remoto no Brasil e salário acima do mínimo desejado.",
+            "concern": "",
+            "confidence": 0.99
+          },
+          {
+            "job_id": "329deb18-e961-5d90-9095-a66420fe7697",
+            "reason": "Forte compatibilidade com experiência sênior, fintech, pesquisa, prototipação e design system. Remoto no Brasil e faixa salarial alinhada.",
+            "concern": "Regime CLT e remuneração aparecem no resumo, mas os campos estruturados de emprego e senioridade são desconhecidos.",
+            "confidence": 0.98
+          },
+          {
+            "job_id": "37557290-19e9-5b90-84ec-2ff0e2cc43ed",
+            "reason": "Senior Product Designer remoto para LATAM, com Figma, prototipação e pesquisa — competências centrais. Inglês B1 atende ao requisito informado e contratação é integral.",
+            "concern": "Faixa salarial e domínio da empresa não foram informados; espanhol de equipe pode exigir mais que o nível A2.",
+            "confidence": 0.91
+          },
+          {
+            "job_id": "bbdf8591-6224-5c88-917e-627981595dbf",
+            "reason": "Boa aderência sênior: Figma, design systems e SaaS B2B, com trabalho remoto e inglês intermediário suficiente.",
+            "concern": "Não informa salário; o inglês B1 está no limite do requisito intermediário.",
+            "confidence": 0.88
+          },
+          {
+            "job_id": "70184007-19ba-5d07-9135-4fd907a35707",
+            "reason": "Experiência sênior, Figma, design system e facilitação de discovery combinam bem; remoto no Brasil e contratação CLT.",
+            "concern": "É uma posição de liderança técnica; salário não informado e não há dados sobre experiência específica de liderança.",
+            "confidence": 0.84
+          },
+          {
+            "job_id": "171acb5a-caa2-5197-8527-c0a2ffbd5fe4",
+            "reason": "UX/UI sênior com Figma, design system e testes de usabilidade. Híbrido em São Paulo e salário de R$ 14 mil atendem às preferências.",
+            "concern": "Exige presença semanal na Avenida Paulista; senioridade e regime constam como desconhecidos nos campos estruturados.",
+            "confidence": 0.83
+          },
+          {
+            "job_id": "37cdada7-4d10-5997-b676-ba4d64dd65ad",
+            "reason": "Figma, design systems e noções de HTML correspondem diretamente às habilidades. Remoto no Brasil e CLT.",
+            "concern": "O foco é especializado em design system e tokens; senioridade e salário não informados.",
+            "confidence": 0.81
+          },
+          {
+            "job_id": "ec9a3afa-c119-5574-9e7e-6eecac2e6f4b",
+            "reason": "Vaga sênior remota no Brasil que aproveita Figma, prototipação e testes de usabilidade.",
+            "concern": "Foco em design de interação mobile e guias de iOS/Android, especialização não indicada no perfil; salário não informado.",
+            "confidence": 0.76
+          },
+          {
+            "job_id": "a526d80e-88f0-5d7c-bc90-6c9f2d0843c1",
+            "reason": "UX Designer sênior com Figma, pesquisa e prototipação, alinhado às competências e ao nível de experiência.",
+            "concern": "Híbrido com três dias presenciais no Rio; compatibilidade depende de localização ou disponibilidade para deslocamento. Salário não informado.",
+            "confidence": 0.73
+          },
+          {
+            "job_id": "49d39c18-e927-54be-bb79-85cc843cf163",
+            "reason": "Experiência em produto digital, Figma e testes de usabilidade são compatíveis; modalidade híbrida está entre as preferências.",
+            "concern": "Exige dois dias presenciais na Vila Olímpia e não informa salário; o título não indica nível sênior.",
+            "confidence": 0.69
+          },
+          {
+            "job_id": "06381df7-a88e-529c-97d6-c5f34657999f",
+            "reason": "A experiência avançada em pesquisa com usuários e testes pode ser aproveitada; vaga remota no Brasil e nível sênior.",
+            "concern": "É uma função dedicada a pesquisa, sem design de interface; exige pesquisa qualitativa e quantitativa e análise de dados de uso.",
+            "confidence": 0.58
+          },
+          {
+            "job_id": "6413468f-b3e0-5886-89ec-927e92ce5491",
+            "reason": "Figma e prototipação são compatíveis, e o trabalho é remoto no Brasil.",
+            "concern": "Nível pleno fica abaixo da senioridade desejada e salário de R$ 7 mil a R$ 9 mil é inferior ao mínimo de R$ 12 mil.",
+            "confidence": 0.52
+          },
+          {
+            "job_id": "41c5c68d-f462-56cb-a901-a32601a37c99",
+            "reason": "Área de design e trabalho remoto para LATAM têm alguma relação com a trajetória profissional.",
+            "concern": "Exige 10+ anos e gestão de equipe de designers; perfil tem 6 anos e não informa experiência de gestão de pessoas.",
+            "confidence": 0.34
+          },
+          {
+            "job_id": "2a1010a5-1f13-5fb1-b224-db25f758de0b",
+            "reason": "Trabalho remoto no Brasil e atuação próxima à experiência de produto podem oferecer alguma conexão com design.",
+            "concern": "Função de UX Writer centrada em redação e conteúdo, competências que não aparecem no perfil.",
+            "confidence": 0.2
+          },
+          {
+            "job_id": "0a5cb077-58a0-5e42-b1b2-5bdcb85aa338",
+            "reason": "Trabalho remoto na LATAM e atuação em produto têm proximidade contextual com a experiência em SaaS e fintech.",
+            "concern": "É uma função de Product Manager, não de design; exige inglês B2, acima do nível B1 informado.",
+            "confidence": 0.16
+          },
+          {
+            "job_id": "fd07f93f-c368-5650-b94e-8706fba7a492",
+            "reason": "Vaga remota na LATAM e a atividade de reproduzir bugs pode ter alguma relação com testes de usabilidade.",
+            "concern": "Suporte técnico não corresponde à área de design; exige inglês B2, acima do nível informado.",
+            "confidence": 0.1
+          },
+          {
+            "job_id": "ac261951-9565-572d-a667-9495050c5d51",
+            "reason": "Remoto no Brasil e regime CLT são compatíveis com algumas preferências de trabalho.",
+            "concern": "Vaga de vendas B2B, sem relação direta com design de produto ou habilidades listadas.",
+            "confidence": 0.08
+          },
+          {
+            "job_id": "d796c0bb-74f2-57c7-8e8c-bbfc6a1b08e5",
+            "reason": "Trabalho remoto na LATAM e ambiente de produto são aspectos potencialmente compatíveis.",
+            "concern": "Exige experiência em gestão de produto e inglês C1; função e requisitos não correspondem ao perfil de design e ao inglês B1.",
+            "confidence": 0.06
+          },
+          {
+            "job_id": "f2795cbc-f3a9-571e-8e02-b016a6e709c3",
+            "reason": "A modalidade remota na LATAM pode ser conveniente.",
+            "concern": "Engenharia de dados com Scala, Spark e Kafka não corresponde às habilidades de design; inglês B2 também supera o nível informado.",
+            "confidence": 0.04
+          },
+          {
+            "job_id": "f7a2c3d1-465c-5eb3-af31-50c06238ee99",
+            "reason": "A modalidade remota é compatível com uma preferência de trabalho.",
+            "concern": "Engenharia backend exige Go, PostgreSQL e Kubernetes, sem relação com as habilidades do perfil; alemão C1 obrigatório não consta entre os idiomas.",
+            "confidence": 0.03
+          },
+          {
+            "job_id": "3178d3de-f72e-5d6b-972e-cce48c63d39d",
+            "reason": "Vaga remota na LATAM, mas sem outras correspondências relevantes identificadas.",
+            "concern": "Engenharia fullstack exige TypeScript, React, Node.js e Go; inglês B2 supera o nível informado e não há experiência de engenharia no perfil.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "2ff6a92e-d4fb-5833-b4c7-89218d818c11",
+            "reason": "A modalidade remota na LATAM é compatível com a preferência de trabalho.",
+            "concern": "Engenharia backend exige Node.js, TypeScript e MongoDB, habilidades ausentes do perfil; inglês B2 também é superior ao nível informado.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "366ba7e6-ef38-5fb2-b046-03a27e04e989",
+            "reason": "A vaga é remota na LATAM.",
+            "concern": "Engenharia backend exige Rust, Linux e PostgreSQL, sem correspondência com as habilidades de design; inglês B2 supera o nível informado.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "9ab0af0f-ee68-56c2-878b-8ea64b830c95",
+            "reason": "A vaga é remota e contrata na LATAM.",
+            "concern": "Engenharia Go exige competências técnicas ausentes e inglês C1, acima do nível B1 informado.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "9aa7258d-ef43-5dd6-b6ad-525e7ae1cbe5",
+            "reason": "A modalidade remota na América Latina é compatível com a preferência de trabalho.",
+            "concern": "SRE exige Kubernetes, AWS, Docker, Linux e programação; nenhuma dessas habilidades consta no perfil. Requer inglês B2.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "e0660108-4722-5e83-88a9-b968f4dee6ae",
+            "reason": "A vaga é remota e oferece contratação via EOR ou como funcionário.",
+            "concern": "Engenharia de sistemas distribuídos exige Go, Kafka, gRPC e PostgreSQL; competências não presentes no perfil. Requer inglês B2.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "5c401272-a441-5545-a2b0-480c166e2f40",
+            "reason": "Trabalho remoto no Brasil é compatível com a preferência de modalidade.",
+            "concern": "Marketing de conteúdo, SEO e newsletters não correspondem à experiência ou às habilidades de design de produto informadas.",
+            "confidence": 0.01
+          },
+          {
+            "job_id": "609dd37d-5db3-56f2-a263-51aa6b969cc3",
+            "reason": "Vaga remota na LATAM.",
+            "concern": "Liderança de engenharia de dados requer gestão de equipe, experiência não indicada, e domínio técnico distinto do perfil.",
+            "confidence": 0.01
+          },
+          {
+            "job_id": "76131e95-081e-5f1b-9d1b-b10882257cfd",
+            "reason": "Vaga remota na LATAM.",
+            "concern": "Liderança de vendas exige 12+ anos e extensa experiência de gestão comercial, sem relação com o perfil de design.",
+            "confidence": 0.01
+          }
+        ]
+      },
+      "usage": {
+        "InputTokens": 4060,
+        "OutputTokens": 2378,
+        "CostUSD": 0.00122987,
+        "ReasoningTokens": 0
+      },
+      "latency_ms": 15739.590125
+    }
+  ]
+}

@@ -16,16 +16,21 @@ const LIST_ROWS =
 
 const PERCENT_ONE_DECIMAL = { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
 
-const percent = (locale: Locale, value: number): string => formatNumber(locale, value, PERCENT_ONE_DECIMAL);
+export const percent = (locale: Locale, value: number): string => formatNumber(locale, value, PERCENT_ONE_DECIMAL);
 
-type Change =
+export type Change =
   { readonly kind: "none" } | { readonly kind: "same" } | { readonly kind: "better" | "worse"; readonly delta: number };
 
-function changeOf(row: QualityRow): Change {
-  if (row.current === null || row.previous === null) return { kind: "none" };
-  const delta = row.current - row.previous;
+/** A signed difference as a change; `higherIsWorse` flips which direction is better. */
+export function changeFromDelta(delta: number | null, higherIsWorse: boolean): Change {
+  if (delta === null) return { kind: "none" };
   if (Math.abs(delta) < 1e-9) return { kind: "same" };
-  return { kind: delta > 0 !== row.higherIsWorse ? "better" : "worse", delta };
+  return { kind: delta > 0 !== higherIsWorse ? "better" : "worse", delta };
+}
+
+function changeOf(row: QualityRow): Change {
+  const delta = row.current === null || row.previous === null ? null : row.current - row.previous;
+  return changeFromDelta(delta, row.higherIsWorse);
 }
 
 /** The version and value at the first release and at every release where the value moved (a flat run is not repeated). */
@@ -42,8 +47,14 @@ function historyPoints(locale: Locale, row: QualityRow, releases: readonly strin
 const ARROW_UP = "M5 1 L9 7 L1 7 Z";
 const ARROW_DOWN = "M5 9 L9 3 L1 3 Z";
 
-function ChangeCell({ locale, row }: { readonly locale: Locale; readonly row: QualityRow }): React.ReactElement {
-  const change = changeOf(row);
+/** The change as an arrow, a signed value in points and a word; the color only repeats it. */
+export function ChangeCell({
+  locale,
+  change,
+}: {
+  readonly locale: Locale;
+  readonly change: Change;
+}): React.ReactElement {
   if (change.kind === "none") {
     return (
       <span className="text-muted">
@@ -103,7 +114,7 @@ function Row({
       </span>
       <span>
         <span className="sr-only">{t(locale, "quality", "columns.change")}: </span>
-        <ChangeCell locale={locale} row={row} />
+        <ChangeCell locale={locale} change={changeOf(row)} />
       </span>
       <span className="flex justify-end min-[641px]:justify-start">
         <Sparkline values={row.history} label={alt} />

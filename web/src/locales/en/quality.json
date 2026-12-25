@@ -72,6 +72,19 @@
   "history": {
     "label": "{name}, {metric}: {points}, through {version}"
   },
+  "ai": {
+    "heading": "AI re-ranking vs rules",
+    "note": "The monthly AI run re-orders each person's best 30 rules matches. These are recorded answers on the invented test jobs, scored the same way as the rules ranking; nothing here calls the model.",
+    "columns": {
+      "rules": "Rules",
+      "ai": "AI",
+      "difference": "Difference"
+    },
+    "empty": "No AI comparison recorded.",
+    "footer": "US${cost} per ranking request, failed calls included · {model} · recorded {date}",
+    "footerTestSet": "US${cost} per ranking request on the test set, failed calls included · {model} · recorded {date}",
+    "earlier": "Recorded against earlier rules."
+  },
   "measured": "Measured from the committed sample data in release {version}. Reproduce with {command}.",
   "releases": {
     "heading": "Releases",

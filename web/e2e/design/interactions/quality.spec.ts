@@ -44,4 +44,34 @@ test.describe("quality", () => {
       expect(Math.abs((spark?.y ?? 0) - (name?.y ?? 0))).toBeLessThan(20);
     }
   });
+
+  test("the AI card is there after Ranking: the empty line, or rows that read as words and stack on a phone", async ({
+    page,
+  }) => {
+    await page.goto("/en/quality");
+    const heading = page.getByRole("heading", { level: 2, name: "AI re-ranking vs rules" });
+    await expect(heading).toBeVisible();
+    // DOM order: the AI card's heading comes right after the Ranking card's, in the page's one list of card headings.
+    const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
+    expect(headings.indexOf("AI re-ranking vs rules")).toBe(headings.indexOf("Ranking") + 1);
+    const card = page.locator("section").filter({ has: heading });
+    const rows = card.getByRole("listitem");
+    if ((await rows.count()) === 0) {
+      await expect(card).toContainText("No AI comparison recorded.");
+      return;
+    }
+    const first = rows.first();
+    await expect(first).toContainText(/Better|Worse|No change/u);
+    // The row's own cells only (":scope > span"), so the AI cell is one element and not also its inner label span.
+    const cells = first.locator(":scope > span");
+    const [name, ai] = await Promise.all([
+      cells.first().boundingBox(),
+      cells.filter({ hasText: /^AI: \d/u }).boundingBox(),
+    ]);
+    if (isPhone(page)) {
+      expect(ai?.y ?? 0).toBeGreaterThan((name?.y ?? 0) + (name?.height ?? 0) - 1);
+    } else {
+      expect(Math.abs((ai?.y ?? 0) - (name?.y ?? 0))).toBeLessThan(20);
+    }
+  });
 });

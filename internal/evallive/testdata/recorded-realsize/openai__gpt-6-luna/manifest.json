@@ -1,0 +1,8 @@
+{
+  "model": "openai/gpt-6-luna",
+  "recorded": "2026-12-25",
+  "effort": "none",
+  "repeats": 1,
+  "pool": "rules",
+  "fixtures": "realsize"
+}

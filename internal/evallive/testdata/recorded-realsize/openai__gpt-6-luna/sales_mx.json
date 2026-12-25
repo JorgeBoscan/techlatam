@@ -1,0 +1,229 @@
+{
+  "job_ids": [
+    "j059",
+    "j069",
+    "j072",
+    "j055",
+    "j053",
+    "j054",
+    "j067",
+    "j064",
+    "j062",
+    "j071",
+    "j070",
+    "j028",
+    "j066",
+    "j057",
+    "j097",
+    "j018",
+    "j032",
+    "j052",
+    "j017",
+    "j061",
+    "j068",
+    "j034",
+    "j008",
+    "j023",
+    "j026",
+    "j006",
+    "j010",
+    "j021",
+    "j079",
+    "j035"
+  ],
+  "attempts": [
+    {
+      "json": {
+        "items": [
+          {
+            "job_id": "a33455e0-9fde-5236-8ad9-b36d6982bdce",
+            "reason": "Puesto senior de cuentas, remoto en México y nómina; coincide con 5 años vendiendo software B2B, HubSpot y negociación.",
+            "concern": "",
+            "confidence": 0.98
+          },
+          {
+            "job_id": "99f7b70b-c9d0-5fd4-87bb-b2ac8b771ee1",
+            "reason": "Venta de SaaS B2B a pymes, Salesforce, venta consultiva y gestión de pipeline; ubicación híbrida en CDMX y sueldo base superior al mínimo solicitado.",
+            "concern": "El esquema híbrido requiere acudir dos días a Polanco.",
+            "confidence": 0.97
+          },
+          {
+            "job_id": "2a809b48-1e50-5754-a098-20d1d65c743e",
+            "reason": "Account Executive Mid-Market de fintech, con Salesforce y 4+ años requeridos; encaja con la experiencia en ventas B2B y dominio fintech. Híbrido en CDMX.",
+            "concern": "No especifica salario ni tipo de contratación.",
+            "confidence": 0.95
+          },
+          {
+            "job_id": "74ab929d-20e5-5510-83d3-50253b9ccb1e",
+            "reason": "Account Executive Mid-Market remoto en LATAM; pide experiencia cerrando SaaS B2B, Salesforce, español nativo e inglés C1, todos alineados con el perfil.",
+            "concern": "No indica salario.",
+            "confidence": 0.94
+          },
+          {
+            "job_id": "18e9dd96-5367-5bc6-bdc6-2327b69bacc9",
+            "reason": "Key Account Manager híbrido en CDMX; coincide con HubSpot, negociación, 4+ años, inglés C1 y experiencia en SaaS y gestión de cuentas.",
+            "concern": "No detalla salario ni seniority.",
+            "confidence": 0.92
+          },
+          {
+            "job_id": "5f4e13ab-9976-5ca3-99e5-f1aeed9d668a",
+            "reason": "Puesto comercial de SaaS remoto desde México; solicita venta consultiva, HubSpot y 3+ años, con excelente ajuste a la experiencia y habilidades del perfil.",
+            "concern": "No especifica salario ni seniority.",
+            "confidence": 0.91
+          },
+          {
+            "job_id": "c2590500-2368-5346-ae43-1119a1c53e4b",
+            "reason": "Ventas internas de software B2B con ciclo completo, cuota y HubSpot; remoto en México y compatible con la experiencia comercial SaaS.",
+            "concern": "No señala salario, seniority ni tipo de contrato.",
+            "confidence": 0.88
+          },
+          {
+            "job_id": "2e7ae7fb-52fb-59f8-bf96-50e986ef5355",
+            "reason": "Account Executive LATAM remoto y empleado de tiempo completo; pide ventas SaaS B2B, CRM, español nativo e inglés B2, alineado con el perfil.",
+            "concern": "REST aparece entre las habilidades requeridas y no consta en el perfil; el inglés exigido es inferior al nivel del candidato.",
+            "confidence": 0.86
+          },
+          {
+            "job_id": "f6a83f34-cbc3-54ac-b3e7-5b0dd6d527ae",
+            "reason": "Account Executive de SaaS B2B con Salesforce; las habilidades comerciales coinciden y el perfil acepta trabajo híbrido.",
+            "concern": "La ubicación es Guadalajara y exige tres días presenciales; no consta que el candidato pueda desplazarse allí.",
+            "confidence": 0.76
+          },
+          {
+            "job_id": "1e039579-e62d-53bc-980a-5ab0659e1aee",
+            "reason": "Account Executive remoto en México y con experiencia B2B requerida; modalidad compatible y trayectoria comercial ampliamente suficiente.",
+            "concern": "El sueldo base de MXN 25,000 queda por debajo del mínimo indicado de MXN 45,000 mensuales; no se especifica CRM ni SaaS.",
+            "confidence": 0.72
+          },
+          {
+            "job_id": "196f3672-c257-5eeb-aaf0-d08e62a68454",
+            "reason": "Customer Success Manager remoto en México; HubSpot y 3+ años encajan con parte de la experiencia en éxito del cliente y renovaciones.",
+            "concern": "No incluye cuota ni venta directa; el perfil está orientado principalmente a ventas. Salario no indicado.",
+            "confidence": 0.66
+          },
+          {
+            "job_id": "b37f6631-1b98-5332-a5ec-47db4479b396",
+            "reason": "Partnerships Manager remoto en LATAM y con 5+ años requeridos; negociación, gestión de cuentas y experiencia B2B son transferibles.",
+            "concern": "No se especifica salario ni experiencia directa en alianzas, reventa o integraciones; REST figura como requisito.",
+            "confidence": 0.55
+          },
+          {
+            "job_id": "1673a5ea-1eb3-53da-af8a-e691f807063e",
+            "reason": "SDR remoto en México; prospección en frío y trabajo comercial son habilidades presentes en el perfil.",
+            "concern": "El puesto es de nivel inicial y el sueldo base de MXN 18,000 es muy inferior al mínimo solicitado; experiencia del perfil lo supera ampliamente.",
+            "confidence": 0.45
+          },
+          {
+            "job_id": "b2c14b42-7c0e-52d4-99f7-e334a821377f",
+            "reason": "Remoto en México y HubSpot coincide con una habilidad avanzada del perfil.",
+            "concern": "Marketing y SEO son el foco del puesto, no ventas; no se acredita experiencia en SEO ni liderazgo de campañas de demanda.",
+            "confidence": 0.32
+          },
+          {
+            "job_id": "76131e95-081e-5f1b-9d1b-b10882257cfd",
+            "reason": "El puesto pertenece al área de ventas y es remoto en LATAM; la experiencia comercial y algunos años de liderazgo son transferibles.",
+            "concern": "Exige 12+ años de experiencia, 6+ liderando y dirigir 25 personas; el perfil acredita 5 años y gestión de 4 personas. REST no consta.",
+            "confidence": 0.25
+          },
+          {
+            "job_id": "d796c0bb-74f2-57c7-8e8c-bbfc6a1b08e5",
+            "reason": "Es remoto en LATAM y el inglés C1 requerido coincide con el nivel del perfil; la experiencia SaaS aporta contexto de producto.",
+            "concern": "Es un puesto de gestión de producto técnico y exige 4+ años en product management, experiencia no indicada en el perfil.",
+            "confidence": 0.16
+          },
+          {
+            "job_id": "0a5cb077-58a0-5e42-b1b2-5bdcb85aa338",
+            "reason": "Puesto remoto en LATAM con inglés B2 requerido, por debajo del nivel de inglés del perfil.",
+            "concern": "La gestión de producto y REST son requisitos centrales; no se acredita experiencia en product management ni habilidad REST.",
+            "confidence": 0.14
+          },
+          {
+            "job_id": "e0660108-4722-5e83-88a9-b968f4dee6ae",
+            "reason": "Modalidad remota mundial y salario publicado en USD; el inglés B2 requerido es compatible con el nivel del perfil.",
+            "concern": "Es un puesto de ingeniería de sistemas distribuidos que exige Go, Kafka, gRPC y PostgreSQL, habilidades no indicadas en el perfil.",
+            "confidence": 0.08
+          },
+          {
+            "job_id": "059c4fd4-ae4c-5d3a-b277-f108c276d7e0",
+            "reason": "Remoto en México y nivel de inglés requerido compatible con el perfil.",
+            "concern": "Puesto de ingeniería senior que exige Go, PostgreSQL, Kubernetes y AWS; no se acreditan esas habilidades técnicas.",
+            "confidence": 0.07
+          },
+          {
+            "job_id": "0e5db090-ca08-5a95-a8b3-483ad9622863",
+            "reason": "La experiencia dirigiendo un equipo es parcialmente transferible y el trabajo es remoto en LATAM.",
+            "concern": "Exige gestión de ingenieros, contratación, evaluaciones y conocimientos de Go y PostgreSQL, no acreditados por el perfil.",
+            "confidence": 0.06
+          },
+          {
+            "job_id": "872c3f7a-6fa8-58a4-8698-3ba163caa874",
+            "reason": "Es remoto en México y el idioma de trabajo es compatible con el perfil.",
+            "concern": "Es un puesto senior de diseño de producto y requiere Figma e investigación de usuarios; no se acreditan esas competencias.",
+            "confidence": 0.05
+          },
+          {
+            "job_id": "37557290-19e9-5b90-84ec-2ff0e2cc43ed",
+            "reason": "Trabajo remoto en LATAM y el nivel de inglés requerido es compatible.",
+            "concern": "Diseño de producto senior con requisitos de Figma, prototipado e investigación de usuarios, sin experiencia indicada en el perfil.",
+            "confidence": 0.04
+          },
+          {
+            "job_id": "bbdf8591-6224-5c88-917e-627981595dbf",
+            "reason": "Puesto remoto mundial y empleo de tiempo completo; el inglés intermedio requerido no representa una barrera.",
+            "concern": "Diseño de producto senior, con Figma y sistemas de diseño como requisitos; el perfil no acredita estas habilidades.",
+            "confidence": 0.04
+          },
+          {
+            "job_id": "28b74040-3c24-56a4-94cd-5efb92d8315a",
+            "reason": "Puesto remoto en LATAM y nivel de inglés C1 coincidente con el perfil.",
+            "concern": "Exige diseño de producto, Figma, investigación de usuarios y entrevistas con pacientes; competencias no acreditadas.",
+            "confidence": 0.03
+          },
+          {
+            "job_id": "2ff6a92e-d4fb-5833-b4c7-89218d818c11",
+            "reason": "Es remoto y acepta zonas horarias de LATAM; el nivel de inglés es compatible.",
+            "concern": "Ingeniería backend senior con Node.js, TypeScript y MongoDB como requisitos centrales, sin experiencia indicada en el perfil.",
+            "confidence": 0.03
+          },
+          {
+            "job_id": "3178d3de-f72e-5d6b-972e-cce48c63d39d",
+            "reason": "Trabajo remoto en LATAM e inglés B2 requerido, compatible con el nivel del perfil.",
+            "concern": "Puesto de ingeniería fullstack senior; exige TypeScript, React, Node.js y Go, habilidades no acreditadas.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "366ba7e6-ef38-5fb2-b046-03a27e04e989",
+            "reason": "Puesto remoto en LATAM y nivel de inglés compatible con el perfil.",
+            "concern": "Ingeniería backend senior con Rust, Linux y PostgreSQL requeridos; no se acreditan dichas competencias técnicas.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "9aa7258d-ef43-5dd6-b6ad-525e7ae1cbe5",
+            "reason": "Trabajo remoto en LATAM y el inglés B2 requerido es compatible.",
+            "concern": "Exige experiencia senior en SRE, Kubernetes, AWS, Docker, Linux y Go o Python; habilidades no indicadas en el perfil.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "9ab0af0f-ee68-56c2-878b-8ea64b830c95",
+            "reason": "Remoto en LATAM; el inglés C1 requerido coincide con el nivel del perfil.",
+            "concern": "Puesto senior de ingeniería Go con PostgreSQL, Docker y Kubernetes; no hay experiencia técnica relevante indicada.",
+            "confidence": 0.02
+          },
+          {
+            "job_id": "f2795cbc-f3a9-571e-8e02-b016a6e709c3",
+            "reason": "Es remoto en LATAM y el inglés requerido es compatible.",
+            "concern": "Ingeniería de datos senior con Scala, Spark, Kafka y REST como requisitos; no se acreditan esas habilidades.",
+            "confidence": 0.02
+          }
+        ]
+      },
+      "usage": {
+        "InputTokens": 7358,
+        "OutputTokens": 2497,
+        "CostUSD": 0.002168175,
+        "ReasoningTokens": 0
+      },
+      "latency_ms": 14814.950833
+    }
+  ]
+}

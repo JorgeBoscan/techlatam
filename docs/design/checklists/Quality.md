@@ -16,7 +16,7 @@ Evidence names: `d390`, `d1440`, `d390D`, `dDark` = `default-390.png`, `default-
 | #   | Item | Source | 390 | 1440 | Dark | Result |
 | --- | ---- | ------ | --- | ---- | ---- | ------ |
 | 3 | Column max 1200, padding 24/16 (40/24 from 641 px), gap 24 between blocks | design system (page frame), `PageMain` | d390 | d1440 | d390D, dDark | pass (images 2026-12-18) |
-| 4 | Order: title block, invented-jobs note card, three cards (Parser, Eligibility, Ranking), measured line, Releases, README link | spec FR-007, plan IC-02 | d390 | d1440 | d390D, dDark | pass (images 2026-12-18) |
+| 4 | Order: title block, invented-jobs note card, four cards (Parser, Eligibility, Ranking, AI re-ranking vs rules), measured line, Releases, README link | spec FR-007, plan IC-02; v1-66 FR-004 (AI card after Ranking) | d390 | d1440 | d390D, dDark | pass (images 2026-12-25: in both states the order is Parser, Eligibility, Ranking, AI card, measured line, Releases, README link) |
 | 5 | No horizontal page scroll from 360 px, in en, es and pt | responsive rule | d390, es390, pt390 | n/a | d390D | pass (images 2026-12-18; `e2e/specs/quality.spec.ts`) |
 | 6 | From 641 px a card has a header row (Metric, Current, Change, History) over rows in four columns; at 390 px each row stacks: name and current value on the first line, change and history on the second | Coverage row pattern, phone stacking | d390 | d1440 | d390D, dDark | pass (images 2026-12-18; `interactions/quality.spec.ts`) |
 
@@ -49,7 +49,7 @@ Evidence names: `d390`, `d1440`, `d390D`, `dDark` = `default-390.png`, `default-
 | --- | ---- | ------ | --- | ---- | ---- | ------ |
 | 15 | `default` (en), `es`, `pt`: every metric of the newest release in all three languages, numbers formatted for the locale (`96,3 %` in es, `96,3%` in pt) | spec SC-003 | d390, es390, pt390 | d1440, es1440, pt1440 | d390D, dDark, es390D, pt390D | pass (images 2026-12-18) |
 | 16 | A metric with no value (Red flags, unknown share) shows "—" and an empty history; a metric with no earlier release (Caribbean) shows "—" and a single dot | loader contract (missing field is null) | d390 | d1440 | d390D, dDark | pass (images 2026-12-18; unit) |
-| 17 | No "AI vs algorithm" block and no "coming soon" text | spec (AC 4 not shown) | d390 | d1440 | n/a | pass |
+| 17 | No "coming soon" text (the "AI vs algorithm" block v1-35 left out is the AI card of section 10) | spec (v1-35 AC 4 delivered by v1-66) | d390 | d1440 | n/a | pass (images 2026-12-25: no "coming soon" text in either state) |
 
 ## 7. Interactions
 
@@ -65,6 +65,21 @@ Evidence names: `d390`, `d1440`, `d390D`, `dDark` = `default-390.png`, `default-
 | #   | Item | Source | 390 | 1440 | Dark | Result |
 | --- | ---- | ------ | --- | ---- | ---- | ------ |
 | 22 | none (no transitions, no animation) | n/a | n/a | n/a | n/a | pass |
+
+## 10. AI card (v1-66)
+
+Source for every row: no render draws it; it is built from this page's own `QualityCard` styles (`CARD_CLASS`, `CARD_HEADING_CLASS`, the header row, the 44 px divided row, `ChangeCell`) and the DECISIONS row of 2026-12-24 (v1-66, item 7). Two states, from the build's `evals/*.json`: empty (the newest release has no `ai_ranking`: a build before the recording) and filled (after the recording lands). Evidence names as above; take the set once per state.
+
+| #   | Item | Source | 390 | 1440 | Dark | Result |
+| --- | ---- | ------ | --- | ---- | ---- | ------ |
+| 23 | One card right after Ranking, the same `surface` card, radius, padding and gap as the other cards; heading "AI re-ranking vs rules" (en) as an `h2` in the card heading style | `QualityCard`, `CARD_CLASS`, `CARD_HEADING_CLASS` | d390, es390, pt390 | d1440, es1440, pt1440 | d390D, dDark | pass (images 2026-12-25: same surface card, h2 heading, right after Ranking) |
+| 24 | Empty state: the same card with the heading and the one line "No AI comparison recorded." in `muted` 14 px; no header row, rows, note or footer | spec FR-004, DECISIONS v1-66 item 7 | d390, es390, pt390 | d1440, es1440, pt1440 | d390D, dDark | pass (images 2026-12-24: empty state at 390 and 1440, light and dark) |
+| 25 | Filled, from 641 px: note 14 px / 1.6 `muted`, a header row "Metric, Rules, AI, Difference" (13 px `muted`, hidden from assistive technology), then one 44 px divided row per persona and metric: name and metric, rules %, AI %, difference; values 600; percentages formatted for the locale as in the other cards | `QualityCard` header and rows | n/a | d1440, es1440, pt1440 | dDark | pass (images 2026-12-25, 1440: muted note, header row Metric, Rules, AI, Difference, one row per line, columns aligned) |
+| 26 | Filled, phone (up to 640 px): each row stacks, name and difference on the first line, "Rules: x %" and "AI: y %" with muted, semibold labels on the second; no horizontal page scroll from 360 px in en, es and pt (long es and pt strings wrap) | `QualityCard` phone stacking, responsive rule | d390, es390, pt390 | n/a | d390D | pass (images 2026-12-25, es 390 dark: name and difference on the first line, "Reglas: x %" and "IA: y %" with muted, semibold labels on the second) |
+| 27 | The difference is an arrow, a signed one-decimal value in points and a word (Better when the AI is above the rules, Worse when below); "No change" in `muted` when equal; the color only repeats it; each figure and the difference carry a screen-reader label (Rules, AI, Difference) | accessibility rule, `ChangeCell` | d390 | d1440 | d390D, dDark | pass (images 2026-12-25: green arrow, "+5,6 pts Mejor"; "No change" or "Sin cambio" when equal; unit tests) |
+| 28 | Footer line (14 px, `text`): "US$0.0016 per ranking request, failed calls included · GPT Luna · recorded Dec 25, 2026" (es and pt: US$0,0016, and the same words in their language); "on the test set" after "per ranking request" when the cost is not from the real-size recording; a `muted` line "Recorded against earlier rules." only when the recording's pool is not today's | spec FR-004, DECISIONS v1-66 item 4 | d390, es390, pt390 | d1440, es1440, pt1440 | d390D, dDark | pass (images 2026-12-25: en one line at 1440; es wraps cleanly at 390) |
+| 29 | Aggregates only: no job id, title, link or model reason in the card; no new color, font or component style (only `colors.css` variables) | spec C-004, `web/AGENTS.md` colors rule, `npm run check:colors` | d390 | d1440 | d390D, dDark | pass (images 2026-12-25: no job data, only existing tokens; unit test) |
+| 30 | The card's heading is reachable and, when filled, its rows read as words and stack on a phone | accessibility rule | n/a | n/a | n/a | pass (`interactions/quality.spec.ts`, 2026-12-25: empty and filled, phone and desktop) |
 
 ## 9. Allowed differences
 

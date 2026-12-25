@@ -1,0 +1,235 @@
+{
+  "job_ids": [
+    "j025",
+    "j024",
+    "j001",
+    "j019",
+    "j018",
+    "j021",
+    "j015",
+    "j010",
+    "j002",
+    "j007",
+    "j006",
+    "j026",
+    "j014",
+    "j004",
+    "j016",
+    "j090",
+    "j017",
+    "j091",
+    "j073",
+    "j079",
+    "j008",
+    "j023",
+    "j005",
+    "j028",
+    "j078",
+    "j077",
+    "j083",
+    "j085",
+    "j080",
+    "j032"
+  ],
+  "attempts": [
+    {
+      "json": {
+        "items": [
+          {
+            "job_id": "cd0315d2-2e25-5a31-a7e3-82252c2adbe8",
+            "reason": "Coincide directamente con Go, REST, PostgreSQL, Redis y Docker; además, es senior, remoto en LATAM y el inglés B2 requerido se ajusta al perfil.",
+            "concern": "No se indica salario y el tipo de contratación es desconocido.",
+            "confidence": 0.98
+          },
+          {
+            "job_id": "5a2aa792-a89c-5719-956f-1d9fc4d34996",
+            "reason": "Fuerte ajuste técnico: Go, PostgreSQL, Docker y AWS; senior, fintech y remoto desde Chile. El rango salarial bruto es atractivo, aunque expresado en CLP.",
+            "concern": "No queda claro cómo se compara la renta bruta con el mínimo neto deseado.",
+            "confidence": 0.97
+          },
+          {
+            "job_id": "059c4fd4-ae4c-5d3a-b277-f108c276d7e0",
+            "reason": "Muy buen ajuste en Go, PostgreSQL, Kubernetes y AWS, con Kafka y gRPC como deseables. Fintech, remoto desde Chile y nivel senior.",
+            "concern": "No se informa salario; exige inglés B2, que coincide con el perfil.",
+            "confidence": 0.96
+          },
+          {
+            "job_id": "df71c18a-bbb2-58bd-acd1-539d807c5f7d",
+            "reason": "Excelente coincidencia con Go, PostgreSQL, gRPC, Docker y Kubernetes deseable; senior, remoto en LATAM y requisito de inglés B2 compatible. Dominio de crédito afín a fintech.",
+            "concern": "El anuncio está en portugués y no especifica salario.",
+            "confidence": 0.95
+          },
+          {
+            "job_id": "59941797-826b-5a95-ac6b-e4955a981f55",
+            "reason": "Buen ajuste senior en Go, PostgreSQL y Docker, con Kubernetes y Kafka deseables; remoto en LATAM y pago de USD 5.000–7.000 mensuales en fintech.",
+            "concern": "El requisito listado «Rails» no aparece en el perfil y podría ser una exigencia adicional; pide inglés B2.",
+            "confidence": 0.91
+          },
+          {
+            "job_id": "e0660108-4722-5e83-88a9-b968f4dee6ae",
+            "reason": "Coincide en Go, Kafka, gRPC y PostgreSQL, con Redis deseable; senior, remoto y dominio de liquidaciones financieras. Inglés B2 compatible.",
+            "concern": "El rango anual equivale a unos USD 5.833–7.500 al mes, pero no se indica si cumple la modalidad contractual preferida.",
+            "confidence": 0.89
+          },
+          {
+            "job_id": "6d162f54-1c68-5c34-9aa9-cc748cf98a65",
+            "reason": "Ajuste técnico fuerte en Go, Python, PostgreSQL, Redis y REST; senior, remoto desde Chile y equipo hispanohablante.",
+            "concern": "El anuncio también declara inglés obligatorio, aunque la descripción dice que no se requiere; salario no informado.",
+            "confidence": 0.88
+          },
+          {
+            "job_id": "1836c771-a183-54be-adee-5c04b9e25115",
+            "reason": "Coincide en Go, PostgreSQL y Kafka, con Redis deseable; senior, híbrido en Santiago y contrato indefinido, alineado con modalidades aceptadas.",
+            "concern": "Requiere asistencia presencial dos días por semana en Las Condes; no se informa salario.",
+            "confidence": 0.84
+          },
+          {
+            "job_id": "9aa7258d-ef43-5dd6-b6ad-525e7ae1cbe5",
+            "reason": "Alineado con Go, PostgreSQL, Docker y Kubernetes; nivel senior y remoto en LATAM.",
+            "concern": "Exige inglés C1, por encima del B2 del perfil; no se informa salario.",
+            "confidence": 0.79
+          },
+          {
+            "job_id": "9ab0af0f-ee68-56c2-878b-8ea64b830c95",
+            "reason": "Buen encaje por Go, PostgreSQL, Docker y Kubernetes; senior y remoto en LATAM.",
+            "concern": "Pide inglés C1 fluido, superior al B2 del perfil; no se especifican salario ni contratación.",
+            "confidence": 0.77
+          },
+          {
+            "job_id": "ae21d5c5-84a7-55f5-920b-f1cb9fd91481",
+            "reason": "Ajuste razonable para plataforma: Kubernetes, Docker y AWS coinciden, y Go es deseable. Senior, híbrido en Santiago e inglés intermedio.",
+            "concern": "Terraform es requisito y no figura entre las habilidades; exige un día presencial semanal y no informa salario.",
+            "confidence": 0.74
+          },
+          {
+            "job_id": "9aa7258d-ef43-5dd6-b6ad-525e7ae1cbe5",
+            "reason": "Las habilidades de Kubernetes, AWS, Docker, Go y Python coinciden; es senior, remoto en LATAM y acepta inglés B2.",
+            "concern": "Es un puesto SRE con Linux obligatorio, que no figura en el perfil, y guardias una semana de cada seis; salario desconocido.",
+            "confidence": 0.72
+          },
+          {
+            "job_id": "78d6b7ac-426f-583b-a5fa-8a8f44418873",
+            "reason": "Coincide en Python, PostgreSQL, REST, Docker y AWS; senior, remoto desde Chile y dominio de comercio electrónico afín.",
+            "concern": "Django es requisito y no aparece en el perfil; no se informa salario.",
+            "confidence": 0.68
+          },
+          {
+            "job_id": "e40badc6-a2ee-5805-a768-08d376bece95",
+            "reason": "Go, PostgreSQL y Docker encajan, y la modalidad remota en LATAM es conveniente.",
+            "concern": "Es de nivel medio y paga USD 2.500–3.200 mensuales, por debajo del mínimo deseado.",
+            "confidence": 0.65
+          },
+          {
+            "job_id": "0e5db090-ca08-5a95-a8b3-483ad9622863",
+            "reason": "Go y PostgreSQL coinciden, y es remoto en LATAM; la experiencia técnica podría ser útil para liderar un equipo backend.",
+            "concern": "Exige tres años gestionando, además de contratación y evaluaciones de desempeño; esa experiencia no figura en el perfil.",
+            "confidence": 0.55
+          },
+          {
+            "job_id": "a6a814f3-7a49-5180-ac2c-ad6bed1106b3",
+            "reason": "Python coincide y la experiencia en AWS puede transferirse a otro proveedor cloud; es remoto en LATAM y acepta inglés B2.",
+            "concern": "El puesto se centra en datos y requiere GCP, SQL, Airflow y BigQuery, habilidades no indicadas; no se informa salario.",
+            "confidence": 0.44
+          },
+          {
+            "job_id": "ebc1910a-9799-5b86-bc20-63db8f962668",
+            "reason": "Python coincide y SQL puede ser transferible desde PostgreSQL; es remoto en LATAM y el inglés B2 es compatible.",
+            "concern": "Puesto de analítica que exige dbt y modelado de datos, no presentes en el perfil; no se indica salario.",
+            "confidence": 0.41
+          },
+          {
+            "job_id": "b1cebd9f-35fb-5993-909b-46ad912aa692",
+            "reason": "Python y AWS coinciden; remoto en LATAM, con contratación en USD e inglés B2 compatible.",
+            "concern": "Es un rol de ingeniería de datos que requiere Spark, Airflow y SQL, habilidades no indicadas; no se informa el rango salarial.",
+            "confidence": 0.39
+          },
+          {
+            "job_id": "64702f11-097b-5e80-98fc-87425fc8b997",
+            "reason": "Python y AWS coinciden; remoto y el rango anual equivale a aproximadamente USD 5.000–6.500 mensuales.",
+            "concern": "El trabajo requiere Pandas, Airflow y SQL y se centra en ingeniería de datos, área no reflejada en el perfil.",
+            "confidence": 0.38
+          },
+          {
+            "job_id": "7379dce3-9bdf-5683-a3f7-8955c22d2223",
+            "reason": "Python coincide y la modalidad remota en LATAM es compatible.",
+            "concern": "Puesto de datos con SQL y Airflow no indicados; paga USD 2.000–2.800 mensuales, por debajo del mínimo.",
+            "confidence": 0.35
+          },
+          {
+            "job_id": "0d5bf19d-9f86-523a-8d28-8a9230cfc64e",
+            "reason": "Python coincide y el trabajo es remoto en LATAM.",
+            "concern": "Exige inglés C1, superior al B2 del perfil, además de SQL y Airflow no indicados; el rol es de datos.",
+            "confidence": 0.32
+          },
+          {
+            "job_id": "2ff6a92e-d4fb-5833-b4c7-89218d818c11",
+            "reason": "Es un puesto backend senior, remoto en LATAM, y el inglés B2 coincide con el perfil.",
+            "concern": "Node.js, TypeScript y MongoDB son los requisitos principales y no aparecen en las habilidades del perfil.",
+            "confidence": 0.29
+          },
+          {
+            "job_id": "3178d3de-f72e-5d6b-972e-cce48c63d39d",
+            "reason": "Go, senioridad, remoto en LATAM e inglés B2 coinciden parcialmente.",
+            "concern": "El 60 % del trabajo es frontend y requiere TypeScript, React y Node.js, habilidades ausentes del perfil.",
+            "confidence": 0.27
+          },
+          {
+            "job_id": "366ba7e6-ef38-5fb2-b046-03a27e04e989",
+            "reason": "PostgreSQL, senioridad y trabajo remoto en LATAM coinciden.",
+            "concern": "Rust es la habilidad central y requiere experiencia de producción; Linux tampoco figura en el perfil.",
+            "confidence": 0.24
+          },
+          {
+            "job_id": "47b076d4-1209-5247-88ed-7be602e2abe5",
+            "reason": "PostgreSQL, nivel senior y remoto en LATAM son compatibles.",
+            "concern": "El puesto requiere Java, Kotlin y Spring, además de seis años en JVM, experiencia que no aparece en el perfil.",
+            "confidence": 0.22
+          },
+          {
+            "job_id": "f2795cbc-f3a9-571e-8e02-b016a6e709c3",
+            "reason": "Kafka y senioridad coinciden parcialmente; es remoto en LATAM y el inglés B2 es compatible.",
+            "concern": "Scala y Spark Structured Streaming son requisitos centrales y no figuran en el perfil.",
+            "confidence": 0.2
+          },
+          {
+            "job_id": "8d376802-6e8b-5eaf-9b26-bad15353e904",
+            "reason": "Python coincide y el trabajo es remoto en LATAM.",
+            "concern": "El rol requiere PyTorch, serving de modelos y MLOps; no se indica experiencia en aprendizaje automático.",
+            "confidence": 0.18
+          },
+          {
+            "job_id": "4f8586df-11e2-5e5d-9eac-627e252125b7",
+            "reason": "Python y la modalidad remota en LATAM coinciden parcialmente.",
+            "concern": "El puesto requiere estadística, scikit-learn y experiencia en experimentación; es de ciencia de datos, no de backend.",
+            "confidence": 0.16
+          },
+          {
+            "job_id": "f7a2c3d1-465c-5eb3-af31-50c06238ee99",
+            "reason": "Go, PostgreSQL, Kubernetes, senioridad y trabajo remoto coinciden.",
+            "concern": "El alemán C1 es obligatorio para reuniones y documentación, idioma no indicado en el perfil.",
+            "confidence": 0.12
+          },
+          {
+            "job_id": "d796c0bb-74f2-57c7-8e8c-bbfc6a1b08e5",
+            "reason": "El conocimiento técnico de plataformas podría ser relevante y el puesto es remoto en LATAM.",
+            "concern": "Es gestión de producto y requiere más de cuatro años de experiencia en product management e inglés C1, no reflejados en el perfil.",
+            "confidence": 0.1
+          },
+          {
+            "job_id": "37557290-19e9-5b90-84ec-2ff0e2cc43ed",
+            "reason": "El español nativo y el trabajo remoto en LATAM son compatibles.",
+            "concern": "Es un puesto de diseño que requiere Figma, prototipado e investigación de usuarios, ajenos al perfil de ingeniería backend.",
+            "confidence": 0.08
+          }
+        ]
+      },
+      "usage": {
+        "InputTokens": 4705,
+        "OutputTokens": 2636,
+        "CostUSD": 0.00136532,
+        "ReasoningTokens": 0
+      },
+      "latency_ms": 15497.979333
+    }
+  ]
+}

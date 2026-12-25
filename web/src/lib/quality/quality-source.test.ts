@@ -64,6 +64,68 @@ describe("buildQuality", () => {
   });
 });
 
+const AI = {
+  model: "openai/gpt-6-luna",
+  model_display: "GPT Luna",
+  recorded: "2026-12-24",
+  effort: "none",
+  runs_per_persona: 3,
+  usd_per_ranking: 0.0017,
+  cost_source: "realsize",
+  rules_pool_current: true,
+  personas: { sales_mx: { p_at_10: 0.9, ndcg_at_10: 0.6, failed_runs: 0 } },
+};
+
+describe("buildQuality AI comparison", () => {
+  it("reads the AI figures against the rules, difference = AI minus rules", () => {
+    const ai = buildQuality([file("1.0.0", { ai_ranking: AI })]).ai;
+    expect(ai).toMatchObject({
+      model: "openai/gpt-6-luna",
+      modelDisplay: "GPT Luna",
+      recorded: "2026-12-24",
+      usdPerRanking: 0.0017,
+      costSource: "realsize",
+      rulesPoolCurrent: true,
+    });
+    const [p10, ndcg] = ai?.rows ?? [];
+    expect(p10).toMatchObject({
+      key: "sales_mx",
+      labelKey: "personas.sales_mx",
+      metric: "p_at_10",
+      rules: 0.7,
+      ai: 0.9,
+    });
+    expect(p10?.delta).toBeCloseTo(0.2);
+    expect(ndcg).toMatchObject({ metric: "ndcg_at_10", rules: 0.8, ai: 0.6 });
+    expect(ndcg?.delta).toBeCloseTo(-0.2);
+  });
+
+  it("is null for ai_ranking null, with the reason, and for a file with no key at all", () => {
+    const absent = buildQuality([file("1.0.0", { ai_ranking: null, ai_ranking_absent: "no recording" })]);
+    expect(absent.ai).toBeNull();
+    expect(absent.aiAbsent).toBe("no recording");
+    const none = buildQuality([file("1.0.0")]);
+    expect(none.ai).toBeNull();
+    expect(none.aiAbsent).toBeNull();
+  });
+
+  it("reads only the newest release: an older release's AI figures are not shown", () => {
+    const view = buildQuality([file("1.0.0", { ai_ranking: AI }), file("1.0.1", { ai_ranking: null })]);
+    expect(view.ai).toBeNull();
+    expect(buildQuality([file("1.0.0"), file("1.0.1", { ai_ranking: AI })]).ai).not.toBeNull();
+  });
+
+  it("fails with the file name on a malformed ai_ranking", () => {
+    for (const bad of [
+      "nope",
+      { ...AI, personas: { sales_mx: { p_at_10: "x", ndcg_at_10: 0.5 } } },
+      { ...AI, cost_source: "?" },
+    ]) {
+      expect(() => buildQuality([file("1.0.1", { ai_ranking: bad })])).toThrow("1.0.1.json");
+    }
+  });
+});
+
 describe("loadEvalFiles", () => {
   it("fails the build with the file name on a malformed file", () => {
     expect(() => loadEvalFiles("/nonexistent-evals-dir")).toThrow();

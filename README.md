@@ -16,8 +16,10 @@ techlatam collects open jobs at tech companies (all roles: engineering, product,
 ## Quality numbers
 How well the rules read a fixed set of invented jobs, release by release. The same numbers are on the website at [/en/quality](https://techlatam.dev/en/quality). `make eval` writes this section and `evals/<version>.json`; `make eval-gate` fails a PR when a number gets worse than on `main` (tolerances in `evals/tolerances.yaml`).
 
+The AI re-ranking is scored the same way (same personas, labels, P@10 and NDCG@10) from a recording kept in the repository: `make eval-live MODELS=<model> BUDGET_USD=<n> EFFORT=none POOL=rules REPEATS=3 RECORD=internal/evallive/testdata/recorded` ranks each persona against the rules' best 30 matches, as the monthly AI run does, and saves only the model's answers and the ids of the jobs sent (never the prompt, a key or a header). That is a paid call, made by hand and never in CI. `make eval` and `make eval-gate` only read the recording: they never call the provider and need no key. The recording is used while it matches the settings' model and reasoning effort; otherwise this section says "No AI comparison recorded." until a new one is committed.
+
 <!-- quality:start -->
-Release 2.8.1, change in points since 2.8.0. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
+Release 2.9.0, change in points since 2.8.1. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
 
 | Parser field | Accuracy | Unknown share |
 |---|---|---|
@@ -49,6 +51,17 @@ Release 2.8.1, change in points since 2.8.0. Every job in the test set is invent
 | designer_br | 70.0% (=) | 74.7% (=) |
 | engineer_cl | 70.0% (=) | 76.2% (=) |
 | sales_mx | 70.0% (=) | 83.9% (=) |
+
+AI re-ranking vs rules (GPT Luna, recorded 2026-12-25). Difference is AI minus rules, in points.
+
+| Persona | Rules P@10 | AI P@10 | Difference | Rules NDCG@10 | AI NDCG@10 | Difference |
+|---|---|---|---|---|---|---|
+| data_engineer_co | 70.0% | 70.0% | = | 79.7% | 85.4% | +5.6 |
+| designer_br | 70.0% | 90.0% | +20.0 | 74.7% | 93.4% | +18.7 |
+| engineer_cl | 70.0% | 90.0% | +20.0 | 76.2% | 93.6% | +17.4 |
+| sales_mx | 70.0% | 80.0% | +10.0 | 83.9% | 92.9% | +9.0 |
+
+Cost per ranking request, failed calls included: US$0.0016 (real-size prompts).
 
 Country accuracy: 100.0% (=)
 <!-- quality:end -->

@@ -1,0 +1,66 @@
+/* The AI card's rows (v1-66). The row layout lives here once instead of as a long class string on every row: the page is
+   static HTML, and the card's bytes cost the Lighthouse mobile score 0.03. Cells, in DOM order: name, rules, AI,
+   difference. Phone (up to 640 px): name and difference on the first line, the two figures (each with a visible label)
+   on the second. From 641 px: four columns, the figures' labels hidden for sighted users. */
+.ai-grid {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing) calc(var(--spacing) * 3);
+}
+
+.ai-row {
+  display: grid;
+  min-block-size: calc(var(--spacing) * 11);
+  border-block-end: 1px solid var(--color-border);
+  padding-block: calc(var(--spacing) * 2);
+  font-size: 14px;
+}
+
+.ai-row > :is(:nth-child(2), :nth-child(3)) {
+  font-weight: 600;
+}
+
+@media (width <= 640px) {
+  .ai-row > :nth-child(1) {
+    order: 1;
+  }
+
+  .ai-row > :nth-child(2) {
+    order: 3;
+  }
+
+  .ai-row > :nth-child(3) {
+    order: 4;
+  }
+
+  .ai-row > :nth-child(4) {
+    order: 2;
+  }
+
+  .ai-row > :nth-child(n + 3) {
+    text-align: right;
+  }
+
+  .ai-row > :is(:nth-child(2), :nth-child(3)) > :first-child {
+    color: var(--color-muted);
+  }
+}
+
+@media (width >= 641px) {
+  .ai-grid {
+    grid-template-columns: minmax(0, 1fr) 72px 72px 210px;
+    column-gap: calc(var(--spacing) * 4);
+  }
+
+  .ai-row > :is(:nth-child(2), :nth-child(3)) > :first-child {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    margin: -1px;
+    padding: 0;
+    border-width: 0;
+    inline-size: 1px;
+    block-size: 1px;
+    white-space: nowrap;
+  }
+}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/JorgeBoscan/techlatam/internal/eval/rankset"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 )
 
@@ -14,12 +15,12 @@ func TestItem_DepartmentClassifiesTheRoleFamily(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := item(jobRow{ID: "x", Title: "Product Designer", Department: "Engineering"}, parser).Features.RoleFamily
+	got := item(rankset.Job{ID: "x", Title: "Product Designer", Department: "Engineering"}, parser).Features.RoleFamily
 	if got.Value != "engineering" || got.Origin != "api" {
 		t.Errorf("role family = %+v, want engineering from the department (origin api)", got)
 	}
 
-	got = item(jobRow{ID: "x", Title: "Product Designer"}, parser).Features.RoleFamily
+	got = item(rankset.Job{ID: "x", Title: "Product Designer"}, parser).Features.RoleFamily
 	if got.Value == "engineering" {
 		t.Errorf("role family without a department = %+v, want the title's family", got)
 	}

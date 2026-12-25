@@ -1,0 +1,223 @@
+{
+  "job_ids": [
+    "j073",
+    "j087",
+    "j090",
+    "j077",
+    "j083",
+    "j092",
+    "j079",
+    "j074",
+    "j085",
+    "j080",
+    "j006",
+    "j018",
+    "j078",
+    "j091",
+    "j025",
+    "j001",
+    "j010",
+    "j021",
+    "j014",
+    "j088",
+    "j008",
+    "j023",
+    "j026",
+    "j028",
+    "j086",
+    "j019",
+    "j032",
+    "j052",
+    "j015",
+    "j034"
+  ],
+  "attempts": [
+    {
+      "json": {
+        "items": [
+          {
+            "job_id": "b1cebd9f-35fb-5993-909b-46ad912aa692",
+            "reason": "Encaje excelente: puesto senior de datos en retail, con Python, Spark, Airflow, AWS y SQL; remoto LATAM y requiere inglés B2, acorde con el perfil.",
+            "concern": "No se especifican salario ni tipo de contrato; dbt es solo deseable, pero ya tienes experiencia.",
+            "confidence": 0.99
+          },
+          {
+            "job_id": "0cd495ed-51ae-5c73-bc9e-c96bcb6d0177",
+            "reason": "Coincide directamente con la experiencia senior en Python, Spark, Airflow, AWS y SQL; permite trabajo remoto desde Colombia y pide inglés intermedio.",
+            "concern": "Salario y tipo de contrato no indicados.",
+            "confidence": 0.98
+          },
+          {
+            "job_id": "a6a814f3-7a49-5180-ac2c-ad6bed1106b3",
+            "reason": "Muy buen ajuste: nivel senior, remoto LATAM, Python, SQL, Airflow y BigQuery, además de experiencia transferible en AWS.",
+            "concern": "Pide GCP; la experiencia indicada en BigQuery es sólida, pero no se lista GCP explícitamente. Sin salario publicado.",
+            "confidence": 0.94
+          },
+          {
+            "job_id": "64702f11-097b-5e80-98fc-87425fc8b997",
+            "reason": "Alinea con Python, Pandas, Airflow, SQL y AWS; remoto mundial, nivel senior e inglés B2. La remuneración anual supera el mínimo mensual indicado.",
+            "concern": "REST aparece como requisito y no figura en el perfil; el salario está expresado anualmente y debe confirmarse la modalidad contractual.",
+            "confidence": 0.91
+          },
+          {
+            "job_id": "4e305521-c3ba-5884-9c45-33118a835c00",
+            "reason": "Buen ajuste para datos: SQL, Python, Airflow y dbt; remoto en Colombia y contrato indefinido, compatible con la preferencia laboral.",
+            "concern": "No indica seniority ni salario; el nivel de dbt del perfil es intermedio.",
+            "confidence": 0.89
+          },
+          {
+            "job_id": "ebc1910a-9799-5b86-bc20-63db8f962668",
+            "reason": "Analytics Engineer relacionado con SQL, dbt, Python y modelado de datos; remoto LATAM, empleo vía EOR e inglés B2 acorde.",
+            "concern": "El seniority y el salario no se especifican; podría ser menos enfocado en ingeniería de plataformas y procesamiento distribuido.",
+            "confidence": 0.86
+          },
+          {
+            "job_id": "c040d5ae-80d1-582c-a9ee-51d6cda077ad",
+            "reason": "Puesto de datos remoto en Colombia con Python, SQL y Spark, tres fortalezas claras; el nivel contempla senior y semi-senior.",
+            "concern": "Kafka es requisito y el perfil solo registra experiencia básica; no se informa salario.",
+            "confidence": 0.82
+          },
+          {
+            "job_id": "609dd37d-5db3-56f2-a263-51aa6b969cc3",
+            "reason": "El ámbito de liderazgo en ingeniería de datos y el trabajo remoto LATAM son compatibles con la trayectoria técnica y senior.",
+            "concern": "Exige al menos 3 años gestionando personas, experiencia que no aparece en el perfil; no describe requisitos técnicos ni salario.",
+            "confidence": 0.63
+          },
+          {
+            "job_id": "7379dce3-9bdf-5683-a3f7-8955c22d2223",
+            "reason": "Coincide en Python, SQL y Airflow; es remoto LATAM y contratista, con horario compatible con el perfil.",
+            "concern": "El rango de USD 2.000–2.800 mensuales queda por debajo del mínimo de USD 4.000; además, no declara nivel senior y pide REST.",
+            "confidence": 0.61
+          },
+          {
+            "job_id": "7781e0eb-342f-509b-925a-ec9e47049255",
+            "reason": "Puesto remoto en Colombia y aprovecha la experiencia avanzada en SQL, además de la trayectoria en ingeniería de datos.",
+            "concern": "Requiere SSIS y SQL Server, tecnologías no indicadas; parece menos alineado con el nivel senior y el salario no está publicado.",
+            "confidence": 0.53
+          },
+          {
+            "job_id": "f2795cbc-f3a9-571e-8e02-b016a6e709c3",
+            "reason": "Comparte Spark y Kafka, además de modalidad remota LATAM y seniority adecuado.",
+            "concern": "Exige más de 4 años de Scala en producción, frente a 1 año básico en el perfil; REST tampoco consta.",
+            "confidence": 0.48
+          },
+          {
+            "job_id": "4f8586df-11e2-5e5d-9eac-627e252125b7",
+            "reason": "La experiencia con Python y el dominio de retail podrían aportar al trabajo de pronóstico de demanda; remoto LATAM.",
+            "concern": "Es un puesto de ciencia de datos centrado en estadística, scikit-learn y experimentación, competencias no indicadas; salario y seniority desconocidos.",
+            "confidence": 0.36
+          },
+          {
+            "job_id": "8d376802-6e8b-5eaf-9b26-bad15353e904",
+            "reason": "Python y el trabajo remoto LATAM coinciden con parte del perfil técnico.",
+            "concern": "Se enfoca en PyTorch, serving de modelos y MLOps, habilidades no incluidas; no se indican seniority ni salario.",
+            "confidence": 0.32
+          },
+          {
+            "job_id": "9aa7258d-ef43-5dd6-b6ad-525e7ae1cbe5",
+            "reason": "Python, AWS, Docker y Terraform son habilidades transferibles, y el puesto es remoto en LATAM con nivel senior.",
+            "concern": "Es SRE, no ingeniería de datos; Kubernetes, Linux y Go son requisitos centrales no reflejados en el perfil, y hay guardias.",
+            "confidence": 0.29
+          },
+          {
+            "job_id": "e0660108-4722-5e83-88a9-b968f4dee6ae",
+            "reason": "El trabajo remoto mundial y el nivel senior son compatibles; Kafka aparece como habilidad relacionada y la compensación anual supera el mínimo indicado.",
+            "concern": "Puesto de sistemas distribuidos centrado en Go, gRPC y PostgreSQL; Kafka es básico en el perfil y Go/gRPC no constan.",
+            "confidence": 0.25
+          },
+          {
+            "job_id": "059c4fd4-ae4c-5d3a-b277-f108c276d7e0",
+            "reason": "Remoto desde Colombia y Kafka como habilidad deseable aportan cierta compatibilidad.",
+            "concern": "Es un puesto senior de Go/fintech que requiere Go, PostgreSQL y Kubernetes, tecnologías no presentes en el perfil.",
+            "confidence": 0.23
+          },
+          {
+            "job_id": "cd0315d2-2e25-5a31-a7e3-82252c2adbe8",
+            "reason": "La modalidad remota LATAM y Docker, AWS y REST como habilidades transferibles ofrecen un ajuste parcial.",
+            "concern": "El rol de software backend exige Go, PostgreSQL y Redis, que no figuran en el perfil; su enfoque no es datos.",
+            "confidence": 0.21
+          },
+          {
+            "job_id": "59941797-826b-5a95-ac6b-e4955a981f55",
+            "reason": "Trabajo remoto LATAM con pago en USD superior al mínimo; Docker y Kafka son habilidades parcialmente relacionadas.",
+            "concern": "El foco es backend en Go, Rails y PostgreSQL, tecnologías no indicadas; poca coincidencia con ingeniería de datos.",
+            "confidence": 0.2
+          },
+          {
+            "job_id": "9ab0af0f-ee68-56c2-878b-8ea64b830c95",
+            "reason": "Docker y el trabajo remoto LATAM son aspectos transferibles del perfil.",
+            "concern": "Requiere Go, PostgreSQL y Kubernetes, no listados; además exige inglés C1, superior al nivel B2 indicado.",
+            "confidence": 0.17
+          },
+          {
+            "job_id": "e40badc6-a2ee-5805-a768-08d376bece95",
+            "reason": "Modalidad remota LATAM y Docker son compatibles de forma parcial.",
+            "concern": "Puesto de backend mid-level en Go y PostgreSQL, tecnologías no indicadas; salario de USD 2.500–3.200 mensuales por debajo del mínimo.",
+            "confidence": 0.15
+          },
+          {
+            "job_id": "47b076d4-1209-5247-88ed-7be602e2abe5",
+            "reason": "La modalidad remota LATAM y el nivel senior coinciden en términos generales.",
+            "concern": "El rol requiere 6+ años de Java/Kotlin y Spring, tecnologías no incluidas; no está relacionado con datos.",
+            "confidence": 0.13
+          },
+          {
+            "job_id": "f7a2c3d1-465c-5eb3-af31-50c06238ee99",
+            "reason": "El trabajo remoto y el nivel senior coinciden con preferencias generales.",
+            "concern": "Es backend en Go y exige alemán C1 para reuniones y documentación; no se indica alemán en el perfil.",
+            "confidence": 0.1
+          },
+          {
+            "job_id": "366ba7e6-ef38-5fb2-b046-03a27e04e989",
+            "reason": "La modalidad remota LATAM y la experiencia profesional senior ofrecen una coincidencia general.",
+            "concern": "Puesto de backend en Rust que exige producción con Rust, Linux y PostgreSQL; ninguna de esas especialidades consta.",
+            "confidence": 0.09
+          },
+          {
+            "job_id": "2ff6a92e-d4fb-5833-b4c7-89218d818c11",
+            "reason": "Es remoto en LATAM y de nivel senior, con inglés B2 compatible.",
+            "concern": "Requiere Node.js, TypeScript y MongoDB, tecnologías no indicadas; no guarda relación directa con ingeniería de datos.",
+            "confidence": 0.08
+          },
+          {
+            "job_id": "3178d3de-f72e-5d6b-972e-cce48c63d39d",
+            "reason": "La ubicación remota LATAM y el nivel senior coinciden con las preferencias generales.",
+            "concern": "El trabajo es mayormente frontend y requiere TypeScript, React y Node.js, no presentes en el perfil.",
+            "confidence": 0.07
+          },
+          {
+            "job_id": "d796c0bb-74f2-57c7-8e8c-bbfc6a1b08e5",
+            "reason": "La experiencia técnica en plataformas podría aportar contexto útil y el puesto es remoto LATAM.",
+            "concern": "Es gestión de producto y exige 4+ años de product management e inglés C1; esos antecedentes y nivel de inglés no constan.",
+            "confidence": 0.06
+          },
+          {
+            "job_id": "37557290-19e9-5b90-84ec-2ff0e2cc43ed",
+            "reason": "La modalidad remota LATAM es compatible con la preferencia de trabajo.",
+            "concern": "Diseño de producto requiere Figma, prototipado e investigación de usuarios, habilidades no indicadas.",
+            "confidence": 0.03
+          },
+          {
+            "job_id": "bbdf8591-6224-5c88-917e-627981595dbf",
+            "reason": "Trabajo remoto mundial y empleo mediante EOR son condiciones potencialmente compatibles.",
+            "concern": "Es diseño de producto B2B y requiere Figma y sistemas de diseño, sin correspondencia con las habilidades del perfil.",
+            "confidence": 0.03
+          },
+          {
+            "job_id": "28b74040-3c24-56a4-94cd-5efb92d8315a",
+            "reason": "La ubicación remota LATAM coincide con la preferencia de trabajo.",
+            "concern": "Puesto de diseño que requiere Figma e investigación de usuarios y exige inglés C1; no se indican esas habilidades ni ese nivel lingüístico.",
+            "confidence": 0.02
+          }
+        ]
+      },
+      "usage": {
+        "InputTokens": 7440,
+        "OutputTokens": 2477,
+        "CostUSD": 0.002168425,
+        "ReasoningTokens": 0
+      },
+      "latency_ms": 15740.341917
+    }
+  ]
+}

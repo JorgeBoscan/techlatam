@@ -39,8 +39,59 @@ func Block(releases []Release) string {
 		"| Region | Precision | Recall |")
 	table(&b, cur.Metrics, prev, []string{"ranking"}, []string{"p_at_10", "ndcg_at_10"},
 		"| Persona | P@10 | NDCG@10 |")
+	aiBlock(&b, cur)
 	fmt.Fprintf(&b, "Country accuracy: %s\n", cell("country_accuracy", cur.Metrics, prev))
 	return b.String()
+}
+
+// aiBlock is the AI re-ranking next to the rules ranking, from the newest release alone: figures, then the cost per
+// ranking, then what a reader needs to trust them. Without a comparison it says so.
+func aiBlock(b *strings.Builder, cur Release) {
+	if cur.AI == nil {
+		b.WriteString("No AI comparison recorded.\n\n")
+		return
+	}
+	fmt.Fprintf(b, "AI re-ranking vs rules (%s, recorded %s). Difference is AI minus rules, in points.\n\n",
+		cur.AI.ModelDisplay, cur.AI.Recorded)
+	b.WriteString("| Persona | Rules P@10 | AI P@10 | Difference | Rules NDCG@10 | AI NDCG@10 | Difference |\n" +
+		"|---|---|---|---|---|---|---|\n")
+	for _, row := range rows(cur.Metrics, []string{"ai_ranking"}, "p_at_10") {
+		rules := "ranking." + strings.TrimPrefix(row.path, "ai_ranking.")
+		fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %s | %s |\n", row.name,
+			cell(rules+".p_at_10", cur.Metrics, nil), cell(row.path+".p_at_10", cur.Metrics, nil),
+			gap(cur.Metrics[row.path+".p_at_10"], cur.Metrics[rules+".p_at_10"]),
+			cell(rules+".ndcg_at_10", cur.Metrics, nil), cell(row.path+".ndcg_at_10", cur.Metrics, nil),
+			gap(cur.Metrics[row.path+".ndcg_at_10"], cur.Metrics[rules+".ndcg_at_10"]))
+	}
+	source := "test-set"
+	if cur.AI.CostSource == "realsize" {
+		source = "real-size"
+	}
+	fmt.Fprintf(
+		b,
+		"\nCost per ranking request, failed calls included: US$%.4f (%s prompts).\n",
+		cur.AI.USDPerRanking,
+		source,
+	)
+	if !cur.AI.RulesPoolCurrent {
+		b.WriteString("Recorded against earlier rules.\n")
+	}
+	b.WriteString("\n")
+}
+
+// gap is AI minus rules in points, with a sign: the arrow of the table, in words and a sign, never colour.
+func gap(ai, rules *float64) string {
+	if ai == nil || rules == nil {
+		return "n/a"
+	}
+	d := math.Round((*ai-*rules)*1000) / 10
+	switch {
+	case d > 0:
+		return fmt.Sprintf("+%.1f", d)
+	case d < 0:
+		return fmt.Sprintf("%s%.1f", minus, -d)
+	}
+	return "="
 }
 
 // table writes one Markdown table. A row is every path under one of the groups, minus its last segment; the columns

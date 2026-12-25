@@ -271,31 +271,6 @@ func TestReplay_ScoresRecordedAnswersWithoutTheNetwork(t *testing.T) {
 	}
 }
 
-// Whatever recordings are committed under testdata/recorded replay cleanly and score above chance (CI never calls the
-// API).
-func TestReplay_CommittedRecordings(t *testing.T) {
-	dirs, _ := filepath.Glob("testdata/recorded/*")
-
-	for _, d := range dirs {
-		if st, err := os.Stat(d); err != nil || !st.IsDir() {
-			continue
-		}
-
-		model := strings.ReplaceAll(filepath.Base(d), "__", "/")
-		o := testOptions(t, nil, 1e9, model)
-		o.NewLLM = ReplayFactory("testdata/recorded")
-
-		rep, err := Run(context.Background(), o)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if m := rep.Models[0]; m.Runs != len(o.Fixtures) || m.Failures == len(o.Fixtures) {
-			t.Errorf("%s: %+v", model, m)
-		}
-	}
-}
-
 func TestScore(t *testing.T) {
 	a, b, c, d := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	rel := map[uuid.UUID]bool{a: true, b: true}

@@ -31,10 +31,12 @@ const (
 )
 
 // Tolerances is evals/tolerances.yaml: how far a metric may fall before the gate fails. Families are matched on the
-// last segment of the metric's path.
+// last segment of the metric's path. Prefixes are matched on the first segment (ai_ranking) and win over families, so
+// a group of metrics has a tolerance of its own without loosening the families it shares a last segment with.
 type Tolerances struct {
 	Default  float64            `yaml:"default"`
 	Families map[string]float64 `yaml:"families"`
+	Prefixes map[string]float64 `yaml:"prefixes"`
 }
 
 // Regression is one metric that is worse than on the base.
@@ -61,7 +63,9 @@ func loadTolerances(path string) (Tolerances, error) {
 	if err := dec.Decode(&t); err != nil {
 		return Tolerances{}, fmt.Errorf("%s: %w", path, err)
 	}
-	if t.Default < 0 || slices.ContainsFunc(mapValues(t.Families), func(v float64) bool { return v < 0 }) {
+	negative := func(v float64) bool { return v < 0 }
+	if t.Default < 0 || slices.ContainsFunc(mapValues(t.Families), negative) ||
+		slices.ContainsFunc(mapValues(t.Prefixes), negative) {
 		return Tolerances{}, fmt.Errorf("%s: a tolerance cannot be negative", path)
 	}
 	return t, nil
@@ -76,6 +80,9 @@ func mapValues(m map[string]float64) []float64 {
 }
 
 func (t Tolerances) forPath(path string) float64 {
+	if v, ok := t.Prefixes[path[:strings.Index(path+".", ".")]]; ok {
+		return v
+	}
 	if v, ok := t.Families[path[strings.LastIndex(path, ".")+1:]]; ok {
 		return v
 	}

@@ -14,6 +14,12 @@ const reportA = `{"country_accuracy": 1,
  "ranking": {"p1": {"p_at_10": 0.8, "ndcg_at_10": 0.7, "top10": ["x"]}},
  "speed": {"avg_ms_per_job": 3}}`
 
+const reportAI = `{"country_accuracy": 1,
+ "ranking": {"p1": {"p_at_10": 0.7, "ndcg_at_10": 0.8, "top10": ["x"]}},
+ "ai_ranking": {"model": "m/x", "model_display": "GPT Luna", "recorded": "2026-12-24", "effort": "none",
+  "runs_per_persona": 3, "usd_per_ranking": 0.0017, "cost_source": "realsize", "rules_pool_current": true,
+  "personas": {"p1": {"p_at_10": 0.9, "ndcg_at_10": 0.75, "failed_runs": 1}}}}`
+
 func TestFlatten_GatedPathsOnly(t *testing.T) {
 	m, err := Flatten([]byte(reportA))
 	if err != nil {
@@ -84,7 +90,7 @@ func TestCell_ChangeInPoints(t *testing.T) {
 func TestBlock_IsDeterministicAndHasThreeTables(t *testing.T) {
 	a, _ := Flatten([]byte(reportA))
 	b, _ := Flatten([]byte(strings.Replace(reportA, `"accuracy": 0.9`, `"accuracy": 0.8`, 1)))
-	rel := []Release{{"1.0.0", b}, {"1.1.0", a}}
+	rel := []Release{{Version: "1.0.0", Metrics: b}, {Version: "1.1.0", Metrics: a}}
 	first := Block(rel)
 	if first != Block(rel) {
 		t.Error("the same releases gave two different blocks")
@@ -132,5 +138,58 @@ func TestStaleAndWrite(t *testing.T) {
 	}
 	if stale, err := Stale(readme, evals); err != nil || stale {
 		t.Errorf("a written README must not be stale, got %v, %v", stale, err)
+	}
+}
+
+func TestFlatten_AIFiguresAreGatedAndCostIsNot(t *testing.T) {
+	m, err := Flatten([]byte(reportAI))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := m["ai_ranking.p1.p_at_10"]; v == nil || *v != 0.9 {
+		t.Errorf("ai_ranking.p1.p_at_10 = %v", v)
+	}
+	if v := m["ai_ranking.p1.ndcg_at_10"]; v == nil || *v != 0.75 {
+		t.Errorf("ai_ranking.p1.ndcg_at_10 = %v", v)
+	}
+	for path := range m {
+		if strings.Contains(path, "usd") || strings.Contains(path, "failed") || strings.Contains(path, "runs") {
+			t.Errorf("%s is not a gated metric", path)
+		}
+	}
+}
+
+func TestBlock_AIComparisonTable(t *testing.T) {
+	m, _ := Flatten([]byte(reportAI))
+	info, _, err := ParseAI([]byte(reportAI))
+	if err != nil || info == nil {
+		t.Fatalf("ParseAI = %v, %v", info, err)
+	}
+	got := Block([]Release{{Version: "9.9.9", Metrics: m, AI: info}})
+	for _, want := range []string{
+		"AI re-ranking vs rules (GPT Luna, recorded 2026-12-24)",
+		"| Persona | Rules P@10 | AI P@10 | Difference | Rules NDCG@10 | AI NDCG@10 | Difference |",
+		"| p1 | 70.0% | 90.0% | +20.0 | 80.0% | 75.0% | −5.0 |",
+		"Cost per ranking request, failed calls included: US$0.0017 (real-size prompts).",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("README block lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "earlier rules") || strings.Contains(got, "No AI comparison") {
+		t.Errorf("a current comparison says it is old or absent:\n%s", got)
+	}
+	info.RulesPoolCurrent, info.CostSource = false, "test_set"
+	got = Block([]Release{{Version: "9.9.9", Metrics: m, AI: info}})
+	if !strings.Contains(got, "Recorded against earlier rules.") || !strings.Contains(got, "(test-set prompts)") {
+		t.Errorf("a stale pool or a test-set cost is not said:\n%s", got)
+	}
+}
+
+func TestBlock_NoAIComparisonRecorded(t *testing.T) {
+	m, _ := Flatten([]byte(reportA))
+	got := Block([]Release{{Version: "9.9.9", Metrics: m}})
+	if !strings.Contains(got, "No AI comparison recorded.") || strings.Contains(got, "AI re-ranking vs rules") {
+		t.Errorf("an absent comparison is not said plainly:\n%s", got)
 	}
 }

@@ -3,6 +3,12 @@
 # where higher is worse. Every value is 0 because the eval is deterministic: any move in a number is a change in the
 # rules. To accept a deliberate drop, raise the tolerance here in the same PR and say why in docs/DECISIONS.md.
 default: 0
+# A prefix matches the first segment of the path and wins over the families. ai_ranking (the recorded AI re-ranking's
+# p_at_10 and ndcg_at_10 per persona) has its own line so its tolerance can be set without loosening the rules ones.
+# A model change (settings ai.model or rank_reasoning_effort) leaves the gate failing until a new recording is
+# committed with the maintainer's OK: do not raise this to let it through (maintainer, 2026-12-24).
+prefixes:
+  ai_ranking: 0
 families:
   accuracy: 0
   unknown_share: 0

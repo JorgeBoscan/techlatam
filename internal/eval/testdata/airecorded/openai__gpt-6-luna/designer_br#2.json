@@ -1,0 +1,46 @@
+{
+  "job_ids": [
+    "j032",
+    "j052",
+    "j034",
+    "j051",
+    "j030",
+    "j040",
+    "j031",
+    "j044",
+    "j043",
+    "j045",
+    "j041",
+    "j049",
+    "j097",
+    "j028",
+    "j036",
+    "j048",
+    "j008",
+    "j023",
+    "j026",
+    "j006",
+    "j021",
+    "j079",
+    "j010",
+    "j019",
+    "j094",
+    "j056",
+    "j038",
+    "j096",
+    "j086",
+    "j061"
+  ],
+  "attempts": [
+    {
+      "usage": {
+        "InputTokens": 0,
+        "OutputTokens": 0,
+        "CostUSD": 0.0001,
+        "ReasoningTokens": 0
+      },
+      "latency_ms": 45000,
+      "error": "openrouter: the call timed out"
+    }
+  ]
+}

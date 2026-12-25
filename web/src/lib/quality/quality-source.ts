@@ -20,6 +20,29 @@ export interface QualityRow {
   higherIsWorse: boolean;
 }
 
+/** One persona × metric of the AI comparison: both figures and `delta` = AI minus rules (positive = AI better). */
+export interface AiRow {
+  key: string;
+  labelKey: string;
+  metric: "p_at_10" | "ndcg_at_10";
+  rules: number | null;
+  ai: number;
+  delta: number | null;
+}
+
+/** The newest release's recorded AI re-ranking (`ai_ranking`), aggregates only. */
+export interface AiComparison {
+  model: string;
+  modelDisplay: string;
+  /** `YYYY-MM-DD` (UTC). */
+  recorded: string;
+  usdPerRanking: number;
+  costSource: "realsize" | "test_set";
+  /** False when today's rules pool differs from the recorded one. */
+  rulesPoolCurrent: boolean;
+  rows: AiRow[];
+}
+
 export interface QualityView {
   /** The newest release's version. */
   current: string;
@@ -28,6 +51,10 @@ export interface QualityView {
   parser: QualityRow[];
   eligibility: QualityRow[];
   ranking: QualityRow[];
+  /** From the newest release only; null when it has no `ai_ranking` (or the key is missing). */
+  ai: AiComparison | null;
+  /** The newest release's `ai_ranking_absent` reason, for logs and tests; the page does not show it. */
+  aiAbsent: string | null;
 }
 
 export interface EvalFile {
@@ -150,12 +177,62 @@ function row(spec: Spec, datas: readonly unknown[]): QualityRow {
   };
 }
 
+function str(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+const AI_METRICS = ["p_at_10", "ndcg_at_10"] as const;
+
+function aiRows(data: Json, personas: Json, bad: (what: string) => Error): AiRow[] {
+  return Object.keys(personas).flatMap((persona) =>
+    AI_METRICS.map((metric): AiRow => {
+      const value = num(child(child(personas, persona), metric));
+      if (value === null) throw bad(`has no ${metric} for ${persona}`);
+      const rules = num(child(child(child(data, "ranking"), persona), metric));
+      const delta = rules === null ? null : value - rules;
+      return { key: persona, labelKey: `personas.${persona}`, metric, rules, ai: value, delta };
+    }),
+  );
+}
+
+type AiHeader = Omit<AiComparison, "rows">;
+
+function aiHeader(ai: Json, bad: (what: string) => Error): AiHeader {
+  const costSource = child(ai, "cost_source");
+  const model = str(child(ai, "model"));
+  const recorded = str(child(ai, "recorded"));
+  const usdPerRanking = num(child(ai, "usd_per_ranking"));
+  if (model === null || usdPerRanking === null) throw bad("is malformed");
+  if (recorded === null || !/^\d{4}-\d{2}-\d{2}$/u.test(recorded)) throw bad("has no recorded date");
+  if (costSource !== "realsize" && costSource !== "test_set") throw bad("has an unknown cost_source");
+  const modelDisplay = str(child(ai, "model_display")) ?? model;
+  return {
+    model,
+    modelDisplay,
+    recorded,
+    usdPerRanking,
+    costSource,
+    // A missing rules_pool_current reads as true, because `make eval` always writes it.
+    rulesPoolCurrent: child(ai, "rules_pool_current") !== false,
+  };
+}
+
+/** The newest file's `ai_ranking`; a malformed one throws with the file name, as other malformed input does. */
+function aiComparison(name: string, data: Json): AiComparison | null {
+  const ai = child(data, "ai_ranking");
+  if (ai === undefined || ai === null) return null;
+  const bad = (what: string): Error => new Error(`evals/${name}: ai_ranking ${what}`);
+  const personas = child(ai, "personas");
+  if (!isObject(ai) || !isObject(personas)) throw bad("is malformed");
+  return { ...aiHeader(ai, bad), rows: aiRows(data, personas, bad) };
+}
+
 /** The view model from parsed release files, in any order. Needs at least one. */
 export function buildQuality(files: readonly EvalFile[]): QualityView {
   const versioned = files.map((f) => {
     const version = VERSION_FILE.exec(f.name)?.[1] ?? f.name.replace(/\.json$/u, "");
     if (!isObject(f.data)) throw new Error(`evals/${f.name} is not a JSON object`);
-    return { version, data: f.data };
+    return { version, name: f.name, data: f.data };
   });
   versioned.sort((a, b) => compareVersions(a.version, b.version));
   const newest = versioned.at(-1);
@@ -168,6 +245,8 @@ export function buildQuality(files: readonly EvalFile[]): QualityView {
     parser: all.parser.map((s) => row(s, datas)),
     eligibility: all.eligibility.map((s) => row(s, datas)),
     ranking: all.ranking.map((s) => row(s, datas)),
+    ai: aiComparison(newest.name, newest.data),
+    aiAbsent: str(child(newest.data, "ai_ranking_absent")),
   };
 }
 

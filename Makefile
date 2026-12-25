@@ -91,11 +91,15 @@ test: ## Reset the test databases, then run Go (-race), integration and website 
 
 # The eval reads the committed sample folder explicitly (-data ./data-sample, read through os.DirFS), not a data
 # folder setting: no program has one any more, and the sample is the invented data.
-eval: ## Run the parser, eligibility and ranking evals; write results as JSON, evals/<VERSION>.json and the README section
+# The AI re-ranking is scored from committed recordings (make eval-live POOL=rules RECORD=...): the frozen set's, and a
+# real-size one the cost per ranking is read from. `make eval` and `make eval-gate` never call a provider.
+AI_RECORDINGS = -ai-recordings internal/evallive/testdata/recorded -ai-cost-recordings internal/evallive/testdata/recorded-realsize
+
+eval: ## Run the parser, eligibility, rules ranking and recorded AI re-ranking evals; write results as JSON, evals/<VERSION>.json and the README section
 	@mkdir -p .eval
 	@if go list ./internal/eval/... >/dev/null 2>&1; then \
 		go run ./internal/eval -data ./data-sample -out .eval/latest.json -release evals/$(shell cat VERSION).json \
-			-readme README.md -evals evals; \
+			-readme README.md -evals evals $(AI_RECORDINGS); \
 	else echo "skip: no evals yet (fixtures arrive with the parser and ranking work)"; fi
 
 # Fails when a metric is worse than in the newest evals/*.json on BASE_REF by more than evals/tolerances.yaml allows,
@@ -105,7 +109,7 @@ BASE_REF ?= main
 eval-gate: ## Compare a fresh eval with the newest release file on BASE_REF (default main); exit 1 on a regression or a stale file
 	@git rev-parse --verify --quiet "$(BASE_REF)^{commit}" >/dev/null || { echo "eval-gate: BASE_REF '$(BASE_REF)' is not a commit (fetch it, or pass BASE_REF=<ref>)" >&2; exit 2; }
 	@mkdir -p .eval
-	@go run ./internal/eval -data ./data-sample -out .eval/gate-full.json -release .eval/gate-head.json
+	@go run ./internal/eval -data ./data-sample -out .eval/gate-full.json -release .eval/gate-head.json $(AI_RECORDINGS)
 	@file=$$(git ls-tree --name-only $(BASE_REF) evals/ | grep -E '^evals/[0-9]+\.[0-9]+\.[0-9]+\.json$$' | sort -V | tail -n 1); \
 	base=""; \
 	if [ -n "$$file" ]; then git show "$(BASE_REF):$$file" > .eval/gate-base.json && base="-base .eval/gate-base.json"; fi; \
@@ -115,9 +119,11 @@ eval-gate: ## Compare a fresh eval with the newest release file on BASE_REF (def
 # Calls the paid provider (never in CI): needs AI_PROVIDER_API_KEY in the environment and stops before BUDGET_USD.
 # The model answers are always recorded to .eval/recorded-<date>/ (git-ignored; answers only, no key or headers) so a run
 # can be re-scored for free with -replay. RECORD=internal/evallive/testdata/recorded records somewhere else instead.
-eval-live: ## Rank the ranking fixtures with real models (MODELS=a,b BUDGET_USD=1; FIXTURES=dir and EFFORT=level are passed through to the runner, e.g. FIXTURES=internal/evallive/testdata/realsize, EFFORT=none|low|...); prints a table, writes .eval/live-<date>.json
-	@test -n "$(MODELS)" -a -n "$(BUDGET_USD)" || { echo "usage: make eval-live MODELS=id1,id2 BUDGET_USD=1 [FIXTURES=dir] [EFFORT=level]"; exit 2; }
-	go run ./internal/evallive -data ./data-sample -models "$(MODELS)" -budget "$(BUDGET_USD)" -out .eval $(if $(RECORD),-record "$(RECORD)") $(if $(FIXTURES),-fixtures "$(FIXTURES)") $(if $(EFFORT),-effort "$(EFFORT)")
+# POOL=rules ranks what the monthly AI run sends (the person's best 30 rules matches, best first, in the person's language):
+# the recording `make eval` scores. REPEATS=n ranks each persona n times (the eval averages them).
+eval-live: ## Rank the ranking fixtures with real models (MODELS=a,b BUDGET_USD=1; FIXTURES=dir, EFFORT=none|low|..., POOL=rules|labelled and REPEATS=n are passed through to the runner, e.g. FIXTURES=internal/evallive/testdata/realsize); prints a table, writes .eval/live-<date>.json
+	@test -n "$(MODELS)" -a -n "$(BUDGET_USD)" || { echo "usage: make eval-live MODELS=id1,id2 BUDGET_USD=1 [FIXTURES=dir] [EFFORT=level] [POOL=rules] [REPEATS=n]"; exit 2; }
+	go run ./internal/evallive -data ./data-sample -models "$(MODELS)" -budget "$(BUDGET_USD)" -out .eval $(if $(RECORD),-record "$(RECORD)") $(if $(FIXTURES),-fixtures "$(FIXTURES)") $(if $(EFFORT),-effort "$(EFFORT)") $(if $(POOL),-pool "$(POOL)") $(if $(REPEATS),-repeats "$(REPEATS)")
 
 generate: ## Regenerate committed code from api/openapi.yaml and /schemas
 	go tool oapi-codegen -config oapi-codegen.yaml api/openapi.yaml

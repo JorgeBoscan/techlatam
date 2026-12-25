@@ -3,27 +3,29 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"sort"
 	"strings"
 
 	"github.com/google/uuid"
-	"gopkg.in/yaml.v3"
 
+	"github.com/JorgeBoscan/techlatam/internal/eval/rankset"
+	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/jobs"
+	"github.com/JorgeBoscan/techlatam/internal/match"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 	"github.com/JorgeBoscan/techlatam/internal/profile"
+	"github.com/JorgeBoscan/techlatam/internal/schema"
 )
 
-// poolSize is how many jobs one persona is ranked against: every job labelled relevant to it, filled up with others.
+// poolSize is how many jobs one persona is ranked against in the labelled pool: every job labelled relevant to it,
+// filled up with others. The rules pool is F12's own (rankset.PoolSize).
 const poolSize = 30
 
 // topN is the size of the list the overlap is measured on.
 const topN = 10
-
-var idSpace = uuid.MustParse("5e1a1b0c-0000-4000-8000-000000000042")
 
 // fixture is one persona with its jobs and its hand labels. Everything in it is invented.
 type fixture struct {
@@ -31,106 +33,112 @@ type fixture struct {
 	Language string
 	Doc      profile.Document
 	Items    []jobs.Item
+	// JobIDs are the fixture ids of Items, in the order they are sent.
+	JobIDs   []string
 	Relevant map[uuid.UUID]bool
 }
 
-type personaRow struct {
-	ID      string         `yaml:"id"`
-	Profile map[string]any `yaml:"profile"`
-}
-
-type jobRow struct {
-	ID         string   `yaml:"id"`
-	Title      string   `yaml:"title"`
-	Text       string   `yaml:"text"`
-	Locations  []string `yaml:"locations"`
-	WorkMode   string   `yaml:"work_mode"`
-	Department string   `yaml:"department"`
-}
-
-// itemID is the stable UUID of a fixture job, so recordings replay against the same ids.
-func itemID(fixtureID string) uuid.UUID { return uuid.NewSHA1(idSpace, []byte(fixtureID)) }
-
-// loadFixtures reads a ranking test set (internal/eval/testdata/ranking or testdata/realsize), read-only. Its jobs are
-// given what a stored job carries (see item), parsed by parser.
+// loadFixtures reads a ranking test set (internal/eval/testdata/ranking or testdata/realsize), read-only, with the
+// labelled pool. Its jobs are given what a stored job carries (see item), parsed by parser.
 func loadFixtures(fsys fs.FS, parser *parse.Parser) ([]fixture, error) {
-	var (
-		personas []personaRow
-		pool     []jobRow
-		labels   map[string]struct {
-			Relevant []string `yaml:"relevant"`
-		}
-	)
+	set, err := rankset.Load(fsys)
+	if err != nil {
+		return nil, fmt.Errorf("evallive: %w", err)
+	}
 
-	for name, dst := range map[string]any{"personas.yaml": &personas, "jobs.yaml": &pool, "labels.yaml": &labels} {
-		raw, err := fs.ReadFile(fsys, name)
+	v, err := schema.New()
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]fixture, 0, len(set.Personas))
+
+	for _, p := range set.Personas {
+		doc, err := p.Document(v)
 		if err != nil {
 			return nil, fmt.Errorf("evallive: %w", err)
 		}
 
-		if err = yaml.Unmarshal(raw, dst); err != nil {
-			return nil, fmt.Errorf("evallive: %s: %w", name, err)
-		}
-	}
-
-	out := make([]fixture, 0, len(personas))
-
-	for _, p := range personas {
-		f, err := buildFixture(p, pool, labels[p.ID].Relevant, parser)
-		if err != nil {
-			return nil, err
-		}
-
-		out = append(out, f)
+		out = append(out, buildFixture(p.ID, doc, set, parser))
 	}
 
 	return out, nil
 }
 
-func buildFixture(p personaRow, pool []jobRow, relevant []string, parser *parse.Parser) (fixture, error) {
-	raw, err := json.Marshal(p.Profile)
-	if err != nil {
-		return fixture{}, fmt.Errorf("evallive: persona %s: %w", p.ID, err)
+func buildFixture(id string, doc profile.Document, set rankset.Set, parser *parse.Parser) fixture {
+	f := fixture{ID: id, Doc: doc, Relevant: map[uuid.UUID]bool{}}
+	if len(doc.Languages) > 0 {
+		f.Language = doc.Languages[0].Code
 	}
 
-	f := fixture{ID: p.ID, Relevant: map[uuid.UUID]bool{}}
+	isRelevant := set.RelevantSet(id)
+	fixtureOf := map[uuid.UUID]string{}
 
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
-
-	if err = dec.Decode(&f.Doc); err != nil {
-		return fixture{}, fmt.Errorf("evallive: persona %s: %w", p.ID, err)
-	}
-
-	if len(f.Doc.Languages) > 0 {
-		f.Language = f.Doc.Languages[0].Code
-	}
-
-	isRelevant := map[string]bool{}
-	for _, id := range relevant {
-		isRelevant[id] = true
-	}
-
-	for _, j := range pool {
+	for _, j := range set.Jobs {
 		f.Items = append(f.Items, item(j, parser))
-		f.Relevant[itemID(j.ID)] = isRelevant[j.ID]
+		f.Relevant[rankset.ItemID(j.ID)] = isRelevant[j.ID]
+		fixtureOf[rankset.ItemID(j.ID)] = j.ID
 	}
 
-	f.Items = pick(p.ID, f.Items, f.Relevant)
+	f.Items = pick(id, f.Items, f.Relevant)
+	for _, it := range f.Items {
+		f.JobIDs = append(f.JobIDs, fixtureOf[it.ID])
+	}
 
-	return f, nil
+	return f
 }
 
 // item is a fixture job as the service would hold it: a company, an eligibility and the real parser's facts, which fill
-// the prompt's skills, languages and salary.
-func item(j jobRow, parser *parse.Parser) jobs.Item {
+// the prompt's skills, languages and salary. The labelled pool calls every job eligible.
+func item(j rankset.Job, parser *parse.Parser) jobs.Item {
+	return poolItem(j, parser.Parse(j.ParseInput()), "eligible")
+}
+
+func poolItem(j rankset.Job, feats parse.Features, eligibility string) jobs.Item {
 	return jobs.Item{
-		ID: itemID(j.ID), Title: j.Title, Summary: j.Text, Location: strings.Join(j.Locations, "; "),
-		Company: "Empresa " + strings.ToUpper(j.ID), Eligibility: "eligible",
-		Features: parser.Parse(parse.Input{
-			Title: j.Title, Text: j.Text, WorkMode: j.WorkMode, Locations: j.Locations, Department: j.Department,
-		}),
+		ID: rankset.ItemID(j.ID), Title: j.Title, Summary: j.Text, Location: strings.Join(j.Locations, "; "),
+		Company: "Empresa " + strings.ToUpper(j.ID), Eligibility: eligibility, Features: feats,
 	}
+}
+
+// useRulesPool gives every fixture F12's candidate list: the persona's best rankset.PoolSize regular matches by the
+// rules, best first, each with the eligibility the pipeline decided. A persona with fewer than 10 candidates is
+// reported on warn: a ranking of so few says little.
+func useRulesPool(
+	fx []fixture, fsys fs.FS, cfg *match.Config, parser *parse.Parser, g *geo.Gazetteer, v *schema.Validator,
+	warn io.Writer,
+) error {
+	set, err := rankset.Load(fsys)
+	if err != nil {
+		return fmt.Errorf("evallive: %w", err)
+	}
+
+	ranker := rankset.NewRanker(set, cfg, parser, g)
+	personas := map[string]rankset.Persona{}
+
+	for _, p := range set.Personas {
+		personas[p.ID] = p
+	}
+
+	for i := range fx {
+		prof, err := personas[fx[i].ID].MatchProfile(v)
+		if err != nil {
+			return fmt.Errorf("evallive: %w", err)
+		}
+
+		pool := ranker.RulesPool(prof)
+		fx[i].Items, fx[i].JobIDs = nil, rankset.PoolIDs(pool)
+
+		for _, pj := range pool {
+			fx[i].Items = append(fx[i].Items, poolItem(pj.Job, pj.Features, pj.Eligibility))
+		}
+
+		if len(pool) < rankset.Cutoff {
+			_, _ = fmt.Fprintf(warn, "evallive: warning: %s has only %d rules matches to rank\n", fx[i].ID, len(pool))
+		}
+	}
+
+	return nil
 }
 
 // pick keeps every relevant job and fills up to poolSize with the others, then orders them by a hash of the persona and

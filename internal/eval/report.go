@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/JorgeBoscan/techlatam/internal/eval/rankset"
 	"github.com/JorgeBoscan/techlatam/internal/geo"
 	"github.com/JorgeBoscan/techlatam/internal/parse"
 )
@@ -28,6 +29,10 @@ type Report struct {
 	Speed           *Speed        `json:"speed,omitempty"`
 	// Ranking is P@10 and NDCG@10 per persona against the frozen labels. Gated against main by internal/eval/gate.
 	Ranking map[string]PersonaRanking `json:"ranking,omitempty"`
+	// AIRanking is the F12 AI re-ranking scored the same way, from a committed recording; null, with the reason in
+	// AIRankingAbsent, when there is none to use. Gated by internal/eval/gate like the rules ranking.
+	AIRanking       *AIRanking `json:"ai_ranking"`
+	AIRankingAbsent string     `json:"ai_ranking_absent,omitempty"`
 }
 
 // EvaluatorInfo says which eligibility rules answered.
@@ -132,19 +137,8 @@ func ratio(part, whole int) *float64 {
 
 // evaluateJob is the one place a job is read: parse it, then decide through geo.Decide, as ingestion does.
 func evaluateJob(p *parse.Parser, g *geo.Gazetteer, ev geo.Evaluator, j job) outcome {
-	feats := p.Parse(j.parseInput())
-	ids := make([]string, 0, len(feats.RedFlags))
-	for _, f := range feats.RedFlags {
-		ids = append(ids, f.ID)
-	}
-	in := geo.Input{
-		Locations: j.Locations, CountryCodes: j.CountryCodes, WorkMode: feats.WorkMode.Value,
-		Authorization: feats.Authorization,
-	}
-	if w := feats.TZWindow; w != nil {
-		in.TZWindow = &geo.TZWindow{MinUTCOffset: w.MinUTCOffset, MaxUTCOffset: w.MaxUTCOffset}
-	}
-	return outcome{features: feats, result: geo.Decide(g, ev, in, ids)}
+	feats, res := rankset.Evaluate(p, g, ev, j.parseInput(), j.CountryCodes)
+	return outcome{features: feats, result: res}
 }
 
 func newScorer(g *geo.Gazetteer, jobs []job) *scorer {

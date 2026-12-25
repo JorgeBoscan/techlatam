@@ -31,6 +31,10 @@ const percent = (v: number): string =>
 test("shows the newest file's numbers: one metric from each group", async ({ page }) => {
   await page.goto("/en/quality");
   await expect(page.locator("main").getByRole("heading", { level: 1, name: "Quality numbers" })).toBeVisible();
+  // The AI card repeats the Ranking rows' names, so the ranking row is looked up inside the Ranking card only.
+  const rankingCard = page
+    .locator("main section")
+    .filter({ has: page.getByRole("heading", { name: "Ranking", exact: true }) });
   const row = (label: string, metric: string) =>
     page
       .locator("main")
@@ -38,7 +42,9 @@ test("shows the newest file's numbers: one metric from each group", async ({ pag
       .filter({ hasText: `${label} · ${metric}` });
   await expect(row("Work mode", "accuracy")).toContainText(percent(newest.features.work_mode.accuracy));
   await expect(row("Country eligibility", "accuracy")).toContainText(percent(newest.country_accuracy));
-  await expect(row("Sales, Mexico", "NDCG at 10")).toContainText(percent(newest.ranking.sales_mx.ndcg_at_10));
+  await expect(rankingCard.getByRole("listitem").filter({ hasText: "Sales, Mexico · NDCG at 10" })).toContainText(
+    percent(newest.ranking.sales_mx.ndcg_at_10),
+  );
 });
 
 test("no horizontal page scroll, in every language", async ({ page }) => {

@@ -1,0 +1,46 @@
+{
+  "job_ids": [
+    "j025",
+    "j024",
+    "j001",
+    "j019",
+    "j018",
+    "j006",
+    "j021",
+    "j026",
+    "j015",
+    "j010",
+    "j002",
+    "j007",
+    "j090",
+    "j016",
+    "j014",
+    "j004",
+    "j005",
+    "j008",
+    "j073",
+    "j023",
+    "j079",
+    "j017",
+    "j089",
+    "j027",
+    "j091",
+    "j077",
+    "j085",
+    "j080",
+    "j097",
+    "j083"
+  ],
+  "attempts": [
+    {
+      "usage": {
+        "InputTokens": 0,
+        "OutputTokens": 0,
+        "CostUSD": 0,
+        "ReasoningTokens": 0
+      },
+      "latency_ms": 45001.791333,
+      "error": "openrouter: status 200 (bad_response)"
+    }
+  ]
+}
