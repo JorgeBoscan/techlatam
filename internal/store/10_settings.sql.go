@@ -133,18 +133,6 @@ func (q *Queries) InsertSettingsSet(ctx context.Context, arg InsertSettingsSetPa
 	return id, err
 }
 
-const lastSettingsRefreshAt = `-- name: LastSettingsRefreshAt :one
-SELECT max(created_at)::timestamptz AS last_at FROM admin_audit WHERE action = 'settings.refresh'
-`
-
-// The newest settings refresh attempt by anyone (website or CLI), for the route's global cooldown; NULL when none.
-func (q *Queries) LastSettingsRefreshAt(ctx context.Context) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, lastSettingsRefreshAt)
-	var last_at pgtype.Timestamptz
-	err := row.Scan(&last_at)
-	return last_at, err
-}
-
 const lockSettingsActivation = `-- name: LockSettingsActivation :exec
 SELECT pg_advisory_xact_lock(7210009)
 `
@@ -154,4 +142,18 @@ SELECT pg_advisory_xact_lock(7210009)
 func (q *Queries) LockSettingsActivation(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockSettingsActivation)
 	return err
+}
+
+const settingsRefreshAgeMs = `-- name: SettingsRefreshAgeMs :one
+SELECT (extract(epoch FROM now() - created_at) * 1000)::bigint AS age_ms
+FROM admin_audit WHERE action = 'settings.refresh' ORDER BY created_at DESC LIMIT 1
+`
+
+// Milliseconds since the newest settings refresh attempt by anyone (website or CLI), on the database clock, for
+// the route's global cooldown; no row when none.
+func (q *Queries) SettingsRefreshAgeMs(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, settingsRefreshAgeMs)
+	var age_ms int64
+	err := row.Scan(&age_ms)
+	return age_ms, err
 }

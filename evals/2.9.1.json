@@ -1,0 +1,224 @@
+{
+  "note": "Every job in this test set is invented. These numbers show regressions between rule versions, not real-world accuracy.",
+  "jobs_are_invented": true,
+  "evaluator": {
+    "name": "geo.Current()",
+    "version": "rules/8"
+  },
+  "jobs": 54,
+  "languages": {
+    "en": 29,
+    "es": 14,
+    "pt": 11
+  },
+  "features": {
+    "work_mode": {
+      "accuracy": 1,
+      "unknown_share": 0.5555555555555556
+    },
+    "seniority": {
+      "accuracy": 0.9629629629629629,
+      "unknown_share": 0.7592592592592593
+    },
+    "salary": {
+      "accuracy": 1,
+      "unknown_share": 0.9629629629629629
+    },
+    "red_flags": {
+      "accuracy": 1,
+      "unknown_share": null
+    },
+    "skills": {
+      "accuracy": 1,
+      "unknown_share": 0.7777777777777778
+    },
+    "skills_nice_to_have": {
+      "accuracy": 1,
+      "unknown_share": 0.8888888888888888
+    },
+    "skill_years": {
+      "accuracy": 1,
+      "unknown_share": 0
+    },
+    "languages": {
+      "accuracy": 1,
+      "unknown_share": 0.9074074074074074
+    },
+    "hiring_model": {
+      "accuracy": 1,
+      "unknown_share": 0.8518518518518519
+    },
+    "employment_type": {
+      "accuracy": 1,
+      "unknown_share": 0.8888888888888888
+    },
+    "role_family": {
+      "accuracy": 0.9814814814814815,
+      "unknown_share": 0.018518518518518517
+    }
+  },
+  "requirements": {
+    "tz_window": {
+      "accuracy": 1,
+      "unknown_share": 0.9259259259259259
+    },
+    "authorization_required": {
+      "accuracy": 1,
+      "unknown_share": 0.9444444444444444
+    }
+  },
+  "country_accuracy": 1,
+  "restricted": {
+    "jobs": 4,
+    "with_countries": 0
+  },
+  "regions": [
+    {
+      "name": "Centroamérica",
+      "in_data": true,
+      "predicted": 1,
+      "labelled": 1,
+      "correct": 1,
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "name": "LATAM",
+      "in_data": true,
+      "predicted": 7,
+      "labelled": 7,
+      "correct": 7,
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "name": "Sudamérica",
+      "in_data": true,
+      "predicted": 7,
+      "labelled": 7,
+      "correct": 7,
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "name": "caribbean",
+      "in_data": true,
+      "predicted": 2,
+      "labelled": 2,
+      "correct": 2,
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "name": "worldwide",
+      "in_data": true,
+      "predicted": 2,
+      "labelled": 2,
+      "correct": 2,
+      "precision": 1,
+      "recall": 1
+    }
+  ],
+  "ranking": {
+    "data_engineer_co": {
+      "p_at_10": 0.7,
+      "ndcg_at_10": 0.7974382456155166,
+      "relevant": 9,
+      "top10": [
+        "j073",
+        "j090",
+        "j087",
+        "j079",
+        "j085",
+        "j092",
+        "j080",
+        "j074",
+        "j083",
+        "j077"
+      ]
+    },
+    "designer_br": {
+      "p_at_10": 0.7,
+      "ndcg_at_10": 0.7471589728148226,
+      "relevant": 10,
+      "top10": [
+        "j032",
+        "j052",
+        "j034",
+        "j030",
+        "j031",
+        "j040",
+        "j041",
+        "j043",
+        "j044",
+        "j045"
+      ]
+    },
+    "engineer_cl": {
+      "p_at_10": 0.7,
+      "ndcg_at_10": 0.7624164915943119,
+      "relevant": 12,
+      "top10": [
+        "j025",
+        "j024",
+        "j001",
+        "j019",
+        "j018",
+        "j021",
+        "j015",
+        "j010",
+        "j002",
+        "j007"
+      ]
+    },
+    "sales_mx": {
+      "p_at_10": 0.7,
+      "ndcg_at_10": 0.8393141109129421,
+      "relevant": 9,
+      "top10": [
+        "j059",
+        "j072",
+        "j053",
+        "j054",
+        "j055",
+        "j067",
+        "j069",
+        "j064",
+        "j062",
+        "j070"
+      ]
+    }
+  },
+  "ai_ranking": {
+    "model": "openai/gpt-6-luna",
+    "model_display": "GPT Luna",
+    "recorded": "2026-12-25",
+    "effort": "none",
+    "runs_per_persona": 3,
+    "usd_per_ranking": 0.00164806875,
+    "cost_source": "realsize",
+    "rules_pool_current": true,
+    "personas": {
+      "data_engineer_co": {
+        "p_at_10": 0.6999999999999998,
+        "ndcg_at_10": 0.8536956569317047,
+        "failed_runs": 0
+      },
+      "designer_br": {
+        "p_at_10": 0.9,
+        "ndcg_at_10": 0.9337457765456111,
+        "failed_runs": 0
+      },
+      "engineer_cl": {
+        "p_at_10": 0.9,
+        "ndcg_at_10": 0.9363792118010483,
+        "failed_runs": 0
+      },
+      "sales_mx": {
+        "p_at_10": 0.8000000000000002,
+        "ndcg_at_10": 0.9292442392789195,
+        "failed_runs": 0
+      }
+    }
+  }
+}

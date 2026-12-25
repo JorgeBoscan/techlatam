@@ -8,10 +8,12 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/geo"
@@ -47,6 +49,9 @@ type jobSpec struct {
 	features       func(*parse.Features) // more parsed facts: skills, languages, hiring model
 }
 
+// queryCounter is a pgx.QueryTracer that counts the queries a pool runs.
+type queryCounter struct{ n atomic.Int64 }
+
 type env struct {
 	t       *testing.T
 	pool    *pgxpool.Pool
@@ -57,15 +62,31 @@ type env struct {
 	seq     int
 }
 
-// testPool migrates this package's test database (internal/testdb) once per test binary, then empties users and
-// jobs for each test. Skips when TEST_DATABASE_URL is unset.
-func testPool(t *testing.T) *pgxpool.Pool {
+func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	c.n.Add(1)
+
+	return ctx
+}
+
+func (*queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// testPoolWith migrates this package's test database (internal/testdb) once per test binary, then empties users and
+// jobs for each test, on a pool with an optional query tracer on every connection. Skips when TEST_DATABASE_URL is
+// unset.
+func testPoolWith(t *testing.T, tracer pgx.QueryTracer) *pgxpool.Pool {
 	t.Helper()
 
 	dsn := testdb.Migrated(t)
 	ctx := context.Background()
 
-	pool, err := pgxpool.New(ctx, dsn)
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatalf("parse dsn: %v", err)
+	}
+
+	cfg.ConnConfig.Tracer = tracer
+
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatalf("open pool: %v", err)
 	}
@@ -86,6 +107,13 @@ func testPool(t *testing.T) *pgxpool.Pool {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 
+	return newEnvWith(t, nil)
+}
+
+// newEnvWith is newEnv on a pool with an optional query tracer.
+func newEnvWith(t *testing.T, tracer pgx.QueryTracer) *env {
+	t.Helper()
+
 	v, err := schema.New()
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +124,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
-	pool := testPool(t)
+	pool := testPoolWith(t, tracer)
 	e := &env{t: t, pool: pool, user: uuid.New(), company: uuid.New()}
 	e.profile = profile.NewService(pool, v, 30*24*time.Hour, 24*time.Hour)
 	e.svc = NewService(store.New(pool), e.profile, FixedScoring(ranker))

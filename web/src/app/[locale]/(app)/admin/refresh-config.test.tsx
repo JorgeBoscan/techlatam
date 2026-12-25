@@ -8,6 +8,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Locale } from "@/i18n/locales";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { resetMockState, setMockLatencyMs, setMockRole } from "@/lib/api-mock";
 import { SERVICE_PAUSE_ALLOWED } from "@/lib/api-mock/index-pause";
@@ -20,24 +21,24 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/en/admin" }));
 const PATH = "/v1/admin/settings/refresh";
 const ACTIVATED = "Settings activated: 3f9c2b1, 14 files. Takes effect within a minute.";
 
-function Page(): React.ReactElement {
+function Page({ locale = "en" }: { readonly locale?: Locale }): React.ReactElement {
   return (
     <>
-      <RefreshConfig locale="en" />
-      <RefreshResult locale="en" />
+      <RefreshConfig locale={locale} />
+      <RefreshResult locale={locale} />
     </>
   );
 }
 
-function renderPage(wrapInGate = false) {
+function renderPage(wrapInGate = false, locale: Locale = "en") {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       {wrapInGate ? (
-        <SecondFactorArea locale="en">
-          <Page />
+        <SecondFactorArea locale={locale}>
+          <Page locale={locale} />
         </SecondFactorArea>
       ) : (
-        <Page />
+        <Page locale={locale} />
       )}
     </QueryClientProvider>,
   );
@@ -137,6 +138,79 @@ describe("RefreshConfig, a press", () => {
     renderPage();
     await press(userEvent.setup());
     expect((await screen.findByRole("status")).textContent).toBe("Already active: 3f9c2b1, 14 files.");
+  });
+
+  it.each([
+    {
+      locale: "en",
+      outcome: "activated",
+      files: 1,
+      button: "Refresh configuration",
+      confirm: "Refresh",
+      line: "Settings activated: 3f9c2b1, 1 file. Takes effect within a minute.",
+    },
+    {
+      locale: "en",
+      outcome: "activated",
+      files: 7,
+      button: "Refresh configuration",
+      confirm: "Refresh",
+      line: "Settings activated: 3f9c2b1, 7 files. Takes effect within a minute.",
+    },
+    {
+      locale: "en",
+      outcome: "unchanged",
+      files: 1,
+      button: "Refresh configuration",
+      confirm: "Refresh",
+      line: "Already active: 3f9c2b1, 1 file.",
+    },
+    {
+      locale: "es",
+      outcome: "activated",
+      files: 1,
+      button: "Actualizar la configuración",
+      confirm: "Actualizar",
+      line: "Ajustes activados: 3f9c2b1, 1 archivo. Se aplican en un minuto.",
+    },
+    {
+      locale: "es",
+      outcome: "unchanged",
+      files: 7,
+      button: "Actualizar la configuración",
+      confirm: "Actualizar",
+      line: "Ya estaban activos: 3f9c2b1, 7 archivos.",
+    },
+    {
+      locale: "pt",
+      outcome: "activated",
+      files: 1,
+      button: "Atualizar a configuração",
+      confirm: "Atualizar",
+      line: "Ajustes ativados: 3f9c2b1, 1 arquivo. Valem em até um minuto.",
+    },
+    {
+      locale: "pt",
+      outcome: "unchanged",
+      files: 7,
+      button: "Atualizar a configuração",
+      confirm: "Atualizar",
+      line: "Já estavam ativos: 3f9c2b1, 7 arquivos.",
+    },
+  ] as const)("the file count agrees with its number: $locale $outcome $files -> $line", async (c) => {
+    vi.spyOn(apiClient, "request").mockResolvedValue({
+      outcome: c.outcome,
+      origin: "github:3f9c2b1d8e4a5c6b7d0e1f2a3b4c5d6e7f8a9b0c",
+      files: c.files,
+      jobs_skipped: 0,
+      jobs_unskipped: 0,
+      unused_job_ids: [],
+    });
+    const user = userEvent.setup();
+    renderPage(false, c.locale);
+    await user.click(await screen.findByRole("button", { name: c.button }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: c.confirm }));
+    expect((await screen.findByRole("status")).textContent).toBe(c.line);
   });
 
   it("a result stays until the next press, which replaces it", async () => {

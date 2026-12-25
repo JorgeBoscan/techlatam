@@ -14,7 +14,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { t } from "@/i18n/dictionaries";
+import { t, tPlural } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { ApiError, type ErrorResponse } from "@/lib/api-client";
 import { REFRESH_KEY, type SettingsRefreshResult, useRefreshSettings } from "@/lib/queries/admin";
@@ -94,7 +94,7 @@ function Done({ locale, result }: { readonly locale: Locale; readonly result: Se
     >
       {t(locale, "admin", result.outcome === "activated" ? "refresh.activated" : "refresh.unchanged", {
         sha: shortOrigin(result.origin),
-        files: result.files,
+        files: tPlural(locale, "admin", "refresh.fileCount", result.files),
       })}
     </p>
   );

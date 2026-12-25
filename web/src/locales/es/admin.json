@@ -415,8 +415,9 @@
       "cancel": "Cancelar",
       "confirm": "Actualizar"
     },
-    "activated": "Ajustes activados: {sha}, {files} archivos. Se aplican en un minuto.",
-    "unchanged": "Ya estaban activos: {sha}, {files} archivos.",
+    "fileCount": { "one": "{count} archivo", "other": "{count} archivos" },
+    "activated": "Ajustes activados: {sha}, {files}. Se aplican en un minuto.",
+    "unchanged": "Ya estaban activos: {sha}, {files}.",
     "error": {
       "invalid": "Los archivos de ajustes no son válidos. Los ajustes activos no cambiaron.",
       "detail": "{file} · {path} · {rule}",

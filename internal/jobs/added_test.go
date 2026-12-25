@@ -296,36 +296,57 @@ func TestAdded_UnrankedWithoutProfile(t *testing.T) {
 	}
 }
 
-// NFR-002: 200 added jobs add at most 100 ms to List. One run, logged.
+// NFR-002: 200 added jobs add no query to List and at most 100 ms (median of 5, same-test baseline).
 func TestAdded_ListTimingWith200(t *testing.T) {
-	e := newEnv(t)
+	counter := &queryCounter{}
+	e := newEnvWith(t, counter)
 	e.saveProfile(defaultProfile)
 
 	for range 20 {
 		e.seed(jobSpec{title: "Senior Backend Engineer", summary: "Go and Postgres on AWS"})
 	}
 
-	measure := func() time.Duration {
-		e.list(Query{}) // warm the pool
+	// measure warms the pool, then returns the median of 5 List calls and the queries one warm call runs.
+	measure := func() (time.Duration, int64) {
+		e.list(Query{})
 
-		start := time.Now()
-		for range 5 {
+		before := counter.n.Load()
+		e.list(Query{})
+		queries := counter.n.Load() - before
+
+		times := make([]time.Duration, 5)
+
+		for i := range times {
+			start := time.Now()
 			e.list(Query{})
+
+			times[i] = time.Since(start)
 		}
 
-		return time.Since(start) / 5
+		slices.Sort(times)
+
+		return times[len(times)/2], queries
 	}
 
-	without := measure()
+	without, queriesWithout := measure()
 
 	for range 200 {
 		e.addJob(e.user, addedSpec{title: "Senior Backend Engineer", notes: "Go"})
 	}
 
-	with := measure()
-	t.Logf("List with 20 shared jobs: %v; with 200 added jobs on top: %v (+%v)", without, with, with-without)
+	with, queriesWith := measure()
+	t.Logf("List with 20 shared jobs: median %v, %d queries; with 200 added jobs on top: median %v, %d queries (+%v)",
+		without, queriesWithout, with, queriesWith, with-without)
+
+	if queriesWith != queriesWithout {
+		t.Errorf(
+			"List runs %d queries with 0 added jobs and %d with 200: a query per added job",
+			queriesWithout,
+			queriesWith,
+		)
+	}
 
 	if with-without > 100*time.Millisecond {
-		t.Errorf("200 added jobs add %v to List, want at most 100ms", with-without)
+		t.Errorf("200 added jobs add %v to List (median of 5), want at most 100ms", with-without)
 	}
 }

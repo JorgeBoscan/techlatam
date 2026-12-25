@@ -25,8 +25,6 @@ var adminSession = auth.Identity{
 	Method: auth.MethodSession, Admin: true, Status: auth.StatusActive,
 }
 
-var refreshClock = time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
-
 // blockingRefresher waits for its context, as a refresh stuck on a slow repo does until its own timeout.
 type blockingRefresher struct{ timeout time.Duration }
 
@@ -50,17 +48,14 @@ func (f *fakeRefresher) Run(_ context.Context, a settings.Actor) (settings.Resul
 }
 
 // neverRefreshed is the lookup of a database with no settings refresh yet.
-func neverRefreshed(context.Context) (time.Time, bool, error) { return time.Time{}, false, nil }
+func neverRefreshed(context.Context) (time.Duration, bool, error) { return 0, false, nil }
 
 func refreshHandler(f SettingsRefresher) http.Handler {
-	return refreshHandlerWith(f, neverRefreshed, 0, time.Now)
+	return refreshHandlerWith(f, neverRefreshed, 0)
 }
 
-func refreshHandlerWith(
-	f SettingsRefresher, last LastRefreshFunc, write time.Duration, now func() time.Time,
-) http.Handler {
+func refreshHandlerWith(f SettingsRefresher, last LastRefreshFunc, write time.Duration) http.Handler {
 	srv := NewServer(nil, WithSettingsRefresh(f, last, write))
-	srv.rgate.now = now
 	h, _ := NewHandler(srv, MiddlewaresWithPause(identityAuth(adminSession), nil, verifiedStates{})...)
 	return h
 }
@@ -185,7 +180,27 @@ func TestRefreshSettings_WithoutARefresherIsNotImplemented(t *testing.T) {
 }
 
 func refreshedAgo(d time.Duration) LastRefreshFunc {
-	return func(context.Context) (time.Time, bool, error) { return refreshClock.Add(-d), true, nil }
+	return func(context.Context) (time.Duration, bool, error) { return d, true, nil }
+}
+
+func TestRefreshWait(t *testing.T) {
+	tests := []struct {
+		age  time.Duration
+		want int
+	}{
+		{0, 60},
+		{20 * time.Second, 40},
+		{59100 * time.Millisecond, 1}, // rounded up, never 0
+		{59 * time.Second, 1},
+		{60 * time.Second, 0},
+		{61 * time.Second, 0},
+		{-5 * time.Second, 60}, // a database clock jump never waits more than the cooldown
+	}
+	for _, tc := range tests {
+		if got := refreshWait(tc.age); got != tc.want {
+			t.Errorf("age %v: wait %d, want %d", tc.age, got, tc.want)
+		}
+	}
 }
 
 func TestRefreshSettings_CooldownRefusesWithRetryAfterAndRunsNothing(t *testing.T) {
@@ -195,20 +210,26 @@ func TestRefreshSettings_CooldownRefusesWithRetryAfterAndRunsNothing(t *testing.
 	}{
 		{10 * time.Second, "50"},
 		{59200 * time.Millisecond, "1"}, // rounded up, never 0
+		{59 * time.Second, "1"},         // one second inside the window still refuses
 		{0, "60"},
-		{-5 * time.Second, "60"}, // a clock behind the audit row never waits more than the cooldown
+		{-5 * time.Second, "60"}, // a database clock jump never waits more than the cooldown
 	}
 	for _, tc := range tests {
 		f := &fakeRefresher{res: settings.Result{Outcome: settings.OutcomeActivated}}
-		rec := post(refreshHandlerWith(f, refreshedAgo(tc.ago), 0, func() time.Time { return refreshClock }))
+		rec := post(refreshHandlerWith(f, refreshedAgo(tc.ago), 0))
 		if rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("%v ago: status %d, body %s", tc.ago, rec.Code, rec.Body)
 		}
 		if got := rec.Header().Get("Retry-After"); got != tc.retryAfter {
 			t.Errorf("%v ago: Retry-After %q, want %q", tc.ago, got, tc.retryAfter)
 		}
-		if e := decodeError(t, rec.Body.Bytes()); e.Error.Code != "rate_limited" {
+		e := decodeError(t, rec.Body.Bytes())
+		if e.Error.Code != "rate_limited" {
 			t.Errorf("%v ago: code %q, want rate_limited", tc.ago, e.Error.Code)
+		}
+		const want = "A settings refresh ran less than a minute ago. Try again in a minute."
+		if e.Error.Message != want {
+			t.Errorf("%v ago: message %q, want %q", tc.ago, e.Error.Message, want)
 		}
 		if f.calls != 0 {
 			t.Errorf(
@@ -227,7 +248,7 @@ func TestRefreshSettings_RunsOnceTheCooldownPassedOrThereIsNoPriorAttempt(t *tes
 		"no attempt": neverRefreshed,
 	} {
 		f := &fakeRefresher{res: settings.Result{Outcome: settings.OutcomeUnchanged}}
-		rec := post(refreshHandlerWith(f, last, 0, func() time.Time { return refreshClock }))
+		rec := post(refreshHandlerWith(f, last, 0))
 		if rec.Code != http.StatusOK || f.calls != 1 {
 			t.Errorf("%s: status %d, Run calls %d; want 200 and 1", name, rec.Code, f.calls)
 		}
@@ -236,10 +257,10 @@ func TestRefreshSettings_RunsOnceTheCooldownPassedOrThereIsNoPriorAttempt(t *tes
 
 func TestRefreshSettings_ALookupFailureFailsClosedAndSaysNothingAboutIt(t *testing.T) {
 	f := &fakeRefresher{}
-	last := func(context.Context) (time.Time, bool, error) {
-		return time.Time{}, false, errors.New("db said tok_SECRET")
+	last := func(context.Context) (time.Duration, bool, error) {
+		return 0, false, errors.New("db said tok_SECRET")
 	}
-	rec := post(refreshHandlerWith(f, last, 0, time.Now))
+	rec := post(refreshHandlerWith(f, last, 0))
 	if rec.Code != http.StatusInternalServerError || f.calls != 0 {
 		t.Fatalf("status %d, Run calls %d; want 500 and 0", rec.Code, f.calls)
 	}
@@ -260,7 +281,7 @@ func (b blockingRefresher) Run(ctx context.Context, _ settings.Actor) (settings.
 }
 
 func TestRefreshSettings_ATimedOutRefreshAnswers504(t *testing.T) {
-	rec := post(refreshHandlerWith(blockingRefresher{20 * time.Millisecond}, neverRefreshed, time.Second, time.Now))
+	rec := post(refreshHandlerWith(blockingRefresher{20 * time.Millisecond}, neverRefreshed, time.Second))
 	if rec.Code != http.StatusGatewayTimeout {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
 	}
@@ -272,7 +293,7 @@ func TestRefreshSettings_ATimedOutRefreshAnswers504(t *testing.T) {
 func (d *deadlineRecorder) SetWriteDeadline(t time.Time) error { d.deadline = t; return nil }
 
 func TestRefreshSettings_TheRouteSetsItsOwnWriteDeadline(t *testing.T) {
-	h := refreshHandlerWith(&fakeRefresher{}, neverRefreshed, 20*time.Second, time.Now)
+	h := refreshHandlerWith(&fakeRefresher{}, neverRefreshed, 20*time.Second)
 	rec := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
 	h.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodPost, refreshPath, nil))
 	if d := time.Until(rec.deadline); d < 19*time.Second || d > 20*time.Second {

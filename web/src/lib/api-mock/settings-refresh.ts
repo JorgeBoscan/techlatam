@@ -68,7 +68,7 @@ const OUTCOMES: Record<string, () => Result> = {
     throw refusal(504, "refresh_timeout", "The refresh took too long. The active settings are unchanged.");
   },
   cooldown: () => {
-    throw refusal(429, "rate_limited", "A settings refresh ran less than a minute ago. Try again shortly.");
+    throw refusal(429, "rate_limited", "A settings refresh ran less than a minute ago. Try again in a minute.");
   },
   factor: () => {
     expireMockSecondFactor(); // the gate asks `GET /v1/me` again and finds a session that needs its code

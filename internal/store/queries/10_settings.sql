@@ -37,6 +37,8 @@ VALUES (gen_random_uuid(), sqlc.narg('admin_user_id'), sqlc.arg('actor'), sqlc.a
         sqlc.arg('target_id'), sqlc.arg('reason'), sqlc.arg('details_json'))
 RETURNING id;
 
--- name: LastSettingsRefreshAt :one
--- The newest settings refresh attempt by anyone (website or CLI), for the route's global cooldown; NULL when none.
-SELECT max(created_at)::timestamptz AS last_at FROM admin_audit WHERE action = 'settings.refresh';
+-- name: SettingsRefreshAgeMs :one
+-- Milliseconds since the newest settings refresh attempt by anyone (website or CLI), on the database clock, for
+-- the route's global cooldown; no row when none.
+SELECT (extract(epoch FROM now() - created_at) * 1000)::bigint AS age_ms
+FROM admin_audit WHERE action = 'settings.refresh' ORDER BY created_at DESC LIMIT 1;

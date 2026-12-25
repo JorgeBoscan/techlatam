@@ -415,8 +415,9 @@
       "cancel": "Cancel",
       "confirm": "Refresh"
     },
-    "activated": "Settings activated: {sha}, {files} files. Takes effect within a minute.",
-    "unchanged": "Already active: {sha}, {files} files.",
+    "fileCount": { "one": "{count} file", "other": "{count} files" },
+    "activated": "Settings activated: {sha}, {files}. Takes effect within a minute.",
+    "unchanged": "Already active: {sha}, {files}.",
     "error": {
       "invalid": "The settings files are not valid. The active settings are unchanged.",
       "detail": "{file} · {path} · {rule}",

@@ -19,7 +19,7 @@ How well the rules read a fixed set of invented jobs, release by release. The sa
 The AI re-ranking is scored the same way (same personas, labels, P@10 and NDCG@10) from a recording kept in the repository: `make eval-live MODELS=<model> BUDGET_USD=<n> EFFORT=none POOL=rules REPEATS=3 RECORD=internal/evallive/testdata/recorded` ranks each persona against the rules' best 30 matches, as the monthly AI run does, and saves only the model's answers and the ids of the jobs sent (never the prompt, a key or a header). That is a paid call, made by hand and never in CI. `make eval` and `make eval-gate` only read the recording: they never call the provider and need no key. The recording is used while it matches the settings' model and reasoning effort; otherwise this section says "No AI comparison recorded." until a new one is committed.
 
 <!-- quality:start -->
-Release 2.9.0, change in points since 2.8.1. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
+Release 2.9.1, change in points since 2.9.0. Every job in the test set is invented: the numbers show regressions between rule versions, not real-world accuracy.
 
 | Parser field | Accuracy | Unknown share |
 |---|---|---|

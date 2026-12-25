@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JorgeBoscan/techlatam/internal/account"
@@ -409,7 +410,7 @@ func settingsOptions(
 		Store: settings.NewStore(pool, v), Pool: pool, Repo: cfg.SettingsRepo, Ref: cfg.SettingsRef,
 		Token: cfg.SettingsToken, TokenParam: cfg.SettingsTokenParam, ReadParam: readParameter, Timeout: run,
 	}
-	return []httpapi.ServerOption{httpapi.WithSettingsRefresh(r, lastRefreshAt(pool), write)}, nil
+	return []httpapi.ServerOption{httpapi.WithSettingsRefresh(r, refreshAge(pool), write)}, nil
 }
 
 // refreshTimeouts derives the settings refresh route's write deadline and the refresher's own time limit from the api
@@ -425,11 +426,15 @@ func refreshTimeouts(apiTimeout time.Duration) (write, run time.Duration, err er
 	return write, run, nil
 }
 
-// lastRefreshAt reads the newest settings refresh attempt from the audit trail, so a CLI refresh counts too.
-func lastRefreshAt(pool *pgxpool.Pool) httpapi.LastRefreshFunc {
-	return func(ctx context.Context) (time.Time, bool, error) {
-		at, err := store.New(pool).LastSettingsRefreshAt(ctx)
-		return at.Time, at.Valid, err
+// refreshAge reads how long ago the newest settings refresh attempt was, from the audit trail and on the database's
+// clock, so a CLI refresh counts too and the Lambda clock never feeds the cooldown.
+func refreshAge(pool *pgxpool.Pool) httpapi.LastRefreshFunc {
+	return func(ctx context.Context) (time.Duration, bool, error) {
+		ms, err := store.New(pool).SettingsRefreshAgeMs(ctx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, false, nil
+		}
+		return time.Duration(ms) * time.Millisecond, err == nil, err
 	}
 }
 

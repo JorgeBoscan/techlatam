@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ import (
 
 type okRefresher struct{}
 
-func never(context.Context) (time.Time, bool, error) { return time.Time{}, false, nil }
+func never(context.Context) (time.Duration, bool, error) { return 0, false, nil }
 
 func (okRefresher) Run(context.Context, settings.Actor) (settings.Result, error) {
 	return settings.Result{Outcome: settings.OutcomeUnchanged, Origin: "github:a"}, nil
@@ -95,37 +96,78 @@ func TestRefreshTimeouts_ATimeoutWithNoRoomFailsAtStartup(t *testing.T) {
 	}
 }
 
-// The cooldown reads the newest settings.refresh row, whoever wrote it, and ignores every other action.
-func TestLastRefreshAt_IsTheNewestSettingsRefreshRowOfAnyActor(t *testing.T) {
-	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, testdb.Fresh(t))
+func insertRefreshRow(t *testing.T, pool *pgxpool.Pool, actor, action, ago string) {
+	t.Helper()
+	_, err := pool.Exec(
+		context.Background(),
+		`INSERT INTO admin_audit (id, actor, action, target_type, reason, details_json, created_at)
+		VALUES (gen_random_uuid(), $1, $2, 'settings_set', 'x', '{}', now() - $3::interval)`,
+		actor, action, ago,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func refreshOnce(pool *pgxpool.Pool) *httptest.ResponseRecorder {
+	admin := &auth.Identity{Method: auth.MethodSession, Admin: true, Status: auth.StatusActive}
+	h := apiHandler(nil, identityMiddleware(admin), nil, httpapi.NoLimits,
+		httpapi.WithSettingsRefresh(okRefresher{}, refreshAge(pool), 0), httpapi.WithSecondFactor(verifiedFactor{}))
+	return serveOnce(h, http.MethodPost, "/v1/admin/settings/refresh")
+}
+
+func freshPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(context.Background(), testdb.Fresh(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	last := lastRefreshAt(pool)
-	if _, found, lerr := last(ctx); lerr != nil || found {
-		t.Fatalf("empty audit: found %v, err %v; want none", found, lerr)
+	return pool
+}
+
+// The cooldown reads the age of the newest settings.refresh row, whoever wrote it, ignoring every other action, and
+// measures it on the database clock: the Lambda clock never feeds it (FR-003).
+func TestRefreshAge_IsTheAgeOfTheNewestSettingsRefreshRowOnTheDatabaseClock(t *testing.T) {
+	ctx := context.Background()
+	pool := freshPool(t)
+	age := refreshAge(pool)
+	if _, found, err := age(ctx); err != nil || found {
+		t.Fatalf("empty audit: found %v, err %v; want none", found, err)
 	}
-	for _, row := range []struct{ actor, action, at string }{
-		{"cli:ops", "settings.refresh", "2026-12-25 10:00:00+00"},
-		{"user:abc", "settings.refresh", "2026-12-25 11:00:00+00"},
-		{"user:abc", "source.rerun", "2026-12-25 12:00:00+00"},
-	} {
-		_, err = pool.Exec(
-			ctx,
-			`INSERT INTO admin_audit (id, actor, action, target_type, reason, details_json, created_at)
-			VALUES (gen_random_uuid(), $1, $2, 'settings_set', 'x', '{}', $3::timestamptz)`,
-			row.actor,
-			row.action,
-			row.at,
-		)
-		if err != nil {
-			t.Fatal(err)
+	insertRefreshRow(t, pool, "cli:ops", "settings.refresh", "2 hours")
+	insertRefreshRow(t, pool, "user:abc", "settings.refresh", "20 seconds")
+	insertRefreshRow(t, pool, "user:abc", "source.rerun", "1 second")
+	got, found, err := age(ctx)
+	if err != nil || !found || got < 20*time.Second || got > 25*time.Second {
+		t.Fatalf("age = %v, %v, %v; want 20 to 25 s", got, found, err)
+	}
+	// The route, driven by that age, refuses and says to wait the rest of the minute (the row ages while this runs).
+	rec := refreshOnce(pool)
+	if ra := rec.Header().Get("Retry-After"); rec.Code != http.StatusTooManyRequests || (ra != "40" && ra != "39") {
+		t.Errorf("status %d Retry-After %q, want 429 and 40 (or 39 as the row ages)", rec.Code, ra)
+	}
+}
+
+func TestRefreshAge_TheCooldownEdgeIsSixtySeconds(t *testing.T) {
+	for _, tc := range []struct {
+		ago  string
+		want int
+	}{{"50 seconds", http.StatusTooManyRequests}, {"61 seconds", http.StatusOK}} {
+		pool := freshPool(t)
+		insertRefreshRow(t, pool, "user:abc", "settings.refresh", tc.ago)
+		if rec := refreshOnce(pool); rec.Code != tc.want {
+			t.Errorf("a row %s old: status %d, want %d", tc.ago, rec.Code, tc.want)
 		}
 	}
-	at, found, err := last(ctx)
-	if err != nil || !found || !at.Equal(time.Date(2026, 12, 25, 11, 0, 0, 0, time.UTC)) {
-		t.Errorf("last = %v, %v, %v; want 11:00 UTC", at, found, err)
+}
+
+// A failed lookup is an error, never "no refresh yet": the route must fail closed, not run with no cooldown.
+func TestRefreshAge_ALookupFailureIsAnErrorNotNoRefresh(t *testing.T) {
+	pool := freshPool(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, found, err := refreshAge(pool)(ctx); err == nil || found {
+		t.Errorf("cancelled context: found %v, err %v; want an error and not found", found, err)
 	}
 }

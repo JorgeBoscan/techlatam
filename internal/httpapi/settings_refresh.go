@@ -57,14 +57,14 @@ type SettingsRefresher interface {
 // ServerOption adds a dependency to a Server.
 type ServerOption func(*Server)
 
-// LastRefreshFunc is the time of the newest settings refresh attempt (any outcome, any channel); false when none.
-type LastRefreshFunc func(ctx context.Context) (at time.Time, found bool, err error)
+// LastRefreshFunc is the age of the newest settings refresh attempt (any outcome, any channel), measured on the
+// database clock that stamps the audit row, so the server's own clock never feeds the cooldown; false when none.
+type LastRefreshFunc func(ctx context.Context) (age time.Duration, found bool, err error)
 
-// refreshGate is what the refresh route needs besides the refresher: the cooldown's lookup and clock, and the route's
-// own write deadline (zero keeps the server's).
+// refreshGate is what the refresh route needs besides the refresher: the cooldown's lookup and the route's own write
+// deadline (zero keeps the server's).
 type refreshGate struct {
 	last  LastRefreshFunc
-	now   func() time.Time
 	write time.Duration
 }
 
@@ -76,14 +76,14 @@ func WithSettingsRefresh(r SettingsRefresher, last LastRefreshFunc, write time.D
 		if last == nil {
 			panic("httpapi: WithSettingsRefresh needs a last-refresh lookup, or the route would have no cooldown")
 		}
-		s.refresh, s.rgate = r, refreshGate{last, time.Now, write}
+		s.refresh, s.rgate = r, refreshGate{last, write}
 	}
 }
 
 // refreshWait is how long until the cooldown ends, rounded up to whole seconds (never 0); zero when it has ended.
-// A last attempt in the future (a clock behind the audit row) waits the whole cooldown, never more.
-func refreshWait(last, now time.Time) int {
-	left := refreshCooldown - now.Sub(last)
+// A negative age (a database clock jump) waits the whole cooldown, never more.
+func refreshWait(age time.Duration) int {
+	left := refreshCooldown - age
 	if left <= 0 {
 		return 0
 	}
@@ -92,10 +92,10 @@ func refreshWait(last, now time.Time) int {
 
 // cooldownRefused answers 429 and reports true when a refresh ran less than refreshCooldown ago. It runs before any
 // repo read and writes no audit row. A failed lookup fails closed (500, no detail).
-// ponytail: two calls in the same instant both see the old time and both run; the advisory lock serialises them and
+// ponytail: two calls in the same instant both see the old age and both run; the advisory lock serialises them and
 // the second reports "unchanged". Add a lock around the check if that ever matters.
 func (s *Server) cooldownRefused(w http.ResponseWriter, r *http.Request) bool {
-	at, found, err := s.rgate.last(r.Context())
+	age, found, err := s.rgate.last(r.Context())
 	if err != nil {
 		slog.ErrorContext(r.Context(), "settings refresh: the cooldown lookup failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal", "The refresh could not start. Try again shortly.")
@@ -104,13 +104,13 @@ func (s *Server) cooldownRefused(w http.ResponseWriter, r *http.Request) bool {
 	if !found {
 		return false
 	}
-	wait := refreshWait(at, s.rgate.now())
+	wait := refreshWait(age)
 	if wait == 0 {
 		return false
 	}
 	w.Header().Set("Retry-After", strconv.Itoa(wait))
 	writeError(w, http.StatusTooManyRequests, "rate_limited",
-		"A settings refresh ran less than a minute ago. Try again shortly.")
+		"A settings refresh ran less than a minute ago. Try again in a minute.")
 	return true
 }
 
