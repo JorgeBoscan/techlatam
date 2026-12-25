@@ -22,12 +22,16 @@ import (
 	"syscall"
 )
 
-// Exit codes shared by every command. 64 is a usage error (sysexits EX_USAGE).
+// Exit codes shared by every command. 64 is a usage error (sysexits EX_USAGE). 3 and 4 are restore-check's verdicts
+// (infra/RUNBOOK.md "Restore the database"): the two databases are at different schema versions, or have different
+// tables.
 const (
-	exitOK         = 0
-	exitFailed     = 1
-	exitInvalid    = 2
-	exitUsageError = 64
+	exitOK            = 0
+	exitFailed        = 1
+	exitInvalid       = 2
+	exitSchemaDiffers = 3
+	exitTablesDiffer  = 4
+	exitUsageError    = 64
 )
 
 // commands is every subcommand by name; a new command is one line here plus its own file.

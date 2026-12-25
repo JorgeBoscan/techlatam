@@ -50,6 +50,11 @@ var (
 	secretRe      = regexp.MustCompile(`get-parameters?(-by-path)?\b|--with-decryption|get-secret-value`)
 )
 
+// secretVarRe names every variable of the restore section that holds an address or a key.
+var secretVarRe = regexp.MustCompile(
+	`\$\{?(NEON_API_KEY|CREATED|OLD_URL|NEW_URL|RESTORE_[A-Z_]+|DATABASE_URL[A-Z_]*)\b`,
+)
+
 var sixNames = []string{
 	"neon_api_key",
 	"database_url",
@@ -612,6 +617,89 @@ func TestRunbookSaysWhatToPasteFromTheLog(t *testing.T) {
 	for _, n := range []string{"starts with `+ `", "copy from `aws` on"} {
 		if !strings.Contains(flat, n) {
 			t.Errorf("step 11 does not say %q about the log line", n)
+		}
+	}
+}
+
+// ---- the restore section (v1-69).
+
+// restoreSection is "## Restore the database" up to the next level-two heading.
+func restoreSection(t testing.TB) string {
+	t.Helper()
+	text := readRepoFile(t, "infra/RUNBOOK.md")
+	start := strings.Index(text, "\n## Restore the database")
+	if start < 0 {
+		t.Fatal("infra/RUNBOOK.md has no \"## Restore the database\" section")
+	}
+	rest := text[start+1:]
+	if end := strings.Index(rest[3:], "\n## "); end >= 0 {
+		rest = rest[:end+3]
+	}
+	return rest
+}
+
+func TestRunbookRestoreNeverPrintsAnAddressOrAKey(t *testing.T) {
+	section := restoreSection(t)
+	printer := regexp.MustCompile(`\b(echo|printf|cat)\b`)
+	for _, b := range fencedBlocks(section) {
+		for _, line := range strings.Split(b, "\n") {
+			if printer.MatchString(line) && secretVarRe.MatchString(line) {
+				t.Errorf("a command prints a variable that holds an address or a key: %q", line)
+			}
+		}
+	}
+	if secretRe.MatchString(section) {
+		t.Errorf("the restore section reads or decrypts a value: %q", secretRe.FindString(section))
+	}
+}
+
+func TestRunbookRestoreNeonCommandsAskForJSON(t *testing.T) {
+	section := restoreSection(t)
+	seen := 0
+	for _, b := range fencedBlocks(section) {
+		for _, line := range strings.Split(b, "\n") {
+			if strings.Contains(line, "neon branches create") || strings.Contains(line, "neon branches restore") {
+				seen++
+				if !strings.Contains(line, "--output json") {
+					t.Errorf("a neon command without --output json: %q", line)
+				}
+			}
+		}
+	}
+	if seen < 3 { // the throwaway, the promotion and the rollback
+		t.Errorf("found %d neon create or restore commands, want at least 3", seen)
+	}
+}
+
+// The repository is mirrored publicly: the section holds placeholders, never an address, an id or a key.
+func TestRunbookRestoreHasPlaceholdersOnly(t *testing.T) {
+	section := restoreSection(t)
+	for _, re := range []string{`postgres(ql)?://`, `\bbr-[a-z0-9-]+`, `\bep-[a-z0-9-]+`, `\bnapi_`, `\bnpg_`} {
+		if m := regexp.MustCompile(re).FindString(section); m != "" {
+			t.Errorf("the restore section has %q, which looks like a real address, id or key", m)
+		}
+	}
+}
+
+// The things the procedure promises, each stated in the section: the exit codes, the untested prod, the 6 hours, the
+// plan that must show no changes, and the plan never to upgrade.
+func TestRunbookRestoreStatesWhatItPromises(t *testing.T) {
+	section := strings.Join(strings.Fields(restoreSection(t)), " ") // one line per paragraph: wrapping hides phrases
+	for _, want := range []string{
+		"| 3 |", "| 4 |", "| 64 |", "Prod restores are untested", "within 6 hours", "no changes",
+		"Never upgrade the Neon plan",
+		"never prints an address", "restore-check", "record-restore", "branches set-expiration", "jq length",
+	} {
+		if !strings.Contains(section, want) {
+			t.Errorf("the restore section does not say %q", want)
+		}
+	}
+	for _, kind := range []string{
+		"deleted after", "withdrawals", "Bans", "resets", "revocations", "refresh rotations", "AI usage",
+		"created after",
+	} {
+		if !strings.Contains(section, kind) {
+			t.Errorf("the restore section has no re-apply step for %q", kind)
 		}
 	}
 }

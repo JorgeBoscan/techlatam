@@ -743,6 +743,414 @@ has no alarms (`infra/COSTS.md`). Migrations run first, as in any release.
 6. **Evidence** is the HTTP status of each request and screenshots, per the dev-before-prod rule. A trace count near the
    cap shows in `SELECT roots FROM trace_budget` for the current month.
 
+## Restore the database (dev and prod)
+
+Use this when data on `dev` or `prod` is lost or corrupted and a good point in time `T` is still inside Neon's history.
+The procedure uses the `neon` CLI and the two `admin` commands `restore-check` and `record-restore`. Every step costs
+US$0. **Prod restores are untested:** only a dev restore is planned (maintainer, 2026-12-25), so treat every prod step
+as unverified and have the dev run's notes beside you.
+
+### When to use it, and the limits
+
+- **The window is 6 hours on the Free plan,** and it is capped at 1 GB of changes for the whole project, so it can be
+  shorter. A `T` outside it cannot be restored. Neon's documentation pages are "Plans", "Branch restore", "Branches" (CLI) and
+  "Branch expiration"; their addresses are in the `docs/DECISIONS.md` entry of 2026-12-25.
+- **The project allows 10 branches** and **100 CU-hours a month**. The procedure creates at most two extra branches
+  (the throwaway and Neon's backup) and deletes both within 6 hours.
+- **Never upgrade the Neon plan for a restore.** The Free plan never bills; the other plans do, and a longer history
+  is not worth a bill. If a limit is reached, Neon suspends instead of charging.
+- **A restore loses every write after `T`:** sign-ups, profile and saved-job changes, account deletions, consent
+  withdrawals, bans and admin resets, token revocations and OAuth refresh rotations, AI usage, admin audit and consent
+  receipt rows, source runs and jobs collected, and any settings set activated after `T`. The check counts them (step 5)
+  and step 9 re-applies what can be re-applied. Nobody is notified (maintainer, 2026-12-25); the privacy policy is
+  unchanged.
+- **The restore is in place:** the env branch keeps its id, name, compute and connection address, so no stored
+  parameter and no Terraform value changes. Neon keeps the state before the restore as the backup branch
+  `<env-branch>_old_<ts>`, which is the way back (step 14).
+- **The environments' branches:** `dev` is the branch `dev`; `prod` is the branch `production`, which is the project's
+  root branch and has `dev` as a child. A branch with children cannot get an expiry or be deleted while the children
+  exist, so a prod restore may leave a backup branch that step 13 cannot delete. That case is untested.
+
+### Prerequisites
+
+1. **The `neon` CLI** and `jq`, plus the AWS CLI with the maintainer's profile (the check reads the database address by
+   parameter name, so it needs the same access as the deploy's migration step).
+2. **A project-scoped Neon API key,** created in the Neon console for this one project and used only for a restore.
+   Set it in the shell only, never in a file, and keep it out of the shell history (the leading space matters):
+
+```
+# bash
+export HISTCONTROL=ignorespace
+# zsh
+setopt HIST_IGNORE_SPACE
+ export NEON_API_KEY=<the project-scoped key>
+```
+
+   Terraform's own key (`/techlatam/<env>/neon_api_key`) is a different one: run `terraform` in another shell.
+3. **The values of this environment, as placeholders you fill from your own notes** (the project id and the branch name
+   are the `neon_project_id` and `neon_branch_name` you pass to Terraform for this environment; the role and database
+   names are in the Neon console):
+
+```
+ENV=<dev or prod>
+BRANCH=<dev or production>
+PROJECT=<neon_project_id>
+NEON_ROLE=<role name>
+NEON_DATABASE=<database name>
+```
+
+   Every command below needs `--project-id "$PROJECT"`. No command prints an address or a key: do not add `echo`, `cat`
+   or `printf` on a variable that holds one.
+4. **How you will refresh the settings** (steps 2, 8 and 12 set the pause and lift it by activating a settings set, so
+   this must work before you start). Two ways; a refresh is audited either way.
+   - **Primary: the admin site's settings refresh,** `POST /v1/admin/settings/refresh`, made as an admin signed in to
+     the environment's website. It needs no shell secrets: the repository, ref and token come from the function's own
+     configuration. **The website has no "Refresh configuration" button today** (`docs/runbooks/failure-rehearsal.md`,
+     item 5): until one ships, the call is made from the admin session as that page describes, and the CLI below is
+     the practical way. Facts to rely on:
+     - The route stays open while the service is paused: `"POST /v1/admin/settings/refresh"` is in `pauseAllowlist`
+       (`internal/httpapi/killswitch.go`), because refreshing is how the manual pause is cleared.
+     - **Success** is HTTP 200 with `outcome` `activated` or `unchanged` (`SettingsRefreshResult`, `api/openapi.yaml`).
+       Anything else (401, 403, 422, 500) means the pause is **not** applied: do not go on. After the 200, the admin
+       Overview must show the service as paused ("Paused by configuration") within 60 seconds when you are setting the
+       pause, and not paused when you are lifting it.
+     - After a restore the admin signs in against the **restored data**, so their second factor is the one from `T`.
+       If it was reset after `T` (the check's "admin audit rows" count and a `second_factor.reset` row in the backup
+       branch show it), that admin cannot pass the second factor: use the CLI.
+   - **Alternative: the CLI,** `go run ./cmd/admin refresh-config`, from a shell with these set (placeholders: the three
+     `SETTINGS_` values are the ones the api function gets, `var.settings_repo`, `var.settings_ref` and
+     `var.settings_token_parameter_name` in `infra/modules/api/functions.tf`, taken from your tfvars; the token itself
+     is read from the parameter, never set here). `DATABASE_URL` must be unset, because the command refuses to run with
+     both a database address and a parameter name:
+
+```
+unset DATABASE_URL
+export DATABASE_URL_PARAMETER=/techlatam/$ENV/database_url_direct
+export SETTINGS_REPO=<settings_repo from your tfvars>
+export SETTINGS_REF=<settings_ref from your tfvars>
+export SETTINGS_TOKEN_PARAM=<settings_token_parameter_name from your tfvars>
+```
+
+     **Success** is exit 0 and a first output word of `activated` or `unchanged` (`activated: github:<commit>, N files
+     ...`). Exit 2 (the set is invalid) or 3 (the repository could not be read) or 1 means the pause is **not**
+     applied: do not go on.
+
+### The procedure
+
+1. **Pick `T` and write down the times.** `T` is in UTC, inside the window, and before the damage. Record it with the
+   time the freeze starts, because the changes made between `T` and the freeze are lost too:
+
+```
+T=<restore point, for example 2026-01-01T12:00:00Z>
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+```
+
+   The two branches must go within 6 hours, so compute an expiry 5 hours ahead. On macOS:
+
+```
+EXP=$(date -u -v+5H +%Y-%m-%dT%H:%M:%SZ)
+```
+
+   With GNU `date` use `date -u -d '+5 hours' +%Y-%m-%dT%H:%M:%SZ` instead.
+2. **Freeze writes and deploys.**
+   - **Pause the service.** The manual pause is the `paused` flag of the global settings (ARCHITECTURE §16, "Service
+     pause"). Set it to `true` in the private data repository's global settings and activate that set with the settings
+     refresh of Prerequisites 4, and wait for its success state before going on. The pause is part of the database, so the restore undoes it: step 8 applies
+     it again as its first action, and it takes effect within 60 seconds (the functions re-read the active set that
+     often: `internal/settings/authsource.go`). A cost-ceiling pause is a row in `cost_ceiling_trips`, which a restore also undoes.
+   - **Disable the two schedules by hand** (the airank function has no schedule: the API starts it, and the pause
+     refuses new runs). Terraform sets both rules to `ENABLED`, so this is drift that step 12 reverses:
+
+```
+for p in ingest sitestats; do
+  aws events list-rules --name-prefix "tl-$ENV-$p-" --query 'Rules[].Name' --output text | tr '\t' '\n' | xargs -n1 aws events disable-rule --name
+done
+```
+
+   - **Hold merges to `main`** and push no release tag: every merge deploys `dev` and runs `goose up` on
+     `database_url_direct`, and a release tag deploys `prod`. Wait for any run of the ingest or airank function to end.
+3. **Check there is room for two more branches.** The count must be 8 or fewer (a rollback in step 14 needs one more,
+   so delete anything old first):
+
+```
+neon branches list --project-id "$PROJECT" --output json | jq length
+```
+
+4. **Create the throwaway branch at `T`** with an expiry, and take its direct address into a variable without printing
+   it. The address must be the **direct** one, never the pooler (`-pooler` in the host): the check refuses a pooled
+   address, because the pooler drops the setting that makes a connection read-only.
+
+```
+CREATED=$(neon branches create --project-id "$PROJECT" --name "restore-check-$TS" --parent "$BRANCH@$T" --expires-at "$EXP" --output json)
+TMP_ID=$(jq -r '.branch.id' <<<"$CREATED")
+unset CREATED
+export RESTORE_RESTORED_DATABASE_URL=$(neon connection-string "$TMP_ID" --project-id "$PROJECT" --role-name "$NEON_ROLE" --database-name "$NEON_DATABASE")
+```
+
+   Two things the Neon pages do not settle, so they are confirmed by the dev run: whether branching from a timestamp
+   is available on the Free plan, and the exact `--parent` form for a branch that is not the default. If
+   `--expires-at` is refused (the setting is Early Access and its Free availability is not stated), create the branch
+   without it: the timed deletion in step 13 is the guarantee, not the expiry.
+5. **Check the throwaway against the live database.** The live address is read by its parameter name, never printed:
+
+```
+export RESTORE_CURRENT_DATABASE_URL_PARAMETER=/techlatam/$ENV/database_url_direct
+go run ./cmd/admin restore-check --since "$T"
+```
+
+   The output has the schema version of each side, one line per table with both row counts, the newest value of each
+   timestamp or date column in UTC, and the block "changes after T (re-apply before resuming)". It never prints an
+   address, an id or a row value. **The counts in that block are read from the live branch here** (before the
+   promotion); step 9 reads them again from the backup branch (after it). The exit code is the verdict:
+
+   | Exit | Meaning | Next step |
+   |---|---|---|
+   | 0 | Same schema version and tables. Fewer rows and older timestamps on the restored side are expected. | Go on if the restored side looks right. |
+   | 3 | Schema versions differ (both are named). | If the restored one is older than the code, promote anyway and migrate it in step 8, then run the check again. If it is newer, stop: pick another `T`. |
+   | 4 | A table exists on one side only (it is named). | The restored side lacks a migration's table: same as 3. Anything else: stop and look at the migration history. |
+   | 1 | A database could not be read. The message names the variable and, when the server gave one, an SQLSTATE code. | Check the variable, the parameter name and the key. |
+   | 64 | Usage: both or neither address source, an invalid `--since`, or a pooled address. | Fix the variables. |
+
+   **To discard:** delete the throwaway (`neon branches delete "$TMP_ID" --project-id "$PROJECT"`), then do steps 12 and
+   13 and stop. Nothing changed on the live database.
+6. **Take the address of the env branch** (it does not change when the branch is restored) for the re-apply steps,
+   again without printing it. The address of the backup branch is taken in step 8, after the promotion:
+
+```
+NEW_URL=$(neon connection-string "$BRANCH" --project-id "$PROJECT" --role-name "$NEON_ROLE" --database-name "$NEON_DATABASE")
+```
+
+7. **Decide.** Read the counts. If the changes after `T` are more than step 9 can re-apply, discard (step 5).
+8. **Promote: restore the env branch in place to `T`.** Neon keeps the old state as `<env-branch>_old_<ts>` and the
+   branch keeps its address:
+
+```
+neon branches restore "$BRANCH" "^self@$T" --project-id "$PROJECT" --preserve-under-name "${BRANCH}_old_$TS" --output json
+neon branches set-expiration "${BRANCH}_old_$TS" --project-id "$PROJECT" --expires-at "$EXP"
+OLD_URL=$(neon connection-string "${BRANCH}_old_$TS" --project-id "$PROJECT" --role-name "$NEON_ROLE" --database-name "$NEON_DATABASE")
+```
+
+   If the backup branch has no compute endpoint, `neon connection-string` fails: add one with
+   `neon branches add-compute "${BRANCH}_old_$TS" --project-id "$PROJECT"` (unverified here; the dev run confirms it).
+   If the expiry is refused, step 13 is the guarantee.
+
+   **Now, before anything else, put the pause back.** The restore brought back the settings set that was active at `T`,
+   which is unpaused, so until the next command runs the service answers on restored data: withdrawn consents count
+   again, revoked tokens work again and bans are undone.
+   - **If the restored schema is older than the code** (exit 3 or 4 in step 5), migrate the restored branch first, the
+     way the deploy does, with the direct address, because the next command writes to it:
+
+```
+go tool goose -dir internal/store/migrations postgres "$NEW_URL" up
+```
+
+   - **Re-activate the settings with the pause on:** do the settings refresh of Prerequisites 4 (the admin site's
+     refresh, or the CLI if the admin's second factor was reset after `T`). It re-reads the data repository, where
+     `paused: true` is still set from step 2, and activates it (`internal/settings/refresh.go`). **Do not go on until
+     it reports success** (HTTP 200 with `activated` or `unchanged`, or exit 0 with that word) **and the admin Overview
+     shows the service paused.** The pause takes effect within 60 seconds, as the functions re-read the active set
+     that often (`internal/settings/authsource.go`).
+
+   Then run the check again with the backup branch as the current side, **always, not only after a migration**, so the
+   counts you act on come from the backup branch and the schema versions are compared once more:
+
+```
+export RESTORE_CURRENT_DATABASE_URL=$OLD_URL
+export RESTORE_RESTORED_DATABASE_URL=$NEW_URL
+unset RESTORE_CURRENT_DATABASE_URL_PARAMETER
+go run ./cmd/admin restore-check --since "$T"
+```
+
+   It must exit 0 now. (`T` in `$T`-based commands below is the same value.)
+9. **Re-apply what the restore undid** (before the service resumes; maintainer, 2026-12-25: counts, never ids, and by
+   hand; an automated replay is a follow-up mission). Use the counts of the last check, taken from the backup branch.
+   Ids move from one `psql` session to the other through a pipe and are never shown. A kind with a count of 0 needs no
+   step. Do the steps in this order, because later ones rely on earlier ones. Every `psql` below stops at its first
+     error (`ON_ERROR_STOP`), and the shell stops a pipeline when either side fails (`pipefail`), so a failed copy is
+     seen, not silently dropped. If one fails, do not repeat it on top (the copies would collide with the rows already
+     there): restore the env branch again (step 8, then the check) and redo step 9 from the start.
+
+```
+set -o pipefail
+```
+
+   - **Settings and the pause** were already re-applied at the start of step 8. Only one thing is left: if the month's
+     cost-ceiling trip (`cost_ceiling_trips`) was written after `T`, it is gone. Look at the admin Overview, and if the
+     spend is at the ceiling, keep the manual pause on.
+   - **A copy function** that takes the rows of one table written after `T` from the backup branch into the promoted
+     one (same schema version on both, so the column order matches). The `WHERE` keeps only rows of accounts that
+     already existed at `T`, so no row names a user the promoted branch does not have:
+
+```
+copy_since() { psql "$OLD_URL" -v ON_ERROR_STOP=1 -q -c "\copy (SELECT * FROM $1 WHERE $2) TO STDOUT" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -c "\copy $1 FROM STDIN"; }
+```
+
+   - **AI usage, admin audit, consent receipts** (`ai_usage`, `admin_audit`, `consent_receipts`): copy the rows
+     written after `T`. These are append-only records (`internal/usage/usage.go`, the audit writers, and
+     `internal/account/receipts.go`, whose receipts carry a keyed hash that SQL cannot recompute, so they are copied,
+     never rebuilt):
+
+```
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -q -c "\copy (SELECT id, CASE WHEN user_id IN (SELECT id FROM users WHERE created_at <= '$T') THEN user_id END, purpose, model, input_tokens, output_tokens, cost_usd, created_at, subject_key, CASE WHEN ai_ranking_id IN (SELECT id FROM ai_rankings WHERE created_at <= '$T') THEN ai_ranking_id END, succeeded FROM ai_usage WHERE created_at > '$T') TO STDOUT" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -c "\copy ai_usage (id, user_id, purpose, model, input_tokens, output_tokens, cost_usd, created_at, subject_key, ai_ranking_id, succeeded) FROM STDIN"
+copy_since admin_audit "created_at > '$T' AND (admin_user_id IS NULL OR admin_user_id IN (SELECT id FROM users WHERE created_at <= '$T'))"
+copy_since consent_receipts "kept_at > '$T'"
+copy_since deleted_subjects "deleted_at > '$T'"
+```
+
+     `ai_usage` is the spend ledger, so **every** row after `T` is copied, with an explicit column list. A row whose
+     user is not on the promoted branch (an account created after `T`) gets `user_id` NULL, and one whose AI ranking is
+     not on it (a ranking made after `T`) gets `ai_ranking_id` NULL: that is the schema's own `ON DELETE SET NULL` rule
+     (`00025_ai_run.sql`), and without it the copy would fail on the foreign key at the first AI run after `T`. Rows of
+     accounts deleted after `T` already have a NULL `user_id` in the backup branch. The last line of the block copies the tombstones of the accounts deleted after `T` (`internal/account/delete.go`
+     `InsertDeletedSubject`), so an old sign-in token cannot re-create them. The count of the check is a lower bound:
+     tombstones are purged once older than the ID-token lifetime.
+   - **Accounts deleted after `T`** (`internal/account/delete.go`: `deleteRows` deletes the user and every row that
+     cascades from it, then `DeleteIdentity` removes the Cognito user). The restore brings the user rows back, but their
+     Cognito users are gone, so the person's next sign-in would hit `ErrAccountConflict`
+     (`internal/auth/accounts.go`, `emailClash`). Delete the restored rows again, the same delete the service ran
+     (`DeleteUser`, `14_account_rights.sql`): the users that the promoted branch has and the backup branch does not:
+
+```
+LC_ALL=C comm -23 <(psql "$NEW_URL" -v ON_ERROR_STOP=1 -Atc 'SELECT id FROM users ORDER BY id') <(psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc 'SELECT id FROM users ORDER BY id') | sed "s/.*/DELETE FROM users WHERE id = '&';/" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+```
+
+     An admin's row cannot be deleted while `admin_audit` rows name it (`ON DELETE RESTRICT`); admins are never
+     deleted by the service either.
+   - **Consent withdrawals** (`internal/airun/rank/consent.go` `withdraw`: inserts the `granted = false` row and runs
+     `DeleteCVContents`; `internal/airun/tailor/state.go` `withdraw`: inserts it and runs `DeleteTailorings`;
+     `internal/cvstats/consent.go` `Withdraw`: inserts the row only). Copy the consent rows written after `T`, then
+     redo the deletes for the people whose latest row of that purpose is a withdrawal after `T`:
+
+```
+copy_since consents "created_at > '$T' AND user_id IN (SELECT id FROM users WHERE created_at <= '$T')"
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT format('DELETE FROM cv_contents WHERE user_id = %L;', user_id) FROM consents c WHERE NOT granted AND purpose = 'ai_run' AND created_at > '$T' AND created_at = (SELECT max(created_at) FROM consents WHERE user_id = c.user_id AND purpose = c.purpose)" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT format('DELETE FROM tailorings WHERE user_id = %L;', user_id) FROM consents c WHERE NOT granted AND purpose = 'tailoring' AND created_at > '$T' AND created_at = (SELECT max(created_at) FROM consents WHERE user_id = c.user_id AND purpose = c.purpose)" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+```
+
+   - **Admin resets.** This step runs after the consent copy above, so it also deletes consents the account gave after
+     its reset (the copy brought them back, the reset removes every consent of the account). That fails safe: the
+     person is asked for consent again. (`internal/account/reset.go` `Reset`: `DeleteAddedJobsForUser`, then `ResetUserData`, which also
+     deletes the account's consents and tokens, then an audit row, which step "AI usage, admin audit" already
+     copied). Run the same two statements for each reset account (the ids are in the backup branch's audit rows). The
+     statements are read from the repository so they cannot drift from the code:
+
+```
+RDIR=$(mktemp -d)
+sed -n '/name: DeleteAddedJobsForUser/,/;$/p' internal/store/queries/21_added_jobs.sql | sed '1d; s/\$1/:'"'"'uid'"'"'/' > "$RDIR/added.sql"
+sed -n '/name: ResetUserData/,/;$/p' internal/store/queries/24_account_reset.sql | sed '1d; s/@id/:'"'"'uid'"'"'/g' > "$RDIR/data.sql"
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT target_id FROM admin_audit WHERE action = 'user.reset' AND created_at > '$T'" | while read -r uid; do psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null -v uid="$uid" -f "$RDIR/added.sql" -f "$RDIR/data.sql"; done
+rm -r "$RDIR"
+```
+
+   - **Bans** (`internal/account/ban.go` `banInTx`: `BanUser` sets `status_before_ban`, `status = 'banned'` and
+     `banned_at`; `RevokeAllTokensForUser` revokes every token; an audit row, already copied). The identity provider
+     sign-out (`signOut`) is application logic that SQL cannot reach: it is not redone. The ban holds without it,
+     because the status check refuses every request of a banned account, and the person's session ends when their
+     sign-in token expires. Redo the two statements:
+
+```
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT id FROM users WHERE banned_at > '$T' AND created_at <= '$T'" | sed "s/.*/UPDATE users SET status_before_ban = status, status = 'banned', banned_at = now() WHERE id = '&' AND status NOT IN ('banned', 'deleted'); UPDATE api_tokens SET revoked_at = now() WHERE user_id = '&' AND revoked_at IS NULL;/" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+```
+
+   - **Unbans after `T`** are neither counted by the check nor re-applied: the restore leaves the account banned if it was
+     banned at `T`, and `BanUser`'s reverse (`UnbanUser`, `23_user_ban.sql`) is not redone. That fails safe (the person
+     stays banned until an admin lifts it again on the Users page).
+   - **OAuth refresh rotations** (`15_oauth.sql` `RotateOAuthRefresh` replaces `hash`, `expires_at`,
+     `previous_refresh_hash`, `refresh_hash` and `refresh_expires_at`). A rotation keeps no timestamp and does not touch
+     `last_used_at`, so no column counts rotations exactly: the check counts the OAuth connections used after `T` as a
+     rough guide, which can be higher or lower than the real number (a connection that rotated without being used
+     since is missed). Copy those five columns from the backup branch for the connections used after `T`; the values
+     are hashes, never the tokens, and are not displayed. A client that is not
+     copied back presents a refresh token the promoted branch does not know and has to connect again:
+
+```
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT format('UPDATE api_tokens SET hash = %L, expires_at = %L, previous_refresh_hash = %L, refresh_hash = %L, refresh_expires_at = %L WHERE id = %L;', hash, expires_at, previous_refresh_hash, refresh_hash, refresh_expires_at, id) FROM api_tokens WHERE client_id IS NOT NULL AND last_used_at > '$T' AND created_at <= '$T'" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+```
+
+   - **Token revocations** (`RevokeToken` in `13_tokens_and_status.sql`, `RevokeTokenByID` in `15_oauth.sql`: set
+     `revoked_at`). Revoke again the tokens revoked after `T` that still exist:
+
+```
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT id FROM api_tokens WHERE revoked_at > '$T' AND created_at <= '$T'" | sed "s/.*/UPDATE api_tokens SET revoked_at = now() WHERE id = '&' AND revoked_at IS NULL;/" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+```
+
+   - **Accounts created after `T`** cannot be re-applied: the profile, saved jobs and settings are lost. Their sign-in
+     identity survives, so at the next sign-in the service finds no account for that subject and creates a fresh,
+     empty one (`internal/auth/accounts.go`). No notice is sent. Say so if the person writes in.
+   - **What SQL cannot redo** is only the identity provider sign-out of a ban (above); nothing else is skipped. Run
+     `restore-check --since "$T"` once more, with the same two addresses: the "changes after T" counts now describe the
+     backup branch and do not change; compare the row counts of `users` and the tables you copied.
+10. **Record the restore** in `admin_audit` (actor `cli:<your OS user>`, action `database.restore`, no personal data), on
+    the promoted database, through its direct parameter:
+
+```
+unset RESTORE_CURRENT_DATABASE_URL RESTORE_RESTORED_DATABASE_URL DATABASE_URL
+export DATABASE_URL_PARAMETER=/techlatam/$ENV/database_url_direct
+go run ./cmd/admin record-restore --env "$ENV" --at "$T"
+```
+
+    Exit 0 and the word `recorded` mean the row is written; 64 means a flag is wrong (`--env` is `dev` or `prod`, `--at` is
+    RFC 3339 and not in the future) and nothing was written.
+11. **Reconnect every function** that reads the database, so no stale connection survives: api, mcp, ingest, sitestats
+    and airank. The address did not change, so this is a cold start, not a settings change. The loop adds a marker
+    variable, waits, removes it and waits again, which leaves each function's configuration as Terraform has it:
+
+```
+for fn in api mcp ingest sitestats airank; do
+  name="tl-$ENV-$fn"
+  vars=$(aws lambda get-function-configuration --function-name "$name" --query 'Environment.Variables' --output json)
+  aws lambda update-function-configuration --function-name "$name" --environment "$(jq -c --arg ts "$TS" '{Variables: (. + {RESTORE_RECONNECT: $ts})}' <<<"$vars")" --query LastUpdateStatus --output text
+  aws lambda wait function-updated-v2 --function-name "$name"
+  aws lambda update-function-configuration --function-name "$name" --environment "$(jq -c '{Variables: .}' <<<"$vars")" --query LastUpdateStatus --output text
+  aws lambda wait function-updated-v2 --function-name "$name"
+done
+```
+
+    Then make one request to each of `/healthz` and a signed-in page of the website, and check both answer 200.
+12. **Unfreeze, in this order.**
+    - `terraform plan` for the environment (in another shell, with Terraform's own `NEON_API_KEY`). It must show **no
+      changes**, apart from the two schedule rules that step 2 disabled (each one in-place update to `ENABLED`) and
+      nothing else. Any other line means stop.
+    - Re-enable the schedules (the names are in the loop of step 2):
+
+```
+for p in ingest sitestats; do
+  aws events list-rules --name-prefix "tl-$ENV-$p-" --query 'Rules[].Name' --output text | tr '\t' '\n' | xargs -n1 aws events enable-rule --name
+done
+```
+
+    - Run `terraform plan` again: **no changes.**
+    - Lift the pause: set `paused: false` in the data repository, do the settings refresh of Prerequisites 4 and wait
+      for its success state (the Overview shows the service not paused), then allow merges and release tags again. Ingest the jobs collected after `T` by waiting for the next scheduled run or
+      starting one from the admin Sources page.
+13. **Cleanup, timed and required.** Delete the throwaway branch at once, and the backup branch as soon as you decide not
+    to roll back. **Both go within 6 hours of their creation in every case:** the privacy policy promises that backups
+    expire within 6 hours. The procedure is not finished while either exists.
+
+```
+neon branches delete "$TMP_ID" --project-id "$PROJECT"
+neon branches delete "${BRANCH}_old_$TS" --project-id "$PROJECT"
+neon branches list --project-id "$PROJECT" --output json | jq -r '(.branches // .)[].name' | grep -e "restore-check-$TS" -e "_old_$TS" || echo "both branches are gone"
+```
+
+    The last line must print `both branches are gone`. Then `unset NEON_API_KEY NEW_URL OLD_URL RESTORE_RESTORED_DATABASE_URL`
+    and delete the project-scoped key in the Neon console if you will not restore again soon.
+14. **Rollback** (only while the backup branch exists, so within about 5 hours). Restore the env branch from the backup,
+    keeping the state you are leaving as one more backup branch, then repeat steps 10 to 13 (record with `--at` set to
+    the same `T`, and delete the extra branch in step 13 as well):
+
+```
+neon branches restore "$BRANCH" "${BRANCH}_old_$TS" --project-id "$PROJECT" --preserve-under-name "${BRANCH}_rollback_$TS" --output json
+```
+
+15. **What is lost, in short:** every write after `T`. After step 9 what remains lost is the accounts created after `T`
+    and everything they did, the profile and saved-job changes of everyone else, jobs collected after `T` (until the next
+    ingest), the identity provider sign-out of the bans, and the `admin_audit` rows written after `T` by an admin whose
+    account was created after `T` (step 9 copies the other audit rows; it cannot null the admin id of these, because the
+    table's `admin_audit_has_actor` check needs an admin id or an actor, so they are left for the automated-replay
+    follow-up mission). Write it in the incident note for the maintainer's records
+    (a private place, never this repository).
+
 ## Undo
 
 | Step | How to undo |

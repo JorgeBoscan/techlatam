@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"os"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -40,4 +42,37 @@ func connect(ctx context.Context, keys ...string) (cfg *config.Config, pool *pgx
 		return nil, nil, nil, exitFailed
 	}
 	return cfg, pool, closePool, exitOK
+}
+
+// namedAddress returns a database address that exactly one of two names gives: urlKey (the address itself) or paramKey
+// (the name of a parameter store entry holding it). It is connect's rule for two addresses at once, with the same
+// checks (config.SetDatabaseURL). A non-zero code is the exit code after the message has been printed; no message
+// carries the address, the parameter's value or the reader's error. usedKey is the name that supplied the address.
+func namedAddress(ctx context.Context, urlKey, paramKey string) (address, usedKey string, code int) {
+	raw, param := strings.TrimSpace(os.Getenv(urlKey)), strings.TrimSpace(os.Getenv(paramKey))
+	if (raw == "") == (param == "") {
+		say(stderr, "admin: set exactly one of %s or %s", urlKey, paramKey)
+		return "", "", exitUsageError
+	}
+
+	used := urlKey
+	if param != "" {
+		used = paramKey
+
+		value, err := readParameter(ctx, param)
+		if err != nil {
+			say(stderr, "admin: the address could not be read from the parameter store (%s)", used)
+			return "", used, exitFailed
+		}
+
+		raw = value
+	}
+
+	var cfg config.Config
+	if err := cfg.SetDatabaseURL(raw); err != nil {
+		say(stderr, "admin: the address in %s is not valid", used)
+		return "", used, exitFailed
+	}
+
+	return cfg.DatabaseURL, used, exitOK
 }
