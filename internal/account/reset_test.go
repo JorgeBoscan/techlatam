@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
+	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
 // resetTables and keptTables are the two lists a table with a foreign key to users must be in (research R3). A new
@@ -298,5 +299,29 @@ func TestReset_IsPromptWithAThousandTrackedJobs(t *testing.T) {
 
 	if n := b.countWhere(t, userFK{Table: "user_jobs", Column: "user_id"}, u.id); n != 0 {
 		t.Fatalf("%d tracked jobs left", n)
+	}
+}
+
+// ResetData is the reset's two statements on their own (the restore replay redoes a reset with it): the account's data
+// goes, the account and the audit trail stay, and nothing is written (no receipt, no audit row).
+func TestResetData_DeletesTheDataAndKeepsTheAccount(t *testing.T) {
+	b := newBanRig(t)
+	u := b.seeded(t, "active")
+	row, auditBefore, before := b.userRow(t, u.id), b.auditAbout(t, u.id), b.rowCounts(t, u.id)
+
+	if err := ResetData(context.Background(), store.New(b.pool), toPG(u.id)); err != nil {
+		t.Fatal(err)
+	}
+
+	after := b.rowCounts(t, u.id)
+
+	for _, table := range resetTables {
+		if key := table + ".user_id"; before[key] == 0 || after[key] != 0 {
+			t.Errorf("%s: %d rows before, %d after; want some, then none", key, before[key], after[key])
+		}
+	}
+
+	if b.userRow(t, u.id) != row || b.auditAbout(t, u.id) != auditBefore {
+		t.Errorf("ResetData changed the account row or wrote an audit row")
 	}
 }

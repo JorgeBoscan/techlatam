@@ -15,9 +15,9 @@ import (
 	"github.com/JorgeBoscan/techlatam/internal/store"
 )
 
-// createLockKey names the advisory lock that serialises account creation, so
+// CreateLockKey names the advisory lock that serialises account creation, so
 // the cap count and the insert see the same world. Returning users never take it.
-const createLockKey int64 = 0x7465636c6174616d // arbitrary; unique to this lock
+const CreateLockKey int64 = 0x7465636c6174616d // arbitrary; unique to this lock
 
 // DefaultTombstoneTTLMinutes is the sign-in token lifetime assumed when WithTombstoneTTL is not used; it is the
 // default of ID_TOKEN_TTL_MINUTES.
@@ -135,7 +135,7 @@ func (a *Accounts) create(ctx context.Context, c Claims) (store.User, error) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }() // no-op after Commit
 
-	if _, lockErr := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", createLockKey); lockErr != nil {
+	if _, lockErr := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", CreateLockKey); lockErr != nil {
 		return store.User{}, fmt.Errorf("lock: %w", lockErr)
 	}
 

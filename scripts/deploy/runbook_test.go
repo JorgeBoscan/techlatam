@@ -703,3 +703,177 @@ func TestRunbookRestoreStatesWhatItPromises(t *testing.T) {
 		}
 	}
 }
+
+// ---- restore step 9 and its fallback (v1-72).
+
+// restoreStep9 is step 9 of the restore procedure, up to step 10, as written (line breaks kept).
+func restoreStep9(t testing.TB) string {
+	t.Helper()
+	section := restoreSection(t)
+	start := strings.Index(section, "\n9. **Re-apply")
+	end := strings.Index(section, "\n10. **Record")
+	if start < 0 || end < start {
+		t.Fatal("the restore section has no step 9 \"Re-apply\" followed by step 10 \"Record\"")
+	}
+	return section[start:end]
+}
+
+func TestRunbookRestoreStep9UsesTheReplayCommand(t *testing.T) {
+	step := restoreStep9(t)
+	flat := strings.Join(strings.Fields(step), " ")
+	dry := strings.Index(step, `go run ./cmd/admin restore-replay --since "$T"`)
+	apply := strings.Index(step, "--apply --expect")
+	if dry < 0 || apply < 0 || dry > apply {
+		t.Errorf("step 9 must run the dry run (%d) before the apply with --expect (%d)", dry, apply)
+	}
+	for _, want := range []string{
+		"RESTORE_CURRENT_DATABASE_URL=$OLD_URL", "RESTORE_RESTORED_DATABASE_URL=$NEW_URL",
+		"every count is 0", "Fallback (only if the command cannot run)",
+		"do not cover", "own pauses", "second factors", "AI grant revocations",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("step 9 does not say %q", want)
+		}
+	}
+	if strings.Contains(flat, "follow-up mission") {
+		t.Error("step 9 still calls the automated replay a follow-up mission")
+	}
+	if strings.Contains(restoreSection(t), "automated-replay") {
+		t.Error("step 15 still leaves the audit rows of post-T admins to a follow-up mission")
+	}
+}
+
+// Every refusal of the command has its row, and only the refusals that need a new restore say so (finding I1).
+func TestRunbookRestoreStep9ExitCodeTable(t *testing.T) {
+	rows := map[string]string{}
+	for _, line := range strings.Split(restoreStep9(t), "\n") {
+		if m := regexp.MustCompile(`^\s*\| (\d+) \|`).FindStringSubmatch(line); m != nil {
+			rows[m[1]] = line
+		}
+	}
+	for _, code := range []string{"0", "1", "3", "5", "6", "7", "8", "9", "10", "11", "64"} {
+		if rows[code] == "" {
+			t.Errorf("step 9 has no row for exit %s", code)
+		}
+	}
+	for _, code := range []string{"3", "5", "6", "7", "8", "10", "11", "64"} {
+		if strings.Contains(rows[code], "restore again") {
+			t.Errorf("exit %s does not need a new restore, but its row says so: %q", code, rows[code])
+		}
+	}
+	for code, want := range map[string]string{"1": "23505", "9": "restore again", "5": "later than the restore point"} {
+		if !strings.Contains(rows[code], want) {
+			t.Errorf("the row of exit %s does not say %q", code, want)
+		}
+	}
+}
+
+func TestRunbookRestoreStep9WarnsAboutWhatTheCommandCannotDo(t *testing.T) {
+	flat := strings.Join(strings.Fields(restoreStep9(t)), " ")
+	for _, want := range []string{
+		"has to connect again", // an OAuth client rotated on the restored side after the promotion
+		"2 minutes",            // the swap guard is blind inside the margin
+		"[ \"$OLD_URL\" =",     // the way to check the addresses without printing them
+		"resume",               // an owner's resume after T is not redone
+		"Unbans",               // and neither are unbans
+		"collides",             // a sign-up after the promotion that collides with a minimal row
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("step 9 does not say %q", want)
+		}
+	}
+}
+
+// The two fixes of the manual fallback (FR-017): any withdrawal after T, and only accounts that existed at T.
+func TestRunbookRestoreFallbackFixes(t *testing.T) {
+	section := restoreSection(t)
+	if strings.Contains(section, "max(created_at)") {
+		t.Error("the fallback withdrawal still deletes only when the withdrawal is the latest consent row")
+	}
+	if !strings.Contains(section, "SELECT id FROM users WHERE created_at <= '$T' ORDER BY id\") <(psql \"$OLD_URL\"") {
+		t.Error("the fallback account deletion is not limited to accounts that existed at T")
+	}
+}
+
+// A second restore must keep OLD_URL on the first backup branch (review of WP02, round 1): the new current state holds
+// none of the writes after T, so a backup taken from it would pass every guard and replay almost nothing.
+func TestRunbookRestoreAgainKeepsTheFirstBackup(t *testing.T) {
+	for name, text := range map[string]string{
+		"the exit 1 row":    runbookRow(t, "1"),
+		"the exit 9 row":    runbookRow(t, "9"),
+		"the fallback note": fallbackNote(t),
+	} {
+		flat := strings.Join(strings.Fields(text), " ")
+		for _, want := range []string{"${BRANCH}_redo_$TS", "${BRANCH}_old_$TS", "never delete the first backup"} {
+			if !strings.Contains(flat, want) {
+				t.Errorf("%s does not say %q", name, want)
+			}
+		}
+		if !strings.Contains(flat, "never take it again") {
+			t.Errorf("%s does not forbid taking OLD_URL again from the new branch", name)
+		}
+	}
+	step13 := restoreSection(t)
+	step13 = step13[strings.Index(step13, "\n13. **Cleanup"):strings.Index(step13, "\n14. **Rollback")]
+	if !strings.Contains(step13, `"${BRANCH}_redo_$TS"`) || !strings.Contains(step13, `-e "_redo_$TS"`) {
+		t.Error("step 13 does not delete the extra _redo_ branch and check it is gone")
+	}
+}
+
+func TestRunbookRestoreStep9NamesTheBlindSpotOfTheSwapGuard(t *testing.T) {
+	flat := strings.Join(strings.Fields(restoreStep9(t)), " ")
+	want := "last write and the promoted branch's first write are under 2 minutes apart"
+	if !strings.Contains(flat, want) {
+		t.Errorf("step 9 does not say %q", want)
+	}
+}
+
+func runbookRow(t testing.TB, code string) string {
+	t.Helper()
+	for _, line := range strings.Split(restoreStep9(t), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "| "+code+" |") {
+			return line
+		}
+	}
+	t.Fatalf("no row for exit %s", code)
+	return ""
+}
+
+// fallbackNote is the paragraph of the fallback that says what to do when a manual statement fails.
+func fallbackNote(t testing.TB) string {
+	t.Helper()
+	step := restoreStep9(t)
+	start := strings.Index(step, "**Fallback (only if the command cannot run).**")
+	end := strings.Index(step, "set -o pipefail")
+	if start < 0 || end < start {
+		t.Fatal("step 9 has no fallback paragraph before its pipefail line")
+	}
+	return step[start:end]
+}
+
+// Follow-up batch (reviewer, after the merge of main): the throwaway goes before a second restore (the project allows
+// 10 branches), step 13 also deletes the rollback branch of step 14, and a second restore's `^self@T` is unverified.
+func TestRunbookRestoreAgainFollowUps(t *testing.T) {
+	section := restoreSection(t)
+	from := strings.Index(section, "**Restoring again**")
+	again := section[from:strings.Index(section, "**Two things the command does")]
+	del := strings.Index(again, `neon branches delete "$TMP_ID" --project-id "$PROJECT"`)
+	restore := strings.Index(again, "neon branches restore")
+	if del < 0 || restore < 0 || del > restore {
+		t.Errorf("\"Restoring again\" must delete the throwaway (%d) before the second restore (%d)", del, restore)
+	}
+	flat := strings.Join(strings.Fields(again), " ")
+	for _, want := range []string{"dev run confirms", "^self@$T", "already restored once", "10 branches"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("\"Restoring again\" does not say %q", want)
+		}
+	}
+	step13 := section[strings.Index(section, "\n13. **Cleanup"):strings.Index(section, "\n14. **Rollback")]
+	for _, want := range []string{
+		`neon branches delete "${BRANCH}_rollback_$TS" --project-id "$PROJECT"`, `-e "_rollback_$TS"`, "rollback",
+	} {
+		if !strings.Contains(step13, want) {
+			t.Errorf("step 13 does not have %q", want)
+		}
+	}
+}

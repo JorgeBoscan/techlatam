@@ -1,8 +1,11 @@
 // Command admin is the maintainer CLI. Its commands are load-data (validate a
 // local folder as a settings set and activate it), refresh-config (fetch the
 // configured private data repo and activate it), skipped (list skipped
-// jobs) and spend-history (the stored month-to-date AWS and AI spend, one line
-// a month, read-only). It connects to the database directly with no sign-in: whoever can run
+// jobs), spend-history (the stored month-to-date AWS and AI spend, one line
+// a month, read-only) and the database restore commands restore-check,
+// record-restore and restore-replay (infra/RUNBOOK.md "Restore the database";
+// restore-replay re-applies, from the backup branch, what a restore undid). It
+// connects to the database directly with no sign-in: whoever can run
 // it has admin rights, so it is for the maintainer's machine and the deploy
 // pipeline only. The two settings commands record an audit entry with the
 // operating-system user as actor (docs/ARCHITECTURE.md §16 roles and admin
@@ -24,7 +27,7 @@ import (
 
 // Exit codes shared by every command. 64 is a usage error (sysexits EX_USAGE). 3 and 4 are restore-check's verdicts
 // (infra/RUNBOOK.md "Restore the database"): the two databases are at different schema versions, or have different
-// tables.
+// tables. restore-replay reuses 3 and adds 5 to 11 of its own (restorereplay.go).
 const (
 	exitOK            = 0
 	exitFailed        = 1

@@ -746,7 +746,7 @@ has no alarms (`infra/COSTS.md`). Migrations run first, as in any release.
 ## Restore the database (dev and prod)
 
 Use this when data on `dev` or `prod` is lost or corrupted and a good point in time `T` is still inside Neon's history.
-The procedure uses the `neon` CLI and the two `admin` commands `restore-check` and `record-restore`. Every step costs
+The procedure uses the `neon` CLI and the three `admin` commands `restore-check`, `restore-replay` and `record-restore`. Every step costs
 US$0. **Prod restores are untested:** only a dev restore is planned (maintainer, 2026-12-25), so treat every prod step
 as unverified and have the dev run's notes beside you.
 
@@ -965,13 +965,103 @@ go run ./cmd/admin restore-check --since "$T"
 ```
 
    It must exit 0 now. (`T` in `$T`-based commands below is the same value.)
-9. **Re-apply what the restore undid** (before the service resumes; maintainer, 2026-12-25: counts, never ids, and by
-   hand; an automated replay is a follow-up mission). Use the counts of the last check, taken from the backup branch.
-   Ids move from one `psql` session to the other through a pipe and are never shown. A kind with a count of 0 needs no
-   step. Do the steps in this order, because later ones rely on earlier ones. Every `psql` below stops at its first
-     error (`ON_ERROR_STOP`), and the shell stops a pipeline when either side fails (`pipefail`), so a failed copy is
-     seen, not silently dropped. If one fails, do not repeat it on top (the copies would collide with the rows already
-     there): restore the env branch again (step 8, then the check) and redo step 9 from the start.
+9. **Re-apply what the restore undid** (before the service resumes; maintainer, 2026-12-25: counts, never ids). The
+   command `restore-replay` reads the backup branch (`OLD_URL`) and the promoted branch (`NEW_URL`), refuses unless its
+   guards prove they are the right pair at the right `T`, prints one count per kind, and with `--apply` re-applies the
+   changes in one transaction on the promoted branch. It never prints an address, an id, an email, a hash or a row
+   value, and it makes no call to the identity provider (that is not restored). It costs US$0.
+   - **Check the two addresses are not swapped, without printing them.** The command refuses swapped addresses (exit 8),
+     but it cannot see a swap when the backup's last write and the promoted branch's first write are under 2 minutes
+     apart, as happens when steps 2 to 8 took under 2 minutes. Compare each variable with a fresh address of the right
+     branch; both must print `0`:
+
+```
+[ "$OLD_URL" = "$(neon connection-string "${BRANCH}_old_$TS" --project-id "$PROJECT" --role-name "$NEON_ROLE" --database-name "$NEON_DATABASE")" ]
+OLD_CHECK=$?
+[ "$NEW_URL" = "$(neon connection-string "$BRANCH" --project-id "$PROJECT" --role-name "$NEON_ROLE" --database-name "$NEON_DATABASE")" ]
+NEW_CHECK=$?
+echo "backup address: $OLD_CHECK, promoted address: $NEW_CHECK"
+```
+
+   - **Dry run.** The same two variables as step 8's check, and the same `T`. It writes nothing to either database:
+
+```
+export RESTORE_CURRENT_DATABASE_URL=$OLD_URL
+export RESTORE_RESTORED_DATABASE_URL=$NEW_URL
+unset RESTORE_CURRENT_DATABASE_URL_PARAMETER
+go run ./cmd/admin restore-replay --since "$T"
+```
+
+     The output is one line per kind with its count (deletions, resets, account rows, consents, AI usage, admin audit,
+     consent receipts, tombstones, withdrawal effects, bans, pauses, token revocations, OAuth rotations, overrides,
+     second factors, AI grant revocations) and a last line `to apply: ... --expect <kind=count,...>`. Read the counts as
+     you did in step 7; a count you cannot explain is a reason to stop.
+   - **Apply.** The promoted branch's active settings must still be paused (step 8). Pass the string printed after
+     `--expect`, exactly; the command recomputes the counts inside its transaction and refuses when they differ.
+     While it runs it holds the account-creation lock, so a sign-up waits for it:
+
+```
+go run ./cmd/admin restore-replay --since "$T" --apply --expect "<the kind=count,... string the dry run printed>"
+```
+
+     Exit 0 and the word `applied` mean every change was written, or none was. Run the dry run once more and confirm
+     it says `already applied` and **every count is 0**; if one is not, stop and do not apply again.
+   - **Exit codes.** Every refusal writes nothing. Only the rows that say "restore again" need a new restore: the
+     others are fixed where they stand and the dry run is run again.
+
+     | Exit | Meaning | Next step |
+     |---|---|---|
+     | 0 | A dry run, an apply that finished, or `already applied` for this `T`. | Go on to the check below, then step 10. |
+     | 1 | A database could not be read (the message names the variable and an SQLSTATE), or the apply failed and was rolled back (it names the step and the SQLSTATE only). | A read: check the variable and the key, and run again. A failed apply wrote nothing. **SQLSTATE 23505:** a minimal account row of the replay collides on email or sign-in subject with an account that signed up after the promotion, so the whole apply rolled back; the way out is to restore again as in "Restoring again" (a different preserve name, `${BRANCH}_redo_$TS`; `OLD_URL` stays on the first backup `${BRANCH}_old_$TS`, never take it again from the new branch, never delete the first backup), and redo step 9 sooner after the promotion. Any other SQLSTATE: report it; use the fallback below only if it is not understood. |
+     | 3 | A schema version is not the newest this command knows (the message names the side). | Restored side behind: migrate it as step 8 says, then run the dry run again. Current side: the checkout is older or newer than the deployed code: check out the deployed version. |
+     | 5 | The audit or AI usage records written before `T` differ between the two databases or there are none (wrong pair or wrong `T`), or `T` is later than the restore point (accounts or consent records dated before `T` are on the backup branch only). | Use the `T` of step 8 exactly, and check the two addresses (above). |
+     | 6 | The current database holds no audit record after `T`: it is not the backup branch. | `OLD_URL` must be the `_old_` branch of step 8: take it again. |
+     | 7 | Records after `T` exist on both databases: `T` is earlier than the restore point. | Use the `T` of step 8 exactly. |
+     | 8 | The restored database holds audit rows older than the backup's newest: the two addresses are swapped. | Swap `OLD_URL` and `NEW_URL`. |
+     | 9 | A replay for another `T` was already applied to the promoted database. | Nothing more can be replayed onto it: restore again as in "Restoring again" (a different preserve name, `${BRANCH}_redo_$TS`; `OLD_URL` stays on the first backup `${BRANCH}_old_$TS`, never take it again from the new branch, never delete the first backup) with the right `T`. |
+     | 10 | Apply only: the promoted database's active settings are not paused. | Do the pause refresh of step 8, wait for its success state, run the dry run again. |
+     | 11 | Apply only: the `--expect` counts are not the plan's. | Run the dry run again and use its new string. |
+     | 64 | Usage: a flag, `--since` not RFC 3339, `--apply` without `--expect` or the reverse, both or neither address source, or a pooled address. | Fix the command or the variables (direct addresses only). |
+
+   - **Restoring again** (only the rows above that say so need it). Restore the env branch to `T` once more with a
+     **different** preserve name, so the first backup, which alone holds the writes after `T`, is kept. First delete the
+     throwaway branch, which is not needed after step 5: a second backup beside it can reach the project's limit of 10
+     branches. Step 13's delete of it then fails, which is fine:
+
+```
+neon branches delete "$TMP_ID" --project-id "$PROJECT"
+neon branches restore "$BRANCH" "^self@$T" --project-id "$PROJECT" --preserve-under-name "${BRANCH}_redo_$TS" --output json
+neon branches set-expiration "${BRANCH}_redo_$TS" --project-id "$PROJECT" --expires-at "$EXP"
+```
+
+     **Keep `OLD_URL` on the first backup `${BRANCH}_old_$TS`.** Never take it again from the new branch or from
+     `${BRANCH}_redo_$TS`: the env branch has no writes after `T` any more, so such a backup would pass every guard and
+     replay almost nothing, and nothing would report it. Never delete the first backup until step 13. Then do step 8's
+     pause refresh and its check again (the migration first if the restored schema is older), and redo step 9. The
+     extra branch is deleted in step 13, within 6 hours of its own creation. **Unverified, the dev run confirms it:**
+     that `^self@$T` on a branch that was already restored once gives the state at `T`.
+   - **Two things the command does that you must know.**
+     - **OAuth clients.** The backup's hashes win, so an OAuth client that rotated its tokens on the promoted branch
+       after the promotion has to connect again. Rotations cannot be redone without the raw token.
+     - **Minimal account rows.** For accounts created after `T` that were banned and for admins named by audit rows, the
+       command inserts a minimal row (no profile). If that row collides on email or sign-in subject with an account
+       that signed up after the promotion, the apply fails as a whole (exit 1, SQLSTATE 23505, above).
+   - **Not redone, and why it is safe.** The identity provider sign-out of a ban (the ban holds without it). Unbans
+     and admin let-ins after `T` (the person stays banned or waitlisted, which fails safe). An owner's resume after
+     `T` of their own paused account (the account stays paused; the person resumes again). Accounts created after `T`
+     and everything they did, other than the minimal rows above.
+   - **After the apply,** run `restore-check --since "$T"` once more with the same two addresses and compare the row
+     counts of `users` and the copied tables, as before.
+
+   **Fallback (only if the command cannot run).** These are the manual statements the command replaces. They do not
+   cover what the command adds: minimal rows for banned accounts and admins created after `T`, own pauses, source and
+   company overrides, second factors and AI grant revocations; if the counts of the dry run show any of those, the
+   fallback leaves them undone. Use the counts of the last `restore-check`, taken from the backup branch. Ids move
+   from one `psql` session to the other through a pipe and are never shown. A kind with a count of 0 needs no step. Do
+   the steps in this order, because later ones rely on earlier ones. Every `psql` below stops at its first
+   error (`ON_ERROR_STOP`), and the shell stops a pipeline when either side fails (`pipefail`), so a failed copy is
+   seen, not silently dropped. If one fails, do not repeat it on top (the copies would collide with the rows already
+   there): restore again as in "Restoring again" above (`--preserve-under-name "${BRANCH}_redo_$TS"`; `OLD_URL` stays on the first backup `${BRANCH}_old_$TS`, never take it again from the new branch, never delete the first backup), then redo step 9 from the start.
 
 ```
 set -o pipefail
@@ -1011,10 +1101,10 @@ copy_since deleted_subjects "deleted_at > '$T'"
      cascades from it, then `DeleteIdentity` removes the Cognito user). The restore brings the user rows back, but their
      Cognito users are gone, so the person's next sign-in would hit `ErrAccountConflict`
      (`internal/auth/accounts.go`, `emailClash`). Delete the restored rows again, the same delete the service ran
-     (`DeleteUser`, `14_account_rights.sql`): the users that the promoted branch has and the backup branch does not:
+     (`DeleteUser`, `14_account_rights.sql`): the users that existed at `T` (`created_at <= '$T'`) that the promoted branch has and the backup branch does not:
 
 ```
-LC_ALL=C comm -23 <(psql "$NEW_URL" -v ON_ERROR_STOP=1 -Atc 'SELECT id FROM users ORDER BY id') <(psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc 'SELECT id FROM users ORDER BY id') | sed "s/.*/DELETE FROM users WHERE id = '&';/" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+LC_ALL=C comm -23 <(psql "$NEW_URL" -v ON_ERROR_STOP=1 -Atc "SELECT id FROM users WHERE created_at <= '$T' ORDER BY id") <(psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc 'SELECT id FROM users ORDER BY id') | sed "s/.*/DELETE FROM users WHERE id = '&';/" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
 ```
 
      An admin's row cannot be deleted while `admin_audit` rows name it (`ON DELETE RESTRICT`); admins are never
@@ -1022,12 +1112,12 @@ LC_ALL=C comm -23 <(psql "$NEW_URL" -v ON_ERROR_STOP=1 -Atc 'SELECT id FROM user
    - **Consent withdrawals** (`internal/airun/rank/consent.go` `withdraw`: inserts the `granted = false` row and runs
      `DeleteCVContents`; `internal/airun/tailor/state.go` `withdraw`: inserts it and runs `DeleteTailorings`;
      `internal/cvstats/consent.go` `Withdraw`: inserts the row only). Copy the consent rows written after `T`, then
-     redo the deletes for the people whose latest row of that purpose is a withdrawal after `T`:
+     redo the deletes for every person with a withdrawal of that purpose after `T`, not only when it is their latest consent row:
 
 ```
 copy_since consents "created_at > '$T' AND user_id IN (SELECT id FROM users WHERE created_at <= '$T')"
-psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT format('DELETE FROM cv_contents WHERE user_id = %L;', user_id) FROM consents c WHERE NOT granted AND purpose = 'ai_run' AND created_at > '$T' AND created_at = (SELECT max(created_at) FROM consents WHERE user_id = c.user_id AND purpose = c.purpose)" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
-psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT format('DELETE FROM tailorings WHERE user_id = %L;', user_id) FROM consents c WHERE NOT granted AND purpose = 'tailoring' AND created_at > '$T' AND created_at = (SELECT max(created_at) FROM consents WHERE user_id = c.user_id AND purpose = c.purpose)" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT format('DELETE FROM cv_contents WHERE user_id = %L;', user_id) FROM consents c WHERE NOT granted AND purpose = 'ai_run' AND created_at > '$T'" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
+psql "$OLD_URL" -v ON_ERROR_STOP=1 -Atc "SELECT format('DELETE FROM tailorings WHERE user_id = %L;', user_id) FROM consents c WHERE NOT granted AND purpose = 'tailoring' AND created_at > '$T'" | psql "$NEW_URL" -v ON_ERROR_STOP=1 -q -o /dev/null
 ```
 
    - **Admin resets.** This step runs after the consent copy above, so it also deletes consents the account gave after
@@ -1127,16 +1217,20 @@ done
       for its success state (the Overview shows the service not paused), then allow merges and release tags again. Ingest the jobs collected after `T` by waiting for the next scheduled run or
       starting one from the admin Sources page.
 13. **Cleanup, timed and required.** Delete the throwaway branch at once, and the backup branch as soon as you decide not
-    to roll back. **Both go within 6 hours of their creation in every case:** the privacy policy promises that backups
-    expire within 6 hours. The procedure is not finished while either exists.
+    to roll back. **Every one goes within 6 hours of its creation in every case:** the privacy policy promises that
+    backups expire within 6 hours. The procedure is not finished while any exists. The `_redo_` branch exists only if
+    you restored again in step 9, and the `_rollback_` branch only if you rolled back in step 14; a delete of a branch
+    that does not exist fails, which is fine.
 
 ```
 neon branches delete "$TMP_ID" --project-id "$PROJECT"
 neon branches delete "${BRANCH}_old_$TS" --project-id "$PROJECT"
-neon branches list --project-id "$PROJECT" --output json | jq -r '(.branches // .)[].name' | grep -e "restore-check-$TS" -e "_old_$TS" || echo "both branches are gone"
+neon branches delete "${BRANCH}_redo_$TS" --project-id "$PROJECT"
+neon branches delete "${BRANCH}_rollback_$TS" --project-id "$PROJECT"
+neon branches list --project-id "$PROJECT" --output json | jq -r '(.branches // .)[].name' | grep -e "restore-check-$TS" -e "_old_$TS" -e "_redo_$TS" -e "_rollback_$TS" || echo "the branches are gone"
 ```
 
-    The last line must print `both branches are gone`. Then `unset NEON_API_KEY NEW_URL OLD_URL RESTORE_RESTORED_DATABASE_URL`
+    The last line must print `the branches are gone`. Then `unset NEON_API_KEY NEW_URL OLD_URL RESTORE_RESTORED_DATABASE_URL`
     and delete the project-scoped key in the Neon console if you will not restore again soon.
 14. **Rollback** (only while the backup branch exists, so within about 5 hours). Restore the env branch from the backup,
     keeping the state you are leaving as one more backup branch, then repeat steps 10 to 13 (record with `--at` set to
@@ -1147,12 +1241,12 @@ neon branches restore "$BRANCH" "${BRANCH}_old_$TS" --project-id "$PROJECT" --pr
 ```
 
 15. **What is lost, in short:** every write after `T`. After step 9 what remains lost is the accounts created after `T`
-    and everything they did, the profile and saved-job changes of everyone else, jobs collected after `T` (until the next
-    ingest), the identity provider sign-out of the bans, and the `admin_audit` rows written after `T` by an admin whose
-    account was created after `T` (step 9 copies the other audit rows; it cannot null the admin id of these, because the
-    table's `admin_audit_has_actor` check needs an admin id or an actor, so they are left for the automated-replay
-    follow-up mission). Write it in the incident note for the maintainer's records
-    (a private place, never this repository).
+    and everything they did (they start empty, except a banned account or an admin, which the command brings back as a
+    minimal row), the profile and saved-job changes of everyone else, jobs collected after `T` (until the next
+    ingest), the identity provider sign-out of the bans, unbans and admin let-ins after `T`, an owner's resume of their
+    own paused account after `T`, and OAuth rotations after the promotion (those clients connect again). The `admin_audit`
+    rows written after `T` are copied, including those of an admin created after `T`. Write it in the incident note for
+    the maintainer's records (a private place, never this repository).
 
 ## Undo
 

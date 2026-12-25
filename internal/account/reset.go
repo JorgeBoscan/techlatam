@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JorgeBoscan/techlatam/internal/auth"
 	"github.com/JorgeBoscan/techlatam/internal/store"
@@ -49,13 +50,8 @@ func (s *AdminUsers) Reset(ctx context.Context, actor auth.Identity, targetID uu
 		return ResetResult{}, fmt.Errorf("reset: %w", err)
 	}
 
-	// added_jobs (F18) may only be named in 21_added_jobs.sql, so it is its own statement in the same transaction.
-	if err = q.DeleteAddedJobsForUser(ctx, locked.ID); err != nil {
-		return ResetResult{}, fmt.Errorf("reset: delete added jobs: %w", err)
-	}
-
-	if err = q.ResetUserData(ctx, locked.ID); err != nil {
-		return ResetResult{}, fmt.Errorf("reset: delete data: %w", err)
+	if err = ResetData(ctx, q, locked.ID); err != nil {
+		return ResetResult{}, fmt.Errorf("reset: %w", err)
 	}
 
 	if err = s.audit(ctx, q, actor.UserID, actionReset, locked.ID, "",
@@ -73,4 +69,20 @@ func (s *AdminUsers) Reset(ctx context.Context, actor auth.Identity, targetID uu
 	}
 
 	return ResetResult{User: row}, nil
+}
+
+// ResetData deletes everything one account holds and puts its language and theme back to the defaults. It is the two
+// statements of a reset and nothing else (no receipts, no audit row), shared with the restore replay
+// (cmd/admin/restorereplay.go), which redoes a reset on a restored database. added_jobs (F18) may only be named in
+// 21_added_jobs.sql, so it is its own statement.
+func ResetData(ctx context.Context, q *store.Queries, userID pgtype.UUID) error {
+	if err := q.DeleteAddedJobsForUser(ctx, userID); err != nil {
+		return fmt.Errorf("delete added jobs: %w", err)
+	}
+
+	if err := q.ResetUserData(ctx, userID); err != nil {
+		return fmt.Errorf("delete data: %w", err)
+	}
+
+	return nil
 }
