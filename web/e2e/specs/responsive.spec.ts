@@ -100,34 +100,36 @@ for (const route of ORDERED_ROUTES) {
   }
 }
 
-// The privacy policy's tables scroll sideways inside their own rounded box (v1-19 WP02, FR-005/FR-006). At 390 px the
-// box was cut off at the right instead of scrolling, so each table box must end on screen, really scroll, and reach
-// its last column (360 and 390 px alike); at 1440 px the table fits and needs no scrollbar. Only the privacy pages carry tables.
+// The privacy policy's tables (v1-19 WP02 scroll box, v1-73 phone cards). At 1440 px each table sits in its rounded
+// box and fits it; at 360 and 390 px each row is a stacked card. At every width each table and every cell end on screen
+// and inside the table's box, and nothing scrolls sideways, in the box or the page. The card details (labels, roles,
+// JS off) are checked in e2e/design/interactions/legal.spec.ts. Only the privacy pages carry tables.
 for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
-    test(`/privacy tables scroll inside their box (${locale}, ${viewport.label})`, async ({ page }, testInfo) => {
+    test(`/privacy tables fit without sideways scroll (${locale}, ${viewport.label})`, async ({ page }, testInfo) => {
       // Sets its own viewport per test, so both projects would run the same case: desktop runs it, phone skips.
       test.skip(testInfo.project.name !== "desktop", "viewport is set explicitly per test below");
       await page.setViewportSize(viewport);
       await page.goto(`/${locale}/privacy`);
-      const boxes = page.locator("main div.overflow-x-auto:has(> table)");
-      await expect(boxes.first()).toBeVisible();
-      const phone = viewport.width < 640;
-      const results = await boxes.evaluateAll((nodes) =>
-        nodes.map((box) => {
-          const lastHead = box.querySelectorAll("th");
-          const before = { right: box.getBoundingClientRect().right, scrolls: box.scrollWidth > box.clientWidth };
-          box.scrollLeft = box.scrollWidth;
-          const lastRight = lastHead[lastHead.length - 1]?.getBoundingClientRect().right ?? Infinity;
-          return { ...before, lastInBox: lastRight <= box.getBoundingClientRect().right + 0.5 };
+      const tables = page.locator("main table");
+      await expect(tables.first()).toBeVisible();
+      const results = await tables.evaluateAll((nodes) =>
+        nodes.map((table) => {
+          const box = table.parentElement ?? table;
+          const boxRight = box.getBoundingClientRect().right;
+          const cellRights = [...table.querySelectorAll("td")].map((cell) => cell.getBoundingClientRect().right);
+          return {
+            right: Math.max(boxRight, table.getBoundingClientRect().right),
+            scrolls: box.scrollWidth > box.clientWidth,
+            cellsInBox: cellRights.every((right) => right <= boxRight + 0.5),
+          };
         }),
       );
-      const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
       expect(results.length).toBeGreaterThan(0);
       for (const result of results) {
-        expect(result.right).toBeLessThanOrEqual(clientWidth);
-        expect(result.scrolls).toBe(phone);
-        expect(result.lastInBox).toBe(true);
+        expect(result.right).toBeLessThanOrEqual(viewport.width);
+        expect(result.scrolls).toBe(false);
+        expect(result.cellsInBox).toBe(true);
       }
       await expectNoHorizontalPageScroll(page);
     });

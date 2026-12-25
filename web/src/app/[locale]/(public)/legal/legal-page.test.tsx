@@ -148,6 +148,60 @@ describe("LegalPage", () => {
     },
   );
 
+  // v1-73: on a phone the table is drawn as cards (CSS `display` changes), which drops the implicit table roles in some
+  // browsers, so every element carries its role as an attribute. Asserting the attribute (not the implied role) is what
+  // keeps a refactor from dropping one silently.
+  it.each(["en", "es", "pt"] as const)(
+    "the %s privacy tables carry explicit table, rowgroup, row, columnheader and cell roles",
+    (locale) => {
+      const { container } = render(
+        <LegalPage locale={locale} kind="privacy" doc={loadLegalDocument("privacy", locale)} />,
+      );
+      expect(container.querySelectorAll("table")).toHaveLength(2);
+      const expected = {
+        table: "table",
+        thead: "rowgroup",
+        tbody: "rowgroup",
+        tr: "row",
+        th: "columnheader",
+        td: "cell",
+      };
+      for (const [tag, role] of Object.entries(expected)) {
+        const elements = [...container.querySelectorAll(tag)];
+        expect(elements.length, tag).toBeGreaterThan(0);
+        expect(
+          elements.filter((el) => el.getAttribute("role") !== role),
+          `${tag} without role="${role}"`,
+        ).toEqual([]);
+      }
+      for (const th of container.querySelectorAll("th")) expect(th.getAttribute("scope")).toBe("col");
+    },
+  );
+
+  it.each(["en", "es", "pt"] as const)(
+    "every body cell of the %s privacy tables names its column in data-label, the phone card's label",
+    (locale) => {
+      const { container } = render(
+        <LegalPage locale={locale} kind="privacy" doc={loadLegalDocument("privacy", locale)} />,
+      );
+      let cells = 0;
+      for (const table of container.querySelectorAll("table")) {
+        const heads = [...table.querySelectorAll("th")].map((th) => th.textContent);
+        expect(heads.length).toBeGreaterThan(1);
+        for (const row of table.querySelectorAll("tbody tr")) {
+          const tds = [...row.querySelectorAll("td")];
+          expect(tds).toHaveLength(heads.length);
+          tds.forEach((td, index) => {
+            // eslint-disable-next-line security/detect-object-injection -- index of a numeric forEach over the cells.
+            expect(td.getAttribute("data-label")).toBe(heads[index]);
+            cells += 1;
+          });
+        }
+      }
+      expect(cells).toBeGreaterThan(10);
+    },
+  );
+
   // The policy must not promise what the service does not do (v1-16): no inactivity deletion, no email, a 6-hour
   // restore window. Banned phrases match whatever the case ("Inactivity", "inactividad", "inatividade").
   it.each([

@@ -25,6 +25,11 @@ const row: ScreenRow = {
       name: "es",
       prepare: goto("/es/privacy"),
     },
+    // v1-73: the privacy page's two tables are phone cards at 390 (full page, so both are in every capture).
+    {
+      name: "pt",
+      prepare: goto("/pt/privacy"),
+    },
   ],
 };
 

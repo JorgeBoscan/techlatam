@@ -41,6 +41,10 @@ export function loadLegalDocument(kind: LegalKind, locale: Locale): MarkdownDocu
   return parseMarkdownDocument(readFileSync(file, "utf8"));
 }
 
+function plainText(runs: readonly Inline[]): string {
+  return runs.map((run) => run.value).join("");
+}
+
 function InlineRuns({ runs }: { readonly runs: readonly Inline[] }): React.ReactElement {
   return (
     <>
@@ -103,23 +107,50 @@ function HeadingBlock({ block }: { readonly block: HeadingBlockType }): React.Re
   );
 }
 
-function TableCells({ row, head }: { readonly row: Row; readonly head: boolean }): React.ReactElement {
-  const className = head
-    ? "border-b border-border px-3 py-2.5 text-left font-semibold text-text"
-    : "border-b border-border px-3 py-2.5 align-top";
-  return (
-    <tr>
-      {row.map((cell, index) =>
-        head ? (
-          <th key={index} scope="col" className={className}>
+// v1-73: at 640 px and below a table is a list of cards (the Applications phone card: 1 px line, radius 12, surface,
+// padding 12/14, 8 px between cards; first cell 15 px ink title, the rest 13 px muted under a 12 px label). Today's
+// table classes are the `min-[641px]:` ones. `display` changes drop the implicit table roles in some browsers, so
+// every element carries its role explicitly. The label is CSS alt text (`attr(data-label) / ""`), so it is drawn but
+// not read a second time after the column header names the cell.
+const CELL_CLASS = "min-[641px]:border-b min-[641px]:border-border min-[641px]:px-3 min-[641px]:py-2.5";
+const HEAD_CELL_CLASS = `${CELL_CLASS} text-left font-semibold text-text`;
+const BODY_CELL_CLASS = `${CELL_CLASS} align-top max-[640px]:block max-[640px]:min-w-0 max-[640px]:text-[13px] max-[640px]:break-words max-[640px]:before:block max-[640px]:before:text-[12px] max-[640px]:before:font-medium max-[640px]:before:text-muted max-[640px]:before:content-[attr(data-label)_/_""]`;
+const TITLE_CELL_CLASS = `${CELL_CLASS} align-top max-[640px]:block max-[640px]:min-w-0 max-[640px]:text-[15px] max-[640px]:font-semibold max-[640px]:break-words max-[640px]:text-text`;
+const CARD_CLASS =
+  "max-[640px]:flex max-[640px]:flex-col max-[640px]:gap-1 max-[640px]:rounded-[12px] max-[640px]:border max-[640px]:border-border max-[640px]:bg-surface max-[640px]:px-[14px] max-[640px]:py-3";
+
+function TableCells({
+  row,
+  labels,
+}: {
+  readonly row: Row;
+  /** The head row's text per column, for the body rows' `data-label`; none for the head row itself. */
+  readonly labels?: readonly string[];
+}): React.ReactElement {
+  if (labels === undefined) {
+    return (
+      <tr role="row">
+        {row.map((cell, index) => (
+          <th key={index} role="columnheader" scope="col" className={HEAD_CELL_CLASS}>
             <InlineRuns runs={cell} />
           </th>
-        ) : (
-          <td key={index} className={className}>
-            <InlineRuns runs={cell} />
-          </td>
-        ),
-      )}
+        ))}
+      </tr>
+    );
+  }
+  return (
+    <tr role="row" className={CARD_CLASS}>
+      {row.map((cell, index) => (
+        <td
+          key={index}
+          role="cell"
+          // eslint-disable-next-line security/detect-object-injection -- index of a numeric map over the row's cells.
+          data-label={labels[index]}
+          className={index === 0 ? TITLE_CELL_CLASS : BODY_CELL_CLASS}
+        >
+          <InlineRuns runs={cell} />
+        </td>
+      ))}
     </tr>
   );
 }
@@ -153,23 +184,28 @@ function BlockView({
           ))}
         </ul>
       );
-    case "table":
-      // Tables scroll inside their own box rather than widening the
-      // page: web/AGENTS.md forbids horizontal page scroll at 360 px.
+    case "table": {
+      // Tables never widen the page (web/AGENTS.md: no horizontal page scroll at 360 px). From 641 px they scroll
+      // inside their own box as before; at 640 px and below each row is a card and nothing scrolls.
+      const labels = block.head.map(plainText);
       return (
-        <div className="overflow-x-auto rounded-[12px] border border-border bg-surface">
-          <table className="w-full min-w-[520px] border-collapse text-[14px] text-muted">
-            <thead>
-              <TableCells row={block.head} head />
+        <div className="min-[641px]:overflow-x-auto min-[641px]:rounded-[12px] min-[641px]:border min-[641px]:border-border min-[641px]:bg-surface">
+          <table
+            role="table"
+            className="w-full border-collapse text-[14px] text-muted max-[640px]:block min-[641px]:min-w-[520px]"
+          >
+            <thead role="rowgroup" className="max-[640px]:sr-only">
+              <TableCells row={block.head} />
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="max-[640px]:flex max-[640px]:flex-col max-[640px]:gap-2">
               {block.rows.map((row, index) => (
-                <TableCells key={index} row={row} head={false} />
+                <TableCells key={index} row={row} labels={labels} />
               ))}
             </tbody>
           </table>
         </div>
       );
+    }
   }
 }
 
@@ -236,10 +272,6 @@ function LanguageLinks({ locale, kind }: { readonly locale: Locale; readonly kin
 
 function isSection(block: Block): block is HeadingBlockType {
   return block.kind === "heading" && block.level === 2;
-}
-
-function plainText(runs: readonly Inline[]): string {
-  return runs.map((run) => run.value).join("");
 }
 
 // Legal.dc.html `nav aria-label="Sections"`: `flex: 1 1 200px; max-width: 240px`, links `display:block`, 14 px `muted`,

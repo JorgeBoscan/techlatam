@@ -13,6 +13,7 @@ module.exports = {
         `${base}/en.html`,
         `${base}/en/countries.html`,
         `${base}/en/quality.html`,
+        `${base}/en/privacy.html`,
         `${base}/en/tech-jobs/mexico.html`,
         `${base}/en/tech-jobs/mexico/design.html`,
       ],

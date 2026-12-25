@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { skipWhen } from "../lib/skip";
+
 // Interactions of docs/design/pages/Legal.dc.html on the built Privacy and Terms pages: the pill row navigates and
 // the section index jumps to its section.
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) <= 640;
@@ -137,5 +139,146 @@ test.describe("legal", () => {
       expect(index?.width ?? 0).toBeLessThanOrEqual(240);
       expect(text?.width ?? 0).toBeLessThanOrEqual(760);
     }
+  });
+});
+
+// v1-73: every table of the shared legal renderer is a list of labelled cards at 640 px and below and today's table at
+// 641 px and up. No render shows the phone state, so it copies the Applications phone card (Legal.md "Phone tables").
+const LOCALES = ["en", "es", "pt"] as const;
+
+// What a phone must not do: scroll sideways, or cut a cell's text. Returns one line per problem, so a failure says what.
+// The width is the emulated phone's own (390): on a mobile device Chrome widens `innerWidth` to fit overflowing content,
+// so reading it back would let a too-wide page pass.
+const overflowProblems = (page: Page): Promise<string[]> =>
+  page.evaluate((width) => {
+    const problems: string[] = [];
+    if (document.documentElement.scrollWidth > width) {
+      problems.push(
+        `page scrolls sideways: scrollWidth ${String(document.documentElement.scrollWidth)} > ${String(width)}`,
+      );
+    }
+    for (const table of document.querySelectorAll("table")) {
+      const box = table.getBoundingClientRect();
+      if (box.left < 0 || box.right > width) {
+        problems.push(`table outside the viewport: ${String(box.left)}..${String(box.right)} of ${String(width)}`);
+      }
+      for (const cell of table.querySelectorAll("th, td")) {
+        const cellBox = cell.getBoundingClientRect();
+        if (cellBox.width <= 2 || cellBox.height <= 2) continue; // the visually hidden header row: not drawn
+        const text = cell.textContent.slice(0, 30);
+        if (cell.scrollWidth > cell.clientWidth) problems.push(`cell clipped: "${text}"`);
+        if (cellBox.right > box.right + 0.5) problems.push(`cell beyond its table: "${text}"`);
+      }
+    }
+    return problems;
+  }, page.viewportSize()?.width ?? 390);
+
+test.describe("legal tables as phone cards (v1-73)", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: at 390 px nothing scrolls sideways and no cell is cut`, async ({ page }) => {
+      skipWhen(!isPhone(page), "phone only");
+      await page.goto(`/${locale}/privacy`);
+      await expect(page.locator("table")).toHaveCount(2);
+      expect(await overflowProblems(page)).toEqual([]);
+    });
+
+    test(`${locale}: at 390 px every value after the first carries its column header as a label`, async ({ page }) => {
+      skipWhen(!isPhone(page), "phone only");
+      await page.goto(`/${locale}/privacy`);
+      const cells = await page.locator("tbody td").evaluateAll((els) =>
+        els.map((el) => {
+          const before = getComputedStyle(el, "::before");
+          return {
+            first: el.previousElementSibling === null,
+            label: el.getAttribute("data-label"),
+            content: before.content,
+            display: before.display,
+          };
+        }),
+      );
+      expect(cells.length).toBeGreaterThan(10);
+      for (const cell of cells) {
+        if (cell.first) {
+          // The title: no label of its own.
+          expect(["none", "normal"]).toContain(cell.content);
+        } else {
+          expect(cell.label).toBeTruthy();
+          expect(cell.display).not.toBe("none");
+          // CSS alt text: Chrome resolves `attr(data-label) / ""` to `"<label>" / ""`. The `/ ""` makes the label
+          // visual only, so a screen reader does not read it a second time after the column header names the cell.
+          expect(cell.content).toBe(`"${cell.label ?? ""}" / ""`);
+        }
+      }
+    });
+
+    test(`${locale}: the header row is hidden but the table keeps its roles in the accessibility tree`, async ({
+      page,
+    }) => {
+      await page.goto(`/${locale}/privacy`);
+      await expect(page.getByRole("table")).toHaveCount(2);
+      const first = (await page.locator("th").first().textContent()) ?? "";
+      await expect(page.getByRole("columnheader", { name: first }).first()).toBeAttached();
+      await expect(page.getByRole("cell")).toHaveCount(await page.locator("tbody td").count());
+      if (isPhone(page)) {
+        // Visually hidden, never display:none (which would remove it from the tree).
+        const box = await page.locator("thead").first().boundingBox();
+        expect(box?.width ?? 0).toBeLessThanOrEqual(2);
+        expect(
+          await page
+            .locator("thead")
+            .first()
+            .evaluate((el) => getComputedStyle(el).display),
+        ).not.toBe("none");
+      }
+    });
+  }
+
+  test("a cell's accessible name does not repeat the label shown above it", async ({ page }) => {
+    skipWhen(!isPhone(page), "phone only");
+    await page.goto("/en/privacy");
+    const cell = page.locator("tbody tr").first().locator("td").nth(1);
+    await expect(cell).toHaveAccessibleName(((await cell.textContent()) ?? "").trim());
+  });
+
+  test("at 1440 px the tables are today's: visible header row, table rows, no labels", async ({ page }) => {
+    skipWhen(isPhone(page), "desktop only");
+    await page.goto("/en/privacy");
+    await expect(page.locator("thead").first()).toBeVisible();
+    const look = await page
+      .locator("table")
+      .first()
+      .evaluate((table) => {
+        // A missing element falls back to the table itself, which fails the comparison below.
+        const style = (selector: string, pseudo?: string): CSSStyleDeclaration =>
+          getComputedStyle(table.querySelector(selector) ?? table, pseudo);
+        return {
+          table: getComputedStyle(table).display,
+          thead: style("thead").display,
+          row: style("tbody tr").display,
+          cell: style("tbody td").display,
+          second: style("tbody td:nth-child(2)", "::before").content,
+          minWidth: getComputedStyle(table).minWidth,
+          cards: style("tbody tr").borderTopWidth,
+        };
+      });
+    expect(look.second).toMatch(/^(none|normal)$/);
+    expect({ ...look, second: "" }).toEqual({
+      table: "table",
+      thead: "table-header-group",
+      row: "table-row",
+      cell: "table-cell",
+      second: "",
+      minWidth: "520px",
+      cards: "0px",
+    });
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the 390 px cards fit the same", async ({ page }) => {
+      skipWhen(!isPhone(page), "phone only");
+      await page.goto("/en/privacy");
+      expect(await overflowProblems(page)).toEqual([]);
+    });
   });
 });

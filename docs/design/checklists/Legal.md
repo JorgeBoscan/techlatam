@@ -39,8 +39,27 @@ The shell is WP02's and reaches this lane at consolidate (`closed (WP15): WP02's
 |---|------|---------------------------------|-----|------|------|--------|
 | 12 | Pill tabs: radius 999, padding 8/14, 16 px (`font: inherit`), min height 40; active = `ink` fill, `ink` border, `bg` text; others `surface` fill, `line` border, `ink` text; gap 8 | `role="tablist"` buttons | d390 | d1440 | d390D, dDark | pass; built 44 px tall (A1). At 390 the four pills wrap into two rows (A2) |
 | 13 | Four tabs: Privacy policy, Terms of use, Remove my company, Support | tab labels | d390 | d1440 | d390D, dDark | pass for the labels. "Remove my company" and "Support" stay `mailto:` links (maintainer decision 2026-12-04; they have no page) |
-| 14 | Tables in the text scroll inside their own box on a phone (radius 12, `line` border, `surface`) | the real documents have tables the design does not show | d390 | d1440 | d390D, dDark | pass (native, FR-015) |
+| 14 | Tables in the text: radius 12, `line` border, `surface`, scroll inside their own box at 641 px and up (today's table, unchanged). At 640 px and below they are phone cards: see "Phone tables (v1-73)" | the real documents have tables the design does not show | d390 | d1440 | d390D, dDark | pass (native, FR-015); phone state: see rows P1 to P12 |
 | 15 | Inline code and links in the text use `chip` and the link colour | native to the design system (FR-015) | d390 | d1440 | d390D, dDark | pass |
+
+## Phone tables (v1-73)
+
+No render shows this state: the Legal render has no table and `Privacy.dc.html`'s only table is the privacy-center consent history. The card copies the phone list card of `docs/design/pages/Applications.dc.html` (read as source, never rendered): `border: 1px solid {{line}}; border-radius: 12px; background: {{surface}}; padding: 12px 14px`, cards `gap: 8px`, title `<strong style="font-size: 15px">` in `ink`, secondary `font-size: 13px; color: {{muted}}`, with the same tokens. Applies to every table the shared renderer draws: the two on each privacy page (section 3 "Data we process", section 5 "Who we share data with"). Phone is 640 px and below, desktop 641 px and up (the repo's `max-[640px]:` / `min-[641px]:`; exactly 640 px matches neither, see DECISIONS 2026-12-25). Evidence: `web/e2e/design/out/legal/` (`default`, `es`, `pt`, full page, both tables).
+
+| # | Item | Source (element / inline style) | 390 | 1440 | Dark | Result |
+|---|------|---------------------------------|-----|------|------|--------|
+| P1 | Each row is a card: 1 px `line` border, radius 12, `surface` fill, padding 12 top and bottom, 14 left and right | Applications phone card `border: 1px solid {{line}}; border-radius: 12px; background: {{surface}}; padding: 12px 14px` | en, es, pt | n/a | dark | pass: measured 1px, 12px, 12px 14px |
+| P2 | 8 px between cards | Applications phone card list `gap: 8px` | same | n/a | same | pass: measured 8px |
+| P3 | Title = the first column's value: 15 px, semibold, `ink` | `<strong style="font-size: 15px">` | same | n/a | same | pass: measured 15px, 600, `ink` |
+| P4 | Every other value: 13 px `muted`, under its column header as a 12 px `muted` label (medium weight) that is drawn but not read twice (CSS alt text) | secondary `font-size: 13px; color: {{muted}}` | same | n/a | same | pass: measured 13px and 12px / 500; `content` resolves to `"Why" / ""`; `interactions/legal.spec.ts` |
+| P5 | Label text = that column's header text, in the page's language | the table's own header row | en, es, pt | n/a | n/a | pass: `legal-page.test.tsx` and `interactions/legal.spec.ts` in en, es and pt |
+| P6 | No horizontal scroll and no cut text: the page and every table fit 390 px; long words and links wrap | responsive rule (web/AGENTS.md) | en, es, pt | n/a | n/a | pass: `interactions/legal.spec.ts`, with JavaScript off too |
+| P7 | The header row is hidden on a phone but stays in the accessibility tree (not `display: none`) | one table, explicit roles | n/a | n/a | n/a | pass: `interactions/legal.spec.ts` |
+| P8 | Still one table with explicit `table`, `rowgroup`, `row`, `columnheader`, `cell` roles | accessibility | n/a | n/a | n/a | pass: `legal-page.test.tsx` (attributes asserted, one mutation per role) |
+| P9 | Desktop unchanged: visible header row, bordered rounded box, `min-width` 520, rows as table rows, no labels | today's table | n/a | 1440 | dark | pass: the 1440 shots are byte-identical to those taken before the change, light and dark |
+| P10 | Light and dark tokens: `line`, `surface`, `ink`, `muted` | `renderVals` | light | n/a | dark | pass: contrast is that of the existing muted-on-surface text |
+| P11 | The first column is the title in every table; a table with other column counts gets one label per other column | assumption of the spec | n/a | n/a | n/a | pass: labels come from the header row, any count |
+| P12 | Out of scope: the `/sources` table and the privacy-center consent-history table | spec C-003 | n/a | n/a | n/a | reported only |
 
 ## Tokens
 
