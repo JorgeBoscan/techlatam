@@ -20,6 +20,10 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
 
+  # No read_attributes on purpose: the default (all attributes) puts the
+  # mapped `name` (idp.tf, v1-70) in the ID token. If this is ever set, it
+  # must include "name" (auth.tftest.hcl pins it).
+
   # Google only: PRD §12.1 names Google sign-in, not a separate Cognito
   # username/password flow, so "COGNITO" is deliberately absent here.
   # Referencing the identity provider's own provider_name attribute

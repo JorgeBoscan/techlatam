@@ -19,25 +19,32 @@
 // script's job small and keeps NFR-010's no-JS case trivially correct.
 //
 // It also marks a browser that holds a stored session (`data-session` on <html>, v1-27) and hands the display hint's
-// initial to CSS; see the comments at those lines.
+// initials to CSS; see the comments at those lines.
 (function () {
-  // The avatar's letter for the first paint: the display hint's `initial`, as the CSS variable `--tl-initial` (a quoted
-  // string the avatar draws with `::before`, globals.css). Set through the CSSOM, which the strict CSP allows (there
-  // is no style attribute in the markup), and only for one visible character with no quote, backslash, control or
-  // space, so nothing else can reach the stylesheet. A hint that does not parse sets nothing.
+  // The avatar's letters for the first paint: the display hint's `initials` (one or two characters; a hint written
+  // before v1-70 holds `initial`, read the same), as the CSS variable `--tl-initial` (a quoted string the avatar draws
+  // with `::before`, globals.css). Set through the CSSOM, which the strict CSP allows (there is no style attribute in
+  // the markup), and only for one or two visible characters, each with no quote, backslash, control or space, so
+  // nothing else can reach the stylesheet. A hint that does not parse sets nothing. Same rule as session-hint.ts.
   function isOneChar(v) {
     if (typeof v !== "string" || !/^(?:[^\ud800-\udfff]|[\ud800-\udbff][\udc00-\udfff])$/.test(v)) return false;
     var c = v.charCodeAt(0);
     // Not a control character, space, quote or backslash (nor any other blank character).
     return c > 0x20 && c !== 0x22 && c !== 0x5c && c !== 0x7f && !(c >= 0x80 && c <= 0xa0) && !/\s/.test(v);
   }
+  function isInitials(v) {
+    if (typeof v !== "string") return false;
+    var chars = v.match(/[\ud800-\udbff][\udc00-\udfff]|[^]/g) ?? [];
+    return chars.length >= 1 && chars.length <= 2 && chars.every(isOneChar);
+  }
   function setInitial(raw) {
     try {
       var parsed = /** @type {unknown} */ (JSON.parse(String(raw)));
       if (typeof parsed !== "object" || parsed === null) return;
-      var hint = /** @type {{signedIn?: unknown, initial?: unknown}} */ (parsed);
-      if (hint.signedIn === true && isOneChar(hint.initial)) {
-        document.documentElement.style.setProperty("--tl-initial", '"' + String(hint.initial) + '"');
+      var hint = /** @type {{signedIn?: unknown, initials?: unknown, initial?: unknown}} */ (parsed);
+      var initials = "initials" in hint ? hint.initials : hint.initial;
+      if (hint.signedIn === true && isInitials(initials)) {
+        document.documentElement.style.setProperty("--tl-initial", '"' + String(initials) + '"');
         // Hides the neutral avatar's profile icon (globals.css): the letter takes its place.
         document.documentElement.setAttribute("data-initial", "");
       }

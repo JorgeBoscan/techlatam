@@ -35,11 +35,11 @@ export function MinimalHeader({ locale }: { readonly locale: Locale }): React.Re
     const hint = hasStoredSession() ? readSessionHint() : undefined;
     // An empty initial is signed out, as theme-init.js sees it (it sets no `data-initial` for one), so the first paint and
     // this agree. writeSessionHint writes "" only for an empty email, which a verified session never has.
-    setSaved(hint !== undefined && hint.initial !== "" ? hint : null);
+    setSaved(hint !== undefined && hint.initials !== "" ? hint : null);
   }, []);
   const value = useMemo<SessionContextValue>(
     () => ({
-      session: saved ? { identity: { id: "", email: "", initial: saved.initial }, role: saved.role } : undefined,
+      session: saved ? { identity: { id: "", email: "", initial: saved.initials }, role: saved.role } : undefined,
       isLoading: false,
       error: undefined,
       signOut: () => {

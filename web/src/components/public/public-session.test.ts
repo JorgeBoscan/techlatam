@@ -71,10 +71,10 @@ describe("usePublicSession and the session mark", () => {
     expect(root.hasAttribute("data-session")).toBe(false);
   });
 
-  it("a read that throws while it settles (a session with no email): signed out, the mark comes off", async () => {
+  it("a read that throws while it settles (a malformed session): signed out, the mark comes off", async () => {
     window.localStorage.setItem(REFRESH_TOKEN_KEY, "stored");
     root.setAttribute("data-session", "");
-    request.mockResolvedValue({ status: "active", role: "user" }); // writeSessionHint throws on the missing email
+    request.mockResolvedValue({ status: "active", role: "user", email: 42 }); // writeSessionHint throws on a non-text email
     const { result } = renderHook(() => usePublicSession());
     await waitFor(() => {
       expect(result.current.status).toBe("out");

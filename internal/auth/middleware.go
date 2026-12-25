@@ -177,14 +177,15 @@ func (a *authenticator) authenticate(w http.ResponseWriter, r *http.Request) (Id
 	}
 
 	return Identity{
-		UserID:     toUUID(u.ID),
-		Subject:    claims.Subject,
-		Username:   claims.Username,
-		ExternalID: claims.ExternalID,
-		SessionID:  claims.SessionID,
-		Method:     MethodSession,
-		Admin:      a.isAdmin(ctx, claims),
-		Status:     Status(u.Status),
+		UserID:      toUUID(u.ID),
+		Subject:     claims.Subject,
+		Username:    claims.Username,
+		ExternalID:  claims.ExternalID,
+		SessionID:   claims.SessionID,
+		DisplayName: claims.Name,
+		Method:      MethodSession,
+		Admin:       a.isAdmin(ctx, claims),
+		Status:      Status(u.Status),
 	}, true
 }
 

@@ -26,17 +26,15 @@ beforeEach(() => {
 });
 
 describe("SignInCard (T058, FR-027)", () => {
-  // 2026-12-17: the name is not collected (Cognito maps email, email_verified, sub only).
-  it.each(SUPPORTED_LOCALES)(
-    "the subtitle says we use the Google email only, never the name, for %s",
-    async (locale) => {
-      render(<SignInCard locale={locale} />);
-      // The subtitle element only (v1-30): a name elsewhere on the card is not what this test is about.
-      const text = (await screen.findByText(t(locale, "account", "signIn.subtitle"))).textContent;
-      expect(text).toMatch(/Google/);
-      expect(text).not.toMatch(/\b(name|nombre|nome)\b/i);
-    },
-  );
+  // v1-70 (2026-12-25) reverses 2026-12-17: the Google name is collected, and the subtitle says so (SignIn.dc.html:43).
+  it.each(SUPPORTED_LOCALES)("the subtitle says we use the Google name and email, for %s", async (locale) => {
+    render(<SignInCard locale={locale} />);
+    // The subtitle element only (v1-30): a name elsewhere on the card is not what this test is about.
+    const text = (await screen.findByText(t(locale, "account", "signIn.subtitle"))).textContent;
+    expect(text).toMatch(/Google/);
+    expect(text).toMatch(/\b(name|nombre|nome)\b/i);
+    expect(text).toMatch(/\b(email|correo|e-mail)\b/i);
+  });
 
   it.each(SUPPORTED_LOCALES)("renders the heading, Google button and consent links for %s", async (locale) => {
     render(<SignInCard locale={locale} />);

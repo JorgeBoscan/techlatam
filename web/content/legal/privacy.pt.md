@@ -1,11 +1,11 @@
 ---
 title: Política de privacidade
-updated: "2026-12-23"
+updated: "2026-12-25"
 ---
 
 # Política de privacidade do techlatam
 
-**Última atualização:** 2026-12-23
+**Última atualização:** 2026-12-25
 
 O techlatam (`techlatam.dev`) é um serviço gratuito que mostra vagas de tecnologia para pessoas na América Latina e as ordena de acordo com o seu perfil. Esta política explica quais dados tratamos, por quê, com quem os compartilhamos, por quanto tempo os guardamos e como exercer os seus direitos.
 
@@ -28,7 +28,7 @@ Tratamos dados de acordo com a Lei nº 19.628 do Chile e seguimos o padrão da L
 
 | Dado | Para quê | Base |
 |---|---|---|
-| E-mail e ID da conta Google (quando você entra) | Criar e proteger a sua conta | Prestação do serviço que você pediu |
+| E-mail, nome e ID da conta Google (quando você entra) | Criar e proteger a sua conta e mostrar o seu nome no menu | Prestação do serviço que você pediu |
 | Perfil: cargos desejados, senioridade, anos de experiência, habilidades, idiomas, país, modalidades de trabalho, tipos de contratação, salário mínimo e preferências | Filtrar e ordenar vagas para você e (só se você permitir) estatísticas de grupo | Prestação do serviço; seu consentimento para as estatísticas de grupo |
 | Conteúdo do currículo sem dados pessoais: cargos, empresas, setores, durações, anos de início, descrições do seu trabalho, formação, certificações | Montar o seu perfil, adaptar o seu currículo a uma vaga e (só se você permitir) estatísticas de grupo | Seu consentimento |
 | O arquivo do seu currículo, enquanto é lido (análise mensal com IA) | Extrair o seu perfil e o conteúdo do currículo; depois é descartado | Seu consentimento |
@@ -76,6 +76,7 @@ Para gerar currículos adaptados, o seu navegador guarda os seus dados de contat
 ## 7. Por quanto tempo guardamos os dados
 
 - Enquanto a sua conta estiver ativa.
+- O seu nome do Google: guardado só pelo nosso provedor de login (Amazon Cognito), nunca no nosso banco de dados. É atualizado a cada vez que você entra e excluído com a sua conta.
 - O arquivo do seu currículo e o texto completo: só enquanto está sendo lido, segundos.
 - Quando você apaga a conta ou retira um consentimento, os dados relacionados são removidos do banco de dados principal imediatamente; os backups (o histórico de restauração do banco de dados) expiram sozinhos em até **6 horas**.
 - Recibo de consentimento: quando você apaga a conta (ou um administrador a redefine), guardamos um recibo de cada consentimento que você deu ou retirou, para podermos prová-lo se houver uma reclamação. Ele contém apenas um identificador unidirecional da sua conta Google, a finalidade, a versão do texto do consentimento, se foi dado ou retirado e a sua data; não contém e-mail, nome, identificador de usuário, CV nem dados de perfil. Base legal: nossa obrigação e interesse de poder comprovar o consentimento e defender direitos em processos (GDPR artigos 7(1) e 17(3)(e); LGPD artigo 8º, §2º). Guardamos por **3 anos** e depois apagamos automaticamente.
@@ -92,7 +93,7 @@ Criptografia em trânsito (HTTPS) e em repouso, acesso com o mínimo de privilé
 
 Você pode **acessar, corrigir, apagar, se opor ao tratamento, bloquear** e **obter uma cópia** dos seus dados, além de retirar qualquer consentimento a qualquer momento. Tudo pode ser feito por você mesmo na **Central de privacidade**:
 
-- **Baixar meus dados** (um arquivo JSON com tudo o que guardamos sobre você);
+- **Baixar meus dados** (um arquivo JSON com tudo o que guardamos sobre você, e o nome do seu login);
 - editar o seu perfil e as suas preferências;
 - ativar ou desativar a análise com IA, a adaptação do currículo e as estatísticas de currículo (desativar um recurso apaga os dados guardados só para ele);
 - **Pausar minha conta**;
@@ -104,7 +105,7 @@ Se você não conseguir entrar, escreva para **privacy@techlatam.dev**; responde
 
 ## 10. Cookies e armazenamento local
 
-Só usamos cookies ou armazenamento local **necessários**: para manter você conectado, lembrar as suas configurações (como idioma e tema) e, se você escolher, guardar os seus dados de contato no seu dispositivo. Nenhum cookie de análise ou de publicidade. Para contar visitas, não usamos nenhum dos dois.
+Só usamos cookies ou armazenamento local **necessários**: para manter você conectado (e mostrar as suas iniciais antes de a página terminar de carregar), lembrar as suas configurações (como idioma e tema) e, se você escolher, guardar os seus dados de contato no seu dispositivo. Nenhum cookie de análise ou de publicidade. Para contar visitas, não usamos nenhum dos dois.
 
 ## 11. Idade
 

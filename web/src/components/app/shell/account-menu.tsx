@@ -5,6 +5,7 @@ import { ProfileTabIcon } from "@/components/shell/icons";
 import { PopoverMenu } from "@/components/shell/popover-menu";
 import { t } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
+import { initialsOf } from "@/lib/auth/initials";
 
 import { type AccountMenuItem, accountMenuLinks } from "./nav-items";
 
@@ -12,17 +13,31 @@ import { type AccountMenuItem, accountMenuLinks } from "./nav-items";
 const ITEM_CLASS = "flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[15px] font-medium";
 
 /**
- * The avatar's letter: the session carries an email and no name (the design
- * shows initials), so it is the first letter of the email. A name field on the
- * session is a backend gap, listed in the WP02 handover.
+ * The letters the avatars draw (the design shows two initials): the display hint's, until the session resolves, else
+ * the initials of the session's name, else the email's first letter.
  */
-export function initialOf(email: string | undefined): string {
-  return (email ?? "").trim().charAt(0).toUpperCase();
+export function sessionInitial(session: AppSession | undefined): string {
+  return session?.identity.initial ?? initialsOf(session?.identity.name, session?.identity.email);
 }
 
-/** The letter the avatars draw: the display hint's initial, else the email's first letter. */
-export function sessionInitial(session: AppSession | undefined): string {
-  return session?.identity.initial ?? initialOf(session?.identity.email);
+/**
+ * Who is signed in, under the avatar (docs/design/pages/Today.dc.html, the menu header and the drawer row): the name
+ * in bold (15 px) above the email (13 px, muted). A person with no name gets the email alone, as before. Both are
+ * plain text and wrap, so a 100-character name never overflows the 260 px menu or the drawer.
+ */
+export function IdentityLines({
+  name,
+  email,
+}: {
+  readonly name: string | undefined;
+  readonly email: string | undefined;
+}): React.ReactElement {
+  return (
+    <>
+      {name ? <strong className="text-[15px] break-words text-text">{name}</strong> : null}
+      <span className="text-[13px] break-all text-muted">{email}</span>
+    </>
+  );
 }
 
 /**
@@ -102,7 +117,7 @@ export function AccountMenu({
           {identity && (
             <>
               <div className="flex flex-col gap-0.5 px-3 pt-2.5 pb-2">
-                <span className="text-[13px] break-all text-muted">{session?.identity.email}</span>
+                <IdentityLines name={session?.identity.name} email={session?.identity.email} />
               </div>
               <div role="separator" className="mx-1 mt-1 mb-1.5 h-px bg-border" />
             </>

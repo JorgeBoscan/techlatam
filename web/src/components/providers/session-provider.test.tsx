@@ -47,7 +47,7 @@ describe("SessionProvider (T059)", () => {
     });
 
     expect(result.current.session).toStrictEqual({
-      identity: { id: SESSIONS.user.id, email: SESSIONS.user.email },
+      identity: { id: SESSIONS.user.id, email: SESSIONS.user.email, name: undefined },
       role: "user",
     });
     expect(result.current.error).toBeUndefined();

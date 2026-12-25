@@ -13,6 +13,8 @@ const (
 
 	DevAdminEmail = "dev-admin@example.test"
 	DevUserEmail  = "dev-user@example.test"
+	// DevUserDisplayName is the dev user's name; the dev admin has none, so both states run locally.
+	DevUserDisplayName = "Dev User"
 )
 
 // DevVerifier accepts the bearers "dev-admin" and "dev-user" and nothing else.
@@ -39,6 +41,7 @@ func (DevVerifier) Verify(_ context.Context, bearer string) (Claims, error) {
 			SessionID:     devUserSession,
 			Email:         DevUserEmail,
 			EmailVerified: true,
+			Name:          DevUserDisplayName,
 		}, nil
 	default:
 		return Claims{}, ErrUnauthenticated

@@ -2226,6 +2226,8 @@ export interface components {
             id: string;
             /** Format: email */
             email: string;
+            /** @description The person's name from their Google sign-in, cleaned of invisible and control characters and cut to 100 characters. Website sessions only: never returned to a personal access token or an OAuth token. Absent when the sign-in carries no name. Never stored by the service; Cognito holds it. */
+            display_name?: string;
             /** @enum {string} */
             role: "user" | "admin";
             /**
@@ -3327,7 +3329,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description An opaque JSON document: all stored data for the user (F21). The website never parses it; declaring a schema would commit the contract to an export layout this mission has no basis to fix. */
+            /** @description An opaque JSON document: all stored data for the user (F21), plus `display_name` (the name from the website session, when there is one; never stored). The website never parses it; declaring a schema would commit the contract to an export layout this mission has no basis to fix. */
             200: {
                 headers: {
                     [name: string]: unknown;

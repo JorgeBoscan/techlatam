@@ -53,13 +53,17 @@ describe("legal content", () => {
     expect(section).not.toMatch(email);
   });
 
-  // v1-30 FR-006: the privacy policy says we do not collect the person's name (sign-in maps email, email_verified and
-  // sub only), so section 3, "Data we process", never mentions one.
-  it.each(["privacy.en.md", "privacy.es.md", "privacy.pt.md"])("%s: section 3 does not mention a name", (file) => {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the fixed content directory, not input
-    const text = readFileSync(path.join(dir, file), "utf8");
-    const section = /^## 3\. .*\n([\s\S]*?)(?=\n## |(?![\s\S]))/m.exec(text)?.[1] ?? "";
-    expect(section.trim(), `${file} has a section 3`).not.toBe("");
-    expect(section).not.toMatch(/\b(name|nombre|nome)\b/i);
-  });
+  // v1-70 (reverses v1-30 FR-006): the sign-in row of section 3 names the Google name, and section 7 says Cognito alone
+  // holds it, never our database.
+  it.each(["privacy.en.md", "privacy.es.md", "privacy.pt.md"])(
+    "%s: sections 3 and 7 say the name is collected and where it lives",
+    (file) => {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- the fixed content directory, not input
+      const text = readFileSync(path.join(dir, file), "utf8");
+      const section = (n: number): string =>
+        text.split(/^## /m).find((part) => part.startsWith(`${String(n)}. `)) ?? "";
+      expect(section(3), `${file} section 3`).toMatch(/\b(name|nombre|nome)\b/i);
+      expect(section(7), `${file} section 7`).toMatch(/Cognito/);
+    },
+  );
 });

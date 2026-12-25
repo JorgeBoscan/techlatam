@@ -1,11 +1,11 @@
 ---
 title: Privacy policy
-updated: "2026-12-23"
+updated: "2026-12-25"
 ---
 
 # techlatam privacy policy
 
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-25
 
 techlatam (`techlatam.dev`) is a free service that shows tech job openings to people in Latin America and ranks them against their profile. This policy explains what data we process, why, who we share it with, how long we keep it and how to use your rights.
 
@@ -28,7 +28,7 @@ We process data under Chile's Law No. 19,628 and are designed to the standard of
 
 | Data | Why | Basis |
 |---|---|---|
-| Email and Google account ID (when you sign in) | Create and secure your account | Providing the service you asked for |
+| Email, name and Google account ID (when you sign in) | Create and secure your account, and show your name in the menu | Providing the service you asked for |
 | Profile: target roles, seniority, years of experience, skills, languages, country, work modes, employment types, minimum salary and preferences | Filter and rank jobs for you, and (only if you allow it) group statistics | Providing the service; your consent for group statistics |
 | CV content without personal details: job titles, companies, industries, durations, start years, descriptions of your work, education, certifications | Build your profile, tailor your CV for a job, and (only if you allow it) group statistics | Your consent |
 | Your CV file, while it's being read (monthly AI run) | Extract your profile and CV content; then discarded | Your consent |
@@ -76,6 +76,7 @@ To generate tailored CVs, your browser keeps your contact details (name, email, 
 ## 7. How long we keep data
 
 - While your account is active.
+- Your name from Google: kept only by our sign-in provider (Amazon Cognito), never in our database. It is refreshed each time you sign in and deleted with your account.
 - Your CV file and its full text: only while it's being read, seconds.
 - When you delete your account or withdraw a consent, the related data is removed from the main database immediately; backups (the database's restore history) expire on their own within **6 hours**.
 - Consent receipt: when you delete your account (or an administrator resets it), we keep a receipt of each consent you gave or withdrew, so that we can prove it if a claim is made. It holds only a one-way hash of your Google account identifier, the purpose, the version of the consent text, whether it was given or withdrawn, and its date; it holds no email, name, user id, CV or profile data. Legal basis: our obligation and interest to be able to prove consent and to defend legal claims (GDPR articles 7(1) and 17(3)(e); LGPD article 8 §2). We keep it for **3 years** and then delete it automatically.
@@ -92,7 +93,7 @@ Encryption in transit (HTTPS) and at rest, least-privilege access, tokens stored
 
 You can **access, correct, delete, object to, block** and **take a copy of** your data, and withdraw any consent at any time. Everything is self-service in the **Privacy center**:
 
-- **Download my data** (a JSON file with everything we store about you);
+- **Download my data** (a JSON file with everything we store about you, and the name from your sign-in);
 - edit your profile and preferences;
 - turn the AI run, CV tailoring and CV statistics on or off (turning one off deletes the data kept only for it);
 - **Pause my account**;
@@ -104,7 +105,7 @@ If you can't sign in, write to **privacy@techlatam.dev**; we answer within the l
 
 ## 10. Cookies and local storage
 
-We only use cookies or local storage that are **needed**: to keep you signed in, remember your settings and, if you choose, keep your contact details on your device. No analytics or advertising cookies. Counting visits uses neither.
+We only use cookies or local storage that are **needed**: to keep you signed in (and show your initials before the page finishes loading), remember your settings and, if you choose, keep your contact details on your device. No analytics or advertising cookies. Counting visits uses neither.
 
 ## 11. Age
 

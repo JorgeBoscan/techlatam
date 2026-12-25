@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { t } from "@/i18n/dictionaries";
 import { type Locale, localePath } from "@/i18n/locales";
 
-import { AvatarGlyph, sessionInitial } from "./account-menu";
+import { AvatarGlyph, IdentityLines, sessionInitial } from "./account-menu";
 import { drawerMenuLinks } from "./nav-items";
 
 /**
@@ -30,7 +30,6 @@ export function MobileMenuPanel({
   readonly onOpenChange: (open: boolean) => void;
 }): React.ReactElement {
   const { session, signOut } = useAppSession();
-  const email = session?.identity.email;
   const role = session?.role ?? "user";
   const pathname = usePathname();
 
@@ -43,10 +42,12 @@ export function MobileMenuPanel({
       homeLabel={t(locale, "nav", "home")}
     >
       <div className="flex items-center gap-3 px-1 pt-1 pb-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft font-bold text-accent-text">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft font-bold text-accent-text">
           <AvatarGlyph initial={sessionInitial(session)} />
         </span>
-        <span className="min-w-0 text-[13px] break-all text-muted">{email}</span>
+        <div className="flex min-w-0 flex-col">
+          <IdentityLines name={session?.identity.name} email={session?.identity.email} />
+        </div>
       </div>
       <nav aria-label={t(locale, "nav", "header.menuLabel")} className="flex flex-col gap-0.5">
         {drawerMenuLinks(locale, role, pathname).map((item) => (

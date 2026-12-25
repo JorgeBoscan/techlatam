@@ -8,11 +8,14 @@ import type { components } from "@/types/api";
 
 type Session = components["schemas"]["Session"];
 
-/** What the signed-in header draws: a verified session, or the display hint's initial and role until the verify ends. */
+/** What the signed-in header draws: a verified session, or the display hint's initials and role until the verify ends. */
 export interface HeaderSession {
   readonly id: string;
   readonly email: string;
   readonly role: Session["role"];
+  /** The name from the sign-in, when the session carries one (the hint holds none). */
+  readonly display_name?: string | undefined;
+  /** The hint's initials (one or two characters), until the verify ends. */
   readonly initial?: string;
 }
 
@@ -37,7 +40,7 @@ function releaseSessionMark(): void {
 }
 
 function fromHint(hint: SessionHint): HeaderSession {
-  return { id: "", email: "", role: hint.role, initial: hint.initial };
+  return { id: "", email: "", role: hint.role, initial: hint.initials };
 }
 
 /**
@@ -72,7 +75,7 @@ export function usePublicSession(): PublicSessionState {
       if (session === undefined) {
         clearSessionHint();
         releaseSessionMark();
-      } else writeSessionHint(session);
+      } else writeSessionHint({ email: session.email, name: session.display_name, role: session.role });
       if (live) setState(session === undefined ? { status: "out" } : { status: "in", session });
     };
     // A read or a settle that throws leaves the visitor signed out, never stuck on the signed-in bar.

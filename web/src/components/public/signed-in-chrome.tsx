@@ -39,7 +39,10 @@ export function SignedInHeader({
       session:
         session === undefined
           ? undefined
-          : { identity: { id: session.id, email: session.email, initial: session.initial }, role: session.role },
+          : {
+              identity: { id: session.id, email: session.email, name: session.display_name, initial: session.initial },
+              role: session.role,
+            },
       isLoading: session === undefined,
       error: undefined,
       signOut: () => {

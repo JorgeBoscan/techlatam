@@ -73,19 +73,23 @@ resource "aws_cognito_identity_provider" "google" {
     token_url                     = "https://www.googleapis.com/oauth2/v4/token"
   }
 
-  # Exactly the three documented claims (ARCHITECTURE §20.3) — a closed
-  # list, not a starting point. No protected or sensitive attribute (age,
-  # gender, nationality, marital status, photos, health, religion...) may
-  # be mapped, by charter guardrail; adding a fourth entry here needs a
-  # product decision above this module's pay grade, not a quick edit.
+  # Exactly the four documented claims (ARCHITECTURE §20.3) — a closed
+  # list, not a starting point. `name` was added by maintainer decision
+  # 2026-12-25 (v1-70) so the menu can show the person's Google name; the
+  # service never stores it (Cognito is its only holder). No protected or
+  # sensitive attribute (age, gender, nationality, marital status, photos,
+  # health, religion...) may be mapped, by charter guardrail; adding
+  # another entry here needs a product decision above this module's pay
+  # grade, not a quick edit.
   # Cognito's own attribute key for the third entry is "username", not
   # "sub": Google's `sub` claim becomes each federated user's Cognito
-  # username so it stays unique across sign-ins; `email` and
-  # `email_verified` map straight through.
+  # username so it stays unique across sign-ins; `email`, `email_verified`
+  # and `name` map straight through.
   attribute_mapping = {
     email          = "email"
     email_verified = "email_verified"
     username       = "sub"
+    name           = "name"
   }
 
   # The app client (client.tf) depends on THIS resource, via referencing

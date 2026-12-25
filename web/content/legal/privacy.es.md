@@ -1,11 +1,11 @@
 ---
 title: Política de privacidad
-updated: "2026-12-23"
+updated: "2026-12-25"
 ---
 
 # Política de privacidad de techlatam
 
-**Última actualización:** 2026-12-23
+**Última actualización:** 2026-12-25
 
 techlatam (`techlatam.dev`) es un servicio gratuito que muestra ofertas de trabajo en tecnología a personas de Latinoamérica y las ordena según su perfil. Esta política explica qué datos tratamos, para qué, con quién los compartimos, cuánto tiempo los guardamos y cómo ejercer tus derechos.
 
@@ -28,7 +28,7 @@ Tratamos los datos conforme a la Ley N° 19.628 y estamos diseñados según el e
 
 | Dato | Para qué | Base |
 |---|---|---|
-| Correo e identificador de tu cuenta de Google (al iniciar sesión) | Crear y proteger tu cuenta | Ejecución del servicio que solicitas |
+| Correo, nombre e identificador de tu cuenta de Google (al iniciar sesión) | Crear y proteger tu cuenta, y mostrar tu nombre en el menú | Ejecución del servicio que solicitas |
 | Perfil: roles buscados, seniority, años de experiencia, habilidades, idiomas, país, modalidades, tipos de contratación, salario mínimo y preferencias | Filtrar y ordenar ofertas para ti y (solo si lo autorizas) estadísticas agregadas | Ejecución del servicio; tu consentimiento para las estadísticas agregadas |
 | Contenido del CV sin datos personales: cargos, empresas, industrias, duraciones, años de inicio, descripción de tu trabajo, estudios, certificaciones | Crear tu perfil, adaptar tu CV a una oferta y (solo si lo autorizas) estadísticas agregadas | Tu consentimiento |
 | Tu archivo de CV, mientras se lee (ejecución mensual con IA) | Extraer tu perfil y el contenido del CV; luego se descarta | Tu consentimiento |
@@ -76,6 +76,7 @@ Para generar CV adaptados, tu navegador guarda tus datos de contacto (nombre, co
 ## 7. Cuánto tiempo guardamos los datos
 
 - Mientras tu cuenta esté activa.
+- Tu nombre de Google: lo guarda solo nuestro proveedor de inicio de sesión (Amazon Cognito), nunca nuestra base de datos. Se actualiza cada vez que inicias sesión y se elimina con tu cuenta.
 - Tu archivo de CV y su texto completo: solo mientras se lee, segundos.
 - Si eliminas tu cuenta o retiras un consentimiento, borramos los datos relacionados de inmediato de la base principal; las copias de respaldo (el historial de restauración de la base de datos) se eliminan solas en un máximo de **6 horas**.
 - Recibo de consentimiento: si eliminas tu cuenta (o un administrador la restablece), guardamos un recibo de cada consentimiento que diste o retiraste, para poder probarlo si se presenta un reclamo. Solo contiene un identificador de un solo sentido de tu cuenta de Google, la finalidad, la versión del texto del consentimiento, si se dio o se retiró y su fecha; no contiene correo, nombre, identificador de usuario, CV ni datos de perfil. Base legal: nuestra obligación e interés de poder demostrar el consentimiento y defender reclamaciones legales (RGPD artículos 7(1) y 17(3)(e); LGPD artículo 8 §2). Lo guardamos **3 años** y luego lo eliminamos automáticamente.
@@ -92,7 +93,7 @@ Cifrado en tránsito (HTTPS) y en reposo, acceso mínimo necesario, tokens guard
 
 Puedes **acceder, rectificar, suprimir, oponerte, bloquear** y **obtener una copia** de tus datos, y retirar cualquier consentimiento en cualquier momento. Todo es autoservicio en el **Centro de privacidad**:
 
-- **Descargar mis datos** (un archivo JSON con todo lo que guardamos sobre ti);
+- **Descargar mis datos** (un archivo JSON con todo lo que guardamos sobre ti, y el nombre de tu inicio de sesión);
 - editar tu perfil y preferencias;
 - activar o desactivar la ejecución con IA, la adaptación de CV y las estadísticas de CV (al desactivar una, se borran los datos guardados solo para ella);
 - **Pausar mi cuenta**;
@@ -104,7 +105,7 @@ Si no puedes iniciar sesión, escribe a **privacy@techlatam.dev**; respondemos d
 
 ## 10. Cookies y almacenamiento local
 
-Solo usamos cookies o almacenamiento local **necesarios**: para mantener tu sesión, recordar tus ajustes y, si lo eliges, guardar tus datos de contacto en tu dispositivo. No hay cookies de analítica ni de publicidad. Para contar visitas no usamos ninguno de los dos.
+Solo usamos cookies o almacenamiento local **necesarios**: para mantener tu sesión (y mostrar tus iniciales antes de que la página termine de cargar), recordar tus ajustes y, si lo eliges, guardar tus datos de contacto en tu dispositivo. No hay cookies de analítica ni de publicidad. Para contar visitas no usamos ninguno de los dos.
 
 ## 11. Edad
 

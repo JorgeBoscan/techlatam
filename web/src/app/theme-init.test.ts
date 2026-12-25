@@ -4,6 +4,8 @@ import { runInNewContext } from "node:vm";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ACCEPTED_INITIALS, REFUSED_INITIALS } from "@/lib/auth/initials-cases";
+
 // public/theme-init.js is a plain script (strict CSP: no inline script), so it is run the way a browser runs it: its
 // source evaluated once against the page's own window.
 const SOURCE = readFileSync(join(process.cwd(), "public", "theme-init.js"), "utf8");
@@ -14,7 +16,7 @@ function run(): void {
 }
 
 const root = document.documentElement;
-const hint = (initial: unknown): string => JSON.stringify({ signedIn: true, initial, role: "user" });
+const hint = (initials: unknown): string => JSON.stringify({ signedIn: true, initials, role: "user" });
 const initialProperty = (): string => root.style.getPropertyValue("--tl-initial");
 
 afterEach(() => {
@@ -30,7 +32,7 @@ afterEach(() => {
 
 // v1-27: a browser that holds a stored session marks <html> (data-session), and CSS then shows the signed-in header from
 // the first paint. Only the token's presence is tested, never its value; the display hint is not a mark by itself, but
-// its one-character initial is handed to CSS (--tl-initial) for the avatar.
+// its one- or two-character initials are handed to CSS (--tl-initial) for the avatar.
 describe("theme-init.js session mark", () => {
   it("no session keys: data-js is set, and neither data-session nor --tl-initial is", () => {
     run();
@@ -75,31 +77,41 @@ describe("theme-init.js session mark", () => {
     expect(initialProperty()).toBe("");
   });
 
-  it("a hint whose initial is one character in two UTF-16 units is used", () => {
+  it.each(ACCEPTED_INITIALS.map((v) => [v]))("the hint's initials %s are used, as a quoted CSS string", (initials) => {
     window.localStorage.setItem("techlatam.refresh_token", "x");
-    window.localStorage.setItem("techlatam.session_hint", hint("𝐀"));
+    window.localStorage.setItem("techlatam.session_hint", hint(initials));
     run();
-    expect(initialProperty()).toBe('"𝐀"');
+    expect(initialProperty()).toBe(`"${initials}"`);
   });
 
-  it.each([
-    ["a quote", '"'],
-    ["a backslash", "\\"],
-    ["a string of two letters", "AB"],
-    ["a long string", "ABCDEFG"],
-    ["a closing brace and a rule", '"}body{display:none'],
-    ["a space", " "],
-    ["a control character", "\n"],
-    ["a lone surrogate", "\ud835"],
-    ["empty", ""],
-    ["a number", 7],
-  ])("a bad initial (%s): the mark is set and --tl-initial is not", (_name, initial) => {
+  it.each(REFUSED_INITIALS.map(([name, v]) => [name, v]))(
+    "bad initials (%s): the mark is set and --tl-initial is not",
+    (_name, initials) => {
+      window.localStorage.setItem("techlatam.refresh_token", "x");
+      window.localStorage.setItem("techlatam.session_hint", hint(initials));
+      run();
+      expect(root.hasAttribute("data-session")).toBe(true);
+      expect(initialProperty()).toBe("");
+      expect(root.hasAttribute("data-initial")).toBe(false);
+    },
+  );
+
+  // A hint written before v1-70 holds `initial`; the same rule applies to it.
+  it("an old hint's `initial` is still used, and refused by the same rule", () => {
     window.localStorage.setItem("techlatam.refresh_token", "x");
-    window.localStorage.setItem("techlatam.session_hint", hint(initial));
+    window.localStorage.setItem(
+      "techlatam.session_hint",
+      JSON.stringify({ signedIn: true, initial: "J", role: "user" }),
+    );
     run();
-    expect(root.hasAttribute("data-session")).toBe(true);
+    expect(initialProperty()).toBe('"J"');
+    root.removeAttribute("style");
+    window.localStorage.setItem(
+      "techlatam.session_hint",
+      JSON.stringify({ signedIn: true, initial: 'J"', role: "user" }),
+    );
+    run();
     expect(initialProperty()).toBe("");
-    expect(root.hasAttribute("data-initial")).toBe(false);
   });
 
   it("a hint that is not JSON, or not a signed-in hint, sets nothing but the mark", () => {

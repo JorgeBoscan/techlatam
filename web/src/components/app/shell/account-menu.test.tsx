@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppSession } from "@/components/providers/session-provider";
 import { SessionContext } from "@/components/providers/session-provider";
 
-import { AccountMenu, initialOf } from "./account-menu";
+import { AccountMenu } from "./account-menu";
 import { maintenanceMenuLinks } from "./nav-items";
 
 const signOut = vi.fn();
@@ -18,13 +18,6 @@ function renderMenu(): void {
     </SessionContext.Provider>,
   );
 }
-
-describe("initialOf", () => {
-  it("is the first letter of the email, upper case; empty when there is no session", () => {
-    expect(initialOf("ana@example.test")).toBe("A");
-    expect(initialOf(undefined)).toBe("");
-  });
-});
 
 // docs/design/pages/Today.dc.html: `aria-haspopup="menu"` avatar and a 260 px
 // `role="menu"` with who is signed in, Settings, Privacy center, FAQ, Sign out.
@@ -97,5 +90,79 @@ describe("AccountMenu", () => {
         .map((item) => item.textContent),
     ).toEqual(["Settings", "Privacy center", "Sign out"]);
     expect(within(menu).getAllByRole("separator")).toHaveLength(1);
+  });
+
+  // v1-70: the name line (Today.dc.html: strong 15 px above the 13 px muted email) and the two initials.
+  it("with a name: the name above the email in the menu, and two initials on the avatar", async () => {
+    const user = userEvent.setup();
+    render(
+      <SessionContext.Provider
+        value={{
+          session: { identity: { id: "u1", email: "ana@example.test", name: "Ana María Pérez" }, role: "user" },
+          isLoading: false,
+          error: undefined,
+          signOut,
+        }}
+      >
+        <AccountMenu locale="en" />
+      </SessionContext.Provider>,
+    );
+    await user.click(screen.getByRole("button", { name: /^AP\s*—\s*Account menu$/ }));
+    const menu = screen.getByRole("menu", { name: "Account" });
+    const strong = menu.querySelector("strong");
+    expect(strong?.textContent).toBe("Ana María Pérez");
+    expect(strong?.className).toContain("text-[15px]");
+    expect(strong?.nextElementSibling?.textContent).toBe("ana@example.test");
+    expect(strong?.nextElementSibling?.className).toContain("text-[13px]");
+  });
+
+  it("a name starting with a quote: the avatar still shows its initials, as plain text", async () => {
+    const user = userEvent.setup();
+    render(
+      <SessionContext.Provider
+        value={{
+          session: { identity: { id: "u1", email: "a@example.test", name: '"Ana" Pérez' }, role: "user" },
+          isLoading: false,
+          error: undefined,
+          signOut,
+        }}
+      >
+        <AccountMenu locale="en" />
+      </SessionContext.Provider>,
+    );
+    const avatar = screen.getByRole("button", { name: /Account menu$/ });
+    expect(avatar.querySelector(".tl-avatar-initial")?.textContent).toBe('"P');
+    await user.click(avatar);
+    expect(screen.getByRole("menu", { name: "Account" }).querySelector("strong")?.textContent).toBe('"Ana" Pérez');
+  });
+
+  it("a name is text, never markup", async () => {
+    const user = userEvent.setup();
+    render(
+      <SessionContext.Provider
+        value={{
+          session: {
+            identity: { id: "u1", email: "a@example.test", name: "<img src=x onerror=alert(1)>" },
+            role: "user",
+          },
+          isLoading: false,
+          error: undefined,
+          signOut,
+        }}
+      >
+        <AccountMenu locale="en" />
+      </SessionContext.Provider>,
+    );
+    await user.click(screen.getByRole("button", { name: /Account menu$/ }));
+    const menu = screen.getByRole("menu", { name: "Account" });
+    expect(menu.querySelector("img")).toBeNull();
+    expect(menu.querySelector("strong")?.textContent).toBe("<img src=x onerror=alert(1)>");
+  });
+
+  it("without a name: no strong element, the email's letter", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    await user.click(screen.getByRole("button", { name: /^A\s*—\s*Account menu$/ }));
+    expect(screen.getByRole("menu", { name: "Account" }).querySelector("strong")).toBeNull();
   });
 });

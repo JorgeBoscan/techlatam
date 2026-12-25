@@ -29,7 +29,10 @@ type Claims struct {
 	ExternalID    string
 	Email         string
 	EmailVerified bool
-	Groups        []string
+	// Name is the person's cleaned Google name (CleanDisplayName), empty when the token has none. Held only for the
+	// request; never logged or stored (the struct is redacted in every print form).
+	Name   string
+	Groups []string
 	// SessionID is the sign-in session the token belongs to (the ID token's origin_jti): the same across silent
 	// renewals, new on every sign-in. The admin second factor binds to it. Empty when the token has none, and a token
 	// without one can never be verified. Never logged or stored as is.

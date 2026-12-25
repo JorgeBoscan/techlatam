@@ -70,6 +70,10 @@ func (s *Server) GetMyExport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	doc, err := s.account.Export(r.Context(), id.UserID)
+	if err == nil {
+		doc, err = withDisplayName(doc, id.DisplayName)
+	}
+
 	if err != nil {
 		slog.ErrorContext(r.Context(), "export failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
@@ -81,6 +85,28 @@ func (s *Server) GetMyExport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="techlatam-export.json"`)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(doc) // headers are sent; nothing safe left on failure
+}
+
+// withDisplayName adds the session's name to the export document as `display_name`. The name is not stored: it comes
+// from the caller's own sign-in token. No name, no key.
+func withDisplayName(doc []byte, name string) ([]byte, error) {
+	if name == "" {
+		return doc, nil
+	}
+
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &m); err != nil {
+		return nil, err
+	}
+
+	quoted, err := json.Marshal(name)
+	if err != nil {
+		return nil, err
+	}
+
+	m["display_name"] = quoted
+
+	return json.Marshal(m)
 }
 
 // GetMySettings answers the session, which carries locale and theme. Personal tokens may read it.

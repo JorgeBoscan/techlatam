@@ -16,7 +16,7 @@ const NAV = new Map<(typeof LOCALES)[number], string>([
   ["es", es.account.menuLabel],
   ["pt", pt.account.menuLabel],
 ]);
-const HINT = JSON.stringify({ signedIn: true, initial: "U", role: "user" });
+const HINT = JSON.stringify({ signedIn: true, initials: "U", role: "user" });
 const BUTTON = "header.tl-when-in [data-account-menu]";
 
 /** The purpose half of the name, from the locale file (never a hardcoded string). */

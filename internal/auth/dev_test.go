@@ -6,6 +6,16 @@ import (
 	"testing"
 )
 
+// The dev user has a name and the dev admin none, so both menu states run locally.
+func TestDevVerifierNames(t *testing.T) {
+	u, _ := DevVerifier{}.Verify(context.Background(), "dev-user")
+	a, _ := DevVerifier{}.Verify(context.Background(), "dev-admin")
+
+	if u.Name != "Dev User" || a.Name != "" {
+		t.Fatalf("names: user %q, admin %q", u.Name, a.Name)
+	}
+}
+
 func TestDevVerifier(t *testing.T) {
 	tests := []struct {
 		bearer  string

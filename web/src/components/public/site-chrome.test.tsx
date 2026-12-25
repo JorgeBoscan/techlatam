@@ -119,6 +119,20 @@ describe("SiteChrome", () => {
     expect(within(out(container)).getByRole("link", { name: "Sign in" })).toBeTruthy(); // in the markup, hidden by CSS
   });
 
+  it("a stored session with a name: two initials on the avatar, and the hint stores them", async () => {
+    window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stored");
+    request.mockResolvedValue({ ...ME, display_name: "Ana María Pérez" });
+    const { container } = render(page());
+    await waitFor(() => {
+      expect(avatar(container).querySelector(".tl-avatar-initial")?.textContent).toBe("AP");
+    });
+    expect(JSON.parse(window.localStorage.getItem(SESSION_HINT_KEY) ?? "{}")).toEqual({
+      signedIn: true,
+      initials: "AP",
+      role: "user",
+    });
+  });
+
   it("signing out loads the provider's code on the click, not before", async () => {
     window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "stored");
     const { container } = render(page());
@@ -160,14 +174,14 @@ describe("SiteChrome", () => {
 // The display hint (header delay fix, 2026-12-06): the signed-in header shows at once from a localStorage hint, and
 // the session is verified in the background.
 describe("SiteChrome display hint", () => {
-  it("the hint holds the signed-in flag, the initial and the role, and no email or token", async () => {
+  it("the hint holds the signed-in flag, the initials and the role, and no email or token", async () => {
     window.sessionStorage.setItem(REFRESH_TOKEN_KEY, "refresh-token-value");
     render(page());
     await waitFor(() => {
       expect(window.localStorage.getItem(SESSION_HINT_KEY)).not.toBeNull();
     });
     const stored = window.localStorage.getItem(SESSION_HINT_KEY) ?? "";
-    expect(JSON.parse(stored)).toEqual({ signedIn: true, initial: "A", role: "user" });
+    expect(JSON.parse(stored)).toEqual({ signedIn: true, initials: "A", role: "user" });
     expect(stored).not.toContain("ana@example.test");
     expect(stored).not.toContain("example");
     expect(stored).not.toContain("refresh-token-value");

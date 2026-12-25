@@ -184,7 +184,10 @@ function ResolvedSessionProvider({ locale, insideMain = false, children }: Provi
 
   const value = useMemo<SessionContextValue>(() => {
     const session: AppSession | undefined = query.data
-      ? { identity: { id: query.data.id, email: query.data.email }, role: query.data.role }
+      ? {
+          identity: { id: query.data.id, email: query.data.email, name: query.data.display_name },
+          role: query.data.role,
+        }
       : undefined;
     // A refused session (real mode, off the sign-in page) is already on its way to the hosted sign-out (`react`).
     // The signed-in shell's own guard on a 401 would replace that navigation with a plain redirect to sign-in, which

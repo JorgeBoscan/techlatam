@@ -62,7 +62,7 @@ func TestGetMe_ReturnsExactlyTheContractFieldsAndOnlyTheOwnEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"email", "id", "locale", "onboarding", "role", "status", "theme"}
+	want := []string{"display_name", "email", "id", "locale", "onboarding", "role", "status", "theme"}
 	if got := keys(t, top); !slices.Equal(got, want) {
 		t.Fatalf("top-level fields = %v, want exactly %v", got, want)
 	}
@@ -294,7 +294,9 @@ func TestGetMe_WaitlistedAccountGetsItsLivePlaceAndNothingAboutOthers(t *testing
 	var top json.RawMessage
 	_ = json.Unmarshal(rec.Body.Bytes(), &top)
 
-	want := []string{"email", "id", "locale", "onboarding", "role", "status", "theme", "waitlist_position"}
+	want := []string{
+		"display_name", "email", "id", "locale", "onboarding", "role", "status", "theme", "waitlist_position",
+	}
 	if got := keys(t, top); !slices.Equal(got, want) {
 		t.Fatalf("fields = %v, want exactly %v", got, want)
 	}

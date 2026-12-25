@@ -360,3 +360,33 @@ func TestVerifySessionIDIsTheOriginJTI(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyNameClaim(t *testing.T) {
+	e := newEnv(t)
+
+	for _, tc := range []struct {
+		name  string
+		claim any
+		want  string
+	}{
+		{"plain", "Ana Pérez", "Ana Pérez"},
+		{"cleaned", "  \u202eAna\u200b   Pérez ", "Ana Pérez"},
+		{"absent", nil, ""},
+		{"blank", " \u200b ", ""},
+		{"number", 42, ""},
+		{"object", map[string]any{"first": "Ana"}, ""},
+		{"list", []any{"Ana"}, ""},
+		{"bool", true, ""},
+	} {
+		tok := mint(t, e.key, "k1", func(m jwt.MapClaims) {
+			if tc.claim != nil {
+				m["name"] = tc.claim
+			}
+		})
+
+		got, err := e.v.Verify(context.Background(), tok)
+		if err != nil || got.Name != tc.want {
+			t.Errorf("%s: Name = %q (want %q), err %v", tc.name, got.Name, tc.want, err)
+		}
+	}
+}

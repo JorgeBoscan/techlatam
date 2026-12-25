@@ -6,7 +6,7 @@
 #      control: "prod" uses different mocked client id/secret values, so
 #      a hardcoded literal in idp.tf would make exactly one run's
 #      assertion fail (acceptance-criteria non-vacuity).
-#   2. the attribute mapping is a closed, exactly-three-entry list,
+#   2. the attribute mapping is a closed, exactly-four-entry list,
 #      asserted with equality (==), never containment.
 #   3. the hosted domain: dev gets the free prefix domain (no
 #      certificate, no custom_domain_name), prod gets the custom
@@ -81,6 +81,14 @@ run "dev_fixture" {
     target = data.aws_ssm_parameter.google_client_secret
     values = { value = "mock-google-secret-for-dev-fixture" }
   }
+  # read_attributes is unset in client.tf (a computed value, unknown in a
+  # plan); this makes it known as empty for the v1-70 assertion below. If
+  # client.tf ever sets it, the configured value wins over this override.
+  override_resource {
+    target          = aws_cognito_user_pool_client.web
+    override_during = plan
+    values          = { read_attributes = [] }
+  }
 
   # Group 3 — dev gets the free prefix domain: no certificate, no
   # var.custom_domain_name, and hosted_domain composes the
@@ -147,14 +155,21 @@ run "dev_fixture" {
     error_message = "provider_details must declare exactly the six values Cognito sets itself, or every plan shows a change"
   }
 
-  # Group 2 — the attribute mapping is a closed, exactly-three-entry map.
+  # Group 2 — the attribute mapping is a closed, exactly-four-entry map.
   assert {
     condition = aws_cognito_identity_provider.google.attribute_mapping == tomap({
       email          = "email"
       email_verified = "email_verified"
       username       = "sub"
+      name           = "name"
     })
-    error_message = "attribute_mapping must contain exactly email, email_verified and sub — no protected or sensitive attribute, no extra entry"
+    error_message = "attribute_mapping must contain exactly email, email_verified, sub and name — no protected or sensitive attribute, no extra entry"
+  }
+  # The ID token carries `name` only if the app client may read it: either
+  # read_attributes is unset (the default, all attributes) or it lists name.
+  assert {
+    condition     = length(aws_cognito_user_pool_client.web.read_attributes) == 0 || contains(aws_cognito_user_pool_client.web.read_attributes, "name")
+    error_message = "the web app client's read_attributes, if set, must include name (v1-70)"
   }
 
   # Group 5 — no client secret for the web app client.

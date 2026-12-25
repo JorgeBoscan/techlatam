@@ -53,7 +53,7 @@ func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store") // holds the owner's email
+	w.Header().Set("Cache-Control", "no-store") // holds the owner's email and name
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(session) // headers are sent; nothing safe left on failure
 }
@@ -101,6 +101,11 @@ func (s *Server) session(ctx context.Context, id auth.Identity) (Session, error)
 		Theme:  SessionTheme(u.Theme),
 	}
 	s.markAdmin(ctx, id, &out)
+
+	// The name is a website session's own; a token never gets it, whatever the identity holds.
+	if id.Method == auth.MethodSession && id.DisplayName != "" {
+		out.DisplayName = &id.DisplayName
+	}
 
 	// Only a waitlisted caller gets a place, and only its own: a bare number computed from the caller's own row.
 	if id.Status == auth.StatusWaitlist {

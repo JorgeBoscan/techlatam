@@ -2704,10 +2704,13 @@ type ServiceReviewStateState string
 
 // Session The signed-in shell's session shape: identity, role (FR-053) and the two preference values ARCHITECTURE §12 resolves. Returned by both `GET /v1/me` and `PATCH /v1/me/settings` so there is one source for the resolved values.
 type Session struct {
-	AdminSecondFactor *AdminSecondFactor  `json:"admin_second_factor,omitempty"`
-	Email             openapi_types.Email `json:"email"`
-	Id                openapi_types.UUID  `json:"id"`
-	Locale            SessionLocale       `json:"locale"`
+	AdminSecondFactor *AdminSecondFactor `json:"admin_second_factor,omitempty"`
+
+	// DisplayName The person's name from their Google sign-in, cleaned of invisible and control characters and cut to 100 characters. Website sessions only: never returned to a personal access token or an OAuth token. Absent when the sign-in carries no name. Never stored by the service; Cognito holds it.
+	DisplayName *string             `json:"display_name,omitempty"`
+	Email       openapi_types.Email `json:"email"`
+	Id          openapi_types.UUID  `json:"id"`
+	Locale      SessionLocale       `json:"locale"`
 
 	// Onboarding What the account holds, so the website derives onboarding completeness from the server rather than a local flag (data-model.md, Onboarding).
 	Onboarding struct {

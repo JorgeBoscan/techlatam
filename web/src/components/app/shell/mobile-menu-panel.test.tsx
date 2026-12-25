@@ -40,3 +40,28 @@ describe("MobileMenuPanel avatar", () => {
     expect(drawer.querySelector(".tl-avatar-icon svg")).not.toBeNull();
   });
 });
+
+// v1-70: Today.dc.html's drawer row: the name in bold (15 px) above the email (13 px, muted); no name, no strong.
+describe("MobileMenuPanel identity", () => {
+  it("with a name: the name above the email, and two initials", () => {
+    const drawer = renderDrawer({
+      identity: { id: "u1", email: "ana@example.test", name: "Ana Pérez" },
+      role: "user",
+    });
+    const strong = drawer.querySelector("strong");
+    expect(strong?.textContent).toBe("Ana Pérez");
+    expect(strong?.nextElementSibling?.textContent).toBe("ana@example.test");
+    expect(drawer.querySelector(".tl-avatar-initial")?.textContent).toBe("AP");
+  });
+
+  it("without a name: no strong element", () => {
+    const drawer = renderDrawer({ identity: { id: "u1", email: "ana@example.test" }, role: "user" });
+    expect(drawer.querySelector("strong")).toBeNull();
+    expect(within(drawer).getByText("ana@example.test")).toBeDefined();
+  });
+
+  it("a hint's initials win until the session resolves", () => {
+    const drawer = renderDrawer({ identity: { id: "", email: "", initial: "JB" }, role: "user" });
+    expect(drawer.querySelector(".tl-avatar-initial")?.textContent).toBe("JB");
+  });
+});
