@@ -47,4 +47,15 @@ if python3 -I "$HERE/check-api-routes.py" "$SCRATCH/infra" >/dev/null 2>&1; then
   echo "check-api-routes_test: a malformed .tf.json should fail" >&2
   fail=1
 fi
+# A .tf.json whose top level is not an object is reported as unreadable, not as a traceback.
+for top in '[]' '"s"' '1' 'null'; do
+  rm -rf "$SCRATCH/infra" && mkdir "$SCRATCH/infra" && tar -C "$HERE/.." --exclude=.terraform -cf - envs modules | tar -C "$SCRATCH/infra" -xf -
+  printf '%s\n' "$top" >"$SCRATCH/infra/modules/api/zz.tf.json"
+  rc=0
+  out="$(python3 -I "$HERE/check-api-routes.py" "$SCRATCH/infra" 2>&1)" || rc=$?
+  if [[ "$rc" -eq 0 || "$out" != *"not readable as JSON"* || "$out" == *Traceback* ]]; then
+    echo "check-api-routes_test: top level $top should fail as 'not readable as JSON' without a traceback (exit $rc)" >&2
+    fail=1
+  fi
+done
 exit "$fail"

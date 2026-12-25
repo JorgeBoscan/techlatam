@@ -81,6 +81,14 @@ describe("AppHeader", () => {
     expect(screen.getByRole("navigation", { name: "Main" }).className).toContain("min-[641px]:flex");
   });
 
+  it("hides the language wrapper with scripts off, like the menu button", () => {
+    renderHeader();
+    const wrapper = screen
+      .getByRole("button", { name: "English — Language" })
+      .closest('div[class*="min-[641px]:block"]');
+    expect(wrapper?.className).toContain("tl-needs-js");
+  });
+
   it("the menu button asks the shell to open the drawer", async () => {
     const onToggleMenu = vi.fn();
     renderHeader(onToggleMenu);

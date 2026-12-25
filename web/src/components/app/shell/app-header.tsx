@@ -82,7 +82,7 @@ export function AppHeader({
         </nav>
 
         <div className="flex items-center gap-2">
-          <div className="hidden min-[641px]:block">
+          <div className="tl-needs-js hidden min-[641px]:block">
             <LocaleMenu locale={locale} />
           </div>
           <ThemeToggle locale={locale} />

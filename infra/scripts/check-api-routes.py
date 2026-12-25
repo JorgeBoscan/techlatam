@@ -57,7 +57,10 @@ def as_list(x):
 
 def json_routes(text):
     """Yield (name, route_key or None) for each aws_apigatewayv2_route in a *.tf.json document."""
-    for res in as_list(json.loads(text).get("resource", {})):
+    doc = json.loads(text)
+    if not isinstance(doc, dict):
+        raise ValueError("top level is not an object")
+    for res in as_list(doc.get("resource", {})):
         for named in as_list(res.get("aws_apigatewayv2_route", {}) if isinstance(res, dict) else {}):
             for name, body in named.items():
                 body = body[0] if isinstance(body, list) and len(body) == 1 else body

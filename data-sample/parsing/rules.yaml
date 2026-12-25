@@ -486,7 +486,7 @@
   output: customer_success
 - kind: role_family
   lang: es
-  pattern: "(?i)(?:^|[^\\p{L}\\p{N}_])(soporte|[eé]xito del cliente|atenci[oó]n al cliente|servicio al cliente)\\b"
+  pattern: "(?i)(?:^|[^\\p{L}\\p{N}_])(soporte|[eé]xito del cliente|atenci[oó]n al cliente|servicio al cliente)(?:$|[^\\p{L}\\p{N}_])"
   output: customer_success
 - kind: role_family
   lang: pt

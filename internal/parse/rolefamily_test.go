@@ -145,6 +145,9 @@ func TestSampleRules_AccentedExitoIsCustomerSuccess(t *testing.T) {
 		"Analista TI/soporte":               "customer_success",
 		"Técnico (Soporte)":                 "customer_success",
 		"Autosoporte Ninja":                 "unknown",
+		"Soporteá Técnico Senior":           "unknown", // an accented letter right after the term is not a boundary
+		"Analista de soporte":               "customer_success",
+		"Soporte, equipo":                   "customer_success",
 	} {
 		got := p.Parse(parse.Input{Title: title}).RoleFamily
 		if got.Value != want || (want != "unknown" && !strings.HasPrefix(got.Origin, "rule:")) {
