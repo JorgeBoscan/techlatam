@@ -240,6 +240,29 @@ test.describe("legal tables as phone cards (v1-73)", () => {
     await expect(cell).toHaveAccessibleName(((await cell.textContent()) ?? "").trim());
   });
 
+  // v1-75: a title that holds a bold run is normal weight on a phone, so the run stands out; a plain title stays 600.
+  test("at 390 px a title with a bold run is normal weight and the run is 600; a plain title stays 600", async ({
+    page,
+  }) => {
+    skipWhen(!isPhone(page), "phone only");
+    await page.goto("/en/privacy");
+    const weights = await page.locator("tbody td:first-child").evaluateAll((els) =>
+      els.map((el) => ({
+        title: getComputedStyle(el).fontWeight,
+        bold:
+          el.querySelector("strong") === null ? null : getComputedStyle(el.querySelector("strong") ?? el).fontWeight,
+        text: el.textContent.slice(0, 30),
+      })),
+    );
+    const withBold = weights.filter((w) => w.bold !== null);
+    expect(withBold.length).toBeGreaterThan(0);
+    expect(withBold.some((w) => w.text.includes("OpenRouter"))).toBe(true);
+    for (const w of withBold) expect({ title: w.title, bold: w.bold }).toEqual({ title: "400", bold: "600" });
+    const plain = weights.filter((w) => w.bold === null);
+    expect(plain.length).toBeGreaterThan(0);
+    for (const w of plain) expect(w.title).toBe("600");
+  });
+
   test("at 1440 px the tables are today's: visible header row, table rows, no labels", async ({ page }) => {
     skipWhen(isPhone(page), "desktop only");
     await page.goto("/en/privacy");

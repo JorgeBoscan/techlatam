@@ -14,6 +14,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+import { skipWhen } from "../design/lib/skip";
 import { expectNoHorizontalPageScroll, expectTouchTargets } from "../helpers";
 import { type Locale, type Route, ROUTES } from "../routes";
 
@@ -135,3 +136,45 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+// The Sources table (v1-75): at 1440 px it sits in its card; at 360 and 390 px each source is a stacked card. At every
+// width every name, type and credit cell ends on screen and nothing scrolls sideways; on a phone no text is cut. The
+// source name is a `th scope=row`, so both `th` and `td` of the body are checked. The card details (labels, roles) are
+// in e2e/design/interactions/sources.spec.ts.
+const sourcesProblems = (page: Page, width: number): Promise<string[]> =>
+  page.evaluate((viewport) => {
+    const problems: string[] = [];
+    const phone = viewport <= 640;
+    if (document.documentElement.scrollWidth > viewport) problems.push("the page scrolls sideways");
+    const cells = document.querySelectorAll("main tbody th, main tbody td");
+    if (cells.length === 0) problems.push("no body cells");
+    for (const cell of cells) {
+      const text = cell.textContent.slice(0, 30);
+      if (cell.getBoundingClientRect().right > viewport) problems.push(`cell off screen: "${text}"`);
+      if (phone && cell.scrollWidth > cell.clientWidth) problems.push(`cell clipped: "${text}"`);
+    }
+    return problems;
+  }, width);
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`/sources table fits without sideways scroll (${locale}, ${viewport.label})`, async ({ page }, testInfo) => {
+      skipWhen(testInfo.project.name !== "desktop", "viewport is set explicitly per test below");
+      await page.setViewportSize(viewport);
+      await page.goto(`/${locale}/sources`);
+      await expect(page.locator("main table")).toBeVisible();
+      expect(await sourcesProblems(page, viewport.width)).toEqual([]);
+      await expectNoHorizontalPageScroll(page);
+    });
+  }
+}
+
+test.describe("/sources without JavaScript", () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  test("the phone cards fit the same", async ({ page }, testInfo) => {
+    skipWhen(testInfo.project.name !== "desktop", "viewport is set explicitly by test.use");
+    await page.goto("/en/sources");
+    await expect(page.locator("main table")).toBeVisible();
+    expect(await sourcesProblems(page, 390)).toEqual([]);
+  });
+});

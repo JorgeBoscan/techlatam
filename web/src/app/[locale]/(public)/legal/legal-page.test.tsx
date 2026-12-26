@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import type { Locale } from "@/i18n/locales";
 
+import {
+  PHONE_BODY_CELL_CLASS,
+  PHONE_ROW_CLASS,
+  PHONE_TABLE_CLASS,
+  PHONE_TBODY_CLASS,
+  PHONE_THEAD_CLASS,
+  PHONE_TITLE_CELL_CLASS,
+} from "../phone-cards";
 import { LegalPage, loadLegalDocument } from "./legal-page";
 
 // Proves the WP's hard constraint ("never duplicate legal text into a
@@ -201,6 +209,25 @@ describe("LegalPage", () => {
       expect(cells).toBeGreaterThan(10);
     },
   );
+
+  // v1-75: the phone-card classes are the shared module's (one source for the legal and the Sources tables), and a title
+  // that holds an inline strong is normal weight on a phone so the bold run stands out (the `:has(strong)` rule).
+  it("the privacy tables take their phone-card classes from the shared module, with the bold-title rule", () => {
+    const { container } = render(<LegalPage locale="en" kind="privacy" doc={loadLegalDocument("privacy", "en")} />);
+    const has = (el: Element | null, classes: string): boolean =>
+      classes.split(" ").every((name) => el?.classList.contains(name) === true);
+    const table = container.querySelector("table");
+    expect(has(table, PHONE_TABLE_CLASS)).toBe(true);
+    expect(has(container.querySelector("thead"), PHONE_THEAD_CLASS)).toBe(true);
+    expect(has(container.querySelector("tbody"), PHONE_TBODY_CLASS)).toBe(true);
+    expect(has(container.querySelector("tbody tr"), PHONE_ROW_CLASS)).toBe(true);
+    expect(has(container.querySelector("tbody td:first-child"), PHONE_TITLE_CELL_CLASS)).toBe(true);
+    expect(has(container.querySelector("tbody td:nth-child(2)"), PHONE_BODY_CELL_CLASS)).toBe(true);
+    expect(PHONE_TITLE_CELL_CLASS).toContain("max-[640px]:[&:has(strong)]:font-normal");
+    // The inline strong keeps its own weight and colour.
+    const bold = container.querySelector("tbody td:first-child strong");
+    expect(bold?.className).toBe("font-semibold text-text");
+  });
 
   // The policy must not promise what the service does not do (v1-16): no inactivity deletion, no email, a 6-hour
   // restore window. Banned phrases match whatever the case ("Inactivity", "inactividad", "inatividade").

@@ -8,6 +8,14 @@ import type { Locale } from "@/i18n/locales";
 import { localeNativeName, localePath, SUPPORTED_LOCALES } from "@/i18n/locales";
 
 import { PageMain, pageTitleClass } from "../content-page";
+import {
+  PHONE_BODY_CELL_CLASS,
+  PHONE_ROW_CLASS,
+  PHONE_TABLE_CLASS,
+  PHONE_TBODY_CLASS,
+  PHONE_THEAD_CLASS,
+  PHONE_TITLE_CELL_CLASS,
+} from "../phone-cards";
 import type { Block, Inline, MarkdownDocument, Row } from "./markdown";
 import { parseMarkdownDocument } from "./markdown";
 
@@ -107,17 +115,13 @@ function HeadingBlock({ block }: { readonly block: HeadingBlockType }): React.Re
   );
 }
 
-// v1-73: at 640 px and below a table is a list of cards (the Applications phone card: 1 px line, radius 12, surface,
-// padding 12/14, 8 px between cards; first cell 15 px ink title, the rest 13 px muted under a 12 px label). Today's
-// table classes are the `min-[641px]:` ones. `display` changes drop the implicit table roles in some browsers, so
-// every element carries its role explicitly. The label is CSS alt text (`attr(data-label) / ""`), so it is drawn but
-// not read a second time after the column header names the cell.
+// v1-73: at 640 px and below a table is a list of cards; the phone classes are shared with the Sources table
+// (`../phone-cards.ts`, which also explains the explicit roles and the label). Today's table classes are the
+// `min-[641px]:` ones here.
 const CELL_CLASS = "min-[641px]:border-b min-[641px]:border-border min-[641px]:px-3 min-[641px]:py-2.5";
 const HEAD_CELL_CLASS = `${CELL_CLASS} text-left font-semibold text-text`;
-const BODY_CELL_CLASS = `${CELL_CLASS} align-top max-[640px]:block max-[640px]:min-w-0 max-[640px]:text-[13px] max-[640px]:break-words max-[640px]:before:block max-[640px]:before:text-[12px] max-[640px]:before:font-medium max-[640px]:before:text-muted max-[640px]:before:content-[attr(data-label)_/_""]`;
-const TITLE_CELL_CLASS = `${CELL_CLASS} align-top max-[640px]:block max-[640px]:min-w-0 max-[640px]:text-[15px] max-[640px]:font-semibold max-[640px]:break-words max-[640px]:text-text`;
-const CARD_CLASS =
-  "max-[640px]:flex max-[640px]:flex-col max-[640px]:gap-1 max-[640px]:rounded-[12px] max-[640px]:border max-[640px]:border-border max-[640px]:bg-surface max-[640px]:px-[14px] max-[640px]:py-3";
+const BODY_CELL_CLASS = `${CELL_CLASS} align-top ${PHONE_BODY_CELL_CLASS}`;
+const TITLE_CELL_CLASS = `${CELL_CLASS} align-top ${PHONE_TITLE_CELL_CLASS}`;
 
 function TableCells({
   row,
@@ -139,7 +143,7 @@ function TableCells({
     );
   }
   return (
-    <tr role="row" className={CARD_CLASS}>
+    <tr role="row" className={PHONE_ROW_CLASS}>
       {row.map((cell, index) => (
         <td
           key={index}
@@ -192,12 +196,12 @@ function BlockView({
         <div className="min-[641px]:overflow-x-auto min-[641px]:rounded-[12px] min-[641px]:border min-[641px]:border-border min-[641px]:bg-surface">
           <table
             role="table"
-            className="w-full border-collapse text-[14px] text-muted max-[640px]:block min-[641px]:min-w-[520px]"
+            className={`w-full border-collapse text-[14px] text-muted ${PHONE_TABLE_CLASS} min-[641px]:min-w-[520px]`}
           >
-            <thead role="rowgroup" className="max-[640px]:sr-only">
+            <thead role="rowgroup" className={PHONE_THEAD_CLASS}>
               <TableCells row={block.head} />
             </thead>
-            <tbody role="rowgroup" className="max-[640px]:flex max-[640px]:flex-col max-[640px]:gap-2">
+            <tbody role="rowgroup" className={PHONE_TBODY_CLASS}>
               {block.rows.map((row, index) => (
                 <TableCells key={index} row={row} labels={labels} />
               ))}

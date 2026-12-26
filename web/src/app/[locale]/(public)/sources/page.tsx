@@ -6,6 +6,14 @@ import { assertSupportedLocale, localePath } from "@/i18n/locales";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 import { CARD_CLASS, CARD_HEADING_CLASS, PageMain, PageTitleBlock } from "../content-page";
+import {
+  PHONE_BODY_CELL_CLASS,
+  PHONE_ROW_CLASS,
+  PHONE_TABLE_CLASS,
+  PHONE_TBODY_CLASS,
+  PHONE_THEAD_CLASS,
+  PHONE_TITLE_CELL_CLASS,
+} from "../phone-cards";
 import type { SourceCredit, SourceKind } from "./sources-data";
 import { JOB_SOURCES } from "./sources-data";
 
@@ -58,7 +66,13 @@ function creditKey(credit: SourceCredit): (typeof CREDIT_KEYS)[SourceCredit] {
   return CREDIT_KEYS[credit];
 }
 
-const CELL_CLASS = "border-b border-border p-3";
+// The cell box of the table from 641 px up; the phone card's own classes are in `../phone-cards.ts`.
+const CELL_CLASS = "min-[641px]:border-b min-[641px]:border-border min-[641px]:p-3";
+// The design's table card (`CARD_CLASS`: 18 px radius, 1 px line, padding 24; keep in step with `CARD_BASE` in
+// `../content-page.tsx`) and its scroller, from 641 px up only: on
+// a phone each row is its own card, so the table has no box around it (as on the legal pages) and nothing scrolls.
+const TABLE_CARD_CLASS =
+  "min-[641px]:box-border min-[641px]:flex min-[641px]:flex-col min-[641px]:rounded-[18px] min-[641px]:border min-[641px]:border-border min-[641px]:bg-surface min-[641px]:p-6";
 
 /**
  * A board's followed link back (Remote OK's API terms ask for one without nofollow; Himalayas and Jobicy ask for a
@@ -75,34 +89,49 @@ function BoardLink({ href }: { readonly href: string }): React.ReactElement {
   );
 }
 
-/** The table card (Sources.dc.html): the card scrolls its table sideways on a phone, so the page never does. */
+/**
+ * The table card (Sources.dc.html): from 641 px the card scrolls its table sideways if it must; at 640 px and below each
+ * source is a stacked, labelled card and nothing scrolls, so the page never does (v1-75, Sources.md "Phone cards").
+ */
 function SourcesTable({ locale }: { readonly locale: Locale }): React.ReactElement {
+  const labels = {
+    type: t(locale, "content", "sources.table.type"),
+    credit: t(locale, "content", "sources.table.credit"),
+  };
   return (
-    <div className={CARD_CLASS}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] border-collapse">
+    <div className={TABLE_CARD_CLASS}>
+      <div className="min-[641px]:overflow-x-auto">
+        <table role="table" className={`w-full border-collapse ${PHONE_TABLE_CLASS} min-[641px]:min-w-[560px]`}>
           <caption className="sr-only">{t(locale, "content", "sources.table.caption")}</caption>
-          <thead>
-            <tr className="text-left text-[13px] text-muted">
+          <thead role="rowgroup" className={PHONE_THEAD_CLASS}>
+            <tr role="row" className="text-left text-[13px] text-muted">
               {(["source", "type", "credit"] as const).map((column) => (
-                <th key={column} scope="col" className="border-b border-border px-3 py-2.5">
+                <th key={column} role="columnheader" scope="col" className="border-b border-border px-3 py-2.5">
                   {t(locale, "content", `sources.table.${column}`)}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className={PHONE_TBODY_CLASS}>
             {JOB_SOURCES.map((source) => (
-              <tr key={source.name}>
-                <th scope="row" className={`${CELL_CLASS} text-left font-semibold`}>
+              <tr key={source.name} role="row" className={PHONE_ROW_CLASS}>
+                <th
+                  scope="row"
+                  role="rowheader"
+                  className={`${CELL_CLASS} text-left font-semibold ${PHONE_TITLE_CELL_CLASS}`}
+                >
                   {source.name}
                 </th>
-                <td className={CELL_CLASS}>
+                <td role="cell" data-label={labels.type} className={`${CELL_CLASS} ${PHONE_BODY_CELL_CLASS}`}>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-chip px-2.5 py-1 text-[12px] font-medium whitespace-nowrap text-muted">
                     {t(locale, "content", kindLabelKey(source.kind))}
                   </span>
                 </td>
-                <td className={`${CELL_CLASS} text-[14px]`}>
+                <td
+                  role="cell"
+                  data-label={labels.credit}
+                  className={`${CELL_CLASS} min-[641px]:text-[14px] ${PHONE_BODY_CELL_CLASS}`}
+                >
                   {t(locale, "content", creditKey(source.credit))}
                   {source.link === undefined ? null : <BoardLink href={source.link} />}
                 </td>
