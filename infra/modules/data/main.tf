@@ -31,17 +31,16 @@ terraform {
 # identifier in imports.tf is wrong and must be fixed before anyone
 # applies; see research.md R6 for why this cannot be proven offline.
 #
-# `prevent_destroy` stops a `terraform destroy` in dev — the environment
-# most likely to be destroyed deliberately — from taking the one shared
-# project with it.
+# `prevent_destroy` stops a `terraform destroy` from taking the environment's
+# project with it (one project per environment since v1-77).
 resource "neon_project" "this" {
   lifecycle {
     prevent_destroy = true
   }
 }
 
-# Adopts this module call's branch ("production" or "dev") inside the
-# shared project above. Like the project resource, this exists only to be
+# Adopts this module call's branch ("production" in prod; "dev" or "main" in
+# dev) inside the environment's project above. Like the project resource, this exists only to be
 # imported (imports.tf); it is not created.
 resource "neon_branch" "this" {
   project_id = var.neon_project_id

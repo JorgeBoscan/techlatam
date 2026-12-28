@@ -83,9 +83,11 @@ definition and never runs either (spec C-002, R1).
 
 ## Database version: Postgres 18.7, chosen when the Neon project was created
 
-The Neon project and its `production`/`dev` branches already exist
-(this mission adopts them by `import`, never creates them —
-`infra/modules/data`). `docs/DECISIONS.md`'s 2026-11-29 entries record
+Each environment has a free Neon project of its own (v1-77): prod's,
+with its root branch `production`, and dev's, with its root branch
+`dev`. Both already exist (Terraform adopts them by `import`, never
+creates them — `infra/modules/data`); dev's is created by hand with the
+same version and region as prod's (RUNBOOK, "v1-77"). `docs/DECISIONS.md`'s 2026-11-29 entries record
 the full version history, including the earlier same-day pin this one
 superseded: the version actually in force is **Postgres 18.7**, which
 is what local Docker Compose and CI both run today and what the

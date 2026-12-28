@@ -743,6 +743,84 @@ has no alarms (`infra/COSTS.md`). Migrations run first, as in any release.
 6. **Evidence** is the HTTP status of each request and screenshots, per the dev-before-prod rule. A trace count near the
    cap shows in `SELECT roots FROM trace_budget` for the current month.
 
+### v1-77: dev's own Neon project (US$0)
+
+Dev moves to a free Neon project of its own, so dev testing can never use prod's monthly network transfer or compute
+allowance again (the free allowance is per project). Prod's project, its branch `production`, its parameters and its
+Terraform are not touched. Nothing is copied: dev starts from an empty database. Run these in this order.
+
+1. **Create the project** in the Neon console, on the Free plan: name `techlatam-dev`, **Postgres 18** (the version prod
+   runs, `infra/README.md`), region **AWS us-east-2** (prod's). The console gives it a root branch `production` and a
+   child branch `development`. In Branches, **delete `development`** (it would hold storage and compute of the same
+   allowance and nothing uses it), then **rename `production` to `dev`**: dev's Terraform refuses the name
+   `production`, which is prod's alone. (A project made with Neon's API or CLI names its root branch `main`; that name
+   is accepted too, with `neon_branch_name = "main"` in the dev tfvars.) Note three values from the console for the
+   dev tfvars: the project id, the `dev` branch id and the id of that branch's read-write compute endpoint.
+   Optional, recommended: create a Neon API key scoped to this project only, so a dev apply can never reach prod's
+   project.
+2. **Parameters.** Do steps 2 to 5 back to back: from here until the deploy, a cold start of a dev function reaches the new, empty database before its migrations and answers errors. Only these change, all in dev and all SecureString; every other parameter (`admin_totp_key`,
+   `ai_subject_key_secret`, `openrouter_api_key`, the Google client, the settings token, the site password) keeps its
+   value:
+   - `/techlatam/dev/database_url`: the new `dev` branch's **pooled** connection string (its host has `-pooler`).
+   - `/techlatam/dev/database_url_direct`: the same string with `-pooler` removed from the host (migrations only).
+   - `/techlatam/dev/neon_api_key`: only if you made the project-scoped key in step 1; the current key reaches every
+     project of the account, so it keeps working if you do not.
+
+   Each one with a leading space, so the value stays out of the shell history (`setopt HIST_IGNORE_SPACE` in zsh,
+   `export HISTCONTROL=ignorespace` in bash):
+
+```
+ aws ssm put-parameter --overwrite --type SecureString --name /techlatam/dev/database_url --value '<pooled connection string>'
+ aws ssm put-parameter --overwrite --type SecureString --name /techlatam/dev/database_url_direct --value '<direct connection string>'
+```
+
+3. **Dev tfvars:** set `neon_project_id`, `neon_branch_id` and `neon_endpoint_id` to the three values of step 1
+   (add `neon_branch_name = "main"` only for a project made by API or CLI).
+4. **Forget the old Neon resources in dev's state, then apply dev.** Dev's state still holds the old project, the old
+   `dev` branch and its endpoint, all in prod's project. With a new project id, Terraform would **replace that branch
+   and its endpoint inside prod's project**. Forgetting them changes nothing in Neon; the import blocks then adopt the
+   new ones. In `infra/envs/dev`, initialised with dev's backend exactly as `tf-apply.sh` does it:
+
+```
+terraform state rm module.data.neon_endpoint.this module.data.neon_branch.this module.data.neon_project.this
+```
+
+   Then `tf-apply.sh dev`. **The plan must read `3 to import, 0 to add, 0 to change, 0 to destroy`**: the three
+   `module.data.neon_*` resources imported, nothing else. An in-place update (`~`) of an imported Neon resource
+   (a project setting the console chose differently, or a branch rename when `neon_branch_name` does not match the branch's name in the console) may appear: read it and apply only if it changes nothing you
+   rely on. Any add, replacement (`-/+`) or destroy, or any resource outside `module.data`, means stop: the state step
+   was missed or an id is wrong. No Lambda setting changes: the functions name the parameters, not their values.
+   Then `tf-apply.sh prod` up to the plan only: it must read **No changes**. Do not apply it.
+5. **Deploy dev.** The deploy runs the migrations first, from zero, on the new database, then ships the code; every
+   function starts again and reads the new address. The country and coverage figures it builds are empty until the
+   ingest of step 7 (the next deploy rebuilds them).
+6. **Refresh the settings with the CLI** (the "Refresh configuration" button needs an admin, and the new database has
+   none until the settings name them): the fallback CLI in "Restore the database" → Prerequisites, item 4, with `ENV=dev`. Success is
+   exit 0 and `activated: ...`. This brings the admins, the sources and the limits.
+7. **Ingest:** start one run by hand ("First ingest run in dev" above). `select count(*) from jobs;` is above zero.
+8. **Dev test**, with the HTTP status of each request and screenshots (test in dev before prod): sign up with a new
+   account (empty profile) and upload a CV; sign in as an admin, **enrol the second factor again** (the sealed secrets
+   lived in the old database; the key parameter is unchanged) and open the admin pages; list jobs; make one MCP call
+   (connectors and personal access tokens must be authorised again); and a cold start (the first call after the
+   deploy). Then check in the Neon console that the network transfer of dev's project moves and prod's does not.
+
+**What does not come over, and how it comes back:** users, profiles, saved jobs, consents and consent receipts, tokens
+and OAuth grants, AI usage and the trace budget, admin audit, settings sets, and jobs all start empty. The settings
+refresh (step 6) brings back the admins and every setting; the ingest (step 7) brings jobs; each tester and admin signs
+in again (sign-in creates the account row), each admin enrols the second factor again, and connectors are authorised
+again. Nothing else is needed: dev holds only test data.
+
+9. **Later, only after step 8 passed: delete the old `dev` branch from prod's project.** It is a schema-only child of
+   `production` that nothing reads any more. With prod's Neon key (not dev's), in the Neon console of prod's project
+   (Branches → `dev` → Delete) or:
+
+```
+neon branches delete dev --project-id <prod neon_project_id>
+```
+
+   Prod's Terraform never held that branch, so prod's plan stays **No changes** afterwards. Never delete
+   `production`.
+
 ## Restore the database (dev and prod)
 
 Use this when data on `dev` or `prod` is lost or corrupted and a good point in time `T` is still inside Neon's history.
@@ -767,9 +845,12 @@ as unverified and have the dev run's notes beside you.
 - **The restore is in place:** the env branch keeps its id, name, compute and connection address, so no stored
   parameter and no Terraform value changes. Neon keeps the state before the restore as the backup branch
   `<env-branch>_old_<ts>`, which is the way back (step 14).
-- **The environments' branches:** `dev` is the branch `dev`; `prod` is the branch `production`, which is the project's
-  root branch and has `dev` as a child. A branch with children cannot get an expiry or be deleted while the children
-  exist, so a prod restore may leave a backup branch that step 13 cannot delete. That case is untested.
+- **The environments' projects and branches (v1-77):** each environment has a Neon project of its own, so `PROJECT`
+  below is that environment's `neon_project_id` and the limits above are each project's own. `dev` is the branch
+  `dev`, the root of dev's project; `prod` is the branch `production`, the root of prod's. Until the old `dev` branch
+  is deleted from prod's project ("v1-77", step 9), `production` still has it as a child. A branch with children
+  cannot get an expiry or be deleted while the children exist, so a prod restore before then may leave a backup
+  branch that step 13 cannot delete. That case is untested.
 
 ### Prerequisites
 

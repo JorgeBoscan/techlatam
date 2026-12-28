@@ -579,3 +579,28 @@ run "sitestats_reads_the_one_budget" {
     error_message = "the sitestats role's policy must have exactly one ReadOwnBudget statement: budgets:ViewBudget on the one budget's ARN"
   }
 }
+
+# v1-77: dev adopts the root branch of a Neon project of its own; "production"
+# is prod's branch name and is refused here.
+run "dev_root_refuses_production_branch" {
+  command = plan
+
+  variables {
+    neon_branch_name = "production"
+  }
+
+  expect_failures = [var.neon_branch_name]
+}
+
+run "dev_root_accepts_main_branch" {
+  command = plan
+
+  variables {
+    neon_branch_name = "main"
+  }
+
+  assert {
+    condition     = module.data.neon_branch_id == "example-branch-00000000"
+    error_message = "dev must plan with its own project's root branch named main"
+  }
+}

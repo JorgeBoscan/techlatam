@@ -26,6 +26,21 @@
 mock_provider "aws" {}
 mock_provider "neon" {}
 
+# Fallback ids for the three imports, so the runs that only check a refused
+# input can plan at all; every other run sets its own, which take precedence.
+override_resource {
+  target = neon_project.this
+  values = { id = "proj-fallback-00000000" }
+}
+override_resource {
+  target = neon_branch.this
+  values = { id = "br-fallback-00000000" }
+}
+override_resource {
+  target = neon_endpoint.this
+  values = { id = "ep-fallback-00000000" }
+}
+
 # --- dev: representative inputs ---------------------------------------
 run "adopts_dev_branch" {
   command = plan
@@ -319,4 +334,77 @@ run "overrides_without_leading_slash" {
     condition     = output.model_provider_api_key_parameter_arn == "arn:aws:ssm:us-east-2:000000000000:parameter/extra/delta"
     error_message = "a model provider name without a leading slash must give the same form, parameter/extra/delta"
   }
+}
+
+# --- branch name per environment (v1-77) --------------------------------
+# Dev has a Neon project of its own; its root branch is "dev" (renamed in the
+# console) or "main" (the API and CLI default). "production" is prod's alone:
+# it is the one name that would let a dev call adopt prod's live branch.
+run "dev_accepts_main" {
+  command = plan
+
+  variables {
+    neon_project_id  = "proj-shiny-cell-00000001"
+    neon_branch_name = "main"
+    neon_branch_id   = "br-snowy-mountain-00000001"
+    neon_endpoint_id = "ep-black-mouse-00000001"
+    env              = "dev"
+    name_prefix      = "tl-dev"
+  }
+
+  override_resource {
+    target = neon_project.this
+    values = { id = "proj-shiny-cell-00000001" }
+  }
+  override_resource {
+    target = neon_branch.this
+    values = { id = "br-snowy-mountain-00000001" }
+  }
+  override_resource {
+    target = neon_endpoint.this
+    values = { id = "ep-black-mouse-00000001" }
+  }
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "000000000000" }
+  }
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-2" }
+  }
+
+  assert {
+    condition     = neon_branch.this.name == "main"
+    error_message = "dev must be able to adopt its own project's root branch named main"
+  }
+}
+
+run "dev_refuses_production" {
+  command = plan
+
+  variables {
+    neon_project_id  = "proj-shiny-cell-00000001"
+    neon_branch_name = "production"
+    neon_branch_id   = "br-snowy-mountain-00000001"
+    neon_endpoint_id = "ep-black-mouse-00000001"
+    env              = "dev"
+    name_prefix      = "tl-dev"
+  }
+
+  expect_failures = [var.neon_branch_name]
+}
+
+run "prod_refuses_dev" {
+  command = plan
+
+  variables {
+    neon_project_id  = "proj-shiny-cell-00000001"
+    neon_branch_name = "dev"
+    neon_branch_id   = "br-snowy-mountain-00000001"
+    neon_endpoint_id = "ep-black-mouse-00000001"
+    env              = "prod"
+    name_prefix      = "tl-prod"
+  }
+
+  expect_failures = [var.neon_branch_name]
 }

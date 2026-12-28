@@ -1,8 +1,9 @@
 # variables.tf — inputs for adopting the existing Neon project and reading
 # its parameters (data module)
 #
-# The Neon project, its "production" and "dev" branches, and their pooled
-# endpoints already exist (ARCHITECTURE §20.5). This module cannot create
+# Each environment's Neon project, its branch ("production" in prod, the root
+# branch of dev's own project in dev, v1-77) and its pooled endpoint already
+# exist (ARCHITECTURE §20.5). This module cannot create
 # any of them (C-011): every identifier below is an import target or a
 # parameter path, never a value this module decides for itself.
 
@@ -13,11 +14,13 @@ variable "neon_project_id" {
 
 variable "neon_branch_name" {
   type        = string
-  description = "Name of the Neon database branch this module call adopts: \"production\" for the prod environment root's call, \"dev\" for the dev environment root's call (ARCHITECTURE §20.5)."
+  description = "Name of the Neon database branch this module call adopts (ARCHITECTURE §20.5): \"production\" for prod, the root branch of prod's project; for dev, the root branch of dev's own project (v1-77), \"dev\" once renamed in the console or \"main\" as Neon's API and CLI name it."
 
+  # "production" is prod's alone: it is the one name that would let a dev call
+  # pointed at the wrong ids adopt prod's live branch.
   validation {
-    condition     = contains(["production", "dev"], var.neon_branch_name)
-    error_message = "neon_branch_name must be \"production\" or \"dev\" — any other value would plan to create a new branch instead of adopting an existing one."
+    condition     = var.env == "prod" ? var.neon_branch_name == "production" : contains(["dev", "main"], var.neon_branch_name)
+    error_message = "neon_branch_name must be \"production\" in prod, and \"dev\" or \"main\" in dev — any other value would adopt the wrong branch or plan to create a new one."
   }
 }
 

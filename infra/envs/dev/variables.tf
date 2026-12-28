@@ -69,12 +69,12 @@ variable "alert_email" {
 
 variable "neon_project_id" {
   type        = string
-  description = "Identifier of the existing Neon project (created manually with Postgres 18.7 selected explicitly — see /infra/README.md). This mission does not create the project; infra/modules/data adopts it by import."
+  description = "Identifier of dev's own Neon project, separate from prod's since v1-77 so dev testing never uses prod's free allowance (created manually with Postgres 18.7 selected explicitly — see /infra/README.md). This mission does not create the project; infra/modules/data adopts it by import."
 }
 
 variable "neon_branch_id" {
   type        = string
-  description = "Identifier of the existing Neon database branch this environment adopts (infra/modules/data's import target). Dev's own dev branch id — never prod's."
+  description = "Identifier of the existing Neon database branch this environment adopts (infra/modules/data's import target). The root branch of dev's own project — never a branch of prod's project."
 }
 
 variable "neon_endpoint_id" {
@@ -84,12 +84,12 @@ variable "neon_endpoint_id" {
 
 variable "neon_branch_name" {
   type        = string
-  description = "Name of the Neon branch infra/modules/data adopts: \"dev\" here, \"production\" in prod (data-model.md's Environment table — \"Database branch\" row). docs/ARCHITECTURE.md §20.5 calls prod's branch \"main\"; data-model.md and infra/modules/data's own validation both say \"production\" — this is a documentation inconsistency to raise with the maintainer, not something this root resolves silently (data-model.md is this work package's source of truth per its own brief)."
+  description = "Name of the Neon branch infra/modules/data adopts: the root branch of dev's own Neon project (v1-77, ARCHITECTURE §20.5), \"dev\" once renamed in the console or \"main\" as Neon's API and CLI name it. Never \"production\", which is prod's branch."
   default     = "dev"
 
   validation {
-    condition     = contains(["dev", "production"], var.neon_branch_name)
-    error_message = "neon_branch_name must be \"dev\" or \"production\" — infra/modules/data's own validation accepts no other value."
+    condition     = contains(["dev", "main"], var.neon_branch_name)
+    error_message = "neon_branch_name must be \"dev\" or \"main\" — \"production\" is prod's branch, and infra/modules/data refuses it in dev."
   }
 }
 
